@@ -20,24 +20,27 @@ export const DiffVersionPicker = withPropsViewModel(
               'border-[var(--glass-accent)] bg-[var(--glass-selected)] text-[var(--glass-accent)]',
           )}
           type="button"
+          disabled={versions.length <= 1}
           onClick={model.toggle}
           aria-expanded={isOpen}
           aria-haspopup="listbox"
         >
           {currentLabel}
-          <svg
-            aria-hidden
-            className="h-3 w-3"
-            viewBox="0 0 16 16"
-            fill="currentColor"
-          >
-            <path d="M4.427 6.427a.75.75 0 0 1 1.06 0L8 8.94l2.513-2.513a.75.75 0 1 1 1.06 1.06l-3.043 3.043a.75.75 0 0 1-1.06 0L4.427 7.487a.75.75 0 0 1 0-1.06Z" />
-          </svg>
+          {versions.length > 1 && (
+            <svg
+              aria-hidden
+              className="h-3 w-3"
+              viewBox="0 0 16 16"
+              fill="currentColor"
+            >
+              <path d="M4.427 6.427a.75.75 0 0 1 1.06 0L8 8.94l2.513-2.513a.75.75 0 1 1 1.06 1.06l-3.043 3.043a.75.75 0 0 1-1.06 0L4.427 7.487a.75.75 0 0 1 0-1.06Z" />
+            </svg>
+          )}
         </button>
 
         {isOpen && (
           <div
-            className="glass-overlay absolute top-[calc(100%+4px)] left-0 z-50 min-w-[200px] rounded-lg p-1"
+            className="glass-overlay absolute top-[calc(100%+4px)] left-0 z-50 max-h-60 w-max max-w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-lg p-1"
             role="listbox"
           >
             {versions.map((version, index) => {

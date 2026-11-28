@@ -3,12 +3,13 @@ import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
 import { CodeReview } from '@/widgets/code-review';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
-import { MrEditorSidebar } from '../../changes/editor/mr-editor-sidebar';
+import { getGitlabCommitProps } from '../../changes/commit-review-props';
 import { getGitlabReviewProps } from '../../changes/review-props';
 import { MrDiscussionPanel } from '../../discussions/mr-discussion-panel';
 import { MergeRequestHeader } from '../header/merge-request-header';
 import { MrContextPanel } from '../metadata/mr-context-panel';
 import { MrCommitList } from './mr-commit-list';
+import { MrFilesSidebar } from './mr-files-sidebar';
 import { MrOverviewChanges } from './mr-overview-changes';
 
 export const MrOverviewWorkspace = observer(
@@ -35,10 +36,12 @@ export const MrOverviewWorkspace = observer(
 
     return (
       <CodeReview
-        {...getGitlabReviewProps(model)}
+        {...(model.commits.selectedId
+          ? getGitlabCommitProps(model)
+          : getGitlabReviewProps(model))}
         layout={({ tree, content }) => (
           <div className="mr-overview-workspace">
-            <MrEditorSidebar model={model} overview tree={tree} />
+            <MrFilesSidebar model={model} tree={tree} />
             <div className="mr-overview-body">
               <MergeRequestHeader model={model} />
               <div
@@ -78,7 +81,7 @@ export const MrOverviewWorkspace = observer(
                 {model.overviewPanel === 'commits' && (
                   <MrCommitList
                     model={model.commits}
-                    onSelect={(id) => model.openEditor(undefined, id)}
+                    onSelect={model.selectCommit}
                   />
                 )}
               </div>

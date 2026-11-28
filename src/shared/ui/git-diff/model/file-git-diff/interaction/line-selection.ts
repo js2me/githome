@@ -22,8 +22,8 @@ export class FileGitDiffLineSelection extends DisposableModel {
 
   @computed get selectedKeys() {
     const selection = this.lineSelection;
-    const keys = this.file.rows.orderedLineKeys;
     if (!selection) return new Set<string>();
+    const keys = this.file.rows.orderedLineKeys;
     const start = keys.indexOf(selection.startKey);
     const end = keys.indexOf(selection.endKey);
     return new Set(

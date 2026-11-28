@@ -1,6 +1,7 @@
 import { actionBound, computed, observable } from 'mobx';
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
+import { getUnifiedDiffStats } from '@/shared/lib/diff/parse-unified-diff';
 import { isImageChange } from '@/shared/lib/gitlab/diff/is-image-change';
 import {
   getFileLevelThreadsForChange,
@@ -31,6 +32,7 @@ export class FileGitDiffMeta {
     const { content, images, parent } = this.file;
     if (
       !parent.payload.onAutoReviewFile ||
+      !this.file.navigation.showBody ||
       content.isReviewed ||
       !content.isFileExpanded ||
       content.isContentCollapsed ||
@@ -142,6 +144,11 @@ export class FileGitDiffMeta {
   }
 
   @computed
+  private get diffStats() {
+    return getUnifiedDiffStats(this.file.content.effectiveDiff);
+  }
+
+  @computed
   private get showCollapsedStats() {
     const { content } = this.file;
     const hasApiStats =
@@ -155,25 +162,28 @@ export class FileGitDiffMeta {
       return true;
     }
 
-    return this.isLazyCollapsed && !content.parsed;
+    return this.isLazyCollapsed && !content.effectiveDiff;
   }
 
   @computed
   get additions() {
-    const { content } = this.file;
-
     return this.showCollapsedStats
       ? (this.change.added_lines ?? 0)
-      : (content.parsed?.additions ?? 0);
+      : this.diffStats.additions;
   }
 
   @computed
   get deletions() {
-    const { content } = this.file;
-
     return this.showCollapsedStats
       ? (this.change.removed_lines ?? 0)
-      : (content.parsed?.deletions ?? 0);
+      : this.diffStats.deletions;
+  }
+
+  @computed
+  get deferredBodyHeight() {
+    const { hunks, lines } = this.diffStats;
+    if (!hunks && !lines) return this.reservedBodyMinHeight ?? '3rem';
+    return `calc(${lines} * var(--diff-code-font-size) * var(--diff-code-line-height) + ${hunks * 34}px)`;
   }
 
   @computed
@@ -185,25 +195,8 @@ export class FileGitDiffMeta {
       return 0;
     }
 
-    if (change.too_large && !content.parsed) {
+    if (change.too_large && !content.effectiveDiff) {
       return 0;
-    }
-
-    if (change.diff?.trim()) {
-      let count = 0;
-      for (const line of change.diff.split('\n')) {
-        if (
-          line.startsWith('---') ||
-          line.startsWith('+++') ||
-          line.startsWith('diff --git')
-        ) {
-          continue;
-        }
-
-        count += 1;
-      }
-
-      return count;
     }
 
     const lineStats = (change.added_lines ?? 0) + (change.removed_lines ?? 0);
@@ -222,7 +215,7 @@ export class FileGitDiffMeta {
 
     const { content } = this.file;
 
-    if (content.parsed) {
+    if (content.effectiveDiff) {
       return undefined;
     }
 
@@ -231,7 +224,7 @@ export class FileGitDiffMeta {
     }
 
     const change = this.change;
-    if (change.too_large && !content.parsed) {
+    if (change.too_large) {
       return '5rem';
     }
 

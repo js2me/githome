@@ -108,16 +108,16 @@ export class FileGitDiffRows {
   @computed
   get virtualRows() {
     const { content, meta } = this.file;
+    const commentFormLineKey = this.commentFormLineKey;
 
-    if (!content.parsed) {
-      return [];
-    }
+    if (!commentFormLineKey) return this.baseVirtualRows;
+    if (!content.parsed) return [];
 
     return buildDiffVirtualRows({
       change: meta.change,
       parsed: content.parsed,
       threadIndex: meta.threadIndex,
-      commentFormLineKey: this.commentFormLineKey,
+      commentFormLineKey,
       expand: this.expandConfig,
     });
   }
@@ -145,17 +145,5 @@ export class FileGitDiffRows {
         rowId: row.id,
         text: row.line.text,
       }));
-  }
-
-  @computed
-  get includeCodeLinesInSearch() {
-    const { content, meta } = this.file;
-
-    return (
-      Boolean(content.parsed) &&
-      this.virtualRows.length > 0 &&
-      !meta.isDiffContentHidden &&
-      !content.isContentCollapsed
-    );
   }
 }

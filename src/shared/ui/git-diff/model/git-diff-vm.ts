@@ -1,5 +1,6 @@
 import {
   compareShallow,
+  computed,
   type IObservableValue,
   observableRef,
   reaction,
@@ -89,6 +90,46 @@ export class GitDiffVM extends VM<GitDiffPayload> {
   private readonly fileModelCache = new Map<string, FileGitDiff>();
   private readonly pendingCollapsedExpands = new Set<FileGitDiffContent>();
   private activeCollapsedExpands = 0;
+  private bodyObserver?: IntersectionObserver;
+  private readonly observedBodies = new Map<Element, () => void>();
+
+  @computed get deferFileBodies() {
+    const { changes } = this.payload;
+    if (changes.length >= 80) return true;
+    let patchSize = 0;
+    for (const change of changes) {
+      patchSize += change.diff?.length ?? 0;
+      if (patchSize >= 250_000) return true;
+    }
+    return false;
+  }
+
+  watchFileBody(element: Element, show: () => void) {
+    if (typeof IntersectionObserver === 'undefined') {
+      show();
+      return;
+    }
+    this.bodyObserver ??= new IntersectionObserver(
+      (entries) => {
+        runInAction(() => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const reveal = this.observedBodies.get(entry.target);
+            this.observedBodies.delete(entry.target);
+            this.bodyObserver?.unobserve(entry.target);
+            reveal?.();
+          }
+        });
+      },
+      { rootMargin: '500px 0px' },
+    );
+    this.observedBodies.set(element, show);
+    this.bodyObserver.observe(element);
+    return () => {
+      this.observedBodies.delete(element);
+      this.bodyObserver?.unobserve(element);
+    };
+  }
 
   @observableRef accessor reviewedStackAnchor: string | null = null;
   private reviewedStackFrame = 0;
@@ -169,7 +210,7 @@ export class GitDiffVM extends VM<GitDiffPayload> {
 
   scheduleCollapsedExpand(content: FileGitDiffContent) {
     if (
-      content.parsed ||
+      content.effectiveDiff ||
       content.isLoadingCollapsedExpand ||
       this.pendingCollapsedExpands.has(content)
     ) {
@@ -251,6 +292,8 @@ export class GitDiffVM extends VM<GitDiffPayload> {
   }
 
   willUnmount() {
+    this.bodyObserver?.disconnect();
+    this.observedBodies.clear();
     this.stopAutoReview?.();
     cancelAnimationFrame(this.reviewedStackFrame);
     for (const model of this.fileModelCache.values()) {

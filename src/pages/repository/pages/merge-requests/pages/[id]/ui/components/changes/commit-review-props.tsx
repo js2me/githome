@@ -1,7 +1,7 @@
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
 import type { CodeReviewProps } from '@/widgets/code-review';
-import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
+import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 
 const ignore = () => {};
 const rejectComment = async () => false;
@@ -40,6 +40,8 @@ export const getGitlabCommitProps = (
   }
   return {
     revision: selected.id,
+    navigation: model.fileNavigation,
+    onSelectFile: model.selectFile,
     status: (
       <>
         <header className="mr-commit-header">

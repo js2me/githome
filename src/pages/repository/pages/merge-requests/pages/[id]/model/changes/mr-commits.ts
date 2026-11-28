@@ -45,10 +45,8 @@ export class MrCommits {
 
   @computed
   get selectedId() {
-    const { view, commit } = this.globals.query.data;
-    return view === 'changes' && commit && /^[0-9a-f]{40,64}$/i.test(commit)
-      ? commit
-      : null;
+    const { commit } = this.globals.query.data;
+    return commit && /^[0-9a-f]{40,64}$/i.test(commit) ? commit : null;
   }
 
   @computed

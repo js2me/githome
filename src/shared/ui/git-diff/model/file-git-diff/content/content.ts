@@ -169,7 +169,7 @@ export class FileGitDiffContent extends DisposableModel {
       reaction(
         () => ({
           isLazyCollapsed: this.file.meta.isLazyCollapsed,
-          parsed: this.parsed,
+          hasDiff: Boolean(this.effectiveDiff),
           isLoadingCollapsedExpand: this.isLoadingCollapsedExpand,
           isResolvingDiff: this.isResolvingDiff,
           collapsedExpandError: this.collapsedExpandError,
@@ -177,7 +177,7 @@ export class FileGitDiffContent extends DisposableModel {
         (state) => {
           if (
             !state.isLazyCollapsed ||
-            state.parsed ||
+            state.hasDiff ||
             state.isLoadingCollapsedExpand ||
             state.isResolvingDiff ||
             state.collapsedExpandError

@@ -3,7 +3,6 @@ import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
 import type { CodeReviewProps } from '@/widgets/code-review';
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
-import { DiffVersionPicker } from './diff-version-picker';
 
 const emptyDiscussions: GitLabDiscussionDC[] = [];
 
@@ -22,9 +21,7 @@ export const getGitlabReviewProps = (
     changes,
     changesError,
     diffRevision,
-    diffVersions,
     isPreparingDiffs,
-    selectedDiffVersionId,
     headRef,
     baseRef,
     discussions,
@@ -36,7 +33,7 @@ export const getGitlabReviewProps = (
   return {
     revision: diffRevision,
     navigation: model.fileNavigation,
-    onSelectFile: model.selectEditorFile,
+    onSelectFile: model.selectFile,
     treeData,
     fileReview: {
       store: review,
@@ -46,15 +43,6 @@ export const getGitlabReviewProps = (
     },
     status: (
       <>
-        {diffVersions.length > 1 && (
-          <div className="mr-editor-versions">
-            <DiffVersionPicker
-              versions={diffVersions}
-              selectedVersionId={selectedDiffVersionId}
-              onSelectVersion={info.selectDiffVersion}
-            />
-          </div>
-        )}
         {(changesError || projectLoadError) && (
           <StatusMessage error>
             {changesError || projectLoadError}

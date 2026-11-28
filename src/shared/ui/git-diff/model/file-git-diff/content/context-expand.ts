@@ -233,7 +233,8 @@ export class FileGitDiffContextExpand extends DisposableModel {
   private setupReactions() {
     this.disposers.push(
       reaction(
-        () => this.file.meta.canExpand && Boolean(this.file.content.parsed),
+        () =>
+          this.file.meta.canExpand && Boolean(this.file.content.effectiveDiff),
         (shouldLoad) => {
           if (shouldLoad) {
             void this.loadFileLines();
@@ -244,13 +245,19 @@ export class FileGitDiffContextExpand extends DisposableModel {
 
     this.disposers.push(
       reaction(
-        () => ({
-          canExpand: this.file.meta.canExpand,
-          expandGaps: this.expandGaps,
-          expandState: this.expandState,
-          contextLinesByGapId: this.contextLinesByGapId,
-        }),
-        ({ canExpand, expandGaps, expandState, contextLinesByGapId }) => {
+        () =>
+          Object.keys(this.expandState).length
+            ? {
+                canExpand: this.file.meta.canExpand,
+                expandGaps: this.expandGaps,
+                expandState: this.expandState,
+                contextLinesByGapId: this.contextLinesByGapId,
+              }
+            : null,
+        (state) => {
+          if (!state) return;
+          const { canExpand, expandGaps, expandState, contextLinesByGapId } =
+            state;
           if (!canExpand || expandGaps.length === 0) {
             return;
           }

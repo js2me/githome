@@ -24,6 +24,30 @@ export interface ParsedFileDiff {
 
 const HUNK_HEADER_RE = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/;
 
+// Headers and placeholders need counts, not allocated lines and hunks.
+export const getUnifiedDiffStats = (raw: string) => {
+  let hunks = 0;
+  let lines = 0;
+  let additions = 0;
+  let deletions = 0;
+
+  for (let start = 0; start < raw.length; ) {
+    const prefix = raw[start];
+    if (prefix === '@' && raw[start + 1] === '@') {
+      hunks += 1;
+    } else if (hunks && (prefix === ' ' || prefix === '+' || prefix === '-')) {
+      lines += 1;
+      if (prefix === '+') additions += 1;
+      if (prefix === '-') deletions += 1;
+    }
+    const end = raw.indexOf('\n', start);
+    if (end < 0) break;
+    start = end + 1;
+  }
+
+  return { hunks, lines, additions, deletions };
+};
+
 export const parseUnifiedDiff = (raw: string): ParsedFileDiff => {
   const hunks: DiffHunk[] = [];
   let currentHunk: DiffHunk | null = null;

@@ -4,7 +4,6 @@ import { createRef } from 'yummies/mobx';
 import {
   collectDiffSearchMatchesAsync,
   type DiffSearchFileEntry,
-  type DiffSearchLineEntry,
   type DiffSearchMatch,
   isDiffFileHeaderRowId,
 } from '@/shared/lib/diff/diff-search';
@@ -131,11 +130,10 @@ export class DiffSearchVM extends VM<{
 
   @actionBound registerFile(
     fileKey: string,
-    path: string,
-    lines: DiffSearchLineEntry[],
+    entry: DiffSearchFileEntry,
     scrollToRow: (rowId: string) => void,
   ) {
-    this.files.set(fileKey, { path, lines });
+    this.files.set(fileKey, entry);
     this.scrollHandlers.set(fileKey, scrollToRow);
     if (this.query.trim()) this.scheduleSearch();
   }

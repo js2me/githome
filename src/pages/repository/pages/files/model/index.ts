@@ -183,7 +183,7 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
     return this.globals.routes.mergeRequest.createUrl(
       { projectId: String(projectId), mergeRequestIid },
-      { view: 'changes' },
+      {},
       { mergeQuery: false },
     );
   }

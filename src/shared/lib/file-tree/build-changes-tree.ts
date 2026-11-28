@@ -1,6 +1,6 @@
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
-import { parseUnifiedDiff } from '@/shared/lib/diff/parse-unified-diff';
+import { getUnifiedDiffStats } from '@/shared/lib/diff/parse-unified-diff';
 import { isImageChange } from '@/shared/lib/gitlab/diff/is-image-change';
 import {
   type ChangeFileCategory,
@@ -60,7 +60,7 @@ export const getChangeFileStatus = (
 const getChangeDiffStats = (change: GitLabMergeRequestChangeDC) => {
   if (isImageChange(change)) return { additions: 0, deletions: 0 };
 
-  const parsed = change.diff?.trim() ? parseUnifiedDiff(change.diff) : null;
+  const parsed = change.diff ? getUnifiedDiffStats(change.diff) : null;
 
   return {
     additions: Math.max(change.added_lines ?? 0, parsed?.additions ?? 0),

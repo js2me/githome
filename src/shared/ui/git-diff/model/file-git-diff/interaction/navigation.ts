@@ -10,6 +10,9 @@ import type { FileGitDiff } from '..';
 
 export class FileGitDiffNavigation {
   @observable accessor scrollMargin = 0;
+  @observable private accessor bodyRevealed = false;
+  private stopWatchingArticle?: () => void;
+  private pendingSearchRow?: string;
   private virtualizer?: Virtualizer<Window, HTMLDivElement>;
   private readonly viewportRefs = new WeakMap<
     Virtualizer<Window, HTMLDivElement>,
@@ -50,12 +53,18 @@ export class FileGitDiffNavigation {
           controller.signal,
         );
       }
+      const pending = this.pendingSearchRow;
+      this.pendingSearchRow = undefined;
+      const searchFrame = pending
+        ? requestAnimationFrame(() => this.scrollToRow(pending))
+        : 0;
       this.stopBody = () => {
         stopThreads();
         stopScroll();
         stopMeasuring?.();
         controller.abort();
         cancelAnimationFrame(scrollFrame);
+        cancelAnimationFrame(searchFrame);
       };
     },
   });
@@ -69,6 +78,27 @@ export class FileGitDiffNavigation {
       },
       { fireImmediately: true },
     );
+  }
+
+  get showBody() {
+    return this.bodyRevealed || !this.file.parent.deferFileBodies;
+  }
+
+  @actionBound attachArticle(element: HTMLElement | null) {
+    this.stopWatchingArticle?.();
+    this.stopWatchingArticle = undefined;
+    if (element && !this.bodyRevealed) {
+      this.stopWatchingArticle = this.file.parent.watchFileBody(
+        element,
+        this.revealBody,
+      );
+    }
+  }
+
+  @actionBound revealBody() {
+    this.bodyRevealed = true;
+    this.stopWatchingArticle?.();
+    this.stopWatchingArticle = undefined;
   }
 
   getViewportRef(virtualizer: Virtualizer<Window, HTMLDivElement>) {
@@ -140,6 +170,11 @@ export class FileGitDiffNavigation {
   }
 
   @actionBound scrollToRow(rowId: string) {
+    if (!this.bodyRef.current) {
+      this.pendingSearchRow = rowId;
+      this.revealBody();
+      return;
+    }
     if (this.virtualizer) {
       const index = this.file.rows.virtualRows.findIndex(
         (row) => row.id === rowId,
@@ -154,13 +189,24 @@ export class FileGitDiffNavigation {
   }
 
   private registerSearch(search: DiffSearchVM) {
-    const { rows, meta } = this.file;
+    const { rows, meta, content, expand } = this.file;
     const key = meta.fileKey;
     const stop = autorun(() => {
+      const includeLines = Boolean(
+        content.effectiveDiff && !content.isContentCollapsed,
+      );
+      // Invalidate an active search when context is expanded, without building
+      // all the code rows during registration.
+      void expand.expandState;
+      void expand.fileCacheVersion;
       search.registerFile(
         key,
-        meta.searchFilePath,
-        rows.includeCodeLinesInSearch ? rows.searchLines : [],
+        {
+          path: meta.searchFilePath,
+          get lines() {
+            return includeLines ? rows.searchLines : [];
+          },
+        },
         this.scrollToRow,
       );
     });
@@ -171,6 +217,7 @@ export class FileGitDiffNavigation {
   }
 
   dispose() {
+    this.stopWatchingArticle?.();
     this.watchSearch();
     this.stopSearch?.();
     this.stopBody?.();

@@ -1,8 +1,10 @@
 import { Check } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { Link } from 'mobx-route/react';
+import type { CSSProperties } from 'react';
 import { cva } from 'yummies/css';
 import { cn } from '@/shared/lib/cn';
+import { codeFontSizeKey } from '@/shared/lib/code-view-preferences';
 import {
   getDiffFileElementId,
   getDiffFileHeaderRowId,
@@ -114,6 +116,7 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
 
   return (
     <article
+      ref={navigation.attachArticle}
       id={getDiffFileElementId(fileKey)}
       data-diff-reviewed={isReviewed ? '' : undefined}
       data-diff-auto-reviewable={meta.isAutoReviewable}
@@ -279,7 +282,19 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
         </div>
       )}
 
-      <DiffFileContent model={model} />
+      {navigation.showBody ? (
+        <DiffFileContent model={model} />
+      ) : !isContentCollapsed ? (
+        <div
+          aria-hidden
+          style={
+            {
+              '--diff-code-font-size': `${codeFontSizeKey.value}px`,
+              height: meta.deferredBodyHeight,
+            } as CSSProperties
+          }
+        />
+      ) : null}
     </article>
   );
 });
