@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
-import { ReviewSaveBatch } from './review-save-batch';
-import { readReviewedFiles } from './reviewed-files-note';
+import { readReviewedFiles } from '@/shared/lib/reviewed-files/note';
+import { ReviewSaveBatch } from '@/shared/lib/reviewed-files/save-batch';
 
 const note = (body: string): GitLabNoteDC => ({
   id: 7,
@@ -12,7 +12,7 @@ const note = (body: string): GitLabNoteDC => ({
 });
 
 function setup() {
-  const batch = new ReviewSaveBatch();
+  const batch = new ReviewSaveBatch<GitLabNoteDC>();
   const saveNote = vi.fn(async (body: string, _id?: number) => note(body));
   const enqueue = (path: string, reviewed = true) => {
     batch.enqueue(

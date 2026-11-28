@@ -79,6 +79,19 @@ it('uses the real proxy handler to forward API requests with the app User-Agent'
       body: '{"content":{"raw":"Done"}}',
     });
 
+    const update = await fetch(`${github}/repos/owner/repo/issues/comments/42`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: '{"body":"updated"}',
+    });
+    expect(update.status).toBe(200);
+    expect(calls[2]).toMatchObject({
+      method: 'PATCH',
+      url: '/repos/owner/repo/issues/comments/42',
+      body: '{"body":"updated"}',
+    });
+    expect((await fetch(`${github}/repos/owner/repo`, { method: 'PATCH' })).status).toBe(405);
+
     expect((await fetch(`${github}/repos/owner/redirect`)).status).toBe(502);
     expect((await fetch(`${github}/repos/owner/repo`, { method: 'DELETE' })).status).toBe(405);
     expect((await fetch(`${origin}/forge-proxy/bitbucket/user`)).status).toBe(400);
@@ -86,6 +99,7 @@ it('uses the real proxy handler to forward API requests with the app User-Agent'
     expect(origins).toEqual([
       'https://api.github.com',
       'https://api.bitbucket.org',
+      'https://api.github.com',
       'https://api.github.com',
     ]);
   } finally {

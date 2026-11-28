@@ -78,6 +78,8 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
     for (const comment of posted ?? []) {
       if (!byId.has(comment.id)) byId.set(comment.id, comment);
     }
+    const viewedNote = this.githubReview.viewedFiles.comment;
+    if (viewedNote) byId.set(viewedNote.id, viewedNote);
     return [...byId.values()];
   }
 

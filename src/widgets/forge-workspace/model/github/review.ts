@@ -17,6 +17,7 @@ import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/dif
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
 import { GithubReviewStateModel } from './review-state';
+import { GithubViewedFilesModel } from './viewed-files';
 import { GithubWorkspacePart } from './workspace-part';
 
 type ReviewScope = NonNullable<GithubReviewModel['scope']>;
@@ -117,6 +118,8 @@ export class GithubReviewModel extends GithubWorkspacePart {
     this.parent.unmountSignal,
   );
 
+  readonly viewedFiles = new GithubViewedFilesModel(this);
+
   @computed get isOwnPullRequest() {
     const username = this.account.data?.username;
     return Boolean(
@@ -177,11 +180,7 @@ export class GithubReviewModel extends GithubWorkspacePart {
     });
   }
 
-  private async loadRevisionFile(
-    path: string,
-    ref: string,
-    signal: AbortSignal,
-  ) {
+  private async fileRevision(ref: string, signal: AbortSignal) {
     const { scope, revision } = this;
     if (!scope || !revision)
       throw new LocalizedError('forge.previewUnavailable');
@@ -209,12 +208,27 @@ export class GithubReviewModel extends GithubWorkspacePart {
         })
       : revision.head;
     signal.throwIfAborted();
-    return github.getCommitFile(
-      isBase ? repositoryId : (revision.headRepository ?? repositoryId),
-      path,
+    return {
+      github,
+      repository: isBase
+        ? repositoryId
+        : (revision.headRepository ?? repositoryId),
       sha,
-      signal,
-    );
+    };
+  }
+
+  private async loadRevisionFile(
+    path: string,
+    ref: string,
+    signal: AbortSignal,
+  ) {
+    const { github, repository, sha } = await this.fileRevision(ref, signal);
+    return github.getCommitFile(repository, path, sha, signal);
+  }
+
+  async loadBlobId(path: string, ref: string, signal: AbortSignal) {
+    const { github, repository, sha } = await this.fileRevision(ref, signal);
+    return github.getFileBlobId(repository, path, sha, signal);
   }
 
   loadFileContent = async (path: string, ref: string) => {

@@ -1,0 +1,15 @@
+.portable-markdown ul {
+  list-style: disc;
+}
+
+.portable-markdown ol {
+  list-style: decimal;
+}
+
+.portable-markdown li:has(> input[type="checkbox"]) {
+  list-style: none;
+}
+
+.portable-markdown li > input[type="checkbox"] {
+  margin-inline-end: 0.5em;
+}

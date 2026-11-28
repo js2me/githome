@@ -6,12 +6,12 @@ import type {
 import {
   getFileReviewFingerprint,
   getReviewedFilePath,
-} from './file-review-fingerprint';
+} from '@/shared/lib/reviewed-files/fingerprint';
 import {
-  findReviewedFilesNote,
   formatReviewedFiles,
   readReviewedFiles,
-} from './reviewed-files-note';
+} from '@/shared/lib/reviewed-files/note';
+import { findReviewedFilesNote } from './reviewed-files-note';
 
 const file = {
   path: 'src/<file--> " with\nlinebreak.ts',

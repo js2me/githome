@@ -2,10 +2,10 @@ import { observer } from 'mobx-react-lite';
 import type { GitLabDiscussionDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import { GitDiff } from '@/shared/ui/git-diff';
+import { ReviewFileButton } from '@/shared/ui/review-file-button';
 import { StatusMessage } from '@/shared/ui/status-message';
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 import { DiffVersionPicker } from './diff-version-picker';
-import { ReviewFileButton } from './review-file-button';
 
 const emptyDiscussions: GitLabDiscussionDC[] = [];
 

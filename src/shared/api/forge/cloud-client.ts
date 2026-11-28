@@ -30,6 +30,7 @@ export const createCloudClient = (
     input: string,
     signal: AbortSignal,
     body?: object,
+    method: 'GET' | 'POST' | 'PATCH' = body ? 'POST' : 'GET',
   ): Promise<{ data: T; headers: Headers }> => {
     const url = validateUrl(input);
     const path = url.pathname + url.search;
@@ -38,7 +39,7 @@ export const createCloudClient = (
     const response = await fetch(
       proxied ? `${CLOUD_PROXY_PREFIX}/${provider}${path}` : url.href,
       {
-        method: body ? 'POST' : 'GET',
+        method,
         headers: {
           ...headers,
           Accept: 'application/json',

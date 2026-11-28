@@ -1,23 +1,24 @@
 import { actionBound, computed, observable, reaction } from 'mobx';
 import {
   type GitLabMergeRequestChangeDC,
+  type GitLabNoteDC,
   gitlabApi,
 } from '@/shared/api/gitlab';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import type { Globals } from '@/shared/model/globals';
-import type { MrInfoModel, MrInfoModelParams } from '../../mr-info';
 import {
   getFileReviewFingerprint,
   getReviewedFilePath,
-} from './file-review-fingerprint';
-import { ReviewSaveBatch } from './review-save-batch';
-import {
-  findReviewedFilesNote,
-  readReviewedFiles,
-} from './reviewed-files-note';
+} from '@/shared/lib/reviewed-files/fingerprint';
+import { readReviewedFiles } from '@/shared/lib/reviewed-files/note';
+import { ReviewSaveBatch } from '@/shared/lib/reviewed-files/save-batch';
+import type { Globals } from '@/shared/model/globals';
+import type { MrInfoModel, MrInfoModelParams } from '../../mr-info';
+import { findReviewedFilesNote } from './reviewed-files-note';
 
 const createBatches = () =>
-  observable.map<string, ReviewSaveBatch>(undefined, { deep: false });
+  observable.map<string, ReviewSaveBatch<GitLabNoteDC>>(undefined, {
+    deep: false,
+  });
 const workspaceBatches = new WeakMap<
   Globals,
   ReturnType<typeof createBatches>
@@ -158,7 +159,7 @@ export class ReviewedFiles {
     if (!connection || !mr || !head || !this.isReady) return;
 
     const path = getReviewedFilePath(change);
-    const batch = this.batch ?? new ReviewSaveBatch();
+    const batch = this.batch ?? new ReviewSaveBatch<GitLabNoteDC>();
     this.batches.set(scope, batch);
     const initialNote = this.note;
     // Accepted clicks should still save when the MR page is closed.

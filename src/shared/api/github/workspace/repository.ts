@@ -51,6 +51,9 @@ function decodeBlob(blob: Blob, path: string) {
 const blobPath = (repository: string, sha: string) =>
   `${repositoryPath(repository)}/git/blobs/${encodeURIComponent(sha)}`;
 
+const contentsPath = (id: string, path: string, sha: string) =>
+  `${repositoryPath(id)}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(sha)}`;
+
 export const createGithubRepositoryApi = (request: CloudRequest) => ({
   getDefaultBranch: async (id: string, signal: AbortSignal) =>
     (await request<{ default_branch: string }>(repositoryPath(id), signal)).data
@@ -109,7 +112,7 @@ export const createGithubRepositoryApi = (request: CloudRequest) => ({
     sha: string,
     signal: AbortSignal,
   ) => {
-    const url = `${repositoryPath(id)}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(sha)}`;
+    const url = contentsPath(id, path, sha);
     const { data } = await request<Blob & { sha?: string }>(url, signal);
     // The Contents API omits the body of files over 1 MB even when a blob preview fits our limit.
     if (data.encoding === 'none' && data.sha && data.size <= maxPreviewBytes) {
@@ -117,6 +120,19 @@ export const createGithubRepositoryApi = (request: CloudRequest) => ({
       return decodeBlob(blob.data, path);
     }
     return decodeBlob(data, path);
+  },
+  getFileBlobId: async (
+    id: string,
+    path: string,
+    sha: string,
+    signal: AbortSignal,
+  ) => {
+    const { data } = await request<{ sha?: string }>(
+      contentsPath(id, path, sha),
+      signal,
+    );
+    if (!data.sha) throw new LocalizedError('review.fileVersionIsUnavailable');
+    return data.sha;
   },
   getMergeBase: async (
     id: string,

@@ -2,7 +2,7 @@ import { Check } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { ReviewFileButtonVM } from '../../../model/changes/reviewed-files/review-file-button';
+import { ReviewFileButtonVM } from './model';
 
 export const ReviewFileButton = withPropsViewModel(
   ReviewFileButtonVM,

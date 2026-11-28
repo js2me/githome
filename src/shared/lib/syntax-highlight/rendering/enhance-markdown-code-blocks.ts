@@ -8,19 +8,21 @@ const stripInlineStyles = (root: ParentNode) => {
   }
 };
 
-const waitForVisibility = (element: HTMLElement) =>
+const waitForVisibility = (element: HTMLElement, signal?: AbortSignal) =>
   new Promise<void>((resolve) => {
-    if (typeof IntersectionObserver === 'undefined') {
+    if (signal?.aborted || typeof IntersectionObserver === 'undefined') {
       resolve();
       return;
     }
 
+    const stop = () => {
+      observer.disconnect();
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    };
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting) {
-          observer.disconnect();
-          resolve();
-        }
+        if (entry?.isIntersecting) stop();
       },
       {
         root: null,
@@ -29,6 +31,7 @@ const waitForVisibility = (element: HTMLElement) =>
       },
     );
 
+    signal?.addEventListener('abort', stop, { once: true });
     observer.observe(element);
   });
 
@@ -69,6 +72,7 @@ const enhanceCodeBlock = async (pre: HTMLElement, theme: SyntaxTheme) => {
 export const enhanceMarkdownCodeBlocks = async (
   root: HTMLElement,
   theme: SyntaxTheme,
+  signal?: AbortSignal,
 ) => {
   const blocks = root.querySelectorAll<HTMLElement>(
     'pre.code, pre.highlight, pre.js-syntax-highlight, .markdown-code-block pre, pre > code',
@@ -87,9 +91,10 @@ export const enhanceMarkdownCodeBlocks = async (
     }
   }
 
-  await waitForVisibility(root);
+  await waitForVisibility(root, signal);
 
   for (const pre of preElements) {
+    if (signal?.aborted) return;
     await enhanceCodeBlock(pre, theme);
   }
 };

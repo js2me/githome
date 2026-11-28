@@ -174,7 +174,7 @@
   "forge.repositories": "Repositories",
   "forge.reviewDismissed": "Review dismissed",
   "forge.reviews": "Reviews",
-  "forge.reviewStateUnavailable": "Viewed status or thread resolution is unavailable on GitHub.",
+  "forge.reviewStateUnavailable": "GitHub thread resolution is unavailable.",
   "forge.reviewSummary": "Review summary",
   "forge.pullRequests": "Pull requests",
   "forge.previewUnavailable": "This file is not available for preview.",

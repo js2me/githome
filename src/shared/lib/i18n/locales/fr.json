@@ -174,7 +174,7 @@
   "forge.repositories": "Dépôts",
   "forge.reviewDismissed": "Revue révoquée",
   "forge.reviews": "Revues",
-  "forge.reviewStateUnavailable": "Le statut de consultation ou la résolution des discussions est indisponible sur GitHub.",
+  "forge.reviewStateUnavailable": "La résolution des discussions via GitHub est indisponible.",
   "forge.reviewSummary": "Résumé de la revue",
   "forge.pullRequests": "Demandes de tirage",
   "forge.previewUnavailable": "Ce fichier ne peut pas être prévisualisé.",

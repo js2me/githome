@@ -1,11 +1,10 @@
 import { actionBound, observable, observableRef, runInAction } from 'mobx';
-import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import {
   formatReviewedFiles,
   type ReviewedFile,
   readReviewedFiles,
-} from './reviewed-files-note';
+} from './note';
 
 const BATCH_WINDOW_MS = 300;
 
@@ -16,26 +15,28 @@ type ReviewChange = {
   file: Promise<PromiseSettledResult<ReviewedFile | null>>;
 };
 
-type SaveContext = {
-  readNote: () => GitLabNoteDC | undefined;
-  saveNote: (body: string, id?: number) => Promise<GitLabNoteDC>;
+type ReviewNote = { id: number; body: string };
+
+type SaveContext<Note extends ReviewNote> = {
+  readNote: () => Note | undefined;
+  saveNote: (body: string, id?: number) => Promise<Note>;
   onSaved: () => void;
 };
 
-export class ReviewSaveBatch {
+export class ReviewSaveBatch<Note extends ReviewNote> {
   readonly pending = observable.map<string, ReviewChange>(undefined, {
     deep: false,
   });
-  @observableRef accessor note: GitLabNoteDC | undefined = undefined;
+  @observableRef accessor note: Note | undefined = undefined;
   @observableRef accessor failure: { path: string; error: Error } | null = null;
 
   private queued = new Map<string, ReviewChange>();
-  private context?: SaveContext;
+  private context?: SaveContext<Note>;
   private timer?: ReturnType<typeof setTimeout>;
   private writing = false;
 
   @actionBound
-  enqueue(path: string, change: ReviewChange, context: SaveContext) {
+  enqueue(path: string, change: ReviewChange, context: SaveContext<Note>) {
     this.pending.set(path, change);
     this.queued.set(path, change);
     this.context = context;

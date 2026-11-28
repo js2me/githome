@@ -1,5 +1,6 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { cn } from '@/shared/lib/cn';
+import { Markdown } from '@/shared/ui/markdown';
 import { GitlabMarkdownVM } from './model';
 import './styles.css';
 
@@ -14,17 +15,7 @@ export const GitLabMarkdown = withPropsViewModel(
     }
 
     if (!hasScope || hasError) {
-      return (
-        <div
-          className={cn(
-            'whitespace-pre-wrap break-words text-sm leading-relaxed',
-            italic && 'text-slate-500 italic dark:text-slate-400',
-            className,
-          )}
-        >
-          {text}
-        </div>
-      );
+      return <Markdown text={text} className={className} italic={italic} />;
     }
 
     if (html === null) {

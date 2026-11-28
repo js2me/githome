@@ -171,7 +171,7 @@
   "forge.repositories": "仓库",
   "forge.reviewDismissed": "评审已撤销",
   "forge.reviews": "评审",
-  "forge.reviewStateUnavailable": "GitHub 上无法读取文件查看状态或解决讨论。",
+  "forge.reviewStateUnavailable": "无法通过 GitHub 解决评审讨论。",
   "forge.reviewSummary": "评审摘要",
   "forge.pullRequests": "拉取请求",
   "forge.previewUnavailable": "无法预览此文件。",

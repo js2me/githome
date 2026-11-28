@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import type { GithubReviewEvent } from '@/shared/api/github/workspace/review';
 import { type MessageKey, t } from '@/shared/lib/i18n';
+import { Markdown } from '@/shared/ui/markdown';
 import type { GithubReviewModel } from '../../model/github/review';
 import { ForgeQueryStatus } from '../query-status';
 
@@ -36,11 +37,7 @@ export const GithubReviewActions = observer(
               {review.user?.name || review.user?.login}{' '}
               <span className="text-fg-muted">· {t(labels[review.state])}</span>
             </p>
-            {review.body && (
-              <p className="whitespace-pre-wrap break-words text-sm">
-                {review.body}
-              </p>
-            )}
+            {review.body && <Markdown text={review.body} />}
           </li>
         ))}
       </ul>

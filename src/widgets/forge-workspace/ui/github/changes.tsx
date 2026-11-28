@@ -3,11 +3,11 @@ import { t } from '@/shared/lib/i18n';
 import { ChangesFileTree } from '@/shared/ui/changes-file-tree';
 import { GitDiff } from '@/shared/ui/git-diff';
 import { DiffSearchProvider } from '@/shared/ui/git-diff/components/diff-search';
+import { ReviewFileButton } from '@/shared/ui/review-file-button';
 import type { GithubReviewModel } from '../../model/github/review';
 import { ForgeLoadMore } from '../load-more';
 import { ForgeQueryStatus } from '../query-status';
 import { GithubReviewActions } from './review-actions';
-import { GithubViewedButton } from './viewed-button';
 
 export const GithubChanges = observer(
   ({
@@ -18,7 +18,8 @@ export const GithubChanges = observer(
     includeReview?: boolean;
   }) => {
     const { changes, files, inline, revision, state, fileNavigation } = model;
-    const hasViewedState = Boolean(state.viewedFiles.data);
+    const { viewedFiles } = model;
+    const viewedError = viewedFiles.error;
     const total = model.parent.pullRequest.data?.changedFiles ?? 0;
     if (!revision) return <p role="alert">{t('diff.couldNotLoadDiff2')}</p>;
 
@@ -37,7 +38,14 @@ export const GithubChanges = observer(
           <ForgeQueryStatus query={changes} />
           <ForgeQueryStatus query={inline} />
           {state.error && <p role="alert">{state.error}</p>}
-          {(state.viewedFiles.error || state.threads.error) && (
+          {viewedError && (
+            <p role="alert">
+              {viewedError instanceof Error
+                ? viewedError.message
+                : `${viewedError.path} ${t('review.couldNotSaveViewedStatus')} ${viewedError.error.message}`}
+            </p>
+          )}
+          {state.threads.error && (
             <p role="status" className="text-fg-muted text-sm">
               {t('forge.reviewStateUnavailable')}
             </p>
@@ -59,22 +67,15 @@ export const GithubChanges = observer(
                 submitCommentError={model.inlineError}
                 onAddComment={model.addComment}
                 onClearSubmitError={model.clearInlineError}
-                isFileReviewed={
-                  hasViewedState
-                    ? (file) => state.viewed.has(file.new_path)
-                    : undefined
-                }
-                renderFileAction={
-                  hasViewedState
-                    ? (file, onChange) => (
-                        <GithubViewedButton
-                          model={state}
-                          path={file.new_path}
-                          onChange={onChange}
-                        />
-                      )
-                    : undefined
-                }
+                renderFileAction={(change, onReviewedChange) => (
+                  <ReviewFileButton
+                    review={viewedFiles}
+                    change={change}
+                    head={revision.head}
+                    base={revision.base}
+                    onReviewedChange={onReviewedChange}
+                  />
+                )}
                 onResolveThread={state.resolve}
                 resolvingDiscussionId={state.savingThread}
                 activeFile={fileNavigation.activeFile}

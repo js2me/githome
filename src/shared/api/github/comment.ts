@@ -11,6 +11,7 @@ export interface Comment {
   body: string;
   user: User | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export const mapAccount = (user: User): ForgeAccount => ({

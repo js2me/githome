@@ -2,6 +2,7 @@ import type { CloudCredentials } from '../forge/connection';
 import { createGithubClient } from './client';
 import { createGithubMutations } from './mutations';
 import { createGithubQueries } from './queries';
+import { createGithubViewedNoteApi } from './workspace/comments/viewed-note';
 import { createGithubRepositoryApi } from './workspace/repository';
 import { createGithubReviewApi } from './workspace/review';
 import { createGithubReviewStateApi } from './workspace/review-state';
@@ -16,6 +17,7 @@ export const createGithubAdapter = (
     ...createGithubRepositoryApi(request),
     ...createGithubReviewApi(request),
     ...createGithubReviewStateApi(request),
+    ...createGithubViewedNoteApi(request),
   };
 };
 

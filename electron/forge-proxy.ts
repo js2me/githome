@@ -35,7 +35,11 @@ export const createForgeProxyHandler = (
   if (!url.startsWith(`${CLOUD_PROXY_PREFIX}/`)) return false;
   const target = resolveCloudProxyTarget(url);
 
-  if (!target || (req.method !== 'GET' && req.method !== 'POST')) {
+  const canPatchComment =
+    req.method === 'PATCH' &&
+    target?.origin === CLOUD_API.github.origin &&
+    /^\/repos\/[\w.-]+\/[\w.-]+\/issues\/comments\/[1-9]\d*$/.test(target.pathname);
+  if (!target || (req.method !== 'GET' && req.method !== 'POST' && !canPatchComment)) {
     res.writeHead(target ? 405 : 400).end();
     return true;
   }

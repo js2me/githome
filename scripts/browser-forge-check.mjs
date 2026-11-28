@@ -12,8 +12,23 @@ try {
   const errors = [];
   const posted = { github: [], bitbucket: [] };
   const commentPages = { github: [], bitbucket: [] };
+  const githubDescription = [
+    '## Markdown overview', '',
+    '**Bold description** and `inline()` with [a link](https://example.com/docs).',
+    'The next line.', '',
+    '- A list item',
+    '- [x] Done', '',
+    '| Field | Value |', '| --- | --- |', '| Query | Ready |', '',
+    '```ts', 'const answer = 42;', '```', '',
+    '<strong onclick="0" class="hidden">Safe markup</strong>',
+  ].join('\n');
+  const inlineMarkdown = '**Existing inline review**\n\n```ts\nconst inline = true;\n```';
   const githubWrites = [];
-  let viewed = false;
+  let viewedNote;
+  let rejectThreadGraphql = false;
+  const viewedWrites = [];
+  const foreignNote = { id: 990, user: { login: 'other' }, body:
+    '👀\n\n<!-- githome-reviewed-files:v1\n[]\n-->', created_at: '2026-01-01' };
   let resolved = false;
   page.on('pageerror', (error) => errors.push(error));
   await page.setRequestInterception(true);
@@ -47,7 +62,7 @@ try {
     const author = { login: 'other', name: 'Other Author' };
     const pull = github
       ? {
-          number: 7, title: 'Common review', html_url: link, body: 'Description',
+          number: 7, title: 'Common review', html_url: link, body: githubDescription,
           state: 'open', user: author, node_id: 'github-pr-node', changed_files: 1, updated_at: '2026-02-20T00:00:00Z',
           head: { ref: 'feature', sha: 'headsha', repo: { full_name: 'octo/demo' } },
           base: { ref: 'main', sha: 'basesha' },
@@ -78,25 +93,17 @@ try {
       const { query, variables } = JSON.parse(request.postData());
       const pageInfo = { endCursor: null, hasNextPage: false };
       const status = () => ({ isResolved: resolved, viewerCanResolve: !resolved, viewerCanUnresolve: resolved });
-      if (query.includes('query ViewedFiles')) {
-        assert.equal(variables.id, 'github-pr-node');
-        response = { data: { node: { files: { pageInfo, nodes: [
-          { path: 'src/demo.js', viewerViewedState: viewed ? 'VIEWED' : 'UNVIEWED' },
-        ] } } } };
-      } else if (query.includes('query SearchPullRequests')) {
+      if (query.includes('query SearchPullRequests')) {
         assert.match(variables.search, /repo:octo\/demo is:pr is:open .*in:title "Common review"/);
         response = { data: { search: { pageInfo, nodes: [{
           id: 'github-pr-node', number: 7, title: 'Common review', body: 'Description', url: link, state: 'OPEN',
           author, headRefName: 'feature', baseRefName: 'main', updatedAt: '2026-02-20T00:00:00Z',
         }] } } };
       } else if (query.includes('query ReviewThreads')) {
-        response = { data: { node: { reviewThreads: { pageInfo, nodes: [
-          { id: 'thread-300', ...status(), comments: { nodes: [{ databaseId: 300 }] } },
-        ] } } } };
-      } else if (query.includes('mutation FileViewed')) {
-        assert.deepEqual(variables, { id: 'github-pr-node', path: 'src/demo.js' });
-        viewed = !query.includes('unmarkFileAsViewed');
-        response = { data: { [viewed ? 'markFileAsViewed' : 'unmarkFileAsViewed']: { clientMutationId: null } } };
+        response = rejectThreadGraphql ? { errors: [{ message: 'Resource not accessible by token' }] }
+          : { data: { node: { reviewThreads: { pageInfo, nodes: [
+              { id: 'thread-300', ...status(), comments: { nodes: [{ databaseId: 300 }] } },
+            ] } } } };
       } else if (query.includes('mutation ThreadResolved')) {
         assert.equal(variables.id, 'thread-300');
         resolved = !query.includes('unresolveReviewThread');
@@ -144,7 +151,7 @@ try {
         const payload = JSON.parse(request.postData());
         githubWrites.push(payload);
         response = makeComment(301, payload.body, { path: payload.path, side: payload.side, line: payload.line });
-      } else response = [makeComment(300, 'Existing inline review', { path: 'src/demo.js', side: 'RIGHT', line: 1 })];
+      } else response = [makeComment(300, inlineMarkdown, { path: 'src/demo.js', side: 'RIGHT', line: 1 })];
     } else if (github && path === `${pullsPath}/7/comments/300/replies`) {
       const payload = JSON.parse(request.postData());
       githubWrites.push(payload);
@@ -159,12 +166,28 @@ try {
     else if (path === `${pullsPath}/7`) response = pull;
     else if (!github && path === `${commentsPath}/101`) response = inline;
     else if (!github && path === `${commentsPath}/102`) response = reply;
+    else if (github && path === '/repos/octo/demo/issues/comments/900' && request.method() === 'PATCH') {
+      const { body } = JSON.parse(request.postData());
+      viewedWrites.push('PATCH');
+      viewedNote = { ...viewedNote, body, updated_at: '2026-01-02' };
+      response = viewedNote;
+    }
     else if (path === commentsPath) {
       if (request.method() === 'POST') {
         const payload = JSON.parse(request.postData());
         const body = github ? payload.body : payload.content.raw;
-        response = makeComment(201 + posted[provider].length, body);
-        posted[provider].push(response);
+        if (github && body.startsWith('👀\n\n<!-- githome-reviewed-files:v1\n')) {
+          viewedWrites.push('POST');
+          viewedNote = makeComment(900, body);
+          response = viewedNote;
+        } else {
+          response = makeComment(201 + posted[provider].length, body);
+          posted[provider].push(response);
+        }
+      } else if (github && url.searchParams.get('per_page') === '100') {
+        const second = url.searchParams.get('page') === '2';
+        if (!second) headers.link = `<https://api.github.com${commentsPath}?per_page=100&page=2>; rel="next"`;
+        response = second && viewedNote ? [viewedNote, foreignNote] : [foreignNote];
       } else {
         const second = url.searchParams.get('page') === '2';
         commentPages[provider].push(second ? 2 : 1);
@@ -247,11 +270,26 @@ try {
     await row.click();
     await byText('//main//h1', '#7 Common review').wait();
     assert.match(new URL(page.url()).pathname, new RegExp(`/forge/[^/]+/${slug}/demo/pull-requests/7$`));
+    if (provider === 'github') {
+      await byText('//main//h2', 'Markdown overview').wait();
+      await byText('//main//strong', 'Bold description').wait();
+      await byText('//main//code', 'inline()').wait();
+      await byText('//main//pre/code', 'const answer = 42;').wait();
+      await page.waitForSelector('main .portable-markdown p > br');
+      await page.waitForSelector('main .portable-markdown pre[data-shiki-enhanced="true"]');
+      await byText('//main//td', 'Ready').wait();
+      await page.waitForSelector('main .portable-markdown input[type="checkbox"]:checked:disabled');
+      assert.equal(await page.$eval('main .portable-markdown a', (anchor) => anchor.href), 'https://example.com/docs');
+      assert.equal(await page.$eval('main .portable-markdown strong:last-child', (node) =>
+        node.closest('.portable-markdown')?.querySelector('[onclick], .hidden') === null,
+      ), true);
+    }
     const message = `Comment for ${provider}`;
     await byText('//main//li//p', 'Existing comment 1').wait();
-    await page.locator('::-p-xpath(//main//form[.//button[normalize-space(.)="Post comment"]]//textarea)').fill(message);
+    await page.locator('::-p-xpath(//main//form[.//button[normalize-space(.)="Post comment"]]//textarea)').fill(`**${message}**`);
     await byText('//main//button', 'Post comment').click();
-    await byText('//main//li//p', message).wait();
+    await byText('//main//li//strong', message).wait();
+    assert.equal(posted[provider][0].body ?? posted[provider][0].content.raw, `**${message}**`);
     assert.deepEqual(commentPages[provider], [1]);
     assert.equal(posted[provider].length, 1);
 
@@ -264,35 +302,53 @@ try {
     if (provider === 'github') {
       await byText('//main//button', 'Changes').click();
       await page.waitForSelector('main .git-diff');
-      await byText('//main//div[contains(@class,"whitespace-pre-wrap")]', 'Existing inline review').wait();
+      await byText('//main//strong', 'Existing inline review').wait();
+      await byText('//main//pre/code', 'const inline = true;').wait();
       await page.hover("main .git-diff-code--added");
       await page.locator('main [data-diff-row-id]:has(.git-diff-code--added) button[title="Add a comment"]').click();
-      await page.locator('main textarea[placeholder="Write a comment…"]').fill('New inline review');
+      await page.locator('main textarea[placeholder="Write a comment…"]').fill('**New inline review**');
       await byText('//main//button', 'Comment').click();
-      await byText('//main//div[contains(@class,"whitespace-pre-wrap")]', 'New inline review').wait();
+      await byText('//main//strong', 'New inline review').wait();
       await byText('//main//button', 'Reply').click();
-      await page.locator('main textarea[placeholder="Write a reply…"]').fill('Thread response');
+      await page.locator('main textarea[placeholder="Write a reply…"]').fill('*Thread response*');
       await page.locator('::-p-xpath(//textarea[@placeholder="Write a reply…"]/ancestor::div[.//button[normalize-space(.)="Reply"]][1]//button[normalize-space(.)="Reply"])').click();
-      await byText('//main//div[contains(@class,"whitespace-pre-wrap")]', 'Thread response').wait();
+      await byText('//main//em', 'Thread response').wait();
       await byText('//main//button', 'Resolve thread').click();
       await page.waitForFunction(() => document.querySelector('.git-diff-line-thread-avatars button'));
       assert.equal(resolved, true);
       await page.locator('main button[aria-label="Mark as viewed"]').click();
       await page.waitForSelector('main [data-diff-reviewed]');
-      assert.equal(viewed, true);
+      await page.waitForSelector('main button[aria-label="Unmark as viewed"]:not([aria-busy="true"])');
+      assert.deepEqual(viewedWrites, ['POST']);
+      assert.match(viewedNote.body, /"path":"src\/demo.js"/);
+      await page.locator('::-p-xpath(//main//form[.//button[normalize-space(.)="Approve"]]//textarea)').fill('**Review summary**');
       await byText('//main//button', 'Approve').click();
       await byText('//main//span', '· Approved').wait();
+      await byText('//main//strong', 'Review summary').wait();
       assert.deepEqual(githubWrites, [
-        { body: 'New inline review', path: 'src/demo.js', commit_id: 'headsha', side: 'RIGHT', line: 1 },
-        { body: 'Thread response' },
-        { event: 'APPROVE', commit_id: 'headsha' },
+        { body: '**New inline review**', path: 'src/demo.js', commit_id: 'headsha', side: 'RIGHT', line: 1 },
+        { body: '*Thread response*' },
+        { event: 'APPROVE', commit_id: 'headsha', body: '**Review summary**' },
       ]);
     }
+    rejectThreadGraphql = true;
     await page.reload();
     await byText('//main//h1', '#7 Common review').wait();
     if (provider === 'github') {
+      await byText('//main//p', 'GitHub thread resolution is unavailable.').wait();
       await page.waitForSelector('main [data-diff-reviewed]');
       assert.match(page.url(), /[?&]view=changes/);
+      await byText('//main//button', 'Overview').click();
+      await byText('//main//li//p', '👀').wait();
+      assert.equal(await page.locator('main').map((main) =>
+        main.textContent.includes('githome-reviewed-files:v1'),
+      ).wait(), false);
+      await byText('//main//button', 'Changes').click();
+      await byText('//main//summary//span', 'Viewed files').click();
+      await page.locator('main button[aria-label="Unmark as viewed"]').click();
+      await page.waitForSelector('main button[aria-label="Mark as viewed"]:not([aria-busy="true"])');
+      assert.deepEqual(viewedWrites, ['POST', 'PATCH']);
+      assert.equal(viewedNote.body, '👀\n\n<!-- githome-reviewed-files:v1\n[]\n-->');
     }
     await byText('//main//button', 'Back').click();
     await row.wait();

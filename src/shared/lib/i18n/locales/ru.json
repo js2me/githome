@@ -180,7 +180,7 @@
   "forge.repositories": "Репозитории",
   "forge.reviewDismissed": "Ревью отозвано",
   "forge.reviews": "Ревью",
-  "forge.reviewStateUnavailable": "Статус просмотра или закрытие тредов недоступны в GitHub.",
+  "forge.reviewStateUnavailable": "Закрытие тредов через GitHub недоступно.",
   "forge.reviewSummary": "Комментарий к ревью",
   "forge.pullRequests": "Пул-реквесты",
   "forge.previewUnavailable": "Предпросмотр этого файла недоступен.",

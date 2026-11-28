@@ -7,10 +7,33 @@ import {
   runInAction,
 } from 'mobx';
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
+import { getReviewedFilePath } from '@/shared/lib/reviewed-files/fingerprint';
+import type { ReviewedFile } from '@/shared/lib/reviewed-files/note';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { OnReviewedChange } from '@/shared/ui/git-diff/model/git-diff-vm';
-import { getReviewedFilePath } from './file-review-fingerprint';
-import type { ReviewedFiles } from './reviewed-files';
+
+interface ReviewedFiles {
+  readonly files: ReadonlyMap<string, ReviewedFile>;
+  readonly isReady: boolean;
+  pendingStatus(
+    path: string,
+    head: string,
+    base: string | null,
+  ): boolean | undefined;
+  fingerprint(
+    change: GitLabMergeRequestChangeDC,
+    head: string,
+    base: string | null,
+    signal: AbortSignal,
+  ): Promise<string>;
+  setReviewed(
+    change: GitLabMergeRequestChangeDC,
+    head: string,
+    base: string | null,
+    reviewed: boolean,
+    knownFingerprint?: string,
+  ): void;
+}
 
 interface ReviewFileButtonProps {
   review: ReviewedFiles;

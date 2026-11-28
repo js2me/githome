@@ -21,12 +21,9 @@ const resourceKey = ({ session, resource, id }: Scope, ...parts: string[]) =>
     id,
     ...parts,
   );
-const filesKey = (scope: Scope) =>
-  resourceKey(scope, 'viewed-files', scope.revision.base, scope.revision.head);
 const threadsKey = (scope: Scope) => resourceKey(scope, 'review-threads');
 
 export class GithubReviewStateModel extends ReviewStateScope {
-  @observable accessor savingFile: string | null = null;
   @observable accessor savingThread: string | null = null;
   @observable accessor error: string | null = null;
 
@@ -35,15 +32,6 @@ export class GithubReviewStateModel extends ReviewStateScope {
     const id = this.review.parent.pullRequest.data?.nodeId;
     return scope && id && revision ? { ...scope, id, revision } : null;
   }
-
-  readonly viewedFiles = createScopedQuery({
-    scope: () => this.scope,
-    disabledKey: ['github-viewed', null],
-    abortSignal: this.review.parent.unmountSignal,
-    queryKey: filesKey,
-    queryFn: ({ id, github }, signal) => github.listViewedFiles(id, signal),
-    queryOptions: { retry: false },
-  });
 
   readonly threads = createScopedQuery({
     scope: () => this.scope,
@@ -63,49 +51,8 @@ export class GithubReviewStateModel extends ReviewStateScope {
     return map;
   }
 
-  @computed get viewed() {
-    return new Set(this.viewedFiles.data ?? []);
-  }
-
   @actionBound clearError() {
     this.error = null;
-  }
-
-  @actionBound async markViewed(
-    path: string,
-    viewed: boolean,
-    onSaved: () => void,
-  ) {
-    const scope = this.scope;
-    const signal = this.review.parent.unmountSignal;
-    if (!scope || !this.viewedFiles.data || this.savingFile) return;
-    const { showChanges } = this.review;
-    this.clearError();
-    this.savingFile = path;
-    try {
-      await scope.github.setFileViewed(scope.id, path, viewed, signal);
-      if (signal.aborted) return;
-      const key = filesKey(scope);
-      await queryClient.cancelQueries({ queryKey: key, exact: true });
-      if (this.scope === scope && this.review.showChanges === showChanges)
-        onSaved();
-      queryClient.setQueryData<string[]>(key, (files) =>
-        viewed
-          ? [...new Set([...(files ?? []), path])]
-          : files?.filter((file) => file !== path),
-      );
-    } catch (error) {
-      if (this.scope === scope)
-        runInAction(() => {
-          this.error =
-            error instanceof Error
-              ? error.message
-              : new LocalizedError('review.couldNotSaveTheViewedStatus')
-                  .message;
-        });
-    } finally {
-      runInAction(() => (this.savingFile = null));
-    }
   }
 
   @actionBound async resolve(id: string, resolved: boolean) {

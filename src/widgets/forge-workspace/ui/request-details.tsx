@@ -2,6 +2,11 @@ import { observer } from 'mobx-react-lite';
 import { MrStateBadge } from '@/entities/gitlab-merge-requests';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
+import {
+  REVIEWED_FILES_EMOJI,
+  readReviewedFiles,
+} from '@/shared/lib/reviewed-files/note';
+import { Markdown, MarkdownBaseUrl } from '@/shared/ui/markdown';
 import type { ForgeWorkspaceVM } from '../model/workspace';
 import { GithubChanges } from './github/changes';
 import { GithubReviewActions } from './github/review-actions';
@@ -21,7 +26,7 @@ export const ForgeRequestDetails = observer(
       <div className="grid min-w-0 gap-4">
         <ForgeQueryStatus query={model.pullRequest} />
         {pullRequest && (
-          <>
+          <MarkdownBaseUrl.Provider value={webUrl?.href}>
             <h1 className="break-words font-bold text-xl">
               #{pullRequest.number} {pullRequest.title}
             </h1>
@@ -72,11 +77,7 @@ export const ForgeRequestDetails = observer(
               <GithubChanges model={review} />
             ) : (
               <>
-                {pullRequest.description && (
-                  <p className="whitespace-pre-wrap break-words">
-                    {pullRequest.description}
-                  </p>
-                )}
+                <Markdown text={pullRequest.description} />
                 {github && pullRequest.revision && (
                   <GithubReviewActions model={review} />
                 )}
@@ -96,9 +97,13 @@ export const ForgeRequestDetails = observer(
                       <p className="font-semibold text-sm">
                         {comment.author?.name}
                       </p>
-                      <p className="whitespace-pre-wrap break-words">
-                        {comment.body}
-                      </p>
+                      <Markdown
+                        text={
+                          readReviewedFiles(comment.body)
+                            ? REVIEWED_FILES_EMOJI
+                            : comment.body
+                        }
+                      />
                     </li>
                   ))}
                 </ul>
@@ -136,7 +141,7 @@ export const ForgeRequestDetails = observer(
                 )}
               </>
             )}
-          </>
+          </MarkdownBaseUrl.Provider>
         )}
       </div>
     );
