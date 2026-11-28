@@ -1,4 +1,5 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { type ViewModelProps, withViewModel } from 'mobx-view-model-react';
+import type { ReactNode } from 'react';
 import { cva } from 'yummies/css';
 import { t } from '@/shared/lib/i18n';
 import { DiffFileCopyVM } from '../../model/copy-file';
@@ -21,14 +22,18 @@ const diffFileCopyButtonVariants = cva(
   },
 );
 
-export const DiffFileCopyButton = withPropsViewModel(
+interface DiffFileCopyButtonProps extends ViewModelProps<DiffFileCopyVM> {
+  label: string;
+  compact?: boolean;
+  icon: ReactNode;
+  getValue: () => string | Promise<string>;
+}
+
+// Keep the React icon out of the VM payload so MobX never compares its owner tree.
+export const DiffFileCopyButton = withViewModel(
   DiffFileCopyVM,
-  ({ model }) => {
-    const {
-      payload: { label, compact, icon },
-      clipboard: { status },
-      copy: handleCopy,
-    } = model;
+  ({ model, label, compact, icon, getValue }: DiffFileCopyButtonProps) => {
+    const { status } = model;
     return (
       <button
         className={diffFileCopyButtonVariants({ compact })}
@@ -43,7 +48,7 @@ export const DiffFileCopyButton = withPropsViewModel(
         aria-label={label}
         disabled={status === 'copied'}
         onClick={() => {
-          void handleCopy();
+          void model.copy(getValue);
         }}
       >
         {status === 'copied' ? (

@@ -83,6 +83,7 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
 
   const { isFileExpanded, isReviewed, isContentCollapsed } = content;
   const isExpanded = isFileExpanded && !isContentCollapsed;
+  const { showBody } = navigation;
   const toggleLabel = t(isExpanded ? 'diff.collapseFile' : 'diff.expandFile');
 
   const { isFileCommentOpen } = comments;
@@ -174,19 +175,23 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
               searchFilePath
             )}
           </span>
-          <div className="flex shrink-0 items-center">
-            <DiffFileCopyButton
-              compact
-              label={t('diff.copyPath')}
-              icon={<CopyPathIcon />}
-              getValue={() => filePath}
-            />
-            <DiffFileCopyButton
-              compact
-              label={t('diff.copyName')}
-              icon={<CopyNameIcon />}
-              getValue={() => getFileNameFromPath(filePath)}
-            />
+          <div className="flex min-h-5 min-w-10 shrink-0 items-center">
+            {showBody && (
+              <>
+                <DiffFileCopyButton
+                  compact
+                  label={t('diff.copyPath')}
+                  icon={<CopyPathIcon />}
+                  getValue={() => filePath}
+                />
+                <DiffFileCopyButton
+                  compact
+                  label={t('diff.copyName')}
+                  icon={<CopyNameIcon />}
+                  getValue={() => getFileNameFromPath(filePath)}
+                />
+              </>
+            )}
           </div>
         </div>
 
@@ -210,13 +215,16 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
         )}
 
         <div className="ml-2 flex shrink-0 items-center">
-          {!model.images && (
-            <DiffFileCopyButton
-              label={t('diff.copyContents')}
-              icon={<CopyContentIcon />}
-              getValue={content.copyFileContent}
-            />
-          )}
+          {!model.images &&
+            (showBody ? (
+              <DiffFileCopyButton
+                label={t('diff.copyContents')}
+                icon={<CopyContentIcon />}
+                getValue={content.copyFileContent}
+              />
+            ) : (
+              <span className="size-7" aria-hidden />
+            ))}
           {openInFilesHref && (
             <Link
               className={cn(
@@ -282,7 +290,7 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
         </div>
       )}
 
-      {navigation.showBody ? (
+      {showBody ? (
         <DiffFileContent model={model} />
       ) : !isContentCollapsed ? (
         <div

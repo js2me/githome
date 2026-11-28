@@ -25,4 +25,6 @@ export const DiffSearchProvider = withPropsViewModel(
       {model.payload.children}
     </DiffSearchContext.Provider>
   ),
+  // React children can contain the whole diff. Compare their identity only.
+  { vmConfig: { payloadComputed: false, comparePayload: 'shallow' } },
 );

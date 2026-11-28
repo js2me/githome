@@ -1435,6 +1435,10 @@ try {
   await page.waitForSelector(`${tree} [data-changes-file-id]`);
   const mountedRows = await page.$$eval(`${tree} .changes-file-tree__row`, rows => rows.length);
   check('large MR mounts only nearby tree rows', mountedRows < 60, `${mountedRows} rows in the DOM`);
+  const copyPath = 'button[aria-label="копировать путь"]';
+  const mountedCopyButtons = await page.$$eval(`.git-diff ${copyPath}`, buttons => buttons.length);
+  check('large MR does not mount copy controls for off-screen files',
+    mountedCopyButtons < 60, `${mountedCopyButtons} copy path buttons in the DOM`);
   for (const [kind, row] of [['folder', 'button[aria-expanded]'], ['file', '[data-changes-file-id]']]) {
     const icon = await page.$eval(`${tree} ${row} .changes-file-tree__row-icon img`, async image => {
       await image.decode().catch(() => {});
@@ -1505,6 +1509,17 @@ try {
       document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 2,
   ));
   await checkTsxColors('.git-diff > article:last-child', 'TSX colors appear at the bottom of a 255-file MR');
+  const lastCopyButton = `.git-diff > article:last-child ${copyPath}`;
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (text) => { window.copiedDiffPath = text; },
+    });
+  });
+  await page.click(lastCopyButton);
+  await page.waitForSelector(`${lastCopyButton}[title="Скопировано"]`);
+  check('copy works once an off-screen file is revealed',
+    (await page.evaluate(() => window.copiedDiffPath)) === lastPath);
 } catch (error) {
   check('large MR tree navigation', false, String(error));
 }

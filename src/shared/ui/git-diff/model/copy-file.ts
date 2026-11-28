@@ -1,14 +1,16 @@
-import type { ReactNode } from 'react';
+import { actionBound, observableRef } from 'mobx';
 import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { VM } from '@/shared/lib/view-models/vm';
 
-export class DiffFileCopyVM extends VM<{
-  label: string;
-  icon: ReactNode;
-  getValue: () => string | Promise<string>;
-  compact?: boolean;
-}> {
-  readonly clipboard = new ClipboardFeedback(this.unmountSignal);
+export class DiffFileCopyVM extends VM {
+  @observableRef private accessor clipboard: ClipboardFeedback | undefined;
 
-  readonly copy = () => this.clipboard.copy(this.payload.getValue);
+  get status() {
+    return this.clipboard?.status ?? 'idle';
+  }
+
+  @actionBound copy(getValue: () => string | Promise<string>) {
+    this.clipboard ??= new ClipboardFeedback(this.unmountSignal);
+    return this.clipboard.copy(getValue);
+  }
 }
