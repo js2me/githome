@@ -30,7 +30,6 @@ interface FileReview {
 interface Regions {
   tree: ReactNode;
   content: ReactNode;
-  treeActions: ReactNode;
 }
 
 export interface CodeReviewProps {
@@ -39,7 +38,6 @@ export interface CodeReviewProps {
   treeData?: ReviewData;
   navigation?: ActiveDiffFile;
   onSelectFile?: (fileKey: string) => void;
-  treeActionsPlacement?: 'tree' | 'layout';
   treeFooter?: ReactNode;
   status?: ReactNode;
   footer?: ReactNode;
@@ -60,7 +58,6 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
     diff,
     treeData = diff,
     onSelectFile,
-    treeActionsPlacement = 'tree',
     treeFooter,
     status,
     footer,
@@ -87,9 +84,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
           {...treeData}
           activeFile={navigation.activeFile}
           onSelectFile={onSelectFile ?? navigation.jumpToFile}
-          headerAction={
-            treeActionsPlacement === 'tree' ? treeActions : undefined
-          }
+          headerAction={treeActions}
         />
       )}
       {treeFooter}
@@ -144,11 +139,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
   return (
     <DiffSearchProvider findBarVisibility="toggle">
       {layout ? (
-        layout({
-          tree,
-          content,
-          treeActions: treeActionsPlacement === 'layout' ? treeActions : null,
-        })
+        layout({ tree, content })
       ) : (
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
           <div className="min-w-0 self-start lg:sticky lg:top-4">{tree}</div>

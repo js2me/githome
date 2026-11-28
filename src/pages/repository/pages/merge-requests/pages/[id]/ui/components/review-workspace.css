@@ -153,6 +153,10 @@
   background: var(--color-canvas-subtle);
 }
 
+.mr-files-sidebar:has(.mr-files-filters [aria-expanded="true"], .mr-commit-picker[open]) {
+  z-index: 21;
+}
+
 .mr-files-inner {
   position: sticky;
   top: var(--diff-sticky-top);
@@ -170,10 +174,6 @@
   flex-wrap: wrap;
   gap: 5px;
   margin: 4px 3px;
-}
-
-.mr-files-filters:has([aria-expanded="true"]) {
-  z-index: 2;
 }
 
 .mr-commit-picker > summary {
@@ -291,9 +291,5 @@
   .mr-files-inner {
     position: static;
     max-height: none;
-  }
-
-  .mr-files-sidebar:has(.mr-files-filters [aria-expanded="true"], .mr-commit-picker[open]) {
-    z-index: 21;
   }
 }

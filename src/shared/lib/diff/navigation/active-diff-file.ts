@@ -44,6 +44,7 @@ export class ActiveDiffFile {
   readonly activeFile = observable.box<string | null>(null);
   private selectedScrollY: number | null = null;
   private stopTracking?: () => void;
+  private stopSettlingJump?: () => void;
 
   @actionBound
   selectActiveFile(fileKey: string) {
@@ -53,7 +54,36 @@ export class ActiveDiffFile {
 
   @actionBound
   jumpToFile(fileKey: string) {
-    if (scrollToDiffFile(fileKey)) this.selectActiveFile(fileKey);
+    this.stopSettlingJump?.();
+    if (!scrollToDiffFile(fileKey)) return;
+    this.selectActiveFile(fileKey);
+
+    const file = document.getElementById(getDiffFileElementId(fileKey));
+    const list = file?.parentElement;
+    if (!file || !list || typeof ResizeObserver === 'undefined') return;
+
+    // Nearby deferred diffs can resize just after a jump. Keep the file aligned
+    // while they mount, without overriding any subsequent user scroll.
+    const observer = new ResizeObserver(() => {
+      if (
+        !file.isConnected ||
+        this.activeFile.get() !== fileKey ||
+        this.selectedScrollY !== window.scrollY
+      ) {
+        stop();
+        return;
+      }
+      scrollToDiffFile(fileKey);
+      this.selectedScrollY = window.scrollY;
+    });
+    const stop = () => {
+      observer.disconnect();
+      clearTimeout(timeout);
+      this.stopSettlingJump = undefined;
+    };
+    const timeout = setTimeout(stop, 300);
+    this.stopSettlingJump = stop;
+    observer.observe(list);
   }
 
   track(changes: ReviewFileChange[]) {
@@ -145,6 +175,7 @@ export class ActiveDiffFile {
   }
 
   dispose() {
+    this.stopSettlingJump?.();
     this.stopTracking?.();
     this.stopTracking = undefined;
   }

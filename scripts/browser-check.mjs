@@ -355,6 +355,15 @@ const route = (url, postData, token, method) => {
   if (p === '/api/v4/groups/402/subgroups') return [delivery];
   if (p === '/api/v4/groups/404/projects') return [projects[2]];
   if (p === '/api/v4/projects/4' || p === '/api/v4/projects/oneui%2Ffrontend%2Fnova') return nova;
+  if (p === '/api/v4/projects/1/merge_requests/156/versions') {
+    return [2, 1].map(id => ({
+      id,
+      created_at: `2026-11-2${id}T12:00:00Z`,
+      base_commit_sha: imageMrDiffRefs.base_sha,
+      start_commit_sha: imageMrDiffRefs.start_sha,
+      head_commit_sha: id === 2 ? imageMrDiffRefs.head_sha : 'previous-head-sha',
+    }));
+  }
   if (p === '/api/v4/projects/1/merge_requests/156/commits') {
     return [{
       id: 'a'.repeat(40), short_id: 'aaaaaaaa', title: 'Review workspace fixture',
@@ -464,6 +473,7 @@ const route = (url, postData, token, method) => {
     return projects.find((pr) => pr.id === id) ?? projects[0];
   }
   if (p.endsWith('/diffs_batch.json')) {
+    if (p.includes('/156/') && searchParams.get('diff_id') === '1') return { diff_files: [generatedChange] };
     if (p.includes('/155/')) return { diff_files: largeMrChanges };
     if (p.includes('/157/')) return { diff_files: [{ ...tsxChange, diff: reviewPatch }, generatedChange] };
     if (p.includes('/159/')) return { diff_files: [longDiffChange] };
@@ -1216,7 +1226,7 @@ const checkTsxColors = async (cardSelector, label, search = false) => {
 };
 
 try {
-  const mrPath = '/repository/1/merge-requests/157?view=changes';
+  const mrPath = '/repository/1/merge-requests/157';
   const filesPath = '/repository/1/files';
   const openFile = '.git-diff > article:first-child a[title="Открыть файл в Files"]';
   const backToMr = `main a[href="${mrPath}"]`;
@@ -1241,7 +1251,7 @@ try {
       buttons.map(button => button.textContent?.trim()).join('/')) === 'packages/feature-14');
   await page.click(backToMr);
   await page.waitForSelector(openFile, { visible: true });
-  check('Files returns to the change editor without carrying the file query', page.url() === BASE + mrPath);
+  check('Files returns to the MR review without carrying the file query', page.url() === BASE + mrPath);
 
   await page.goto(`${BASE}${filesPath}?${new URLSearchParams({ file: tsxChange.new_path })}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(selectedFile, { visible: true });
@@ -1298,7 +1308,7 @@ try {
 
 try {
   // The diff find bar is hidden until requested.
-  await page.goto(`${BASE}/repository/1/merge-requests/158?view=changes`, { waitUntil: 'networkidle0' });
+  await page.goto(`${BASE}/repository/1/merge-requests/158`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('main h1');
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.keyboard.down('Control');
@@ -1313,7 +1323,7 @@ try {
   check('Ctrl+F keeps keyboard input in the main search bar when the floating input disappears',
     await page.$eval(fullSearch, input => input.value === 'focus'));
 
-  await page.goto(`${BASE}/repository/1/merge-requests/157?view=changes`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
   const card = '.git-diff > article:first-child';
   const generatedCard = '.git-diff > article:nth-child(2)';
   const expandButton = `${generatedCard} button[aria-busy="false"]`;
@@ -1500,7 +1510,7 @@ try {
 }
 
 try {
-  await page.goto(`${BASE}/repository/1/merge-requests/159?view=changes`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
   const viewport = '.diff-viewport';
   await page.waitForSelector(`${viewport} [data-index="0"]`);
   const target = `${viewport} [data-index="166"]`;
@@ -1530,7 +1540,7 @@ try {
 }
 
 try {
-  await page.goto(`${BASE}/repository/1/merge-requests/156?view=changes`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/repository/1/merge-requests/156`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelectorAll('.git-diff > article').length === 3);
   const getImagePanels = async (index, widths) => {
     const selector = `.git-diff > article:nth-child(${index + 1})`;
@@ -1595,7 +1605,7 @@ try {
 }
 
 try {
-  const mrUrl = `${BASE}/repository/1/merge-requests/157?view=changes`;
+  const mrUrl = `${BASE}/repository/1/merge-requests/157`;
   const changes = [tsxChange, generatedChange];
   const fileKey = index => encodeURIComponent(`${changes[index - 1].old_path}\0${changes[index - 1].new_path}`);
   const card = index => `[id="diff-file-${fileKey(index)}"]`;
@@ -1697,7 +1707,7 @@ try {
   check('the stack is restored after reload and clicking the file tree reveals a reviewed file', true);
   await page.click(summary);
   await page.waitForSelector(`${stack}:not([open])`);
-  await page.click('.mr-editor-icon[aria-label="Поиск по коду"]');
+  await page.click('.mr-overview-changes-head [aria-label="Поиск по коду"]');
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Поиск по файлам и коду', { timeout: 5000 });
   await page.keyboard.type(tsxChange.new_path.split('/').at(-1));
   await page.waitForSelector(`${stack}[open]`);
@@ -1726,7 +1736,7 @@ try {
   reviewHead = 'head-sha';
   reviewPatch = tsxChange.diff;
   reviewNote = undefined;
-  await page.goto(`${BASE}/repository/1/merge-requests/156?view=changes`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/repository/1/merge-requests/156`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.git-diff > article:first-child');
 }
 
@@ -1798,7 +1808,7 @@ try {
     return button.getBoundingClientRect().left > header.getBoundingClientRect().left + header.offsetWidth / 2;
   }));
 
-  await page.goto(`${mrUrl}?view=changes`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${mrUrl}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(`${toggle}[aria-checked="false"]`, { visible: true });
   await page.waitForSelector(`${first} [data-diff-review-toggle]:enabled`);
   await page.mouse.move(700, 400);
@@ -1850,7 +1860,7 @@ try {
   reviewNote = undefined;
   reviewCommentsEnabled = false;
   await page.removeScriptToEvaluateOnNewDocument(autoReviewClock);
-  await page.goto(`${BASE}/repository/1/merge-requests/156?view=changes`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/repository/1/merge-requests/156`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.git-diff > article:first-child');
 }
 
@@ -1885,7 +1895,6 @@ try {
 }
 
 try {
-  await page.click('.mr-editor-back');
   await page.waitForSelector('.mr-overview-workspace');
   await saveWorkspaceShot('githome-mr-overview');
   await page.evaluate(() => {
@@ -2001,15 +2010,40 @@ try {
   await page.waitForSelector('.mr-overview-content textarea');
   check('the discussion tab exposes the general MR comment form', true);
   await page.click('.mr-overview-segments button::-p-text(Коммиты)');
-  await page.waitForSelector('.mr-commit-row');
-  await page.click('.mr-commit-row');
+  await page.waitForSelector('.mr-overview-content .mr-commit-row');
+  await page.click('.mr-overview-content .mr-commit-row');
   await page.waitForSelector('.mr-commit-header');
   await page.waitForSelector('.git-diff > article');
-  check('a real MR commit opens its own read-only diff', new URL(page.url()).searchParams.get('commit') === 'a'.repeat(40) &&
+  check('a real MR commit opens its own read-only diff in place',
+    new URL(page.url()).searchParams.get('commit') === 'a'.repeat(40) &&
+    !new URL(page.url()).searchParams.has('view') &&
+    !!await page.$('.mr-overview-body') &&
     !await page.$('[data-diff-review-toggle]'));
-  await page.click('.mr-editor-back');
+  const filters = '.mr-files-sidebar .mr-files-filters';
+  const commitPicker = `${filters} .mr-commit-picker`;
+  const versionPicker = `${filters} button[aria-haspopup="listbox"]`;
+  await page.click(`${commitPicker} summary`);
+  await page.click(`${commitPicker} button::-p-text(Все изменения)`);
   await page.waitForFunction(() => document.querySelectorAll('.mr-overview-changes .git-diff > article').length === 3);
   check('all three file diffs are present directly in the overview', true);
+  await page.click(versionPicker);
+  await page.click(`${filters} [role="option"]:nth-child(2)`);
+  await page.waitForFunction(path =>
+    document.querySelectorAll('.git-diff > article').length === 1 &&
+    !!document.querySelector(`.changes-file-tree__nav [title="${path}"]`),
+  { timeout: 5000 }, generatedChange.new_path);
+  check('the version picker above the tree switches both files and diffs in place', true);
+  await page.click(`${commitPicker} summary`);
+  await page.click(`${commitPicker} .mr-commit-list .mr-commit-row`);
+  await page.waitForSelector('.mr-commit-header');
+  await page.waitForFunction(path =>
+    document.querySelectorAll('.git-diff > article').length === 1 &&
+    !!document.querySelector(`.changes-file-tree__nav [title="${path}"]`),
+  { timeout: 5000 }, tsxChange.new_path);
+  check('the commit picker above the tree switches both files and diffs in place', true);
+  await page.click(versionPicker);
+  await page.click(`${filters} [role="option"]:first-child`);
+  await page.waitForFunction(() => document.querySelectorAll('.git-diff > article').length === 3);
   const path = 'assets/new screenshot.png';
   const changedFile = `.mr-overview-workspace .changes-file-tree__nav [title="${path}"]`;
   await page.click(changedFile);
@@ -2020,28 +2054,24 @@ try {
       diff && diff.top >= 0 && diff.top < innerHeight;
   }, { timeout: 5000 }, changedFile, anchor);
   check('the overview file tree jumps in place without changing the URL', !new URL(page.url()).searchParams.has('view'));
-  const openEditor = '.mr-overview-changes-head button';
-  await page.$eval(openEditor, button => button.scrollIntoView({ block: 'center' }));
-  await page.click(openEditor);
-  await page.waitForSelector('.mr-editor');
-  check('the separate review editor can still be opened', new URL(page.url()).searchParams.get('view') === 'changes');
+  check('the separate review editor entry is gone', !await page.$('button::-p-text(Открыть в редакторе)'));
   await page.waitForSelector('.git-diff > article img');
   await saveWorkspaceShot('githome-mr-changes');
   const overviewViewport = page.viewport();
   await page.setViewport({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
-  check('the mobile review editor fits the viewport without horizontal scrolling',
+  check('the mobile MR review fits the viewport without horizontal scrolling',
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await saveWorkspaceShot('githome-mobile');
   await page.click('.mr-mobile-files');
   await page.waitForSelector('.changes-file-tree__search input', { visible: true });
-  check('the mobile file tree opens without leaving the editor', await page.$eval('.mr-mobile-files', el => el.getAttribute('aria-expanded') === 'true'));
+  check('the mobile file tree opens with version and commit controls',
+    await page.$eval('.mr-mobile-files', el => el.getAttribute('aria-expanded') === 'true') &&
+    !!await page.waitForSelector(versionPicker, { visible: true, timeout: 5000 }) &&
+    !!await page.waitForSelector(`${commitPicker} summary`, { visible: true, timeout: 5000 }));
   await page.setViewport(overviewViewport);
-  await page.goBack();
-  await page.waitForSelector('.mr-overview-workspace');
-  check('browser Back returns to the MR overview', !new URL(page.url()).searchParams.has('view'));
 } catch (error) {
-  check('MR overview and review editor navigation', false, String(error));
+  check('MR review version and commit navigation', false, String(error));
 }
 
 try {
