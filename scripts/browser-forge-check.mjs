@@ -488,6 +488,7 @@ try {
       await page.select('main select[aria-label="Commits"]', '');
       await byText('//main//strong', 'Existing inline review').wait();
       await byText('//main//pre/code', 'const inline = true;').wait();
+      await page.waitForSelector('.git-diff-line--has-visible-thread .git-diff-code--added');
       await page.hover("main .git-diff-code--added");
       await page.locator('main [data-diff-row-id]:has(.git-diff-code--added) button[title="Add a comment"]').click();
       await page.locator('main textarea[placeholder="Write a comment…"]').fill('**New inline review**');
@@ -507,8 +508,44 @@ try {
       await page.locator('::-p-xpath(//textarea[@placeholder="Write a reply…"]/ancestor::div[.//button[normalize-space(.)="Reply"]][1]//button[normalize-space(.)="Reply"])').click();
       await byText('//main//em', 'Thread response').wait();
       await byText('//main//button', 'Resolve thread').click();
-      await page.waitForFunction(() => document.querySelector('.git-diff-line-thread-avatars button'));
+      const resolvedRow = '.git-diff-line--has-thread:not(.git-diff-line--has-visible-thread)';
+      const resolvedMarker = `${resolvedRow} .git-diff-line-thread-avatars button`;
+      await page.waitForSelector(resolvedMarker);
       assert.equal(resolved, true);
+      assert.notEqual(
+        await page.$eval(`${resolvedRow} .git-diff-code--added`, (code) =>
+          getComputedStyle(code).backgroundImage),
+        'none',
+      );
+
+      await page.hover(resolvedMarker);
+      await page.waitForSelector('.git-diff-thread-tooltip');
+      for (const theme of ['dark', 'light']) {
+        await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]);
+        await page.waitForFunction((dark) => document.documentElement.classList.contains('dark') === dark, {}, theme === 'dark');
+        const tooltip = await page.$eval('.git-diff-thread-tooltip', (element) => {
+          const { color, backgroundColor } = getComputedStyle(element);
+          const luminance = (rgb) => rgb.match(/\d+/g).reduce((sum, channel, index) => {
+            const s = Number(channel) / 255;
+            return sum + [0.2126, 0.7152, 0.0722][index] *
+              (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4);
+          }, 0);
+          const [low, high] = [luminance(color), luminance(backgroundColor)].sort((a, b) => a - b);
+          const { left, right } = element.getBoundingClientRect();
+          return {
+            contrast: (high + 0.05) / (low + 0.05),
+            fitsViewport: left >= 0 && right <= innerWidth,
+            text: element.textContent,
+          };
+        });
+        assert.ok(tooltip.contrast >= 4.5, `Tooltip contrast in ${theme}: ${tooltip.contrast}`);
+        assert.equal(tooltip.fitsViewport, true);
+        assert.match(tooltip.text, /Existing inline review/);
+      }
+      await page.locator(resolvedMarker).click();
+      await byText('//main//strong', 'Existing inline review').wait();
+      await byText('//main//button', 'Collapse thread').click();
+      await page.waitForSelector(resolvedMarker);
       await page.locator('main button[aria-label="Mark as viewed"]').click();
       await page.waitForSelector('main [data-diff-reviewed]');
       await page.waitForSelector('main button[aria-label="Unmark as viewed"]:not([aria-busy="true"])');

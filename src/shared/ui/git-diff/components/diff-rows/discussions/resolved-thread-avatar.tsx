@@ -4,7 +4,7 @@ import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
 import { ThreadAvatarVM } from '../../../model/discussion-rows';
 
-const getNotePreview = (body: string, maxLength = 48) => {
+const getNotePreview = (body: string, maxLength = 160) => {
   const plain = body
     .replace(/```[\s\S]*?```/g, '')
     .replace(/`([^`]+)`/g, '$1')
@@ -62,11 +62,15 @@ export const ResolvedThreadAvatar = withPropsViewModel(
         {position &&
           createPortal(
             <div
-              className="git-diff-thread-tooltip git-diff-thread-tooltip--portal"
+              className="git-diff-thread-tooltip"
               role="tooltip"
-              style={position}
+              style={{
+                top: position.top,
+                left: `clamp(0.5rem, ${position.left}px, 100vw - var(--diff-thread-tooltip-width) - 0.5rem)`,
+              }}
             >
-              <span className="font-semibold">{authorName}:</span> {preview}
+              <strong>{authorName}</strong>
+              {preview && <div>{preview}</div>}
             </div>,
             document.body,
           )}

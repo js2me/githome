@@ -179,8 +179,7 @@ export class ThreadAvatarVM extends VM<{
 
   @actionBound private updatePosition() {
     const rect = this.anchor.current?.getBoundingClientRect();
-    if (rect)
-      this.position = { top: rect.top - 8, left: rect.left + rect.width / 2 };
+    if (rect) this.position = { top: rect.top - 8, left: rect.left };
   }
 
   @actionBound show() {

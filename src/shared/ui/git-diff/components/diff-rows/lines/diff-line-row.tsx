@@ -112,8 +112,9 @@ export const DiffLineRow = observer(
         className={cn(
           'group relative w-full min-w-max items-start overflow-visible',
           diffGridClassName,
-          collapsedResolvedThreads.length > 0 &&
-            'git-diff-line--has-resolved-thread',
+          hasThreads && 'git-diff-line--has-thread',
+          hasVisibleThreads && 'git-diff-line--has-visible-thread',
+          isSelected && 'git-diff-line--selected',
         )}
         data-diff-row-id={rowId}
         onMouseEnter={isCommentable ? onLineMouseEnter : undefined}
@@ -133,7 +134,6 @@ export const DiffLineRow = observer(
           className={cn(
             'git-diff-line-num git-diff-line-num--old-border',
             surface.oldNum,
-            hasVisibleThreads && !isSelected && 'bg-info-surface',
             selectionClassName,
             lineNumInteractionClassName,
             isSelectionStart &&

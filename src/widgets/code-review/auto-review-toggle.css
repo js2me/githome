@@ -1,0 +1,16 @@
+@keyframes auto-review-blink {
+  0%,
+  100% {
+    background-color: var(--color-brand-tint);
+  }
+
+  50% {
+    background-color: color-mix(in srgb, var(--color-accent-blue) 38%, var(--color-brand-tint));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auto-review-toggle[aria-checked='true'] {
+    animation: auto-review-blink 2s ease-in-out infinite;
+  }
+}

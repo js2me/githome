@@ -391,8 +391,35 @@
   height: 16px;
 }
 
-.git-diff-line--has-resolved-thread {
-  overflow: visible;
+.git-diff-line--has-thread {
+  --diff-thread-line-tint: color-mix(in srgb, var(--color-brand) 12%, transparent);
+}
+
+.git-diff-line--has-visible-thread {
+  --diff-thread-line-tint: color-mix(in srgb, var(--color-brand) 18%, transparent);
+}
+
+.git-diff-line--has-thread
+  > :is(.git-diff-line-num, .git-diff-prefix, .git-diff-code) {
+  align-self: stretch;
+}
+
+/* Layer the tint over the cells to retain added/removed line backgrounds. */
+.git-diff-line--has-thread:not(.git-diff-line--selected)
+  > :is(.git-diff-line-num, .git-diff-prefix, .git-diff-code) {
+  background-image: linear-gradient(
+    var(--diff-thread-line-tint),
+    var(--diff-thread-line-tint)
+  );
+}
+
+.git-diff-line--has-thread > .git-diff-line-num--old-border::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--color-brand);
+  pointer-events: none;
 }
 
 .git-diff-line-thread-avatars {
@@ -415,44 +442,40 @@
 .git-diff-thread-avatar-button {
   display: flex;
   cursor: pointer;
-  border: 2px solid var(--diff-canvas);
+  border: 2px solid var(--color-brand);
   border-radius: 9999px;
-  background: transparent;
+  background: var(--color-brand-tint);
   padding: 0;
   line-height: 0;
-  transition: box-shadow 0.1s linear;
 }
 
 .git-diff-thread-avatar-button:hover,
 .git-diff-thread-avatar-button:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-brand);
-  outline: none;
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
-.git-diff-thread-tooltip--portal {
+.git-diff-thread-tooltip {
+  --diff-thread-tooltip-width: min(20rem, calc(100vw - 1rem));
   position: fixed;
   z-index: 1000;
-  width: max-content;
-  max-width: 280px;
-  transform: translate(-50%, -100%);
-  border-radius: 6px;
-  background: var(--color-slate-800);
-  padding: 6px 10px;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--color-canvas-default);
-  white-space: normal;
+  width: var(--diff-thread-tooltip-width);
+  transform: translateY(-100%);
+  border: 1px solid var(--color-info-border);
+  border-inline-start: 3px solid var(--color-brand);
+  border-radius: 8px;
+  background: var(--color-canvas-overlay);
+  box-shadow: var(--glass-float-shadow);
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-fg-default);
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 
-.git-diff-thread-tooltip--portal::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 5px solid transparent;
-  border-top-color: var(--color-slate-800);
+.git-diff-thread-tooltip strong {
+  color: var(--color-brand-ink);
 }
 
 .git-diff-search-mark {

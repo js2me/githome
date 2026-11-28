@@ -61,9 +61,9 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
     : null;
 
   return (
-    <div className="w-full min-w-full border-[var(--color-brand-border-accent)] border-t-2">
-      <div className="bg-white px-3.5 py-3 dark:bg-gray-900">
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-gray-900">
+    <div className="w-full min-w-full">
+      <div className="bg-brand-tint px-3.5 py-3">
+        <div className="overflow-hidden rounded-lg border border-info-border border-s-4 border-s-brand bg-canvas-overlay">
           <div className="p-3.5">
             <InlineThreadNote
               markdownScope={markdownScope}

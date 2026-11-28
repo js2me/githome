@@ -95,9 +95,7 @@ export const InlineThreadNote = withPropsViewModel(
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-start gap-2 text-[13px]">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-              <strong className="text-slate-900 dark:text-slate-200">
-                {authorName}
-              </strong>
+              <strong className="text-fg-default">{authorName}</strong>
               {authorUsername && (
                 <span className="font-normal text-slate-500">
                   @{authorUsername}
@@ -194,7 +192,7 @@ export const InlineThreadNote = withPropsViewModel(
               projectPath={markdownScope?.projectPath ?? ''}
               projectId={markdownScope?.projectId ?? 0}
               text={note.body}
-              className="min-w-0 max-w-full text-slate-800 text-sm leading-normal dark:text-slate-300"
+              className="min-w-0 max-w-full text-fg-default text-sm leading-relaxed"
             />
           )}
 

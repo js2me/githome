@@ -1782,10 +1782,17 @@ try {
 
   reviewPatch = longDiffChange.diff;
   reviewCommentsEnabled = true;
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   await page.goto(mrUrl, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(`.changes-file-tree__header ${toggle}[aria-checked="false"]`, { visible: true });
+  const switchAnimation = () => page.$eval(toggle, button => getComputedStyle(button).animationName);
+  check('auto-review switch is still when off', await switchAnimation() === 'none');
   await page.click(toggle);
   await page.waitForSelector(`${toggle}[aria-checked="true"]`);
+  check('auto-review switch pulses when on', await switchAnimation() === 'auto-review-blink');
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  check('auto-review switch stays still with reduced motion', await switchAnimation() === 'none');
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   check('auto-review switch is at the right of the Files header', await page.$eval(toggle, button => {
     const header = button.parentElement;
     return button.getBoundingClientRect().left > header.getBoundingClientRect().left + header.offsetWidth / 2;
