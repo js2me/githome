@@ -10,6 +10,8 @@ import {
   createForgePullRequestQuery,
   createForgeRepositoryList,
 } from '@/shared/lib/forge/queries';
+import { BitbucketReviewModel } from './bitbucket/review';
+import { GithubNavigation } from './github/navigation/inbox';
 import { GithubRepositoryModel } from './github/repository';
 import { GithubReviewModel } from './github/review';
 
@@ -42,6 +44,8 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
   readonly createComment = createForgeCommentMutation(this.unmountSignal);
   readonly githubRepository = new GithubRepositoryModel(this);
   readonly githubReview = new GithubReviewModel(this);
+  readonly githubNavigation = new GithubNavigation(this);
+  readonly bitbucketReview = new BitbucketReviewModel(this);
 
   @computed
   get routeParams() {
@@ -84,25 +88,42 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
   }
 
   willMount() {
-    const { githubReview } = this;
-    reaction(
-      () => [githubReview.files, githubReview.showChanges] as const,
-      ([files]) => githubReview.fileNavigation.track(files),
-      { signal: this.unmountSignal },
-    );
+    if (this.payload.session.github) {
+      this.githubNavigation.restoreTabs();
+      document.addEventListener(
+        'keydown',
+        this.githubNavigation.handleShortcut,
+        { signal: this.unmountSignal },
+      );
+      reaction(
+        () => {
+          const { repository, number, pullRequest } = this;
+          return repository && number && pullRequest.data
+            ? { repository, number, title: pullRequest.data.title }
+            : null;
+        },
+        this.githubNavigation.syncTab,
+        { signal: this.unmountSignal, fireImmediately: true },
+      );
+    }
     reaction(
       () => this.scope,
       () => {
         this.setDraft('');
         this.createComment.reset();
         this.githubReview.reset();
+        this.bitbucketReview.reset();
       },
       { signal: this.unmountSignal },
     );
   }
 
-  willUnmount() {
-    this.githubReview.fileNavigation.dispose();
+  @computed get showChanges() {
+    return Boolean(this.scope && this.globals.query.data.view === 'changes');
+  }
+
+  @actionBound setChangesView(show: boolean) {
+    this.globals.query.update({ view: show ? 'changes' : null, commit: null });
   }
 
   @computed
@@ -112,6 +133,18 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
       session: this.payload.session,
       resource: { repositoryId: this.repository, number: this.number },
     };
+  }
+
+  @actionBound openGithubResource(repository: string, number: number | null) {
+    const [owner, repo] = repository.split('/');
+    if (!owner || !repo || !this.payload.session.github) return;
+    const params = { connectionId: this.payload.session.id, owner, repo };
+    if (number === null) void this.globals.routes.forgeRepository.open(params);
+    else
+      void this.globals.routes.forgePullRequest.open({
+        ...params,
+        number: String(number),
+      });
   }
 
   @actionBound

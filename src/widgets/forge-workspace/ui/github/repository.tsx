@@ -1,9 +1,9 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import type { GithubRepositoryModel } from '../../model/github/repository';
+import { ForgeTabs } from '../tabs';
 import { GithubFiles } from './files';
 import { GithubPullRequestList } from './pull-request-list';
-import { GithubTabs } from './tabs';
 
 export const GithubRepository = observer(
   ({ model }: { model: GithubRepositoryModel }) => (
@@ -12,7 +12,7 @@ export const GithubRepository = observer(
         <h1 className="break-words font-bold text-xl">
           {model.scope?.repository}
         </h1>
-        <GithubTabs
+        <ForgeTabs
           label={model.scope?.repository ?? 'GitHub'}
           tabs={[
             {

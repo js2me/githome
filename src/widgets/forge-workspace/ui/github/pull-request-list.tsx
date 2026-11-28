@@ -6,7 +6,7 @@ import { type MessageKey, t } from '@/shared/lib/i18n';
 import type { GithubRepositoryModel } from '../../model/github/repository';
 import { ForgeLoadMore } from '../load-more';
 import { ForgeQueryStatus } from '../query-status';
-import { GithubTabs } from './tabs';
+import { ForgeTabs } from '../tabs';
 
 const filters: [ForgePullRequestFilter, MessageKey][] = [
   ['opened', 'review.open2'],
@@ -35,7 +35,7 @@ export const GithubPullRequestList = observer(
         </h2>
         <div className="glass-panel overflow-hidden rounded-lg">
           <div className="flex flex-wrap items-center justify-between gap-3 border-[var(--glass-border)] border-b p-3 sm:p-4">
-            <GithubTabs
+            <ForgeTabs
               label={t('review.mergeRequestFilters')}
               tabs={filters.map(([id, key]) => ({
                 label: t(key),

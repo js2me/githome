@@ -3,7 +3,7 @@ import {
   getConnectionLabel,
   normalizeJiraBaseUrl,
 } from '@/shared/lib/gitlab/connection/connection';
-import { createBitbucketAdapter } from '../bitbucket';
+import { type BitbucketAdapter, createBitbucketAdapter } from '../bitbucket';
 import { createGithubAdapter, type GithubAdapter } from '../github';
 import { createGitlabAdapter } from '../gitlab/adapters/forge';
 import { gitlabProfileKey } from '../gitlab/queries/connection-profile-query';
@@ -16,6 +16,7 @@ export interface ForgeSession {
   credentialsRevision?: string;
   adapter: ForgeAdapter;
   github?: GithubAdapter;
+  bitbucket?: BitbucketAdapter;
   profileKey: QueryKey;
   gitlabConnection: GitLabConnectionItem | null;
   host: string;
@@ -67,11 +68,16 @@ export const bindForgeAccount = (
       const github = createGithubAdapter(connection);
       return { ...cloudSession('github', 'GitHub', github), github };
     }
-    case 'bitbucket':
-      return cloudSession(
-        'bitbucket',
-        `Bitbucket · ${connection.workspace}`,
-        createBitbucketAdapter(connection),
-      );
+    case 'bitbucket': {
+      const bitbucket = createBitbucketAdapter(connection);
+      return {
+        ...cloudSession(
+          'bitbucket',
+          `Bitbucket · ${connection.workspace}`,
+          bitbucket,
+        ),
+        bitbucket,
+      };
+    }
   }
 };

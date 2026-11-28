@@ -15,6 +15,12 @@ interface Repository {
   links: { html: { href: string } };
 }
 
+interface BranchCommit {
+  branch: { name: string };
+  commit?: { hash: string };
+  repository?: { full_name: string };
+}
+
 interface PullRequest {
   id: number;
   title: string;
@@ -23,8 +29,8 @@ interface PullRequest {
   state: string;
   draft?: boolean;
   author?: User;
-  source: { branch: { name: string } };
-  destination: { branch: { name: string } };
+  source: BranchCommit;
+  destination: BranchCommit;
 }
 
 const repository = (repo: Repository): ForgeRepository => ({
@@ -43,6 +49,14 @@ const pullRequest = (pr: PullRequest): ForgePullRequest => ({
     pr.state === 'OPEN' ? 'open' : pr.state === 'MERGED' ? 'merged' : 'closed',
   draft: pr.draft,
   author: pr.author ? mapAccount(pr.author) : undefined,
+  revision:
+    pr.source.commit?.hash && pr.destination.commit?.hash
+      ? {
+          head: pr.source.commit.hash,
+          base: pr.destination.commit.hash,
+          headRepository: pr.source.repository?.full_name,
+        }
+      : undefined,
   sourceBranch: pr.source.branch.name,
   targetBranch: pr.destination.branch.name,
 });

@@ -6,6 +6,8 @@ import { HighlightedSourceCode } from '@/shared/ui/highlighted-source-code';
 import type { GithubRepositoryModel } from '../../model/github/repository';
 import { ForgeLoadMore } from '../load-more';
 import { ForgeQueryStatus } from '../query-status';
+import { GithubCommitSelect } from './commits/commit-select';
+import { GithubFilePathSearch } from './files/path-search';
 
 const controlClass =
   'cursor-pointer rounded p-1 text-fg-muted hover:bg-[var(--glass-hover)] hover:text-fg-default';
@@ -49,6 +51,12 @@ export const GithubFiles = observer(
               ))}
           </select>
           <ForgeLoadMore query={branches} label={t('files.loadMoreBranches')} />
+          <GithubCommitSelect
+            query={model.commits}
+            selected={model.commit}
+            onSelect={model.selectCommit}
+            defaultLabel={branch ?? t('files.branch')}
+          />
         </div>
         <ForgeQueryStatus query={defaultBranch} />
         <ForgeQueryStatus query={branches} />
@@ -58,6 +66,7 @@ export const GithubFiles = observer(
         )}
         {rootTree.data && (
           <>
+            <GithubFilePathSearch model={model} />
             <nav
               aria-label={t('files.contents')}
               className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-xs"

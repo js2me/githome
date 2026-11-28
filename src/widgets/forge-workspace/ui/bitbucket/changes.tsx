@@ -1,0 +1,51 @@
+import { observer } from 'mobx-react-lite';
+import { t } from '@/shared/lib/i18n';
+import { CodeReview } from '@/widgets/code-review';
+import type { BitbucketReviewModel } from '../../model/bitbucket/review';
+import { ForgeQueryStatus } from '../query-status';
+
+export const BitbucketChanges = observer(
+  ({ model }: { model: BitbucketReviewModel }) => {
+    const { scope, changes, comments, pending, error } = model;
+    if (!scope) return <p role="alert">{t('diff.couldNotLoadDiff2')}</p>;
+
+    return (
+      <CodeReview
+        revision={JSON.stringify([
+          scope.resource.repositoryId,
+          scope.resource.number,
+          scope.revision.head,
+          scope.revision.base,
+        ])}
+        status={
+          <>
+            <ForgeQueryStatus query={changes} />
+            <ForgeQueryStatus query={comments} />
+          </>
+        }
+        diff={
+          changes.data
+            ? {
+                changes: changes.data,
+                discussions: model.discussions,
+                canComment: model.canComment,
+                isSubmittingComment: pending !== null,
+                submitCommentError:
+                  error?.action === 'inline' ? error.message : null,
+                onAddComment: model.addComment,
+                onClearSubmitError: model.reset,
+                onReplyThread: model.reply,
+                replyingDiscussionId: pending === 'inline' ? null : pending,
+                replyErrorDiscussionId: error?.action,
+                replyError: error?.message,
+                onClearReplyError: model.reset,
+                headRef: 'head',
+                baseRef: 'base',
+                loadFileContent: model.loadFileContent,
+              }
+            : undefined
+        }
+      />
+    );
+  },
+);

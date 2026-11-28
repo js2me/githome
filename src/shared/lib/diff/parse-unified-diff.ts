@@ -43,10 +43,6 @@ export const parseUnifiedDiff = (raw: string): ParsedFileDiff => {
   };
 
   for (const line of raw.split('\n')) {
-    if (line.startsWith('---') || line.startsWith('+++')) {
-      continue;
-    }
-
     if (line.startsWith('@@')) {
       pushCurrentHunk();
 

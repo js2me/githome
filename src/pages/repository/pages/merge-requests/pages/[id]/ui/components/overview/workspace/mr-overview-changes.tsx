@@ -1,12 +1,11 @@
 import { Files } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
+import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { DiffSearchProvider } from '@/shared/ui/git-diff/components/diff-search';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
-import { MrChangesDiff } from '../../changes/mr-changes-diff';
 
 export const MrOverviewChanges = observer(
-  ({ model }: { model: MergeRequestDetailVM }) => {
+  ({ model, content }: { model: MergeRequestDetailVM; content: ReactNode }) => {
     const detail = model.parentViewModel.mrInfo.detailView;
     if (!detail) return null;
 
@@ -30,9 +29,7 @@ export const MrOverviewChanges = observer(
             {t('workbench.openChangesEditor')}
           </button>
         </div>
-        <DiffSearchProvider findBarVisibility="toggle">
-          <MrChangesDiff model={model} />
-        </DiffSearchProvider>
+        {content}
       </section>
     );
   },

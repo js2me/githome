@@ -8,14 +8,14 @@ import {
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
 import type {
-  GitLabDiscussionDC,
-  GitLabMergeRequestChangeDC,
-} from '@/shared/api/gitlab';
+  CreateDiffCommentInput,
+  ReviewDiscussion,
+  ReviewFileChange,
+} from '@/shared/api/forge/review-contracts';
 import {
   getDiffFileElementId,
   getDiffFileKey,
 } from '@/shared/lib/diff/diff-search';
-import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
 import type { DiffFileContentLoader } from '@/shared/lib/syntax-highlight/types';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
@@ -30,22 +30,23 @@ const MAX_CONCURRENT_COLLAPSED_EXPANDS = 2;
 export type OnReviewedChange = (reviewed: boolean, byUser?: boolean) => void;
 
 export interface GitDiffProps {
-  changes: GitLabMergeRequestChangeDC[];
-  discussions: GitLabDiscussionDC[];
+  changes: ReviewFileChange[];
+  discussions: ReviewDiscussion[];
   canComment: boolean;
   isSubmittingComment: boolean;
   submitCommentError: string | null;
   onAddComment: (input: CreateDiffCommentInput) => Promise<boolean>;
   onClearSubmitError: () => void;
   renderFileAction?: (
-    change: GitLabMergeRequestChangeDC,
+    change: ReviewFileChange,
     onReviewedChange: OnReviewedChange,
   ) => ReactNode;
   onAutoReviewFile?: (
-    change: GitLabMergeRequestChangeDC,
+    change: ReviewFileChange,
     article: HTMLElement,
   ) => boolean;
   mergeRequestIid?: number;
+  openFileHref?: (change: ReviewFileChange) => string | null;
   headBranch?: string | null;
   headRef?: string | null;
   baseRef?: string | null;
@@ -221,7 +222,7 @@ export class GitDiffVM extends VM<GitDiffPayload> {
     );
   }
 
-  private syncFiles(changes: GitLabMergeRequestChangeDC[]) {
+  private syncFiles(changes: ReviewFileChange[]) {
     const activeKeys = new Set<string>();
 
     const models = changes.map((change) => {

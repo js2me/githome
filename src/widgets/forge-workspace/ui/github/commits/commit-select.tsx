@@ -1,0 +1,51 @@
+import { observer } from 'mobx-react-lite';
+import type { GithubCommit } from '@/shared/api/github/workspace/commits/api';
+import { t } from '@/shared/lib/i18n';
+import { ForgeLoadMore } from '../../load-more';
+import { ForgeQueryStatus } from '../../query-status';
+
+interface CommitList {
+  data?: { pages: { items: GithubCommit[] }[] };
+  isLoading: boolean;
+  isFetching: boolean;
+  error: Error | null;
+  hasNextPage: boolean;
+  fetchNextPage: () => Promise<unknown>;
+}
+
+export const GithubCommitSelect = observer(
+  ({
+    query,
+    selected,
+    onSelect,
+    defaultLabel,
+  }: {
+    query: CommitList;
+    selected: string | null;
+    onSelect: (sha: string | null) => void;
+    defaultLabel: string;
+  }) => {
+    const commits = query.data?.pages.flatMap(({ items }) => items) ?? [];
+    const missing = selected && !commits.some(({ sha }) => sha === selected);
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-2 p-2">
+        <select
+          className="glass-control w-full min-w-0 rounded-lg px-2 py-1 text-sm"
+          aria-label={t('workbench.commits')}
+          value={selected ?? ''}
+          onChange={(event) => onSelect(event.target.value || null)}
+        >
+          <option value="">{defaultLabel}</option>
+          {missing && <option value={selected}>{selected.slice(0, 12)}</option>}
+          {commits.map(({ sha, commit }) => (
+            <option key={sha} value={sha}>
+              {sha.slice(0, 7)} · {commit.message.split('\n', 1)[0]}
+            </option>
+          ))}
+        </select>
+        <ForgeQueryStatus query={query} />
+        <ForgeLoadMore query={query} />
+      </div>
+    );
+  },
+);

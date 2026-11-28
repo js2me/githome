@@ -9,6 +9,30 @@ const browser = await puppeteer.launch({
 
 try {
   const page = await browser.newPage();
+  // Keep real scrolling, rendering, and persistence. Advance only the review delay.
+  await page.evaluateOnNewDocument(() => {
+    const { setTimeout, clearTimeout } = window;
+    const timers = new Map();
+    let now = 0;
+    let id = 1_000_000_000;
+    window.setTimeout = (callback, delay, ...args) => {
+      if (delay !== 20_000) return setTimeout(callback, delay, ...args);
+      timers.set(++id, { callback, args, due: now + delay });
+      return id;
+    };
+    window.clearTimeout = (timer) => {
+      if (!timers.delete(timer)) clearTimeout(timer);
+    };
+    window.hasPendingAutoReview = () => timers.size > 0;
+    window.advanceAutoReview = (elapsed) => {
+      now += elapsed;
+      for (const [timer, { callback, args, due }] of timers) {
+        if (due > now) continue;
+        timers.delete(timer);
+        callback(...args);
+      }
+    };
+  });
   const errors = [];
   const posted = { github: [], bitbucket: [] };
   const commentPages = { github: [], bitbucket: [] };
@@ -24,6 +48,21 @@ try {
   ].join('\n');
   const inlineMarkdown = '**Existing inline review**\n\n```ts\nconst inline = true;\n```';
   const githubWrites = [];
+  const noteWrites = [];
+  const prWrites = [];
+  const ciWrites = [];
+  const metadataWrites = [];
+  const label = { id: 99, name: 'Ready', color: '112233' };
+  let pullLabels = [];
+  let reactions = [];
+  let merged = false;
+  const sha = 'a'.repeat(40);
+  const commit = { sha, commit: { message: 'Historical commit', author: { name: 'A developer' } }, parents: [{ sha: 'b'.repeat(40) }] };
+  let pullState = 'open';
+  let people = [];
+  let recentInline;
+  const bitbucketWrites = [];
+  const bitbucketInline = [];
   let viewedNote;
   let rejectThreadGraphql = false;
   const viewedWrites = [];
@@ -57,20 +96,21 @@ try {
       ? 'https://github.com/octo/demo/pull/7'
       : 'https://bitbucket.org/team/demo/pull-requests/7';
     const user = github
-      ? { login: slug, name: 'GitHub Test' }
+      ? { login: slug, id: 80, name: 'GitHub Test' }
       : { nickname: slug, display_name: 'Bitbucket Test' };
     const author = { login: 'other', name: 'Other Author' };
     const pull = github
       ? {
           number: 7, title: 'Common review', html_url: link, body: githubDescription,
-          state: 'open', user: author, node_id: 'github-pr-node', changed_files: 1, updated_at: '2026-02-20T00:00:00Z',
+          state: pullState, merged, labels: pullLabels, mergeable: true, user: author, node_id: 'github-pr-node', changed_files: 1, updated_at: '2026-02-20T00:00:00Z',
           head: { ref: 'feature', sha: 'headsha', repo: { full_name: 'octo/demo' } },
           base: { ref: 'main', sha: 'basesha' },
         }
       : {
           id: 7, title: 'Common review', links: { html: { href: link } },
           description: 'Description', state: 'OPEN', author: user,
-          source: { branch: { name: 'feature' } }, destination: { branch: { name: 'main' } },
+          source: { branch: { name: 'feature' }, commit: { hash: 'headsha' }, repository: { full_name: 'team/demo' } },
+          destination: { branch: { name: 'main' }, commit: { hash: 'basesha' } },
         };
     const reposPath = github ? '/user/repos' : '/2.0/repositories/team';
     const pullsPath = github
@@ -110,6 +150,64 @@ try {
         response = { data: { [resolved ? 'resolveReviewThread' : 'unresolveReviewThread']: { thread: status() } } };
       }
     }
+    else if (github && path === '/search/code') {
+      assert.match(url.searchParams.get('q'), /repo:octo\/demo in:file/);
+      response = { items: [{ path: 'src/demo.js' }] };
+    }
+    else if (github && path === '/search/issues') {
+      response = { items: [{ number: 7, title: 'Inbox pull request', repository_url: 'https://api.github.com/repos/octo/demo' }] };
+    }
+    else if (github && path === '/repos/octo/demo/commits/headsha/check-runs') {
+      response = { check_runs: [{ id: 901, name: 'Lint check', status: 'completed', conclusion: 'success' }] };
+    }
+    else if (github && path === '/repos/octo/demo/actions/runs') {
+      response = { workflow_runs: [{ id: 902, name: 'Build workflow', status: 'completed', conclusion: 'failure' }] };
+    }
+    else if (github && path === '/repos/octo/demo/actions/runs/902/jobs') {
+      response = { jobs: [{ id: 904, name: 'Build job', status: 'completed', conclusion: 'failure', html_url: 'https://github.com/octo/demo/actions/runs/902/job/904' }] };
+    }
+    else if (github && path === '/repos/octo/demo/actions/jobs/904/logs') {
+      assert.equal(request.headers().accept, 'text/plain');
+      await request.respond({ status: 200, contentType: 'text/plain', body: 'Build job log output' });
+      return;
+    }
+    else if (github && path === '/repos/octo/demo/labels') response = [label];
+    else if (github && path === '/repos/octo/demo/issues/7/labels' && request.method() === 'POST') {
+      const { labels } = JSON.parse(request.postData());
+      metadataWrites.push({ labels });
+      pullLabels = [label];
+      response = pullLabels;
+    }
+    else if (github && path === '/repos/octo/demo/issues/7/labels/Ready' && request.method() === 'DELETE') {
+      metadataWrites.push('remove-label');
+      pullLabels = [];
+      response = pullLabels;
+    }
+    else if (github && path === '/repos/octo/demo/issues/7/reactions') {
+      if (request.method() === 'POST') {
+        const { content } = JSON.parse(request.postData());
+        metadataWrites.push({ content });
+        const reaction = { id: 100, user, content };
+        reactions = [reaction];
+        response = reaction;
+      } else response = reactions;
+    }
+    else if (github && path === '/repos/octo/demo/issues/7/reactions/100' && request.method() === 'DELETE') {
+      metadataWrites.push('remove-reaction');
+      reactions = [];
+      await request.respond({ status: 204 });
+      return;
+    }
+    else if (github && path === `${pullsPath}/7/merge` && request.method() === 'PUT') {
+      prWrites.push({ method: 'PUT', ...JSON.parse(request.postData()) });
+      merged = true;
+      pullState = 'closed';
+      response = { merged: true };
+    }
+    else if (github && path === '/repos/octo/demo/actions/runs/902/rerun') {
+      ciWrites.push(request.method());
+      response = {};
+    }
     else if (path === reposPath) {
       const next = github
         ? 'https://api.github.com/user/repos?page=2'
@@ -122,7 +220,32 @@ try {
       };
       if (github && !second) headers.link = `<${next}>; rel="next"`;
       response = github ? [repo] : { values: [repo], next: second ? undefined : next };
-    } else if (github && path === '/repos/octo/demo') response = { default_branch: 'main' };
+    } else if (github && path === '/repos/octo/demo') response = { default_branch: 'main', permissions: { push: true }, allow_merge_commit: true };
+    else if (github && (path === '/repos/octo/demo/commits' || path === `${pullsPath}/7/commits`)) response = [commit];
+    else if (github && path === `/repos/octo/demo/commits/${sha}`) response = {
+      ...commit, files: [{ filename: 'historical.js', status: 'modified', additions: 1, deletions: 1, patch: '@@ -1 +1 @@\n-old\n+historical' }],
+    };
+    else if (github && path === `${pullsPath}/7/requested_reviewers`) {
+      if (request.method() !== 'GET') {
+        const { reviewers } = JSON.parse(request.postData());
+        prWrites.push({ method: request.method(), reviewers });
+        if (request.method() === 'DELETE') people = people.filter((item) => !reviewers.includes(item.login));
+        else people = reviewers.map((login) => ({ login, name: login }));
+      }
+      response = { users: people, teams: [] };
+    }
+    else if (github && path === '/repos/octo/demo/pulls/comments/301') {
+      if (request.method() === 'DELETE') {
+        noteWrites.push('DELETE');
+        recentInline = undefined;
+        await request.respond({ status: 204 });
+        return;
+      }
+      const { body } = JSON.parse(request.postData());
+      recentInline = { ...recentInline, body };
+      noteWrites.push({ method: request.method(), body });
+      response = recentInline;
+    }
     else if (github && path === '/repos/octo/demo/branches') {
       const second = url.searchParams.get('page') === '2';
       if (!second) headers.link = '<https://api.github.com/repos/octo/demo/branches?page=2>; rel="next"';
@@ -133,7 +256,9 @@ try {
     } else if (github && path.startsWith('/repos/octo/demo/git/commits/')) {
       response = { tree: { sha: path.endsWith('basesha') ? 'base-tree' : 'head-tree' } };
     } else if (github && path.startsWith('/repos/octo/demo/git/trees/')) {
-      response = { tree: path.endsWith('src-tree') ? [
+      response = { tree: url.searchParams.has('recursive') ? [
+        { path: 'feature.js', sha: 'feature-blob', type: 'blob', mode: '100644', size: 25 },
+      ] : path.endsWith('src-tree') ? [
         { path: 'demo.js', sha: 'text-blob', type: 'blob', mode: '100644', size: 23 },
       ] : path.endsWith('base-tree') ? [
         { path: 'src', sha: 'src-tree', type: 'tree', mode: '040000' },
@@ -150,7 +275,8 @@ try {
       if (request.method() === 'POST') {
         const payload = JSON.parse(request.postData());
         githubWrites.push(payload);
-        response = makeComment(301, payload.body, { path: payload.path, side: payload.side, line: payload.line });
+        recentInline = makeComment(301, payload.body, { path: payload.path, side: payload.side, line: payload.line });
+        response = recentInline;
       } else response = [makeComment(300, inlineMarkdown, { path: 'src/demo.js', side: 'RIGHT', line: 1 })];
     } else if (github && path === `${pullsPath}/7/comments/300/replies`) {
       const payload = JSON.parse(request.postData());
@@ -162,8 +288,28 @@ try {
         githubWrites.push(payload);
         response = { id: 401, user, state: 'APPROVED', body: payload.body };
       } else response = [];
+    } else if (!github && path === '/2.0/repositories/team/demo/diff/headsha..basesha') {
+      assert.equal(url.searchParams.get('topic'), 'true');
+      assert.equal(request.headers().accept, 'text/plain');
+      await request.respond({
+        status: 200,
+        contentType: 'text/plain',
+        body: [
+          'diff --git a/src/demo.js b/src/demo.js',
+          '--- a/src/demo.js', '+++ b/src/demo.js', '@@ -1,3 +1,3 @@',
+          ' // One', ' // Two', '-export const value = 1;', '+export const value = 2;', '',
+        ].join('\n'),
+      });
+      return;
     } else if (path === pullsPath) response = github ? [pull] : { values: [pull] };
-    else if (path === `${pullsPath}/7`) response = pull;
+    else if (path === `${pullsPath}/7`) {
+      if (github && request.method() === 'PATCH') {
+        const { state } = JSON.parse(request.postData());
+        pullState = state;
+        prWrites.push({ method: 'PATCH', state });
+      }
+      response = github ? { ...pull, state: pullState } : pull;
+    }
     else if (!github && path === `${commentsPath}/101`) response = inline;
     else if (!github && path === `${commentsPath}/102`) response = reply;
     else if (github && path === '/repos/octo/demo/issues/comments/900' && request.method() === 'PATCH') {
@@ -176,7 +322,13 @@ try {
       if (request.method() === 'POST') {
         const payload = JSON.parse(request.postData());
         const body = github ? payload.body : payload.content.raw;
-        if (github && body.startsWith('👀\n\n<!-- githome-reviewed-files:v1\n')) {
+        if (!github && (payload.inline || payload.parent)) {
+          bitbucketWrites.push(payload);
+          response = makeComment(500 + bitbucketInline.length, body, {
+            inline: payload.inline, parent: payload.parent,
+          });
+          bitbucketInline.push(response);
+        } else if (github && body.startsWith('👀\n\n<!-- githome-reviewed-files:v1\n')) {
           viewedWrites.push('POST');
           viewedNote = makeComment(900, body);
           response = viewedNote;
@@ -184,6 +336,11 @@ try {
           response = makeComment(201 + posted[provider].length, body);
           posted[provider].push(response);
         }
+      } else if (!github && url.searchParams.get('pagelen') === '100') {
+        const second = url.searchParams.get('page') === '2';
+        response = second
+          ? { values: [makeComment(103, 'Nested inline reply', { parent: { id: 102 } }), ...bitbucketInline] }
+          : { values: [inline, reply], next: `https://api.bitbucket.org${commentsPath}?pagelen=100&page=2` };
       } else if (github && url.searchParams.get('per_page') === '100') {
         const second = url.searchParams.get('page') === '2';
         if (!second) headers.link = `<https://api.github.com${commentsPath}?per_page=100&page=2>; rel="next"`;
@@ -242,6 +399,13 @@ try {
       picker,
       account,
     );
+    if (provider === 'github') {
+      await byText('//main//span', 'Inbox pull request').wait();
+      await page.keyboard.down('Control');
+      await page.keyboard.press('k');
+      await page.keyboard.up('Control');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.startsWith('GitHub link'));
+    }
     await byText('//main//button', 'Load more').click();
     await byText('//main//button', `${slug}/demo`).click();
     if (provider === 'github') {
@@ -251,11 +415,24 @@ try {
       await byText('//main//pre', 'export const value = 1;').wait();
       await byText('//main//button', 'Load more branches').click();
       await page.waitForSelector('main option[value="feature/preview"]');
-      await page.select('main select', 'feature/preview');
+      await page.select('main select[aria-label="Branches"]', 'feature/preview');
       await byText('//main//button', 'feature.js').click();
       await byText('//main//pre', 'export const feature = 2;').wait();
       await page.reload();
       await byText('//main//pre', 'export const feature = 2;').wait();
+      await page.locator('main input[aria-label="Search file paths"]').fill('feature');
+      await page.keyboard.press('Enter');
+      await page.locator('main button.font-mono::-p-text(feature.js)').click();
+      await byText('//main//pre', 'export const feature = 2;').wait();
+      await page.waitForSelector(`main select[aria-label="Commits"] option[value="${sha}"]`);
+      await page.select('main select[aria-label="Commits"]', sha);
+      await page.waitForFunction((selected) => new URLSearchParams(location.search).get('commit') === selected, {}, sha);
+      await page.select('main select[aria-label="Search the repository"]', 'content');
+      await page.locator('main input[aria-label="Search content on default branch"]').fill('value');
+      await page.keyboard.press('Enter');
+      await page.locator('main button.font-mono::-p-text(src/demo.js)').click();
+      await byText('//main//pre', 'export const value = 1;').wait();
+      assert.equal(new URL(page.url()).searchParams.has('commit'), false);
       await byText('//main//button', 'Pull requests').click();
       const search = page.locator('main input[name="q"]');
       await search.fill('Common review');
@@ -302,6 +479,13 @@ try {
     if (provider === 'github') {
       await byText('//main//button', 'Changes').click();
       await page.waitForSelector('main .git-diff');
+      await page.waitForSelector(`main select[aria-label="Commits"] option[value="${sha}"]`);
+      await page.select('main select[aria-label="Commits"]', sha);
+      await page.waitForSelector('main .changes-file-tree button[title="historical.js"]');
+      assert.equal(new URL(page.url()).searchParams.get('commit'), sha);
+      assert.equal(await page.$('main .git-diff button[title="Add a comment"]'), null);
+      assert.equal(await page.$eval('main .git-diff a[href*="view=files"]', (link) => new URL(link.href).searchParams.get('commit')), sha);
+      await page.select('main select[aria-label="Commits"]', '');
       await byText('//main//strong', 'Existing inline review').wait();
       await byText('//main//pre/code', 'const inline = true;').wait();
       await page.hover("main .git-diff-code--added");
@@ -309,6 +493,15 @@ try {
       await page.locator('main textarea[placeholder="Write a comment…"]').fill('**New inline review**');
       await byText('//main//button', 'Comment').click();
       await byText('//main//strong', 'New inline review').wait();
+      await page.locator('::-p-xpath(//strong[normalize-space(.)="New inline review"]/ancestor::article[1]//button[@title="Edit"])').click();
+      await page.locator('main .git-diff textarea').fill('Edited inline');
+      await byText('//main//button', 'Save').click();
+      await byText('//main//p', 'Edited inline').wait();
+      page.once('dialog', (dialog) => void dialog.accept());
+      await page.locator('::-p-xpath(//p[normalize-space(.)="Edited inline"]/ancestor::article[1]//button[@title="Delete"])').click();
+      await page.waitForFunction(() => !document.querySelector('.git-diff').textContent.includes('Edited inline'));
+      assert.deepEqual(noteWrites, [{ method: 'PATCH', body: 'Edited inline' }, 'DELETE']);
+
       await byText('//main//button', 'Reply').click();
       await page.locator('main textarea[placeholder="Write a reply…"]').fill('*Thread response*');
       await page.locator('::-p-xpath(//textarea[@placeholder="Write a reply…"]/ancestor::div[.//button[normalize-space(.)="Reply"]][1]//button[normalize-space(.)="Reply"])').click();
@@ -331,6 +524,26 @@ try {
         { event: 'APPROVE', commit_id: 'headsha', body: '**Review summary**' },
       ]);
     }
+    if (provider === 'bitbucket') {
+      await byText('//main//button', 'Changes').click();
+      await page.locator('main .changes-file-tree button[title="src/demo.js"]').click();
+      await page.waitForSelector('main .git-diff article[data-diff-auto-reviewable="false"]');
+      await byText('//main//div[contains(@class,"portable-markdown")]//p', 'Inline root').wait();
+      await byText('//main//div[contains(@class,"portable-markdown")]//p', 'Nested inline reply').wait();
+      await page.hover('main .git-diff-code--added');
+      await page.locator('main [data-diff-row-id]:has(.git-diff-code--added) button[title="Add a comment"]').click();
+      await page.locator('main textarea[placeholder="Write a comment…"]').fill('**Bitbucket inline**');
+      await byText('//main//button', 'Comment').click();
+      await byText('//main//strong', 'Bitbucket inline').wait();
+      await byText('//main//button', 'Reply').click();
+      await page.locator('main textarea[placeholder="Write a reply…"]').fill('*Bitbucket reply*');
+      await page.locator('::-p-xpath(//textarea[@placeholder="Write a reply…"]/ancestor::div[.//button[normalize-space(.)="Reply"]][1]//button[normalize-space(.)="Reply"])').click();
+      await byText('//main//em', 'Bitbucket reply').wait();
+      assert.deepEqual(bitbucketWrites, [
+        { content: { raw: '**Bitbucket inline**' }, inline: { path: 'src/demo.js', to: 3 } },
+        { content: { raw: '*Bitbucket reply*' }, parent: { id: 101 } },
+      ]);
+    }
     rejectThreadGraphql = true;
     await page.reload();
     await byText('//main//h1', '#7 Common review').wait();
@@ -349,6 +562,80 @@ try {
       await page.waitForSelector('main button[aria-label="Mark as viewed"]:not([aria-busy="true"])');
       assert.deepEqual(viewedWrites, ['POST', 'PATCH']);
       assert.equal(viewedNote.body, '👀\n\n<!-- githome-reviewed-files:v1\n[]\n-->');
+
+      const toggle = '.changes-file-tree__header [role="switch"][aria-label="Automatically mark files as viewed"]';
+      const card = 'main .git-diff article';
+      const settleScroll = () => page.evaluate(() =>
+        new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+      await page.setViewport({ width: 1000, height: 480 });
+      await page.waitForSelector(`${toggle}[aria-checked="false"]`);
+      await page.locator(toggle).click();
+      await page.waitForSelector(`${toggle}[aria-checked="true"]`);
+      await byText('//main//button', 'Overview').click();
+      await page.waitForSelector(`${toggle}[aria-checked="true"]`);
+      await byText('//main//button', 'Changes').click();
+      await page.waitForSelector(`${toggle}[aria-checked="true"]`);
+      await page.waitForSelector(`${card}[data-diff-auto-reviewable="true"]`);
+
+      await page.evaluate(() => {
+        document.activeElement?.blur();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      });
+      await settleScroll();
+      for (let step = 0; step < 32 && !(await page.evaluate(() => window.hasPendingAutoReview())); step++) {
+        await page.keyboard.press('ArrowDown');
+        await settleScroll();
+      }
+      assert.equal(await page.evaluate(() => window.hasPendingAutoReview()), true);
+      await page.evaluate(() => window.advanceAutoReview(19_999));
+      assert.deepEqual(viewedWrites, ['POST', 'PATCH']);
+      assert.equal(await page.$(`${card}[data-diff-reviewed]`), null);
+      await page.evaluate(() => window.advanceAutoReview(1));
+      await page.waitForSelector(`${card}[data-diff-reviewed] button[aria-label="Unmark as viewed"]:not([aria-busy])`);
+      assert.deepEqual(viewedWrites, ['POST', 'PATCH', 'PATCH']);
+      assert.match(viewedNote.body, /"path":"src\/demo.js"/);
+
+      await page.reload();
+      await page.waitForSelector(`${toggle}[aria-checked="false"]`);
+      await page.waitForSelector(`${card}[data-diff-reviewed]`);
+      await page.setViewport({ width: 800, height: 600 });
+      await byText('//main//button', 'Overview').click();
+      await byText('//main//li', 'Lint check success').wait();
+      await byText('//main//button', 'Build workflow · failure').click();
+      await byText('//main//a', 'Open job log on GitHub').wait();
+      await byText('//main//button', 'Job log').click();
+      await byText('//main//pre', 'Build job log output').wait();
+      page.once('dialog', (dialog) => void dialog.accept());
+      await byText('//main//button', 'Rerun workflow').click();
+      await page.waitForSelector('main button:not([disabled])::-p-text(Rerun workflow)');
+      assert.deepEqual(ciWrites, ['POST']);
+      await byText('//main//button', 'Edit labels').click();
+      await page.waitForSelector('main select[aria-label="Labels"] option[value="Ready"]');
+      await page.select('main select[aria-label="Labels"]', 'Ready');
+      await page.locator('main button[title="Ready"]').click();
+      await page.waitForFunction(() => !document.querySelector('main button[title="Ready"]'));
+      await byText('//main//button', '👍 0').click();
+      await byText('//main//button', '👍 1').click();
+      await byText('//main//button', '👍 0').wait();
+      assert.deepEqual(metadataWrites, [{ labels: ['Ready'] }, 'remove-label', { content: '+1' }, 'remove-reaction']);
+      await page.locator('main input[aria-label="Reviewer username"]').fill('reviewer-1');
+      await byText('//main//button', 'Request review').click();
+      await byText('//main//span', 'reviewer-1').wait();
+      await page.locator('main button[aria-label="Remove reviewer-1 from reviewers"]').click();
+      await page.waitForFunction(() => !document.querySelector('main button[aria-label="Remove reviewer-1 from reviewers"]'));
+      await byText('//main//button', 'Close pull request').click();
+      await byText('//main//button', 'Close pull request · Confirm').click();
+      await byText('//main//button', 'Reopen pull request').click();
+      await byText('//main//button', 'Reopen pull request · Confirm').click();
+      await byText('//main//button', 'Merge pull request').wait();
+      assert.deepEqual(prWrites, [
+        { method: 'POST', reviewers: ['reviewer-1'] },
+        { method: 'DELETE', reviewers: ['reviewer-1'] },
+        { method: 'PATCH', state: 'closed' },
+        { method: 'PATCH', state: 'open' },
+      ]);
+
     }
     await byText('//main//button', 'Back').click();
     await row.wait();
@@ -358,7 +645,17 @@ try {
     await byText('//main//button', 'Back').click();
     await byText('//main//button', `${slug}/first`).wait();
     assert.equal(new URL(page.url()).pathname, '/');
-    console.log(`✓ ${provider}: connection, pagination, comment deduplication and deep links${provider === 'github' ? ', branches, source, changes and review' : ''}`);
+    if (provider === 'github') {
+      await page.locator('main input[aria-label^="GitHub link"]').fill('https://github.com/octo/demo/pull/7');
+      await page.keyboard.press('Enter');
+      await byText('//main//h1', '#7 Common review').wait();
+      await byText('//main//button', 'Merge pull request').click();
+      await byText('//main//button', 'Merge pull request · Confirm').click();
+      await page.waitForFunction(() => document.querySelector('main').innerText.includes('Merged'));
+      assert.deepEqual(prWrites.at(-1), { method: 'PUT', sha: 'headsha', merge_method: 'merge' });
+      await page.locator('header button.workbench-brand').click();
+    }
+    console.log(`✓ ${provider}: connection, pagination, comment deduplication and deep links${provider === 'github' ? ', branches, source, changes and review' : ', changes and review'}`);
   }
   assert.deepEqual(errors, []);
 } finally {

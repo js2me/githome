@@ -30,34 +30,71 @@ export const createCloudClient = (
     input: string,
     signal: AbortSignal,
     body?: object,
-    method: 'GET' | 'POST' | 'PATCH' = body ? 'POST' : 'GET',
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE' = body ? 'POST' : 'GET',
+    format: 'json' | 'text' = 'json',
   ): Promise<{ data: T; headers: Headers }> => {
     const url = validateUrl(input);
     const path = url.pathname + url.search;
     const proxied =
       import.meta.env.DEV || import.meta.env.VITE_ELECTRON === true;
+    const jobLog =
+      provider === 'github' &&
+      method === 'GET' &&
+      format === 'text' &&
+      /^\/repos\/[\w.-]+\/[\w.-]+\/actions\/jobs\/[1-9]\d*\/logs$/.test(
+        url.pathname,
+      );
     const response = await fetch(
       proxied ? `${CLOUD_PROXY_PREFIX}/${provider}${path}` : url.href,
       {
         method,
         headers: {
           ...headers,
-          Accept: 'application/json',
+          Accept: format === 'text' ? 'text/plain' : 'application/json',
           ...(body && { 'Content-Type': 'application/json' }),
         },
         body: body && JSON.stringify(body),
         cache: 'no-store',
-        redirect: 'error',
+        redirect: jobLog && !proxied ? 'follow' : 'error',
         signal,
       },
     );
     if (!response.ok) {
       throw new CloudRequestError(response.status);
     }
-    return { data: (await response.json()) as T, headers: response.headers };
+    const data =
+      response.status === 204
+        ? undefined
+        : format === 'text'
+          ? jobLog
+            ? await readLog(response)
+            : await response.text()
+          : await response.json();
+    return { data: data as T, headers: response.headers };
   };
 
   return request;
 };
 
 export type CloudRequest = ReturnType<typeof createCloudClient>;
+
+async function readLog(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) return '';
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = '';
+  const limit = 2 * 1024 * 1024;
+  try {
+    while (bytes < limit) {
+      const { value, done } = await reader.read();
+      if (done) return text + decoder.decode();
+      const chunk = value.subarray(0, limit - bytes);
+      bytes += chunk.length;
+      text += decoder.decode(chunk, { stream: true });
+    }
+    return `${text}${decoder.decode()}\n…`;
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}

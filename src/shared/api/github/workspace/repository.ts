@@ -97,6 +97,18 @@ export const createGithubRepositoryApi = (request: CloudRequest) => ({
         a.path.localeCompare(b.path),
     );
   },
+  listFilePaths: async (id: string, sha: string, signal: AbortSignal) => {
+    const { data } = await request<{ tree: TreeEntry[]; truncated?: boolean }>(
+      `${repositoryPath(id)}/git/trees/${encodeURIComponent(sha)}?recursive=1`,
+      signal,
+    );
+    return {
+      paths: data.tree
+        .filter(({ type }) => type === 'blob')
+        .map(({ path }) => path),
+      truncated: Boolean(data.truncated),
+    };
+  },
   getBlob: async (id: string, entry: TreeEntry, signal: AbortSignal) => {
     if (entry.size != null && entry.size > maxPreviewBytes) {
       throw new LocalizedError('forge.previewUnavailable');

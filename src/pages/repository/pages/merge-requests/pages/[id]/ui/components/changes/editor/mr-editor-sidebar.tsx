@@ -1,22 +1,25 @@
 import { CodeCommits, Files } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
+import type { ReactNode } from 'react';
 import {
   CHANGES_FILE_TREE_MIN_WIDTH,
   getMaxChangesFileTreeWidthForViewport,
 } from '@/shared/lib/file-tree/changes-file-tree-width';
 import { t } from '@/shared/lib/i18n';
-import { ChangesFileTree } from '@/shared/ui/changes-file-tree';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrCommitList } from '../../overview/workspace/mr-commit-list';
-import { AutoReviewToggle } from '../auto-review-toggle';
 
 export const MrEditorSidebar = observer(
   ({
     model,
     overview = false,
+    tree,
+    autoReviewToggle,
   }: {
     model: MergeRequestDetailVM;
     overview?: boolean;
+    tree: ReactNode;
+    autoReviewToggle?: ReactNode;
   }) => {
     const {
       commits: commitLog,
@@ -27,13 +30,6 @@ export const MrEditorSidebar = observer(
     const detail = parentViewModel.mrInfo.detailView;
     if (!detail) return null;
     const commitsVisible = !overview && showCommits;
-    const autoReviewToggle = detail.changes.length > 0 && !commitsVisible && (
-      <AutoReviewToggle
-        checked={model.autoReviewFiles}
-        onToggle={model.toggleAutoReviewFiles}
-      />
-    );
-
     const count =
       commitLog.query.data?.pages[0]?.total ?? commitLog.items.length;
     return (
@@ -79,7 +75,7 @@ export const MrEditorSidebar = observer(
                   {count > 0 && <span className="text-fg-muted">{count}</span>}
                 </button>
               </div>
-              {autoReviewToggle}
+              {!commitsVisible && autoReviewToggle}
             </div>
           )}
           {commitsVisible ? (
@@ -88,13 +84,7 @@ export const MrEditorSidebar = observer(
               onSelect={model.selectEditorCommit}
             />
           ) : (
-            <ChangesFileTree
-              changes={detail.changes}
-              discussions={detail.discussions ?? []}
-              activeFile={model.fileNavigation.activeFile}
-              onSelectFile={model.selectEditorFile}
-              headerAction={overview ? autoReviewToggle : undefined}
-            />
+            tree
           )}
         </div>
         {!overview && (

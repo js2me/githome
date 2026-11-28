@@ -1,8 +1,10 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
+import { CodeReview } from '@/widgets/code-review';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrEditorSidebar } from '../../changes/editor/mr-editor-sidebar';
+import { getGitlabReviewProps } from '../../changes/review-props';
 import { MrDiscussionPanel } from '../../discussions/mr-discussion-panel';
 import { MergeRequestHeader } from '../header/merge-request-header';
 import { MrContextPanel } from '../metadata/mr-context-panel';
@@ -32,52 +34,60 @@ export const MrOverviewWorkspace = observer(
     ] as const;
 
     return (
-      <div className="mr-overview-workspace">
-        <MrEditorSidebar model={model} overview />
-        <div className="mr-overview-body">
-          <MergeRequestHeader model={model} />
-          <div
-            className="mr-overview-segments mr-segments"
-            role="group"
-            aria-label={t('review.mergeRequestSections')}
-          >
-            {panels.map(({ id, label, count }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={model.overviewPanel === id}
-                onClick={() => model.setOverviewPanel(id)}
+      <CodeReview
+        {...getGitlabReviewProps(model)}
+        layout={({ tree, content }) => (
+          <div className="mr-overview-workspace">
+            <MrEditorSidebar model={model} overview tree={tree} />
+            <div className="mr-overview-body">
+              <MergeRequestHeader model={model} />
+              <div
+                className="mr-overview-segments mr-segments"
+                role="group"
+                aria-label={t('review.mergeRequestSections')}
               >
-                {label}
-                {count != null && (
-                  <span className="text-fg-muted">{count}</span>
+                {panels.map(({ id, label, count }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={model.overviewPanel === id}
+                    onClick={() => model.setOverviewPanel(id)}
+                  >
+                    {label}
+                    {count != null && (
+                      <span className="text-fg-muted">{count}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="mr-overview-content">
+                {model.overviewPanel === 'description' &&
+                  (description ? (
+                    <GitLabMarkdown
+                      {...model.markdownScope}
+                      text={description}
+                    />
+                  ) : (
+                    <p className="mr-pane-message">
+                      {t('workbench.noDescription')}
+                    </p>
+                  ))}
+                {model.overviewPanel === 'discussion' && (
+                  <MrDiscussionPanel model={model} />
                 )}
-              </button>
-            ))}
+                {model.overviewPanel === 'commits' && (
+                  <MrCommitList
+                    model={model.commits}
+                    onSelect={(id) => model.openEditor(undefined, id)}
+                  />
+                )}
+              </div>
+            </div>
+            <MrContextPanel model={model} />
+            <MrOverviewChanges model={model} content={content} />
           </div>
-          <div className="mr-overview-content">
-            {model.overviewPanel === 'description' &&
-              (description ? (
-                <GitLabMarkdown {...model.markdownScope} text={description} />
-              ) : (
-                <p className="mr-pane-message">
-                  {t('workbench.noDescription')}
-                </p>
-              ))}
-            {model.overviewPanel === 'discussion' && (
-              <MrDiscussionPanel model={model} />
-            )}
-            {model.overviewPanel === 'commits' && (
-              <MrCommitList
-                model={model.commits}
-                onSelect={(id) => model.openEditor(undefined, id)}
-              />
-            )}
-          </div>
-        </div>
-        <MrContextPanel model={model} />
-        <MrOverviewChanges model={model} />
-      </div>
+        )}
+      />
     );
   },
 );

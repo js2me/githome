@@ -1,5 +1,5 @@
 import { action, actionBound, observable } from 'mobx';
-import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
+import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import {
   getDiffFileElementId,
   getDiffFileKey,
@@ -56,7 +56,7 @@ export class ActiveDiffFile {
     if (scrollToDiffFile(fileKey)) this.selectActiveFile(fileKey);
   }
 
-  track(changes: GitLabMergeRequestChangeDC[]) {
+  track(changes: ReviewFileChange[]) {
     this.dispose();
     this.selectedScrollY = null;
     if (!changes.length) {

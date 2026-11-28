@@ -1,6 +1,8 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
 import { ForgeWorkspaceVM } from './model/workspace';
+import { GithubInbox } from './ui/github/navigation/inbox';
+import { GithubPullNavigation } from './ui/github/navigation/pull-navigation';
 import { GithubRepository } from './ui/github/repository';
 import { ForgeLoadMore } from './ui/load-more';
 import { ForgeQueryStatus } from './ui/query-status';
@@ -19,6 +21,7 @@ export const ForgeWorkspace = withPropsViewModel(
       <section
         className={`mx-auto grid w-full min-w-0 gap-4 p-4 sm:p-6 ${github && repository ? 'max-w-page' : 'max-w-4xl'}`}
       >
+        {github && <GithubPullNavigation model={model.githubNavigation} />}
         {repository && (
           <button
             className="glass-control w-fit rounded-lg px-3 py-2 text-sm"
@@ -61,6 +64,7 @@ export const ForgeWorkspace = withPropsViewModel(
           </>
         ) : (
           <>
+            {github && <GithubInbox model={model.githubNavigation} />}
             <h1 className="font-bold text-xl">{t('forge.repositories')}</h1>
             <ForgeQueryStatus query={repositories} />
             {repositories.data?.pages.every(

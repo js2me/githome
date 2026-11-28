@@ -10,10 +10,17 @@ export interface Comment {
   id: number;
   content?: { raw?: string };
   deleted?: boolean;
-  inline?: { path: string } | null;
+  inline?: {
+    path: string;
+    from?: number | null;
+    to?: number | null;
+    start_from?: number | null;
+    start_to?: number | null;
+  } | null;
   parent?: { id: number } | null;
   user?: User;
   created_on: string;
+  updated_on?: string;
 }
 
 export const mapAccount = (user: User): ForgeAccount => ({

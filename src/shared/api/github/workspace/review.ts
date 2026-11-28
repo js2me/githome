@@ -1,13 +1,13 @@
 import type {
-  GitLabDiscussionDC,
-  GitLabNoteDC,
-  GitLabNotePositionDC,
-} from '@/shared/api/gitlab';
-import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
+  CreateDiffCommentInput,
+  ReviewDiscussion,
+  ReviewNote,
+  ReviewNotePosition,
+} from '@/shared/api/forge/review-contracts';
 import type { CloudRequest } from '../../forge/cloud-client';
 import type { ForgePullRequestRef } from '../../forge/contracts';
 import type { Comment, User } from '../comment';
-import { pullRequestPath } from '../paths';
+import { pullRequestPath, repositoryPath } from '../paths';
 import {
   type GithubChangedFile,
   githubCommentPayload,
@@ -42,11 +42,12 @@ export interface GithubReview {
   submitted_at?: string;
 }
 
-const mapNote = (comment: GithubReviewComment): GitLabNoteDC => ({
+const mapNote = (comment: GithubReviewComment): ReviewNote => ({
   id: comment.id,
   body: comment.body,
   author: comment.user
     ? {
+        id: comment.user.id,
         name: comment.user.name || comment.user.login,
         username: comment.user.login,
         avatar_url: comment.user.avatar_url,
@@ -62,7 +63,7 @@ const linePoint = (line: number | null, type: 'old' | 'new') => ({
   new_line: type === 'new' ? line : null,
 });
 
-function positionFor(comment: GithubReviewComment): GitLabNotePositionDC {
+function positionFor(comment: GithubReviewComment): ReviewNotePosition {
   const position = { old_path: comment.path, new_path: comment.path };
   // Keep outdated discussions on the file instead of anchoring them to the wrong line.
   if (
@@ -93,8 +94,8 @@ function positionFor(comment: GithubReviewComment): GitLabNotePositionDC {
 
 export const githubDiffDiscussions = (
   comments: GithubReviewComment[],
-): GitLabDiscussionDC[] => {
-  const threads = new Map<number, GitLabDiscussionDC>();
+): ReviewDiscussion[] => {
+  const threads = new Map<number, ReviewDiscussion>();
   for (const comment of comments) {
     if (comment.in_reply_to_id != null) continue;
     const note = { ...mapNote(comment), position: positionFor(comment) };
@@ -170,6 +171,32 @@ export const createGithubReviewApi = (request: CloudRequest) => ({
         { body: body.trim() },
       )
     ).data,
+  updateReviewComment: async (
+    ref: ForgePullRequestRef,
+    id: number,
+    body: string,
+    signal: AbortSignal,
+  ) =>
+    (
+      await request<GithubReviewComment>(
+        `${repositoryPath(ref.repositoryId)}/pulls/comments/${id}`,
+        signal,
+        { body },
+        'PATCH',
+      )
+    ).data,
+  deleteReviewComment: async (
+    ref: ForgePullRequestRef,
+    id: number,
+    signal: AbortSignal,
+  ) => {
+    await request<void>(
+      `${repositoryPath(ref.repositoryId)}/pulls/comments/${id}`,
+      signal,
+      undefined,
+      'DELETE',
+    );
+  },
   submitReview: async (
     ref: ForgePullRequestRef,
     head: string,

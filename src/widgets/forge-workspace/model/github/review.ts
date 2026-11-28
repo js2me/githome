@@ -2,20 +2,28 @@ import { actionBound, computed, observable, runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { ForgePage } from '@/shared/api/forge/contracts';
 import type {
+  CreateDiffCommentInput,
+  ReviewFileChange,
+} from '@/shared/api/forge/review-contracts';
+import type {
   GithubReview,
   GithubReviewComment,
   GithubReviewEvent,
 } from '@/shared/api/github/workspace/review';
 import { githubDiffDiscussions } from '@/shared/api/github/workspace/review';
-import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import {
   createForgeAccountQuery,
   createForgeList,
 } from '@/shared/lib/forge/queries';
-import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
+import { AutoReviewMode } from '@/widgets/code-review';
+import { GithubChecks } from './ci/checks';
+import { GithubReviewCommits } from './commits/review-commits';
+import { GithubPullActions } from './pull-request/actions';
+import { GithubPullMetadata } from './pull-request/metadata';
+import { GithubNoteActions } from './pull-request/note-actions';
 import { GithubReviewStateModel } from './review-state';
 import { GithubViewedFilesModel } from './viewed-files';
 import { GithubWorkspacePart } from './workspace-part';
@@ -53,7 +61,7 @@ async function readAll<T>(
 
 export class GithubReviewModel extends GithubWorkspacePart {
   readonly state = new GithubReviewStateModel(this);
-  readonly fileNavigation = new ActiveDiffFile();
+  readonly autoReview = new AutoReviewMode();
 
   @observable accessor pending:
     | 'inline'
@@ -70,12 +78,6 @@ export class GithubReviewModel extends GithubWorkspacePart {
     const scope = this.parent.scope;
     const github = scope?.session.github;
     return scope && github ? { ...scope, github } : null;
-  }
-
-  @computed get showChanges() {
-    return Boolean(
-      this.scope && this.parent.globals.query.data.view === 'changes',
-    );
   }
 
   @computed get revision() {
@@ -119,6 +121,16 @@ export class GithubReviewModel extends GithubWorkspacePart {
   );
 
   readonly viewedFiles = new GithubViewedFilesModel(this);
+
+  readonly commits = new GithubReviewCommits(this);
+  readonly noteActions = new GithubNoteActions(this);
+  readonly pullActions = new GithubPullActions(this);
+  readonly checks = new GithubChecks(this);
+  readonly metadata = new GithubPullMetadata(this);
+
+  @computed get inlineKey() {
+    return this.scope ? keyFor(this.scope, 'inline') : null;
+  }
 
   @computed get isOwnPullRequest() {
     const username = this.account.data?.username;
@@ -231,6 +243,25 @@ export class GithubReviewModel extends GithubWorkspacePart {
     return github.getFileBlobId(repository, path, sha, signal);
   }
 
+  buildFileHref(change: ReviewFileChange, commit: string | undefined) {
+    const { scope, revision } = this;
+    if (!scope || !revision || !commit || change.deleted_file) return null;
+    const repo = (revision.headRepository ?? scope.resource.repositoryId)
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/');
+    const parts = change.new_path.split('/');
+    const query = new URLSearchParams({
+      view: 'files',
+      commit,
+      file: parts.pop() ?? '',
+    });
+    if (parts.length) query.set('dir', parts.join('/'));
+    const sourceBranch = this.parent.pullRequest.data?.sourceBranch;
+    if (sourceBranch) query.set('branch', sourceBranch);
+    return `/forge/${encodeURIComponent(scope.session.id)}/${repo}?${query}`;
+  }
+
   loadFileContent = async (path: string, ref: string) => {
     const { text } = await this.loadRevisionFile(
       path,
@@ -248,12 +279,14 @@ export class GithubReviewModel extends GithubWorkspacePart {
     return (await fetch(image, { signal: combined })).blob();
   };
 
-  @actionBound setView(showChanges: boolean) {
-    this.parent.globals.query.update({ view: showChanges ? 'changes' : null });
-  }
-
   @actionBound reset() {
+    this.autoReview.reset();
+    this.pullActions.reset();
+    this.checks.reset();
+    this.metadata.reset();
     this.state.clearError();
+    this.noteActions.clearUpdateError();
+    this.noteActions.clearDeleteError();
     this.clearInlineError();
     this.clearReplyError();
     this.reviewError = null;

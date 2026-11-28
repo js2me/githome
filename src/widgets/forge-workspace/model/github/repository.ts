@@ -111,15 +111,33 @@ export class GithubRepositoryModel extends GithubWorkspacePart {
       github.listBranches(repository, cursor, signal),
   );
 
-  readonly rootTree = this.query(
+  @computed get commit() {
+    const sha = this.parent.globals.query.data.commit;
+    return sha && /^[a-f0-9]{40}$/i.test(sha) ? sha : null;
+  }
+
+  readonly commits = createForgeList(
+    this.parent.unmountSignal,
     () =>
       this.isFiles && this.scope && this.branch
         ? { ...this.scope, branch: this.branch }
         : null,
-    ({ branch }) => ['branch-tree', branch],
-    async ({ github, repository, branch }, signal) => {
-      const commit = await github.getBranch(repository, branch, signal);
-      return commit ? github.getCommitTree(repository, commit, signal) : null;
+    ({ session, repository, branch }) =>
+      forgeKey(session, 'branch-commits', repository, branch),
+    ({ github, repository, branch }, cursor, signal) =>
+      github.listBranchCommits(repository, branch, cursor, signal),
+  );
+
+  readonly rootTree = this.query(
+    () =>
+      this.isFiles && this.scope && this.branch
+        ? { ...this.scope, branch: this.branch, commit: this.commit }
+        : null,
+    ({ branch, commit }) => ['branch-tree', branch, commit ?? ''],
+    async ({ github, repository, branch, commit }, signal) => {
+      const sha =
+        commit ?? (await github.getBranch(repository, branch, signal));
+      return sha ? github.getCommitTree(repository, sha, signal) : null;
     },
   );
 
@@ -157,6 +175,74 @@ export class GithubRepositoryModel extends GithubWorkspacePart {
       github.getBlob(repository, entry, signal),
   );
 
+  @computed get fileSearch() {
+    return this.parent.globals.query.data.paths?.trim() ?? '';
+  }
+
+  @computed get contentSearch() {
+    return this.parent.globals.query.data.fileSearchMode === 'content';
+  }
+
+  readonly codeMatches = createForgeList(
+    this.parent.unmountSignal,
+    () =>
+      this.scope && this.isFiles && this.contentSearch && this.fileSearch
+        ? { ...this.scope, term: this.fileSearch }
+        : null,
+    ({ session, repository, term }) =>
+      forgeKey(session, 'github-code-matches', repository, term),
+    ({ github, repository, term }, cursor, signal) =>
+      github.searchCode(repository, term, cursor, signal),
+  );
+
+  @actionBound setSearchMode(content: boolean) {
+    this.parent.globals.query.update({
+      fileSearchMode: content ? 'content' : null,
+    });
+  }
+
+  readonly filePaths = this.query(
+    () =>
+      this.scope &&
+      this.rootTree.data &&
+      this.isFiles &&
+      !this.contentSearch &&
+      this.fileSearch
+        ? { ...this.scope, tree: this.rootTree.data }
+        : null,
+    ({ tree }) => ['file-paths', tree],
+    ({ github, repository, tree }, signal) =>
+      github.listFilePaths(repository, tree, signal),
+  );
+
+  @computed get matchingPaths() {
+    const search = this.fileSearch.toLowerCase();
+    return (
+      this.filePaths.data?.paths
+        .filter((path) => path.toLowerCase().includes(search))
+        .slice(0, 100) ?? []
+    );
+  }
+
+  @actionBound setFileSearch(paths: string) {
+    this.parent.globals.query.update({ paths: paths.trim() || null });
+  }
+
+  @actionBound openPath(path: string) {
+    const parts = path.split('/');
+    const file = parts.pop();
+    if (file)
+      this.parent.globals.query.update({
+        file,
+        dir: parts.join('/') || null,
+        paths: null,
+        ...(this.contentSearch && {
+          branch: this.defaultBranch.data ?? null,
+          commit: null,
+        }),
+      });
+  }
+
   private query<S extends RepositoryScope, T>(
     scope: () => S | null,
     key: (scope: S) => string[],
@@ -182,6 +268,8 @@ export class GithubRepositoryModel extends GithubWorkspacePart {
     this.parent.globals.query.update({
       view: view === 'files' ? view : null,
       branch: null,
+      commit: null,
+      paths: null,
       dir: null,
       file: null,
     });
@@ -198,7 +286,17 @@ export class GithubRepositoryModel extends GithubWorkspacePart {
   }
 
   @actionBound selectBranch(branch: string) {
-    this.parent.globals.query.update({ branch, dir: null, file: null });
+    this.parent.globals.query.update({
+      branch,
+      commit: null,
+      paths: null,
+      dir: null,
+      file: null,
+    });
+  }
+
+  @actionBound selectCommit(commit: string | null) {
+    this.parent.globals.query.update({ commit, dir: null, file: null });
   }
 
   @actionBound selectDirectory(directory: string[]) {

@@ -2,6 +2,7 @@ import type { ForgeAccount, ForgeComment } from '../forge/contracts';
 
 export interface User {
   login: string;
+  id?: number;
   name?: string | null;
   avatar_url?: string;
 }
@@ -16,6 +17,7 @@ export interface Comment {
 
 export const mapAccount = (user: User): ForgeAccount => ({
   name: user.name || user.login,
+  id: user.id,
   username: user.login,
   avatarUrl: user.avatar_url,
 });

@@ -12,7 +12,7 @@ import type { ReviewedFile } from '@/shared/lib/reviewed-files/note';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { OnReviewedChange } from '@/shared/ui/git-diff/model/git-diff-vm';
 
-interface ReviewedFiles {
+export interface ReviewedFiles {
   readonly files: ReadonlyMap<string, ReviewedFile>;
   readonly isReady: boolean;
   pendingStatus(

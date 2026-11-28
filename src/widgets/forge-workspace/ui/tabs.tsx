@@ -6,7 +6,7 @@ interface Tab {
   onSelect: () => void;
 }
 
-export const GithubTabs = ({ label, tabs }: { label: string; tabs: Tab[] }) => (
+export const ForgeTabs = ({ label, tabs }: { label: string; tabs: Tab[] }) => (
   <div
     role="group"
     aria-label={label}

@@ -23,6 +23,8 @@ interface PullRequest {
   html_url: string;
   state: 'open' | 'closed';
   merged?: boolean;
+  mergeable?: boolean | null;
+  labels?: ForgePullRequest['labels'];
   merged_at?: string | null;
   draft?: boolean;
   user: User | null;
@@ -50,6 +52,8 @@ const pullRequest = (pr: PullRequest): ForgePullRequest => ({
   updatedAt: pr.updated_at,
   changedFiles: pr.changed_files,
   nodeId: pr.node_id,
+  mergeable: pr.mergeable,
+  labels: pr.labels,
   revision:
     pr.head.sha && pr.base.sha
       ? {

@@ -8,11 +8,15 @@ import {
 } from '@/shared/lib/reviewed-files/note';
 import { Markdown, MarkdownBaseUrl } from '@/shared/ui/markdown';
 import type { ForgeWorkspaceVM } from '../model/workspace';
+import { BitbucketChanges } from './bitbucket/changes';
 import { GithubChanges } from './github/changes';
+import { GithubChecksPanel } from './github/ci/checks';
+import { GithubManagePullRequest } from './github/pull-request/manage';
+import { GithubPullMetadataPanel } from './github/pull-request/metadata';
 import { GithubReviewActions } from './github/review-actions';
-import { GithubTabs } from './github/tabs';
 import { ForgeLoadMore } from './load-more';
 import { ForgeQueryStatus } from './query-status';
+import { ForgeTabs } from './tabs';
 
 export const ForgeRequestDetails = observer(
   ({ model }: { model: ForgeWorkspaceVM }) => {
@@ -20,7 +24,13 @@ export const ForgeRequestDetails = observer(
     const comments = model.visibleComments;
     const mutation = model.createComment;
     const review = model.githubReview;
+    const { showChanges } = model;
     const github = Boolean(model.payload.session.github);
+    const changes = github ? (
+      <GithubChanges model={review} includeReview={showChanges} />
+    ) : (
+      <BitbucketChanges model={model.bitbucketReview} />
+    );
     const webUrl = pullRequest && parseWebUrl(pullRequest.webUrl);
     return (
       <div className="grid min-w-0 gap-4">
@@ -33,9 +43,8 @@ export const ForgeRequestDetails = observer(
             <p className="break-all text-fg-muted text-sm">
               {pullRequest.author?.name} · {pullRequest.sourceBranch} →{' '}
               {pullRequest.targetBranch}
-              {!github && pullRequest.draft && ` · ${t('review.draft')}`}
             </p>
-            {github && (
+            {Boolean(pullRequest.revision || github) && (
               <div className="flex flex-wrap items-center gap-3">
                 <MrStateBadge
                   mergeRequest={{
@@ -46,18 +55,18 @@ export const ForgeRequestDetails = observer(
                     draft: pullRequest.draft,
                   }}
                 />
-                <GithubTabs
+                <ForgeTabs
                   label={t('forge.pullRequests')}
                   tabs={[
                     {
                       label: t('workbench.overview'),
-                      active: !review.showChanges,
-                      onSelect: () => review.setView(false),
+                      active: !showChanges,
+                      onSelect: () => model.setChangesView(false),
                     },
                     {
                       label: t('review.changes'),
-                      active: review.showChanges,
-                      onSelect: () => review.setView(true),
+                      active: showChanges,
+                      onSelect: () => model.setChangesView(true),
                     },
                   ]}
                 />
@@ -73,11 +82,18 @@ export const ForgeRequestDetails = observer(
                 {t('forge.openOnProvider')}
               </a>
             )}
-            {github && review.showChanges ? (
-              <GithubChanges model={review} />
+            {showChanges ? (
+              changes
             ) : (
               <>
                 <Markdown text={pullRequest.description} />
+                {github && (
+                  <GithubManagePullRequest model={review.pullActions} />
+                )}
+                {github && <GithubPullMetadataPanel model={review.metadata} />}
+                {github && pullRequest.revision && (
+                  <GithubChecksPanel model={review.checks} />
+                )}
                 {github && pullRequest.revision && (
                   <GithubReviewActions model={review} />
                 )}
@@ -136,9 +152,7 @@ export const ForgeRequestDetails = observer(
                     {t('forge.postComment')}
                   </button>
                 </form>
-                {github && pullRequest.revision && (
-                  <GithubChanges model={review} includeReview={false} />
-                )}
+                {pullRequest.revision && changes}
               </>
             )}
           </MarkdownBaseUrl.Provider>

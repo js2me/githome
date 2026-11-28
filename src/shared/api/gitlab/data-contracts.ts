@@ -1,3 +1,11 @@
+import type {
+  ReviewDiscussion,
+  ReviewFileChange,
+  ReviewNote,
+  ReviewNoteLinePoint,
+  ReviewNotePosition,
+} from '../forge/review-contracts';
+
 export interface GitLabProjectDC {
   id: number;
   name: string;
@@ -113,22 +121,7 @@ export interface GitLabPipelineVariableDC {
   variable_type?: 'env_var' | 'file';
 }
 
-export interface GitLabMergeRequestChangeDC {
-  a_mode?: string;
-  b_mode?: string;
-  old_path: string;
-  new_path: string;
-  diff: string;
-  new_file: boolean;
-  renamed_file: boolean;
-  deleted_file: boolean;
-  too_large?: boolean;
-  collapsed?: boolean;
-  generated_file?: boolean;
-  added_lines?: number;
-  removed_lines?: number;
-  file_hash?: string;
-}
+export type GitLabMergeRequestChangeDC = ReviewFileChange;
 
 export interface GitLabHighlightedDiffLineDC {
   type?: string | null;
@@ -169,49 +162,10 @@ export interface GitLabDiffsBatchResponseDC {
   pagination?: { total_pages: number };
 }
 
-export interface GitLabNotePositionLinePointDC {
-  type?: string | null;
-  old_line?: number | null;
-  new_line?: number | null;
-  line_code?: string | null;
-}
-
-export interface GitLabNotePositionDC {
-  old_path?: string | null;
-  new_path?: string | null;
-  old_line?: number | null;
-  new_line?: number | null;
-  line_range?: {
-    start?: GitLabNotePositionLinePointDC | null;
-    end?: GitLabNotePositionLinePointDC | null;
-  } | null;
-}
-
-export interface GitLabNoteDC {
-  id: number;
-  type?: string | null;
-  body: string;
-  author?: {
-    id?: number;
-    name?: string;
-    username?: string;
-    avatar_url?: string | null;
-  };
-  created_at: string;
-  updated_at: string;
-  system?: boolean;
-  resolvable?: boolean;
-  can_toggle_resolution?: boolean;
-  resolved?: boolean;
-  can_update?: boolean;
-  position?: GitLabNotePositionDC | null;
-}
-
-export interface GitLabDiscussionDC {
-  id: string;
-  individual_note: boolean;
-  notes: GitLabNoteDC[];
-}
+export type GitLabNotePositionLinePointDC = ReviewNoteLinePoint;
+export type GitLabNotePositionDC = ReviewNotePosition;
+export type GitLabNoteDC = ReviewNote;
+export type GitLabDiscussionDC = ReviewDiscussion;
 
 export interface GitLabMergeRequestDiscussionSummary {
   readonly total: number;

@@ -1,5 +1,8 @@
 import type { CloudRequest } from '../../forge/cloud-client';
 
+export const nextGithubPage = (headers: Headers) =>
+  headers.get('link')?.match(/<([^>]+)>\s*;\s*rel="next"/)?.[1];
+
 export const githubList = async <T>(
   request: CloudRequest,
   path: string,
@@ -9,6 +12,6 @@ export const githubList = async <T>(
   if (!Array.isArray(data)) throw new Error('Invalid GitHub list response');
   return {
     items: data,
-    nextCursor: headers.get('link')?.match(/<([^>]+)>\s*;\s*rel="next"/)?.[1],
+    nextCursor: nextGithubPage(headers),
   };
 };

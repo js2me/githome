@@ -9,9 +9,9 @@ import {
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
 import type {
-  GitLabDiscussionDC,
-  GitLabMergeRequestChangeDC,
-} from '@/shared/api/gitlab';
+  ReviewDiscussion,
+  ReviewFileChange,
+} from '@/shared/api/forge/review-contracts';
 import {
   buildChangesTree,
   type ChangesTreeNode,
@@ -120,8 +120,8 @@ const flattenVisibleRows = (
 };
 
 export class ChangesFileTreeVM extends VM<{
-  changes: GitLabMergeRequestChangeDC[];
-  discussions: GitLabDiscussionDC[];
+  changes: ReviewFileChange[];
+  discussions: ReviewDiscussion[];
   activeFile: IObservableValue<string | null>;
   onSelectFile: (fileKey: string) => void;
   headerAction?: ReactNode;

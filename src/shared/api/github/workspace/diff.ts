@@ -1,5 +1,7 @@
-import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
-import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
+import type {
+  CreateDiffCommentInput,
+  ReviewFileChange,
+} from '@/shared/api/forge/review-contracts';
 
 export interface GithubChangedFile {
   filename: string;
@@ -11,9 +13,7 @@ export interface GithubChangedFile {
   sha?: string;
 }
 
-export const mapGithubChange = (
-  file: GithubChangedFile,
-): GitLabMergeRequestChangeDC => ({
+export const mapGithubChange = (file: GithubChangedFile): ReviewFileChange => ({
   old_path: file.previous_filename ?? file.filename,
   new_path: file.filename,
   diff: file.patch ?? '',

@@ -24,6 +24,7 @@ const canActivateDiffFile = (target: HTMLElement) =>
   !target.closest('button, a, input, textarea, select, label, dialog');
 
 const getOpenInFilesHref = ({ meta, parent: { payload } }: FileGitDiff) => {
+  if (payload.openFileHref) return payload.openFileHref(meta.change);
   const { markdownScope, headBranch, mergeRequestIid } = payload;
   if (!markdownScope?.projectId || !meta.fileRef || !meta.filePath) return null;
 

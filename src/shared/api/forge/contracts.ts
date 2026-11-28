@@ -1,6 +1,7 @@
 export type ForgeProvider = 'gitlab' | 'github' | 'bitbucket';
 
 export interface ForgeAccount {
+  id?: number;
   name: string;
   username?: string;
   avatarUrl?: string | null;
@@ -16,6 +17,12 @@ export interface ForgeRepository {
 
 export type ForgePullRequestFilter = 'opened' | 'mine' | 'merged' | 'closed';
 
+export interface ForgeReviewRevision {
+  head: string;
+  base: string;
+  headRepository?: string;
+}
+
 export interface ForgePullRequest {
   number: number;
   title: string;
@@ -24,9 +31,11 @@ export interface ForgePullRequest {
   state: 'open' | 'merged' | 'closed';
   draft?: boolean;
   updatedAt?: string;
-  revision?: { head: string; base: string; headRepository?: string };
+  revision?: ForgeReviewRevision;
   changedFiles?: number;
   nodeId?: string;
+  mergeable?: boolean | null;
+  labels?: { id: number; name: string; color: string }[];
   author?: ForgeAccount;
   sourceBranch: string;
   targetBranch: string;
