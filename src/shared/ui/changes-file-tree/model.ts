@@ -14,10 +14,14 @@ import type {
 } from '@/shared/api/forge/review-contracts';
 import {
   buildChangesTree,
+  buildGroupedChangesTree,
+  type ChangesTreeFolder,
   type ChangesTreeNode,
 } from '@/shared/lib/file-tree/build-changes-tree';
+import type { ChangeFileCategory } from '@/shared/lib/file-tree/change-file-category';
 import { buildChangeFileKeysWithDiscussions } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { VM } from '@/shared/lib/view-models/vm';
+import { changesTreeGrouping } from './grouping-preference';
 
 const matchesSearchPattern = (path: string, query: string) => {
   const trimmed = query.trim().toLowerCase();
@@ -57,7 +61,10 @@ const filterTreeNodes = (
     }
 
     const children = filterTreeNodes(node.children, trimmed);
-    if (children.length > 0 || matchesSearchPattern(node.path, trimmed)) {
+    if (
+      children.length > 0 ||
+      (!node.category && matchesSearchPattern(node.path, trimmed))
+    ) {
       filtered.push({
         ...node,
         children,
@@ -68,10 +75,19 @@ const filterTreeNodes = (
   return filtered;
 };
 
+const getFolderKey = (
+  node: ChangesTreeFolder,
+  category?: ChangeFileCategory,
+) =>
+  node.category
+    ? `category:${node.category}`
+    : `folder:${category ?? ''}:${node.path}`;
+
 const findFolderPathsToFile = (
   nodes: ChangesTreeNode[],
   fileId: string,
   ancestors: string[] = [],
+  category?: ChangeFileCategory,
 ): string[] | null => {
   for (const node of nodes) {
     if (node.type === 'file') {
@@ -81,10 +97,12 @@ const findFolderPathsToFile = (
       continue;
     }
 
-    const found = findFolderPathsToFile(node.children, fileId, [
-      ...ancestors,
-      node.path,
-    ]);
+    const found = findFolderPathsToFile(
+      node.children,
+      fileId,
+      [...ancestors, getFolderKey(node, category)],
+      node.category ?? category,
+    );
 
     if (found) {
       return found;
@@ -105,15 +123,23 @@ const flattenVisibleRows = (
   collapsedPaths: ReadonlySet<string>,
   depth = 0,
   rows: ChangesTreeRow[] = [],
+  category?: ChangeFileCategory,
 ): ChangesTreeRow[] => {
   for (const node of nodes) {
+    const key = node.type === 'folder' ? getFolderKey(node, category) : node.id;
     rows.push({
-      key: node.type === 'folder' ? `folder:${node.path}` : node.id,
+      key,
       node,
       depth,
     });
-    if (node.type === 'folder' && !collapsedPaths.has(node.path)) {
-      flattenVisibleRows(node.children, collapsedPaths, depth + 1, rows);
+    if (node.type === 'folder' && !collapsedPaths.has(key)) {
+      flattenVisibleRows(
+        node.children,
+        collapsedPaths,
+        depth + 1,
+        rows,
+        node.category ?? category,
+      );
     }
   }
   return rows;
@@ -136,8 +162,15 @@ export class ChangesFileTreeVM extends VM<{
   @observable accessor searchQuery = '';
 
   @computed
+  get grouped() {
+    return changesTreeGrouping.get();
+  }
+
+  @computed
   get tree() {
-    return buildChangesTree(this.payload.changes);
+    return (this.grouped ? buildGroupedChangesTree : buildChangesTree)(
+      this.payload.changes,
+    );
   }
 
   @computed
@@ -219,8 +252,8 @@ export class ChangesFileTreeVM extends VM<{
   }
 
   @actionBound
-  toggleFolder(path: string) {
-    if (!this.collapsedPaths.delete(path)) this.collapsedPaths.add(path);
+  toggleFolder(key: string) {
+    if (!this.collapsedPaths.delete(key)) this.collapsedPaths.add(key);
   }
 
   @actionBound

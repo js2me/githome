@@ -22,8 +22,8 @@ export const MrEditorWorkspace = observer(
           {...(model.commits.selectedId
             ? getGitlabCommitProps(model)
             : getGitlabReviewProps(model))}
-          autoReviewPlacement="layout"
-          layout={({ tree, content, autoReviewToggle }) => (
+          treeActionsPlacement="layout"
+          layout={({ tree, content, treeActions }) => (
             <>
               <MrEditorToolbar
                 model={model}
@@ -35,7 +35,7 @@ export const MrEditorWorkspace = observer(
                   <MrEditorSidebar
                     model={model}
                     tree={tree}
-                    autoReviewToggle={autoReviewToggle}
+                    treeActions={treeActions}
                   />
                 )}
                 <section

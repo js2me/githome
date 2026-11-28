@@ -14,12 +14,12 @@ export const MrEditorSidebar = observer(
     model,
     overview = false,
     tree,
-    autoReviewToggle,
+    treeActions,
   }: {
     model: MergeRequestDetailVM;
     overview?: boolean;
     tree: ReactNode;
-    autoReviewToggle?: ReactNode;
+    treeActions?: ReactNode;
   }) => {
     const {
       commits: commitLog,
@@ -75,7 +75,7 @@ export const MrEditorSidebar = observer(
                   {count > 0 && <span className="text-fg-muted">{count}</span>}
                 </button>
               </div>
-              {!commitsVisible && autoReviewToggle}
+              {!commitsVisible && treeActions}
             </div>
           )}
           {commitsVisible ? (

@@ -2,6 +2,7 @@ import { withPropsViewModel } from 'mobx-view-model-react';
 import type { ReactNode } from 'react';
 import type { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
 import { ChangesFileTree } from '@/shared/ui/changes-file-tree';
+import { ChangesFileGroupingToggle } from '@/shared/ui/changes-file-tree/grouping-toggle';
 import { GitDiff } from '@/shared/ui/git-diff';
 import { DiffSearchProvider } from '@/shared/ui/git-diff/components/diff-search';
 import type { GitDiffProps } from '@/shared/ui/git-diff/model/git-diff-vm';
@@ -29,7 +30,7 @@ interface FileReview {
 interface Regions {
   tree: ReactNode;
   content: ReactNode;
-  autoReviewToggle: ReactNode;
+  treeActions: ReactNode;
 }
 
 export interface CodeReviewProps {
@@ -38,7 +39,7 @@ export interface CodeReviewProps {
   treeData?: ReviewData;
   navigation?: ActiveDiffFile;
   onSelectFile?: (fileKey: string) => void;
-  autoReviewPlacement?: 'tree' | 'layout';
+  treeActionsPlacement?: 'tree' | 'layout';
   treeFooter?: ReactNode;
   status?: ReactNode;
   footer?: ReactNode;
@@ -59,7 +60,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
     diff,
     treeData = diff,
     onSelectFile,
-    autoReviewPlacement = 'tree',
+    treeActionsPlacement = 'tree',
     treeFooter,
     status,
     footer,
@@ -68,13 +69,17 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
   } = model.payload;
   const { navigation } = model;
   const autoReview = fileReview?.autoReview;
-  const autoReviewToggle =
-    autoReview && treeData?.changes.length ? (
-      <AutoReviewToggle
-        checked={autoReview.enabled}
-        onToggle={autoReview.toggle}
-      />
-    ) : null;
+  const treeActions = treeData?.changes.length ? (
+    <div className="ms-auto flex shrink-0 items-center gap-2">
+      <ChangesFileGroupingToggle />
+      {autoReview && (
+        <AutoReviewToggle
+          checked={autoReview.enabled}
+          onToggle={autoReview.toggle}
+        />
+      )}
+    </div>
+  ) : null;
   const tree = (
     <>
       {treeData && (
@@ -83,7 +88,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
           activeFile={navigation.activeFile}
           onSelectFile={onSelectFile ?? navigation.jumpToFile}
           headerAction={
-            autoReviewPlacement === 'tree' ? autoReviewToggle : undefined
+            treeActionsPlacement === 'tree' ? treeActions : undefined
           }
         />
       )}
@@ -142,8 +147,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
         layout({
           tree,
           content,
-          autoReviewToggle:
-            autoReviewPlacement === 'layout' ? autoReviewToggle : null,
+          treeActions: treeActionsPlacement === 'layout' ? treeActions : null,
         })
       ) : (
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">

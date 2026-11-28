@@ -98,6 +98,15 @@
   background: var(--file-tree-active);
 }
 
+.changes-file-tree__row--category {
+  background: var(--color-canvas-emphasis);
+  font-weight: 600;
+}
+
+.changes-file-tree__row--category:hover {
+  background: var(--file-tree-hover);
+}
+
 .changes-file-tree__row--branch::before {
   content: "";
   position: absolute;

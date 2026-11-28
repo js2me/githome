@@ -67,7 +67,7 @@ export const ChangesFileTree = withPropsViewModel(
             style={{ height: virtualizer.getTotalSize() }}
           >
             {virtualizer.getVirtualItems().map((item) => {
-              const { node, depth } = rows[item.index];
+              const { node, depth, key } = rows[item.index];
               return (
                 <div
                   key={item.key}
@@ -76,8 +76,9 @@ export const ChangesFileTree = withPropsViewModel(
                 >
                   <TreeNodeView
                     node={node}
+                    rowKey={key}
                     depth={depth}
-                    expanded={!collapsedPaths.has(node.path)}
+                    expanded={!collapsedPaths.has(key)}
                     isActive={item.index === activeIndex}
                     hasDiscussions={
                       node.type === 'file' &&

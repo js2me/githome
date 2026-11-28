@@ -2,6 +2,11 @@ import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import { parseUnifiedDiff } from '@/shared/lib/diff/parse-unified-diff';
 import { isImageChange } from '@/shared/lib/gitlab/diff/is-image-change';
+import {
+  type ChangeFileCategory,
+  changeFileCategories,
+  getChangeFileCategory,
+} from './change-file-category';
 
 export type ChangeFileStatus = 'added' | 'deleted' | 'renamed' | 'modified';
 
@@ -21,6 +26,7 @@ export interface ChangesTreeFolder {
   name: string;
   path: string;
   children: ChangesTreeNode[];
+  category?: ChangeFileCategory;
 }
 
 export type ChangesTreeNode = ChangesTreeFile | ChangesTreeFolder;
@@ -170,4 +176,25 @@ export const buildChangesTree = (
 
   sortTreeNodes(root.children);
   return compressSingleChildFolders(root.children);
+};
+
+export const buildGroupedChangesTree = (
+  changes: GitLabMergeRequestChangeDC[],
+): ChangesTreeNode[] => {
+  const groups = new Map<ChangeFileCategory, GitLabMergeRequestChangeDC[]>();
+
+  for (const change of changes) {
+    const category = getChangeFileCategory(getChangeDisplayPath(change));
+    const group = groups.get(category);
+    if (group) group.push(change);
+    else groups.set(category, [change]);
+  }
+
+  return changeFileCategories.flatMap((category): ChangesTreeFolder[] => {
+    const changes = groups.get(category);
+    if (!changes) return [];
+    const children = buildChangesTree(changes);
+    if (!children.length) return [];
+    return [{ type: 'folder', name: category, path: '', category, children }];
+  });
 };

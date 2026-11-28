@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
-import { buildChangesTree } from './build-changes-tree';
+import {
+  buildChangesTree,
+  buildGroupedChangesTree,
+} from './build-changes-tree';
 
 const makeChange = (
   overrides: Partial<GitLabMergeRequestChangeDC> = {},
@@ -12,6 +15,59 @@ const makeChange = (
   renamed_file: false,
   deleted_file: false,
   ...overrides,
+});
+
+describe('grouped changes tree', () => {
+  it('groups files by purpose in review order', () => {
+    const paths = [
+      'pnpm-lock.yaml',
+      'assets/logo.svg',
+      'README.md',
+      'vitest.config.ts',
+      'src/link.test.ts',
+      'src/link.ts',
+    ];
+    const groups = buildGroupedChangesTree(
+      paths.map((path) => makeChange({ old_path: path, new_path: path })),
+    );
+
+    expect(groups).toMatchObject([
+      { category: 'implementation', children: [{ path: 'src' }] },
+      { category: 'tests', children: [{ path: 'src' }] },
+      { category: 'configuration', children: [{ path: 'vitest.config.ts' }] },
+      { category: 'docs', children: [{ path: 'README.md' }] },
+      { category: 'assets', children: [{ path: 'assets' }] },
+      { category: 'generated', children: [{ path: 'pnpm-lock.yaml' }] },
+    ]);
+  });
+
+  it('uses the old path for deletions and the new path for renames', () => {
+    const groups = buildGroupedChangesTree([
+      makeChange({
+        old_path: 'old.spec.ts',
+        new_path: '',
+        deleted_file: true,
+        new_file: false,
+      }),
+      makeChange({
+        old_path: 'manual.ts',
+        new_path: 'manual.md',
+        renamed_file: true,
+        new_file: false,
+      }),
+    ]);
+
+    expect(groups).toMatchObject([
+      {
+        category: 'tests',
+        children: [{ path: 'old.spec.ts', status: 'deleted' }],
+      },
+      {
+        category: 'docs',
+        children: [{ path: 'manual.md', status: 'renamed' }],
+      },
+    ]);
+  });
 });
 
 describe('buildChangesTree line stats', () => {

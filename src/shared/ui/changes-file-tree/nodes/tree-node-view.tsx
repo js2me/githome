@@ -1,4 +1,4 @@
-import { Comment } from '@gravity-ui/icons';
+import { ChevronDown, ChevronRight, Comment } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { CSSProperties } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -11,6 +11,7 @@ import { FileStatusIcon } from './file-status-icon';
 export const TreeNodeView = observer(
   ({
     node,
+    rowKey,
     depth,
     isActive,
     expanded,
@@ -19,33 +20,44 @@ export const TreeNodeView = observer(
     onSelectFile,
   }: {
     node: ChangesTreeNode;
+    rowKey: string;
     depth: number;
     isActive: boolean;
     expanded: boolean;
     hasDiscussions: boolean;
-    onToggleFolder: (path: string) => void;
+    onToggleFolder: (key: string) => void;
     onSelectFile: (fileKey: string) => void;
   }) => {
     const className = cn(
       'changes-file-tree__row',
       depth > 0 && 'changes-file-tree__row--branch',
+      node.type === 'folder' &&
+        node.category &&
+        'changes-file-tree__row--category',
       isActive && 'changes-file-tree__row--active',
     );
     const style = { '--tree-depth': depth } as CSSProperties;
 
     if (node.type === 'folder') {
+      const Chevron = expanded ? ChevronDown : ChevronRight;
       return (
         <button
           className={className}
           type="button"
           style={style}
           aria-expanded={expanded}
-          onClick={() => onToggleFolder(node.path)}
+          onClick={() => onToggleFolder(rowKey)}
         >
           <span className="changes-file-tree__row-icon">
-            <FileTypeIcon path={node.path} folder expanded={expanded} />
+            {node.category ? (
+              <Chevron width={14} height={14} aria-hidden />
+            ) : (
+              <FileTypeIcon path={node.path} folder expanded={expanded} />
+            )}
           </span>
-          <span className="changes-file-tree__row-label">{node.name}</span>
+          <span className="changes-file-tree__row-label">
+            {node.category ? t(`review.fileGroup.${node.category}`) : node.name}
+          </span>
         </button>
       );
     }
