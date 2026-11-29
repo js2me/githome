@@ -2,6 +2,7 @@ import { actionBound, computed } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import {
   isMergeRequestNavItem,
+  isRepositoryNavGroup,
   type MergeRequestNavItem,
   WorkspaceVM,
 } from '@/features/workspace-navigation';
@@ -26,6 +27,15 @@ export class WorkspaceTabsVM extends WorkspaceVM {
   @computed
   get items() {
     return this.globals.stores.navTree.items.filter(isMergeRequestNavItem);
+  }
+
+  @computed
+  get repositoriesByGroupId() {
+    return new Map(
+      this.globals.stores.navTree.groups
+        .filter(isRepositoryNavGroup)
+        .map((group) => [group.id, group]),
+    );
   }
 
   @actionBound

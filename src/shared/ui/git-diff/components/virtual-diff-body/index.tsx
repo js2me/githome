@@ -9,7 +9,7 @@ export const DiffBody = observer(
     const { rows, navigation } = file;
     if (rows.virtualized) return <VirtualizedDiffBody file={file} />;
     return (
-      <div ref={navigation.bodyRef} className="w-full pl-7">
+      <div ref={navigation.bodyRef} className="git-diff-rows w-full">
         {rows.virtualRows.map((row) => (
           <div
             key={row.id}

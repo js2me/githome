@@ -241,11 +241,6 @@
   flex: none;
 }
 
-.workbench-tab-iid {
-  color: var(--color-fg-muted);
-  font-family: var(--font-mono);
-}
-
 .workbench-tab-close {
   display: grid;
   width: 22px;

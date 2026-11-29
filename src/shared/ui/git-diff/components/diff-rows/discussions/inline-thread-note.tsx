@@ -85,7 +85,7 @@ export const InlineThreadNote = withPropsViewModel(
     } = model.editor;
 
     return (
-      <article className={cn('flex min-w-0 gap-3', isReply && 'pl-11')}>
+      <article className={cn('flex min-w-0 gap-3', isReply && 'sm:pl-11')}>
         <GitlabAvatar
           className="h-8 w-8 shrink-0 rounded-full object-cover"
           avatarUrl={note.author?.avatar_url}
@@ -94,7 +94,7 @@ export const InlineThreadNote = withPropsViewModel(
 
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-start gap-2 text-[13px]">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere]">
               <strong className="text-fg-default">{authorName}</strong>
               {authorUsername && (
                 <span className="font-normal text-slate-500">
@@ -165,7 +165,7 @@ export const InlineThreadNote = withPropsViewModel(
                 </div>
               )}
 
-              <div className="mt-2.5 flex gap-2">
+              <div className="mt-2.5 flex flex-wrap gap-2">
                 <button
                   className="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
                   type="button"

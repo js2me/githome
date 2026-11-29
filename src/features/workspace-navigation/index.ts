@@ -1,5 +1,6 @@
 export {
   isMergeRequestNavItem,
+  isRepositoryNavGroup,
   MergeRequestNavAdapter,
   type MergeRequestNavItem,
 } from './model/merge-request-nav';

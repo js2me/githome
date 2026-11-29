@@ -250,6 +250,42 @@ describe('NavTreeStore', () => {
     ]);
   });
 
+  it('persists one repository avatar for all its tabs and keeps it when details omit it', () => {
+    const avatarUrl = 'https://gitlab.example/uploads/project.png';
+    const navigation = createMrNavigation(42);
+    navigation.updateDetails('active-connection', 1, 42, {
+      title: 'Review API',
+      projectPath: 'group/project',
+      projectAvatarUrl: avatarUrl,
+    });
+    navigation.updateDetails('active-connection', 1, 43, {
+      title: 'Review UI',
+      projectPath: 'group/project',
+    });
+    navigation.updateDetails('other-connection', 1, 42, {
+      title: 'Review API elsewhere',
+      projectPath: 'other/project',
+      projectAvatarUrl: null,
+    });
+
+    const reloadedStore = new NavTreeStore();
+    expect(reloadedStore.groups).toMatchObject([
+      { id: 'repository:active-connection:1', payload: { avatarUrl } },
+      { id: 'repository:other-connection:1', payload: { avatarUrl: null } },
+    ]);
+    expect(reloadedStore.items.map(({ groupId }) => groupId)).toEqual([
+      'repository:active-connection:1',
+      'repository:active-connection:1',
+      'repository:other-connection:1',
+    ]);
+
+    navigation.updateDetails('active-connection', 1, 42, {
+      title: 'Review API',
+      projectAvatarUrl: null,
+    });
+    expect(store.groups[0]).toMatchObject({ payload: { avatarUrl: null } });
+  });
+
   it('prunes MR items for removed connections without touching other item kinds', () => {
     store.upsertItem(
       createItem('mr:stale', 'repo:stale', 'merge-request', 'Stale MR', {

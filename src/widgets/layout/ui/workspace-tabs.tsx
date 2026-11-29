@@ -1,13 +1,14 @@
 import { CodePullRequest, House, Xmark } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
+import { ProjectAvatar } from '@/shared/ui/project-avatar';
 import { WorkspacePicker } from '../components/workspace/workspace-picker';
 import { WorkspaceTabsVM } from '../model/workspace/workspace-tabs';
 
 export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
-  const { routes, navigation } = model.globals;
+  const { routes, navigation, stores } = model.globals;
   const { activeItemId } = navigation.mergeRequests;
-  const { items, activeTab, homeTab } = model;
+  const { items, activeTab, homeTab, repositoriesByGroupId } = model;
 
   return (
     <div className="workbench-tabs">
@@ -28,9 +29,11 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
         </button>
         {items.map((item) => {
           const current = item.id === activeItemId;
-          const { mergeRequestIid, projectPath } = item.payload;
+          const { connectionId, projectId, projectPath } = item.payload;
+          const repository = repositoriesByGroupId.get(item.groupId);
+          const repositoryPath = repository?.title || projectPath;
           const title = item.title || t('common.mergeRequest');
-          const label = `${projectPath ? `${projectPath} ` : ''}!${mergeRequestIid} · ${title}`;
+          const label = repositoryPath ? `${repositoryPath} · ${title}` : title;
           return (
             <div
               className="workbench-tab workbench-mr-tab"
@@ -54,7 +57,17 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
                 onClick={() => navigation.mergeRequests.select(item)}
               >
                 <CodePullRequest className="size-4 text-brand" aria-hidden />
-                <span className="workbench-tab-iid">!{mergeRequestIid}</span>
+                <ProjectAvatar
+                  id={projectId}
+                  avatarUrl={repository?.payload?.avatarUrl}
+                  name={repositoryPath}
+                  className="size-4 shrink-0 rounded-sm object-cover"
+                  connection={
+                    stores.settings.connections.find(
+                      ({ id }) => id === connectionId,
+                    ) ?? null
+                  }
+                />
                 <span className="truncate">{title}</span>
               </button>
               <button

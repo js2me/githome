@@ -27,7 +27,7 @@ export const VirtualizedDiffBody = observer(
     return (
       <div
         ref={navigation.getViewportRef(virtualizer)}
-        className="diff-viewport w-full pl-7"
+        className="diff-viewport git-diff-rows w-full"
       >
         <div
           className="relative w-full"

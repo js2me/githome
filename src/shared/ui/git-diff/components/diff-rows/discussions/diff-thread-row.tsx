@@ -61,7 +61,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
     : null;
 
   return (
-    <div className="w-full min-w-full">
+    <div className="git-diff-discussion w-full min-w-0">
       <div className="bg-brand-tint px-3.5 py-3">
         <div className="overflow-hidden rounded-lg border border-info-border border-s-4 border-s-brand bg-canvas-overlay">
           <div className="p-3.5">
@@ -124,7 +124,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
                         {threadReplyError}
                       </div>
                     )}
-                    <div className="mt-2.5 flex gap-2">
+                    <div className="mt-2.5 flex flex-wrap gap-2">
                       <button
                         className="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
                         type="button"
@@ -162,7 +162,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
             (thread.resolvable &&
               thread.canToggleResolution !== false &&
               onResolveThread)) && (
-            <div className="flex justify-end gap-2 border-slate-200 border-t px-3.5 py-2.5 dark:border-slate-700">
+            <div className="flex flex-wrap justify-end gap-2 border-slate-200 border-t px-3.5 py-2.5 dark:border-slate-700">
               {thread.resolved && (
                 <button
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 text-xs transition hover:bg-slate-50 dark:border-slate-600 dark:bg-canvas-default dark:text-slate-300 dark:hover:bg-slate-800"

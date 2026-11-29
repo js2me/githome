@@ -98,6 +98,12 @@ export const DiffFileContent = observer(({ model }: { model: FileGitDiff }) => {
     <div
       className="git-diff-body-scroll"
       data-wrap-code={wrapSourceCodeKey.value ? '' : undefined}
+      onScroll={({ currentTarget }) => {
+        currentTarget.style.setProperty(
+          '--diff-scroll-offset',
+          `${currentTarget.scrollLeft}px`,
+        );
+      }}
       style={
         {
           '--diff-code-font-size': `${codeFontSizeKey.value}px`,

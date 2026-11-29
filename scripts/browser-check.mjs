@@ -235,6 +235,24 @@ const largeMrChanges = Array.from({ length: 255 }, (_, index) => {
 
 let progressiveDiffGate;
 
+let inlineThreadLayout = false;
+const withWideCodeLine = file => ({
+  ...file,
+  diff: file.diff.replace(/(^\+[^\n]+)(?=\n|$)/m, '$1 ' + 'wideCode'.repeat(160)),
+});
+
+const inlineLayoutThread = (file, author) => ({
+  id: 'inline-layout-thread',
+  individual_note: false,
+  notes: [{
+    id: 9811,
+    body: 'Long inline comment wraps within the diff. '.repeat(25) + 'unbrokenText'.repeat(32),
+    author, created_at: '2026-11-29T08:00:00Z', updated_at: '2026-11-29T08:00:00Z',
+    can_update: true, resolvable: true, resolved: true, can_toggle_resolution: true,
+    position: { position_type: 'text', old_path: file.old_path, new_path: file.new_path, new_line: 2 },
+  }],
+});
+
 const longDiffLines = Array.from({ length: 180 }, (_, index) =>
   `+export const ${index === 165 ? 'virtualSearchTarget' : `line${index}`} = ${index};`,
 );
@@ -480,6 +498,8 @@ const route = (url, postData, token, method) => {
   }
   if (p.endsWith('/diffs_batch.json')) {
     if (p.includes('/156/') && searchParams.get('diff_id') === '1') return { diff_files: [generatedChange] };
+    if (inlineThreadLayout && p.includes('/157/')) return { diff_files: [withWideCodeLine(tsxChange)] };
+    if (inlineThreadLayout && p.includes('/159/')) return { diff_files: [withWideCodeLine(longDiffChange)] };
     if (p.includes('/155/')) return { diff_files: largeMrChanges };
     if (p.includes('/157/')) return {
       diff_files: filePanePath
@@ -506,6 +526,10 @@ const route = (url, postData, token, method) => {
     reviewWrites.push(method);
     reviewNote = { id: 901, body, author: accountProfiles.get(token), created_at: reviewNote?.created_at ?? now, updated_at: now };
     return reviewNote;
+  }
+  if (inlineThreadLayout && method === 'GET' &&
+      /^\/api\/v4\/projects\/1\/merge_requests\/(157|159)\/discussions$/.test(p)) {
+    return [inlineLayoutThread(p.includes('/157/') ? tsxChange : longDiffChange, currentUser)];
   }
   if (p === '/api/v4/projects/1/merge_requests/157/discussions') {
     if (method === 'POST') {
@@ -1784,9 +1808,9 @@ try {
   await sleep(250);
   await page.$eval(tree, nav => { nav.scrollTop = 1150; });
   const previous = await page.$eval(anchor, el => el.getBoundingClientRect().top);
-  await page.click('.workbench-tab-target[title*="!157 ·"]');
+  await page.click('.workbench-tab-target[title$=" · TSX MR"]');
   await page.waitForFunction(() => location.pathname.endsWith('/merge-requests/157'));
-  await page.click('.workbench-tab-target[title*="!155 ·"]');
+  await page.click('.workbench-tab-target[title$=" · Large MR"]');
   await page.waitForFunction((anchor, tree, previous) =>
     Math.abs(document.querySelector(anchor)?.getBoundingClientRect().top - previous) < 4 &&
     Math.abs(document.querySelector(tree)?.scrollTop - 1150) < 3,
@@ -1800,7 +1824,7 @@ try {
 try {
   reviewCommentsEnabled = true;
   await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.workbench-tab-target[title*="!157 ·"]');
+  await page.waitForSelector('.workbench-tab-target[title$=" · TSX MR"]');
   await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
   const viewport = '.diff-viewport';
   await page.waitForSelector(`${viewport} [data-index="0"]`);
@@ -1830,7 +1854,8 @@ try {
   const inline = '[data-review-draft="line"] textarea';
   const file = '[data-review-draft="file"] textarea';
   const openTab = async iid => {
-    await page.click(`.workbench-tab-target[title*="!${iid} ·"]`);
+    const title = { 157: 'TSX MR', 159: 'Long diff' }[iid];
+    await page.click(`.workbench-tab-target[title$=" · ${title}"]`);
     await page.waitForFunction(iid => location.pathname.endsWith(`/merge-requests/${iid}`), {}, iid);
   };
   const snapshot = selector => page.$eval(selector, element => ({
@@ -1882,6 +1907,55 @@ try {
   check('virtualized diff navigation', false, String(error));
 } finally {
   reviewCommentsEnabled = false;
+}
+
+try {
+  inlineThreadLayout = true;
+  reviewCommentsEnabled = true;
+  const scroll = '.git-diff-body-scroll';
+  const thread = `${scroll} .git-diff-discussion:has(button[aria-label="Редактировать комментарий"])`;
+  const avatar = '.git-diff-line-thread-avatars button';
+  const inspect = () => page.$eval(thread, el => {
+    const viewport = el.closest('.git-diff-body-scroll');
+    const bounds = viewport.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    const markdown = el.querySelector('.gitlab-markdown');
+    const buttons = [...el.querySelectorAll('button')].map(button => ({
+      text: button.getAttribute('aria-label') || button.textContent.trim(),
+      rect: button.getBoundingClientRect(),
+    }));
+    return {
+      codeOverflows: viewport.scrollWidth > viewport.clientWidth + 500,
+      threadFits: rect.left >= bounds.left - 1 && rect.right <= Math.min(bounds.right, innerWidth) + 1,
+      markdownFits: markdown.scrollWidth <= markdown.clientWidth + 1,
+      visibleButtons: buttons.filter(({ rect }) => rect.width > 0 &&
+        rect.left >= bounds.left && rect.right <= Math.min(bounds.right, innerWidth) + 1).map(({ text }) => text),
+    };
+  });
+  const expected = ['Редактировать комментарий', 'Удалить комментарий', 'Ответить', 'Свернуть тред', 'Открыть тред'];
+
+  for (const [iid, width] of [[157, 1280], [159, 1280], [157, 390]]) {
+    await page.setViewport({ width, height: 800 });
+    await page.goto(`${BASE}/repository/1/merge-requests/${iid}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(avatar, { visible: true });
+    await page.click(avatar);
+    await page.waitForSelector(`${thread} .gitlab-markdown`);
+
+    for (const offset of [0, 900]) {
+      await page.$eval(scroll, (el, left) => { el.scrollLeft = left; }, offset);
+      await sleep(80);
+      const result = await inspect();
+      check(`inline discussion !${iid} fits at ${width}px after scrolling ${offset}px`,
+        result.codeOverflows && result.threadFits && result.markdownFits &&
+        expected.every(label => result.visibleButtons.includes(label)), JSON.stringify(result));
+    }
+  }
+} catch (error) {
+  check('inline discussion stays within the diff viewport', false, error.stack ?? String(error));
+} finally {
+  inlineThreadLayout = false;
+  reviewCommentsEnabled = false;
+  await page.setViewport({ width: 1280, height: 800 });
 }
 
 try {

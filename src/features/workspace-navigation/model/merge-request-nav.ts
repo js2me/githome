@@ -33,12 +33,17 @@ interface RepositoryNavGroupPayload {
   connectionId: string;
   projectId: number;
   personalNamespace?: boolean;
+  avatarUrl?: string | null;
 }
 
 export type RepositoryNavGroup = NavTreeGroup<
   typeof REPOSITORY_NAV_GROUP_KIND,
   RepositoryNavGroupPayload
 >;
+
+export const isRepositoryNavGroup = (
+  group: NavTreeGroup,
+): group is RepositoryNavGroup => group.kind === REPOSITORY_NAV_GROUP_KIND;
 
 export type MergeRequestNavItem = NavTreeItem<
   typeof MERGE_REQUEST_NAV_KIND,
@@ -212,7 +217,10 @@ export class MergeRequestNavAdapter {
 
   open(
     connectionId: string,
-    project: Pick<GitLabProjectDC, 'id' | 'path_with_namespace' | 'namespace'>,
+    project: Pick<
+      GitLabProjectDC,
+      'id' | 'path_with_namespace' | 'namespace' | 'avatar_url'
+    >,
     mergeRequestIid: number,
     title: string,
   ) {
@@ -226,7 +234,12 @@ export class MergeRequestNavAdapter {
       lastOpenedAt: Date.now(),
     };
 
-    this.upsertItem(payload, title, project.namespace?.kind);
+    this.upsertItem(
+      payload,
+      title,
+      project.namespace?.kind,
+      project.avatar_url,
+    );
     this.navigate(payload);
   }
 
@@ -237,6 +250,7 @@ export class MergeRequestNavAdapter {
     details: {
       title: string;
       projectPath?: string;
+      projectAvatarUrl?: string | null;
       namespaceKind?: NonNullable<GitLabProjectDC['namespace']>['kind'];
       status?: MergeRequestStatus;
     },
@@ -253,6 +267,7 @@ export class MergeRequestNavAdapter {
       },
       details.title || existing?.title || '',
       details.namespaceKind,
+      details.projectAvatarUrl,
     );
   }
 
@@ -418,6 +433,7 @@ export class MergeRequestNavAdapter {
     payload: MergeRequestNavPayload,
     title: string,
     namespaceKind?: NonNullable<GitLabProjectDC['namespace']>['kind'],
+    avatarUrl?: string | null,
   ) {
     const groupId = createGroupId(payload.connectionId, payload.projectId);
     const existing = this.globals.stores.navTree.groups.find(
@@ -433,6 +449,8 @@ export class MergeRequestNavAdapter {
       payload: {
         connectionId: payload.connectionId,
         projectId: payload.projectId,
+        avatarUrl:
+          avatarUrl === undefined ? existing?.payload?.avatarUrl : avatarUrl,
         personalNamespace:
           namespaceKind == null
             ? existing?.payload?.personalNamespace

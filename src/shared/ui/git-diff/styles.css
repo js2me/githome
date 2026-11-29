@@ -108,6 +108,8 @@
 }
 
 .git-diff-body-scroll {
+  --diff-row-gutter: 1.75rem;
+  container-type: inline-size;
   overflow-x: auto;
   overflow-y: clip;
   overflow-anchor: none;
@@ -116,6 +118,17 @@
 .git-diff-body-inner {
   width: max-content;
   min-width: 100%;
+}
+
+.git-diff-rows {
+  padding-inline-start: var(--diff-row-gutter);
+}
+
+/* Code can scroll horizontally, but discussions stay inside the visible diff. */
+.git-diff-body-scroll .git-diff-discussion {
+  width: min(100%, calc(100cqi - var(--diff-row-gutter)));
+  min-width: 0;
+  transform: translateX(var(--diff-scroll-offset, 0px));
 }
 
 .git-diff-code-row {

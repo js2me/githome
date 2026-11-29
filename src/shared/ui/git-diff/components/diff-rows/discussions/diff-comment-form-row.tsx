@@ -20,7 +20,7 @@ export const DiffCommentFormRow = withPropsViewModel(
     const { textareaRef } = model;
     return (
       <div
-        className="w-full min-w-0 max-w-full overflow-hidden"
+        className="git-diff-discussion w-full min-w-0 max-w-full overflow-hidden"
         data-review-draft="line"
       >
         <div className="border-slate-200 border-t bg-info-surface px-3.5 py-3 dark:border-[var(--color-border-default)]">
@@ -46,7 +46,7 @@ export const DiffCommentFormRow = withPropsViewModel(
             </div>
           )}
 
-          <div className="mt-2.5 flex gap-2">
+          <div className="mt-2.5 flex flex-wrap gap-2">
             <button
               className="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
               type="button"

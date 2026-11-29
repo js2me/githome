@@ -165,6 +165,7 @@ export class MergeRequestPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
           {
             title: detail.title,
             projectPath: project?.path_with_namespace,
+            projectAvatarUrl: project?.avatar_url,
             namespaceKind: project?.namespace?.kind,
             status: {
               state: detail.state,
