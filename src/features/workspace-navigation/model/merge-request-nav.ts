@@ -8,6 +8,7 @@ import type {
   NavTreeItem,
   NavTreeStore,
 } from '@/shared/lib/navigation/nav-tree';
+import { ReviewTabSession } from './review-tab-session';
 import type { Workspace } from './workspace';
 
 export const MERGE_REQUEST_NAV_KIND = 'merge-request';
@@ -82,6 +83,23 @@ export const createMergeRequestNavItemId = (
   `merge-request:${payload.connectionId}:${payload.projectId}:${payload.mergeRequestIid}`;
 
 export class MergeRequestNavAdapter {
+  private readonly reviewSessions = new Map<string, ReviewTabSession>();
+
+  reviewSession(id: string | null) {
+    if (!id) return new ReviewTabSession();
+    let session = this.reviewSessions.get(id);
+    if (!session) {
+      session = new ReviewTabSession();
+      this.reviewSessions.set(id, session);
+    }
+    return session;
+  }
+
+  rememberReviewPosition() {
+    const id = this.activeItemId;
+    if (id) this.reviewSessions.get(id)?.scroll.rememberForSwitch();
+  }
+
   constructor(private readonly globals: Workspace) {}
 
   start() {
@@ -142,6 +160,14 @@ export class MergeRequestNavAdapter {
       }
       if (expired.size) navTree.removeItems(expired);
     };
+    const stopSessions = reaction(
+      () => navTree.items.map(({ id }) => id),
+      (ids) => {
+        const open = new Set(ids);
+        for (const id of this.reviewSessions.keys())
+          if (!open.has(id)) this.reviewSessions.delete(id);
+      },
+    );
     const stopExpiry = reaction(
       () => [navTree.items, this.activeItemId],
       scheduleExpiry,
@@ -151,6 +177,7 @@ export class MergeRequestNavAdapter {
       stopRouteSync();
       stopConnectionSync();
       stopExpiry();
+      stopSessions();
       clearTimeout(expiryTimer);
     };
   }
@@ -425,6 +452,9 @@ export class MergeRequestNavAdapter {
   }
 
   private navigate(payload: MergeRequestNavPayload) {
+    if (this.activeItemId !== createMergeRequestNavItemId(payload)) {
+      this.rememberReviewPosition();
+    }
     const connectionExists = this.globals.stores.settings.connections.some(
       (connection) => connection.id === payload.connectionId,
     );

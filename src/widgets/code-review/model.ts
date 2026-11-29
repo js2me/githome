@@ -1,6 +1,7 @@
-import { actionBound, computed, observable, reaction } from 'mobx';
+import { actionBound, computed, reaction } from 'mobx';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
+import { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';
 import { getChangeCategory } from '@/shared/lib/file-tree/build-changes-tree';
 import type { ChangeFileCategory } from '@/shared/lib/file-tree/change-file-category';
 import { VM } from '@/shared/lib/view-models/vm';
@@ -10,7 +11,15 @@ import type { CodeReviewProps } from './index';
 export class CodeReviewVM extends VM<CodeReviewProps> {
   private readonly localNavigation = new ActiveDiffFile();
 
-  readonly hiddenCategories = observable.set<ChangeFileCategory>();
+  private readonly localFileTreeState = new ReviewFileTreeState();
+
+  get fileTreeState() {
+    return this.payload.fileTreeState ?? this.localFileTreeState;
+  }
+
+  get hiddenCategories() {
+    return this.fileTreeState.hiddenCategories;
+  }
 
   @computed get hiddenFileKeys() {
     const changes = this.payload.diff?.changes;

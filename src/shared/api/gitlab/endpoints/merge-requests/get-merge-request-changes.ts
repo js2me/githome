@@ -42,6 +42,8 @@ interface GitLabDiffFileMetadataDC {
   removed_lines?: number;
 }
 
+type DiffProgress = (changes: GitLabMergeRequestChangeDC[]) => void;
+
 const getDiffFileMetadataKey = (oldPath: string, newPath: string) =>
   `${oldPath}\0${newPath}`;
 
@@ -90,6 +92,7 @@ const fetchAllMergeRequestDiffs = async (
   mergeRequestIid: number,
   versionId: number | undefined,
   signal?: AbortSignal,
+  onProgress?: DiffProgress,
 ): Promise<GitLabMergeRequestChangeDC[]> => {
   const basePath = `/projects/${project.id}/merge_requests/${mergeRequestIid}`;
 
@@ -133,7 +136,11 @@ const fetchAllMergeRequestDiffs = async (
       break;
     }
 
-    page = Number(nextPage);
+    const next = Number(nextPage);
+    if (next <= page || !Number.isFinite(next)) break;
+    signal?.throwIfAborted();
+    onProgress?.(allDiffs.slice());
+    page = next;
   }
 
   return allDiffs;
@@ -187,6 +194,7 @@ const enrichChangesFromDiffsApi = async (
 
     return enrichChangesWithDiffMetadata(changes, metadata);
   } catch {
+    signal?.throwIfAborted();
     return changes;
   }
 };
@@ -197,6 +205,7 @@ const fetchMergeRequestDiffsBatch = async (
   mergeRequestIid: number,
   versionId: number | undefined,
   signal?: AbortSignal,
+  onProgress?: DiffProgress,
 ): Promise<GitLabMergeRequestChangeDC[]> => {
   const allDiffs: GitLabMergeRequestChangeDC[] = [];
   let page = 1;
@@ -242,6 +251,9 @@ const fetchMergeRequestDiffsBatch = async (
     } else {
       break;
     }
+
+    signal?.throwIfAborted();
+    onProgress?.(allDiffs.slice());
   }
 
   return allDiffs;
@@ -284,7 +296,9 @@ export const getMergeRequestChanges = async (
   version?: GitLabMergeRequestVersionDC | null,
   signal?: AbortSignal,
   detail?: GitLabMergeRequestDC,
+  onProgress?: DiffProgress,
 ): Promise<GitLabMergeRequestChangeDC[]> => {
+  signal?.throwIfAborted();
   const resolvedVersionId = versionId ?? undefined;
 
   // 1. diffs_batch.json — web UI, совпадает с поведением GitLab (collapsed/generated)
@@ -295,8 +309,10 @@ export const getMergeRequestChanges = async (
       mergeRequestIid,
       resolvedVersionId,
       signal,
+      onProgress,
     );
   } catch {
+    signal?.throwIfAborted();
     // endpoint может отсутствовать или требовать browser session
   }
 
@@ -308,8 +324,10 @@ export const getMergeRequestChanges = async (
       mergeRequestIid,
       resolvedVersionId,
       signal,
+      onProgress,
     );
   } catch {
+    signal?.throwIfAborted();
     // может не работать на некоторых инстансах
   }
 
@@ -349,6 +367,7 @@ export const getMergeRequestChanges = async (
         'no-store',
       );
 
+      onProgress?.(changes);
       return enrichChangesFromDiffsApi(
         connection,
         project,
@@ -358,6 +377,7 @@ export const getMergeRequestChanges = async (
         signal,
       );
     } catch {
+      signal?.throwIfAborted();
       // target branch ref may be unresolvable or compare may time out
     }
   }
@@ -372,6 +392,7 @@ export const getMergeRequestChanges = async (
         signal,
       );
 
+      onProgress?.(changes);
       return enrichChangesFromDiffsApi(
         connection,
         project,
@@ -381,6 +402,7 @@ export const getMergeRequestChanges = async (
         signal,
       );
     } catch {
+      signal?.throwIfAborted();
       // compare can time out on very large diffs
     }
   }

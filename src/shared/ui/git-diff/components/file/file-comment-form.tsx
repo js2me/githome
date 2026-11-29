@@ -18,7 +18,10 @@ export const FileCommentForm = observer(
     const { fileCommentBody: body, setFileCommentBody: setBody } = comments;
 
     return (
-      <div className="border-slate-200 border-b bg-info-surface px-3.5 py-3 dark:border-[var(--color-border-default)]">
+      <div
+        className="border-slate-200 border-b bg-info-surface px-3.5 py-3 dark:border-[var(--color-border-default)]"
+        data-review-draft="file"
+      >
         <div className="mb-2 font-semibold text-blue-700 text-xs dark:text-blue-300">
           {t('diff.fileComment')}
         </div>

@@ -1,10 +1,10 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
-import { HighlightedSourceCode } from '@/shared/ui/highlighted-source-code';
 import { StatusMessage } from '@/shared/ui/status-message';
 import type { FilesPageVM } from '../../model';
 import { FileFind } from './file-find/file-find';
+import { SourceReview } from './source-review';
 
 export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
   if (!model.selectedFilePath) {
@@ -31,7 +31,7 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
             content={model.getFileViewerContent}
             ready={!model.isFileContentLoading && model.fileContent !== null}
             target={model.treeModel.fileSearchTarget}
-            isMarkdown={model.isMarkdownFile}
+            isMarkdown={model.isMarkdownFile && !model.mrComments.enabled}
             onOpen={model.searchModel.close}
           />
         )}
@@ -51,7 +51,8 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
 
         {model.fileContent &&
           !model.isFileContentLoading &&
-          model.isMarkdownFile && (
+          model.isMarkdownFile &&
+          !model.mrComments.enabled && (
             <GitLabMarkdown
               connection={model.connection}
               projectPath={model.projectPath}
@@ -71,13 +72,11 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
           </div>
         )}
 
-        {model.fileContent &&
+        {model.fileContent !== null &&
           !model.isFileContentLoading &&
-          !model.isMarkdownFile && (
-            <HighlightedSourceCode
-              filePath={model.selectedFilePath}
-              content={model.fileContent}
-            />
+          !model.isImageFile &&
+          (!model.isMarkdownFile || model.mrComments.enabled) && (
+            <SourceReview model={model} />
           )}
       </div>
     </article>

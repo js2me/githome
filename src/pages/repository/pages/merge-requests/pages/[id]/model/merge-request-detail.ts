@@ -51,7 +51,6 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     },
   });
   readonly fileNavigation = new ActiveDiffFile();
-  readonly filesPane = new MrFilesPane();
   readonly commits = new MrCommits(
     this.parentViewModel.globals,
     this.unmountSignal,
@@ -63,10 +62,24 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   readonly merge = new MrMerge(this.parentViewModel.mrInfo, this.unmountSignal);
   readonly closeMrDialog = createRef<HTMLDialogElement>();
   readonly commitPicker = createRef<HTMLDetailsElement>();
-  @observable accessor overviewPanel: 'description' | 'discussion' | 'commits' =
-    'description';
+  readonly reviewSession =
+    this.parentViewModel.globals.navigation.mergeRequests.reviewSession(
+      this.parentViewModel.globals.navigation.mergeRequests.activeItemId,
+    );
+
+  @actionBound attachReviewWorkspace(element: HTMLDivElement | null) {
+    this.reviewSession.scroll.attach(
+      element,
+      !this.parentViewModel.globals.query.data.file,
+    );
+  }
+
+  get overviewPanel() {
+    return this.reviewSession.overviewPanel;
+  }
   @observable accessor mobileFilesOpen = false;
-  readonly autoReview = new AutoReviewMode();
+  readonly filesPane = new MrFilesPane(this.reviewSession);
+  readonly autoReview = new AutoReviewMode(this.reviewSession.autoReview);
   private scrollFrame = 0;
 
   @actionBound
@@ -114,7 +127,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
 
   @actionBound
   setOverviewPanel(panel: MergeRequestDetailVM['overviewPanel']) {
-    this.overviewPanel = panel;
+    this.reviewSession.overviewPanel = panel;
     if (panel === 'commits') this.commits.load();
   }
 
@@ -169,9 +182,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
         const detail = info.detailView;
         const changes = this.commits.selectedId
           ? this.commits.changes
-          : detail?.isPreparingDiffs
-            ? undefined
-            : detail?.changes;
+          : detail?.changes;
         return file
           ? changes?.find(
               (item) =>
@@ -199,7 +210,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
           this.commits.selectedId,
           this.commits.selectedId
             ? this.commits.changes
-            : info.mergeRequestChanges,
+            : info.gitDiff.displayChanges,
           info.gitDiff.revision,
         ] as const,
       ([, changes]) => this.fileNavigation.track(changes ?? []),

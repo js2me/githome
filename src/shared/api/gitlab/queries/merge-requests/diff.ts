@@ -1,3 +1,4 @@
+import { queryClient } from 'mobx-tanstack-query/preset';
 import type {
   GitLabCommitDC,
   GitLabMergeRequestChangeDC,
@@ -32,8 +33,16 @@ export const createMergeRequestVersionsQuery = defineGitlabApiQuery<
     ),
 });
 
+interface MergeRequestChangeSnapshot {
+  changes: GitLabMergeRequestChangeDC[];
+  complete: boolean;
+}
+
+const mergeRequestChangesKey = (revision: string) =>
+  ['merge-request-changes', revision] as const;
+
 export const createMergeRequestChangesQuery = defineGitlabApiQuery<
-  GitLabMergeRequestChangeDC[],
+  MergeRequestChangeSnapshot,
   { project: GitLabProjectDC; mergeRequestIid: number } & {
     revision: string;
     version: GitLabMergeRequestVersionDC | null;
@@ -41,16 +50,18 @@ export const createMergeRequestChangesQuery = defineGitlabApiQuery<
   }
 >({
   queryOptions: { retry: 1 },
-  queryKey: ({ revision }) => ['merge-request-changes', revision],
-  queryFn: ({
+  queryKey: ({ revision }) => mergeRequestChangesKey(revision),
+  queryFn: async ({
     connection,
     project,
     mergeRequestIid,
+    revision,
     version,
     detail,
     signal,
-  }) =>
-    gitlabApi.getMergeRequestChanges(
+  }) => {
+    const key = mergeRequestChangesKey(revision);
+    const changes = await gitlabApi.getMergeRequestChanges(
       connection,
       project,
       mergeRequestIid,
@@ -58,7 +69,20 @@ export const createMergeRequestChangesQuery = defineGitlabApiQuery<
       version,
       signal,
       detail ?? undefined,
-    ),
+      (changes) => {
+        // Publish the available files without replacing a complete cached diff
+        // during a background refresh.
+        if (!signal.aborted && changes.length) {
+          queryClient.setQueryData<MergeRequestChangeSnapshot>(
+            key,
+            (previous) =>
+              previous?.complete ? previous : { changes, complete: false },
+          );
+        }
+      },
+    );
+    return { changes, complete: true };
+  },
 });
 
 export const createMergeRequestCommitsQuery = defineInfiniteGitlabQuery<

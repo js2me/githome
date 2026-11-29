@@ -1,6 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import type { ReactNode } from 'react';
 import type { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
+import type { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';
 import { ChangesFileTree } from '@/shared/ui/changes-file-tree';
 import { ChangesFileGroupingToggle } from '@/shared/ui/changes-file-tree/grouping-toggle';
 import { GitDiff } from '@/shared/ui/git-diff';
@@ -43,6 +44,7 @@ export interface CodeReviewProps {
   navigation?: ActiveDiffFile;
   onSelectFile?: (fileKey: string) => void;
   onTreeWidthChange?: (width: number) => void;
+  fileTreeState?: ReviewFileTreeState;
   treeFooter?: ReactNode;
   status?: ReactNode;
   footer?: ReactNode;
@@ -94,6 +96,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
           hiddenCategories={model.hiddenCategories}
           onToggleCategory={model.toggleCategory}
           onNaturalWidthChange={onTreeWidthChange}
+          treeState={model.fileTreeState}
         />
       )}
       {treeFooter}

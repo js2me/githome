@@ -11,7 +11,17 @@ import type { FileGitDiff } from '..';
 import { DisposableModel } from '../disposable';
 
 export class FileGitDiffLineSelection extends DisposableModel {
-  @observable accessor lineSelection: DiffLineSelection | null = null;
+  get lineSelection() {
+    return this.file.draft.lineSelection;
+  }
+
+  set lineSelection(selection: DiffLineSelection | null) {
+    this.file.draft.lineSelection = selection;
+  }
+
+  @actionBound setBody(body: string) {
+    this.file.draft.lineBody = body;
+  }
   @observable accessor selectionAnchorKey: string | null = null;
   @observable accessor isDraggingSelection = false;
 
@@ -40,8 +50,10 @@ export class FileGitDiffLineSelection extends DisposableModel {
   @actionBound
   clearSelection() {
     this.lineSelection = null;
+    this.file.draft.lineBody = '';
     this.selectionAnchorKey = null;
-    this.file.parent.payload.onClearSubmitError();
+    if (!this.file.parent.unmountSignal.aborted)
+      this.file.parent.payload.onClearSubmitError();
   }
 
   @actionBound
@@ -68,6 +80,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
       orderedLineKeys,
     );
 
+    this.file.draft.lineBody = '';
     this.lineSelection = nextSelection;
     this.selectionAnchorKey = anchorKey;
     this.file.parent.payload.onClearSubmitError();
@@ -93,6 +106,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
     this.isDraggingSelection = true;
     window.addEventListener('mouseup', this.finishDrag, { once: true });
     this.selectionAnchorKey = lineKey;
+    this.file.draft.lineBody = '';
     this.lineSelection = { startKey: lineKey, endKey: lineKey };
     this.file.parent.payload.onClearSubmitError();
   }
@@ -162,9 +176,14 @@ export class FileGitDiffLineSelection extends DisposableModel {
       };
     }
 
+    const formKey = this.formKey;
     const success = await this.file.parent.payload.onAddComment(input);
 
-    if (success) {
+    if (
+      success &&
+      this.formKey === formKey &&
+      this.file.draft.lineBody === body
+    ) {
       this.clearSelection();
     }
   }

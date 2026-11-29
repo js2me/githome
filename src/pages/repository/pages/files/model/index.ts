@@ -18,6 +18,7 @@ import {
 import { RepositoryCommitsModel } from './repository-commits';
 import { RepositoryFilesSearchModel } from './repository-files-search';
 import { RepositoryTreeModel } from './repository-tree';
+import { MrSourceComments } from './review/mr-source-comments';
 
 export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   treeModel;
@@ -26,6 +27,7 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   fileContentQuery;
   branchesQuery;
   querySync;
+  readonly mrComments: MrSourceComments;
 
   @observable accessor selectedBranch: string | null = null;
   @observable accessor isBranchPickerOpen = false;
@@ -95,6 +97,8 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
         return { projectId, ref, filePath };
       },
     });
+
+    this.mrComments = new MrSourceComments(this);
 
     this.querySync = new FilesPageQuerySync(
       globals,

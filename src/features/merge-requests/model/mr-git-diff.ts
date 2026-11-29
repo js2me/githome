@@ -24,6 +24,7 @@ export interface MergeRequestGitDiffParams {
   readonly abortSignal: AbortSignal;
   readonly params: () => MergeRequestGitDiffContext | false;
   readonly getMergeRequestDetail: () => GitLabMergeRequestDC | null;
+  readonly getRequestedVersionId?: () => number | null;
 }
 
 export class MergeRequestGitDiff {
@@ -36,6 +37,24 @@ export class MergeRequestGitDiff {
   } | null = null;
 
   constructor(private readonly options: MergeRequestGitDiffParams) {
+    this.versionsQuery = createMergeRequestVersionsQuery({
+      globals: options.globals,
+      abortSignal: options.abortSignal,
+      queryOptions: {
+        retry: 1,
+        placeholderData: (previousVersions, previousQuery) =>
+          previousQuery?.queryKey[1] === this.scope
+            ? previousVersions
+            : undefined,
+      },
+      params: () => {
+        const mr = options.params();
+        const scope = this.scope;
+        const revision = this.latestRevision;
+        return mr && scope && revision ? { ...mr, revision, scope } : false;
+      },
+    });
+
     this.changesQuery = createMergeRequestChangesQuery({
       globals: options.globals,
       abortSignal: options.abortSignal,
@@ -56,24 +75,6 @@ export class MergeRequestGitDiff {
       },
     });
 
-    this.versionsQuery = createMergeRequestVersionsQuery({
-      globals: options.globals,
-      abortSignal: options.abortSignal,
-      queryOptions: {
-        retry: 1,
-        placeholderData: (previousVersions, previousQuery) =>
-          previousQuery?.queryKey[1] === this.scope
-            ? previousVersions
-            : undefined,
-      },
-      params: () => {
-        const mr = options.params();
-        const scope = this.scope;
-        const revision = this.latestRevision;
-        return mr && scope && revision ? { ...mr, revision, scope } : false;
-      },
-    });
-
     reaction(
       () => this.scope,
       () => {
@@ -91,6 +92,7 @@ export class MergeRequestGitDiff {
       ? JSON.stringify([
           connection.id,
           connection.gitlabUrl,
+          connection.credentialsRevision ?? null,
           mr.project.id,
           mr.mergeRequestIid,
         ])
@@ -113,6 +115,7 @@ export class MergeRequestGitDiff {
   @computed
   get revision(): string {
     const version = this.selectedVersion;
+    if (this.options.getRequestedVersionId?.() && !version) return '';
     const latest = version ? '' : this.latestRevision;
     return this.scope && (version || latest)
       ? JSON.stringify([
@@ -124,7 +127,13 @@ export class MergeRequestGitDiff {
 
   @computed
   get changes(): GitLabMergeRequestChangeDC[] | null {
-    return this.changesQuery.data ?? null;
+    const snapshot = this.changesQuery.data;
+    return snapshot?.complete ? snapshot.changes : null;
+  }
+
+  @computed
+  get displayChanges(): GitLabMergeRequestChangeDC[] | null {
+    return this.changesQuery.data?.changes ?? null;
   }
 
   @computed
@@ -134,6 +143,9 @@ export class MergeRequestGitDiff {
 
   @computed
   get selectedVersion(): GitLabMergeRequestVersionDC | null {
+    const requested = this.options.getRequestedVersionId?.();
+    if (requested)
+      return this.versions.find(({ id }) => id === requested) ?? null;
     return this.selection?.scope === this.scope ? this.selection.version : null;
   }
 

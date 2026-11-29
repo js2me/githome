@@ -1,17 +1,12 @@
 import type { Virtualizer } from '@tanstack/react-virtual';
-import {
-  actionBound,
-  computed,
-  type IObservableValue,
-  observable,
-  reaction,
-} from 'mobx';
+import { actionBound, computed, type IObservableValue, reaction } from 'mobx';
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
 import type {
   ReviewDiscussion,
   ReviewFileChange,
 } from '@/shared/api/forge/review-contracts';
+import { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';
 import {
   buildChangesTree,
   buildGroupedChangesTree,
@@ -163,6 +158,7 @@ export class ChangesFileTreeVM extends VM<{
   hiddenCategories?: ReadonlySet<ChangeFileCategory>;
   onToggleCategory: (category: ChangeFileCategory) => void;
   onNaturalWidthChange?: (width: number) => void;
+  treeState?: ReviewFileTreeState;
 }> {
   readonly nav = createRef<HTMLElement>();
   private readonly navRefs = new WeakMap<
@@ -170,8 +166,19 @@ export class ChangesFileTreeVM extends VM<{
     (element: HTMLElement | null) => void
   >();
   private stopScrolling?: () => void;
-  readonly collapsedPaths = observable.set<string>();
-  @observable accessor searchQuery = '';
+  private readonly localTreeState = new ReviewFileTreeState();
+
+  private get treeState() {
+    return this.payload.treeState ?? this.localTreeState;
+  }
+
+  get collapsedPaths() {
+    return this.treeState.collapsedPaths;
+  }
+
+  get searchQuery() {
+    return this.treeState.searchQuery;
+  }
 
   @computed
   get grouped() {
@@ -222,11 +229,12 @@ export class ChangesFileTreeVM extends VM<{
           () => [this.activeIndex, this.payload.activeFile.get()] as const,
           ([index]) => {
             cancelAnimationFrame(frame);
-            if (index >= 0) {
+            if (index >= 0 && !this.treeState.restoringScroll) {
               // Wait for the virtualizer to receive the committed list.
-              frame = requestAnimationFrame(() =>
-                virtualizer.scrollToIndex(index, { align: 'auto' }),
-              );
+              frame = requestAnimationFrame(() => {
+                if (!this.treeState.restoringScroll)
+                  virtualizer.scrollToIndex(index, { align: 'auto' });
+              });
             }
           },
           { fireImmediately: true },
@@ -265,8 +273,22 @@ export class ChangesFileTreeVM extends VM<{
       { fireImmediately: true, signal: this.unmountSignal },
     );
     reaction(
-      () => this.tree,
-      () => this.collapsedPaths.clear(),
+      () => ({
+        grouped: this.grouped,
+        paths: this.payload.changes.map(
+          ({ old_path, new_path }) => `${old_path}\0${new_path}`,
+        ),
+      }),
+      (current, previous) => {
+        const paths = new Set(current.paths);
+        // An arriving page adds files without invalidating existing folders.
+        if (
+          current.grouped !== previous.grouped ||
+          previous.paths.some((path) => !paths.has(path))
+        ) {
+          this.collapsedPaths.clear();
+        }
+      },
       { signal: this.unmountSignal },
     );
     reaction(
@@ -288,6 +310,6 @@ export class ChangesFileTreeVM extends VM<{
 
   @actionBound
   search(query: string) {
-    this.searchQuery = query;
+    this.treeState.searchQuery = query;
   }
 }

@@ -78,6 +78,78 @@ describe('getMergeRequestChanges', () => {
     }
   });
 
+  it.each(['web', 'rest'])(
+    'publishes the first %s page before the second responds',
+    async (source) => {
+      const pending = Promise.withResolvers<Response>();
+      if (source === 'rest') {
+        fetchMock
+          .mockResolvedValueOnce(new Response(null, { status: 404 }))
+          .mockResolvedValueOnce(
+            Response.json([firstDiff], { headers: { 'x-next-page': '2' } }),
+          );
+      } else {
+        fetchMock.mockResolvedValueOnce(
+          Response.json({
+            diff_files: [firstDiff],
+            pagination: { total_pages: 2 },
+          }),
+        );
+      }
+      fetchMock.mockReturnValueOnce(pending.promise);
+      const onProgress = vi.fn();
+      const result = getMergeRequestChanges(
+        connection,
+        project,
+        13,
+        null,
+        null,
+        undefined,
+        undefined,
+        onProgress,
+      );
+      await vi.waitFor(() => expect(onProgress).toHaveBeenCalledOnce());
+      const firstPage = onProgress.mock.calls[0][0];
+      expect(firstPage).toEqual([expect.objectContaining(firstDiff)]);
+      pending.resolve(
+        Response.json(
+          source === 'rest' ? [secondDiff] : { diff_files: [secondDiff] },
+        ),
+      );
+      await expect(result).resolves.toEqual([
+        expect.objectContaining(firstDiff),
+        expect.objectContaining(secondDiff),
+      ]);
+      expect(firstPage).toHaveLength(1);
+    },
+  );
+
+  it('does not start fallback requests after cancelling a paged diff', async () => {
+    const controller = new AbortController();
+    const pending = Promise.withResolvers<Response>();
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({
+          diff_files: [firstDiff],
+          pagination: { total_pages: 2 },
+        }),
+      )
+      .mockReturnValueOnce(pending.promise);
+    const result = getMergeRequestChanges(
+      connection,
+      project,
+      13,
+      null,
+      null,
+      controller.signal,
+    );
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    controller.abort();
+    pending.reject(controller.signal.reason);
+    await expect(result).rejects.toBe(controller.signal.reason);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("reads the historical REST version's diffs when the web endpoint is unavailable", async () => {
     fetchMock
       .mockResolvedValueOnce(new Response(null, { status: 404 }))

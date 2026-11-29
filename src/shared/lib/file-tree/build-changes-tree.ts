@@ -61,15 +61,28 @@ export const getChangeFileStatus = (
   return 'modified';
 };
 
+const statsByChange = new WeakMap<
+  GitLabMergeRequestChangeDC,
+  { additions: number; deletions: number }
+>();
+
 const getChangeDiffStats = (change: GitLabMergeRequestChangeDC) => {
-  if (isImageChange(change)) return { additions: 0, deletions: 0 };
+  const cached = statsByChange.get(change);
+  if (cached) return cached;
 
-  const parsed = change.diff ? getUnifiedDiffStats(change.diff) : null;
-
-  return {
-    additions: Math.max(change.added_lines ?? 0, parsed?.additions ?? 0),
-    deletions: Math.max(change.removed_lines ?? 0, parsed?.deletions ?? 0),
+  const image = isImageChange(change);
+  const parsed =
+    !image && change.diff ? getUnifiedDiffStats(change.diff) : null;
+  const stats = {
+    additions: image
+      ? 0
+      : Math.max(change.added_lines ?? 0, parsed?.additions ?? 0),
+    deletions: image
+      ? 0
+      : Math.max(change.removed_lines ?? 0, parsed?.deletions ?? 0),
   };
+  statsByChange.set(change, stats);
+  return stats;
 };
 
 const compressSingleChildFolders = (

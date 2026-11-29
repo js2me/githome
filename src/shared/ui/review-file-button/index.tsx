@@ -16,7 +16,7 @@ export const ReviewFileButton = withPropsViewModel(
       <button
         type="button"
         className={cn(
-          'glass-control inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 font-semibold text-xs disabled:opacity-60',
+          'glass-control inline-flex size-7 shrink-0 items-center justify-center rounded-md disabled:opacity-60',
           checked &&
             'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
         )}
@@ -28,10 +28,7 @@ export const ReviewFileButton = withPropsViewModel(
         disabled={disabled}
         onClick={toggle}
       >
-        <Check width={14} height={14} />
-        <span aria-hidden className={cn(!checked && 'invisible')}>
-          {t('review.viewed')}
-        </span>
+        <Check width={14} height={14} aria-hidden />
       </button>
     );
   },

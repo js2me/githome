@@ -5,10 +5,22 @@ import {
   wrapSourceCodeKey,
 } from '@/shared/lib/code-view-preferences';
 import { HighlightedSourceCodeVM } from './model';
+import { ReviewSourceCode } from './review-code';
+import { sourceTokenSpans } from './token-spans';
 
 export const HighlightedSourceCode = withPropsViewModel(
   HighlightedSourceCodeVM,
   ({ model }) => {
+    const { content, review } = model.payload;
+    if (review)
+      return (
+        <ReviewSourceCode
+          lines={model.lines}
+          tokens={model.highlightedLines}
+          review={review}
+        />
+      );
+
     return (
       <pre
         className={cn(
@@ -19,28 +31,7 @@ export const HighlightedSourceCode = withPropsViewModel(
         )}
         style={{ fontSize: `${codeFontSizeKey.value}px` }}
       >
-        {model.tokens ? (
-          <code>
-            {model.tokens.map((token) => {
-              const flags = token.fontStyle ?? 0;
-              return (
-                <span
-                  key={token.offset}
-                  style={{
-                    color: token.color,
-                    fontStyle: flags & 1 ? 'italic' : undefined,
-                    fontWeight: flags & 2 ? 'bold' : undefined,
-                    textDecoration: flags & 4 ? 'underline' : undefined,
-                  }}
-                >
-                  {token.content}
-                </span>
-              );
-            })}
-          </code>
-        ) : (
-          model.payload.content
-        )}
+        {model.tokens ? <code>{sourceTokenSpans(model.tokens)}</code> : content}
       </pre>
     );
   },

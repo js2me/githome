@@ -425,7 +425,7 @@ export class MrInfoModel {
       baseRef: version
         ? version.base_commit_sha || version.start_commit_sha
         : mergeRequest.diff_refs?.base_sha || mergeRequest.diff_refs?.start_sha,
-      changes: this.mergeRequestChanges ?? [],
+      changes: this.gitDiff.displayChanges ?? [],
       changesError: this.changesErrorMessage,
       discussions: this.mergeRequestDiscussions,
       approvals: this.mergeRequestApprovals,
@@ -435,7 +435,7 @@ export class MrInfoModel {
       diffRevision: this.gitDiff.revision,
       isPreparingDiffs: this.gitDiff.isLoading,
       canCommentOnDiff:
-        this.mergeRequestChanges !== null && this.diffComment.canComment,
+        this.gitDiff.displayChanges !== null && this.diffComment.canComment,
     };
   }
 
@@ -469,7 +469,7 @@ export class MrInfoModel {
 
   @actionBound
   async submitDiffComment(input: CreateDiffCommentInput) {
-    return this.mergeRequestChanges === null
+    return this.gitDiff.displayChanges === null
       ? false
       : this.diffComment.submit(input);
   }

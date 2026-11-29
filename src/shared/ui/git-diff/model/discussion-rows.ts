@@ -69,6 +69,8 @@ interface DiffCommentFormVMPayload {
   errorMessage: string | null;
   isSubmitting: boolean;
   rangeLabel?: string | null;
+  body: string;
+  setBody: (body: string) => void;
   onCancel: () => void;
   onSubmit: (body: string) => void;
 }
@@ -160,14 +162,11 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
 }
 
 export class DiffCommentFormVM extends VM<DiffCommentFormVMPayload> {
-  @observable accessor body = '';
   readonly textareaRef = createRef<HTMLTextAreaElement>({
-    onSet: (element) => element.focus(),
+    onSet: (element) => {
+      if (!this.payload.body) element.focus({ preventScroll: true });
+    },
   });
-
-  @actionBound setBody(body: string) {
-    this.body = body;
-  }
 }
 
 export class ThreadAvatarVM extends VM<{

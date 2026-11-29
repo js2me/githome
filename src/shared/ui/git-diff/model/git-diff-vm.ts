@@ -18,6 +18,7 @@ import {
   getDiffFileElementId,
   getDiffFileKey,
 } from '@/shared/lib/diff/diff-search';
+import type { ReviewDiffDrafts } from '@/shared/lib/diff/review-session/drafts';
 import type { DiffFileContentLoader } from '@/shared/lib/syntax-highlight/types';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
@@ -34,6 +35,7 @@ export type OnReviewedChange = (reviewed: boolean, byUser?: boolean) => void;
 export interface GitDiffProps {
   changes: ReviewFileChange[];
   hiddenFileKeys?: ReadonlySet<string>;
+  drafts?: ReviewDiffDrafts;
   discussions: ReviewDiscussion[];
   canComment: boolean;
   isSubmittingComment: boolean;
@@ -49,6 +51,7 @@ export interface GitDiffProps {
     article: HTMLElement,
   ) => boolean;
   mergeRequestIid?: number;
+  mergeRequestVersionId?: number;
   openFileHref?: (change: ReviewFileChange) => string | null;
   headBranch?: string | null;
   headRef?: string | null;

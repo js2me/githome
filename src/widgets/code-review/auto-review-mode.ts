@@ -1,13 +1,17 @@
 import { actionBound, observable } from 'mobx';
 
 export class AutoReviewMode {
-  @observable accessor enabled = false;
+  constructor(private readonly state = observable({ enabled: false })) {}
+
+  get enabled() {
+    return this.state.enabled;
+  }
 
   @actionBound toggle() {
-    this.enabled = !this.enabled;
+    this.state.enabled = !this.enabled;
   }
 
   @actionBound reset() {
-    this.enabled = false;
+    this.state.enabled = false;
   }
 }

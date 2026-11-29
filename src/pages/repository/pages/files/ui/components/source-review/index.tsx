@@ -1,0 +1,61 @@
+import { observer } from 'mobx-react-lite';
+import { t } from '@/shared/lib/i18n';
+import { DiffCommentFormRow } from '@/shared/ui/git-diff/components/diff-rows';
+import { HighlightedSourceCode } from '@/shared/ui/highlighted-source-code';
+import type { FilesPageVM } from '../../../model';
+
+export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
+  const { mrComments, selectedFilePath, fileContent } = model;
+  const { draft, mutation } = mrComments;
+  if (!selectedFilePath || fileContent === null) return null;
+
+  return (
+    <>
+      {mrComments.iid && (
+        <p className="mb-3 text-fg-muted text-xs" role="status">
+          {mrComments.posted
+            ? t('files.mrLineCommentPosted', { iid: mrComments.iid })
+            : mrComments.enabled
+              ? t('files.mrLineCommentsHint', { iid: mrComments.iid })
+              : mrComments.loading
+                ? t('review.preparingDiff')
+                : t('files.mrLineCommentsUnavailable')}
+        </p>
+      )}
+      <HighlightedSourceCode
+        filePath={selectedFilePath}
+        content={fileContent}
+        review={
+          mrComments.enabled
+            ? {
+                canComment: mrComments.canComment,
+                onSelect: mrComments.select,
+                selection: draft,
+                disabled: mutation.isSubmitting,
+                editor: draft && (
+                  <DiffCommentFormRow
+                    markdownScope={{
+                      projectId: model.projectId ?? 0,
+                      projectPath: model.projectPath,
+                      connection: model.connection,
+                    }}
+                    rangeLabel={
+                      draft.start === draft.end
+                        ? String(draft.start)
+                        : `${draft.start}–${draft.end}`
+                    }
+                    body={draft.body}
+                    setBody={mrComments.setBody}
+                    onCancel={mrComments.cancel}
+                    onSubmit={mrComments.submit}
+                    errorMessage={mutation.submitError}
+                    isSubmitting={mutation.isSubmitting}
+                  />
+                ),
+              }
+            : undefined
+        }
+      />
+    </>
+  );
+});

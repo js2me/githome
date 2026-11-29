@@ -1,6 +1,11 @@
+import type { InfiniteData } from '@tanstack/query-core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import type { GitLabMergeRequestDC } from '../../data-contracts';
+import type { FetchPageResult } from '@/shared/lib/query/create-infinite-fetch-query';
+import type {
+  GitLabDiscussionDC,
+  GitLabMergeRequestDC,
+} from '../../data-contracts';
 import { gitlabRestResourceKey } from '../core/keys';
 import { mergeRequestDetailKey } from './detail-key';
 
@@ -39,4 +44,38 @@ export const updateMergeRequestDetailCache = (
   void invalidateProjectMergeRequests(connection, projectId);
   if (refetch)
     void queryClient.invalidateQueries({ queryKey: key, exact: true });
+};
+
+export const cacheMergeRequestDiscussion = (
+  connection: GitLabConnection,
+  projectId: number,
+  iid: number,
+  discussion: GitLabDiscussionDC,
+) => {
+  const queryKey = gitlabRestResourceKey(
+    connection,
+    `/projects/${projectId}/merge_requests/${iid}/discussions`,
+  );
+  queryClient.setQueriesData<InfiniteData<FetchPageResult<GitLabDiscussionDC>>>(
+    { queryKey },
+    (current) => {
+      const first = current?.pages[0];
+      if (
+        !current ||
+        !first ||
+        current.pages.some(({ items }) =>
+          items.some(({ id }) => id === discussion.id),
+        )
+      )
+        return current;
+      return {
+        ...current,
+        pages: [
+          { ...first, items: [...first.items, discussion] },
+          ...current.pages.slice(1),
+        ],
+      };
+    },
+  );
+  void queryClient.invalidateQueries({ queryKey }).catch(() => undefined);
 };

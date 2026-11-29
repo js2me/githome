@@ -41,7 +41,11 @@ export class FileGitDiffContent extends DisposableModel {
 
     // A restored mark starts in the stack. An automatic mark in this visit
     // only changes the status and leaves the user's current view in place.
-    if (reviewed && source !== 'auto') {
+    if (
+      reviewed &&
+      source !== 'auto' &&
+      (source || !this.file.comments.isEditingComment)
+    ) {
       if (source === true)
         this.file.parent.placeReviewedStack(this.file.fileKey);
       this.moveToReviewedStack();

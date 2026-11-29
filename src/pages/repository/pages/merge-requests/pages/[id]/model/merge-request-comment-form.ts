@@ -1,29 +1,33 @@
-import { actionBound, observable, runInAction } from 'mobx';
+import { actionBound, runInAction } from 'mobx';
 import { VM } from '@/shared/lib/view-models/vm';
 
 export class MergeRequestCommentFormVM extends VM<{
   projectId: number;
+  draft: { generalDraft: string };
   canComment: boolean;
   isSubmitting: boolean;
   submitError: string | null;
   onSubmit: (body: string) => Promise<boolean>;
   onClearSubmitError: () => void;
 }> {
-  @observable accessor body = '';
+  get body() {
+    return this.payload.draft.generalDraft;
+  }
 
   @actionBound
   change(body: string) {
-    this.body = body;
+    this.payload.draft.generalDraft = body;
     if (this.payload.submitError) this.payload.onClearSubmitError();
   }
 
   @actionBound
   async submit() {
-    const body = this.body;
+    const { draft } = this.payload;
+    const body = draft.generalDraft;
     const ok = await this.payload.onSubmit(body);
-    if (ok && !this.unmountSignal.aborted && this.body === body) {
+    if (ok && draft.generalDraft === body) {
       runInAction(() => {
-        this.body = '';
+        draft.generalDraft = '';
       });
     }
   }

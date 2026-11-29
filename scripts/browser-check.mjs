@@ -233,6 +233,8 @@ const largeMrChanges = Array.from({ length: 255 }, (_, index) => {
   };
 });
 
+let progressiveDiffGate;
+
 const longDiffLines = Array.from({ length: 180 }, (_, index) =>
   `+export const ${index === 165 ? 'virtualSearchTarget' : `line${index}`} = ${index};`,
 );
@@ -322,6 +324,7 @@ let reviewCommentsEnabled = false;
 let reviewIncludeGenerated = true;
 let filePanePath;
 let reviewNote;
+const sourceReviewDiscussions = [];
 const reviewWrites = [];
 const mergeRuns = new Map([
   ['173', { ...mr(173, 'Ready to merge', AUTHORS[0]), draft: false }],
@@ -505,7 +508,23 @@ const route = (url, postData, token, method) => {
     return reviewNote;
   }
   if (p === '/api/v4/projects/1/merge_requests/157/discussions') {
-    return reviewNote ? [{ id: 'review-note', individual_note: true, notes: [reviewNote] }] : [];
+    if (method === 'POST') {
+      const { body, position } = JSON.parse(postData);
+      const discussion = {
+        id: 'source-review-' + sourceReviewDiscussions.length,
+        individual_note: false,
+        notes: [{
+          id: 981 + sourceReviewDiscussions.length, body, position,
+          author: accountProfiles.get(token), created_at: new Date().toISOString(),
+        }],
+      };
+      sourceReviewDiscussions.push(discussion);
+      return discussion;
+    }
+    return [
+      ...(reviewNote ? [{ id: 'review-note', individual_note: true, notes: [reviewNote] }] : []),
+      ...sourceReviewDiscussions,
+    ];
   }
   if (p.endsWith('/merge_requests/169')) return mr(169, 'MR opened by link', AUTHORS[0]);
   if (p.endsWith('/merge_requests/159')) {
@@ -742,6 +761,25 @@ page.on('request', (req) => {
   const url = req.url();
   if (url.includes('/git-proxy/')) {
     const requestUrl = new URL(url);
+    const gate = progressiveDiffGate;
+    if (gate && requestUrl.pathname.endsWith('/155/diffs_batch.json')) {
+      const secondPage = requestUrl.searchParams.get('page') === '2';
+      const send = () => req.respond({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          diff_files: secondPage ? largeMrChanges.slice(100) : largeMrChanges.slice(0, 100),
+          pagination: { total_pages: 2 },
+        }),
+      });
+      if (secondPage) {
+        gate.requested.resolve();
+        void gate.release.promise.then(send).catch(() => {});
+      } else {
+        void send();
+      }
+      return;
+    }
     const token = req.headers()['private-token'];
     const awardPath = requestUrl.pathname.match(/\/merge_requests\/(\d+)\/award_emoji(?:\/(\d+))?$/);
     if (awardPath) {
@@ -814,6 +852,11 @@ page.on('request', (req) => {
       return;
     }
     const imagePath = requestUrl.pathname.match(/\/repository\/files\/([^/]+)\/raw$/)?.[1];
+    if (imagePath && decodeURIComponent(imagePath) === generatedPath &&
+        requestUrl.searchParams.get('ref') === 'previous-head-sha') {
+      req.respond({ status: 200, contentType: 'text/plain', body: 'export const schemaVersion = 2;\n' });
+      return;
+    }
     if (imagePath && decodeURIComponent(imagePath) === tsxChange.new_path) {
       req.respond({ status: 200, contentType: 'text/plain', body: fileSource });
       return;
@@ -1314,6 +1357,86 @@ try {
 }
 
 try {
+  await page.setViewport({ width: 1280, height: 800 });
+  reviewCommentsEnabled = true;
+  const mrPath = '/repository/1/merge-requests/157';
+  const openFile = '.git-diff > article:first-child a[title="Открыть файл в Files"]';
+  const lineButton = line => `[data-source-comment-line="${line}"]`;
+  await page.goto(BASE + mrPath, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(openFile, { visible: true });
+  const linkedFiles = await page.$eval(openFile, el => el.href);
+  await page.click(openFile);
+
+  await page.waitForSelector(lineButton(2), { visible: true });
+  await page.click(lineButton(2));
+  await page.keyboard.down('Shift');
+  await page.click(lineButton(3));
+  await page.keyboard.up('Shift');
+  const draft = '[data-review-draft="line"]';
+  await page.waitForSelector(`${draft} textarea`);
+  await page.type(`${draft} textarea`, 'Reviewing a range directly from Files');
+  const submit = `${draft} button::-p-text(Комментировать)`;
+  const request = page.waitForRequest(req => req.method() === 'POST' &&
+    req.url().endsWith('/merge_requests/157/discussions'));
+  await page.click(submit);
+  const { position } = JSON.parse((await request).postData());
+  check('Files posts a range to the originating MR with exact paths, refs and line positions',
+    position.position_type === 'text' && position.head_sha === 'head-sha' &&
+    position.base_sha === 'base-sha' && position.start_sha === 'start-sha' &&
+    position.old_path === tsxChange.old_path && position.new_path === tsxChange.new_path &&
+    position.old_line === 3 && position.new_line === 3 &&
+    position.line_range.start.new_line === 2 && position.line_range.start.old_line === undefined &&
+    position.line_range.end.old_line === 3 && position.line_range.end.new_line === 3);
+  await page.waitForFunction(() => document.body.textContent.includes('Комментарий отправлен в МР !157.'));
+
+  await page.keyboard.down('Control');
+  await page.keyboard.press('f');
+  await page.keyboard.up('Control');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Найти в файле');
+  await page.keyboard.type('platform.set');
+  await page.waitForFunction(() => document.querySelector('main article output')?.textContent === '1/2');
+  check('in-file search still searches source instead of line numbers or the editor', true);
+
+  await page.$eval(`main a[href="${mrPath}"]`, link => link.click());
+  await page.waitForFunction(path => location.pathname === path, {}, mrPath);
+  await page.waitForFunction(() => document.querySelector('.git-diff')?.textContent.includes('Reviewing a range directly from Files'));
+  check('the comment posted in Files is displayed on return to the MR', true);
+
+  const otherRef = new URL(linkedFiles);
+  otherRef.searchParams.set('commit', 'unrelated-sha');
+  await page.goto(otherRef.href, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.body.textContent.includes('Комментарии доступны только для файлов из диффа МРа на соответствующей версии.'));
+  check('Files does not allow MR comments on a different revision', !(await page.$(lineButton(2))));
+
+  await page.goto(`${BASE}/repository/1/merge-requests/156`, { waitUntil: 'domcontentloaded' });
+  const versions = '.mr-files-filters button[aria-haspopup="listbox"]:enabled';
+  await page.waitForSelector(versions);
+  await page.click(versions);
+  await page.click('.mr-files-filters [role="option"]:last-child');
+  await page.waitForFunction(selector =>
+    new URL(document.querySelector(selector)?.href ?? location.href).searchParams.get('fromMrVersion') === '1',
+  {}, openFile);
+  await page.click(openFile);
+  await page.waitForSelector(lineButton(1), { visible: true });
+  await page.click(lineButton(1));
+  await page.type(`${draft} textarea`, 'Comment on a historical MR version');
+  const historicalRequest = page.waitForRequest(isFileDiscussionPost);
+  await page.click(submit);
+  const historical = JSON.parse((await historicalRequest).postData()).position;
+  check('Files keeps the selected historical diff version when posting a single line',
+    historical.head_sha === 'previous-head-sha' &&
+    historical.new_path === generatedPath &&
+    historical.new_line === 1 && historical.old_line === undefined && !historical.line_range);
+  await page.waitForFunction(() => document.body.textContent.includes('Комментарий отправлен в МР !156.'));
+
+} catch (error) {
+  check('posting MR line comments from Files', false, error.stack ?? String(error));
+} finally {
+  sourceReviewDiscussions.length = 0;
+  reviewCommentsEnabled = false;
+}
+
+try {
   // The diff find bar is hidden until requested.
   await page.goto(`${BASE}/repository/1/merge-requests/158`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('main h1');
@@ -1494,6 +1617,39 @@ try {
   filePanePath = undefined;
 }
 
+try {
+  progressiveDiffGate = {
+    requested: Promise.withResolvers(),
+    release: Promise.withResolvers(),
+  };
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/repository/1/merge-requests/155`, { waitUntil: 'domcontentloaded' });
+  const tree = '.changes-file-tree';
+  await page.waitForSelector(`${tree} [data-changes-file-id]`, { timeout: 6000 });
+  await Promise.race([
+    progressiveDiffGate.requested.promise,
+    sleep(5000).then(() => { throw new Error('GitLab did not request the second diff page'); }),
+  ]);
+  check('the first 100 files and diffs are usable while GitLab is still sending the rest',
+    await page.$eval(`${tree} .changes-file-tree__header .changes-file-tree__count`, el => el.textContent.trim()) === '100' &&
+    await page.$$eval('.git-diff > article', files => files.length) === 100);
+
+  const firstRow = `${tree} [data-changes-file-id]`;
+  await page.click(firstRow);
+  check('an already loaded file can be selected before the last page',
+    await page.$eval(firstRow, el => el.getAttribute('aria-current')) === 'true');
+  progressiveDiffGate.release.resolve();
+  await page.waitForFunction(() =>
+    document.querySelectorAll('.git-diff > article').length === 255 &&
+    document.querySelector('.changes-file-tree__header .changes-file-tree__count')?.textContent.trim() === '255');
+  check('later diff pages extend the file tree without replacing the first page', true);
+} catch (error) {
+  check('progressive MR file tree', false, String(error));
+} finally {
+  progressiveDiffGate?.release.resolve();
+  progressiveDiffGate = undefined;
+}
+
 // Use a real wheel event and pointer click so scroll capture and hit testing
 // run exactly as they do in the application.
 try {
@@ -1613,11 +1769,38 @@ try {
   await page.waitForSelector(`${lastCopyButton}[title="Скопировано"]`);
   check('copy works once an off-screen file is revealed',
     (await page.evaluate(() => window.copiedDiffPath)) === lastPath);
+
+  // Start with the same deferred-body layout on both sides of the switch.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelectorAll('.git-diff > article').length === 255);
+  const anchor = '.git-diff > article:nth-of-type(178)';
+  const alignAnchor = offset => page.$eval(anchor, (card, offset) => {
+    window.scrollTo({ top: window.scrollY + card.getBoundingClientRect().top - offset, behavior: 'instant' });
+  }, offset);
+  await alignAnchor(150);
+  await page.waitForSelector(`${anchor} .git-diff-body-scroll`);
+  await sleep(250);
+  await alignAnchor(112);
+  await sleep(250);
+  await page.$eval(tree, nav => { nav.scrollTop = 1150; });
+  const previous = await page.$eval(anchor, el => el.getBoundingClientRect().top);
+  await page.click('.workbench-tab-target[title*="!157 ·"]');
+  await page.waitForFunction(() => location.pathname.endsWith('/merge-requests/157'));
+  await page.click('.workbench-tab-target[title*="!155 ·"]');
+  await page.waitForFunction((anchor, tree, previous) =>
+    Math.abs(document.querySelector(anchor)?.getBoundingClientRect().top - previous) < 4 &&
+    Math.abs(document.querySelector(tree)?.scrollTop - 1150) < 3,
+  { timeout: 6500 }, anchor, tree, previous);
+  check('switching a 255-file MR restores both the diff and the file tree positions', true);
+
 } catch (error) {
   check('large MR tree navigation', false, String(error));
 }
 
 try {
+  reviewCommentsEnabled = true;
+  await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.workbench-tab-target[title*="!157 ·"]');
   await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
   const viewport = '.diff-viewport';
   await page.waitForSelector(`${viewport} [data-index="0"]`);
@@ -1643,11 +1826,66 @@ try {
     return rect && rect.top >= 0 && rect.bottom <= innerHeight;
   }, { timeout: 6000 });
   check('inline comment editor scrolls into view in a virtualized diff', true);
+
+  const inline = '[data-review-draft="line"] textarea';
+  const file = '[data-review-draft="file"] textarea';
+  const openTab = async iid => {
+    await page.click(`.workbench-tab-target[title*="!${iid} ·"]`);
+    await page.waitForFunction(iid => location.pathname.endsWith(`/merge-requests/${iid}`), {}, iid);
+  };
+  const snapshot = selector => page.$eval(selector, element => ({
+    y: element.getBoundingClientRect().top, scroll: window.scrollY,
+  }));
+  const waitForDraft = (selector, body, position) => page.waitForFunction(
+    (selector, body, position) => {
+      const editor = document.querySelector(selector);
+      return editor?.value === body && Math.abs(editor.getBoundingClientRect().top - position.y) < 4;
+    }, { timeout: 6500 }, selector, body, position,
+  );
+
+  await page.type(inline, 'Draft on a virtualized line');
+  const inlinePosition = await snapshot(inline);
+  await openTab(157);
+  await page.waitForSelector('.git-diff > article:first-child header');
+  check('a different MR does not show the inline draft', !(await page.$(inline)));
+  await page.click('.git-diff > article:first-child header ::-p-xpath(.//button[normalize-space(.)="Комментарий к файлу"])');
+  await page.waitForSelector(file, { visible: true });
+  await page.type(file, 'File draft on a different MR');
+  const treeSearch = '.changes-file-tree__search-input';
+  await page.type(treeSearch, 'packages');
+  await page.click('[role="switch"][aria-label="Автоотметка просмотренных файлов"]');
+  await page.$eval(file, element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const filePosition = await snapshot(file);
+
+  await openTab(159);
+  await waitForDraft(inline, 'Draft on a virtualized line', inlinePosition);
+  check('returning to the MR restores the inline draft and exact editor position', inlinePosition.scroll > 900);
+  await openTab(157);
+  await waitForDraft(file, 'File draft on a different MR', filePosition);
+  check('returning to the other MR restores its independent file draft and scroll',
+    Math.abs((await snapshot(file)).scroll - filePosition.scroll) < 4);
+  check('the MR also restores its file search and auto-review setting',
+    await page.$eval(treeSearch, input => input.value) === 'packages' &&
+    !!await page.$('[role="switch"][aria-label="Автоотметка просмотренных файлов"][aria-checked="true"]'));
+
+  await page.$eval('.mr-overview-segments', panel =>
+    [...panel.querySelectorAll('button')].find(button => button.textContent.includes('Обсуждение')).click());
+  const general = '.mr-overview-content textarea';
+  await page.waitForSelector(general, { visible: true });
+  await page.type(general, 'General review draft');
+  await openTab(159);
+  await openTab(157);
+  await page.waitForFunction(selector => document.querySelector(selector)?.value === 'General review draft', {}, general);
+  check('the selected discussion panel and its general draft also survive tab switching', true);
+
 } catch (error) {
   check('virtualized diff navigation', false, String(error));
+} finally {
+  reviewCommentsEnabled = false;
 }
 
 try {
+  imageRequests.length = 0;
   await page.goto(`${BASE}/repository/1/merge-requests/156`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelectorAll('.git-diff > article').length === 3);
   const getImagePanels = async (index, widths) => {
@@ -1901,6 +2139,16 @@ try {
   const body = `${first} .git-diff-body-scroll`;
   const isUnread = async () => (await page.$eval(button, el => el.getAttribute('aria-pressed'))) === 'false';
   const finishPause = 2_500;
+  const viewedButtonLayout = () => page.$eval(button, el => {
+    const rect = el.getBoundingClientRect();
+    const icon = el.querySelector('svg').getBoundingClientRect();
+    return {
+      x: rect.x,
+      width: rect.width,
+      height: rect.height,
+      centered: Math.abs((icon.left + icon.right) - (rect.left + rect.right)) < 2,
+    };
+  });
   const goNearEnd = () => page.evaluate(() =>
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }),
   );
@@ -1976,6 +2224,7 @@ try {
   await page.click(`${first} header ::-p-xpath(.//button[normalize-space(.)="Скрыть комментарий"])`);
   await page.waitForSelector(comment, { hidden: true });
   await goNearEnd();
+  const buttonBeforeMark = await viewedButtonLayout();
   const beforeMark = await page.$eval(first, card => ({ y: window.scrollY, top: card.getBoundingClientRect().top }));
   await page.waitForSelector(viewed, { visible: true, timeout: 6_000 });
   check('the final short diff is marked in place without changing the scroll position',
@@ -1983,6 +2232,11 @@ try {
       card.querySelector('.git-diff-body-scroll') &&
       Math.abs(window.scrollY - before.y) < 2 && Math.abs(card.getBoundingClientRect().top - before.top) < 2,
     beforeMark) && !(await page.$(stack)));
+
+  const buttonAfterMark = await viewedButtonLayout();
+  check('the viewed button stays square and centered without shifting when marked',
+    buttonBeforeMark.width === buttonBeforeMark.height && buttonBeforeMark.centered &&
+    JSON.stringify(buttonBeforeMark) === JSON.stringify(buttonAfterMark));
 
   const collapse = 'button::-p-text(Свернуть просмотренные)';
   await page.locator(collapse).click();

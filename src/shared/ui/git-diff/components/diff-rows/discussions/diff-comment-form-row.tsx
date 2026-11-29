@@ -11,13 +11,18 @@ export const DiffCommentFormRow = withPropsViewModel(
       errorMessage,
       isSubmitting,
       rangeLabel,
+      body,
+      setBody,
       onCancel,
       onSubmit,
     } = model.payload;
 
-    const { body, setBody, textareaRef } = model;
+    const { textareaRef } = model;
     return (
-      <div className="w-full min-w-0 max-w-full overflow-hidden">
+      <div
+        className="w-full min-w-0 max-w-full overflow-hidden"
+        data-review-draft="line"
+      >
         <div className="border-slate-200 border-t bg-info-surface px-3.5 py-3 dark:border-[var(--color-border-default)]">
           {rangeLabel && (
             <div className="mb-2 font-semibold text-blue-700 text-xs dark:text-blue-300">

@@ -1,33 +1,38 @@
-import { actionBound, computed, observable } from 'mobx';
+import { actionBound, computed } from 'mobx';
 import type { FileGitDiff } from '..';
 
 export class FileGitDiffComments {
-  @observable accessor isFileCommentOpen = false;
+  get isFileCommentOpen() {
+    return this.file.draft.fileOpen;
+  }
 
-  @observable accessor fileCommentBody = '';
+  get fileCommentBody() {
+    return this.file.draft.fileBody;
+  }
 
   @computed get isEditingComment() {
     return this.isFileCommentOpen || Boolean(this.file.selection.formKey);
   }
 
   @actionBound setFileCommentBody(body: string) {
-    this.fileCommentBody = body;
+    this.file.draft.fileBody = body;
   }
 
   constructor(private readonly file: FileGitDiff) {}
 
   @actionBound
   toggleFileCommentOpen() {
-    this.fileCommentBody = '';
-    this.isFileCommentOpen = !this.isFileCommentOpen;
-    this.file.selection.lineSelection = null;
-    this.file.selection.selectionAnchorKey = null;
+    this.file.draft.fileBody = '';
+    this.file.draft.fileOpen = !this.isFileCommentOpen;
+    this.file.selection.clearSelection();
   }
 
   @actionBound
   cancelFileComment() {
-    this.isFileCommentOpen = false;
-    this.file.parent.payload.onClearSubmitError();
+    this.file.draft.fileOpen = false;
+    this.file.draft.fileBody = '';
+    if (!this.file.parent.unmountSignal.aborted)
+      this.file.parent.payload.onClearSubmitError();
   }
 
   @actionBound
@@ -46,7 +51,7 @@ export class FileGitDiffComments {
       newLine: null,
     });
 
-    if (success) {
+    if (success && this.fileCommentBody === body) {
       this.cancelFileComment();
     }
   }

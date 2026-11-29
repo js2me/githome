@@ -31,33 +31,46 @@ export function findMatches(text: string, query: string, startLine = 1) {
 }
 
 export function indexFileText(root: HTMLElement, isMarkdown: boolean) {
+  const reviewLines = root.querySelectorAll('[data-source-line-code]');
   const content = isMarkdown ? root : root.querySelector('pre');
-  if (!content) return null;
+  if (!reviewLines.length && !content) return null;
 
   const blocks = 'p,li,td,th,pre,blockquote,h1,h2,h3,h4,h5,h6';
-  const walker = root.ownerDocument.createTreeWalker(
-    content,
-    NodeFilter.SHOW_TEXT,
-  );
   const nodes: Array<{ text: Text; offset: number }> = [];
   const chunks: string[] = [];
   let length = 0;
   let block: Element | null | undefined;
 
-  for (let next = walker.nextNode(); next; next = walker.nextNode()) {
-    const text = next as Text;
-    if (!text.length) continue;
-    if (isMarkdown) {
-      const parent = text.parentElement?.closest(blocks);
-      if (nodes.length && parent !== block) {
-        chunks.push('\n');
-        length++;
+  const newline = () => {
+    chunks.push('\n');
+    length++;
+  };
+
+  const indexNodes = (element: Element) => {
+    const walker = root.ownerDocument.createTreeWalker(
+      element,
+      NodeFilter.SHOW_TEXT,
+    );
+    for (let next = walker.nextNode(); next; next = walker.nextNode()) {
+      const text = next as Text;
+      if (!text.length) continue;
+      if (isMarkdown && !reviewLines.length) {
+        const parent = text.parentElement?.closest(blocks);
+        if (nodes.length && parent !== block) newline();
+        block = parent;
       }
-      block = parent;
+      nodes.push({ text, offset: length });
+      chunks.push(text.data);
+      length += text.length;
     }
-    nodes.push({ text, offset: length });
-    chunks.push(text.data);
-    length += text.length;
+  };
+  if (reviewLines.length) {
+    reviewLines.forEach((line, index) => {
+      if (index) newline();
+      indexNodes(line);
+    });
+  } else if (content) {
+    indexNodes(content);
   }
 
   return { nodes, text: chunks.join(''), document: root.ownerDocument };
@@ -79,7 +92,10 @@ export function findTextRanges(
       nodeIndex++;
     }
     const { offset, text } = nodes[nodeIndex];
-    return [text, position - offset] as const;
+    return [
+      text,
+      Math.max(0, Math.min(text.length, position - offset)),
+    ] as const;
   };
 
   const ranges = matches.map(({ start, end }) => {

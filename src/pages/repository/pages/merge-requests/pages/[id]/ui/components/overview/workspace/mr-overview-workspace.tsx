@@ -40,8 +40,12 @@ export const MrOverviewWorkspace = observer(
           ? getGitlabCommitProps(model)
           : getGitlabReviewProps(model))}
         onTreeWidthChange={model.filesPane.setNaturalWidth}
+        fileTreeState={model.reviewSession.fileTree}
         layout={({ tree, content }) => (
-          <div className="mr-overview-workspace">
+          <div
+            className="mr-overview-workspace"
+            ref={model.attachReviewWorkspace}
+          >
             <MrFilesSidebar model={model} tree={tree} />
             <div className="mr-overview-body">
               <MergeRequestHeader model={model} />

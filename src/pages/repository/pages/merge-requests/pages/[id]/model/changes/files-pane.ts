@@ -17,7 +17,7 @@ export class MrFilesPane {
   private workspace: HTMLElement | null = null;
   private observer?: ResizeObserver;
   private naturalWidth: number | null = null;
-  private manualWidth: number | null = null;
+  constructor(private readonly state: { filesPaneWidth: number | null }) {}
   private drag?: {
     pointerId: number;
     startX: number;
@@ -35,7 +35,7 @@ export class MrFilesPane {
     this.resizing = false;
     if (!this.sidebar || !this.workspace) return;
 
-    const width = this.manualWidth ?? this.naturalWidth;
+    const width = this.state.filesPaneWidth ?? this.naturalWidth;
     if (width !== null) this.applyWidth(width);
     this.measure();
     this.observer = new ResizeObserver(this.measure);
@@ -61,7 +61,7 @@ export class MrFilesPane {
 
   @actionBound setNaturalWidth(treeWidth: number) {
     this.naturalWidth = Math.min(MAX_AUTO_WIDTH, treeWidth + PANE_GUTTER);
-    if (this.manualWidth === null) this.applyWidth(this.naturalWidth);
+    if (this.state.filesPaneWidth === null) this.applyWidth(this.naturalWidth);
   }
 
   @actionBound private resize(width: number) {
@@ -71,7 +71,7 @@ export class MrFilesPane {
     );
     if (next === this.width) return;
     this.width = next;
-    this.manualWidth = next;
+    this.state.filesPaneWidth = next;
     this.applyWidth(next);
   }
 

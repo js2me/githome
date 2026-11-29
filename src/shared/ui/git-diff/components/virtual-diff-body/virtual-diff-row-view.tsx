@@ -113,6 +113,8 @@ export const VirtualDiffRowView = observer(
           errorMessage={payload.submitCommentError}
           isSubmitting={payload.isSubmittingComment}
           rangeLabel={file.rows.selectionRangeLabel}
+          body={file.draft.lineBody}
+          setBody={file.selection.setBody}
           onCancel={file.selection.clearSelection}
           onSubmit={file.selection.submitLineComment}
         />

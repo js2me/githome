@@ -25,6 +25,7 @@ export const MrDiscussionPanel = observer(
           <p className="mr-pane-message">{t('workbench.noDiscussion')}</p>
         )}
         <MergeRequestCommentForm
+          draft={model.reviewSession}
           projectId={markdownScope.projectId}
           canComment={
             Boolean(model.parentViewModel.project) &&

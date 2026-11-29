@@ -27,7 +27,8 @@ const canActivateDiffFile = (target: HTMLElement) =>
 
 const getOpenInFilesHref = ({ meta, parent: { payload } }: FileGitDiff) => {
   if (payload.openFileHref) return payload.openFileHref(meta.change);
-  const { markdownScope, headBranch, mergeRequestIid } = payload;
+  const { markdownScope, headBranch, mergeRequestIid, mergeRequestVersionId } =
+    payload;
   if (!markdownScope?.projectId || !meta.fileRef || !meta.filePath) return null;
 
   const query = new URLSearchParams();
@@ -38,6 +39,8 @@ const getOpenInFilesHref = ({ meta, parent: { payload } }: FileGitDiff) => {
   query.set('file', meta.filePath);
   if (mergeRequestIid !== undefined) {
     query.set('fromMr', String(mergeRequestIid));
+    if (mergeRequestVersionId)
+      query.set('fromMrVersion', String(mergeRequestVersionId));
   }
   return `/repository/${markdownScope.projectId}/files?${query.toString()}`;
 };

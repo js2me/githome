@@ -1,18 +1,40 @@
-import { actionBound, observableRef, reaction, runInAction } from 'mobx';
+import {
+  actionBound,
+  computed,
+  observableRef,
+  reaction,
+  runInAction,
+} from 'mobx';
 import { getLanguageFromPath } from '@/shared/lib/syntax-highlight/languages/language-from-path';
 import type { SyntaxToken } from '@/shared/lib/syntax-highlight/shiki-highlighter';
 import { highlightCodeBlockTokens } from '@/shared/lib/syntax-highlight/shiki-highlighter';
 import { VM } from '@/shared/lib/view-models/vm';
+import type { SourceCodeReview } from './review-code';
 
 export interface HighlightedSourceCodePayload {
   filePath: string;
   content: string;
+  review?: SourceCodeReview;
 }
 
 export class HighlightedSourceCodeVM extends VM<HighlightedSourceCodePayload> {
-  @observableRef accessor tokens: Array<
-    SyntaxToken & { offset: number }
-  > | null = null;
+  @observableRef accessor highlightedLines: SyntaxToken[][] | null = null;
+
+  @computed get lines() {
+    const { content } = this.payload;
+    if (!content) return [];
+    const lines = content.split(/\r?\n/);
+    // A terminal newline ends the last source line; it doesn't add another one.
+    if (lines.at(-1) === '') lines.pop();
+    return lines;
+  }
+
+  @computed get tokens() {
+    return this.highlightedLines?.flatMap((line, index) =>
+      index ? [{ content: '\n' }, ...line] : line,
+    );
+  }
+
   private highlightGeneration = 0;
 
   willMount() {
@@ -35,7 +57,7 @@ export class HighlightedSourceCodeVM extends VM<HighlightedSourceCodePayload> {
     const { content, filePath } = this.payload;
     const language = getLanguageFromPath(filePath);
 
-    this.tokens = null;
+    this.highlightedLines = null;
     if (!content || !language) return;
 
     try {
@@ -49,17 +71,7 @@ export class HighlightedSourceCodeVM extends VM<HighlightedSourceCodePayload> {
         !this.unmountSignal.aborted
       ) {
         runInAction(() => {
-          const tokens: Array<SyntaxToken & { offset: number }> = [];
-          let offset = 0;
-          for (const [lineIndex, line] of lines.entries()) {
-            if (lineIndex > 0) tokens.push({ content: '\n', offset: offset++ });
-            for (const token of line) {
-              if (!token.content) continue;
-              tokens.push({ ...token, offset });
-              offset += token.content.length;
-            }
-          }
-          this.tokens = tokens.length ? tokens : null;
+          this.highlightedLines = lines;
         });
       }
     } catch {

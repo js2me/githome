@@ -54,15 +54,19 @@ export const getGitlabReviewProps = (
             {review.error.message}
           </StatusMessage>
         )}
-        {preparing && (
+        {preparing && !changes.length && (
           <StatusMessage>{t('review.preparingDiff')}</StatusMessage>
         )}
       </>
     ),
+    footer: preparing && changes.length > 0 && (
+      <StatusMessage>{t('review.preparingDiff')}</StatusMessage>
+    ),
     diff:
-      !preparing && (changes.length > 0 || (!changesError && !projectLoadError))
+      changes.length > 0 || (!preparing && !changesError && !projectLoadError)
         ? {
             ...treeData,
+            drafts: model.reviewSession.drafts(diffRevision),
             markdownScope: model.markdownScope,
             canComment: detail.canCommentOnDiff,
             isSubmittingComment: info.isSubmittingDiffComment,
@@ -70,6 +74,7 @@ export const getGitlabReviewProps = (
             onAddComment: info.submitDiffComment,
             onClearSubmitError: info.clearSubmitDiffCommentError,
             mergeRequestIid: mergeRequest.iid,
+            mergeRequestVersionId: detail.selectedDiffVersionId ?? undefined,
             headBranch: mergeRequest.source_branch ?? null,
             headRef: headRef ?? null,
             baseRef: baseRef ?? null,

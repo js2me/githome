@@ -33,9 +33,9 @@ export class FileGitDiffNavigation {
       let scrollFrame = 0;
       const stopScroll = reaction(
         () => [selection.formKey, rows.commentFormLineKey] as const,
-        ([, lineKey]) => {
+        ([, lineKey], previous) => {
           cancelAnimationFrame(scrollFrame);
-          if (lineKey) {
+          if (lineKey && (previous || !this.file.draft.lineBody)) {
             scrollFrame = requestAnimationFrame(() =>
               this.scrollToRow(`comment-form:${lineKey}`),
             );

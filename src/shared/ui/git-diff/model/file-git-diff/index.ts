@@ -1,4 +1,5 @@
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
+import { FileReviewDraft } from '@/shared/lib/diff/review-session/drafts';
 import type { GitDiffVM } from '../git-diff-vm';
 import { FileGitDiffContent } from './content/content';
 import { FileGitDiffContextExpand } from './content/context-expand';
@@ -19,6 +20,7 @@ export class FileGitDiff {
   readonly rows: FileGitDiffRows;
   readonly selection: FileGitDiffLineSelection;
   readonly comments: FileGitDiffComments;
+  readonly draft: FileReviewDraft;
   readonly navigation: FileGitDiffNavigation;
 
   constructor(
@@ -26,6 +28,8 @@ export class FileGitDiff {
     change: GitLabMergeRequestChangeDC,
   ) {
     this.meta = new FileGitDiffMeta(this, change);
+    this.draft =
+      parent.payload.drafts?.file(this.fileKey) ?? new FileReviewDraft();
     this.content = new FileGitDiffContent(this);
     this.highlighting = new FileDiffHighlighting(this);
     if (this.meta.isImage) this.images = new FileGitDiffImages(this);

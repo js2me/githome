@@ -5,6 +5,7 @@ import type {
   GitLabProjectDC,
 } from '@/shared/api/gitlab';
 import { gitlabApi } from '@/shared/api/gitlab';
+import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { Globals } from '@/shared/model/globals';
@@ -18,7 +19,10 @@ export interface CreateMrCommentParams {
   globals: Globals;
   readonly params: () => CreateMrCommentContext | false;
   readonly getDiffRefs: () => GitLabMergeRequestDC['diff_refs'];
-  readonly onDiscussionCreated: (discussion: GitLabDiscussionDC) => void;
+  readonly onDiscussionCreated: (
+    discussion: GitLabDiscussionDC,
+    target: CreateMrCommentContext & { connection: GitLabConnection },
+  ) => void;
 }
 
 export class CreateMrComment {
@@ -86,7 +90,7 @@ export class CreateMrComment {
         },
       );
 
-      this.options.onDiscussionCreated(discussion);
+      this.options.onDiscussionCreated(discussion, { ...mr, connection });
 
       return true;
     } catch (error) {
