@@ -183,28 +183,28 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         shell: bash
         run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Set ANDROID_KEYSTORE_BASE64}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Set ANDROID_KEYSTORE_PASSWORD}"
+          : "${ANDROID_KEY_ALIAS:?Set ANDROID_KEY_ALIAS}"
+          : "${ANDROID_KEY_PASSWORD:?Set ANDROID_KEY_PASSWORD}"
           export GITHOME_ANDROID_VERSION_CODE="$((1000 + GITHUB_RUN_NUMBER))"
+          export GITHOME_ANDROID_KEYSTORE="$RUNNER_TEMP/githome-android.keystore"
+          trap 'rm -f "$GITHOME_ANDROID_KEYSTORE"' EXIT
+          (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$GITHOME_ANDROID_KEYSTORE")
+          unset KEYSTORE_BASE64
+          pnpm build:android:release
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
           mkdir -p android-release
-          if [[ -z "$KEYSTORE_BASE64" ]]; then
-            pnpm build:android
-            cp android/app/build/outputs/apk/debug/app-debug.apk android-release/
-          else
-            : "${ANDROID_KEYSTORE_PASSWORD:?}" "${ANDROID_KEY_ALIAS:?}" "${ANDROID_KEY_PASSWORD:?}"
-            export GITHOME_ANDROID_KEYSTORE="$RUNNER_TEMP/githome-android.keystore"
-            trap 'rm -f "$GITHOME_ANDROID_KEYSTORE"' EXIT
-            (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$GITHOME_ANDROID_KEYSTORE")
-            pnpm build:android:release
-            apk=android/app/build/outputs/apk/release/app-release.apk
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
-            cp "$apk" android-release/githome-android.apk
-          fi
+          cp "$apk" android-release/githome-android.apk
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
           if-no-files-found: error
-          path: android-release/*.apk
+          path: android-release/githome-android.apk
 
   release:
     needs: [package, android]
@@ -241,7 +241,7 @@ jobs:
             release-artifacts/*.exe
             release-artifacts/*.dmg
             release-artifacts/*.zip
-            release-artifacts/*.apk
+            release-artifacts/githome-android.apk
             release-artifacts/latest*.yml
             release-artifacts/*.blockmap
           draft: false
