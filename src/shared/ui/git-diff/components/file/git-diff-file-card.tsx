@@ -1,4 +1,4 @@
-import { Check } from '@gravity-ui/icons';
+import { ArrowUpRightFromSquare, Check, Comment } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { Link } from 'mobx-route/react';
 import { cva } from 'yummies/css';
@@ -108,6 +108,7 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
   const openInFilesHref = getOpenInFilesHref(model);
   const headerRowId = getDiffFileHeaderRowId(fileKey);
   const headerSearchHighlight = useRowSearchHighlight(headerRowId);
+  const fileNameStart = searchFilePath.lastIndexOf('/') + 1;
 
   return (
     <>
@@ -137,13 +138,16 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
             <path d="M6 4l4 4-4 4" />
           </svg>
         </button>
-        <div className="flex min-w-0 flex-1 basis-[calc(100%-3rem)] items-center gap-0.5 sm:basis-0">
+        <div className="git-diff-file-path flex min-w-0 flex-1 items-center gap-0.5">
           {payload.fileReview && (
             <span className="git-diff-file-reviewed-mark" aria-hidden="true">
               <Check className="size-3.5" />
             </span>
           )}
-          <span className="min-w-0 truncate font-mono text-[13px] text-[var(--diff-code-text)]">
+          <span
+            className="git-diff-file-label min-w-0 truncate font-mono text-[13px] text-[var(--diff-code-text)]"
+            title={searchFilePath}
+          >
             {headerSearchHighlight.ranges.length > 0 ? (
               <SearchHighlightedText
                 text={searchFilePath}
@@ -151,7 +155,14 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
                 activeRange={headerSearchHighlight.activeRange}
               />
             ) : (
-              searchFilePath
+              <>
+                <span className="git-diff-file-dir">
+                  {searchFilePath.slice(0, fileNameStart)}
+                </span>
+                <span className="git-diff-file-name">
+                  {searchFilePath.slice(fileNameStart)}
+                </span>
+              </>
             )}
           </span>
           <div className="flex min-h-5 min-w-10 shrink-0 items-center">
@@ -170,58 +181,99 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
           </div>
         </div>
 
-        {Math.max(additions, deletions) > 0 ? (
-          <span className="flex shrink-0 items-center gap-2 font-bold font-mono text-xs">
-            {additions > 0 && (
-              <span className="text-[var(--diff-stats-added)]">
-                +{additions}
-              </span>
-            )}
-            {deletions > 0 && (
-              <span className="text-[var(--diff-stats-removed)]">
-                −{deletions}
-              </span>
-            )}
-          </span>
-        ) : null}
-
-        {badge && (
-          <span className={diffFileBadgeVariants({ badge })}>{badge}</span>
-        )}
-
-        <div className="ml-2 flex shrink-0 items-center">
-          {!model.images && (
-            <DiffFileCopyButton
-              label={t('diff.copyContents')}
-              icon={<CopyContentIcon />}
-              getValue={content.copyFileContent}
-            />
-          )}
-          {openInFilesHref && (
-            <Link
-              className={cn(
-                diffFileHeaderTextButtonVariants(),
-                'ml-2 no-underline',
+        <div className="git-diff-file-meta">
+          {Math.max(additions, deletions) > 0 && (
+            <span className="flex shrink-0 items-center gap-2 font-bold font-mono text-xs">
+              {additions > 0 && (
+                <span className="text-[var(--diff-stats-added)]">
+                  +{additions}
+                </span>
               )}
-              href={openInFilesHref}
-              title={t('diff.openFileInFiles')}
-            >
-              {t('diff.openInFiles')}
-            </Link>
+              {deletions > 0 && (
+                <span className="text-[var(--diff-stats-removed)]">
+                  −{deletions}
+                </span>
+              )}
+            </span>
+          )}
+
+          {badge && (
+            <span className={diffFileBadgeVariants({ badge })}>{badge}</span>
           )}
         </div>
 
-        {reviewState && <ReviewFileButton model={reviewState} />}
+        <div className="git-diff-file-actions">
+          <div className="flex shrink-0 items-center gap-1 sm:ml-2 sm:gap-2">
+            {!model.images && (
+              <DiffFileCopyButton
+                label={t('diff.copyContents')}
+                icon={<CopyContentIcon />}
+                getValue={content.copyFileContent}
+              />
+            )}
+            {openInFilesHref && (
+              <Link
+                className={cn(
+                  diffFileHeaderTextButtonVariants(),
+                  'git-diff-file-action no-underline',
+                )}
+                href={openInFilesHref}
+                title={t('diff.openFileInFiles')}
+              >
+                <ArrowUpRightFromSquare
+                  className="size-4 sm:hidden"
+                  aria-hidden
+                />
+                <span className="max-sm:sr-only">{t('diff.openInFiles')}</span>
+              </Link>
+            )}
+          </div>
 
-        {canComment && (
-          <button
-            className={diffFileHeaderTextButtonVariants()}
-            type="button"
-            onClick={comments.toggleFileCommentOpen}
-          >
-            {isFileCommentOpen ? t('diff.hideComment') : t('diff.fileComment')}
-          </button>
-        )}
+          {reviewState && <ReviewFileButton model={reviewState} />}
+
+          {canComment && (
+            <button
+              className={cn(
+                diffFileHeaderTextButtonVariants(),
+                'git-diff-file-action',
+              )}
+              type="button"
+              title={t(
+                isFileCommentOpen ? 'diff.hideComment' : 'diff.fileComment',
+              )}
+              aria-expanded={isFileCommentOpen}
+              onClick={comments.toggleFileCommentOpen}
+            >
+              <Comment className="size-4 sm:hidden" aria-hidden />
+              <span className="max-sm:sr-only">
+                {t(isFileCommentOpen ? 'diff.hideComment' : 'diff.fileComment')}
+              </span>
+            </button>
+          )}
+          {!model.images && isExpanded && (
+            <button
+              className="git-diff-file-wrap glass-control inline-flex size-7 shrink-0 items-center justify-center rounded-md sm:hidden"
+              type="button"
+              title={t('settings.wrapLongLines')}
+              aria-label={t('settings.wrapLongLines')}
+              aria-pressed={content.wrapOnMobile}
+              onClick={content.toggleMobileWrap}
+            >
+              <svg
+                className="size-4"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.25"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d="M2 3.5h12M2 7.5h9a2 2 0 0 1 0 4H8m2-2-2 2 2 2M2 11.5h3" />
+              </svg>
+            </button>
+          )}
+        </div>
       </header>
 
       {isFileCommentOpen && (

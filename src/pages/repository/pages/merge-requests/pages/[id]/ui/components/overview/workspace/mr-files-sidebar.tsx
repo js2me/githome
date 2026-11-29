@@ -1,4 +1,4 @@
-import { CodeCommits, Files } from '@gravity-ui/icons';
+import { CodeCommits, Files, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
@@ -12,26 +12,42 @@ export const MrFilesSidebar = observer(
     const detail = model.parentViewModel.mrInfo.detailView;
     if (!detail) return null;
 
-    const { commits, mobileFilesOpen } = model;
+    const { commits, mobileFiles } = model;
+    const { isOpen } = mobileFiles;
     const { selected, selectedId } = commits;
     const count = selectedId ? commits.changes.length : detail.changes.length;
 
     return (
-      <aside className="mr-files-sidebar" aria-label={t('common.files')}>
+      <aside
+        className="mr-files-sidebar"
+        aria-label={t('common.files')}
+        onKeyDown={mobileFiles.onKeyDown}
+      >
         <button
+          ref={mobileFiles.trigger}
           type="button"
           className="mr-mobile-files"
-          aria-expanded={mobileFilesOpen}
-          onClick={model.toggleMobileFiles}
+          aria-expanded={isOpen}
+          aria-controls="mr-files-pane"
+          onClick={mobileFiles.open}
         >
           <Files className="size-4" aria-hidden />
           {t('common.files')}
           <span className="text-fg-muted">{count}</span>
         </button>
+        {isOpen && (
+          <button
+            type="button"
+            className="mr-mobile-files-backdrop"
+            aria-hidden="true"
+            tabIndex={-1}
+            onClick={mobileFiles.dismiss}
+          />
+        )}
         <div
           id="mr-files-pane"
           className="mr-files-inner"
-          data-mobile-open={mobileFilesOpen}
+          data-mobile-open={isOpen}
         >
           <div className="mr-files-filters">
             <DiffVersionPicker
@@ -47,6 +63,7 @@ export const MrFilesSidebar = observer(
               }}
               onKeyDown={(event) => {
                 if (event.key !== 'Escape' || !event.currentTarget.open) return;
+                event.preventDefault();
                 event.currentTarget.open = false;
                 event.currentTarget.querySelector('summary')?.focus();
               }}
@@ -69,6 +86,15 @@ export const MrFilesSidebar = observer(
                 <MrCommitList model={commits} onSelect={model.selectCommit} />
               </div>
             </details>
+            <button
+              ref={isOpen ? mobileFiles.focusCloseButton : undefined}
+              type="button"
+              className="glass-control mr-mobile-files-close rounded-md p-2"
+              aria-label={t('common.close')}
+              onClick={mobileFiles.dismiss}
+            >
+              <Xmark className="size-4" aria-hidden />
+            </button>
           </div>
           {tree}
         </div>

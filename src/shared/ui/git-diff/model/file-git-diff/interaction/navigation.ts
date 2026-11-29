@@ -90,27 +90,41 @@ export class FileGitDiffNavigation {
     );
 
     let frame = 0;
+    const remeasure = () => {
+      cancelAnimationFrame(frame);
+      // Invalidate cached off-screen sizes after the new styles are committed.
+      frame = requestAnimationFrame(() => {
+        this.measureMargin();
+        virtualizer.measure();
+        for (const row of element.querySelectorAll<HTMLDivElement>(
+          ':scope > div > [data-index]',
+        )) {
+          virtualizer.measureElement(row);
+        }
+      });
+    };
     const stop = reaction(
-      () => [codeFontSizeKey.value, wrapSourceCodeKey.value] as const,
-      () => {
-        cancelAnimationFrame(frame);
-        // Invalidate sizes once the new rows and styles are committed.
-        frame = requestAnimationFrame(() => {
-          this.measureMargin();
-          virtualizer.measure();
-          for (const row of element.querySelectorAll<HTMLDivElement>(
-            ':scope > div > [data-index]',
-          )) {
-            virtualizer.measureElement(row);
-          }
-        });
-      },
+      () =>
+        [
+          codeFontSizeKey.value,
+          wrapSourceCodeKey.value,
+          this.file.content.wrapOnMobile,
+        ] as const,
+      remeasure,
       { fireImmediately: true },
     );
+    let width = element.clientWidth;
+    const resize = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      remeasure();
+    });
+    resize.observe(element);
 
     return () => {
       stopTracking();
       stop();
+      resize.disconnect();
       cancelAnimationFrame(frame);
     };
   }

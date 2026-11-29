@@ -109,7 +109,7 @@ export const DiffLineRow = observer(
     return (
       <div
         className={cn(
-          'group relative w-full min-w-max items-start overflow-visible',
+          'group relative items-start overflow-visible',
           diffGridClassName,
           hasThreads && 'git-diff-line--has-thread',
           hasVisibleThreads && 'git-diff-line--has-visible-thread',

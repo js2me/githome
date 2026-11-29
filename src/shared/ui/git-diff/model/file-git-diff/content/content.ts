@@ -17,6 +17,7 @@ export class FileGitDiffContent extends DisposableModel {
   @observable accessor isInReviewedStack = false;
   @observable accessor autoReviewSuppressed = false;
   @observable accessor isContentCollapsed = false;
+  @observable accessor wrapOnMobile = true;
   @observable accessor expandedDiff: string | null = null;
   @observable private accessor collapsedExpandErrorValue: Error | null = null;
 
@@ -32,6 +33,11 @@ export class FileGitDiffContent extends DisposableModel {
     this.isFileExpanded = shouldStartExpanded(this.file);
     if (!this.file.meta.isImage && !this.file.change.diff?.trim())
       this.setupReactions();
+  }
+
+  @actionBound
+  toggleMobileWrap() {
+    this.wrapOnMobile = !this.wrapOnMobile;
   }
 
   @actionBound

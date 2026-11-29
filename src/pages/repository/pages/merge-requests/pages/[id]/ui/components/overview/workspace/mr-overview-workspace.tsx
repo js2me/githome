@@ -50,6 +50,9 @@ export const MrOverviewWorkspace = observer(
           <div
             className="mr-overview-workspace"
             ref={model.attachReviewWorkspace}
+            onTouchStart={model.mobileFiles.onTouchStart}
+            onTouchEnd={model.mobileFiles.onTouchEnd}
+            onTouchCancel={model.mobileFiles.onTouchCancel}
           >
             <MrFilesSidebar model={model} tree={tree} />
             <div className="mr-overview-body">

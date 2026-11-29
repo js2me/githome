@@ -1943,6 +1943,7 @@ try {
     }));
     return {
       codeOverflows: viewport.scrollWidth > viewport.clientWidth + 500,
+      codeFits: viewport.scrollWidth <= viewport.clientWidth + 1,
       threadFits: rect.left >= bounds.left - 1 && rect.right <= Math.min(bounds.right, innerWidth) + 1,
       markdownFits: markdown.scrollWidth <= markdown.clientWidth + 1,
       visibleButtons: buttons.filter(({ rect }) => rect.width > 0 &&
@@ -1951,12 +1952,29 @@ try {
   });
   const expected = ['Редактировать комментарий', 'Удалить комментарий', 'Ответить', 'Свернуть тред', 'Открыть тред'];
 
-  for (const [iid, width] of [[157, 1280], [159, 1280], [157, 390]]) {
+  for (const [iid, width] of [[157, 1280], [159, 1280], [157, 390], [159, 320]]) {
     await page.setViewport({ width, height: 800 });
     await page.goto(`${BASE}/repository/1/merge-requests/${iid}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(avatar, { visible: true });
     await page.click(avatar);
     await page.waitForSelector(`${thread} .gitlab-markdown`);
+
+    if (width < 640) {
+      const header = '.git-diff-file-header';
+      const wrapButton = `${header} .git-diff-file-wrap`;
+      const result = await inspect();
+      check(`mobile diff !${iid} wraps code and keeps discussions in view at ${width}px`,
+        result.codeFits && result.threadFits && result.markdownFits &&
+        expected.every(label => result.visibleButtons.includes(label)), JSON.stringify(result));
+      check(`diff actions fit a compact header at ${width}px`, await page.$eval(header, el =>
+        el.offsetHeight <= 84 && el.scrollWidth <= el.clientWidth + 1));
+      if (iid === 159) {
+        check('mobile new files omit the empty old line numbers', await page.$eval(
+          `${scroll} .git-diff-line-num--old-border`, el => el.getBoundingClientRect().width === 0));
+      }
+      await page.click(wrapButton);
+      await page.waitForSelector(`${scroll}[data-mobile-nowrap]`);
+    }
 
     for (const offset of [0, 900]) {
       await page.$eval(scroll, (el, left) => { el.scrollLeft = left; }, offset);
@@ -1965,6 +1983,16 @@ try {
       check(`inline discussion !${iid} fits at ${width}px after scrolling ${offset}px`,
         result.codeOverflows && result.threadFits && result.markdownFits &&
         expected.every(label => result.visibleButtons.includes(label)), JSON.stringify(result));
+    }
+
+    if (width < 640) {
+      await page.click('.git-diff-file-wrap');
+      await page.waitForFunction(selector => {
+        const viewport = document.querySelector(selector);
+        return viewport && !viewport.hasAttribute('data-mobile-nowrap') &&
+          viewport.scrollWidth <= viewport.clientWidth + 1;
+      }, { timeout: 5000 }, scroll);
+      check(`mobile diff !${iid} can return to wrapped mode`, true);
     }
   }
 } catch (error) {
@@ -2571,7 +2599,39 @@ try {
     await page.$eval('.mr-mobile-files', el => el.getAttribute('aria-expanded') === 'true') &&
     !!await page.waitForSelector(versionPicker, { visible: true, timeout: 5000 }) &&
     !!await page.waitForSelector(`${commitPicker} summary`, { visible: true, timeout: 5000 }));
-  await page.setViewport(overviewViewport);
+  await page.keyboard.press('Escape');
+  const filesOpen = () => page.$eval('.mr-mobile-files', el => el.getAttribute('aria-expanded') === 'true');
+  check('Escape closes the mobile file tree', !await filesOpen());
+  const swipe = async (fromX, fromY, toX, toY) => {
+    const touch = await page.touchscreen.touchStart(fromX, fromY);
+    await touch.move(toX, toY);
+    await touch.end();
+  };
+  const touchSession = await page.createCDPSession();
+  try {
+    await touchSession.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await page.evaluate(() => document.querySelector('.mr-overview-changes').scrollIntoView());
+    await swipe(105, 310, 250, 312);
+    check('a horizontal swipe away from the left edge leaves Files closed', !await filesOpen());
+
+    const mobileScroll = await page.evaluate(() => scrollY);
+    await swipe(20, 310, 150, 312);
+    await page.waitForSelector('#mr-files-pane', { visible: true, timeout: 5000 });
+    check('swiping right from the left edge opens the tree without moving the review',
+      await filesOpen() && await page.$eval('#mr-files-pane', (el, scroll) =>
+        el.getBoundingClientRect().left === 0 && scrollY === scroll, mobileScroll));
+
+    await page.touchscreen.tap(380, 100);
+    await page.waitForSelector('.mr-mobile-files-backdrop', { hidden: true, timeout: 5000 });
+    check('tapping outside the mobile file tree closes it', !await filesOpen());
+
+    await swipe(20, 310, 25, 220);
+    check('vertical scrolling from the left edge leaves Files closed', !await filesOpen());
+  } finally {
+    await touchSession.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await touchSession.detach();
+    await page.setViewport(overviewViewport);
+  }
 } catch (error) {
   check('MR review version and commit navigation', false, String(error));
 }

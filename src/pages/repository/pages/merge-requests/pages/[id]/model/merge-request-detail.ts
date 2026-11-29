@@ -1,10 +1,4 @@
-import {
-  actionBound,
-  compareShallow,
-  computed,
-  observable,
-  reaction,
-} from 'mobx';
+import { actionBound, compareShallow, computed, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import { invalidateProjectMergeRequests } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
@@ -15,6 +9,7 @@ import { matchGitlabProject } from '@/shared/lib/gitlab/links/project';
 import { VM } from '@/shared/lib/view-models/vm';
 import { AutoReviewMode } from '@/widgets/code-review';
 import { MrFilesPane } from './changes/files-pane';
+import { MobileFilesPane } from './changes/mobile-files-pane';
 import { MrCommits } from './changes/mr-commits';
 import type { MergeRequestPageVM } from './index';
 import { MrMerge } from './merge/mr-merge';
@@ -77,23 +72,18 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   get overviewPanel() {
     return this.reviewSession.overviewPanel;
   }
-  @observable accessor mobileFilesOpen = false;
+  readonly mobileFiles = new MobileFilesPane();
   readonly filesPane = new MrFilesPane(this.reviewSession);
   readonly autoReview = new AutoReviewMode(this.reviewSession.autoReview);
   private scrollFrame = 0;
 
   @actionBound
-  toggleMobileFiles() {
-    this.mobileFilesOpen = !this.mobileFilesOpen;
-  }
-
-  @actionBound
   selectFile(fileKey: string) {
-    if (!this.mobileFilesOpen) {
+    if (!this.mobileFiles.isOpen) {
       this.fileNavigation.jumpToFile(fileKey);
       return;
     }
-    this.mobileFilesOpen = false;
+    this.mobileFiles.close();
     this.scheduleScroll(() => this.fileNavigation.jumpToFile(fileKey));
   }
 
@@ -114,7 +104,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   }
 
   private revealChanges() {
-    this.mobileFilesOpen = false;
+    this.mobileFiles.close();
     this.scheduleScroll(() =>
       document.getElementById('mr-files-heading')?.scrollIntoView(),
     );
