@@ -19,7 +19,7 @@ interface StatusAppearance {
   color?: string;
 }
 
-const waiting = { icon: Clock, color: 'text-[var(--glass-accent)]' };
+const waiting = { icon: Clock, color: 'text-[var(--color-pipeline-waiting)]' };
 const statuses: Record<string, StatusAppearance> = {
   success: {
     labelKey: 'pipelines.passed',
@@ -51,12 +51,12 @@ const statuses: Record<string, StatusAppearance> = {
   manual: {
     labelKey: 'pipelines.manual',
     icon: CirclePause,
-    color: waiting.color,
+    color: 'text-[var(--color-pipeline-manual)]',
   },
   blocked: {
     labelKey: 'pipelines.blocked',
     icon: CirclePause,
-    color: waiting.color,
+    color: 'text-[var(--color-pipeline-blocked)]',
   },
   created: {
     labelKey: 'pipelines.created',

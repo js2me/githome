@@ -65,6 +65,11 @@
   --color-danger-fg: #914c54;
   --color-stats-removed: #914c54;
 
+  /* Pipeline statuses */
+  --color-pipeline-manual: #80520a;
+  --color-pipeline-blocked: #a14124;
+  --color-pipeline-waiting: #68469b;
+
   /* Comment button */
   --color-comment-btn-hover-bg: var(--color-info-surface);
   --color-comment-btn-hover-fg: var(--color-info-ink);
@@ -238,6 +243,10 @@
 
   --color-danger-fg: #ff8e91;
   --color-stats-removed: #ff8e91;
+
+  --color-pipeline-manual: #f6c453;
+  --color-pipeline-blocked: #ffa17c;
+  --color-pipeline-waiting: #c4a7f3;
 
   --color-card-hover-shadow: rgb(0 0 0 / 0.24);
 
