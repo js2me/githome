@@ -23,21 +23,71 @@ describe('grouped changes tree', () => {
       'pnpm-lock.yaml',
       'assets/logo.svg',
       'README.md',
-      'vitest.config.ts',
+      'tsconfig.json',
+      'e2e/hermetic/serve.mjs',
+      'playwright.config.ts',
+      '.github/workflows/test.yaml',
+      'pnpm-workspace.yaml',
+      'src/api/client.ts',
+      'src/app/config.ts',
       'src/link.test.ts',
       'src/link.ts',
     ];
     const groups = buildGroupedChangesTree(
-      paths.map((path) => makeChange({ old_path: path, new_path: path })),
+      paths.map((path) =>
+        makeChange({
+          old_path: path,
+          new_path: path,
+          generated_file: path === 'src/api/client.ts',
+        }),
+      ),
     );
 
     expect(groups).toMatchObject([
-      { category: 'implementation', children: [{ path: 'src' }] },
+      {
+        category: 'implementation',
+        fileCount: 2,
+        children: [
+          {
+            path: 'src',
+            children: [{ path: 'src/app' }, { path: 'src/link.ts' }],
+          },
+        ],
+      },
       { category: 'tests', children: [{ path: 'src' }] },
-      { category: 'configuration', children: [{ path: 'vitest.config.ts' }] },
+      {
+        category: 'e2e',
+        children: [
+          { name: 'e2e/hermetic', path: 'e2e/hermetic' },
+          { path: 'playwright.config.ts' },
+        ],
+      },
+      { category: 'configuration', children: [{ path: 'tsconfig.json' }] },
+      { category: 'ci', children: [{ path: '.github/workflows' }] },
+      {
+        category: 'dependencies',
+        children: [{ path: 'pnpm-lock.yaml' }, { path: 'pnpm-workspace.yaml' }],
+      },
       { category: 'docs', children: [{ path: 'README.md' }] },
       { category: 'assets', children: [{ path: 'assets' }] },
-      { category: 'generated', children: [{ path: 'pnpm-lock.yaml' }] },
+      { category: 'generated', children: [{ path: 'src/api' }] },
+    ]);
+  });
+
+  it('compacts an entire chain of folders without changing the file path', () => {
+    const path = 'packages/web/src/features/alerts/index.ts';
+    expect(
+      buildGroupedChangesTree([makeChange({ old_path: path, new_path: path })]),
+    ).toMatchObject([
+      {
+        category: 'implementation',
+        children: [
+          {
+            name: 'packages/web/src/features/alerts',
+            children: [{ path }],
+          },
+        ],
+      },
     ]);
   });
 

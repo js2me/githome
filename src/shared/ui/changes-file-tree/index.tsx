@@ -5,6 +5,7 @@ import type { CSSProperties } from 'react';
 import { t } from '@/shared/lib/i18n';
 import { ChangesFileTreeVM } from './model';
 import './styles.css';
+import { CategoryRow } from './nodes/category-row';
 import { TreeNodeView } from './nodes/tree-node-view';
 
 const FILE_ROW_HEIGHT = 32;
@@ -21,7 +22,13 @@ export const ChangesFileTree = withPropsViewModel(
       fileKeysWithDiscussions,
       getItemKey,
     } = model;
-    const { changes, onSelectFile, headerAction } = model.payload;
+    const {
+      changes,
+      onSelectFile,
+      headerAction,
+      hiddenCategories,
+      onToggleCategory,
+    } = model.payload;
     const virtualizer = useVirtualizer<HTMLElement, HTMLDivElement>({
       count: rows.length,
       getScrollElement: () => nav.current,
@@ -68,25 +75,38 @@ export const ChangesFileTree = withPropsViewModel(
           >
             {virtualizer.getVirtualItems().map((item) => {
               const { node, depth, key } = rows[item.index];
+              const category =
+                node.type === 'folder' ? node.category : undefined;
               return (
                 <div
                   key={item.key}
                   className="absolute inset-x-0 top-0"
                   style={{ transform: `translateY(${item.start}px)` }}
                 >
-                  <TreeNodeView
-                    node={node}
-                    rowKey={key}
-                    depth={depth}
-                    expanded={!collapsedPaths.has(key)}
-                    isActive={item.index === activeIndex}
-                    hasDiscussions={
-                      node.type === 'file' &&
-                      fileKeysWithDiscussions.has(node.id)
-                    }
-                    onToggleFolder={model.toggleFolder}
-                    onSelectFile={onSelectFile}
-                  />
+                  {category && node.type === 'folder' ? (
+                    <CategoryRow
+                      category={category}
+                      count={node.fileCount}
+                      expanded={!collapsedPaths.has(key)}
+                      hidden={hiddenCategories?.has(category) ?? false}
+                      onToggleExpanded={() => model.toggleFolder(key)}
+                      onToggleVisibility={() => onToggleCategory(category)}
+                    />
+                  ) : (
+                    <TreeNodeView
+                      node={node}
+                      rowKey={key}
+                      depth={depth}
+                      expanded={!collapsedPaths.has(key)}
+                      isActive={item.index === activeIndex}
+                      hasDiscussions={
+                        node.type === 'file' &&
+                        fileKeysWithDiscussions.has(node.id)
+                      }
+                      onToggleFolder={model.toggleFolder}
+                      onSelectFile={onSelectFile}
+                    />
+                  )}
                 </div>
               );
             })}

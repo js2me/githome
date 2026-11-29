@@ -1,6 +1,7 @@
 import { observable, runInAction } from 'mobx';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
+import type { ChangeFileCategory } from '@/shared/lib/file-tree/change-file-category';
 import type { Globals } from '@/shared/model/globals';
 
 const storageKey = 'githome:changes-file-tree:group-by-category';
@@ -24,6 +25,7 @@ it('persists grouping, filters real paths and keeps same-named folders independe
   });
   const { ChangesFileTreeVM } = await import('./model');
   const { toggleChangesTreeGrouping } = await import('./grouping-preference');
+  const hiddenCategories = observable.set<ChangeFileCategory>();
   const activeFile = observable.box<string | null>(null);
   const model = new ChangesFileTreeVM({} as Globals, {
     id: 'changes-tree',
@@ -32,6 +34,8 @@ it('persists grouping, filters real paths and keeps same-named folders independe
       discussions: [],
       activeFile,
       onSelectFile: vi.fn(),
+      hiddenCategories,
+      onToggleCategory: vi.fn(),
     },
   });
   model.mount();
@@ -67,6 +71,12 @@ it('persists grouping, filters real paths and keeps same-named folders independe
       'src',
       'main.test.ts',
     ]);
+
+    runInAction(() => hiddenCategories.add('tests'));
+    expect(model.rows.map(({ node }) => node.name)).toEqual(['tests']);
+    expect(model.activeIndex).toBe(-1);
+    runInAction(() => hiddenCategories.delete('tests'));
+    expect(model.rows[model.activeIndex].key).toBe(testFile.id);
 
     vi.resetModules();
     const { changesTreeGrouping } = await import('./grouping-preference');

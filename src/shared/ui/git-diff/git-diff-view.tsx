@@ -10,8 +10,8 @@ export const GitDiffView = withPropsViewModel(
   GitDiffVM,
   ({
     model: {
-      payload: { changes },
-      filesGitDiffs,
+      payload: { changes, hiddenFileKeys },
+      visibleFiles,
       reviewedStackAnchor,
       listRef,
     },
@@ -24,11 +24,11 @@ export const GitDiffView = withPropsViewModel(
       );
     }
 
-    const reviewed = filesGitDiffs.filter((file) => file.content.isReviewed);
+    const reviewed = visibleFiles.filter((file) => file.content.isReviewed);
     const anchor =
       reviewed.find((file) => file.fileKey === reviewedStackAnchor) ??
       reviewed[0];
-    const files = filesGitDiffs
+    const files = visibleFiles
       .filter((file) => !file.content.isReviewed || file === anchor)
       .flatMap((file) =>
         file.content.isReviewed
@@ -47,7 +47,11 @@ export const GitDiffView = withPropsViewModel(
         className="git-diff flex flex-col gap-4 [overflow-anchor:none]"
       >
         {/* Keep the same React parent when a file moves into the stack. */}
-        {files}
+        {hiddenFileKeys?.size === changes.length ? (
+          <StatusMessage>{t('review.allFileGroupsHidden')}</StatusMessage>
+        ) : (
+          files
+        )}
       </div>
     );
   },

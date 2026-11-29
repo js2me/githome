@@ -1,4 +1,4 @@
-import { Eye, EyeSlash } from '@gravity-ui/icons';
+import { ListCheck } from '@gravity-ui/icons';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import './auto-review-toggle.css';
@@ -11,7 +11,6 @@ export const AutoReviewToggle = ({
   onToggle: () => void;
 }) => {
   const label = t('review.autoMarkAsViewed');
-  const Icon = checked ? Eye : EyeSlash;
 
   return (
     <button
@@ -28,7 +27,7 @@ export const AutoReviewToggle = ({
       )}
       onClick={onToggle}
     >
-      <Icon className="size-4" aria-hidden />
+      <ListCheck className="size-4" aria-hidden />
     </button>
   );
 };

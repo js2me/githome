@@ -32,6 +32,7 @@ export type OnReviewedChange = (reviewed: boolean, byUser?: boolean) => void;
 
 export interface GitDiffProps {
   changes: ReviewFileChange[];
+  hiddenFileKeys?: ReadonlySet<string>;
   discussions: ReviewDiscussion[];
   canComment: boolean;
   isSubmittingComment: boolean;
@@ -148,7 +149,7 @@ export class GitDiffVM extends VM<GitDiffPayload> {
 
   autoReviewFile = (article: HTMLElement) =>
     runInAction(() => {
-      const file = this.filesGitDiffs.find(
+      const file = this.visibleFiles.find(
         ({ fileKey }) => getDiffFileElementId(fileKey) === article.id,
       );
       if (
@@ -246,9 +247,20 @@ export class GitDiffVM extends VM<GitDiffPayload> {
 
   @observableRef accessor filesGitDiffs: FileGitDiff[] = [];
 
+  @computed get visibleFiles() {
+    const { hiddenFileKeys } = this.payload;
+    return hiddenFileKeys?.size
+      ? this.filesGitDiffs.filter(({ fileKey }) => !hiddenFileKeys.has(fileKey))
+      : this.filesGitDiffs;
+  }
+
   willMount() {
     reaction(
-      () => Boolean(this.payload.onAutoReviewFile),
+      () =>
+        [
+          Boolean(this.payload.onAutoReviewFile),
+          this.payload.hiddenFileKeys,
+        ] as const,
       () => this.syncAutoReview(this.listRef.current),
       { signal: this.unmountSignal },
     );

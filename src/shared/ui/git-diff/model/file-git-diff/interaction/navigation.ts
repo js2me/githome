@@ -71,7 +71,10 @@ export class FileGitDiffNavigation {
 
   constructor(private readonly file: FileGitDiff) {
     this.watchSearch = reaction(
-      () => file.parent.payload.searchRegistration,
+      () => {
+        const { hiddenFileKeys, searchRegistration } = file.parent.payload;
+        return hiddenFileKeys?.has(file.fileKey) ? null : searchRegistration;
+      },
       (search) => {
         this.stopSearch?.();
         this.stopSearch = search ? this.registerSearch(search) : undefined;

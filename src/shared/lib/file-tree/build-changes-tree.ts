@@ -27,6 +27,7 @@ export interface ChangesTreeFolder {
   path: string;
   children: ChangesTreeNode[];
   category?: ChangeFileCategory;
+  fileCount?: number;
 }
 
 export type ChangesTreeNode = ChangesTreeFile | ChangesTreeFolder;
@@ -38,6 +39,9 @@ export const getChangeDisplayPath = (change: GitLabMergeRequestChangeDC) => {
 
   return change.new_path;
 };
+
+export const getChangeCategory = (change: GitLabMergeRequestChangeDC) =>
+  getChangeFileCategory(getChangeDisplayPath(change), change.generated_file);
 
 export const getChangeFileStatus = (
   change: GitLabMergeRequestChangeDC,
@@ -78,19 +82,14 @@ const compressSingleChildFolders = (
 
     const children = compressSingleChildFolders(node.children);
 
-    if (
-      children.length === 1 &&
-      children[0].type === 'folder' &&
-      !node.name.includes('/') &&
-      !children[0].name.includes('/')
-    ) {
+    if (children.length === 1 && children[0].type === 'folder') {
       const child = children[0];
 
       return {
         type: 'folder',
         name: `${node.name}/${child.name}`,
         path: child.path,
-        children: compressSingleChildFolders(child.children),
+        children: child.children,
       };
     }
 
@@ -184,7 +183,7 @@ export const buildGroupedChangesTree = (
   const groups = new Map<ChangeFileCategory, GitLabMergeRequestChangeDC[]>();
 
   for (const change of changes) {
-    const category = getChangeFileCategory(getChangeDisplayPath(change));
+    const category = getChangeCategory(change);
     const group = groups.get(category);
     if (group) group.push(change);
     else groups.set(category, [change]);
@@ -195,6 +194,15 @@ export const buildGroupedChangesTree = (
     if (!changes) return [];
     const children = buildChangesTree(changes);
     if (!children.length) return [];
-    return [{ type: 'folder', name: category, path: '', category, children }];
+    return [
+      {
+        type: 'folder',
+        name: category,
+        path: '',
+        category,
+        children,
+        fileCount: changes.length,
+      },
+    ];
   });
 };

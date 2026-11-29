@@ -40,6 +40,15 @@ const getActiveDiffFileKey = (files: DiffFileAnchor[]) => {
   return files[Math.max(0, low - 1)].key;
 };
 
+const findDiffList = (ids: Iterable<string>) => {
+  // The first file may belong to a hidden group.
+  for (const id of ids) {
+    const list = document.getElementById(id)?.parentElement;
+    if (list) return list;
+  }
+  return null;
+};
+
 export class ActiveDiffFile {
   readonly activeFile = observable.box<string | null>(null);
   private selectedScrollY: number | null = null;
@@ -109,9 +118,7 @@ export class ActiveDiffFile {
       if (!list?.isConnected) {
         observer.disconnect();
         files = null;
-        list =
-          document.getElementById(keysById.keys().next().value!)
-            ?.parentElement ?? null;
+        list = findDiffList(keysById.keys());
         if (!list) {
           scheduleSync();
           return;

@@ -1755,6 +1755,48 @@ try {
   await page.waitForSelector('.git-diff > article:first-child');
 }
 
+try {
+  const diff = path => `[id="diff-file-${encodeURIComponent(`${path}\0${path}`)}"]`;
+  const codeDiff = diff(tsxChange.new_path);
+  const generatedDiff = diff(generatedPath);
+  const grouped = '[aria-label="Группировать файлы по назначению"]';
+  const hide = group => `[aria-label="Скрыть группу «${group}»"]`;
+  const show = group => `[aria-label="Показать группу «${group}»"]`;
+
+  await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(codeDiff);
+  await page.click(grouped);
+
+  const hideCode = hide('Исходники');
+  await page.waitForSelector(hideCode);
+  const expand = '.changes-file-tree__category:has(' + hideCode + ') .changes-file-tree__category-expand';
+  await page.click(expand);
+  check('collapsing a group keeps its diff visible',
+    (await page.$eval(expand, button => button.getAttribute('aria-expanded'))) === 'false' &&
+    Boolean(await page.$(codeDiff)));
+
+  await page.click(hideCode);
+  await page.waitForSelector(codeDiff, { hidden: true });
+  check('hiding a group removes only its diffs', Boolean(await page.$(generatedDiff)));
+
+  await page.click(hide('Сгенерированные файлы'));
+  await page.waitForSelector(generatedDiff, { hidden: true });
+  await page.waitForFunction(() => document.querySelector('.git-diff')?.textContent.includes('Все группы файлов скрыты'));
+  check('hiding all groups explains how to restore the diff list', true);
+
+  await page.click(show('Исходники'));
+  await page.waitForSelector(codeDiff);
+  check('showing one group restores only its diffs', !(await page.$(generatedDiff)));
+
+  await page.click(grouped);
+  await page.waitForSelector(generatedDiff);
+  check('disabling grouping restores all diffs', true);
+} catch (error) {
+  check('file group visibility', false, String(error));
+} finally {
+  await page.evaluate(() => localStorage.removeItem('githome:changes-file-tree:group-by-category'));
+}
+
 // Advance only the 20-second auto-review timers. Keep browser rendering and network on real time.
 const { identifier: autoReviewClock } = await page.evaluateOnNewDocument(() => {
   const { setTimeout, clearTimeout } = window;

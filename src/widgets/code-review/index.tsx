@@ -17,7 +17,11 @@ export { AutoReviewMode } from './auto-review-mode';
 type ReviewData = Pick<GitDiffProps, 'changes' | 'discussions'>;
 export type CodeReviewDiff = Omit<
   GitDiffProps,
-  'activeFile' | 'onActiveFileChange' | 'renderFileAction' | 'onAutoReviewFile'
+  | 'activeFile'
+  | 'onActiveFileChange'
+  | 'renderFileAction'
+  | 'onAutoReviewFile'
+  | 'hiddenFileKeys'
 >;
 
 interface FileReview {
@@ -85,6 +89,8 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
           activeFile={navigation.activeFile}
           onSelectFile={onSelectFile ?? navigation.jumpToFile}
           headerAction={treeActions}
+          hiddenCategories={model.hiddenCategories}
+          onToggleCategory={model.toggleCategory}
         />
       )}
       {treeFooter}
@@ -97,6 +103,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
         <GitDiff
           key={revision}
           {...diff}
+          hiddenFileKeys={model.hiddenFileKeys}
           activeFile={navigation.activeFile}
           onActiveFileChange={navigation.selectActiveFile}
           renderFileAction={

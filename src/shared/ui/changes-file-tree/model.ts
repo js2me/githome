@@ -121,6 +121,7 @@ interface ChangesTreeRow {
 const flattenVisibleRows = (
   nodes: ChangesTreeNode[],
   collapsedPaths: ReadonlySet<string>,
+  hiddenCategories: ReadonlySet<ChangeFileCategory> | undefined,
   depth = 0,
   rows: ChangesTreeRow[] = [],
   category?: ChangeFileCategory,
@@ -132,10 +133,15 @@ const flattenVisibleRows = (
       node,
       depth,
     });
-    if (node.type === 'folder' && !collapsedPaths.has(key)) {
+    if (
+      node.type === 'folder' &&
+      !collapsedPaths.has(key) &&
+      !(node.category && hiddenCategories?.has(node.category))
+    ) {
       flattenVisibleRows(
         node.children,
         collapsedPaths,
+        hiddenCategories,
         depth + 1,
         rows,
         node.category ?? category,
@@ -151,6 +157,8 @@ export class ChangesFileTreeVM extends VM<{
   activeFile: IObservableValue<string | null>;
   onSelectFile: (fileKey: string) => void;
   headerAction?: ReactNode;
+  hiddenCategories?: ReadonlySet<ChangeFileCategory>;
+  onToggleCategory: (category: ChangeFileCategory) => void;
 }> {
   readonly nav = createRef<HTMLElement>();
   private readonly navRefs = new WeakMap<
@@ -186,6 +194,7 @@ export class ChangesFileTreeVM extends VM<{
     return flattenVisibleRows(
       filterTreeNodes(this.tree, this.searchQuery),
       this.collapsedPaths,
+      this.payload.hiddenCategories,
     );
   }
 
