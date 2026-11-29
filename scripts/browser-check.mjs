@@ -1859,7 +1859,7 @@ try {
       { timeout: 6000 });
     await page.tap('.mr-mobile-files');
     const tree = '#mr-files-pane .changes-file-tree__nav';
-    await page.waitForSelector(tree, { visible: true });
+    await page.waitForFunction(() => document.querySelector('#mr-files-pane')?.getBoundingClientRect().left === 0);
     check('the mobile drawer uses the full screen for a long file tree', await page.$eval(tree, nav =>
       nav.scrollHeight > nav.clientHeight && nav.getBoundingClientRect().bottom >= innerHeight - 16));
     const point = await page.$eval(tree, nav => {
@@ -2643,22 +2643,73 @@ try {
   await page.keyboard.press('Escape');
   const filesOpen = () => page.$eval('.mr-mobile-files', el => el.getAttribute('aria-expanded') === 'true');
   check('Escape closes the mobile file tree', !await filesOpen());
+  const pane = '#mr-files-pane';
+  const waitForTreeToSettle = open => page.waitForFunction((selector, expected) => {
+    const panel = document.querySelector(selector);
+    const { left, right } = panel.getBoundingClientRect();
+    return expected ? left === 0 : right <= 0 && getComputedStyle(panel).visibility === 'hidden';
+  }, { timeout: 5000 }, pane, open);
   const touchSession = await page.createCDPSession();
   try {
     await touchSession.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await waitForTreeToSettle(false);
     await page.evaluate(() => document.querySelector('.mr-overview-changes').scrollIntoView());
     await swipe(page, 105, 310, 250, 312);
     check('a horizontal swipe away from the left edge leaves Files closed', !await filesOpen());
 
     const mobileScroll = await page.evaluate(() => scrollY);
-    await swipe(page, 48, 310, 180, 312);
-    await page.waitForSelector('#mr-files-pane', { visible: true, timeout: 5000 });
+    const opening = await page.touchscreen.touchStart(48, 310);
+    await opening.move(88, 311);
+    const panelRight = () => page.$eval(pane, el => el.getBoundingClientRect().right);
+    const firstReveal = await panelRight();
+    await opening.move(146, 312);
+    const secondReveal = await panelRight();
+    check('the tree follows the finger before the opening swipe ends',
+      !await filesOpen() && Math.abs(firstReveal - 40) < 2 && Math.abs(secondReveal - 98) < 2);
+    await opening.move(180, 312);
+    await opening.end();
+    await waitForTreeToSettle(true);
     check('swiping right from 48px in opens the tree without moving the review',
-      await filesOpen() && await page.$eval('#mr-files-pane', (el, scroll) =>
-        el.getBoundingClientRect().left === 0 && scrollY === scroll, mobileScroll));
+      await filesOpen() && await page.evaluate(scroll => scrollY === scroll, mobileScroll));
+
+    const treeWidth = await panelRight();
+    const fileRow = `${pane} [data-changes-file-id]:not([aria-current])`;
+    const rowY = await page.$eval(fileRow, row => {
+      const { top, height } = row.getBoundingClientRect();
+      return Math.round(top + height / 2);
+    });
+    const selectedFile = () => page.$eval(pane, el =>
+      el.querySelector('[aria-current="true"][data-changes-file-id]')?.getAttribute('data-changes-file-id') ?? null);
+    const beforeClosing = await selectedFile();
+    const closing = await page.touchscreen.touchStart(250, rowY);
+    await closing.move(190, rowY + 1);
+    const firstRetreat = await panelRight();
+    await closing.move(150, rowY + 2);
+    const secondRetreat = await panelRight();
+    check('the tree follows a left swipe started on a file row',
+      await filesOpen() && Math.abs(firstRetreat - treeWidth + 60) < 2 &&
+      Math.abs(secondRetreat - treeWidth + 100) < 2);
+    await closing.move(112, rowY + 2);
+    await closing.end();
+    await waitForTreeToSettle(false);
+    check('a left swipe closes the tree without selecting a file',
+      !await filesOpen() && await selectedFile() === beforeClosing &&
+      await page.evaluate(scroll => scrollY === scroll, mobileScroll));
+
+    const short = await page.touchscreen.touchStart(48, 310);
+    await short.move(138, 310);
+    await short.move(68, 310);
+    await short.end();
+    await waitForTreeToSettle(false);
+    check('reversing the edge drag settles the tree back closed', !await filesOpen());
+
+    await swipe(page, 48, 310, 185, 311);
+    await waitForTreeToSettle(true);
+    await swipe(page, 250, 310, 252, 220);
+    check('vertical swiping in the tree keeps it open', await filesOpen());
 
     await page.touchscreen.tap(380, 100);
-    await page.waitForSelector('.mr-mobile-files-backdrop', { hidden: true, timeout: 5000 });
+    await waitForTreeToSettle(false);
     check('tapping outside the mobile file tree closes it', !await filesOpen());
 
     await swipe(page, 48, 310, 53, 220);

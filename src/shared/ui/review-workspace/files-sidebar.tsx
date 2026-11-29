@@ -39,15 +39,14 @@ export const ReviewFilesSidebar = observer(
           {t('common.files')}
           <span className="text-fg-muted">{count}</span>
         </button>
-        {isOpen && (
-          <button
-            type="button"
-            className="mr-mobile-files-backdrop"
-            aria-hidden="true"
-            tabIndex={-1}
-            onClick={mobileFiles.dismiss}
-          />
-        )}
+        <button
+          type="button"
+          className="mr-mobile-files-backdrop"
+          data-mobile-open={isOpen}
+          aria-hidden="true"
+          tabIndex={-1}
+          onClick={mobileFiles.dismiss}
+        />
         <div
           id="mr-files-pane"
           className="mr-files-inner"

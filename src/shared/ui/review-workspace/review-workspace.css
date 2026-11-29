@@ -155,8 +155,10 @@
   background: var(--color-canvas-subtle);
 }
 
-.mr-files-sidebar:has(.mr-files-filters [aria-expanded="true"], .mr-commit-picker[open]) {
-  z-index: 21;
+@media (width > 850px) {
+  .mr-files-sidebar:has(.mr-files-filters [aria-expanded="true"], .mr-commit-picker[open]) {
+    z-index: 21;
+  }
 }
 
 .mr-files-resizer {
@@ -300,6 +302,7 @@
   }
 
   .mr-overview-workspace {
+    --mr-files-duration: 200ms;
     display: block;
     min-height: 0;
   }
@@ -325,36 +328,63 @@
     font-size: 13px;
   }
 
-  .mr-files-inner[data-mobile-open="false"] {
-    display: none;
-  }
-
   .mr-files-inner {
     position: fixed;
-    z-index: 2;
+    z-index: 52;
     inset: 0 auto 0 0;
     width: min(22rem, calc(100% - 36px));
     max-height: 100dvh;
     border-right: 1px solid var(--color-border-default);
     background: var(--color-canvas-subtle);
+    transform: translateX(var(--mr-files-offset, -100%));
+    transition: transform var(--mr-files-duration) ease-out, visibility 0s var(--mr-files-duration);
   }
 
-  .mr-files-sidebar:has(.mr-files-inner[data-mobile-open="true"]) {
+  .mr-mobile-files-backdrop {
+    position: fixed;
     z-index: 51;
+    inset: 0;
+    display: block;
+    background: rgb(0 0 0 / 50%);
+    opacity: var(--mr-files-progress, 0);
+    transition: opacity var(--mr-files-duration) ease-out, visibility 0s var(--mr-files-duration);
+    touch-action: none;
+  }
+
+  .mr-files-inner,
+  .mr-mobile-files-backdrop {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .mr-files-inner[data-mobile-open="true"],
+  .mr-mobile-files-backdrop[data-mobile-open="true"] {
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+
+  .mr-files-inner[data-mobile-open="true"] {
+    transform: translateX(var(--mr-files-offset, 0px));
+  }
+
+  .mr-mobile-files-backdrop[data-mobile-open="true"] {
+    opacity: var(--mr-files-progress, 1);
+  }
+
+  .mr-files-sidebar[data-mobile-files-dragging] :is(.mr-files-inner, .mr-mobile-files-backdrop) {
+    visibility: visible;
+    transition: none;
+  }
+
+  .mr-files-inner,
+  .mr-files-inner :is(.changes-file-tree__nav, .mr-commit-menu) {
+    touch-action: pan-y pinch-zoom;
   }
 
   .mr-files-inner .changes-file-tree {
     max-height: none;
     flex: 1;
-  }
-
-  .mr-mobile-files-backdrop {
-    position: fixed;
-    z-index: 1;
-    inset: 0;
-    display: block;
-    background: rgb(0 0 0 / 50%);
-    touch-action: none;
   }
 
   .mr-files-filters {
@@ -364,6 +394,12 @@
   .mr-mobile-files-close {
     display: block;
     margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 850px) and (prefers-reduced-motion: reduce) {
+  .mr-overview-workspace {
+    --mr-files-duration: 0s;
   }
 }
 
