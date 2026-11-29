@@ -16,8 +16,10 @@ export const GithubChecksPanel = observer(
       model.review.pullActions.permissions.data?.permissions?.push;
     const action = selectedRun?.status === 'completed' ? 'rerun' : 'cancel';
     return (
-      <section className="glass-panel grid min-w-0 gap-3 rounded-lg p-4">
-        <h2 className="font-semibold text-lg">{t('forge.checks')}</h2>
+      <section className="grid min-w-0 gap-2">
+        <h2 className="font-semibold text-fg-muted text-sm">
+          {t('forge.checks')}
+        </h2>
         <ForgeQueryStatus query={checks} />
         <ul className="grid gap-1 text-sm">
           {checks.data?.pages
@@ -49,7 +51,7 @@ export const GithubChecksPanel = observer(
             })}
         </ul>
         <ForgeLoadMore query={checks} />
-        <h3 className="font-semibold">GitHub Actions</h3>
+        <h3 className="font-semibold text-fg-muted text-sm">GitHub Actions</h3>
         <ForgeQueryStatus query={runs} />
         <ul className="grid gap-1">
           {runs.data?.pages

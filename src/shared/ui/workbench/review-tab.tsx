@@ -1,0 +1,58 @@
+import { CodePullRequest, Xmark } from '@gravity-ui/icons';
+import type { ReactNode, Ref } from 'react';
+import { t } from '@/shared/lib/i18n';
+
+export function WorkbenchReviewTab({
+  label,
+  title,
+  current,
+  targetRef,
+  avatar,
+  onSelect,
+  onClose,
+}: {
+  label: string;
+  title: string;
+  current: boolean;
+  targetRef?: Ref<HTMLButtonElement>;
+  avatar?: ReactNode;
+  onSelect: () => void;
+  onClose: (element: HTMLElement) => void;
+}) {
+  return (
+    <div
+      className="workbench-tab workbench-mr-tab"
+      data-current={current}
+      onMouseDown={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
+      onAuxClick={(event) => {
+        if (event.button !== 1) return;
+        event.preventDefault();
+        onClose(event.currentTarget);
+      }}
+    >
+      <button
+        ref={targetRef}
+        type="button"
+        title={label}
+        aria-current={current ? 'page' : undefined}
+        className="workbench-tab-target"
+        onClick={onSelect}
+      >
+        <CodePullRequest className="size-4 text-brand" aria-hidden />
+        {avatar}
+        <span className="truncate">{title}</span>
+      </button>
+      <button
+        type="button"
+        className="workbench-tab-close"
+        aria-label={t('navigation.close', { v1: label })}
+        title={t('navigation.closeItem')}
+        onClick={(event) => onClose(event.currentTarget)}
+      >
+        <Xmark className="size-3.5" aria-hidden />
+      </button>
+    </div>
+  );
+}

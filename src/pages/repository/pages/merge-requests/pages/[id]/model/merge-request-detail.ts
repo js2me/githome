@@ -7,9 +7,9 @@ import { filterDiscussionsForActivity } from '@/shared/lib/gitlab/discussions/di
 import { parseMergeRequestLocation } from '@/shared/lib/gitlab/links/merge-request';
 import { matchGitlabProject } from '@/shared/lib/gitlab/links/project';
 import { VM } from '@/shared/lib/view-models/vm';
+import { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
+import { MobileFilesPane } from '@/shared/ui/review-workspace/model/mobile-files-pane';
 import { AutoReviewMode } from '@/widgets/code-review';
-import { MrFilesPane } from './changes/files-pane';
-import { MobileFilesPane } from './changes/mobile-files-pane';
 import { MrCommits } from './changes/mr-commits';
 import type { MergeRequestPageVM } from './index';
 import { MrMerge } from './merge/mr-merge';

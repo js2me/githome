@@ -1,63 +1,66 @@
+import { Magnifier, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
+import { useId } from 'react';
 import { t } from '@/shared/lib/i18n';
+import { GlassDialog } from '@/shared/ui/glass-dialog';
+import { WorkbenchCommandTrigger } from '@/shared/ui/workbench/command-trigger';
 import type { GithubNavigation } from '../../../model/github/navigation/inbox';
 
 export const GithubPullNavigation = observer(
-  ({ model }: { model: GithubNavigation }) => (
-    <nav className="grid min-w-0 gap-2" aria-label="GitHub">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          model.submit();
-        }}
-        className="flex min-w-0 flex-wrap gap-2"
-      >
-        <input
-          ref={model.input}
-          className="glass-input min-w-0 flex-1 rounded-lg px-3 py-2 text-sm"
-          aria-label={t('forge.jumpToPullRequest')}
-          placeholder={t('forge.jumpToPullRequest')}
-          value={model.draft}
-          onChange={(event) => model.setDraft(event.target.value)}
-        />
-        <button type="submit" className="glass-control rounded-lg px-3 text-sm">
-          {t('forge.go')}
-        </button>
-      </form>
-      {model.tabs.length > 0 && (
-        <ul className="flex min-w-0 flex-wrap gap-2">
-          {model.tabs.map((tab) => (
-            <li
-              key={`${tab.repository}#${tab.number}`}
-              className="glass-control flex min-w-0 max-w-full rounded-lg"
-            >
+  ({ model }: { model: GithubNavigation }) => {
+    const title = useId();
+    return (
+      <>
+        <WorkbenchCommandTrigger onClick={model.openPalette} />
+        <GlassDialog
+          ref={model.dialog}
+          className="command-palette"
+          aria-labelledby={title}
+        >
+          <h2 id={title} className="sr-only">
+            {t('palette.title')}
+          </h2>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              model.submit();
+            }}
+          >
+            <div className="palette-input-row">
+              <Magnifier
+                className="size-5 shrink-0 text-fg-muted"
+                aria-hidden
+              />
+              <input
+                ref={model.input}
+                aria-label={t('forge.jumpToPullRequest')}
+                placeholder={t('forge.jumpToPullRequest')}
+                value={model.draft}
+                onChange={(event) => model.setDraft(event.target.value)}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
               <button
                 type="button"
-                className="min-w-0 truncate px-3 py-2 text-left text-sm"
-                aria-current={
-                  model.parent.repository === tab.repository &&
-                  model.parent.number === tab.number
-                    ? 'page'
-                    : undefined
-                }
-                onClick={() =>
-                  model.parent.openGithubResource(tab.repository, tab.number)
-                }
+                className="palette-close"
+                aria-label={t('common.close')}
+                onClick={() => model.dialog.current?.close()}
               >
-                {tab.repository} #{tab.number} · {tab.title}
+                <Xmark className="size-4" aria-hidden />
               </button>
+            </div>
+            <div className="palette-body">
               <button
-                type="button"
-                className="shrink-0 px-2"
-                aria-label={t('navigation.closeItem')}
-                onClick={() => model.dismiss(tab)}
+                type="submit"
+                className="glass-control cursor-pointer rounded-md px-3 py-1.5 text-sm"
               >
-                ×
+                {t('forge.go')}
               </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </nav>
-  ),
+            </div>
+          </form>
+        </GlassDialog>
+      </>
+    );
+  },
 );

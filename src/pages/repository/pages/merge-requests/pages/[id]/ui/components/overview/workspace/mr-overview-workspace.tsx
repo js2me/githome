@@ -1,6 +1,8 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
+import { ReviewWorkspaceFrame } from '@/shared/ui/review-workspace/frame';
+import { ReviewSegments } from '@/shared/ui/review-workspace/segments';
 import { CodeReview } from '@/widgets/code-review';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { getGitlabCommitProps } from '../../changes/commit-review-props';
@@ -47,61 +49,39 @@ export const MrOverviewWorkspace = observer(
         }
         fileTreeState={model.reviewSession.fileTree}
         layout={({ tree, content }) => (
-          <div
-            className="mr-overview-workspace"
-            ref={model.attachReviewWorkspace}
-            onTouchStart={model.mobileFiles.onTouchStart}
-            onTouchEnd={model.mobileFiles.onTouchEnd}
-            onTouchCancel={model.mobileFiles.onTouchCancel}
-          >
-            <MrFilesSidebar model={model} tree={tree} />
-            <div className="mr-overview-body">
-              <MergeRequestHeader model={model} />
-              <div
-                className="mr-overview-segments mr-segments"
-                role="group"
-                aria-label={t('review.mergeRequestSections')}
-              >
-                {panels.map(({ id, label, count }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={model.overviewPanel === id}
-                    onClick={() => model.setOverviewPanel(id)}
-                  >
-                    {label}
-                    {count != null && (
-                      <span className="text-fg-muted">{count}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-              <div className="mr-overview-content">
-                {model.overviewPanel === 'description' &&
-                  (description ? (
-                    <GitLabMarkdown
-                      {...model.markdownScope}
-                      text={description}
-                    />
-                  ) : (
-                    <p className="mr-pane-message">
-                      {t('workbench.noDescription')}
-                    </p>
-                  ))}
-                {model.overviewPanel === 'discussion' && (
-                  <MrDiscussionPanel model={model} />
-                )}
-                {model.overviewPanel === 'commits' && (
-                  <MrCommitList
-                    model={model.commits}
-                    onSelect={model.selectCommit}
-                  />
-                )}
-              </div>
-            </div>
-            <MrContextPanel model={model} />
-            <MrOverviewChanges model={model} content={content} />
-          </div>
+          <ReviewWorkspaceFrame
+            mobileFiles={model.mobileFiles}
+            onAttach={model.attachReviewWorkspace}
+            sidebar={<MrFilesSidebar model={model} tree={tree} />}
+            header={<MergeRequestHeader model={model} />}
+            panels={
+              <ReviewSegments
+                panels={panels}
+                current={model.overviewPanel}
+                onSelect={model.setOverviewPanel}
+              />
+            }
+            overview={
+              model.overviewPanel === 'description' ? (
+                description ? (
+                  <GitLabMarkdown {...model.markdownScope} text={description} />
+                ) : (
+                  <p className="mr-pane-message">
+                    {t('workbench.noDescription')}
+                  </p>
+                )
+              ) : model.overviewPanel === 'discussion' ? (
+                <MrDiscussionPanel model={model} />
+              ) : (
+                <MrCommitList
+                  model={model.commits}
+                  onSelect={model.selectCommit}
+                />
+              )
+            }
+            context={<MrContextPanel model={model} />}
+            changes={<MrOverviewChanges model={model} content={content} />}
+          />
         )}
       />
     );

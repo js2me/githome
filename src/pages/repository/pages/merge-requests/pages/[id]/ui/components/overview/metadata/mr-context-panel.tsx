@@ -1,5 +1,4 @@
 import { observer } from 'mobx-react-lite';
-import { t } from '@/shared/lib/i18n';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrReviewActions } from '../mr-review-actions';
 import { MrPipelines } from '../pipelines/mr-pipelines';
@@ -14,7 +13,7 @@ export const MrContextPanel = observer(
 
     const { mergeRequest, approvals } = detail;
     return (
-      <aside className="mr-context-panel" aria-label={t('workbench.review')}>
+      <>
         <MergeRequestMetadata model={model.metadata} />
 
         <MrPipelines model={model} />
@@ -31,7 +30,7 @@ export const MrContextPanel = observer(
             onCancelRequestChanges={info.cancelRequestChanges}
           />
         )}
-      </aside>
+      </>
     );
   },
 );

@@ -1,6 +1,5 @@
 import { CircleArrowDown, Code, Gear, Palette, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import { useViewModel } from 'mobx-view-model-react';
 import { cn } from '@/shared/lib/cn';
 import {
   codeFontSizes,
@@ -44,8 +43,8 @@ const codeColorModes = [
 const iconButtonClassName =
   'glass-control grid size-9 shrink-0 place-items-center rounded-xl text-fg-muted';
 
-export const SettingsDialog = observer(() => {
-  const { appSettings } = useViewModel<LayoutVM>();
+export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
+  const { appSettings } = model;
   const { dialog, section, setSection } = appSettings;
 
   return (

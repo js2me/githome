@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, reaction } from 'mobx';
+import { actionBound, computed, observable, reaction, untracked } from 'mobx';
 import { WorkspaceVM } from '@/features/workspace-navigation';
 import type { ForgeSession } from '@/shared/api/forge/adapter';
 import type { ForgeRepository } from '@/shared/api/forge/contracts';
@@ -16,7 +16,13 @@ import { GithubRepositoryModel } from './github/repository';
 import { GithubReviewModel } from './github/review';
 
 export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
-  @observable accessor draft = '';
+  @observable private accessor bitbucketDraft = '';
+
+  @computed get draft() {
+    return this.payload.session.github
+      ? (this.githubNavigation.activeReview?.generalDraft ?? '')
+      : this.bitbucketDraft;
+  }
 
   readonly repositories = createForgeRepositoryList(
     () => this.payload.session,
@@ -90,6 +96,10 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
   willMount() {
     if (this.payload.session.github) {
       this.githubNavigation.restoreTabs();
+      this.githubNavigation.picker.connect(
+        () => this.githubNavigation.tabs.length,
+        this.unmountSignal,
+      );
       document.addEventListener(
         'keydown',
         this.githubNavigation.handleShortcut,
@@ -98,8 +108,20 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
       reaction(
         () => {
           const { repository, number, pullRequest } = this;
-          return repository && number && pullRequest.data
-            ? { repository, number, title: pullRequest.data.title }
+          return repository && number
+            ? {
+                repository,
+                number,
+                title:
+                  pullRequest.data?.title ??
+                  untracked(
+                    () =>
+                      this.githubNavigation.tabs.find((tab) =>
+                        this.githubNavigation.isCurrent(tab),
+                      )?.title,
+                  ) ??
+                  `#${number}`,
+              }
             : null;
         },
         this.githubNavigation.syncTab,
@@ -109,13 +131,17 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
     reaction(
       () => this.scope,
       () => {
-        this.setDraft('');
+        this.bitbucketDraft = '';
         this.createComment.reset();
         this.githubReview.reset();
         this.bitbucketReview.reset();
       },
       { signal: this.unmountSignal },
     );
+  }
+
+  didUnmount() {
+    this.githubNavigation.tabFocus.dispose();
   }
 
   @computed get showChanges() {
@@ -135,16 +161,24 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
     };
   }
 
-  @actionBound openGithubResource(repository: string, number: number | null) {
+  @actionBound openGithubResource(
+    repository: string,
+    number: number | null,
+    commit?: string | null,
+  ) {
     const [owner, repo] = repository.split('/');
     if (!owner || !repo || !this.payload.session.github) return;
+    this.githubNavigation.rememberReview();
     const params = { connectionId: this.payload.session.id, owner, repo };
     if (number === null) void this.globals.routes.forgeRepository.open(params);
     else
-      void this.globals.routes.forgePullRequest.open({
-        ...params,
-        number: String(number),
-      });
+      void this.globals.routes.forgePullRequest.open(
+        {
+          ...params,
+          number: String(number),
+        },
+        { query: commit ? { commit } : {} },
+      );
   }
 
   @actionBound
@@ -161,6 +195,10 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
   @actionBound
   openPullRequest(number: number) {
     if (!this.routeParams) return;
+    if (this.payload.session.github && this.repository) {
+      this.openGithubResource(this.repository, number);
+      return;
+    }
     const { connectionId, owner, repo } = this.routeParams;
     void this.globals.routes.forgePullRequest.open({
       connectionId,
@@ -187,7 +225,12 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
 
   @actionBound
   setDraft(draft: string) {
-    this.draft = draft;
+    if (!this.payload.session.github) {
+      this.bitbucketDraft = draft;
+      return;
+    }
+    const tab = this.githubNavigation.activeReview;
+    if (tab) tab.generalDraft = draft;
   }
 
   @actionBound

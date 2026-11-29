@@ -13,8 +13,8 @@ import {
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog';
+import { WorkbenchCommandTrigger } from '@/shared/ui/workbench/command-trigger';
 import { CommandPaletteVM } from '../../model/command-palette/command-palette';
-import '../../ui/command-palette.css';
 
 const icons = {
   link: Link,
@@ -29,21 +29,7 @@ const icons = {
 export const CommandPalette = withViewModel(CommandPaletteVM, ({ model }) => (
   <>
     {model.globals.stores.settings.connections.length > 0 && (
-      <button
-        type="button"
-        className="workbench-command"
-        aria-haspopup="dialog"
-        aria-label={t('palette.title')}
-        aria-keyshortcuts="Control+K Meta+K"
-        onClick={model.open}
-      >
-        <Magnifier className="size-4 shrink-0" aria-hidden />
-        <span className="workbench-command-label">{t('palette.trigger')}</span>
-        <span className="workbench-command-short">{t('palette.short')}</span>
-        <kbd aria-hidden className="workbench-key">
-          {/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}
-        </kbd>
-      </button>
+      <WorkbenchCommandTrigger onClick={model.open} />
     )}
     <GlassDialog
       ref={model.dialog}

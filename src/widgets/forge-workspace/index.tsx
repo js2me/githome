@@ -1,9 +1,14 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
+import type { ReactNode } from 'react';
+import type { ForgeSession } from '@/shared/api/forge/adapter';
 import { t } from '@/shared/lib/i18n';
 import { ForgeWorkspaceVM } from './model/workspace';
 import { GithubInbox } from './ui/github/navigation/inbox';
 import { GithubPullNavigation } from './ui/github/navigation/pull-navigation';
+import { GithubRepositoryNavigation } from './ui/github/navigation/repository-navigation';
+import { GithubWorkspaceTabs } from './ui/github/navigation/workspace-tabs';
 import { GithubRepository } from './ui/github/repository';
+import { GithubReviewWorkspace } from './ui/github/workspace/review';
 import { ForgeLoadMore } from './ui/load-more';
 import { ForgeQueryStatus } from './ui/query-status';
 import { ForgeRequestDetails } from './ui/request-details';
@@ -11,18 +16,31 @@ import { ForgeRequestDetails } from './ui/request-details';
 const rowClass =
   'glass-control block w-full min-w-0 break-words rounded-lg px-3 py-2 text-left hover:bg-[var(--glass-hover)]';
 
+export interface ForgeWorkspaceRegions {
+  content: ReactNode;
+  command?: ReactNode;
+  navigation?: ReactNode;
+  onHome?: () => void;
+}
+
 export const ForgeWorkspace = withPropsViewModel(
   ForgeWorkspaceVM,
-  ({ model }) => {
+  ({
+    model,
+    render,
+  }: {
+    model: ForgeWorkspaceVM;
+    session: ForgeSession;
+    render: (regions: ForgeWorkspaceRegions) => ReactNode;
+  }) => {
     const { repository, number, repositories, pullRequests } = model;
     const hasDetails = number !== null;
     const github = Boolean(model.payload.session.github);
-    return (
+    const browse = (
       <section
-        className={`mx-auto grid w-full min-w-0 gap-4 p-4 sm:p-6 ${github && repository ? 'max-w-page' : 'max-w-4xl'}`}
+        className={`mx-auto grid w-full min-w-0 gap-4 p-4 sm:p-6 ${github ? '!p-0 max-w-page' : 'max-w-4xl'}`}
       >
-        {github && <GithubPullNavigation model={model.githubNavigation} />}
-        {repository && (
+        {repository && !github && (
           <button
             className="glass-control w-fit rounded-lg px-3 py-2 text-sm"
             type="button"
@@ -91,5 +109,23 @@ export const ForgeWorkspace = withPropsViewModel(
         )}
       </section>
     );
+    if (!github) return render({ content: browse });
+    return render({
+      command: <GithubPullNavigation model={model.githubNavigation} />,
+      navigation: (
+        <>
+          <GithubWorkspaceTabs model={model.githubNavigation} />
+          {repository && !hasDetails && (
+            <GithubRepositoryNavigation model={model.githubRepository} />
+          )}
+        </>
+      ),
+      onHome: model.githubNavigation.openHome,
+      content: hasDetails ? (
+        <GithubReviewWorkspace key={`${repository}#${number}`} model={model} />
+      ) : (
+        browse
+      ),
+    });
   },
 );

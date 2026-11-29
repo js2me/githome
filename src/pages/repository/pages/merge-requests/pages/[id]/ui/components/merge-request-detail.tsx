@@ -3,7 +3,6 @@ import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { MergeRequestDetailVM } from '../../model/merge-request-detail';
 import { MrOverviewWorkspace } from './overview/workspace/mr-overview-workspace';
-import './review-workspace.css';
 
 export const MergeRequestDetail = withViewModel(
   MergeRequestDetailVM,

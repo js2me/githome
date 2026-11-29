@@ -42,7 +42,7 @@ export interface CodeReviewProps {
   diff?: CodeReviewDiff;
   treeData?: ReviewData;
   navigation?: ActiveDiffFile;
-  onSelectFile?: (fileKey: string) => void;
+  onSelectFile?: (fileKey: string, jump: (key: string) => void) => void;
   treeNaturalWidthLimit?: number;
   onTreeWidthChange?: (width: number) => void;
   fileTreeState?: ReviewFileTreeState;
@@ -88,7 +88,11 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
           discussionIndex={model.treeDiscussionIndex}
           naturalWidthLimit={treeNaturalWidthLimit}
           activeFile={navigation.activeFile}
-          onSelectFile={onSelectFile ?? navigation.jumpToFile}
+          onSelectFile={
+            onSelectFile
+              ? (key) => onSelectFile(key, navigation.jumpToFile)
+              : navigation.jumpToFile
+          }
           headerAction={treeActions}
           hiddenCategories={model.hiddenCategories}
           onToggleCategory={model.fileTreeState.toggleCategory}

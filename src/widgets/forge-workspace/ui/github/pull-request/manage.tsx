@@ -23,8 +23,10 @@ export const GithubManagePullRequest = observer(
           ? 'forge.reopenPullRequest'
           : 'forge.closePullRequest';
     return (
-      <section className="glass-panel grid min-w-0 gap-3 rounded-lg p-4">
-        <h2 className="font-semibold text-lg">{t('review.reviewers')}</h2>
+      <section className="grid min-w-0 gap-2">
+        <h2 className="font-semibold text-fg-muted text-sm">
+          {t('review.reviewers')}
+        </h2>
         <ForgeQueryStatus query={reviewers} />
         {reviewers.data && (
           <ul className="grid gap-1 text-sm">
@@ -51,7 +53,7 @@ export const GithubManagePullRequest = observer(
         )}
         {canRequestReview && (
           <form
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap gap-1.5"
             onSubmit={(event) => {
               event.preventDefault();
               void model.requestReviewer();
@@ -60,7 +62,7 @@ export const GithubManagePullRequest = observer(
             <input
               aria-label={t('forge.reviewerUsername')}
               placeholder={t('forge.reviewerUsername')}
-              className="glass-input rounded px-2 py-1 text-sm"
+              className="glass-input min-w-0 max-w-full rounded px-2 py-1 text-sm"
               value={model.usernameDraft}
               disabled={busy}
               onChange={(event) => model.setUsername(event.target.value)}
@@ -115,7 +117,7 @@ export const GithubManagePullRequest = observer(
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {canMerge && (
               <button
                 type="button"

@@ -9,9 +9,11 @@ import { WorkspaceMrStatuses } from './workspace-mr-statuses';
 export const WorkspaceMrRow = observer(function WorkspaceMrRow({
   item,
   model,
+  onClose,
 }: {
   item: MergeRequestNavItem;
   model: WorkspacePickerVM;
+  onClose: () => void;
 }) {
   const navigation = model.globals.navigation.mergeRequests;
   const isActive = navigation.activeItemId === item.id;
@@ -31,7 +33,7 @@ export const WorkspaceMrRow = observer(function WorkspaceMrRow({
         title={title}
         aria-current={isActive ? 'page' : undefined}
         onClick={() => {
-          model.closeAndFocusTrigger();
+          onClose();
           navigation.select(item);
         }}
       >

@@ -6,9 +6,11 @@ import { ForgeQueryStatus } from '../../query-status';
 
 export const GithubPullMetadataPanel = observer(
   ({ model }: { model: GithubPullMetadata }) => (
-    <section className="glass-panel grid min-w-0 gap-2 rounded-lg p-4">
+    <section className="grid min-w-0 gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">{t('mrMetadata.labels')}</h2>
+        <h2 className="font-semibold text-fg-muted text-sm">
+          {t('mrMetadata.labels')}
+        </h2>
         {model.canSetLabels && (
           <button
             type="button"

@@ -3,6 +3,7 @@ import puppeteer from 'puppeteer-core';
 import { mockProxy } from './browser/mock-proxy.mjs';
 
 const base = process.env.BASE ?? 'http://localhost:1420';
+const screenshotDir = process.env.GITHOME_SCREENSHOTS;
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
   args: ['--no-sandbox'],
@@ -10,6 +11,7 @@ const browser = await puppeteer.launch({
 
 try {
   const page = await browser.newPage();
+  await page.setViewport({ width: 1440, height: 900 });
   const errors = [];
   const posted = { github: [], bitbucket: [] };
   const commentPages = { github: [], bitbucket: [] };
@@ -130,6 +132,11 @@ try {
       assert.match(url.searchParams.get('q'), /repo:octo\/demo in:file/);
       response = { items: [{ path: 'src/demo.js' }] };
     }
+    else if (github && path === `${pullsPath}/8`) {
+      response = { ...pull, number: 8, title: 'Second review', html_url: link.replace(/7$/, '8'), head: { ref: 'second' } };
+    }
+    else if (github && path === `${pullsPath}/8/requested_reviewers`) response = { users: [], teams: [] };
+    else if (github && /^\/repos\/octo\/demo\/issues\/8\/(comments|reactions)$/.test(path)) response = [];
     else if (github && path === '/search/issues') {
       response = { items: [{ number: 7, title: 'Inbox pull request', repository_url: 'https://api.github.com/repos/octo/demo' }] };
     }
@@ -381,11 +388,12 @@ try {
       await page.keyboard.press('k');
       await page.keyboard.up('Control');
       await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.startsWith('GitHub link'));
+      await page.keyboard.press('Escape');
     }
     await byText('//main//button', 'Load more').click();
     await byText('//main//button', `${slug}/demo`).click();
     if (provider === 'github') {
-      await byText('//main//button', 'Files').click();
+      await byText('//nav[contains(@class,"workbench-sections")]//button', 'Files').click();
       await byText('//main//button', 'src').click();
       await byText('//main//button', 'demo.js').click();
       await byText('//main//pre', 'export const value = 1;').wait();
@@ -409,7 +417,7 @@ try {
       await page.locator('main button.font-mono::-p-text(src/demo.js)').click();
       await byText('//main//pre', 'export const value = 1;').wait();
       assert.equal(new URL(page.url()).searchParams.has('commit'), false);
-      await byText('//main//button', 'Pull requests').click();
+      await byText('//nav[contains(@class,"workbench-sections")]//button', 'Pull requests').click();
       const search = page.locator('main input[name="q"]');
       await search.fill('Common review');
       await page.keyboard.press('Enter');
@@ -417,14 +425,28 @@ try {
       await page.locator('main button[aria-label="#7 Common review"]').wait();
       await page.locator('main button[aria-label="Clear search"]').click();
     }
+    const requestTitle = provider === 'github' ? 'Common review' : '#7 Common review';
+    const section = (title) => page.locator(`.mr-overview-segments button::-p-text(${title})`);
+    const openGithub = async (link) => {
+      await page.locator('header .workbench-command').click();
+      await page.locator('dialog[open] input[aria-label^="GitHub link"]').fill(link);
+      await page.keyboard.press('Enter');
+    };
     const row = provider === 'github'
       ? page.locator('main button[aria-label="#7 Common review"]')
       : byText('//main//button', '#7 Common review');
     await row.click();
-    await byText('//main//h1', '#7 Common review').wait();
+    await byText('//main//h1', requestTitle).wait();
     assert.match(new URL(page.url()).pathname, new RegExp(`/forge/[^/]+/${slug}/demo/pull-requests/7$`));
     if (provider === 'github') {
+      await page.waitForSelector('.workbench-tabs .workbench-tab-target[aria-current="page"]');
+      await page.waitForSelector('main .mr-overview-workspace .mr-files-sidebar .changes-file-tree');
+      await page.waitForSelector('main .mr-overview-workspace .mr-context-panel');
+      await page.waitForSelector('main .mr-overview-workspace .mr-overview-changes .git-diff');
+      assert.equal(await page.$eval('main', (main) => getComputedStyle(main).padding), '0px');
+      assert.equal(await page.$('main input[aria-label^="GitHub link"]'), null);
       await byText('//main//h2', 'Markdown overview').wait();
+      if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/github-review-desktop.png` });
       await byText('//main//strong', 'Bold description').wait();
       await byText('//main//code', 'inline()').wait();
       await byText('//main//pre/code', 'const answer = 42;').wait();
@@ -437,13 +459,34 @@ try {
         node.closest('.portable-markdown')?.querySelector('[onclick], .hidden') === null,
       ), true);
     }
+    if (provider === 'github') {
+      await section('Discussion').click();
+      const draft = page.locator('main .mr-overview-content textarea');
+      await draft.fill('A draft for PR #7');
+      await openGithub('octo/demo#8');
+      await byText('//main//h1', 'Second review').wait();
+      assert.equal(await page.$$eval('.workbench-tabs .workbench-mr-tab', (tabs) => tabs.length), 2);
+      assert.equal(await page.$('.mr-overview-content textarea'), null);
+      await page.locator('.workbench-tab-target[title^="octo/demo#7"]').click();
+      await byText('//main//h1', requestTitle).wait();
+      assert.equal(await draft.map((textarea) => textarea.value).wait(), 'A draft for PR #7');
+      await page.locator('.workbench-tab-target[title^="octo/demo#8"]').click();
+      await byText('//main//h1', 'Second review').wait();
+      await page.locator('.workbench-tabs button[aria-label^="Close octo/demo#8"]').click();
+      await byText('//main//h1', requestTitle).wait();
+      assert.equal(await page.$eval('.mr-overview-segments [aria-pressed="true"]', (button) => button.textContent.trim()), 'Discussion');
+      await page.locator('.workbench-picker-button').click();
+      await page.waitForSelector('.workbench-picker nav');
+      await page.keyboard.press('Escape');
+    }
     const message = `Comment for ${provider}`;
     await byText('//main//li//p', 'Existing comment 1').wait();
+    const pagesBeforeComment = commentPages[provider].length;
     await page.locator('::-p-xpath(//main//form[.//button[normalize-space(.)="Post comment"]]//textarea)').fill(`**${message}**`);
     await byText('//main//button', 'Post comment').click();
     await byText('//main//li//strong', message).wait();
     assert.equal(posted[provider][0].body ?? posted[provider][0].content.raw, `**${message}**`);
-    assert.deepEqual(commentPages[provider], [1]);
+    assert.deepEqual(commentPages[provider], Array(pagesBeforeComment).fill(1));
     assert.equal(posted[provider].length, 1);
 
     await byText('//main//button', 'Load more').click();
@@ -453,15 +496,14 @@ try {
     assert.equal(bodies.some((body) => /inline (root|reply)/i.test(body)), false);
 
     if (provider === 'github') {
-      await byText('//main//button', 'Changes').click();
-      await page.waitForSelector('main .git-diff');
-      await page.waitForSelector(`main select[aria-label="Commits"] option[value="${sha}"]`);
-      await page.select('main select[aria-label="Commits"]', sha);
+      await section('Commits').click();
+      await byText('//main//div[contains(@class,"mr-overview-content")]//span', 'Historical commit').click();
       await page.waitForSelector('main .changes-file-tree button[title="historical.js"]');
       assert.equal(new URL(page.url()).searchParams.get('commit'), sha);
       assert.equal(await page.$('main .git-diff button[title="Add a comment"]'), null);
       assert.equal(await page.$eval('main .git-diff a[href*="view=files"]', (link) => new URL(link.href).searchParams.get('commit')), sha);
-      await page.select('main select[aria-label="Commits"]', '');
+      await page.locator('main .mr-commit-picker summary').click();
+      await byText('//main//details[contains(@class,"mr-commit-picker")]//button', 'All changes').click();
       await byText('//main//strong', 'Existing inline review').wait();
       await byText('//main//pre/code', 'const inline = true;').wait();
       await page.waitForSelector('.git-diff-line--has-visible-thread .git-diff-code--added');
@@ -559,17 +601,15 @@ try {
     }
     rejectThreadGraphql = true;
     await page.reload();
-    await byText('//main//h1', '#7 Common review').wait();
+    await byText('//main//h1', requestTitle).wait();
     if (provider === 'github') {
       await byText('//main//p', 'GitHub thread resolution is unavailable.').wait();
       await page.waitForSelector('main [data-diff-reviewed]');
-      assert.match(page.url(), /[?&]view=changes/);
-      await byText('//main//button', 'Overview').click();
+      await section('Discussion').click();
       await byText('//main//li//p', '👀').wait();
       assert.equal(await page.locator('main').map((main) =>
         main.textContent.includes('githome-reviewed-files:v1'),
       ).wait(), false);
-      await byText('//main//button', 'Changes').click();
       await byText('//main//summary//span', 'Viewed files').click();
       await page.locator('main button[aria-label="Unmark as viewed"]').click();
       await page.waitForSelector('main button[aria-label="Mark as viewed"]:not([aria-busy="true"])');
@@ -582,9 +622,9 @@ try {
       await page.waitForSelector(`${toggle}[aria-checked="false"]`);
       await page.locator(toggle).click();
       await page.waitForSelector(`${toggle}[aria-checked="true"]`);
-      await byText('//main//button', 'Overview').click();
+      await section('Description').click();
       await page.waitForSelector(`${toggle}[aria-checked="true"]`);
-      await byText('//main//button', 'Changes').click();
+      await section('Discussion').click();
       await page.waitForSelector(`${toggle}[aria-checked="true"]`);
       await page.waitForSelector(`${card}[data-diff-auto-reviewable="true"]`);
 
@@ -597,16 +637,21 @@ try {
       assert.equal(await page.$('main [data-diff-reviewed-stack]'), null);
       assert.deepEqual(viewedWrites, ['POST', 'PATCH', 'PATCH']);
       assert.match(viewedNote.body, /"path":"src\/demo.js"/);
-      await byText('//main//button', 'Overview').click();
-      await byText('//main//button', 'Changes').click();
+      await section('Description').click();
+      await section('Discussion').click();
       await page.waitForSelector(`${card}[data-diff-reviewed] .git-diff-body-scroll`, { visible: true });
       assert.equal(await page.$('main [data-diff-reviewed-stack]'), null);
 
       await page.reload();
       await page.waitForSelector(`${toggle}[aria-checked="false"]`);
       await page.waitForSelector(`${card}[data-diff-in-reviewed-stack]`);
-      await page.setViewport({ width: 800, height: 600 });
-      await byText('//main//button', 'Overview').click();
+      await page.setViewport({ width: 390, height: 700 });
+      await page.locator('.mr-mobile-files').click();
+      await page.waitForSelector('.mr-files-inner[data-mobile-open="true"] .changes-file-tree', { visible: true });
+      if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/github-review-mobile-files.png` });
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.mr-files-inner', { hidden: true });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), true);
       await byText('//main//li', 'Lint check success').wait();
       await byText('//main//button', 'Build workflow · failure').click();
       await byText('//main//a', 'Open job log on GitHub').wait();
@@ -643,18 +688,19 @@ try {
       ]);
 
     }
-    await byText('//main//button', 'Back').click();
+    if (provider === 'github') await byText('//main//header//button', `${slug}/demo`).click();
+    else await byText('//main//button', 'Back').click();
     await row.wait();
     assert.match(new URL(page.url()).pathname, new RegExp(`/forge/[^/]+/${slug}/demo$`));
     await page.reload();
     await byText('//main//h1', `${slug}/demo`).wait();
-    await byText('//main//button', 'Back').click();
+    if (provider === 'github') await page.locator('.workbench-tab-home').click();
+    else await byText('//main//button', 'Back').click();
     await byText('//main//button', `${slug}/first`).wait();
     assert.equal(new URL(page.url()).pathname, '/');
     if (provider === 'github') {
-      await page.locator('main input[aria-label^="GitHub link"]').fill('https://github.com/octo/demo/pull/7');
-      await page.keyboard.press('Enter');
-      await byText('//main//h1', '#7 Common review').wait();
+      await openGithub('https://github.com/octo/demo/pull/7');
+      await byText('//main//h1', requestTitle).wait();
       await byText('//main//button', 'Merge pull request').click();
       await byText('//main//button', 'Merge pull request · Confirm').click();
       await page.waitForFunction(() => document.querySelector('main').innerText.includes('Merged'));

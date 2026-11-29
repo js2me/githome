@@ -11,9 +11,7 @@ class ReviewPart {
 export class GithubReviewCommits extends ReviewPart {
   @computed get scope() {
     const { scope, revision } = this.review;
-    return scope && revision && this.review.parent.showChanges
-      ? { ...scope, revision }
-      : null;
+    return scope && revision ? { ...scope, revision } : null;
   }
 
   @computed get selectedSha() {
@@ -62,7 +60,10 @@ export class GithubReviewCommits extends ReviewPart {
   );
 
   @actionBound select(commit: string | null) {
-    this.review.parent.globals.query.update({ commit });
+    this.review.parent.globals.query.update(
+      { commit, view: null, file: null },
+      false,
+    );
   }
 
   private async load(path: string, sha: string, signal: AbortSignal) {

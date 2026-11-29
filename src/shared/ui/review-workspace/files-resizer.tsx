@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import type { MrFilesPane } from '../../../../model/changes/files-pane';
+import type { MrFilesPane } from './model/files-pane';
 
 export const MrFilesResizer = observer(({ pane }: { pane: MrFilesPane }) => (
   <div

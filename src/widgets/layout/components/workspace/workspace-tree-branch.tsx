@@ -10,9 +10,11 @@ import { WorkspaceMrRow } from './workspace-mr-row';
 export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
   branch,
   model,
+  onClose,
 }: {
   branch: WorkspaceBranch;
   model: WorkspacePickerVM;
+  onClose: () => void;
 }) {
   const childrenId = useId();
   const expanded = !model.collapsed.has(branch.id);
@@ -48,7 +50,7 @@ export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
           title={path || label}
           type="button"
           onClick={() => {
-            model.closeAndFocusTrigger();
+            onClose();
             const navigation = model.globals.navigation.mergeRequests;
             if (isNamespace)
               navigation.selectNamespace(branch.connectionId, branch.path);
@@ -71,10 +73,16 @@ export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
                   key={child.id}
                   branch={child}
                   model={model}
+                  onClose={onClose}
                 />
               ))
             : branch.items.map((item) => (
-                <WorkspaceMrRow key={item.id} item={item} model={model} />
+                <WorkspaceMrRow
+                  key={item.id}
+                  item={item}
+                  model={model}
+                  onClose={onClose}
+                />
               )))}
       </ul>
     </li>

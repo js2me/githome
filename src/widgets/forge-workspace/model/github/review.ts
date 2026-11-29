@@ -18,7 +18,6 @@ import {
 } from '@/shared/lib/forge/queries';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
-import { AutoReviewMode } from '@/widgets/code-review';
 import { GithubChecks } from './ci/checks';
 import { GithubReviewCommits } from './commits/review-commits';
 import { GithubPullActions } from './pull-request/actions';
@@ -61,7 +60,6 @@ async function readAll<T>(
 
 export class GithubReviewModel extends GithubWorkspacePart {
   readonly state = new GithubReviewStateModel(this);
-  readonly autoReview = new AutoReviewMode();
 
   @observable accessor pending:
     | 'inline'
@@ -280,7 +278,6 @@ export class GithubReviewModel extends GithubWorkspacePart {
   };
 
   @actionBound reset() {
-    this.autoReview.reset();
     this.pullActions.reset();
     this.checks.reset();
     this.metadata.reset();

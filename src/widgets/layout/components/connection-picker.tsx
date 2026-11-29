@@ -1,6 +1,5 @@
 import { Plus, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import { useViewModel } from 'mobx-view-model-react';
 import type { ForgeProvider } from '@/shared/api/forge/contracts';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog';
@@ -8,8 +7,7 @@ import type { LayoutVM } from '../model/layout-vm';
 import { BitbucketConnectionFields } from './bitbucket-connection-fields';
 import { ConnectionButton } from './connection-button';
 
-export const ConnectionPicker = observer(() => {
-  const model = useViewModel<LayoutVM>();
+export const ConnectionPicker = observer(({ model }: { model: LayoutVM }) => {
   const settings = model.globals.stores.settings;
   const session = settings.activeSession;
 
