@@ -9,7 +9,6 @@ import {
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { getReviewedFilePath } from '@/shared/lib/reviewed-files/fingerprint';
 import type { ReviewedFile } from '@/shared/lib/reviewed-files/note';
-import { VM } from '@/shared/lib/view-models/vm';
 import type { OnReviewedChange } from '@/shared/ui/git-diff/model/git-diff-vm';
 
 export interface ReviewedFiles {
@@ -35,7 +34,13 @@ export interface ReviewedFiles {
   ): void;
 }
 
-interface ReviewFileButtonProps {
+export interface FileReviewContext {
+  store: ReviewedFiles;
+  head: string;
+  base: string | null;
+}
+
+interface ReviewFileStatePayload {
   review: ReviewedFiles;
   change: GitLabMergeRequestChangeDC;
   head: string;
@@ -43,19 +48,32 @@ interface ReviewFileButtonProps {
   onReviewedChange: OnReviewedChange;
 }
 
-export class ReviewFileButtonVM extends VM<ReviewFileButtonProps> {
+export class FileReviewState {
+  private readonly disposers: (() => void)[] = [];
+
+  constructor(
+    private readonly getPayload: () => ReviewFileStatePayload | undefined,
+  ) {
+    this.watch();
+  }
+
+  private get payload() {
+    return this.getPayload();
+  }
   @observableRef private accessor fingerprint: string | null | undefined =
     undefined;
   private verification?: AbortController;
 
   @computed
   private get path() {
-    return getReviewedFilePath(this.payload.change);
+    return this.payload ? getReviewedFilePath(this.payload.change) : null;
   }
 
   @computed
   private get saved() {
-    return this.payload.review.files.get(this.path);
+    return this.path === null
+      ? undefined
+      : this.payload?.review.files.get(this.path);
   }
 
   @computed
@@ -70,7 +88,7 @@ export class ReviewFileButtonVM extends VM<ReviewFileButtonProps> {
   get verifying() {
     return Boolean(
       this.pending === undefined &&
-        this.payload.head &&
+        this.payload?.head &&
         this.saved &&
         this.fingerprint === undefined,
     );
@@ -78,8 +96,9 @@ export class ReviewFileButtonVM extends VM<ReviewFileButtonProps> {
 
   @computed
   private get pending() {
-    const { review, head, base } = this.payload;
-    return review.pendingStatus(this.path, head, base);
+    const payload = this.payload;
+    if (!payload || this.path === null) return undefined;
+    return payload.review.pendingStatus(this.path, payload.head, payload.base);
   }
 
   @computed
@@ -89,63 +108,79 @@ export class ReviewFileButtonVM extends VM<ReviewFileButtonProps> {
 
   @computed
   get disabled() {
-    const { head, review } = this.payload;
-    return !head || !review.isReady || this.verifying;
+    const payload = this.payload;
+    return !payload?.head || !payload.review.isReady || this.verifying;
   }
 
-  willMount() {
-    reaction(
-      () => {
-        const { review, change, head, base } = this.payload;
-        return [review, change, head, base, Boolean(this.saved)] as const;
-      },
-      ([review, change, head, base, saved], previous) => {
-        this.verification?.abort();
-        if (
-          !previous ||
-          previous[0] !== review ||
-          previous[1] !== change ||
-          previous[2] !== head ||
-          previous[3] !== base
-        ) {
-          this.fingerprint = undefined;
-        }
-
-        if (!head || !saved || this.fingerprint !== undefined) return;
-        const controller = new AbortController();
-        this.verification = controller;
-        const complete = (value: string | null) => {
-          if (!controller.signal.aborted) {
-            runInAction(() => {
-              this.fingerprint = value;
-            });
+  private watch() {
+    this.disposers.push(
+      reaction(
+        () => {
+          if (!this.payload) return undefined;
+          const { review, change, head, base } = this.payload;
+          return [review, change, head, base, Boolean(this.saved)] as const;
+        },
+        (input, previous) => {
+          this.verification?.abort();
+          if (!input) return;
+          const [review, change, head, base, saved] = input;
+          if (
+            !previous ||
+            previous[0] !== review ||
+            previous[1] !== change ||
+            previous[2] !== head ||
+            previous[3] !== base
+          ) {
+            this.fingerprint = undefined;
           }
-        };
-        void review
-          .fingerprint(change, head, base, controller.signal)
-          .then(complete, () => complete(null));
-      },
-      {
-        equals: compareShallow,
-        fireImmediately: true,
-        signal: this.unmountSignal,
-      },
+
+          if (!head || !saved || this.fingerprint !== undefined) return;
+          const controller = new AbortController();
+          this.verification = controller;
+          const complete = (value: string | null) => {
+            if (!controller.signal.aborted) {
+              runInAction(() => {
+                this.fingerprint = value;
+              });
+            }
+          };
+          void review
+            .fingerprint(change, head, base, controller.signal)
+            .then(complete, () => complete(null));
+        },
+        {
+          equals: compareShallow,
+          fireImmediately: true,
+        },
+      ),
     );
-    reaction(
-      () => (this.verifying ? null : this.checked),
-      (reviewed) => {
-        if (reviewed !== null) this.payload.onReviewedChange(reviewed);
-      },
-      { fireImmediately: true, signal: this.unmountSignal },
+    this.disposers.push(
+      reaction(
+        () => (this.verifying ? null : this.checked),
+        (reviewed) => {
+          if (reviewed !== null) this.payload?.onReviewedChange(reviewed);
+        },
+        { fireImmediately: true },
+      ),
     );
   }
 
-  willUnmount() {
+  dispose() {
+    for (const dispose of this.disposers) dispose();
     this.verification?.abort();
+  }
+
+  @actionBound autoMark() {
+    if (!this.payload || this.disabled || this.checked || this.saving)
+      return false;
+    const { review, change, head, base } = this.payload;
+    review.setReviewed(change, head, base, true, this.fingerprint ?? undefined);
+    return true;
   }
 
   @actionBound
   toggle() {
+    if (!this.payload) return;
     const { review, change, head, base, onReviewedChange } = this.payload;
     const reviewed = !this.checked;
     review.setReviewed(

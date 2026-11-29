@@ -1,11 +1,18 @@
 import type { Virtualizer } from '@tanstack/react-virtual';
-import { actionBound, computed, type IObservableValue, reaction } from 'mobx';
+import {
+  actionBound,
+  compareShallow,
+  computed,
+  type IObservableValue,
+  reaction,
+} from 'mobx';
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
 import type {
   ReviewDiscussion,
   ReviewFileChange,
 } from '@/shared/api/forge/review-contracts';
+import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';
 import {
   buildChangesTree,
@@ -15,54 +22,42 @@ import {
 } from '@/shared/lib/file-tree/build-changes-tree';
 import type { ChangeFileCategory } from '@/shared/lib/file-tree/change-file-category';
 import { estimateChangesFileTreeWidth } from '@/shared/lib/file-tree/changes-file-tree-width';
-import { buildChangeFileKeysWithDiscussions } from '@/shared/lib/gitlab/discussions/diff-discussions';
+import {
+  createReviewDiscussionIndex,
+  type ReviewDiscussionIndex,
+} from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
 import { changesTreeGrouping } from './grouping-preference';
 import { mountChangesScrollbar } from './scrollbar';
 
-const matchesSearchPattern = (path: string, query: string) => {
+const compileSearch = (query: string) => {
   const trimmed = query.trim().toLowerCase();
-  if (!trimmed) {
-    return true;
-  }
-
-  const normalizedPath = path.toLowerCase();
-
-  if (trimmed.includes('*')) {
-    const pattern = trimmed
-      .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-      .replace(/\*/g, '.*');
-    return new RegExp(`(^|/)${pattern}$`).test(normalizedPath);
-  }
-
-  return normalizedPath.includes(trimmed);
+  if (!trimmed.includes('*'))
+    return (path: string) => path.toLowerCase().includes(trimmed);
+  const pattern = trimmed
+    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '.*');
+  const regex = new RegExp(`(^|/)${pattern}$`);
+  return (path: string) => regex.test(path.toLowerCase());
 };
 
 const filterTreeNodes = (
   nodes: ChangesTreeNode[],
-  query: string,
+  matches: (path: string) => boolean,
 ): ChangesTreeNode[] => {
-  const trimmed = query.trim();
-  if (!trimmed) {
-    return nodes;
-  }
-
   const filtered: ChangesTreeNode[] = [];
 
   for (const node of nodes) {
     if (node.type === 'file') {
-      if (matchesSearchPattern(node.path, trimmed)) {
+      if (matches(node.path)) {
         filtered.push(node);
       }
       continue;
     }
 
-    const children = filterTreeNodes(node.children, trimmed);
-    if (
-      children.length > 0 ||
-      (!node.category && matchesSearchPattern(node.path, trimmed))
-    ) {
+    const children = filterTreeNodes(node.children, matches);
+    if (children.length > 0 || (!node.category && matches(node.path))) {
       filtered.push({
         ...node,
         children,
@@ -81,33 +76,18 @@ const getFolderKey = (
     ? `category:${node.category}`
     : `folder:${category ?? ''}:${node.path}`;
 
-const findFolderPathsToFile = (
+const indexParents = (
   nodes: ChangesTreeNode[],
-  fileId: string,
-  ancestors: string[] = [],
+  parents: Map<string, string | undefined>,
+  parent?: string,
   category?: ChangeFileCategory,
-): string[] | null => {
+) => {
   for (const node of nodes) {
-    if (node.type === 'file') {
-      if (node.id === fileId) {
-        return ancestors;
-      }
-      continue;
-    }
-
-    const found = findFolderPathsToFile(
-      node.children,
-      fileId,
-      [...ancestors, getFolderKey(node, category)],
-      node.category ?? category,
-    );
-
-    if (found) {
-      return found;
-    }
+    const key = node.type === 'folder' ? getFolderKey(node, category) : node.id;
+    if (!parents.has(key)) parents.set(key, parent);
+    if (node.type === 'folder')
+      indexParents(node.children, parents, key, node.category ?? category);
   }
-
-  return null;
 };
 
 interface ChangesTreeRow {
@@ -120,12 +100,14 @@ const flattenVisibleRows = (
   nodes: ChangesTreeNode[],
   collapsedPaths: ReadonlySet<string>,
   hiddenCategories: ReadonlySet<ChangeFileCategory> | undefined,
+  rows: ChangesTreeRow[],
+  indices: Map<string, number>,
   depth = 0,
-  rows: ChangesTreeRow[] = [],
   category?: ChangeFileCategory,
 ): ChangesTreeRow[] => {
   for (const node of nodes) {
     const key = node.type === 'folder' ? getFolderKey(node, category) : node.id;
+    if (!indices.has(key)) indices.set(key, rows.length);
     rows.push({
       key,
       node,
@@ -140,8 +122,9 @@ const flattenVisibleRows = (
         node.children,
         collapsedPaths,
         hiddenCategories,
-        depth + 1,
         rows,
+        indices,
+        depth + 1,
         node.category ?? category,
       );
     }
@@ -151,12 +134,14 @@ const flattenVisibleRows = (
 
 export class ChangesFileTreeVM extends VM<{
   changes: ReviewFileChange[];
-  discussions: ReviewDiscussion[];
+  discussions?: ReviewDiscussion[];
+  discussionIndex?: ReviewDiscussionIndex;
   activeFile: IObservableValue<string | null>;
   onSelectFile: (fileKey: string) => void;
   headerAction?: ReactNode;
   hiddenCategories?: ReadonlySet<ChangeFileCategory>;
   onToggleCategory: (category: ChangeFileCategory) => void;
+  naturalWidthLimit?: number;
   onNaturalWidthChange?: (width: number) => void;
   treeState?: ReviewFileTreeState;
 }> {
@@ -193,20 +178,51 @@ export class ChangesFileTreeVM extends VM<{
   }
 
   @computed
-  get fileKeysWithDiscussions() {
-    return buildChangeFileKeysWithDiscussions(
-      this.payload.discussions,
-      this.payload.changes,
+  private get discussionIndex() {
+    return (
+      this.payload.discussionIndex ??
+      createReviewDiscussionIndex(this.payload.discussions ?? [])
     );
   }
 
-  @computed
-  get rows() {
-    return flattenVisibleRows(
-      filterTreeNodes(this.tree, this.searchQuery),
+  @computed({ equals: compareShallow })
+  get fileKeysWithDiscussions() {
+    const index = this.discussionIndex;
+    const keys = new Set<string>();
+    for (const change of this.payload.changes) {
+      if (index.hasChange(change))
+        keys.add(getDiffFileKey(change.old_path, change.new_path));
+    }
+    return keys;
+  }
+
+  @computed private get filteredTree() {
+    return this.searchQuery.trim()
+      ? filterTreeNodes(this.tree, compileSearch(this.searchQuery))
+      : this.tree;
+  }
+
+  @computed private get parents() {
+    const parents = new Map<string, string | undefined>();
+    indexParents(this.tree, parents);
+    return parents;
+  }
+
+  @computed private get visible() {
+    const rows: ChangesTreeRow[] = [];
+    const indices = new Map<string, number>();
+    flattenVisibleRows(
+      this.filteredTree,
       this.collapsedPaths,
       this.payload.hiddenCategories,
+      rows,
+      indices,
     );
+    return { rows, indices };
+  }
+
+  get rows() {
+    return this.visible.rows;
   }
 
   @computed get getItemKey() {
@@ -253,7 +269,7 @@ export class ChangesFileTreeVM extends VM<{
   @computed
   get activeIndex() {
     const active = this.payload.activeFile.get();
-    return this.rows.findIndex((row) => row.key === active);
+    return active === null ? -1 : (this.visible.indices.get(active) ?? -1);
   }
 
   willMount() {
@@ -266,6 +282,8 @@ export class ChangesFileTreeVM extends VM<{
           t('review.searchEGVue'),
           this.fileKeysWithDiscussions,
           (category) => t(`review.fileGroup.${category}`),
+          undefined,
+          this.payload.naturalWidthLimit,
         );
         return { report, width };
       },
@@ -292,12 +310,14 @@ export class ChangesFileTreeVM extends VM<{
       { signal: this.unmountSignal },
     );
     reaction(
-      () => [this.tree, this.payload.activeFile.get()] as const,
-      ([tree, active]) => {
-        if (active) {
-          for (const path of findFolderPathsToFile(tree, active) ?? [])
-            this.collapsedPaths.delete(path);
-        }
+      () => [this.parents, this.payload.activeFile.get()] as const,
+      ([parents, active]) => {
+        for (
+          let key = active ? parents.get(active) : undefined;
+          key;
+          key = parents.get(key)
+        )
+          this.collapsedPaths.delete(key);
       },
       { fireImmediately: true, signal: this.unmountSignal },
     );

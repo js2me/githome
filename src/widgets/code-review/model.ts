@@ -3,6 +3,10 @@ import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
 import { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';
 import { getChangeCategory } from '@/shared/lib/file-tree/build-changes-tree';
+import {
+  createReviewDiscussionIndex,
+  emptyReviewDiscussionIndex,
+} from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { VM } from '@/shared/lib/view-models/vm';
 import { changesTreeGrouping } from '@/shared/ui/changes-file-tree/grouping-preference';
 import type { CodeReviewProps } from './index';
@@ -18,6 +22,20 @@ export class CodeReviewVM extends VM<CodeReviewProps> {
 
   get hiddenCategories() {
     return this.fileTreeState.hiddenCategories;
+  }
+
+  @computed get diffDiscussionIndex() {
+    const discussions = this.payload.diff?.discussions;
+    return discussions?.length
+      ? createReviewDiscussionIndex(discussions)
+      : emptyReviewDiscussionIndex;
+  }
+
+  @computed get treeDiscussionIndex() {
+    const discussions = this.payload.treeData?.discussions;
+    return !discussions || discussions === this.payload.diff?.discussions
+      ? this.diffDiscussionIndex
+      : createReviewDiscussionIndex(discussions);
   }
 
   @computed get hiddenFileKeys() {

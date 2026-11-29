@@ -26,6 +26,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
     deleteNoteError,
     onClearUpdateNoteError,
     onClearDeleteNoteError,
+    onEditing,
   } = model.payload;
 
   const { expanded, isReplying, replyBody, toggleExpanded } = model;
@@ -80,6 +81,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
               deleteNoteError={deleteNoteError}
               onClearUpdateNoteError={onClearUpdateNoteError}
               onClearDeleteNoteError={onClearDeleteNoteError}
+              onEditing={onEditing}
             />
 
             {replies.length > 0 && (
@@ -101,6 +103,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
                     deleteNoteError={deleteNoteError}
                     onClearUpdateNoteError={onClearUpdateNoteError}
                     onClearDeleteNoteError={onClearDeleteNoteError}
+                    onEditing={onEditing}
                   />
                 ))}
               </div>

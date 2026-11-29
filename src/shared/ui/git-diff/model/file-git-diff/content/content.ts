@@ -30,7 +30,8 @@ export class FileGitDiffContent extends DisposableModel {
   constructor(private readonly file: FileGitDiff) {
     super();
     this.isFileExpanded = shouldStartExpanded(this.file);
-    if (!this.file.meta.isImage) this.setupReactions();
+    if (!this.file.meta.isImage && !this.file.change.diff?.trim())
+      this.setupReactions();
   }
 
   @actionBound
@@ -52,6 +53,7 @@ export class FileGitDiffContent extends DisposableModel {
     } else if (!reviewed && this.isInReviewedStack) {
       this.isInReviewedStack = false;
       this.isContentCollapsed = false;
+      this.file.parent.invalidateSearch();
     }
   }
 
@@ -59,6 +61,7 @@ export class FileGitDiffContent extends DisposableModel {
   moveToReviewedStack() {
     this.isInReviewedStack = true;
     this.isContentCollapsed = true;
+    this.file.parent.invalidateSearch();
   }
 
   @actionBound
@@ -77,9 +80,19 @@ export class FileGitDiffContent extends DisposableModel {
     return meta.change.diff || this.expandedDiff || this.resolvedDiff || '';
   }
 
+  private parsedCache?: {
+    patch: string;
+    value: ReturnType<typeof parseUnifiedDiff>;
+  };
+
   @computed
   get parsed() {
-    return this.effectiveDiff ? parseUnifiedDiff(this.effectiveDiff) : null;
+    const patch = this.effectiveDiff;
+    if (!patch) return null;
+    if (this.parsedCache?.patch === patch) return this.parsedCache.value;
+    const value = parseUnifiedDiff(patch);
+    this.parsedCache = { patch, value };
+    return value;
   }
 
   @computed
@@ -117,6 +130,7 @@ export class FileGitDiffContent extends DisposableModel {
 
     if (change.diff?.trim()) {
       this.isFileExpanded = true;
+      this.file.parent.invalidateSearch();
       return;
     }
 
@@ -155,6 +169,7 @@ export class FileGitDiffContent extends DisposableModel {
       }
 
       this.isFileExpanded = true;
+      this.file.parent.invalidateSearch();
     } catch (error) {
       runInAction(() => {
         this.collapsedExpandErrorValue =
@@ -171,6 +186,7 @@ export class FileGitDiffContent extends DisposableModel {
   toggleFileExpanded() {
     if (this.isFileExpanded) {
       this.isContentCollapsed = !this.isContentCollapsed;
+      this.file.parent.invalidateSearch();
       return;
     }
 

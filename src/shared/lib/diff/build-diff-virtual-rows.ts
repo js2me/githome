@@ -1,5 +1,4 @@
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
-import { computeWordDiffSegments } from '@/shared/lib/diff/compute-word-diff';
 import type {
   DiffExpandGap,
   DiffExpandState,
@@ -55,7 +54,6 @@ export type VirtualDiffRow =
       prefix: '+' | '-' | ' ';
       threadsCount: number;
       threads: InlineDiffThread[];
-      wordDiffSegments: ReturnType<typeof computeWordDiffSegments> | null;
       estimatedHeight: number;
     }
   | {
@@ -107,29 +105,6 @@ const buildPairMap = (lines: DiffDisplayLine[]) => {
 const estimateThreadHeight = (thread: InlineDiffThread) =>
   DIFF_THREAD_BASE_HEIGHT + thread.notes.length * DIFF_THREAD_NOTE_HEIGHT;
 
-const buildWordDiffSegments = (
-  line: DiffDisplayLine,
-  pairedLine: DiffDisplayLine | null,
-) => {
-  if (
-    line.type === 'delete' &&
-    pairedLine?.type === 'add' &&
-    line.text !== pairedLine.text
-  ) {
-    return computeWordDiffSegments(line.text, pairedLine.text, 'delete');
-  }
-
-  if (
-    line.type === 'add' &&
-    pairedLine?.type === 'delete' &&
-    line.text !== pairedLine.text
-  ) {
-    return computeWordDiffSegments(pairedLine.text, line.text, 'add');
-  }
-
-  return null;
-};
-
 const pushLineWithThreads = ({
   rows,
   change,
@@ -137,7 +112,7 @@ const pushLineWithThreads = ({
   pairedLine,
   lineKey,
   threads,
-  commentFormLineKey,
+
   id,
   hunkIndex,
   lineIndex,
@@ -150,7 +125,7 @@ const pushLineWithThreads = ({
   pairedLine: DiffDisplayLine | null;
   lineKey: string | null;
   threads: InlineDiffThread[];
-  commentFormLineKey: string | null;
+
   id?: string;
   hunkIndex?: number;
   lineIndex: number;
@@ -168,7 +143,6 @@ const pushLineWithThreads = ({
     prefix: getLinePrefix(line),
     threadsCount: threads.length,
     threads,
-    wordDiffSegments: buildWordDiffSegments(line, pairedLine),
     estimatedHeight: DIFF_LINE_HEIGHT,
   });
 
@@ -186,15 +160,6 @@ const pushLineWithThreads = ({
       estimatedHeight: thread.resolved ? 0 : estimateThreadHeight(thread),
     });
   }
-
-  if (lineKey && commentFormLineKey === lineKey) {
-    rows.push({
-      type: 'comment-form',
-      id: `comment-form:${lineKey}`,
-      lineKey,
-      estimatedHeight: DIFF_COMMENT_FORM_HEIGHT,
-    });
-  }
 };
 
 const pushContextLines = ({
@@ -203,7 +168,7 @@ const pushContextLines = ({
   hunkIndex,
   lines,
   threadIndex,
-  commentFormLineKey,
+
   idPrefix,
   placedDiscussionIds,
 }: {
@@ -212,7 +177,7 @@ const pushContextLines = ({
   hunkIndex: number;
   lines: DiffDisplayLine[];
   threadIndex: Map<string, InlineDiffThread[]>;
-  commentFormLineKey: string | null;
+
   idPrefix: string;
   placedDiscussionIds: Set<string>;
 }) => {
@@ -239,7 +204,7 @@ const pushContextLines = ({
       pairedLine,
       lineKey,
       threads,
-      commentFormLineKey,
+
       id: `${idPrefix}:line:${hunkIndex}:${lineIndex}`,
       hunkIndex,
       lineIndex,
@@ -288,7 +253,7 @@ const pushDownExpandSection = ({
   change,
   hunkIndex,
   threadIndex,
-  commentFormLineKey,
+
   idPrefix,
   placedDiscussionIds,
 }: {
@@ -298,7 +263,7 @@ const pushDownExpandSection = ({
   change: GitLabMergeRequestChangeDC;
   hunkIndex: number;
   threadIndex: Map<string, InlineDiffThread[]>;
-  commentFormLineKey: string | null;
+
   idPrefix: string;
   placedDiscussionIds: Set<string>;
 }) => {
@@ -311,7 +276,7 @@ const pushDownExpandSection = ({
       hunkIndex,
       lines: expandedLines,
       threadIndex,
-      commentFormLineKey,
+
       idPrefix,
       placedDiscussionIds,
     });
@@ -329,7 +294,7 @@ const pushDownExpandSection = ({
       hunkIndex,
       lines: expandedEndLines,
       threadIndex,
-      commentFormLineKey,
+
       idPrefix: `${idPrefix}:end`,
       placedDiscussionIds,
     });
@@ -342,7 +307,7 @@ const pushHunkLines = ({
   hunkIndex,
   hunk,
   threadIndex,
-  commentFormLineKey,
+
   placedDiscussionIds,
   skipHeader = false,
 }: {
@@ -351,7 +316,7 @@ const pushHunkLines = ({
   hunkIndex: number;
   hunk: ParsedFileDiff['hunks'][number];
   threadIndex: Map<string, InlineDiffThread[]>;
-  commentFormLineKey: string | null;
+
   placedDiscussionIds: Set<string>;
   skipHeader?: boolean;
 }) => {
@@ -387,7 +352,7 @@ const pushHunkLines = ({
       pairedLine,
       lineKey,
       threads,
-      commentFormLineKey,
+
       id: `line:${change.new_path}:${hunkIndex}:${lineIndex}`,
       hunkIndex,
       lineIndex,
@@ -420,29 +385,26 @@ const pushOrphanThreads = ({
   }
 };
 
-const getGapById = (gaps: DiffExpandGap[], id: string) =>
-  gaps.find((gap) => gap.id === id) ?? null;
-
 export const buildDiffVirtualRows = ({
   change,
   parsed,
   threadIndex,
-  commentFormLineKey,
+
   expand,
 }: {
   change: GitLabMergeRequestChangeDC;
   parsed: ParsedFileDiff;
   threadIndex: Map<string, InlineDiffThread[]>;
-  commentFormLineKey: string | null;
+
   expand?: DiffExpandRenderContext;
 }): VirtualDiffRow[] => {
   const rows: VirtualDiffRow[] = [];
   const placedDiscussionIds = new Set<string>();
-  const gaps = expand?.gaps ?? [];
+  const gaps = new Map(expand?.gaps.map((gap) => [gap.id, gap]));
 
   for (const [hunkIndex, hunk] of parsed.hunks.entries()) {
     const gapId = hunkIndex === 0 ? 'top' : `between:${hunkIndex - 1}`;
-    const gap = getGapById(gaps, gapId);
+    const gap = gaps.get(gapId);
     if (gap && expand) {
       const endKey = getEndExpandStateKey(gap.id);
       const context = {
@@ -450,7 +412,7 @@ export const buildDiffVirtualRows = ({
         change,
         hunkIndex: -1,
         threadIndex,
-        commentFormLineKey,
+
         placedDiscussionIds,
       };
       pushContextLines({
@@ -483,14 +445,14 @@ export const buildDiffVirtualRows = ({
       hunkIndex,
       hunk,
       threadIndex,
-      commentFormLineKey,
+
       // A collapsed gap displays its own hunk header.
       skipHeader: Boolean(gap),
       placedDiscussionIds,
     });
   }
 
-  const bottomGap = getGapById(gaps, 'bottom');
+  const bottomGap = gaps.get('bottom');
   if (expand && bottomGap) {
     pushDownExpandSection({
       rows,
@@ -499,7 +461,7 @@ export const buildDiffVirtualRows = ({
       change,
       hunkIndex: parsed.hunks.length,
       threadIndex,
-      commentFormLineKey,
+
       idPrefix: `expanded:bottom:${change.new_path}`,
       placedDiscussionIds,
     });

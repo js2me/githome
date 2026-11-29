@@ -33,6 +33,7 @@ interface InlineNoteVMPayload {
   deleteNoteError?: string | null;
   onClearUpdateNoteError?: () => void;
   onClearDeleteNoteError?: () => void;
+  onEditing?: (editor: string, active: boolean) => void;
 }
 
 interface DiffThreadVMPayload {
@@ -62,6 +63,7 @@ interface DiffThreadVMPayload {
   deleteNoteError?: string | null;
   onClearUpdateNoteError?: () => void;
   onClearDeleteNoteError?: () => void;
+  onEditing?: (editor: string, active: boolean) => void;
 }
 
 interface DiffCommentFormVMPayload {
@@ -84,6 +86,19 @@ export class InlineNoteVM extends VM<InlineNoteVMPayload> {
     }),
     this.unmountSignal,
   );
+  willMount() {
+    reaction(
+      () => this.editor.isEditing,
+      (active) =>
+        this.payload.onEditing?.(`note:${this.payload.note.id}`, active),
+      { signal: this.unmountSignal },
+    );
+  }
+
+  willUnmount() {
+    if (this.editor.isEditing)
+      this.payload.onEditing?.(`note:${this.payload.note.id}`, false);
+  }
 }
 
 export class DiffThreadVM extends VM<DiffThreadVMPayload> {
@@ -100,6 +115,12 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
 
   willMount() {
     reaction(
+      () => this.expanded && this.isReplying,
+      (active) => this.payload.onEditing?.('reply', active),
+      { signal: this.unmountSignal },
+    );
+
+    reaction(
       () =>
         [
           this.payload.thread.discussionId,
@@ -113,6 +134,10 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
         equals: (prev, next) => prev[0] === next[0] && prev[1] === next[1],
       },
     );
+  }
+
+  willUnmount() {
+    if (this.isReplying) this.payload.onEditing?.('reply', false);
   }
 
   @actionBound toggleExpanded() {

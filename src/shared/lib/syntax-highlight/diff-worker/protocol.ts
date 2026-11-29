@@ -1,0 +1,23 @@
+import type { WordDiffSegment } from '@/shared/lib/diff/compute-word-diff';
+import type { SyntaxLanguage } from '../languages/supported-languages';
+import type { SyntaxTheme, SyntaxToken } from '../syntax-highlighter';
+
+export type DiffDecorationRequest =
+  | {
+      type: 'words';
+      pairs: { oldText: string; newText: string; variant: 'delete' | 'add' }[];
+    }
+  | {
+      type: 'syntax';
+      id: string;
+      start: number;
+      language: SyntaxLanguage;
+      theme: SyntaxTheme;
+      lines: string[];
+      emit: boolean;
+    };
+
+export type DiffDecorationResponse =
+  | { type: 'words'; words: WordDiffSegment[][] }
+  | { type: 'syntax'; tokens: SyntaxToken[][] }
+  | { type: 'error' };

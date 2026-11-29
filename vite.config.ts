@@ -47,6 +47,7 @@ export default defineConfig(({ mode, command }) => {
   return {
     // Electron serves the renderer from the root of its local HTTP server.
     base: '/',
+    worker: { format: 'es' },
     // Linked worktrees can share node_modules. Keep lazy chunks local to the running app.
     cacheDir: `.vite/${mode}/${isElectron ? 'electron' : 'web'}`,
     plugins: [

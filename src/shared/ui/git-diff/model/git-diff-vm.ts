@@ -7,7 +7,6 @@ import {
   reaction,
   runInAction,
 } from 'mobx';
-import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
 import type {
   CreateDiffCommentInput,
@@ -19,9 +18,17 @@ import {
   getDiffFileKey,
 } from '@/shared/lib/diff/diff-search';
 import type { ReviewDiffDrafts } from '@/shared/lib/diff/review-session/drafts';
+import type { ReviewDiffLayout } from '@/shared/lib/diff/review-session/layout';
+import {
+  createReviewDiscussionIndex,
+  emptyReviewDiscussionIndex,
+  type ReviewDiscussionIndex,
+} from '@/shared/lib/gitlab/discussions/diff-discussions';
+import { getReviewedFilePath } from '@/shared/lib/reviewed-files/fingerprint';
 import type { DiffFileContentLoader } from '@/shared/lib/syntax-highlight/types';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
+import type { FileReviewContext } from '@/shared/ui/review-file-button/model';
 import { trackAutoReview } from './auto-review/track';
 import type { DiffSearchVM } from './diff-search';
 import { FileGitDiff } from './file-git-diff';
@@ -36,20 +43,16 @@ export interface GitDiffProps {
   changes: ReviewFileChange[];
   hiddenFileKeys?: ReadonlySet<string>;
   drafts?: ReviewDiffDrafts;
+  viewportLayout?: ReviewDiffLayout;
   discussions: ReviewDiscussion[];
+  discussionIndex?: ReviewDiscussionIndex;
   canComment: boolean;
   isSubmittingComment: boolean;
   submitCommentError: string | null;
   onAddComment: (input: CreateDiffCommentInput) => Promise<boolean>;
   onClearSubmitError: () => void;
-  renderFileAction?: (
-    change: ReviewFileChange,
-    onReviewedChange: OnReviewedChange,
-  ) => ReactNode;
-  onAutoReviewFile?: (
-    change: ReviewFileChange,
-    article: HTMLElement,
-  ) => boolean;
+  fileReview?: FileReviewContext;
+  autoReviewEnabled?: boolean;
   mergeRequestIid?: number;
   mergeRequestVersionId?: number;
   openFileHref?: (change: ReviewFileChange) => string | null;
@@ -96,7 +99,22 @@ export class GitDiffVM extends VM<GitDiffPayload> {
   private readonly pendingCollapsedExpands = new Set<FileGitDiffContent>();
   private activeCollapsedExpands = 0;
   private bodyObserver?: IntersectionObserver;
-  private readonly observedBodies = new Map<Element, () => void>();
+  private readonly observedBodies = new Map<
+    Element,
+    (visible: boolean) => void
+  >();
+  private sizeObserver?: ResizeObserver;
+  private readonly observedSizes = new Map<Element, (height: number) => void>();
+
+  @computed get discussionIndex() {
+    const { discussionIndex, discussions } = this.payload;
+    return (
+      discussionIndex ??
+      (discussions.length
+        ? createReviewDiscussionIndex(discussions)
+        : emptyReviewDiscussionIndex)
+    );
+  }
 
   @computed get deferFileBodies() {
     const { changes } = this.payload;
@@ -109,23 +127,17 @@ export class GitDiffVM extends VM<GitDiffPayload> {
     return false;
   }
 
-  watchFileBody(element: Element, show: () => void) {
+  watchFileBody(element: Element, show: (visible: boolean) => void) {
     if (typeof IntersectionObserver === 'undefined') {
-      show();
+      show(true);
       return;
     }
     this.bodyObserver ??= new IntersectionObserver(
-      (entries) => {
+      (entries) =>
         runInAction(() => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            const reveal = this.observedBodies.get(entry.target);
-            this.observedBodies.delete(entry.target);
-            this.bodyObserver?.unobserve(entry.target);
-            reveal?.();
-          }
-        });
-      },
+          for (const entry of entries)
+            this.observedBodies.get(entry.target)?.(entry.isIntersecting);
+        }),
       { rootMargin: '500px 0px' },
     );
     this.observedBodies.set(element, show);
@@ -136,17 +148,117 @@ export class GitDiffVM extends VM<GitDiffPayload> {
     };
   }
 
+  watchFileSize(element: HTMLElement, remember: (height: number) => void) {
+    if (typeof ResizeObserver === 'undefined') return;
+    this.sizeObserver ??= new ResizeObserver((entries) => {
+      for (const entry of entries)
+        this.observedSizes.get(entry.target)?.(
+          entry.borderBoxSize[0]?.blockSize ??
+            entry.target.getBoundingClientRect().height,
+        );
+    });
+    this.observedSizes.set(element, remember);
+    this.sizeObserver.observe(element, { box: 'border-box' });
+    return () => {
+      this.observedSizes.delete(element);
+      this.sizeObserver?.unobserve(element);
+    };
+  }
+
+  private readonly offsets = new Map<HTMLElement, (top: number) => void>();
+  private offsetObserver?: ResizeObserver;
+  private offsetEvents?: AbortController;
+  private offsetFrame = 0;
+
+  private scheduleOffsets = () => {
+    if (this.offsetFrame) return;
+    this.offsetFrame = requestAnimationFrame(() => {
+      this.offsetFrame = 0;
+      const scrollY = window.scrollY;
+      const positions = [...this.offsets].map(
+        ([element, update]) =>
+          [update, element.getBoundingClientRect().top + scrollY] as const,
+      );
+      runInAction(() => {
+        for (const [update, top] of positions) update(top);
+      });
+    });
+  };
+
+  watchBodyOffset(element: HTMLElement, update: (top: number) => void) {
+    if (!this.offsetEvents) {
+      this.offsetEvents = new AbortController();
+      const { signal } = this.offsetEvents;
+      window.addEventListener('scroll', this.scheduleOffsets, {
+        passive: true,
+        signal,
+      });
+      window.addEventListener('resize', this.scheduleOffsets, { signal });
+      if (typeof ResizeObserver !== 'undefined') {
+        this.offsetObserver = new ResizeObserver(this.scheduleOffsets);
+        this.offsetObserver.observe(document.body);
+      }
+    }
+    this.offsets.set(element, update);
+    this.offsetObserver?.observe(element);
+    return () => {
+      this.offsets.delete(element);
+      this.offsetObserver?.unobserve(element);
+    };
+  }
+
+  invalidateSearch() {
+    this.payload.searchRegistration?.invalidateFiles();
+  }
+
   @observableRef accessor reviewedStackAnchor: string | null = null;
   private reviewedStackFrame = 0;
   private stopAutoReview?: () => void;
+  private inputEvents?: AbortController;
+  private lastInputAt = -Infinity;
+  private correctionFrame = 0;
+  private correction = 0;
+  private correctionTop = 0;
+  private readonly noteInput = () => {
+    this.lastInputAt = performance.now();
+  };
+
+  correctAboveViewport(scrollTop: number, delta: number) {
+    if (!delta || performance.now() - this.lastInputAt < 200) return;
+    if (this.correctionTop !== scrollTop) this.correction = 0;
+    this.correctionTop = scrollTop;
+    this.correction += delta;
+    if (this.correctionFrame) return;
+    this.correctionFrame = requestAnimationFrame(() => {
+      this.correctionFrame = 0;
+      if (
+        window.scrollY === this.correctionTop &&
+        performance.now() - this.lastInputAt >= 200
+      )
+        window.scrollBy({ top: this.correction, behavior: 'instant' });
+      this.correction = 0;
+    });
+  }
+
   readonly listRef = createRef<HTMLDivElement>({
-    onChange: (list) => this.syncAutoReview(list),
+    onChange: (list) => {
+      this.syncAutoReview(list);
+      this.inputEvents?.abort();
+      if (!list) return;
+      this.inputEvents = new AbortController();
+      for (const name of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
+        window.addEventListener(name, this.noteInput, {
+          passive: true,
+          capture: true,
+          signal: this.inputEvents.signal,
+        });
+    },
   });
 
   private syncAutoReview(list: HTMLDivElement | null) {
     this.stopAutoReview?.();
     this.stopAutoReview =
-      list && this.payload.onAutoReviewFile
+      list && this.payload.autoReviewEnabled
         ? trackAutoReview(list, this.getAutoReviewTarget, this.autoReviewFile)
         : undefined;
   }
@@ -155,13 +267,12 @@ export class GitDiffVM extends VM<GitDiffPayload> {
     if (article.dataset.diffAutoReviewable !== 'true') return undefined;
     const file = this.fileModelCache.get(article.id);
     if (!file) return undefined;
-    const { parsed, autoReviewSuppressed, allowAutoReview } = file.content;
-    const total = file.images
-      ? 2
-      : (parsed?.additions ?? 0) + (parsed?.deletions ?? 0);
+    const { effectiveDiff, autoReviewSuppressed, allowAutoReview } =
+      file.content;
+    const total = file.images ? 2 : file.meta.additions + file.meta.deletions;
     if (!total) return undefined;
     return {
-      source: file.images ?? parsed,
+      source: file.images ?? effectiveDiff,
       total,
       suppressed: autoReviewSuppressed,
       allowAutoReview,
@@ -174,7 +285,7 @@ export class GitDiffVM extends VM<GitDiffPayload> {
       if (
         !file?.meta.isAutoReviewable ||
         file.content.autoReviewSuppressed ||
-        !this.payload.onAutoReviewFile?.(file.meta.change, article)
+        !file.getReviewState()?.autoMark()
       ) {
         return false;
       }
@@ -282,13 +393,51 @@ export class GitDiffVM extends VM<GitDiffPayload> {
 
   willMount() {
     reaction(
+      () => [this.payload.searchRegistration, this.visibleFiles] as const,
+      ([search, files]) => {
+        search?.registerFiles(
+          this,
+          files.map(
+            (file) =>
+              [
+                file.fileKey,
+                {
+                  path: file.meta.searchFilePath,
+                  get lines() {
+                    return file.content.effectiveDiff &&
+                      !file.content.isContentCollapsed
+                      ? file.rows.searchLines
+                      : [];
+                  },
+                },
+                (rowId: string) => file.navigation.scrollToRow(rowId),
+              ] as const,
+          ),
+        );
+      },
+      {
+        equals: compareShallow,
+        fireImmediately: true,
+        signal: this.unmountSignal,
+      },
+    );
+    reaction(
       () =>
         [
-          Boolean(this.payload.onAutoReviewFile),
+          Boolean(this.payload.autoReviewEnabled),
           this.payload.hiddenFileKeys,
         ] as const,
       () => this.syncAutoReview(this.listRef.current),
       { signal: this.unmountSignal },
+    );
+    reaction(
+      () => [...(this.payload.fileReview?.store.files.keys() ?? [])],
+      () => this.restoreReviewedFiles(),
+      {
+        equals: compareShallow,
+        fireImmediately: true,
+        signal: this.unmountSignal,
+      },
     );
     reaction(
       () => this.payload.changes.slice(),
@@ -299,6 +448,14 @@ export class GitDiffVM extends VM<GitDiffPayload> {
         signal: this.unmountSignal,
       },
     );
+  }
+
+  private restoreReviewedFiles() {
+    const { fileReview } = this.payload;
+    if (!fileReview?.store.files.size) return;
+    for (const file of this.filesGitDiffs)
+      if (fileReview.store.files.has(getReviewedFilePath(file.change)))
+        file.getReviewState();
   }
 
   private syncFiles(changes: ReviewFileChange[]) {
@@ -329,11 +486,21 @@ export class GitDiffVM extends VM<GitDiffPayload> {
     }
 
     this.filesGitDiffs = models;
+    this.restoreReviewedFiles();
   }
 
   willUnmount() {
     this.bodyObserver?.disconnect();
     this.observedBodies.clear();
+    this.sizeObserver?.disconnect();
+    this.observedSizes.clear();
+    this.offsetObserver?.disconnect();
+    this.offsetEvents?.abort();
+    cancelAnimationFrame(this.offsetFrame);
+    cancelAnimationFrame(this.correctionFrame);
+    this.inputEvents?.abort();
+    this.offsets.clear();
+    this.payload.searchRegistration?.unregisterFiles(this);
     this.stopAutoReview?.();
     cancelAnimationFrame(this.reviewedStackFrame);
     for (const model of this.fileModelCache.values()) {

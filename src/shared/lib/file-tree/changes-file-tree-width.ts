@@ -32,11 +32,13 @@ export const estimateChangesFileTreeWidth = (
   fileKeysWithDiscussions: ReadonlySet<string>,
   groupName: (category: ChangeFileCategory) => string,
   measure: MeasureText = measureText,
+  limit = Infinity,
 ): number => {
   let max = measure(searchPlaceholder, LABEL_FONT) + 48;
 
   const walk = (nodes: ChangesTreeNode[], depth: number) => {
     for (const node of nodes) {
+      if (Math.ceil(max + GUTTER) >= limit) return;
       if (node.type === 'folder' && node.category) {
         max = Math.max(
           max,
@@ -67,5 +69,5 @@ export const estimateChangesFileTreeWidth = (
   };
 
   walk(tree, 0);
-  return Math.ceil(max + GUTTER);
+  return Math.min(limit, Math.ceil(max + GUTTER));
 };

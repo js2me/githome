@@ -38,9 +38,12 @@
  * - avatar titles map to the right authors, zero page/console errors
  */
 import puppeteer from 'puppeteer-core';
+import { mockProxy } from './browser/mock-proxy.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:1420';
 const screenshotDir = process.env.GITHOME_SCREENSHOTS;
+const reviewPerf = process.env.GITHOME_REVIEW_PERF === '1';
+let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
 const AUTHORS = ['Alice Smith', 'Bob Jones', 'Carol White', 'Dave Black', 'Eve Green'];
@@ -496,6 +499,8 @@ const route = (url, postData, token, method) => {
     const id = Number(p.split('/').pop());
     return projects.find((pr) => pr.id === id) ?? projects[0];
   }
+  if (perfFixture && p.endsWith('/155/discussions')) return perfFixture.discussions;
+  if (perfFixture && p.endsWith('/155/diffs_batch.json')) return { diff_files: perfFixture.files };
   if (p.endsWith('/diffs_batch.json')) {
     if (p.includes('/156/') && searchParams.get('diff_id') === '1') return { diff_files: [generatedChange] };
     if (inlineThreadLayout && p.includes('/157/')) return { diff_files: [withWideCodeLine(tsxChange)] };
@@ -718,6 +723,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
+if (!reviewPerf) {
 const localePage = await browser.newPage();
 try {
   await localePage.setExtraHTTPHeaders({ 'Accept-Language': 'ru-RU' });
@@ -757,6 +763,7 @@ try {
 } finally {
   await localePage.close();
 }
+}
 
 const page = await browser.newPage();
 const pageErrors = [];
@@ -780,8 +787,7 @@ const openByLinkDetailRequests = [];
 const openByLinkSecondary = Promise.withResolvers();
 const mrAwards = [{ id: 1, name: 'thumbsup', user: secondUser }];
 let nextAwardId = 2;
-await page.setRequestInterception(true);
-page.on('request', (req) => {
+await mockProxy(page, '*/git-proxy/*', (req) => {
   const url = req.url();
   if (url.includes('/git-proxy/')) {
     const requestUrl = new URL(url);
@@ -901,6 +907,17 @@ page.on('request', (req) => {
     req.continue();
   }
 });
+
+if (reviewPerf) {
+  try {
+    const { runReviewPerf } = await import('./browser/review-perf.mjs');
+    await runReviewPerf({ page, base: BASE, setFixture: (fixture) => { perfFixture = fixture; } });
+    if (pageErrors.length) throw new Error(pageErrors.join('\n'));
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

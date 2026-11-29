@@ -1,313 +1,55 @@
-import { Check } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import { Link } from 'mobx-route/react';
 import type { CSSProperties } from 'react';
-import { cva } from 'yummies/css';
 import { cn } from '@/shared/lib/cn';
 import { codeFontSizeKey } from '@/shared/lib/code-view-preferences';
-import {
-  getDiffFileElementId,
-  getDiffFileHeaderRowId,
-} from '@/shared/lib/diff/diff-search';
-import { t } from '@/shared/lib/i18n';
+import { getDiffFileElementId } from '@/shared/lib/diff/diff-search';
 import type { FileGitDiff } from '../../model/file-git-diff';
-import { DiffThreadRow } from '../diff-rows';
-import { SearchHighlightedText, useRowSearchHighlight } from '../diff-search';
-import { CopyContentIcon } from '../icons/copy-content-icon';
-import { CopyNameIcon } from '../icons/copy-name-icon';
-import { CopyPathIcon } from '../icons/copy-path-icon';
-import { DiffFileContent } from './diff-file-content';
-import { DiffFileCopyButton } from './diff-file-copy-button';
-import { FileCommentForm } from './file-comment-form';
-
-const getFileNameFromPath = (path: string) => path.split('/').pop() ?? path;
-
-const canActivateDiffFile = (target: HTMLElement) =>
-  !target.closest('button, a, input, textarea, select, label, dialog');
-
-const getOpenInFilesHref = ({ meta, parent: { payload } }: FileGitDiff) => {
-  if (payload.openFileHref) return payload.openFileHref(meta.change);
-  const { markdownScope, headBranch, mergeRequestIid, mergeRequestVersionId } =
-    payload;
-  if (!markdownScope?.projectId || !meta.fileRef || !meta.filePath) return null;
-
-  const query = new URLSearchParams();
-  if (headBranch) {
-    query.set('branch', headBranch);
-  }
-  query.set('commit', meta.fileRef);
-  query.set('file', meta.filePath);
-  if (mergeRequestIid !== undefined) {
-    query.set('fromMr', String(mergeRequestIid));
-    if (mergeRequestVersionId)
-      query.set('fromMrVersion', String(mergeRequestVersionId));
-  }
-  return `/repository/${markdownScope.projectId}/files?${query.toString()}`;
-};
-
-const diffFileBadgeVariants = cva(
-  'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase',
-  {
-    variants: {
-      badge: {
-        new: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
-        deleted: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-200',
-        renamed:
-          'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-      },
-    },
-  },
-);
-
-const diffFileHeaderTextButtonVariants = cva(
-  'glass-control inline-flex h-7 items-center rounded-md px-2.5 text-xs font-semibold',
-);
+import { GitDiffFileCard } from './git-diff-file-card';
 
 export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
-  const {
-    meta,
-    content,
-    comments,
-    navigation,
-    parent: { payload },
-  } = model;
-
-  const {
-    change,
-    fileKey,
-    badge,
-    filePath,
-    fileThreads,
-    searchFilePath,
-    isActive,
-    additions,
-    deletions,
-  } = meta;
-
-  const { isFileExpanded, isReviewed, isInReviewedStack, isContentCollapsed } =
-    content;
-  const isExpanded = isFileExpanded && !isContentCollapsed;
-  const { showBody } = navigation;
-  const toggleLabel = t(isExpanded ? 'diff.collapseFile' : 'diff.expandFile');
-
-  const { isFileCommentOpen } = comments;
-
-  const {
-    canComment,
-    onResolveThread,
-    resolvingDiscussionId,
-    onReplyThread,
-    replyingDiscussionId,
-    replyErrorDiscussionId,
-    replyError,
-    onClearReplyError,
-    currentUserId,
-    onUpdateDiscussionNote,
-    onDeleteDiscussionNote,
-    updatingNoteKey,
-    deletingNoteKey,
-    updateNoteError,
-    deleteNoteErrorKey,
-    deleteNoteError,
-    onClearUpdateNoteError,
-    onClearDeleteNoteError,
-    isSubmittingComment,
-    submitCommentError,
-  } = payload;
-
-  const openInFilesHref = getOpenInFilesHref(model);
-  const headerRowId = getDiffFileHeaderRowId(fileKey);
-  const headerSearchHighlight = useRowSearchHighlight(headerRowId);
-
+  const { content, meta, viewport } = model;
+  const show = viewport.showBody;
+  const collapsed = content.isContentCollapsed || meta.isDiffContentHidden;
   return (
     <article
-      ref={navigation.attachArticle}
-      id={getDiffFileElementId(fileKey)}
-      data-diff-reviewed={isReviewed ? '' : undefined}
-      data-diff-in-reviewed-stack={isInReviewedStack ? '' : undefined}
+      ref={viewport.attachArticle}
+      id={getDiffFileElementId(model.fileKey)}
+      data-diff-reviewed={content.isReviewed ? '' : undefined}
+      data-diff-in-reviewed-stack={content.isInReviewedStack ? '' : undefined}
       data-diff-auto-reviewable={meta.isAutoReviewable}
-      data-diff-comment-editing={comments.isEditingComment}
+      data-diff-comment-editing={
+        show && (model.comments.isEditingComment || model.rows.hasEditors)
+      }
+      data-diff-placeholder={show ? undefined : ''}
       className={cn(
         'w-full min-w-0 rounded-lg border bg-white dark:bg-gray-900',
-        isActive
+        show && meta.isActive
           ? 'border-accent-blue ring-2 ring-[var(--color-accent-blue-ring)] dark:border-accent-blue'
           : 'border-[var(--diff-border)]',
       )}
+      style={
+        show
+          ? undefined
+          : ({
+              '--diff-code-font-size': `${codeFontSizeKey.value}px`,
+              minHeight:
+                viewport.measuredHeight > 0
+                  ? viewport.measuredHeight
+                  : collapsed
+                    ? '3.5rem'
+                    : `calc(${meta.deferredBodyHeight} + 3.5rem)`,
+            } as CSSProperties)
+      }
       onClickCapture={(event) => {
-        const target = event.target as HTMLElement;
-        if (canActivateDiffFile(target)) navigation.setActive();
+        if (
+          !(event.target as HTMLElement).closest(
+            'button, a, input, textarea, select, label, dialog',
+          )
+        )
+          model.navigation.setActive();
       }}
     >
-      <header className="git-diff-file-header sticky top-0 z-20 flex flex-wrap items-center gap-2.5 rounded-t-lg border-[var(--diff-border)] border-b bg-[var(--diff-header-bg)] px-3.5 py-2.5 sm:flex-nowrap">
-        <button
-          className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--color-fg-subtle)] transition hover:bg-[var(--color-accent-emphasis-hover)] dark:text-[var(--color-fg-muted)] dark:hover:bg-[var(--color-canvas-muted)]"
-          type="button"
-          title={toggleLabel}
-          aria-label={toggleLabel}
-          aria-expanded={isExpanded}
-          onClick={content.toggleFileExpanded}
-        >
-          <svg
-            aria-hidden="true"
-            className={cn(
-              'h-3.5 w-3.5 transition-transform',
-              isExpanded && 'rotate-90',
-            )}
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M6 4l4 4-4 4" />
-          </svg>
-        </button>
-        <div className="flex min-w-0 flex-1 basis-[calc(100%-3rem)] items-center gap-0.5 sm:basis-0">
-          {payload.renderFileAction && (
-            <span className="git-diff-file-reviewed-mark" aria-hidden="true">
-              <Check className="size-3.5" />
-            </span>
-          )}
-          <span className="min-w-0 truncate font-mono text-[13px] text-[var(--diff-code-text)]">
-            {headerSearchHighlight.ranges.length > 0 ? (
-              <SearchHighlightedText
-                text={searchFilePath}
-                ranges={headerSearchHighlight.ranges}
-                activeRange={headerSearchHighlight.activeRange}
-              />
-            ) : (
-              searchFilePath
-            )}
-          </span>
-          <div className="flex min-h-5 min-w-10 shrink-0 items-center">
-            {showBody && (
-              <>
-                <DiffFileCopyButton
-                  compact
-                  label={t('diff.copyPath')}
-                  icon={<CopyPathIcon />}
-                  getValue={() => filePath}
-                />
-                <DiffFileCopyButton
-                  compact
-                  label={t('diff.copyName')}
-                  icon={<CopyNameIcon />}
-                  getValue={() => getFileNameFromPath(filePath)}
-                />
-              </>
-            )}
-          </div>
-        </div>
-
-        {Math.max(additions, deletions) > 0 ? (
-          <span className="flex shrink-0 items-center gap-2 font-bold font-mono text-xs">
-            {additions > 0 && (
-              <span className="text-[var(--diff-stats-added)]">
-                +{additions}
-              </span>
-            )}
-            {deletions > 0 && (
-              <span className="text-[var(--diff-stats-removed)]">
-                −{deletions}
-              </span>
-            )}
-          </span>
-        ) : null}
-
-        {badge && (
-          <span className={diffFileBadgeVariants({ badge })}>{badge}</span>
-        )}
-
-        <div className="ml-2 flex shrink-0 items-center">
-          {!model.images &&
-            (showBody ? (
-              <DiffFileCopyButton
-                label={t('diff.copyContents')}
-                icon={<CopyContentIcon />}
-                getValue={content.copyFileContent}
-              />
-            ) : (
-              <span className="size-7" aria-hidden />
-            ))}
-          {openInFilesHref && (
-            <Link
-              className={cn(
-                diffFileHeaderTextButtonVariants(),
-                'ml-2 no-underline',
-              )}
-              href={openInFilesHref}
-              title={t('diff.openFileInFiles')}
-            >
-              {t('diff.openInFiles')}
-            </Link>
-          )}
-        </div>
-
-        {payload.renderFileAction?.(change, content.setReviewed)}
-
-        {canComment && (
-          <button
-            className={diffFileHeaderTextButtonVariants()}
-            type="button"
-            onClick={comments.toggleFileCommentOpen}
-          >
-            {isFileCommentOpen ? t('diff.hideComment') : t('diff.fileComment')}
-          </button>
-        )}
-      </header>
-
-      {isFileCommentOpen && (
-        <FileCommentForm
-          model={model}
-          isSubmitting={isSubmittingComment}
-          submitError={submitCommentError}
-        />
-      )}
-
-      {fileThreads.length > 0 && (
-        <div className="border-slate-200 border-b dark:border-[var(--color-border-default)]">
-          {fileThreads.map((thread) => (
-            <DiffThreadRow
-              key={`file-thread:${thread.discussionId}`}
-              thread={thread}
-              onResolveThread={onResolveThread}
-              resolvingDiscussionId={resolvingDiscussionId}
-              onReplyThread={onReplyThread}
-              replyingDiscussionId={replyingDiscussionId}
-              replyErrorDiscussionId={replyErrorDiscussionId}
-              replyError={replyError}
-              onClearReplyError={onClearReplyError}
-              placement="file"
-              currentUserId={currentUserId}
-              onUpdateNote={onUpdateDiscussionNote}
-              onDeleteNote={onDeleteDiscussionNote}
-              updatingNoteKey={updatingNoteKey}
-              deletingNoteKey={deletingNoteKey}
-              updateNoteError={updateNoteError}
-              deleteNoteErrorKey={deleteNoteErrorKey}
-              deleteNoteError={deleteNoteError}
-              onClearUpdateNoteError={onClearUpdateNoteError}
-              onClearDeleteNoteError={onClearDeleteNoteError}
-              markdownScope={payload.markdownScope}
-            />
-          ))}
-        </div>
-      )}
-
-      {showBody ? (
-        <DiffFileContent model={model} />
-      ) : !isContentCollapsed ? (
-        <div
-          aria-hidden
-          style={
-            {
-              '--diff-code-font-size': `${codeFontSizeKey.value}px`,
-              height: meta.deferredBodyHeight,
-            } as CSSProperties
-          }
-        />
-      ) : null}
+      {show && <GitDiffFileCard model={model} />}
     </article>
   );
 });

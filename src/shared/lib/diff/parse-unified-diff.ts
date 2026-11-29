@@ -1,3 +1,5 @@
+import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
+
 export type DiffLineType = 'context' | 'add' | 'delete' | 'no-newline';
 
 export interface DiffDisplayLine {
@@ -46,6 +48,23 @@ export const getUnifiedDiffStats = (raw: string) => {
   }
 
   return { hunks, lines, additions, deletions };
+};
+
+const rawStats = new WeakMap<
+  ReviewFileChange,
+  {
+    patch: string;
+    stats: ReturnType<typeof getUnifiedDiffStats>;
+  }
+>();
+
+export const getChangePatchStats = (change: ReviewFileChange) => {
+  const patch = change.diff || '';
+  const previous = rawStats.get(change);
+  if (previous?.patch === patch) return previous.stats;
+  const stats = getUnifiedDiffStats(patch);
+  rawStats.set(change, { patch, stats });
+  return stats;
 };
 
 export const parseUnifiedDiff = (raw: string): ParsedFileDiff => {

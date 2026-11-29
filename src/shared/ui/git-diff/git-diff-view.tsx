@@ -10,7 +10,7 @@ export const GitDiffView = withPropsViewModel(
   GitDiffVM,
   ({
     model: {
-      payload: { changes, hiddenFileKeys, renderFileAction },
+      payload: { changes, hiddenFileKeys, fileReview },
       visibleFiles,
       reviewedStackAnchor,
       listRef,
@@ -47,7 +47,7 @@ export const GitDiffView = withPropsViewModel(
 
     return (
       <>
-        {renderFileAction && hiddenFileKeys?.size !== changes.length && (
+        {fileReview && hiddenFileKeys?.size !== changes.length && (
           <div className="mb-2 flex justify-end">
             <button
               className="glass-control rounded-md px-2.5 py-1.5 font-semibold text-xs disabled:opacity-50"

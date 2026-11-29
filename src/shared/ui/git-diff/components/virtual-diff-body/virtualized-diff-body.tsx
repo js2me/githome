@@ -1,16 +1,19 @@
-import { useWindowVirtualizer } from '@tanstack/react-virtual';
+import {
+  defaultRangeExtractor,
+  useWindowVirtualizer,
+} from '@tanstack/react-virtual';
 import { observer } from 'mobx-react-lite';
 import { codeFontSizeKey } from '@/shared/lib/code-view-preferences';
 import type { FileGitDiff } from '../../model/file-git-diff';
-import { getDiffRowLayoutClassName } from './diff-row-layout';
-import { VirtualDiffRowView } from './virtual-diff-row-view';
+import { DiffRowFrame } from './diff-row-frame';
 
 export const VirtualizedDiffBody = observer(
   ({ file }: { file: FileGitDiff }) => {
     const { navigation } = file;
-    const rows = file.rows.virtualRows;
+    const rows = file.rows.baseVirtualRows;
     const fontSize = codeFontSizeKey.value;
     const lineHeight = fontSize * 1.6;
+    const pinned = file.rows.pinnedIndices;
     const virtualizer = useWindowVirtualizer<HTMLDivElement>({
       count: rows.length,
       estimateSize: (index) => {
@@ -18,10 +21,15 @@ export const VirtualizedDiffBody = observer(
         if (!row || row.type === 'line') return lineHeight;
         return row.estimatedHeight;
       },
-      getItemKey: (index) => rows[index]?.id ?? index,
+      getItemKey: file.rows.getItemKey,
       overscan: 24,
+      rangeExtractor: (range) => {
+        const visible = defaultRangeExtractor(range);
+        return pinned.size
+          ? [...new Set([...visible, ...pinned])].sort((a, b) => a - b)
+          : visible;
+      },
       scrollMargin: navigation.scrollMargin,
-      measureElement: (element) => element.getBoundingClientRect().height,
     });
 
     return (
@@ -44,9 +52,7 @@ export const VirtualizedDiffBody = observer(
               <div
                 key={row.id}
                 data-index={virtualRow.index}
-                data-diff-row-id={row.id}
                 ref={virtualizer.measureElement}
-                className={getDiffRowLayoutClassName(row)}
                 style={{
                   position: 'absolute',
                   top: 0,
@@ -55,7 +61,7 @@ export const VirtualizedDiffBody = observer(
                   transform: `translateY(${virtualRow.start - navigation.scrollMargin}px)`,
                 }}
               >
-                <VirtualDiffRowView row={row} file={file} />
+                <DiffRowFrame row={row} index={virtualRow.index} file={file} />
               </div>
             );
           })}

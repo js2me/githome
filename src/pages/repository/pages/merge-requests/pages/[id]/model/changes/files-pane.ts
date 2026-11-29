@@ -13,11 +13,19 @@ export class MrFilesPane {
   @observable accessor maxWidth = MAX_WIDTH;
   @observable accessor resizing = false;
 
+  @observable accessor manualWidth = false;
+
   private sidebar: HTMLElement | null = null;
   private workspace: HTMLElement | null = null;
   private observer?: ResizeObserver;
   private naturalWidth: number | null = null;
-  constructor(private readonly state: { filesPaneWidth: number | null }) {}
+  constructor(private readonly state: { filesPaneWidth: number | null }) {
+    this.manualWidth = state.filesPaneWidth !== null;
+  }
+
+  get autoTreeWidthLimit() {
+    return MAX_AUTO_WIDTH - PANE_GUTTER;
+  }
   private drag?: {
     pointerId: number;
     startX: number;
@@ -72,6 +80,7 @@ export class MrFilesPane {
     if (next === this.width) return;
     this.width = next;
     this.state.filesPaneWidth = next;
+    this.manualWidth = true;
     this.applyWidth(next);
   }
 

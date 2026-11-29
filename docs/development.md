@@ -40,6 +40,8 @@ GitLab, GitHub и Bitbucket Cloud используют виджет `src/widgets
 
 Для проверки интерфейса на моках запустите Vite и выполните `pnpm check:browser` для GitLab или `pnpm check:browser:forge` для GitHub и Bitbucket. Если Vite работает не на порту 1420, передайте URL через `BASE`.
 
+Для замеров дерева и диффа запустите production-рендерер (`pnpm build:app` и `pnpm preview`) и выполните `BASE=http://localhost:4173 pnpm check:browser:review-perf`. Команда гоняет синтетические MR в Chromium, выводит p50/p95 для дерева, перехода к диффу и подсветки, а также считает длинные задачи и полные карточки. По умолчанию 20 прогонов после прогрева. Для быстрой локальной проверки задайте `GITHOME_REVIEW_PERF_RUNS=3`. Сравнивайте сборки на одной машине, не запуская другие браузерные тесты одновременно.
+
 ## Сборка Electron
 
 ```bash

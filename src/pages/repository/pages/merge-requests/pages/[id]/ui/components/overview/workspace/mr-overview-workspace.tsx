@@ -39,7 +39,12 @@ export const MrOverviewWorkspace = observer(
         {...(model.commits.selectedId
           ? getGitlabCommitProps(model)
           : getGitlabReviewProps(model))}
-        onTreeWidthChange={model.filesPane.setNaturalWidth}
+        treeNaturalWidthLimit={model.filesPane.autoTreeWidthLimit}
+        onTreeWidthChange={
+          model.filesPane.manualWidth
+            ? undefined
+            : model.filesPane.setNaturalWidth
+        }
         fileTreeState={model.reviewSession.fileTree}
         layout={({ tree, content }) => (
           <div

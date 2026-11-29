@@ -1,12 +1,11 @@
 import { Check } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { ReviewFileButtonVM } from './model';
+import type { FileReviewState } from './model';
 
-export const ReviewFileButton = withPropsViewModel(
-  ReviewFileButtonVM,
-  ({ model }) => {
+export const ReviewFileButton = observer(
+  ({ model }: { model: FileReviewState }) => {
     const { checked, saving, verifying, disabled, toggle } = model;
     const label = checked
       ? t('review.unmarkAsViewed')

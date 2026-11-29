@@ -27,6 +27,7 @@
     "lint:fix": "biome check --write src",
     "test": "vitest run",
     "check:browser": "node scripts/browser-check.mjs",
+    "check:browser:review-perf": "cross-env GITHOME_REVIEW_PERF=1 node scripts/browser-check.mjs",
     "check:browser:forge": "node scripts/browser-forge-check.mjs",
     "postinstall": "node node_modules/electron/install.js",
     "link:debug:packages": "npx --yes packalink"

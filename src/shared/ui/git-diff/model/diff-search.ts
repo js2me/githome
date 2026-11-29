@@ -39,6 +39,7 @@ export class DiffSearchVM extends VM<{
     },
   });
   private visibilityObserver?: IntersectionObserver;
+  private filesOwner?: object;
   private readonly files = new Map<string, DiffSearchFileEntry>();
   private readonly scrollHandlers = new Map<string, (rowId: string) => void>();
   private matches: DiffSearchMatch[] = [];
@@ -128,19 +129,31 @@ export class DiffSearchVM extends VM<{
     this.scheduleSearch();
   }
 
-  @actionBound registerFile(
-    fileKey: string,
-    entry: DiffSearchFileEntry,
-    scrollToRow: (rowId: string) => void,
+  @actionBound registerFiles(
+    owner: object,
+    files: Iterable<
+      readonly [string, DiffSearchFileEntry, (rowId: string) => void]
+    >,
   ) {
-    this.files.set(fileKey, entry);
-    this.scrollHandlers.set(fileKey, scrollToRow);
-    if (this.query.trim()) this.scheduleSearch();
+    this.filesOwner = owner;
+    this.files.clear();
+    this.scrollHandlers.clear();
+    for (const [key, entry, handler] of files) {
+      this.files.set(key, entry);
+      this.scrollHandlers.set(key, handler);
+    }
+    this.invalidateFiles();
   }
 
-  @actionBound unregisterFile(fileKey: string) {
-    this.files.delete(fileKey);
-    this.scrollHandlers.delete(fileKey);
+  @actionBound unregisterFiles(owner: object) {
+    if (this.filesOwner !== owner) return;
+    this.filesOwner = undefined;
+    this.files.clear();
+    this.scrollHandlers.clear();
+    this.invalidateFiles();
+  }
+
+  @actionBound invalidateFiles() {
     if (this.query.trim()) this.scheduleSearch();
   }
 

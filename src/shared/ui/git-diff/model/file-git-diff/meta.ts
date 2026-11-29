@@ -1,17 +1,17 @@
-import { actionBound, computed, observable } from 'mobx';
+import { actionBound, compareShallow, computed, observableRef } from 'mobx';
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
-import { getUnifiedDiffStats } from '@/shared/lib/diff/parse-unified-diff';
-import { isImageChange } from '@/shared/lib/gitlab/diff/is-image-change';
 import {
-  getFileLevelThreadsForChange,
-  indexDiffDiscussionsForChange,
-} from '@/shared/lib/gitlab/discussions/diff-discussions';
+  getChangePatchStats,
+  getUnifiedDiffStats,
+} from '@/shared/lib/diff/parse-unified-diff';
+import { isImageChange } from '@/shared/lib/gitlab/diff/is-image-change';
+import { getThreadsForChange } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import type { FileGitDiff } from '.';
 import { getChangeBadge, getChangePath, getExpandFilePath } from './helpers';
 
 export class FileGitDiffMeta {
-  @observable accessor change: GitLabMergeRequestChangeDC;
+  @observableRef accessor change: GitLabMergeRequestChangeDC;
 
   constructor(
     private readonly file: FileGitDiff,
@@ -29,10 +29,10 @@ export class FileGitDiffMeta {
 
   @computed
   get isAutoReviewable() {
-    const { content, images, parent } = this.file;
+    const { content, parent } = this.file;
     if (
-      !parent.payload.onAutoReviewFile ||
-      !this.file.navigation.showBody ||
+      !parent.payload.autoReviewEnabled ||
+      !this.file.viewport.hasShownBody ||
       content.isReviewed ||
       !content.isFileExpanded ||
       content.isContentCollapsed ||
@@ -40,6 +40,7 @@ export class FileGitDiffMeta {
     ) {
       return false;
     }
+    const { images } = this.file;
     return images
       ? [images.before, images.after].every(
           ({ status }) => status === 'ready' || status === 'missing',
@@ -115,19 +116,22 @@ export class FileGitDiffMeta {
     return this.file.parent.payload.activeFile?.get() === this.fileKey;
   }
 
-  @computed
-  get discussions() {
-    return this.file.parent.payload.discussions;
+  @computed({ equals: compareShallow })
+  private get discussions() {
+    return this.file.parent.discussionIndex.forChange(this.change);
   }
 
   @computed
+  private get threads() {
+    return getThreadsForChange(this.discussions, this.change);
+  }
+
   get threadIndex() {
-    return indexDiffDiscussionsForChange(this.discussions, this.change);
+    return this.threads.threadIndex;
   }
 
-  @computed
   get fileThreads() {
-    return getFileLevelThreadsForChange(this.discussions, this.change);
+    return this.threads.fileThreads;
   }
 
   @computed
@@ -145,7 +149,10 @@ export class FileGitDiffMeta {
 
   @computed
   private get diffStats() {
-    return getUnifiedDiffStats(this.file.content.effectiveDiff);
+    const patch = this.file.content.effectiveDiff;
+    return patch && patch === this.change.diff
+      ? getChangePatchStats(this.change)
+      : getUnifiedDiffStats(patch);
   }
 
   @computed

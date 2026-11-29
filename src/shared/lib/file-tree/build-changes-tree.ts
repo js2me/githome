@@ -1,6 +1,6 @@
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
-import { getUnifiedDiffStats } from '@/shared/lib/diff/parse-unified-diff';
+import { getChangePatchStats } from '@/shared/lib/diff/parse-unified-diff';
 import { isImageChange } from '@/shared/lib/gitlab/diff/is-image-change';
 import {
   type ChangeFileCategory,
@@ -71,8 +71,7 @@ const getChangeDiffStats = (change: GitLabMergeRequestChangeDC) => {
   if (cached) return cached;
 
   const image = isImageChange(change);
-  const parsed =
-    !image && change.diff ? getUnifiedDiffStats(change.diff) : null;
+  const parsed = !image && change.diff ? getChangePatchStats(change) : null;
   const stats = {
     additions: image
       ? 0
@@ -138,6 +137,10 @@ export const buildChangesTree = (
     children: [],
   };
 
+  const folders = new WeakMap<
+    ChangesTreeFolder,
+    Map<string, ChangesTreeFolder>
+  >();
   for (const change of changes) {
     const filePath = getChangeDisplayPath(change);
     const segments = filePath.split('/');
@@ -148,16 +151,15 @@ export const buildChangesTree = (
     }
 
     let current = root;
-    const folderSegments: string[] = [];
-
-    for (const segment of segments) {
-      folderSegments.push(segment);
-      const folderPath = folderSegments.join('/');
-
-      let folder = current.children.find(
-        (node): node is ChangesTreeFolder =>
-          node.type === 'folder' && node.name === segment,
-      );
+    let folderPath = '';
+    for (const [index, segment] of segments.entries()) {
+      folderPath = index ? `${folderPath}/${segment}` : segment;
+      let children = folders.get(current);
+      if (!children) {
+        children = new Map();
+        folders.set(current, children);
+      }
+      let folder = children.get(segment);
 
       if (!folder) {
         folder = {
@@ -167,6 +169,7 @@ export const buildChangesTree = (
           children: [],
         };
         current.children.push(folder);
+        children.set(segment, folder);
       }
 
       current = folder;

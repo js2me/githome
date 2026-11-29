@@ -1,5 +1,14 @@
-import { actionBound, computed, observable, reaction } from 'mobx';
-import { buildDiffVirtualRows } from '@/shared/lib/diff/build-diff-virtual-rows';
+import {
+  actionBound,
+  compareShallow,
+  computed,
+  observable,
+  reaction,
+} from 'mobx';
+import {
+  buildDiffVirtualRows,
+  type VirtualDiffRow,
+} from '@/shared/lib/diff/build-diff-virtual-rows';
 import {
   getOrderedCommentableLineKeys,
   getSelectionEndKey,
@@ -7,12 +16,59 @@ import {
 } from '@/shared/lib/diff/diff-line-selection';
 import type { FileGitDiff } from '.';
 
+export const indexDiffRows = (rows: readonly VirtualDiffRow[]) => {
+  const byId = new Map<string, number>();
+  const formAfter = new Map<string, number>();
+  let activeLine: string | null = null;
+  for (const [index, row] of rows.entries()) {
+    byId.set(row.id, index);
+    if (row.type === 'line') {
+      activeLine = row.lineKey;
+      if (activeLine && !formAfter.has(activeLine)) {
+        formAfter.set(activeLine, index);
+      }
+    } else if (
+      row.type === 'thread' &&
+      activeLine === row.lineKey &&
+      activeLine
+    ) {
+      if (formAfter.get(activeLine) === index - 1)
+        formAfter.set(activeLine, index);
+    } else {
+      activeLine = null;
+    }
+  }
+  return { byId, formAfter };
+};
+
 export class FileGitDiffRows {
   private static readonly VIRTUALIZE_ROW_THRESHOLD = 80;
 
   constructor(private readonly file: FileGitDiff) {}
 
   private readonly expandedThreads = observable.set<string>();
+
+  private readonly editors = observable.map<string, string>();
+
+  @actionBound setEditor(rowId: string, editor: string, active: boolean) {
+    const key = `${rowId}\0${editor}`;
+    if (active) this.editors.set(key, rowId);
+    else this.editors.delete(key);
+  }
+
+  get hasEditors() {
+    return this.editors.size > 0;
+  }
+
+  @computed get pinnedIndices() {
+    const result = new Set<number>();
+    for (const rowId of this.editors.values()) {
+      const index = this.indexOfRow(rowId);
+      if (index >= 0) result.add(index);
+    }
+    if (this.commentForm) result.add(this.commentForm.index);
+    return result;
+  }
 
   isThreadExpanded = (discussionId: string) =>
     this.expandedThreads.has(discussionId);
@@ -23,31 +79,26 @@ export class FileGitDiffRows {
     else this.expandedThreads.add(discussionId);
   }
 
+  private stopWatchingThreads?: () => void;
+
   watchResolvedThreads() {
-    return reaction(
-      () =>
-        new Set(
-          this.virtualRows.flatMap((row) =>
-            row.type === 'thread' && row.thread.resolved
-              ? [row.thread.discussionId]
-              : [],
-          ),
-        ),
-      (resolved, previous) => {
-        for (const id of resolved) {
-          if (!previous?.has(id)) this.expandedThreads.delete(id);
-        }
+    this.stopWatchingThreads ??= reaction(
+      () => {
+        const ids = new Set<string>();
+        for (const threads of this.file.meta.threadIndex.values())
+          for (const thread of threads)
+            if (thread.resolved) ids.add(thread.discussionId);
+        return ids;
       },
-      { fireImmediately: true },
+      (resolved, previous) => {
+        for (const id of resolved)
+          if (!previous?.has(id)) this.expandedThreads.delete(id);
+      },
     );
   }
 
-  @computed get layoutKey() {
-    return JSON.stringify([
-      this.virtualRows.map((row) => row.id),
-      Array.from(this.expandedThreads),
-      this.file.selection.formKey,
-    ]);
+  dispose() {
+    this.stopWatchingThreads?.();
   }
 
   private get expandConfig() {
@@ -84,7 +135,6 @@ export class FileGitDiffRows {
       change: meta.change,
       parsed: content.parsed,
       threadIndex: meta.threadIndex,
-      commentFormLineKey: null,
       expand: this.expandConfig,
     });
   }
@@ -106,20 +156,35 @@ export class FileGitDiffRows {
   }
 
   @computed
-  get virtualRows() {
-    const { content, meta } = this.file;
-    const commentFormLineKey = this.commentFormLineKey;
+  private get indexes() {
+    return indexDiffRows(this.baseVirtualRows);
+  }
 
-    if (!commentFormLineKey) return this.baseVirtualRows;
-    if (!content.parsed) return [];
+  indexOfRow(rowId: string) {
+    if (rowId.startsWith('comment-form:')) {
+      return (
+        this.indexes.formAfter.get(rowId.slice('comment-form:'.length)) ?? -1
+      );
+    }
+    return this.indexes.byId.get(rowId) ?? -1;
+  }
 
-    return buildDiffVirtualRows({
-      change: meta.change,
-      parsed: content.parsed,
-      threadIndex: meta.threadIndex,
-      commentFormLineKey,
-      expand: this.expandConfig,
-    });
+  @computed get commentForm() {
+    const lineKey = this.commentFormLineKey;
+    if (!lineKey) return undefined;
+    const index = this.indexes.formAfter.get(lineKey);
+    if (index === undefined) return undefined;
+    return { index, id: `comment-form:${lineKey}`, lineKey };
+  }
+
+  @computed({ equals: compareShallow })
+  private get orderedRowIds() {
+    return this.baseVirtualRows.map(({ id }) => id);
+  }
+
+  @computed get getItemKey() {
+    const ids = this.orderedRowIds;
+    return (index: number) => ids[index] ?? index;
   }
 
   @computed
@@ -139,7 +204,7 @@ export class FileGitDiffRows {
 
   @computed
   get searchLines() {
-    return this.virtualRows
+    return this.baseVirtualRows
       .filter((row) => row.type === 'line')
       .map((row) => ({
         rowId: row.id,

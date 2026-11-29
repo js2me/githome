@@ -52,3 +52,22 @@ describe('changes file tree width', () => {
     expect(width(grouped)).toBe(width(withStats) + 16);
   });
 });
+
+it('stops measuring once the pane cap is reached', () => {
+  const paths = ['a'.repeat(120), 'b'.repeat(120), 'c'.repeat(120)];
+  const tree = buildChangesTree(paths.map((path) => change(path)));
+  const measured: string[] = [];
+  const estimate = estimateChangesFileTreeWidth(
+    tree,
+    'Search',
+    new Set(),
+    (category) => category,
+    (text) => {
+      measured.push(text);
+      return text.length * 8;
+    },
+    361,
+  );
+  expect(estimate).toBe(361);
+  expect(measured).toEqual(['Search', paths[0]]);
+});

@@ -1,3 +1,5 @@
+import { revealDiffFileElement } from '../navigation/scroll-to-diff-file';
+
 const DRAFT_SELECTOR = '[data-review-draft]';
 const INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
@@ -82,13 +84,7 @@ const captureAnchor = (workspace: HTMLElement): Anchor | undefined => {
 const findAnchorFile = (workspace: HTMLElement, anchor: Anchor) => {
   const file = document.getElementById(anchor.fileId);
   if (!file || !workspace.contains(file)) return null;
-  if (file.hasAttribute('data-diff-in-reviewed-stack')) {
-    const stack = file.parentElement?.querySelector<HTMLDetailsElement>(
-      ':scope > [data-diff-reviewed-stack]',
-    );
-    if (stack) stack.open = true;
-  }
-  return file;
+  return revealDiffFileElement(file, anchor.target);
 };
 
 const scrollToPosition = (workspace: HTMLElement, saved: Position) => {

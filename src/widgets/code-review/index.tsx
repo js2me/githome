@@ -7,7 +7,6 @@ import { ChangesFileGroupingToggle } from '@/shared/ui/changes-file-tree/groupin
 import { GitDiff } from '@/shared/ui/git-diff';
 import { DiffSearchProvider } from '@/shared/ui/git-diff/components/diff-search';
 import type { GitDiffProps } from '@/shared/ui/git-diff/model/git-diff-vm';
-import { ReviewFileButton } from '@/shared/ui/review-file-button';
 import type { ReviewedFiles } from '@/shared/ui/review-file-button/model';
 import type { AutoReviewMode } from './auto-review-mode';
 import { AutoReviewToggle } from './auto-review-toggle';
@@ -20,8 +19,9 @@ export type CodeReviewDiff = Omit<
   GitDiffProps,
   | 'activeFile'
   | 'onActiveFileChange'
-  | 'renderFileAction'
-  | 'onAutoReviewFile'
+  | 'fileReview'
+  | 'autoReviewEnabled'
+  | 'discussionIndex'
   | 'hiddenFileKeys'
 >;
 
@@ -43,6 +43,7 @@ export interface CodeReviewProps {
   treeData?: ReviewData;
   navigation?: ActiveDiffFile;
   onSelectFile?: (fileKey: string) => void;
+  treeNaturalWidthLimit?: number;
   onTreeWidthChange?: (width: number) => void;
   fileTreeState?: ReviewFileTreeState;
   treeFooter?: ReactNode;
@@ -52,13 +53,6 @@ export interface CodeReviewProps {
   layout?: (regions: Regions) => ReactNode;
 }
 
-const fileCanAutoMark = (article: HTMLElement) =>
-  Boolean(
-    article.querySelector(
-      '[data-diff-review-toggle][aria-pressed="false"]:enabled:not([aria-busy])',
-    ),
-  );
-
 export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
   const {
     revision,
@@ -66,6 +60,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
     treeData = diff,
     onSelectFile,
     onTreeWidthChange,
+    treeNaturalWidthLimit,
     treeFooter,
     status,
     footer,
@@ -89,7 +84,9 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
     <>
       {treeData && (
         <ChangesFileTree
-          {...treeData}
+          changes={treeData.changes}
+          discussionIndex={model.treeDiscussionIndex}
+          naturalWidthLimit={treeNaturalWidthLimit}
           activeFile={navigation.activeFile}
           onSelectFile={onSelectFile ?? navigation.jumpToFile}
           headerAction={treeActions}
@@ -109,40 +106,12 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
         <GitDiff
           key={revision}
           {...diff}
+          discussionIndex={model.diffDiscussionIndex}
           hiddenFileKeys={model.hiddenFileKeys}
           activeFile={navigation.activeFile}
           onActiveFileChange={navigation.selectActiveFile}
-          renderFileAction={
-            fileReview &&
-            ((change, onReviewedChange) => (
-              <ReviewFileButton
-                review={fileReview.store}
-                change={change}
-                head={fileReview.head}
-                base={fileReview.base}
-                onReviewedChange={onReviewedChange}
-              />
-            ))
-          }
-          onAutoReviewFile={
-            fileReview && autoReview?.enabled
-              ? (change, article) => {
-                  if (
-                    !fileReview.head ||
-                    !fileReview.store.isReady ||
-                    !fileCanAutoMark(article)
-                  )
-                    return false;
-                  fileReview.store.setReviewed(
-                    change,
-                    fileReview.head,
-                    fileReview.base,
-                    true,
-                  );
-                  return true;
-                }
-              : undefined
-          }
+          fileReview={fileReview}
+          autoReviewEnabled={autoReview?.enabled}
         />
       )}
       {footer}

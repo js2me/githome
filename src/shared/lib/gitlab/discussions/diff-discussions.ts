@@ -4,7 +4,6 @@ import type {
   GitLabNoteDC,
   GitLabNotePositionDC,
 } from '@/shared/api/gitlab';
-import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
 
 export interface InlineDiffThread {
@@ -267,41 +266,27 @@ const buildInlineThread = (
   return thread;
 };
 
-export const indexDiffDiscussionsForChange = (
-  discussions: GitLabDiscussionDC[],
+export const getThreadsForChange = (
+  matchingDiscussions: readonly GitLabDiscussionDC[],
   change: GitLabMergeRequestChangeDC,
-): Map<string, InlineDiffThread[]> => {
-  const index = new Map<string, InlineDiffThread[]>();
-
-  for (const discussion of discussions) {
-    const anchorNote = getDiscussionAnchorNote(discussion);
-
-    if (!anchorNote?.position) {
-      continue;
-    }
-
-    const keys = getDiffLineKeysForChange(anchorNote.position, change);
-    if (keys.length === 0) {
-      continue;
-    }
-
+) => {
+  const threadIndex = new Map<string, InlineDiffThread[]>();
+  const fileThreads: InlineDiffThread[] = [];
+  for (const discussion of matchingDiscussions) {
+    const position = getDiscussionAnchorNote(discussion)?.position;
+    if (!position) continue;
     const thread = buildInlineThread(discussion);
-    if (!thread) {
-      continue;
-    }
-
+    if (!thread) continue;
+    const keys = getDiffLineKeysForChange(position, change);
+    if (!keys.length) fileThreads.push(thread);
     for (const key of keys) {
-      const threads = index.get(key) ?? [];
-      if (threads.some((item) => item.discussionId === thread.discussionId)) {
-        continue;
-      }
-
+      const threads = threadIndex.get(key) ?? [];
+      if (threads.some((item) => item.discussionId === discussion.id)) continue;
       threads.push(thread);
-      index.set(key, threads);
+      threadIndex.set(key, threads);
     }
   }
-
-  return index;
+  return { threadIndex, fileThreads };
 };
 
 export const indexDiffDiscussions = (
@@ -334,65 +319,64 @@ export const indexDiffDiscussions = (
   return index;
 };
 
-export const buildChangeFileKeysWithDiscussions = (
-  discussions: GitLabDiscussionDC[],
-  changes: GitLabMergeRequestChangeDC[],
-): Set<string> => {
-  const keys = new Set<string>();
+type ChangePaths = Pick<GitLabMergeRequestChangeDC, 'old_path' | 'new_path'>;
+const emptyDiscussions: readonly GitLabDiscussionDC[] = [];
 
-  for (const discussion of discussions) {
-    if (isSystemActivityDiscussion(discussion)) {
-      continue;
+export const createReviewDiscussionIndex = (
+  discussions: readonly GitLabDiscussionDC[],
+) => {
+  const paths = new Map<
+    string,
+    { order: number; discussion: GitLabDiscussionDC }[]
+  >();
+  for (const [order, discussion] of discussions.entries()) {
+    const position = getDiscussionAnchorNote(discussion)?.position;
+    if (!position || !discussion.notes.some((note) => !note.system)) continue;
+    const oldPath = normalizeDiffPath(position.old_path);
+    const newPath = normalizeDiffPath(position.new_path);
+    const entry = { order, discussion };
+    for (const path of [oldPath, oldPath === newPath ? '' : newPath]) {
+      if (!path) continue;
+      const matches = paths.get(path);
+      if (matches) matches.push(entry);
+      else paths.set(path, [entry]);
     }
-
-    if (getUserDiscussionNotes(discussion).length === 0) {
-      continue;
-    }
-
-    const anchorNote = getDiscussionAnchorNote(discussion);
-    if (!anchorNote?.position) {
-      continue;
-    }
-
-    for (const change of changes) {
-      if (positionMatchesChange(anchorNote.position, change)) {
-        keys.add(getDiffFileKey(change.old_path, change.new_path));
+  }
+  return {
+    hasChange: ({ old_path, new_path }: ChangePaths) =>
+      paths.has(normalizeDiffPath(old_path)) ||
+      paths.has(normalizeDiffPath(new_path)),
+    forChange: ({
+      old_path,
+      new_path,
+    }: ChangePaths): readonly GitLabDiscussionDC[] => {
+      const oldMatches = paths.get(normalizeDiffPath(old_path));
+      const newMatches = paths.get(normalizeDiffPath(new_path));
+      if (!oldMatches || !newMatches || oldMatches === newMatches)
+        return (
+          (oldMatches ?? newMatches)?.map(({ discussion }) => discussion) ??
+          emptyDiscussions
+        );
+      const result: GitLabDiscussionDC[] = [];
+      let oldIndex = 0;
+      let newIndex = 0;
+      while (oldIndex < oldMatches.length || newIndex < newMatches.length) {
+        const old = oldMatches[oldIndex];
+        const next = newMatches[newIndex];
+        if (!next || (old && old.order <= next.order)) {
+          result.push(old.discussion);
+          oldIndex++;
+          if (next?.order === old.order) newIndex++;
+        } else {
+          result.push(next.discussion);
+          newIndex++;
+        }
       }
-    }
-  }
-
-  return keys;
+      return result;
+    },
+  };
 };
-
-export const getFileLevelThreadsForChange = (
-  discussions: GitLabDiscussionDC[],
-  change: GitLabMergeRequestChangeDC,
-): InlineDiffThread[] => {
-  const threads: InlineDiffThread[] = [];
-
-  for (const discussion of discussions) {
-    const anchorNote = getDiscussionAnchorNote(discussion);
-    if (!anchorNote?.position) {
-      continue;
-    }
-
-    if (!positionMatchesChange(anchorNote.position, change)) {
-      continue;
-    }
-
-    const hasLineKey =
-      getDiffLineKeysForChange(anchorNote.position, change).length > 0;
-    if (hasLineKey) {
-      continue;
-    }
-
-    const thread = buildInlineThread(discussion);
-    if (!thread) {
-      continue;
-    }
-
-    threads.push(thread);
-  }
-
-  return threads;
-};
+export type ReviewDiscussionIndex = ReturnType<
+  typeof createReviewDiscussionIndex
+>;
+export const emptyReviewDiscussionIndex = createReviewDiscussionIndex([]);

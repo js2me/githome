@@ -1,6 +1,6 @@
 import type { BundledLanguage, Highlighter } from 'shiki/bundle/web';
 import { bundledLanguages, createHighlighter } from 'shiki/bundle/web';
-import type { ThemeRegistration } from 'shiki/core';
+import type { GrammarState, ThemeRegistration } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import type { ParsedFileDiff } from '@/shared/lib/diff/parse-unified-diff';
 import { getDiffLineTokenKey } from './diff-line-token-key';
@@ -271,10 +271,11 @@ export class SyntaxHighlighter {
     }
   }
 
-  private async tokenizeSource(
+  private async tokenize(
     source: string,
     lang: SyntaxLanguage,
     theme: SyntaxTheme,
+    grammarState?: GrammarState,
   ) {
     const highlighter = await this.getHighlighter();
     if (
@@ -284,18 +285,39 @@ export class SyntaxHighlighter {
     ) {
       await highlighter.loadTheme(theme);
     }
-    const { tokens } = highlighter.codeToTokens(source, {
+    const result = highlighter.codeToTokens(source, {
       lang: lang as BundledLanguage,
       theme,
+      grammarState,
     });
 
-    return tokens.map((line) =>
+    const tokens = result.tokens.map((line) =>
       line.map((token) => ({
         content: token.content,
         color: token.color,
         fontStyle: token.fontStyle,
       })),
     );
+    return { tokens, grammarState: result.grammarState };
+  }
+
+  private async tokenizeSource(
+    source: string,
+    lang: SyntaxLanguage,
+    theme: SyntaxTheme,
+  ) {
+    return (await this.tokenize(source, lang, theme)).tokens;
+  }
+
+  async tokenizeDiffChunk(
+    lines: string[],
+    lang: SyntaxLanguage,
+    theme: SyntaxTheme,
+    grammarState?: GrammarState,
+  ) {
+    if (!(await this.ensureLanguage(lang)))
+      return { tokens: [], grammarState: undefined };
+    return this.tokenize(lines.join('\n'), lang, theme, grammarState);
   }
 
   private async highlightContentToLineTokensInternal(

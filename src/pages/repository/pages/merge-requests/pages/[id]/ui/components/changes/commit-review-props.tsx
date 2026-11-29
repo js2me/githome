@@ -59,6 +59,7 @@ export const getGitlabCommitProps = (
       changes.length > 0 || !diffQuery.error
         ? {
             changes,
+            viewportLayout: model.reviewSession.layout(selected.id),
             discussions: [],
             canComment: false,
             isSubmittingComment: false,

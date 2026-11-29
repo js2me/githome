@@ -24,10 +24,8 @@ export const DiffFileContent = observer(({ model }: { model: FileGitDiff }) => {
     collapsedExpandError,
     isLoadingCollapsedExpand,
     isResolvingDiff,
-    parsed,
     showTooLargeBanner,
   } = content;
-  const { virtualRows } = rows;
 
   if (isContentCollapsed) return null;
   if (images) return <DiffImages images={images} />;
@@ -55,7 +53,8 @@ export const DiffFileContent = observer(({ model }: { model: FileGitDiff }) => {
       );
     }
 
-    if (parsed && virtualRows.length > 0) {
+    const { parsed } = content;
+    if (parsed && rows.baseVirtualRows.length > 0) {
       return (
         <DiffSyntaxHighlightProvider highlighting={model.highlighting}>
           <DiffBody fileGitDiff={model} />
@@ -96,9 +95,11 @@ export const DiffFileContent = observer(({ model }: { model: FileGitDiff }) => {
 
   return (
     <div
+      ref={model.viewport.attachBodyScroll}
       className="git-diff-body-scroll"
       data-wrap-code={wrapSourceCodeKey.value ? '' : undefined}
       onScroll={({ currentTarget }) => {
+        model.viewport.horizontalScroll = currentTarget.scrollLeft;
         currentTarget.style.setProperty(
           '--diff-scroll-offset',
           `${currentTarget.scrollLeft}px`,

@@ -1,7 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import type { MouseEvent } from 'react';
 import { cn } from '@/shared/lib/cn';
-import type { WordDiffSegment } from '@/shared/lib/diff/compute-word-diff';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
@@ -56,7 +55,7 @@ export const DiffLineRow = observer(
     isSelected,
     isSelectionStart,
     isSelectionEnd,
-    wordDiffSegments,
+    pairedLine,
     onCommentClick,
     onLineMouseDown,
     onLineMouseEnter,
@@ -73,7 +72,7 @@ export const DiffLineRow = observer(
     isSelected: boolean;
     isSelectionStart: boolean;
     isSelectionEnd: boolean;
-    wordDiffSegments: WordDiffSegment[] | null;
+    pairedLine: DiffDisplayLine | null;
     onCommentClick: (shiftKey: boolean) => void;
     onLineMouseDown?: () => void;
     onLineMouseEnter?: () => void;
@@ -204,7 +203,7 @@ export const DiffLineRow = observer(
           <code>
             <DiffLineContent
               line={line}
-              wordDiffSegments={wordDiffSegments}
+              pairedLine={pairedLine}
               rowId={rowId}
             />
           </code>

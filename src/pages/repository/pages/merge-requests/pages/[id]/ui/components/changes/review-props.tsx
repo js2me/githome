@@ -67,6 +67,7 @@ export const getGitlabReviewProps = (
         ? {
             ...treeData,
             drafts: model.reviewSession.drafts(diffRevision),
+            viewportLayout: model.reviewSession.layout(diffRevision),
             markdownScope: model.markdownScope,
             canComment: detail.canCommentOnDiff,
             isSubmittingComment: info.isSubmittingDiffComment,

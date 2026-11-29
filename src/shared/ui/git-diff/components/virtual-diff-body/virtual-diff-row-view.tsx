@@ -52,7 +52,7 @@ export const VirtualDiffRowView = observer(
           isSelectionEnd={Boolean(
             row.lineKey && selected?.endKey === row.lineKey,
           )}
-          wordDiffSegments={row.wordDiffSegments}
+          pairedLine={row.pairedLine}
           onCommentClick={(shiftKey) => {
             if (row.lineKey) {
               file.selection.handleLineClick(row.lineKey, shiftKey);
@@ -77,6 +77,9 @@ export const VirtualDiffRowView = observer(
         <DiffThreadRow
           markdownScope={payload.markdownScope}
           thread={row.thread}
+          onEditing={(editor, active) =>
+            file.rows.setEditor(row.id, editor, active)
+          }
           onResolveThread={payload.onResolveThread}
           resolvingDiscussionId={payload.resolvingDiscussionId}
           onReplyThread={payload.onReplyThread}

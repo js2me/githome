@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
+import { mockProxy } from './browser/mock-proxy.mjs';
 
 const base = process.env.BASE ?? 'http://localhost:1420';
 const browser = await puppeteer.launch({
@@ -46,9 +47,8 @@ try {
     '👀\n\n<!-- githome-reviewed-files:v1\n[]\n-->', created_at: '2026-01-01' };
   let resolved = false;
   page.on('pageerror', (error) => errors.push(error));
-  await page.setRequestInterception(true);
 
-  page.on('request', async (request) => {
+  await mockProxy(page, '*/forge-proxy/*', async (request) => {
     const url = new URL(request.url());
     const match = /^\/forge-proxy\/(github|bitbucket)(\/.*)$/.exec(url.pathname);
     if (!match) {
