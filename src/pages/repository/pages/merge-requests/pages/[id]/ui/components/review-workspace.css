@@ -343,6 +343,11 @@
     z-index: 51;
   }
 
+  .mr-files-inner .changes-file-tree {
+    max-height: none;
+    flex: 1;
+  }
+
   .mr-mobile-files-backdrop {
     position: fixed;
     z-index: 1;

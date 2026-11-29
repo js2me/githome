@@ -46,7 +46,7 @@ export const ChangesFileTree = withPropsViewModel(
 
     return (
       <aside
-        className="changes-file-tree flex max-h-[calc(100vh-2rem)] w-full min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--file-tree-border)] bg-[var(--file-tree-bg)]"
+        className="changes-file-tree flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--file-tree-border)] bg-[var(--file-tree-bg)]"
         style={{ '--file-row-height': `${FILE_ROW_HEIGHT}px` } as CSSProperties}
       >
         <div className="changes-file-tree__header">

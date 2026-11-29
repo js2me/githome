@@ -63,6 +63,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     );
 
   @actionBound attachReviewWorkspace(element: HTMLDivElement | null) {
+    this.mobileFiles.attach(element);
     this.reviewSession.scroll.attach(
       element,
       !this.parentViewModel.globals.query.data.file,

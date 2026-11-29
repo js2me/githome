@@ -1,5 +1,6 @@
 .changes-file-tree {
   width: 100%;
+  max-height: calc(100vh - 2rem);
   --file-row-level-padding: 16px;
   --changes-tree-added: #216145;
   --changes-tree-removed: #9b3547;
@@ -333,6 +334,6 @@
   }
 
   .changes-file-tree {
-    max-height: min(40vh, 320px) !important;
+    max-height: min(40vh, 320px);
   }
 }

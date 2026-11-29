@@ -54,6 +54,17 @@ const check = (label, ok, details = '') => {
   if (!ok) failures.push(label);
 };
 
+const swipe = async (page, fromX, fromY, toX, toY) => {
+  const touch = await page.touchscreen.touchStart(fromX, fromY);
+  for (let step = 1; step <= 10; step++) {
+    await touch.move(
+      Math.round(fromX + (toX - fromX) * step / 10),
+      Math.round(fromY + (toY - fromY) * step / 10),
+    );
+  }
+  await touch.end();
+};
+
 // ---------------------------------------------------------------- mock data
 
 const user = (id, name) => ({
@@ -1838,6 +1849,36 @@ try {
   check('large MR tree navigation', false, String(error));
 }
 
+{
+  const viewport = page.viewport();
+  const mobileHeight = 844;
+  try {
+    await page.setViewport({ width: 390, height: mobileHeight, isMobile: true, hasTouch: true });
+    await page.goto(`${BASE}/repository/1/merge-requests/155`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.querySelector('.changes-file-tree__count')?.textContent.trim() === '255',
+      { timeout: 6000 });
+    await page.tap('.mr-mobile-files');
+    const tree = '#mr-files-pane .changes-file-tree__nav';
+    await page.waitForSelector(tree, { visible: true });
+    check('the mobile drawer uses the full screen for a long file tree', await page.$eval(tree, nav =>
+      nav.scrollHeight > nav.clientHeight && nav.getBoundingClientRect().bottom >= innerHeight - 16));
+    const point = await page.$eval(tree, nav => {
+      nav.scrollTop = 0;
+      const rect = nav.getBoundingClientRect();
+      return { x: rect.left + 80, y: rect.top + 80 };
+    });
+    const pageOffset = await page.evaluate(() => scrollY);
+    await swipe(page, point.x, mobileHeight - 100, point.x, point.y);
+    await page.waitForFunction(tree => document.querySelector(tree)?.scrollTop > 300, { timeout: 5000 }, tree);
+    check('touch scrolling a long mobile file tree leaves the review in place',
+      await page.evaluate(() => scrollY) === pageOffset);
+  } catch (error) {
+    check('large MR mobile drawer', false, String(error));
+  } finally {
+    await page.setViewport(viewport);
+  }
+}
+
 try {
   reviewCommentsEnabled = true;
   await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
@@ -2602,22 +2643,17 @@ try {
   await page.keyboard.press('Escape');
   const filesOpen = () => page.$eval('.mr-mobile-files', el => el.getAttribute('aria-expanded') === 'true');
   check('Escape closes the mobile file tree', !await filesOpen());
-  const swipe = async (fromX, fromY, toX, toY) => {
-    const touch = await page.touchscreen.touchStart(fromX, fromY);
-    await touch.move(toX, toY);
-    await touch.end();
-  };
   const touchSession = await page.createCDPSession();
   try {
     await touchSession.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
     await page.evaluate(() => document.querySelector('.mr-overview-changes').scrollIntoView());
-    await swipe(105, 310, 250, 312);
+    await swipe(page, 105, 310, 250, 312);
     check('a horizontal swipe away from the left edge leaves Files closed', !await filesOpen());
 
     const mobileScroll = await page.evaluate(() => scrollY);
-    await swipe(20, 310, 150, 312);
+    await swipe(page, 48, 310, 180, 312);
     await page.waitForSelector('#mr-files-pane', { visible: true, timeout: 5000 });
-    check('swiping right from the left edge opens the tree without moving the review',
+    check('swiping right from 48px in opens the tree without moving the review',
       await filesOpen() && await page.$eval('#mr-files-pane', (el, scroll) =>
         el.getBoundingClientRect().left === 0 && scrollY === scroll, mobileScroll));
 
@@ -2625,7 +2661,7 @@ try {
     await page.waitForSelector('.mr-mobile-files-backdrop', { hidden: true, timeout: 5000 });
     check('tapping outside the mobile file tree closes it', !await filesOpen());
 
-    await swipe(20, 310, 25, 220);
+    await swipe(page, 48, 310, 53, 220);
     check('vertical scrolling from the left edge leaves Files closed', !await filesOpen());
   } finally {
     await touchSession.send('Emulation.setTouchEmulationEnabled', { enabled: false });
