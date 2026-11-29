@@ -1860,6 +1860,7 @@ try {
     await page.tap('.mr-mobile-files');
     const tree = '#mr-files-pane .changes-file-tree__nav';
     await page.waitForFunction(() => document.querySelector('#mr-files-pane')?.getBoundingClientRect().left === 0);
+    await page.waitForSelector(`${tree} [aria-current="true"]`, { timeout: 5000 });
     check('the mobile drawer uses the full screen for a long file tree', await page.$eval(tree, nav =>
       nav.scrollHeight > nav.clientHeight && nav.getBoundingClientRect().bottom >= innerHeight - 16));
     const point = await page.$eval(tree, nav => {
@@ -1872,6 +1873,25 @@ try {
     await page.waitForFunction(tree => document.querySelector(tree)?.scrollTop > 300, { timeout: 5000 }, tree);
     check('touch scrolling a long mobile file tree leaves the review in place',
       await page.evaluate(() => scrollY) === pageOffset);
+
+    // Changing a review control refreshes the tree props, not the active file.
+    // The already-open drawer must not jump to that file again.
+    const autoReview = '#mr-files-pane .auto-review-toggle';
+    const previousAutoReview = await page.$eval(autoReview, el => el.getAttribute('aria-checked'));
+    await page.$eval(tree, nav => nav.scrollTo({ top: 1400, behavior: 'instant' }));
+    await page.waitForFunction(selector => {
+      const nav = document.querySelector(selector);
+      return nav && !nav.querySelector('[aria-current="true"]');
+    }, { timeout: 5000 }, tree);
+    await page.$eval(autoReview, el => el.click());
+    await page.waitForFunction((selector, previous) =>
+      document.querySelector(selector)?.getAttribute('aria-checked') !== previous,
+    { timeout: 5000 }, autoReview, previousAutoReview);
+    await sleep(150);
+    check('updating review controls does not pull the open drawer back to the active file',
+      await page.$eval(tree, nav => nav.scrollTop > 900) &&
+      await page.evaluate(() => scrollY) === pageOffset);
+    await page.$eval(autoReview, el => el.click());
   } catch (error) {
     check('large MR mobile drawer', false, String(error));
   } finally {

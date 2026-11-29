@@ -242,13 +242,16 @@ export class ChangesFileTreeVM extends VM<{
         const scrollbar = mountChangesScrollbar(element);
         let frame = 0;
         const stop = reaction(
-          () => [this.activeIndex, this.payload.activeFile.get()] as const,
-          ([index]) => {
+          // A refresh can replace the payload or move the active row without
+          // changing the file we are following. Leave the user's scroll alone.
+          () => (this.activeIndex >= 0 ? this.payload.activeFile.get() : null),
+          (file) => {
             cancelAnimationFrame(frame);
-            if (index >= 0 && !this.treeState.restoringScroll) {
+            if (file !== null && !this.treeState.restoringScroll) {
               // Wait for the virtualizer to receive the committed list.
               frame = requestAnimationFrame(() => {
-                if (!this.treeState.restoringScroll)
+                const index = this.activeIndex;
+                if (index >= 0 && !this.treeState.restoringScroll)
                   virtualizer.scrollToIndex(index, { align: 'auto' });
               });
             }
@@ -310,16 +313,23 @@ export class ChangesFileTreeVM extends VM<{
       { signal: this.unmountSignal },
     );
     reaction(
-      () => [this.parents, this.payload.activeFile.get()] as const,
-      ([parents, active]) => {
-        for (
-          let key = active ? parents.get(active) : undefined;
-          key;
-          key = parents.get(key)
-        )
-          this.collapsedPaths.delete(key);
+      () => {
+        const parents = this.parents;
+        const active = this.payload.activeFile.get();
+        if (active === null) return [];
+        const path = [active];
+        for (let key = parents.get(active); key; key = parents.get(key))
+          path.push(key);
+        return path;
       },
-      { fireImmediately: true, signal: this.unmountSignal },
+      ([, ...folders]) => {
+        for (const key of folders) this.collapsedPaths.delete(key);
+      },
+      {
+        fireImmediately: true,
+        equals: compareShallow,
+        signal: this.unmountSignal,
+      },
     );
   }
 
