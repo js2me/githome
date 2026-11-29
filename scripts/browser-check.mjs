@@ -2189,13 +2189,30 @@ try {
   await page.waitForFunction(() => document.querySelector('.git-diff')?.textContent.includes('Все группы файлов скрыты'));
   check('hiding all groups explains how to restore the diff list', true);
 
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(show('Исходники'));
+  await page.waitForSelector(show('Сгенерированные файлы'));
+  await page.waitForFunction(() => document.querySelector('.git-diff')?.textContent.includes('Все группы файлов скрыты'));
+  check('hidden file groups are restored after reload', true);
+
   await page.click(show('Исходники'));
   await page.waitForSelector(codeDiff);
   check('showing one group restores only its diffs', !(await page.$(generatedDiff)));
 
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(codeDiff);
+  await page.waitForSelector(show('Сгенерированные файлы'));
+  check('a group shown again stays visible after reload', !(await page.$(generatedDiff)));
+
   await page.click(grouped);
   await page.waitForSelector(generatedDiff);
   check('disabling grouping restores all diffs', true);
+
+  await page.click(grouped);
+  await page.waitForSelector(show('Сгенерированные файлы'));
+  await page.click(show('Сгенерированные файлы'));
+  await page.waitForSelector(generatedDiff);
+  await page.click(grouped);
 } catch (error) {
   check('file group visibility', false, String(error));
 } finally {

@@ -94,7 +94,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
           onSelectFile={onSelectFile ?? navigation.jumpToFile}
           headerAction={treeActions}
           hiddenCategories={model.hiddenCategories}
-          onToggleCategory={model.toggleCategory}
+          onToggleCategory={model.fileTreeState.toggleCategory}
           onNaturalWidthChange={onTreeWidthChange}
           treeState={model.fileTreeState}
         />
