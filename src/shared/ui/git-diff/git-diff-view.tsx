@@ -10,10 +10,12 @@ export const GitDiffView = withPropsViewModel(
   GitDiffVM,
   ({
     model: {
-      payload: { changes, hiddenFileKeys },
+      payload: { changes, hiddenFileKeys, renderFileAction },
       visibleFiles,
       reviewedStackAnchor,
       listRef,
+      collapseViewedFiles,
+      canCollapseViewedFiles,
     },
   }) => {
     if (changes.length === 0) {
@@ -24,14 +26,16 @@ export const GitDiffView = withPropsViewModel(
       );
     }
 
-    const reviewed = visibleFiles.filter((file) => file.content.isReviewed);
+    const reviewed = visibleFiles.filter(
+      (file) => file.content.isInReviewedStack,
+    );
     const anchor =
       reviewed.find((file) => file.fileKey === reviewedStackAnchor) ??
       reviewed[0];
     const files = visibleFiles
-      .filter((file) => !file.content.isReviewed || file === anchor)
+      .filter((file) => !file.content.isInReviewedStack || file === anchor)
       .flatMap((file) =>
-        file.content.isReviewed
+        file.content.isInReviewedStack
           ? [
               <ReviewedDiffStack key="reviewed-stack" files={reviewed} />,
               ...reviewed.map((item) => (
@@ -42,17 +46,31 @@ export const GitDiffView = withPropsViewModel(
       );
 
     return (
-      <div
-        ref={listRef}
-        className="git-diff flex flex-col gap-4 [overflow-anchor:none]"
-      >
-        {/* Keep the same React parent when a file moves into the stack. */}
-        {hiddenFileKeys?.size === changes.length ? (
-          <StatusMessage>{t('review.allFileGroupsHidden')}</StatusMessage>
-        ) : (
-          files
+      <>
+        {renderFileAction && hiddenFileKeys?.size !== changes.length && (
+          <div className="mb-2 flex justify-end">
+            <button
+              className="glass-control rounded-md px-2.5 py-1.5 font-semibold text-xs disabled:opacity-50"
+              type="button"
+              disabled={!canCollapseViewedFiles}
+              onClick={collapseViewedFiles}
+            >
+              {t('diff.collapseViewedFiles')}
+            </button>
+          </div>
         )}
-      </div>
+        <div
+          ref={listRef}
+          className="git-diff flex flex-col gap-4 [overflow-anchor:none]"
+        >
+          {/* Keep the same React parent when a file moves into the stack. */}
+          {hiddenFileKeys?.size === changes.length ? (
+            <StatusMessage>{t('review.allFileGroupsHidden')}</StatusMessage>
+          ) : (
+            files
+          )}
+        </div>
+      </>
     );
   },
 );

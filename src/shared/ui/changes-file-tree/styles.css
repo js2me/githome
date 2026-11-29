@@ -62,12 +62,58 @@
   color: var(--file-tree-muted);
 }
 
+.changes-file-tree__scroll {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
 .changes-file-tree__nav {
   min-height: 0;
   flex: 1;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   overflow-anchor: none;
+}
+
+.changes-file-tree__nav:focus-visible {
+  outline: 2px solid var(--color-accent-blue);
+  outline-offset: -2px;
+}
+
+.changes-file-tree__scroll[data-overlayscrollbars] .changes-file-tree__items {
+  margin-inline-end: 12px;
+}
+
+.os-theme-changes-tree {
+  --os-size: 12px;
+  --os-padding-perpendicular: 3px;
+  --os-padding-axis: 3px;
+  --os-handle-border-radius: 999px;
+  --os-handle-min-size: 28px;
+  --os-handle-bg: color-mix(in srgb, var(--file-tree-text) 32%, transparent);
+  --os-handle-bg-hover: color-mix(in srgb, var(--file-tree-text) 54%, transparent);
+  --os-handle-bg-active: color-mix(in srgb, var(--file-tree-text) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .os-theme-changes-tree,
+  .os-theme-changes-tree .os-scrollbar-handle {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .os-theme-changes-tree .os-scrollbar-handle {
+    forced-color-adjust: none;
+    --os-handle-bg: ButtonText;
+    --os-handle-bg-hover: Highlight;
+    --os-handle-bg-active: Highlight;
+  }
 }
 
 .changes-file-tree__row {
@@ -220,7 +266,7 @@
 
 .changes-file-tree__row-stats {
   display: inline-flex;
-  shrink: 0;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas,

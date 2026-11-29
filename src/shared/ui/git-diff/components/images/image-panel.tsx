@@ -22,15 +22,20 @@ export const ImagePanel = observer(
   ({
     label,
     preview,
+    reviewUnit,
     onError,
     onOpen,
   }: {
     label: string;
     preview: DiffImagePreview;
+    reviewUnit: 'before' | 'after';
     onError: (url: string) => void;
     onOpen: (url: string, title: string) => void;
   }) => (
-    <figure className="min-w-0 overflow-hidden rounded-md border border-[var(--diff-border)]">
+    <figure
+      data-diff-review-unit={reviewUnit}
+      className="min-w-0 overflow-hidden rounded-md border border-[var(--diff-border)]"
+    >
       <figcaption className="border-[var(--diff-border)] border-b px-3 py-2 font-semibold text-sm">
         {label}
       </figcaption>

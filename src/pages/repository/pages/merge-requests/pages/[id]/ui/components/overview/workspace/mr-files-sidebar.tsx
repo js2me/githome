@@ -5,6 +5,7 @@ import { t } from '@/shared/lib/i18n';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { DiffVersionPicker } from '../../changes/diff-version-picker';
 import { MrCommitList } from './mr-commit-list';
+import { MrFilesResizer } from './mr-files-resizer';
 
 export const MrFilesSidebar = observer(
   ({ model, tree }: { model: MergeRequestDetailVM; tree: ReactNode }) => {
@@ -27,7 +28,11 @@ export const MrFilesSidebar = observer(
           {t('common.files')}
           <span className="text-fg-muted">{count}</span>
         </button>
-        <div className="mr-files-inner" data-mobile-open={mobileFilesOpen}>
+        <div
+          id="mr-files-pane"
+          className="mr-files-inner"
+          data-mobile-open={mobileFilesOpen}
+        >
           <div className="mr-files-filters">
             <DiffVersionPicker
               versions={detail.diffVersions}
@@ -67,6 +72,7 @@ export const MrFilesSidebar = observer(
           </div>
           {tree}
         </div>
+        <MrFilesResizer pane={model.filesPane} />
       </aside>
     );
   },

@@ -14,12 +14,14 @@ export const DiffImages = observer(
       >
         <ImagePanel
           label={t('diff.before')}
+          reviewUnit="before"
           preview={before}
           onOpen={onOpen}
           onError={(url) => images.decodeFailed('before', url)}
         />
         <ImagePanel
           label={t('diff.after')}
+          reviewUnit="after"
           preview={after}
           onOpen={onOpen}
           onError={(url) => images.decodeFailed('after', url)}

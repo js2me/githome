@@ -52,6 +52,7 @@
     "mobx-view-model": "^11.1.0",
     "mobx-view-model-react": "^11.1.0",
     "mobx-web-api": "^1.19.2",
+    "overlayscrollbars": "^2.17.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "shiki": "^4.2.0",

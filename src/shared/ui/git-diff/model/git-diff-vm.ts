@@ -1,4 +1,5 @@
 import {
+  actionBound,
   compareShallow,
   computed,
   type IObservableValue,
@@ -20,7 +21,7 @@ import {
 import type { DiffFileContentLoader } from '@/shared/lib/syntax-highlight/types';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
-import { trackAutoReviewScroll } from './auto-review-scroll';
+import { trackAutoReview } from './auto-review/track';
 import type { DiffSearchVM } from './diff-search';
 import { FileGitDiff } from './file-git-diff';
 import type { FileGitDiffContent } from './file-git-diff/content/content';
@@ -143,18 +144,33 @@ export class GitDiffVM extends VM<GitDiffPayload> {
     this.stopAutoReview?.();
     this.stopAutoReview =
       list && this.payload.onAutoReviewFile
-        ? trackAutoReviewScroll(list, this.autoReviewFile)
+        ? trackAutoReview(list, this.getAutoReviewTarget, this.autoReviewFile)
         : undefined;
   }
 
+  private getAutoReviewTarget = (article: HTMLElement) => {
+    if (article.dataset.diffAutoReviewable !== 'true') return undefined;
+    const file = this.fileModelCache.get(article.id);
+    if (!file) return undefined;
+    const { parsed, autoReviewSuppressed, allowAutoReview } = file.content;
+    const total = file.images
+      ? 2
+      : (parsed?.additions ?? 0) + (parsed?.deletions ?? 0);
+    if (!total) return undefined;
+    return {
+      source: file.images ?? parsed,
+      total,
+      suppressed: autoReviewSuppressed,
+      allowAutoReview,
+    };
+  };
+
   autoReviewFile = (article: HTMLElement) =>
     runInAction(() => {
-      const file = this.visibleFiles.find(
-        ({ fileKey }) => getDiffFileElementId(fileKey) === article.id,
-      );
+      const file = this.fileModelCache.get(article.id);
       if (
-        !file ||
-        file.content.isReviewed ||
+        !file?.meta.isAutoReviewable ||
+        file.content.autoReviewSuppressed ||
         !this.payload.onAutoReviewFile?.(file.meta.change, article)
       ) {
         return false;
@@ -163,14 +179,9 @@ export class GitDiffVM extends VM<GitDiffPayload> {
       return true;
     });
 
-  placeReviewedStack(fileKey: string, preserveNextFile = false) {
+  placeReviewedStack(fileKey: string) {
     this.reviewedStackAnchor = fileKey;
     const file = document.getElementById(getDiffFileElementId(fileKey));
-    let next = preserveNextFile ? file?.nextElementSibling : null;
-    while (next && !next.matches('article:not([data-diff-reviewed])')) {
-      next = next.nextElementSibling;
-    }
-    const nextTop = next?.getBoundingClientRect().top;
     const rect = file?.querySelector('header')?.getBoundingClientRect();
     const top =
       rect && rect.bottom > 0 && rect.top < window.innerHeight
@@ -186,7 +197,7 @@ export class GitDiffVM extends VM<GitDiffPayload> {
     cancelAnimationFrame(this.reviewedStackFrame);
     // Wait until the stack replaces the clicked card in the DOM.
     this.reviewedStackFrame = requestAnimationFrame(() => {
-      if (!file?.hasAttribute('data-diff-reviewed')) return;
+      if (!file?.hasAttribute('data-diff-in-reviewed-stack')) return;
       const stack = file.parentElement?.querySelector<HTMLDetailsElement>(
         ':scope > [data-diff-reviewed-stack]',
       );
@@ -194,11 +205,7 @@ export class GitDiffVM extends VM<GitDiffPayload> {
       // The user can reopen an existing stack before the next frame.
       if (!stack || !summary || stack.open) return;
       const offset =
-        next?.isConnected && nextTop !== undefined
-          ? next.getBoundingClientRect().top - nextTop
-          : top === null
-            ? 0
-            : summary.getBoundingClientRect().top - top;
+        top === null ? 0 : summary.getBoundingClientRect().top - top;
       if (offset) {
         window.scrollBy({
           top: offset,
@@ -254,6 +261,22 @@ export class GitDiffVM extends VM<GitDiffPayload> {
       : this.filesGitDiffs;
   }
 
+  @computed get canCollapseViewedFiles() {
+    return this.visibleFiles.some(
+      ({ content }) => content.isReviewed && !content.isInReviewedStack,
+    );
+  }
+
+  @actionBound collapseViewedFiles() {
+    const expanded = this.visibleFiles.filter(
+      ({ content }) => content.isReviewed && !content.isInReviewedStack,
+    );
+    const first = expanded[0];
+    if (!first) return;
+    this.placeReviewedStack(first.fileKey);
+    for (const file of expanded) file.content.moveToReviewedStack();
+  }
+
   willMount() {
     reaction(
       () =>
@@ -279,7 +302,9 @@ export class GitDiffVM extends VM<GitDiffPayload> {
     const activeKeys = new Set<string>();
 
     const models = changes.map((change) => {
-      const key = getDiffFileKey(change.old_path, change.new_path);
+      const key = getDiffFileElementId(
+        getDiffFileKey(change.old_path, change.new_path),
+      );
       activeKeys.add(key);
 
       let model = this.fileModelCache.get(key);

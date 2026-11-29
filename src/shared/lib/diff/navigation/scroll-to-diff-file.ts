@@ -2,7 +2,7 @@ import { getDiffFileElementId } from '@/shared/lib/diff/diff-search';
 
 export const revealDiffFile = (fileKey: string) => {
   const element = document.getElementById(getDiffFileElementId(fileKey));
-  if (element?.hasAttribute('data-diff-reviewed')) {
+  if (element?.hasAttribute('data-diff-in-reviewed-stack')) {
     const stack = element.parentElement?.querySelector<HTMLDetailsElement>(
       ':scope > [data-diff-reviewed-stack]',
     );

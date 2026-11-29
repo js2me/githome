@@ -82,9 +82,7 @@ export const ForgeRequestDetails = observer(
                 {t('forge.openOnProvider')}
               </a>
             )}
-            {showChanges ? (
-              changes
-            ) : (
+            {!showChanges && (
               <>
                 <Markdown text={pullRequest.description} />
                 {github && (
@@ -152,9 +150,9 @@ export const ForgeRequestDetails = observer(
                     {t('forge.postComment')}
                   </button>
                 </form>
-                {pullRequest.revision && changes}
               </>
             )}
+            {(showChanges || pullRequest.revision) && changes}
           </MarkdownBaseUrl.Provider>
         )}
       </div>

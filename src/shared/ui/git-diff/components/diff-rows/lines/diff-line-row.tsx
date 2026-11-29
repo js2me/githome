@@ -117,6 +117,9 @@ export const DiffLineRow = observer(
           isSelected && 'git-diff-line--selected',
         )}
         data-diff-row-id={rowId}
+        data-diff-review-unit={
+          line.type === 'add' || line.type === 'delete' ? rowId : undefined
+        }
         onMouseEnter={isCommentable ? onLineMouseEnter : undefined}
       >
         {collapsedResolvedThreads.length > 0 && (

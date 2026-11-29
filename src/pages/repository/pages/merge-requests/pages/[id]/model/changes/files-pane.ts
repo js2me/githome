@@ -1,0 +1,121 @@
+import { actionBound, observable } from 'mobx';
+import type { KeyboardEvent, PointerEvent } from 'react';
+
+const MAX_WIDTH = 520;
+const MAX_AUTO_WIDTH = 380;
+const PANE_GUTTER = 19; // Aside border and padding around the file tree.
+const MAX_SHARE = 0.42;
+const KEYBOARD_STEP = 16;
+
+export class MrFilesPane {
+  readonly minWidth = 208;
+  @observable accessor width = 256;
+  @observable accessor maxWidth = MAX_WIDTH;
+  @observable accessor resizing = false;
+
+  private sidebar: HTMLElement | null = null;
+  private workspace: HTMLElement | null = null;
+  private observer?: ResizeObserver;
+  private naturalWidth: number | null = null;
+  private manualWidth: number | null = null;
+  private drag?: {
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    direction: number;
+  };
+
+  @actionBound attach(handle: HTMLDivElement | null) {
+    this.observer?.disconnect();
+    this.observer = undefined;
+    this.workspace?.style.removeProperty('--mr-tree-custom-width');
+    this.sidebar = handle?.parentElement ?? null;
+    this.workspace = this.sidebar?.parentElement ?? null;
+    this.drag = undefined;
+    this.resizing = false;
+    if (!this.sidebar || !this.workspace) return;
+
+    const width = this.manualWidth ?? this.naturalWidth;
+    if (width !== null) this.applyWidth(width);
+    this.measure();
+    this.observer = new ResizeObserver(this.measure);
+    this.observer.observe(this.sidebar);
+    this.observer.observe(this.workspace);
+  }
+
+  @actionBound private measure() {
+    if (!this.sidebar || !this.workspace) return;
+    this.width = Math.round(this.sidebar.getBoundingClientRect().width);
+    this.maxWidth = Math.max(
+      this.minWidth,
+      Math.min(MAX_WIDTH, Math.floor(this.workspace.clientWidth * MAX_SHARE)),
+    );
+  }
+
+  private applyWidth(width: number) {
+    this.workspace?.style.setProperty(
+      '--mr-tree-custom-width',
+      `clamp(${this.minWidth}px, ${width}px, min(${MAX_WIDTH}px, ${MAX_SHARE * 100}%))`,
+    );
+  }
+
+  @actionBound setNaturalWidth(treeWidth: number) {
+    this.naturalWidth = Math.min(MAX_AUTO_WIDTH, treeWidth + PANE_GUTTER);
+    if (this.manualWidth === null) this.applyWidth(this.naturalWidth);
+  }
+
+  @actionBound private resize(width: number) {
+    const next = Math.min(
+      this.maxWidth,
+      Math.max(this.minWidth, Math.round(width)),
+    );
+    if (next === this.width) return;
+    this.width = next;
+    this.manualWidth = next;
+    this.applyWidth(next);
+  }
+
+  @actionBound startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0 || this.drag) return;
+    event.preventDefault();
+    this.measure();
+    this.drag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: this.width,
+      direction:
+        getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1,
+    };
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    this.resizing = true;
+  }
+
+  @actionBound moveDrag(event: PointerEvent<HTMLDivElement>) {
+    const drag = this.drag;
+    if (drag?.pointerId !== event.pointerId) return;
+    this.resize(
+      drag.startWidth + (event.clientX - drag.startX) * drag.direction,
+    );
+  }
+
+  @actionBound endDrag(event: PointerEvent<HTMLDivElement>) {
+    if (this.drag?.pointerId !== event.pointerId) return;
+    this.drag = undefined;
+    this.resizing = false;
+  }
+
+  @actionBound resizeWithKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    const direction =
+      getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+    const width = {
+      ArrowLeft: this.width - KEYBOARD_STEP * direction,
+      ArrowRight: this.width + KEYBOARD_STEP * direction,
+      Home: this.minWidth,
+      End: this.maxWidth,
+    }[event.key];
+    if (typeof width !== 'number') return;
+    event.preventDefault();
+    this.resize(width);
+  }
+}

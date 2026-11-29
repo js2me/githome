@@ -42,6 +42,7 @@ export interface CodeReviewProps {
   treeData?: ReviewData;
   navigation?: ActiveDiffFile;
   onSelectFile?: (fileKey: string) => void;
+  onTreeWidthChange?: (width: number) => void;
   treeFooter?: ReactNode;
   status?: ReactNode;
   footer?: ReactNode;
@@ -62,6 +63,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
     diff,
     treeData = diff,
     onSelectFile,
+    onTreeWidthChange,
     treeFooter,
     status,
     footer,
@@ -91,6 +93,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
           headerAction={treeActions}
           hiddenCategories={model.hiddenCategories}
           onToggleCategory={model.toggleCategory}
+          onNaturalWidthChange={onTreeWidthChange}
         />
       )}
       {treeFooter}

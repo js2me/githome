@@ -9,30 +9,6 @@ const browser = await puppeteer.launch({
 
 try {
   const page = await browser.newPage();
-  // Keep real scrolling, rendering, and persistence. Advance only the review delay.
-  await page.evaluateOnNewDocument(() => {
-    const { setTimeout, clearTimeout } = window;
-    const timers = new Map();
-    let now = 0;
-    let id = 1_000_000_000;
-    window.setTimeout = (callback, delay, ...args) => {
-      if (delay !== 20_000) return setTimeout(callback, delay, ...args);
-      timers.set(++id, { callback, args, due: now + delay });
-      return id;
-    };
-    window.clearTimeout = (timer) => {
-      if (!timers.delete(timer)) clearTimeout(timer);
-    };
-    window.hasPendingAutoReview = () => timers.size > 0;
-    window.advanceAutoReview = (elapsed) => {
-      now += elapsed;
-      for (const [timer, { callback, args, due }] of timers) {
-        if (due > now) continue;
-        timers.delete(timer);
-        callback(...args);
-      }
-    };
-  });
   const errors = [];
   const posted = { github: [], bitbucket: [] };
   const commentPages = { github: [], bitbucket: [] };
@@ -602,9 +578,6 @@ try {
 
       const toggle = '.changes-file-tree__header [role="switch"][aria-label="Automatically mark files as viewed"]';
       const card = 'main .git-diff article';
-      const settleScroll = () => page.evaluate(() =>
-        new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-      );
       await page.setViewport({ width: 1000, height: 480 });
       await page.waitForSelector(`${toggle}[aria-checked="false"]`);
       await page.locator(toggle).click();
@@ -615,27 +588,23 @@ try {
       await page.waitForSelector(`${toggle}[aria-checked="true"]`);
       await page.waitForSelector(`${card}[data-diff-auto-reviewable="true"]`);
 
-      await page.evaluate(() => {
-        document.activeElement?.blur();
-        window.scrollTo({ top: 0, behavior: 'instant' });
+      await page.bringToFront();
+      await page.$eval(`${card} [data-diff-review-unit]`, row => {
+        row.scrollIntoView({ block: 'center', behavior: 'instant' });
       });
-      await settleScroll();
-      for (let step = 0; step < 32 && !(await page.evaluate(() => window.hasPendingAutoReview())); step++) {
-        await page.keyboard.press('ArrowDown');
-        await settleScroll();
-      }
-      assert.equal(await page.evaluate(() => window.hasPendingAutoReview()), true);
-      await page.evaluate(() => window.advanceAutoReview(19_999));
-      assert.deepEqual(viewedWrites, ['POST', 'PATCH']);
-      assert.equal(await page.$(`${card}[data-diff-reviewed]`), null);
-      await page.evaluate(() => window.advanceAutoReview(1));
-      await page.waitForSelector(`${card}[data-diff-reviewed] button[aria-label="Unmark as viewed"]:not([aria-busy])`);
+      await page.waitForSelector(`${card}[data-diff-reviewed] button[aria-label="Unmark as viewed"]:not([aria-busy])`, { visible: true });
+      assert.equal(await page.$(`${card} .git-diff-body-scroll`) !== null, true);
+      assert.equal(await page.$('main [data-diff-reviewed-stack]'), null);
       assert.deepEqual(viewedWrites, ['POST', 'PATCH', 'PATCH']);
       assert.match(viewedNote.body, /"path":"src\/demo.js"/);
+      await byText('//main//button', 'Overview').click();
+      await byText('//main//button', 'Changes').click();
+      await page.waitForSelector(`${card}[data-diff-reviewed] .git-diff-body-scroll`, { visible: true });
+      assert.equal(await page.$('main [data-diff-reviewed-stack]'), null);
 
       await page.reload();
       await page.waitForSelector(`${toggle}[aria-checked="false"]`);
-      await page.waitForSelector(`${card}[data-diff-reviewed]`);
+      await page.waitForSelector(`${card}[data-diff-in-reviewed-stack]`);
       await page.setViewport({ width: 800, height: 600 });
       await byText('//main//button', 'Overview').click();
       await byText('//main//li', 'Lint check success').wait();

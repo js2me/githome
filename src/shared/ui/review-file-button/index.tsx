@@ -29,7 +29,9 @@ export const ReviewFileButton = withPropsViewModel(
         onClick={toggle}
       >
         <Check width={14} height={14} />
-        {checked ? t('review.viewed') : null}
+        <span aria-hidden className={cn(!checked && 'invisible')}>
+          {t('review.viewed')}
+        </span>
       </button>
     );
   },

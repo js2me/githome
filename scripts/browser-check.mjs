@@ -28,6 +28,7 @@
  * - retain TSX token colors on changed words and newly added lines in small and large MRs
  * - compare PNG and JPEG revisions and open either side in the zoom viewer
  * - submit a file-level comment and render the new thread on the file
+ * - mark changed rows as viewed without hiding the diff, then restore the stack on reopen
  * - restore reviewed files from one plain MR note and reset only changed diffs
  * - copy the GitLab URL from the MR header and open an MR by a pasted URL
  * - add and remove GitLab emoji reactions from the MR header
@@ -318,6 +319,8 @@ const reviewNotesPath = '/api/v4/projects/1/merge_requests/157/notes';
 let reviewHead = 'head-sha';
 let reviewPatch = tsxChange.diff;
 let reviewCommentsEnabled = false;
+let reviewIncludeGenerated = true;
+let filePanePath;
 let reviewNote;
 const reviewWrites = [];
 const mergeRuns = new Map([
@@ -475,7 +478,11 @@ const route = (url, postData, token, method) => {
   if (p.endsWith('/diffs_batch.json')) {
     if (p.includes('/156/') && searchParams.get('diff_id') === '1') return { diff_files: [generatedChange] };
     if (p.includes('/155/')) return { diff_files: largeMrChanges };
-    if (p.includes('/157/')) return { diff_files: [{ ...tsxChange, diff: reviewPatch }, generatedChange] };
+    if (p.includes('/157/')) return {
+      diff_files: filePanePath
+        ? [{ ...tsxChange, old_path: filePanePath, new_path: filePanePath }]
+        : [{ ...tsxChange, diff: reviewPatch }, ...(reviewIncludeGenerated ? [generatedChange] : [])],
+    };
     if (p.includes('/159/')) return { diff_files: [longDiffChange] };
     return { diff_files: p.includes('/156/') ? imageMrChanges : [] };
   }
@@ -1425,6 +1432,68 @@ try {
   check('small TSX diff highlighting', false, String(error));
 }
 
+try {
+  const splitter = '.mr-files-resizer[role="separator"]';
+  const sidebarWidth = () => page.$eval('.mr-files-sidebar', el => el.getBoundingClientRect().width);
+  const contentWidth = () => page.$eval('.mr-overview-changes', el => el.getBoundingClientRect().width);
+  const dragSplitter = async dx => {
+    const point = await page.$eval(splitter, handle => {
+      const rect = handle.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: Math.max(130, rect.y + 20) };
+    });
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x + dx, point.y, { steps: 8 });
+    await page.mouse.up();
+  };
+
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.changes-file-tree__nav [data-changes-file-id]');
+  const shortWidth = await sidebarWidth();
+  filePanePath = 'packages/platform/observability/model/groups/a-very-long-file-name-that-would-otherwise-push-the-diff-off-screen.test.ts';
+  await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.changes-file-tree__nav [data-changes-file-id]');
+  const initialSidebar = await sidebarWidth();
+  check('the file pane fits short names and caps long paths at 380px', initialSidebar === 380 && shortWidth < initialSidebar);
+  const initialContent = await contentWidth();
+  await dragSplitter(120);
+  const wide = await sidebarWidth();
+  check('dragging the file divider right widens the tree and shrinks the diff',
+    wide > initialSidebar + 110 && await contentWidth() < initialContent - 110);
+  await dragSplitter(-80);
+  const narrower = await sidebarWidth();
+  check('dragging the file divider left narrows the tree and expands the diff',
+    narrower < wide - 70 && await contentWidth() > initialContent - 60);
+
+  await page.focus(splitter);
+  await page.keyboard.press('ArrowRight');
+  const keyboardWidth = await sidebarWidth();
+  check('the file divider also resizes with the keyboard', keyboardWidth === narrower + 16);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.changes-file-tree__nav [data-changes-file-id]');
+  check('reopening the MR fits the file tree again instead of using the manual width',
+    await sidebarWidth() === initialSidebar);
+
+  await page.focus(splitter);
+  await page.keyboard.press('Home');
+  const min = await page.$eval(splitter, el => Number(el.getAttribute('aria-valuemin')));
+  const smallest = await sidebarWidth();
+  await page.keyboard.press('End');
+  const max = await page.$eval(splitter, el => Number(el.getAttribute('aria-valuemax')));
+  check('the separator clamps to its minimum and maximum width',
+    smallest === min && min < keyboardWidth && max > keyboardWidth && await sidebarWidth() === max);
+
+  await page.setViewport({ width: 390, height: 844 });
+  check('mobile review keeps the existing file drawer without the divider',
+    await page.$eval(splitter, el => getComputedStyle(el).display) === 'none' &&
+    !!await page.$('.mr-mobile-files'));
+} catch (error) {
+  check('resizable file pane', false, error.stack ?? String(error));
+} finally {
+  filePanePath = undefined;
+}
+
 // Use a real wheel event and pointer click so scroll capture and hit testing
 // run exactly as they do in the application.
 try {
@@ -1470,6 +1539,30 @@ try {
   await page.waitForFunction(selector => (document.querySelector(selector)?.scrollTop ?? 0) > 1000, {}, tree);
   await sleep(100);
   check('scrolling the files tree leaves the diff fixed', (await page.evaluate(() => window.scrollY)) === pageOffset);
+
+  const thumb = '.os-theme-changes-tree.os-scrollbar-vertical.os-scrollbar-visible .os-scrollbar-handle';
+  const handle = await page.waitForSelector(thumb, { visible: true });
+  const thumbBox = await handle.boundingBox();
+  check('large file tree replaces the native scrollbar with a thin thumb',
+    !!thumbBox && Math.abs(thumbBox.width - 6) < 0.5 &&
+    await page.$eval(tree, nav => getComputedStyle(nav).scrollbarWidth === 'none'));
+  if (!thumbBox) throw new Error('Scrollbar thumb is not visible');
+  const scrollBeforeDrag = await page.$eval(tree, nav => nav.scrollTop);
+  await page.mouse.move(thumbBox.x + thumbBox.width / 2, thumbBox.y + thumbBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(thumbBox.x + thumbBox.width / 2, thumbBox.y + thumbBox.height / 2 + 20, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForFunction((selector, before) => document.querySelector(selector).scrollTop > before + 100,
+    {}, tree, scrollBeforeDrag);
+  const scrollBeforeKey = await page.$eval(tree, nav => {
+    nav.focus({ preventScroll: true });
+    return nav.scrollTop;
+  });
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction((selector, before) => document.querySelector(selector).scrollTop > before,
+    {}, tree, scrollBeforeKey);
+  check('the custom scrollbar supports drag and native keyboard scrolling without moving the diff',
+    (await page.evaluate(() => window.scrollY)) === pageOffset);
 
   const selectedPath = await page.$eval(tree, nav => {
     const rect = nav.getBoundingClientRect();
@@ -1797,58 +1890,37 @@ try {
   await page.evaluate(() => localStorage.removeItem('githome:changes-file-tree:group-by-category'));
 }
 
-// Advance only the 20-second auto-review timers. Keep browser rendering and network on real time.
-const { identifier: autoReviewClock } = await page.evaluateOnNewDocument(() => {
-  const { setTimeout, clearTimeout } = window;
-  const pending = new Map();
-  let now = 0;
-  let id = 1_000_000_000;
-  window.setTimeout = (callback, delay, ...args) => {
-    if (delay !== 20_000) return setTimeout(callback, delay, ...args);
-    pending.set(++id, { callback, args, due: now + delay });
-    return id;
-  };
-  window.clearTimeout = timer => {
-    if (!pending.delete(timer)) clearTimeout(timer);
-  };
-  window.advanceAutoReviewTime = elapsed => {
-    now += elapsed;
-    for (const [timer, { callback, args, due }] of pending) {
-      if (due > now) continue;
-      pending.delete(timer);
-      callback(...args);
-    }
-  };
-});
-
 try {
   const mrUrl = `${BASE}/repository/1/merge-requests/157`;
   const first = `[id="diff-file-${encodeURIComponent(`${tsxChange.old_path}\0${tsxChange.new_path}`)}"]`;
   const second = `[id="diff-file-${encodeURIComponent(`${generatedChange.old_path}\0${generatedChange.new_path}`)}"]`;
   const toggle = '[role="switch"][aria-label="Автоотметка просмотренных файлов"]';
-  const viewed = '[data-diff-review-toggle][aria-pressed="true"]';
-  const advanceAutoReviewTime = async ms => {
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await page.evaluate(elapsed => window.advanceAutoReviewTime(elapsed), ms);
-  };
-  const isUnread = async () => !(await page.$(`${first} ${viewed}`));
-  const goNearEnd = () => page.$eval(first, card => {
-    window.scrollBy({ top: card.getBoundingClientRect().bottom - innerHeight + 20, behavior: 'instant' });
-  });
+  const stack = '[data-diff-reviewed-stack]';
+  const button = `${first} [data-diff-review-toggle]`;
+  const viewed = `${button}[aria-pressed="true"]:not([aria-busy])`;
+  const body = `${first} .git-diff-body-scroll`;
+  const isUnread = async () => (await page.$eval(button, el => el.getAttribute('aria-pressed'))) === 'false';
+  const finishPause = 2_500;
+  const goNearEnd = () => page.evaluate(() =>
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }),
+  );
 
-  const scrollThroughDiff = async () => {
-    const endIsBelowViewport = () => page.$eval(first, card => card.getBoundingClientRect().bottom > innerHeight - 10);
-    const step = await page.evaluate(() => Math.floor(innerHeight / 2));
-    for (let i = 0; i < 24 && await endIsBelowViewport(); i++) {
-      const previous = await page.evaluate(() => scrollY);
-      await page.mouse.wheel({ deltaY: step });
-      await page.waitForFunction(y => window.scrollY > y, { timeout: 3000 }, previous);
+  const readLongDiff = async () => {
+    const { start, end, step } = await page.$eval(first, card => {
+      const rect = card.getBoundingClientRect();
+      const top = parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
+      return { start: window.scrollY + rect.top - top, end: window.scrollY + rect.bottom, step: innerHeight / 2 };
+    });
+    for (let y = start; y < end; y += step) {
+      await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), y);
+      await sleep(900); // Hold each overlapping part of the virtualized diff on screen.
     }
+    await goNearEnd();
   };
-  const goToStart = () => page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
 
   reviewPatch = longDiffChange.diff;
   reviewCommentsEnabled = true;
+  await page.bringToFront();
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   await page.goto(mrUrl, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(`.changes-file-tree__header ${toggle}[aria-checked="false"]`, { visible: true });
@@ -1860,63 +1932,74 @@ try {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   check('auto-review switch stays still with reduced motion', await switchAnimation() === 'none');
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
-  check('auto-review switch is at the right of the Files header', await page.$eval(toggle, button => {
-    const header = button.parentElement;
-    return button.getBoundingClientRect().left > header.getBoundingClientRect().left + header.offsetWidth / 2;
-  }));
 
-  await page.goto(`${mrUrl}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector(`${toggle}[aria-checked="false"]`, { visible: true });
-  await page.waitForSelector(`${first} [data-diff-review-toggle]:enabled`);
-  await page.mouse.move(700, 400);
-  await scrollThroughDiff();
-  await advanceAutoReviewTime(20_000);
-  check('scrolling with auto-review disabled leaves the file unread', await isUnread());
-  await goToStart();
-  await page.click(toggle);
   await page.waitForSelector(`${first}[data-diff-auto-reviewable="true"]`);
-  await page.mouse.move(700, 400);
   await goNearEnd();
-  await advanceAutoReviewTime(20_000);
-  await page.mouse.wheel({ deltaY: 32 });
-  await advanceAutoReviewTime(20_000);
-  check('jumping to the end does not auto-review unseen lines', await isUnread());
+  await sleep(finishPause);
+  check('jumping past changed rows does not auto-review a virtualized diff', await isUnread());
 
-  await goToStart();
-  await page.waitForFunction(() => window.scrollY === 0);
-  await scrollThroughDiff();
+  await readLongDiff();
+  await page.waitForSelector(viewed, { timeout: 6_000 });
+  check('a full pass saves the viewed mark without moving the diff into a stack',
+    reviewNote?.body.includes(tsxChange.new_path) &&
+    !!(await page.$(body)) && !(await page.$(stack)) &&
+    !!(await page.$(`${second} [data-diff-review-toggle][aria-pressed="false"]`)));
 
-  await advanceAutoReviewTime(12_000);
-  check('a completed diff stays unread during the auto-review delay', await isUnread());
-  await goToStart();
-  await advanceAutoReviewTime(8_000);
-  check('going back to the file restarts the auto-review delay', await isUnread());
+  // Leave the MR and return through the same app, not just a full reload.
+  await page.click(`${first} header a[title="Открыть файл в Files"]`);
+  const backToMr = 'main a[href="/repository/1/merge-requests/157"]';
+  await page.waitForSelector(backToMr, { visible: true });
+  await page.click(backToMr);
+  await page.waitForSelector(`${stack}:not([open])`, { visible: true });
+  await page.waitForSelector(`${first}[data-diff-in-reviewed-stack]`);
+  check('reopening the MR puts only the previously viewed file in the stack',
+    !(await page.$(`${second}[data-diff-in-reviewed-stack]`)));
+  await page.click(`${stack} summary`);
+  await page.click(`${first} header button[aria-label="Развернуть файл"]`);
+  await page.waitForSelector(body, { visible: true });
+  await sleep(finishPause);
+  check('a reopened viewed file stays expanded', !!(await page.$(body)));
 
+  reviewNote = undefined;
+  reviewPatch = tsxChange.diff;
+  reviewIncludeGenerated = false;
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(`${button}[aria-pressed="false"]:enabled`);
   const comment = `${first} textarea[placeholder="Оставьте комментарий к файлу"]`;
+  await page.click(toggle);
   await page.click(`${first} header ::-p-xpath(.//button[normalize-space(.)="Комментарий к файлу"])`);
   await page.waitForSelector(comment, { visible: true });
-  await page.type(comment, 'Still reviewing');
-  await advanceAutoReviewTime(20_000);
-  check('an open comment prevents auto-review from collapsing the diff', await isUnread());
+  await goNearEnd();
+  await sleep(finishPause);
+  check('an open editor prevents a short diff from being marked', await isUnread());
 
   await page.click(`${first} header ::-p-xpath(.//button[normalize-space(.)="Скрыть комментарий"])`);
   await page.waitForSelector(comment, { hidden: true });
-  await advanceAutoReviewTime(19_999);
-  check('closing a comment starts a fresh 20-second delay', await isUnread());
-  await advanceAutoReviewTime(1);
-  await page.waitForSelector(`${first}[data-diff-reviewed] ${viewed}:not([aria-busy])`, { timeout: 6000 });
-  await page.waitForSelector('[data-diff-reviewed-stack]:not([open]) > summary', { visible: true });
-  check('scrolling through the diff auto-marks, saves and collapses only the viewed file',
-    reviewNote?.body.includes(tsxChange.new_path) &&
-    !(await page.$(`${first} .git-diff-body-scroll`)) &&
-    !!(await page.$(`${second} [data-diff-review-toggle][aria-pressed="false"]`)));
+  await goNearEnd();
+  const beforeMark = await page.$eval(first, card => ({ y: window.scrollY, top: card.getBoundingClientRect().top }));
+  await page.waitForSelector(viewed, { visible: true, timeout: 6_000 });
+  check('the final short diff is marked in place without changing the scroll position',
+    await page.$eval(first, (card, before) =>
+      card.querySelector('.git-diff-body-scroll') &&
+      Math.abs(window.scrollY - before.y) < 2 && Math.abs(card.getBoundingClientRect().top - before.top) < 2,
+    beforeMark) && !(await page.$(stack)));
+
+  const collapse = 'button::-p-text(Свернуть просмотренные)';
+  await page.locator(collapse).click();
+  await page.waitForSelector(`${stack}:not([open])`, { visible: true });
+  await page.click(`${stack} summary`);
+  await page.click(viewed);
+  await page.waitForSelector(`${button}[aria-pressed="false"]:not([aria-busy])`);
+  await goNearEnd();
+  await sleep(finishPause);
+  check('a manually removed mark is not immediately restored', await isUnread());
 } catch (error) {
   check('automatic diff review', false, error.stack ?? String(error));
 } finally {
   reviewPatch = tsxChange.diff;
   reviewNote = undefined;
   reviewCommentsEnabled = false;
-  await page.removeScriptToEvaluateOnNewDocument(autoReviewClock);
+  reviewIncludeGenerated = true;
   await page.goto(`${BASE}/repository/1/merge-requests/156`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.git-diff > article:first-child');
 }

@@ -32,8 +32,11 @@
 }
 
 .git-diff-file-header:not(:has([data-diff-review-toggle][aria-pressed='true']))
-  .git-diff-file-reviewed-mark,
-.git-diff-reviewed-stack:not([open]) ~ [data-diff-reviewed] {
+  .git-diff-file-reviewed-mark {
+  visibility: hidden;
+}
+
+.git-diff-reviewed-stack:not([open]) ~ [data-diff-in-reviewed-stack] {
   display: none;
 }
 

@@ -19,9 +19,12 @@ import {
   type ChangesTreeNode,
 } from '@/shared/lib/file-tree/build-changes-tree';
 import type { ChangeFileCategory } from '@/shared/lib/file-tree/change-file-category';
+import { estimateChangesFileTreeWidth } from '@/shared/lib/file-tree/changes-file-tree-width';
 import { buildChangeFileKeysWithDiscussions } from '@/shared/lib/gitlab/discussions/diff-discussions';
+import { t } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
 import { changesTreeGrouping } from './grouping-preference';
+import { mountChangesScrollbar } from './scrollbar';
 
 const matchesSearchPattern = (path: string, query: string) => {
   const trimmed = query.trim().toLowerCase();
@@ -159,6 +162,7 @@ export class ChangesFileTreeVM extends VM<{
   headerAction?: ReactNode;
   hiddenCategories?: ReadonlySet<ChangeFileCategory>;
   onToggleCategory: (category: ChangeFileCategory) => void;
+  onNaturalWidthChange?: (width: number) => void;
 }> {
   readonly nav = createRef<HTMLElement>();
   private readonly navRefs = new WeakMap<
@@ -212,6 +216,7 @@ export class ChangesFileTreeVM extends VM<{
         this.nav(element);
         if (!element) return;
 
+        const scrollbar = mountChangesScrollbar(element);
         let frame = 0;
         const stop = reaction(
           () => [this.activeIndex, this.payload.activeFile.get()] as const,
@@ -229,6 +234,7 @@ export class ChangesFileTreeVM extends VM<{
         this.stopScrolling = () => {
           stop();
           cancelAnimationFrame(frame);
+          scrollbar?.destroy();
         };
       };
       this.navRefs.set(virtualizer, ref);
@@ -243,6 +249,21 @@ export class ChangesFileTreeVM extends VM<{
   }
 
   willMount() {
+    reaction(
+      () => {
+        const report = this.payload.onNaturalWidthChange;
+        if (!report || !this.tree.length) return null;
+        const width = estimateChangesFileTreeWidth(
+          this.tree,
+          t('review.searchEGVue'),
+          this.fileKeysWithDiscussions,
+          (category) => t(`review.fileGroup.${category}`),
+        );
+        return { report, width };
+      },
+      (size) => size?.report(size.width),
+      { fireImmediately: true, signal: this.unmountSignal },
+    );
     reaction(
       () => this.tree,
       () => this.collapsedPaths.clear(),

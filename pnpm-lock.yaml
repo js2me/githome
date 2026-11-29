@@ -68,6 +68,9 @@ importers:
       mobx-web-api:
         specifier: ^1.19.2
         version: 1.19.2(mobx@7.1.7)(react@18.3.1)
+      overlayscrollbars:
+        specifier: ^2.17.1
+        version: 2.17.1
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -2077,6 +2080,9 @@ packages:
   open@8.4.2:
     resolution: {integrity: sha512-7x81NCL719oNbsq/3mh+hVrAWmFuEYUqrq/Iw3kUzH8ReypT9QQ0BLoJS7/G9k6N81XjW4qHWtjWwe/9eLy1EQ==}
     engines: {node: '>=12'}
+
+  overlayscrollbars@2.17.1:
+    resolution: {integrity: sha512-EVBOsCB/BhvdP4WMLvIej8jHikJtGCxrWRBC8qX8xj3QmvSuY+PJgOr02du9Y2ad9dn9T8c7vp4MiMDQNWT9RQ==}
 
   p-cancelable@2.1.1:
     resolution: {integrity: sha512-BZOr3nRQHOntUjTrH8+Lh54smKHoHyur8We1V8DSMVrl5A2malOOwuJRnKRDjSnkoeBh4at6BwEnb5I7Jl31wg==}
@@ -4747,6 +4753,8 @@ snapshots:
       define-lazy-prop: 2.0.0
       is-docker: 2.2.1
       is-wsl: 2.2.0
+
+  overlayscrollbars@2.17.1: {}
 
   p-cancelable@2.1.1: {}
 

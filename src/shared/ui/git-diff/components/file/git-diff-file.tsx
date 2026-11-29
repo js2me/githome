@@ -81,7 +81,8 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
     deletions,
   } = meta;
 
-  const { isFileExpanded, isReviewed, isContentCollapsed } = content;
+  const { isFileExpanded, isReviewed, isInReviewedStack, isContentCollapsed } =
+    content;
   const isExpanded = isFileExpanded && !isContentCollapsed;
   const { showBody } = navigation;
   const toggleLabel = t(isExpanded ? 'diff.collapseFile' : 'diff.expandFile');
@@ -120,6 +121,7 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
       ref={navigation.attachArticle}
       id={getDiffFileElementId(fileKey)}
       data-diff-reviewed={isReviewed ? '' : undefined}
+      data-diff-in-reviewed-stack={isInReviewedStack ? '' : undefined}
       data-diff-auto-reviewable={meta.isAutoReviewable}
       data-diff-comment-editing={comments.isEditingComment}
       className={cn(

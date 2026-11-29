@@ -7,7 +7,7 @@
 }
 
 .mr-overview-workspace {
-  --mr-tree-width: clamp(14rem, 21vw, 17.25rem);
+  --mr-tree-width: var(--mr-tree-custom-width, clamp(14rem, 21vw, 17.25rem));
   --diff-sticky-top: var(--workbench-tabs-height);
   display: grid;
   min-height: calc(100dvh - 88px);
@@ -149,12 +149,43 @@
 .mr-files-sidebar {
   position: relative;
   min-width: 0;
-  border-right: 1px solid var(--color-border-default);
+  border-inline-end: 1px solid var(--color-border-default);
   background: var(--color-canvas-subtle);
 }
 
 .mr-files-sidebar:has(.mr-files-filters [aria-expanded="true"], .mr-commit-picker[open]) {
   z-index: 21;
+}
+
+.mr-files-resizer {
+  position: absolute;
+  z-index: 22;
+  inset-block: 0;
+  inset-inline-end: -6px;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.mr-files-resizer::after {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 5px;
+  background: transparent;
+  content: "";
+}
+
+.mr-files-resizer:focus-visible {
+  outline: none;
+}
+
+.mr-files-resizer:is(:hover, :focus-visible, [data-resizing])::after {
+  background: var(--color-accent-blue);
+}
+
+.mr-overview-workspace:has(.mr-files-resizer[data-resizing]) {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .mr-files-inner {
@@ -268,8 +299,12 @@
   }
 
   .mr-files-sidebar {
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .mr-files-resizer {
+    display: none;
   }
 
   .mr-mobile-files {

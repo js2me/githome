@@ -39,6 +39,7 @@ export const MrOverviewWorkspace = observer(
         {...(model.commits.selectedId
           ? getGitlabCommitProps(model)
           : getGitlabReviewProps(model))}
+        onTreeWidthChange={model.filesPane.setNaturalWidth}
         layout={({ tree, content }) => (
           <div className="mr-overview-workspace">
             <MrFilesSidebar model={model} tree={tree} />

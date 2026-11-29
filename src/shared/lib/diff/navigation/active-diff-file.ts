@@ -133,7 +133,7 @@ export class ActiveDiffFile {
         );
         for (const element of list.querySelectorAll<HTMLElement>(
           hideReviewed
-            ? ':scope > article:not([data-diff-reviewed])'
+            ? ':scope > article:not([data-diff-in-reviewed-stack])'
             : ':scope > article',
         )) {
           const key = keysById.get(element.id);

@@ -14,6 +14,8 @@ const shouldStartExpanded = (file: FileGitDiff) => !file.meta.isAutoCollapsed;
 export class FileGitDiffContent extends DisposableModel {
   @observable accessor isFileExpanded = false;
   @observable accessor isReviewed = false;
+  @observable accessor isInReviewedStack = false;
+  @observable accessor autoReviewSuppressed = false;
   @observable accessor isContentCollapsed = false;
   @observable accessor expandedDiff: string | null = null;
   @observable private accessor collapsedExpandErrorValue: Error | null = null;
@@ -33,12 +35,31 @@ export class FileGitDiffContent extends DisposableModel {
 
   @actionBound
   setReviewed(reviewed: boolean, source: boolean | 'auto' = false) {
+    if (!reviewed && source === true) this.autoReviewSuppressed = true;
     if (this.isReviewed === reviewed) return;
-    if (reviewed && source) {
-      this.file.parent.placeReviewedStack(this.file.fileKey, source === 'auto');
-    }
     this.isReviewed = reviewed;
-    this.isContentCollapsed = reviewed;
+
+    // A restored mark starts in the stack. An automatic mark in this visit
+    // only changes the status and leaves the user's current view in place.
+    if (reviewed && source !== 'auto') {
+      if (source === true)
+        this.file.parent.placeReviewedStack(this.file.fileKey);
+      this.moveToReviewedStack();
+    } else if (!reviewed && this.isInReviewedStack) {
+      this.isInReviewedStack = false;
+      this.isContentCollapsed = false;
+    }
+  }
+
+  @actionBound
+  moveToReviewedStack() {
+    this.isInReviewedStack = true;
+    this.isContentCollapsed = true;
+  }
+
+  @actionBound
+  allowAutoReview() {
+    this.autoReviewSuppressed = false;
   }
 
   @computed
@@ -156,7 +177,7 @@ export class FileGitDiffContent extends DisposableModel {
   @actionBound
   resetOnPathChange() {
     this.isFileExpanded = shouldStartExpanded(this.file);
-    this.isContentCollapsed = this.isReviewed;
+    this.isContentCollapsed = this.isInReviewedStack;
     this.expandedDiff = null;
     this.collapsedExpandErrorValue = null;
     this.resolvedDiff = null;

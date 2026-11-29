@@ -155,6 +155,6 @@ export class ReviewFileButtonVM extends VM<ReviewFileButtonProps> {
       reviewed,
       this.fingerprint ?? undefined,
     );
-    if (reviewed && this.checked) onReviewedChange(true, true);
+    if (reviewed === this.checked) onReviewedChange(reviewed, true);
   }
 }

@@ -14,6 +14,7 @@ import { parseMergeRequestLocation } from '@/shared/lib/gitlab/links/merge-reque
 import { matchGitlabProject } from '@/shared/lib/gitlab/links/project';
 import { VM } from '@/shared/lib/view-models/vm';
 import { AutoReviewMode } from '@/widgets/code-review';
+import { MrFilesPane } from './changes/files-pane';
 import { MrCommits } from './changes/mr-commits';
 import type { MergeRequestPageVM } from './index';
 import { MrMerge } from './merge/mr-merge';
@@ -50,6 +51,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     },
   });
   readonly fileNavigation = new ActiveDiffFile();
+  readonly filesPane = new MrFilesPane();
   readonly commits = new MrCommits(
     this.parentViewModel.globals,
     this.unmountSignal,
