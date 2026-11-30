@@ -18,6 +18,10 @@ export const DiffCommentFormRow = withPropsViewModel(
     } = model.payload;
 
     const { textareaRef } = model;
+    const canSubmit = !isSubmitting && Boolean(body.trim());
+    const submit = () => {
+      if (canSubmit) onSubmit(body);
+    };
     return (
       <div
         className="git-diff-discussion w-full min-w-0 max-w-full overflow-hidden"
@@ -36,6 +40,20 @@ export const DiffCommentFormRow = withPropsViewModel(
             placeholder={t('diff.writeAComment')}
             value={body}
             onChange={setBody}
+            onKeyDown={(event) => {
+              if (
+                event.key !== 'Enter' ||
+                !event.ctrlKey ||
+                event.altKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.nativeEvent.isComposing
+              ) {
+                return;
+              }
+              event.preventDefault();
+              if (!event.repeat) submit();
+            }}
             rows={3}
             disabled={isSubmitting}
           />
@@ -50,8 +68,9 @@ export const DiffCommentFormRow = withPropsViewModel(
             <button
               className="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
-              disabled={isSubmitting || !body.trim()}
-              onClick={() => onSubmit(body)}
+              aria-keyshortcuts="Control+Enter"
+              disabled={!canSubmit}
+              onClick={submit}
             >
               {isSubmitting ? t('review.posting') : t('diff.comment')}
             </button>

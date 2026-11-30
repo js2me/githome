@@ -1598,13 +1598,26 @@ try {
   await page.click(lineButton(3));
   await page.keyboard.up('Shift');
   const draft = '[data-review-draft="line"]';
-  await page.waitForSelector(`${draft} textarea`);
-  await page.type(`${draft} textarea`, 'Reviewing a range directly from Files');
-  const submit = `${draft} button::-p-text(Комментировать)`;
+  const editor = `${draft} textarea`;
+  await page.waitForSelector(editor);
+  await page.focus(editor);
+  const shortcut = async () => {
+    await page.keyboard.down('Control');
+    await page.keyboard.press('Enter');
+    await page.keyboard.up('Control');
+  };
+  await shortcut();
+  check('Ctrl+Enter does not submit an empty line comment',
+    await page.$eval(editor, textarea => textarea.value === '') && sourceReviewDiscussions.length === 0);
+  await page.type(editor, 'Reviewing a range directly from Files');
+  await page.keyboard.press('Enter');
+  await page.type(editor, 'Second line');
   const request = page.waitForRequest(req => req.method() === 'POST' &&
-    req.url().endsWith('/merge_requests/157/discussions'));
-  await page.click(submit);
-  const { position } = JSON.parse((await request).postData());
+    req.url().endsWith('/merge_requests/157/discussions'), { timeout: 5000 });
+  await shortcut();
+  const { body, position } = JSON.parse((await request).postData());
+  check('Enter adds a newline and Ctrl+Enter submits the line comment',
+    body === 'Reviewing a range directly from Files\nSecond line');
   check('Files posts a range to the originating MR with exact paths, refs and line positions',
     position.position_type === 'text' && position.head_sha === 'head-sha' &&
     position.base_sha === 'base-sha' && position.start_sha === 'start-sha' &&
@@ -1873,6 +1886,36 @@ try {
 } finally {
   progressiveDiffGate?.release.resolve();
   progressiveDiffGate = undefined;
+}
+
+// A narrow desktop window still has a sticky sidebar rather than a mobile drawer.
+{
+  const viewport = page.viewport();
+  try {
+    await page.setViewport({ width: 980, height: 720 });
+    await page.goto(`${BASE}/repository/1/merge-requests/155`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.querySelector('.changes-file-tree__count')?.textContent.trim() === '255');
+    const tree = '#mr-files-pane .changes-file-tree__nav';
+    const bounds = await page.$eval(tree, nav => {
+      const { left, bottom } = nav.getBoundingClientRect();
+      return { left, bottom, height: innerHeight, scrollable: nav.scrollHeight > nav.clientHeight };
+    });
+    check('a direct MR link uses the available tree height in a narrow desktop window',
+      bounds.scrollable && Math.abs(bounds.height - bounds.bottom) <= 16,
+      `tree ends at ${bounds.bottom}px in a ${bounds.height}px viewport`);
+    if (bounds.bottom >= bounds.height - 16) {
+      const pageOffset = await page.evaluate(() => scrollY);
+      await page.mouse.move(bounds.left + 30, bounds.height - 40);
+      await page.mouse.wheel({ deltaY: 650 });
+      await page.waitForFunction(selector => (document.querySelector(selector)?.scrollTop ?? 0) > 300, {}, tree);
+      check('the lower part of the desktop tree scrolls independently of the review',
+        await page.evaluate(() => scrollY) === pageOffset);
+    }
+  } catch (error) {
+    check('narrow desktop MR tree', false, String(error));
+  } finally {
+    await page.setViewport(viewport);
+  }
 }
 
 // Use a real wheel event and pointer click so scroll capture and hit testing
