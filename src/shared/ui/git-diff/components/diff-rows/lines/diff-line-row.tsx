@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
-import { ResolvedThreadAvatar } from '../discussions/resolved-thread-avatar';
+import { CollapsedThreadAvatar } from '../discussions/collapsed-thread-avatar';
 import { diffGridClassName } from '../grid-class';
 import { DiffLineContent } from './diff-line-content';
 
@@ -67,8 +67,8 @@ export const DiffLineRow = observer(
     canComment: boolean;
     hasThreads: boolean;
     threads: InlineDiffThread[];
-    isThreadExpanded?: (discussionId: string) => boolean;
-    onToggleThreadExpand?: (discussionId: string) => void;
+    isThreadExpanded?: (thread: InlineDiffThread) => boolean;
+    onToggleThreadExpand?: (thread: InlineDiffThread) => void;
     isSelected: boolean;
     isSelectionStart: boolean;
     isSelectionEnd: boolean;
@@ -79,14 +79,11 @@ export const DiffLineRow = observer(
   }) => {
     const surface = getLineSurfaceClasses(line.type);
     const isCommentable = canComment && lineKey;
-    const collapsedResolvedThreads = threads.filter(
-      (thread) =>
-        thread.resolved && !(isThreadExpanded?.(thread.discussionId) ?? false),
+    const collapsedThreads = threads.filter(
+      (thread) => !(isThreadExpanded?.(thread) ?? !thread.resolved),
     );
     const hasVisibleThreads =
-      hasThreads &&
-      (threads.some((thread) => !thread.resolved) ||
-        collapsedResolvedThreads.length < threads.length);
+      hasThreads && collapsedThreads.length < threads.length;
     const selectionClassName = isSelected
       ? 'bg-blue-50 dark:bg-blue-950/70'
       : '';
@@ -121,13 +118,13 @@ export const DiffLineRow = observer(
         }
         onMouseEnter={isCommentable ? onLineMouseEnter : undefined}
       >
-        {collapsedResolvedThreads.length > 0 && (
+        {collapsedThreads.length > 0 && (
           <div className="git-diff-line-thread-avatars">
-            {collapsedResolvedThreads.map((thread) => (
-              <ResolvedThreadAvatar
+            {collapsedThreads.map((thread) => (
+              <CollapsedThreadAvatar
                 key={thread.discussionId}
                 thread={thread}
-                onClick={() => onToggleThreadExpand?.(thread.discussionId)}
+                onClick={() => onToggleThreadExpand?.(thread)}
               />
             ))}
           </div>

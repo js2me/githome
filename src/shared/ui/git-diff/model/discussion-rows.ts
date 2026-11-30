@@ -102,14 +102,15 @@ export class InlineNoteVM extends VM<InlineNoteVMPayload> {
 }
 
 export class DiffThreadVM extends VM<DiffThreadVMPayload> {
-  @observable private accessor manuallyExpanded = false;
+  @observable private accessor manuallyExpanded: boolean | null = null;
   @observable accessor isReplying = false;
   @observable accessor replyBody = '';
 
   @computed get expanded() {
     return (
       this.payload.expanded ??
-      (!this.payload.thread.resolved || this.manuallyExpanded)
+      this.manuallyExpanded ??
+      !this.payload.thread.resolved
     );
   }
 
@@ -127,7 +128,7 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
           this.payload.thread.resolved,
         ] as const,
       () => {
-        this.manuallyExpanded = false;
+        this.manuallyExpanded = null;
       },
       {
         signal: this.unmountSignal,
@@ -142,7 +143,7 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
 
   @actionBound toggleExpanded() {
     if (this.payload.onToggleExpand) this.payload.onToggleExpand();
-    else this.manuallyExpanded = !this.manuallyExpanded;
+    else this.manuallyExpanded = !this.expanded;
   }
 
   @actionBound startReply() {

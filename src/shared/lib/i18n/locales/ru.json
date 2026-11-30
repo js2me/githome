@@ -78,6 +78,7 @@
   "diff.couldNotLoadDiff2": "Не удалось загрузить diff",
   "diff.couldNotLoadTheImage": "Не удалось загрузить изображение",
   "diff.expandFile": "Развернуть файл",
+  "diff.expandThread": "Развернуть тред",
   "diff.fileComment": "Комментарий к файлу",
   "diff.fileDoesNotExist": "Файл отсутствует",
   "diff.fitToView": "Вписать",

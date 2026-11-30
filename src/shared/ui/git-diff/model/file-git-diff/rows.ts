@@ -14,6 +14,7 @@ import {
   getSelectionEndKey,
   getSelectionLineRangeLabel,
 } from '@/shared/lib/diff/diff-line-selection';
+import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import type { FileGitDiff } from '.';
 
 export const indexDiffRows = (rows: readonly VirtualDiffRow[]) => {
@@ -46,7 +47,7 @@ export class FileGitDiffRows {
 
   constructor(private readonly file: FileGitDiff) {}
 
-  private readonly expandedThreads = observable.set<string>();
+  private readonly threadExpansion = observable.map<string, boolean>();
 
   private readonly editors = observable.map<string, string>();
 
@@ -70,13 +71,13 @@ export class FileGitDiffRows {
     return result;
   }
 
-  isThreadExpanded = (discussionId: string) =>
-    this.expandedThreads.has(discussionId);
+  isThreadExpanded = (thread: InlineDiffThread) =>
+    this.threadExpansion.get(thread.discussionId) ?? !thread.resolved;
 
-  @actionBound toggleThread(discussionId: string) {
-    if (this.expandedThreads.has(discussionId))
-      this.expandedThreads.delete(discussionId);
-    else this.expandedThreads.add(discussionId);
+  @actionBound toggleThread(thread: InlineDiffThread) {
+    if (!this.threadExpansion.delete(thread.discussionId)) {
+      this.threadExpansion.set(thread.discussionId, thread.resolved);
+    }
   }
 
   private stopWatchingThreads?: () => void;
@@ -84,15 +85,17 @@ export class FileGitDiffRows {
   watchResolvedThreads() {
     this.stopWatchingThreads ??= reaction(
       () => {
-        const ids = new Set<string>();
+        const statuses = new Map<string, boolean>();
         for (const threads of this.file.meta.threadIndex.values())
           for (const thread of threads)
-            if (thread.resolved) ids.add(thread.discussionId);
-        return ids;
+            statuses.set(thread.discussionId, thread.resolved);
+        return statuses;
       },
-      (resolved, previous) => {
-        for (const id of resolved)
-          if (!previous?.has(id)) this.expandedThreads.delete(id);
+      (statuses, previous) => {
+        for (const id of this.threadExpansion.keys()) {
+          if (statuses.get(id) !== previous?.get(id))
+            this.threadExpansion.delete(id);
+        }
       },
     );
   }

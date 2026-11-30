@@ -565,7 +565,17 @@ const route = (url, postData, token, method) => {
   }
   if (inlineThreadLayout && method === 'GET' &&
       /^\/api\/v4\/projects\/1\/merge_requests\/(157|159)\/discussions$/.test(p)) {
-    return [inlineLayoutThread(p.includes('/157/') ? tsxChange : longDiffChange, currentUser)];
+    return [
+      inlineLayoutThread(p.includes('/157/') ? tsxChange : longDiffChange, currentUser),
+      {
+        id: 'general-thread-for-folding',
+        individual_note: false,
+        notes: [{
+          id: 9812, body: 'General thread for folding', author: currentUser,
+          created_at: '2026-11-29T08:00:00Z', resolvable: true, resolved: false,
+        }],
+      },
+    ];
   }
   if (p === '/api/v4/projects/1/merge_requests/157/discussions') {
     if (method === 'POST') {
@@ -2221,6 +2231,22 @@ try {
       check(`mobile diff !${iid} can return to wrapped mode`, true);
     }
   }
+
+  await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
+  await page.locator('.mr-overview-segments button::-p-text(Обсуждение)').setTimeout(5000).click();
+  const general = '::-p-xpath(//section[./div/button and .//p[normalize-space(.)="General thread for folding"]]/div/button[normalize-space(.)="Свернуть тред"])';
+  const waitGeneral = present => page.waitForFunction(present =>
+    [...document.querySelectorAll('.mr-overview-content p')]
+      .some(el => el.textContent === 'General thread for folding') === present, { timeout: 5000 }, present);
+  await waitGeneral(true);
+  const collapseGeneral = await page.waitForSelector(general, { timeout: 5000 });
+  const generalThread = await collapseGeneral.evaluateHandle(button => button.closest('section'));
+  await collapseGeneral.click();
+  await waitGeneral(false);
+  const showGeneral = await generalThread.$('button[aria-expanded="false"]');
+  await showGeneral.click();
+  await waitGeneral(true);
+  check('the unresolved thread in the discussion panel collapses and expands', true);
 } catch (error) {
   check('inline discussion stays within the diff viewport', false, error.stack ?? String(error));
 } finally {

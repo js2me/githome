@@ -30,16 +30,29 @@ export const DiscussionThread = withPropsViewModel(
           resolved && 'border-green-200 dark:border-green-900',
         )}
       >
-        {resolved && (
-          <div className="flex items-center justify-between gap-3 border-green-200 border-b bg-green-50 px-3.5 py-2 font-bold text-green-800 text-xs dark:border-green-900 dark:bg-green-950 dark:text-green-300">
-            <span>{t('review.threadResolved')}</span>
+        {(resolved || !discussion.individual_note) && (
+          <div
+            className={cn(
+              'flex items-center justify-end gap-3 px-3.5 py-2 font-bold text-xs',
+              expanded && 'border-border-default border-b',
+              resolved &&
+                'border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-300',
+            )}
+          >
+            {(resolved || !expanded) && (
+              <span className="mr-auto min-w-0 truncate">
+                {resolved
+                  ? t('review.threadResolved')
+                  : (firstNote.author?.name ?? t('review.unknown'))}
+              </span>
+            )}
             <button
-              className="glass-control rounded-md px-2 py-1 font-semibold text-[11px] text-green-800 dark:text-green-300"
+              className="glass-control shrink-0 rounded-md px-2 py-1 font-semibold text-[11px]"
               type="button"
               aria-expanded={expanded}
               onClick={model.toggle}
             >
-              {expanded ? t('review.hide') : t('review.show')}
+              {expanded ? t('diff.collapseThread') : t('diff.expandThread')}
             </button>
           </div>
         )}

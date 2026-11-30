@@ -78,6 +78,7 @@
   "diff.couldNotLoadDiff2": "Could not load diff",
   "diff.couldNotLoadTheImage": "Could not load the image",
   "diff.expandFile": "Expand file",
+  "diff.expandThread": "Expand thread",
   "diff.fileComment": "File comment",
   "diff.fileDoesNotExist": "File does not exist",
   "diff.fitToView": "Fit to view",

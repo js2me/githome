@@ -87,11 +87,8 @@ export const VirtualDiffRowView = observer(
           replyErrorDiscussionId={payload.replyErrorDiscussionId}
           replyError={payload.replyError}
           onClearReplyError={payload.onClearReplyError}
-          expanded={
-            !row.thread.resolved ||
-            file.rows.isThreadExpanded(row.thread.discussionId)
-          }
-          onToggleExpand={() => file.rows.toggleThread(row.thread.discussionId)}
+          expanded={file.rows.isThreadExpanded(row.thread)}
+          onToggleExpand={() => file.rows.toggleThread(row.thread)}
           currentUserId={payload.currentUserId}
           onUpdateNote={payload.onUpdateDiscussionNote}
           onDeleteNote={payload.onDeleteDiscussionNote}

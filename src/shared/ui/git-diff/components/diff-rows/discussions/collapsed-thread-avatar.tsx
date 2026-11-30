@@ -19,7 +19,7 @@ const getNotePreview = (body: string, maxLength = 160) => {
   return `${plain.slice(0, maxLength).trimEnd()}…`;
 };
 
-export const ResolvedThreadAvatar = withPropsViewModel(
+export const CollapsedThreadAvatar = withPropsViewModel(
   ThreadAvatarVM,
   ({ model }) => {
     const {
@@ -47,7 +47,12 @@ export const ResolvedThreadAvatar = withPropsViewModel(
         <button
           className="git-diff-thread-avatar-button"
           type="button"
-          aria-label={t('diff.resolvedComment', { v1: authorName })}
+          aria-expanded={false}
+          aria-label={
+            thread.resolved
+              ? t('diff.resolvedComment', { v1: authorName })
+              : `${t('diff.expandThread')}: ${authorName}`
+          }
           onClick={(event) => {
             event.stopPropagation();
             onClick();

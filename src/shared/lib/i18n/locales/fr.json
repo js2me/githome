@@ -78,6 +78,7 @@
   "diff.couldNotLoadDiff2": "Impossible de charger le diff",
   "diff.couldNotLoadTheImage": "Impossible de charger l’image",
   "diff.expandFile": "Développer le fichier",
+  "diff.expandThread": "Développer le fil",
   "diff.fileComment": "Commentaire sur le fichier",
   "diff.fileDoesNotExist": "Le fichier n’existe pas",
   "diff.fitToView": "Ajuster à la vue",

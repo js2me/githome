@@ -1,4 +1,10 @@
-import { actionBound, computed, observable, reaction } from 'mobx';
+import {
+  actionBound,
+  compareShallow,
+  computed,
+  observable,
+  reaction,
+} from 'mobx';
 import type { GitLabDiscussionDC, GitLabNoteDC } from '@/shared/api/gitlab';
 import { isDiscussionResolved } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { DiscussionNoteEditor } from '@/shared/lib/gitlab/discussions/discussion-note-editor';
@@ -61,7 +67,11 @@ export class DiscussionThreadVM extends VM<
       ([, resolved]) => {
         this.expanded = !resolved;
       },
-      { fireImmediately: true, signal: this.unmountSignal },
+      {
+        fireImmediately: true,
+        equals: compareShallow,
+        signal: this.unmountSignal,
+      },
     );
   }
 

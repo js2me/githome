@@ -536,6 +536,13 @@ try {
       await page.locator('main textarea[placeholder="Write a reply…"]').fill('*Thread response*');
       await page.locator('::-p-xpath(//textarea[@placeholder="Write a reply…"]/ancestor::div[.//button[normalize-space(.)="Reply"]][1]//button[normalize-space(.)="Reply"])').click();
       await byText('//main//em', 'Thread response').wait();
+      await byText('//main//button', 'Collapse thread').click();
+      const collapsedMarker = '.git-diff-line-thread-avatars button[aria-label^="Expand thread"]';
+      await page.waitForSelector(collapsedMarker);
+      assert.equal(resolved, false);
+      assert.equal(await page.$('.git-diff-discussion'), null);
+      await page.locator(collapsedMarker).click();
+      await byText('//main//em', 'Thread response').wait();
       await byText('//main//button', 'Resolve thread').click();
       const resolvedRow = '.git-diff-line--has-thread:not(.git-diff-line--has-visible-thread)';
       const resolvedMarker = `${resolvedRow} .git-diff-line-thread-avatars button`;

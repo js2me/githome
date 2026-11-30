@@ -78,6 +78,7 @@
   "diff.couldNotLoadDiff2": "无法加载差异",
   "diff.couldNotLoadTheImage": "无法加载图像",
   "diff.expandFile": "展开文件",
+  "diff.expandThread": "展开讨论",
   "diff.fileComment": "文件评论",
   "diff.fileDoesNotExist": "文件不存在",
   "diff.fitToView": "适应窗口",
