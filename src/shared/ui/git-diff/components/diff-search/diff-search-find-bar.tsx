@@ -19,7 +19,7 @@ export const DiffSearchFindBar = memo(
     onNext: () => void;
     onPrevious: () => void;
   }) => (
-    <div className="git-diff-find-bar glass-overlay fixed top-[calc(var(--workbench-header-height,36px)+8px)] right-3 z-40 flex w-[min(22rem,calc(100vw-1.5rem))] items-center gap-1.5 rounded-lg px-2 py-1.5 sm:right-8">
+    <div className="git-diff-find-bar glass-overlay fixed top-[calc(var(--workbench-header-height,36px)+8px)] z-40 flex items-center gap-1.5 rounded-lg px-2 py-1.5 sm:[--diff-find-gap:2rem]">
       <DiffSearchControls
         query={query}
         activeIndex={activeIndex}

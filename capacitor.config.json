@@ -3,6 +3,9 @@
   "appName": "GitHome",
   "webDir": "dist",
   "plugins": {
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
+    },
     "CapacitorHttp": {
       "enabled": true
     }

@@ -1,8 +1,7 @@
 .workbench {
-  --workbench-header-height: 36px;
   display: flex;
   min-width: 0;
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--app-safe-bottom));
   flex-direction: column;
   background: var(--color-canvas-default);
 }
@@ -13,8 +12,11 @@
   top: 0;
   height: var(--workbench-header-height);
   flex: none;
+  margin-left: calc(-1 * var(--app-safe-left));
+  margin-right: calc(-1 * var(--app-safe-right));
   border-bottom: 1px solid var(--color-border-default);
   background: var(--color-canvas-overlay);
+  padding: var(--app-safe-top) var(--app-safe-right) 0 var(--app-safe-left);
 }
 
 .workbench-toolbar {
@@ -308,7 +310,7 @@
   padding: clamp(10px, 1.2vw, 22px);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
   .workbench-key,
   .workbench-command-label,
   .workbench-account-host,

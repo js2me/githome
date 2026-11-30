@@ -1,6 +1,5 @@
 import { observer } from 'mobx-react-lite';
 import type { CSSProperties } from 'react';
-import { cn } from '@/shared/lib/cn';
 import { codeFontSizeKey } from '@/shared/lib/code-view-preferences';
 import { getDiffFileElementId } from '@/shared/lib/diff/diff-search';
 import type { FileGitDiff } from '../../model/file-git-diff';
@@ -21,12 +20,8 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
         show && (model.comments.isEditingComment || model.rows.hasEditors)
       }
       data-diff-placeholder={show ? undefined : ''}
-      className={cn(
-        'w-full min-w-0 rounded-lg border bg-white dark:bg-gray-900',
-        show && meta.isActive
-          ? 'border-accent-blue ring-2 ring-[var(--color-accent-blue-ring)] dark:border-accent-blue'
-          : 'border-[var(--diff-border)]',
-      )}
+      data-diff-active={show && meta.isActive ? '' : undefined}
+      className="git-diff-file w-full min-w-0 rounded-lg border bg-white dark:bg-gray-900"
       style={
         show
           ? undefined

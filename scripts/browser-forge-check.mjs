@@ -494,6 +494,31 @@ try {
       await page.waitForSelector('main .mr-overview-workspace .mr-files-sidebar .changes-file-tree');
       await page.waitForSelector('main .mr-overview-workspace .mr-context-panel');
       await page.waitForSelector('main .mr-overview-workspace .mr-overview-changes .git-diff');
+      const desktop = page.viewport();
+      await page.setViewport({ width: 900, height: 390, isMobile: true, hasTouch: true, isLandscape: true });
+      await page.waitForSelector('.git-diff-file-header');
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('--safe-area-inset-left', '40px');
+        document.documentElement.style.setProperty('--safe-area-inset-right', '16px');
+        document.documentElement.style.setProperty('--safe-area-inset-top', '24px');
+        document.documentElement.style.setProperty('--safe-area-inset-bottom', '12px');
+      });
+      await page.$eval('.git-diff-file-header', (header) => header.click());
+      await page.waitForSelector('.git-diff-file[data-diff-active]');
+      assert.equal(await page.evaluate(() => {
+        const header = document.querySelector('.workbench-header').getBoundingClientRect();
+        const toolbar = document.querySelector('.workbench-toolbar').getBoundingClientRect();
+        const diff = document.querySelector('.git-diff-file[data-diff-active]');
+        const bounds = diff.getBoundingClientRect();
+        return header.left === 0 && header.right === innerWidth &&
+          toolbar.left === 40 && toolbar.right === innerWidth - 16 && toolbar.top === 24 &&
+          bounds.left >= 40 && bounds.right <= innerWidth - 16 &&
+          getComputedStyle(diff).boxShadow === 'none' &&
+          getComputedStyle(document.querySelector('.mr-mobile-files')).display === 'flex' &&
+          getComputedStyle(document.querySelector('.workbench-command-label')).display === 'none' &&
+          document.documentElement.scrollWidth === innerWidth;
+      }), true, 'landscape review fits inside the cutout without framing the diff');
+      await page.setViewport(desktop);
       assert.equal(await page.$eval('main', (main) => getComputedStyle(main).padding), '0px');
       assert.equal(await page.$('main input[aria-label^="GitHub link"]'), null);
       await byText('//main//h2', 'Markdown overview').wait();

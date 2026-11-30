@@ -2,7 +2,8 @@ import { actionBound, observable } from 'mobx';
 import type { KeyboardEvent, TouchEvent } from 'react';
 import { createRef } from 'yummies/mobx';
 
-const MOBILE_LAYOUT = '(max-width: 850px)';
+const MOBILE_LAYOUT =
+  '(max-width: 850px), (orientation: landscape) and (max-height: 480px) and (pointer: coarse)';
 // Leave room to start past Android's system Back gesture area.
 const EDGE_WIDTH = 64;
 const GESTURE_SLOP = 6;
@@ -86,7 +87,8 @@ export class MobileFilesPane {
       return;
     }
     const touch = event.touches[0];
-    if (!this.isOpen && touch.clientX > EDGE_WIDTH) return;
+    const workspaceLeft = this.workspace?.getBoundingClientRect().left ?? 0;
+    if (!this.isOpen && touch.clientX > workspaceLeft + EDGE_WIDTH) return;
     this.start = {
       id: touch.identifier,
       x: touch.clientX,
