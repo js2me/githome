@@ -197,6 +197,8 @@ export interface GitLabMergeRequestApprovalsDC {
   approvals_required?: number;
   approvals_left?: number;
   approved?: boolean;
+  user_can_approve?: boolean;
+  user_has_approved?: boolean;
   approved_by?: Array<{
     user: GitLabUserDC;
     approved_at: string;

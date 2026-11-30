@@ -14,6 +14,7 @@ export interface MergeRequestApprovalView {
   }>;
   reviewers: GitLabMergeRequestReviewerDC[];
   current_user_id: number | null;
+  current_user_can_approve: boolean;
   current_user_approved: boolean;
   current_user_requested_changes: boolean;
   approvals_available: boolean;
@@ -26,8 +27,9 @@ export const buildMergeRequestApprovalView = (
 ): MergeRequestApprovalView => {
   const approvedBy = approvalsResult?.approved_by ?? [];
   const currentUserApproved =
-    currentUserId !== null &&
-    approvedBy.some((entry) => entry.user.id === currentUserId);
+    approvalsResult?.user_has_approved ??
+    (currentUserId !== null &&
+      approvedBy.some((entry) => entry.user.id === currentUserId));
 
   const currentUserReviewer = reviewers.find(
     (reviewer) => reviewer.user.id === currentUserId,
@@ -42,6 +44,7 @@ export const buildMergeRequestApprovalView = (
     approved_by: approvedBy,
     reviewers,
     current_user_id: currentUserId,
+    current_user_can_approve: approvalsResult?.user_can_approve === true,
     current_user_approved: currentUserApproved,
     current_user_requested_changes: currentUserRequestedChanges,
     approvals_available: approvalsResult !== null,

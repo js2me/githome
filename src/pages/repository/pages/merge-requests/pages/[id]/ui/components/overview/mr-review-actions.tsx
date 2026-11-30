@@ -116,7 +116,7 @@ export const MrReviewActions = observer(
               aria-label={t('review.reviewActions')}
               aria-busy={isBusy}
             >
-              {approvals.approvals_available && (
+              {(userApproved || approvals.current_user_can_approve) && (
                 <button
                   type="button"
                   className="mr-review-button"
