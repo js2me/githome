@@ -5,7 +5,6 @@ import logo from '../../../../../resources/icons/128x128.png';
 import type { LayoutVM } from '../../model/layout-vm';
 import { ConnectionPicker } from '../connection-picker';
 import { SettingsDialog } from '../settings-dialog';
-import { CommandPalette } from './command-palette';
 
 export const AppNav = observer(
   ({
@@ -32,7 +31,7 @@ export const AppNav = observer(
           </button>
           {tabs}
           <div className="workbench-tools">
-            {command ?? (!model.cloudSession && <CommandPalette />)}
+            {command}
             <ConnectionPicker model={model} />
             <SettingsDialog model={model} />
           </div>

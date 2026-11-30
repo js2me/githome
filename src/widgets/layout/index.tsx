@@ -1,13 +1,20 @@
-import { type ViewModelProps, withViewModel } from 'mobx-view-model-react';
+import {
+  useCreateViewModel,
+  type ViewModelProps,
+  withViewModel,
+} from 'mobx-view-model-react';
 import { type ReactNode, Suspense } from 'react';
 import { GitLabConnectionProvider } from '@/shared/lib/gitlab/connection/connection-context';
+import { WorkbenchCommandTrigger } from '@/shared/ui/workbench/command-trigger';
 import {
   ForgeWorkspace,
   type ForgeWorkspaceRegions,
 } from '@/widgets/forge-workspace';
 import { AppBreadcrumbs } from './components/navigation/app-breadcrumbs';
 import { AppNav } from './components/navigation/app-nav';
+import { CommandPalette } from './components/navigation/command-palette';
 import { RefreshNotice } from './components/refresh-notice';
+import { CommandPaletteVM } from './model/command-palette/command-palette';
 import { LayoutVM } from './model/layout-vm';
 import { ProjectSections } from './ui/project-sections';
 import { WorkspaceTabs } from './ui/workspace-tabs';
@@ -23,6 +30,7 @@ export const Layout = withViewModel(
   ({ model, children }: LayoutProps) => {
     const { stores } = model.globals;
     const cloud = model.cloudSession;
+    const palette = useCreateViewModel(CommandPaletteVM);
 
     const render = ({
       content,
@@ -33,7 +41,12 @@ export const Layout = withViewModel(
       <div className="workbench">
         <AppNav
           model={model}
-          command={command}
+          command={
+            command ??
+            (!cloud && stores.settings.connections.length > 0 && (
+              <WorkbenchCommandTrigger onClick={palette.open} />
+            ))
+          }
           tabs={<WorkspaceTabs />}
           onHome={onHome}
         />
@@ -53,6 +66,7 @@ export const Layout = withViewModel(
 
     return (
       <GitLabConnectionProvider connection={stores.settings.activeConnection}>
+        <CommandPalette model={palette} />
         {cloud ? (
           <ForgeWorkspace
             key={JSON.stringify([

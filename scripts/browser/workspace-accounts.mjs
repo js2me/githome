@@ -17,6 +17,7 @@ const accounts = ['alpha', 'beta'].map((id) => ({
 const page = await browser.newPage();
 page.setDefaultTimeout(8000);
 let stage;
+const errors = [];
 try {
   await page.setViewport({ width: 1440, height: 900 });
   await page.evaluateOnNewDocument((items) => {
@@ -24,12 +25,43 @@ try {
     if (!localStorage.getItem('githome:connections')) {
       localStorage.setItem('githome:connections', JSON.stringify({ items, activeId: items[0].id }));
     }
-  }, accounts);
+    const pending = [];
+    const listeners = new Set();
+    window.githomeDesktop = {
+      systemLinks: {
+        getState: async () => ({ available: true, enabled: true }),
+        syncGitlabs: async () => {},
+        takePending: async () => pending.splice(0),
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+    };
+    window.deliverDesktopLinks = (...links) => {
+      pending.push(...links);
+      for (const listener of listeners) listener();
+    };
+  }, [...accounts, { id: 'github', provider: 'github', gitToken: 'token-github' }]);
 
   const reads = [];
   const writes = [];
-  const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  const githubPull = {
+    number: 7, title: 'GitHub review', state: 'open', user: { login: 'octo' },
+    html_url: 'https://github.com/octo/demo/pull/7',
+    head: { ref: 'feature', sha: 'head' }, base: { ref: 'main', sha: 'base' },
+  };
+  await mockProxy(page, '*/forge-proxy/github/*', (request) => {
+    const path = new URL(request.url()).pathname;
+    let body = [];
+    if (path.endsWith('/pulls/7')) body = githubPull;
+    else if (path.endsWith('/user')) body = githubPull.user;
+    else if (path.endsWith('/check-runs')) body = { check_runs: [] };
+    else if (path.endsWith('/actions/runs')) body = { workflow_runs: [] };
+    else if (path.endsWith('/requested_reviewers')) body = { users: [], teams: [] };
+    return request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
   await mockProxy(page, '*/git-proxy/*', async (request) => {
     const [, , host, , , ...segments] = new URL(request.url()).pathname.split('/');
     const path = '/' + segments.join('/');
@@ -64,6 +96,13 @@ try {
     else if (path === '/projects/77' || path === '/projects/team%2Fdemo') body = project;
     else if (path.endsWith('/repository/readme')) body = { file_name: 'README.md', content: '# Demo' };
     else if (path.endsWith('/merge_requests/7')) body = mr;
+    else if (path.endsWith('/merge_requests/8')) {
+      body = {
+        ...mr, id: 102, iid: 8, title: 'New GitLab review',
+        web_url: mr.web_url.replace(/7$/, '8'),
+        references: { short: '!8', full: 'team/demo!8' },
+      };
+    }
     else if (path.endsWith('/issues/7')) body = issue;
     else if (path.endsWith('/approvals')) body = { approved_by: [], approvals_required: 0, approvals_left: 0 };
     else if (path.endsWith('/diffs_batch.json')) body = { diff_files: [] };
@@ -92,7 +131,7 @@ try {
   await page.goto(`${base}${reviewPath}`);
   await heading('Review alpha');
   assert.equal(page.url(), url(reviewPath, 'alpha'));
-  await page.waitForSelector('main header a[href="/repository/77?account=alpha"]');
+  await page.waitForSelector('main header a[href="/repository/77/merge-requests?account=alpha"]');
   await selectDiscussion();
   await page.locator(draft).fill('Draft for alpha');
 
@@ -171,12 +210,35 @@ try {
   assert.ok(reads.some(({ id, path }) => id === 'alpha' && path.endsWith('/merge_requests/7')));
   assert.ok(reads.some(({ id, path }) => id === 'beta' && path.endsWith('/merge_requests/7')));
   assert.deepEqual(reads.filter(({ id, token }) => token !== `token-${id}`), []);
+
+  stage = 'open a new GitLab MR from a desktop link while a GitHub PR tab is active';
+  await page.goto(`${base}/forge/github/octo/demo/pull-requests/7`);
+  await heading('GitHub review');
+  const deliverMr = (account, iid) => page.evaluate(
+    (link) => window.deliverDesktopLinks(link),
+    `https://${account}.gitlab.test/team/demo/-/merge_requests/${iid}`,
+  );
+  await deliverMr('beta', 8);
+  await heading('New GitLab review');
+  assert.equal(page.url(), url('/repository/77/merge-requests/8', 'beta'));
+  assert.ok(await page.$(tab('New GitLab review')));
+  const githubTab = '.workbench-tab-target[title*="octo/demo#7"]';
+  await page.locator(githubTab).click();
+  await heading('GitHub review');
+
+  stage = 'activate an existing GitLab MR tab from a desktop link on GitHub';
+  const tabCount = await page.$$('.workbench-item-tab').then((tabs) => tabs.length);
+  await deliverMr('alpha', 7);
+  await heading('Review alpha');
+  assert.equal(page.url(), url(reviewPath, 'alpha'));
+  assert.equal(await page.$$('.workbench-item-tab').then((tabs) => tabs.length), tabCount);
+  assert.ok(await page.$(githubTab));
   assert.deepEqual(errors, []);
 
-  console.log('Cross-account workspace passed for identical GitLab project and MR IDs, drafts, pipeline filters, history, reload and writes.');
+  console.log('Cross-account workspace passed for identical GitLab IDs, drafts, pipeline filters, history, reload, writes and desktop links from GitHub PRs.');
 } catch (error) {
   const content = await page.$eval('body', (body) => body.innerText.trim().slice(0, 1000));
-  throw new Error(`Failed to ${stage} at ${page.url()}\n${content}`, { cause: error });
+  throw new Error(`Failed to ${stage} at ${page.url()}\n${content}\n${errors.join('\n')}`, { cause: error });
 } finally {
   await browser.close();
 }

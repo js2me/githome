@@ -284,6 +284,7 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
           event.repeat ||
           event.defaultPrevented ||
           event.isComposing ||
+          this.parentViewModel.cloudSession ||
           !this.globals.stores.settings.connections.length
         )
           return;

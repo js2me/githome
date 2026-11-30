@@ -11,11 +11,10 @@ import {
   Timeline,
   Xmark,
 } from '@gravity-ui/icons';
-import { withViewModel } from 'mobx-view-model-react';
+import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog';
-import { WorkbenchCommandTrigger } from '@/shared/ui/workbench/command-trigger';
-import { CommandPaletteVM } from '../../model/command-palette/command-palette';
+import type { CommandPaletteVM } from '../../model/command-palette/command-palette';
 
 const icons = {
   link: Link,
@@ -28,11 +27,8 @@ const icons = {
   analytics: ChartLine,
 };
 
-export const CommandPalette = withViewModel(CommandPaletteVM, ({ model }) => (
-  <>
-    {model.globals.stores.settings.connections.length > 0 && (
-      <WorkbenchCommandTrigger onClick={model.open} />
-    )}
+export const CommandPalette = observer(
+  ({ model }: { model: CommandPaletteVM }) => (
     <GlassDialog
       ref={model.dialog}
       className="command-palette"
@@ -166,5 +162,5 @@ export const CommandPalette = withViewModel(CommandPaletteVM, ({ model }) => (
         </span>
       </footer>
     </GlassDialog>
-  </>
-));
+  ),
+);
