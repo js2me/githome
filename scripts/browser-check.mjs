@@ -1702,21 +1702,36 @@ try {
 }
 
 try {
-  // The diff find bar is hidden until requested.
-  await page.goto(`${BASE}/repository/1/merge-requests/158`, { waitUntil: 'networkidle0' });
-  await page.waitForSelector('main h1');
+  await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.git-diff > article');
+  const findBar = '.git-diff-find-bar';
+  check('the diff find bar is hidden until requested', !await page.$(findBar));
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.keyboard.down('Control');
   await page.keyboard.press('f');
   await page.keyboard.up('Control');
-  const fullSearch = 'input[placeholder="Поиск по файлам и коду..."]';
+  const search = `${findBar} input[aria-label="Поиск по файлам и коду"]`;
   await page.waitForFunction(selector =>
     document.activeElement === document.querySelector(selector) &&
     document.querySelectorAll('input[aria-label="Поиск по файлам и коду"]').length === 1,
-  { timeout: 5000 }, fullSearch);
+  { timeout: 5000 }, search);
   await page.keyboard.type('focus');
-  check('Ctrl+F keeps keyboard input in the main search bar when the floating input disappears',
-    await page.$eval(fullSearch, input => input.value === 'focus'));
+  const position = () => page.$eval(findBar, bar => {
+    const { top, right, left } = bar.getBoundingClientRect();
+    return { top, right, left, position: getComputedStyle(bar).position };
+  });
+  const before = await position();
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await page.waitForFunction(() => window.scrollY > 100, { timeout: 3000 });
+  const after = await position();
+  check('diff search stays on the right below the header while scrolling',
+    before.position === 'fixed' && before.left > page.viewport().width / 2 &&
+    before.top === await page.$eval('.workbench-header', el => el.getBoundingClientRect().bottom + 8) &&
+    JSON.stringify(before) === JSON.stringify(after));
+  check('the same search input keeps its query and focus while scrolling',
+    await page.$eval(search, input => input.value === 'focus' && input === document.activeElement));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(findBar, { hidden: true });
 
   await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
   const card = '.git-diff > article:first-child';

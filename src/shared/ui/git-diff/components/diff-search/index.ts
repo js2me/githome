@@ -1,4 +1,3 @@
-export type { DiffSearchFindBarVisibility } from '../../model/diff-search';
 export type { RowSearchHighlightState } from '../../model/search-highlights';
 export {
   useDiffSearchOptional,
@@ -7,7 +6,6 @@ export {
   useRowSearchHighlight,
 } from './diff-search-context';
 export { DiffSearchProvider } from './diff-search-provider';
-export { DiffSearchStickyMiniBar } from './diff-search-sticky-mini-bar';
 export {
   renderSearchHighlightedText,
   SearchHighlightedText,

@@ -3,38 +3,29 @@ import { DiffSearchControls } from './diff-search-controls';
 
 export const DiffSearchFindBar = memo(
   ({
-    barRef,
     query,
     activeIndex,
     matchCount,
     inputRef,
     onQueryChange,
-    onClose,
     onNext,
     onPrevious,
   }: {
-    barRef?: Ref<HTMLDivElement>;
     query: string;
     activeIndex: number;
     matchCount: number;
     inputRef: Ref<HTMLInputElement>;
     onQueryChange: (value: string) => void;
-    onClose: () => void;
     onNext: () => void;
     onPrevious: () => void;
   }) => (
-    <div
-      ref={barRef}
-      className="glass-panel mb-5 flex w-full max-w-full items-center gap-1.5 rounded-xl p-2 sm:w-fit sm:max-w-[60vw] sm:gap-2"
-    >
+    <div className="git-diff-find-bar glass-overlay fixed top-[calc(var(--workbench-header-height,36px)+8px)] right-3 z-40 flex w-[min(22rem,calc(100vw-1.5rem))] items-center gap-1.5 rounded-lg px-2 py-1.5 sm:right-8">
       <DiffSearchControls
-        variant="full"
         query={query}
         activeIndex={activeIndex}
         matchCount={matchCount}
         inputRef={inputRef}
         onQueryChange={onQueryChange}
-        onClose={onClose}
         onNext={onNext}
         onPrevious={onPrevious}
       />

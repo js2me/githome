@@ -123,7 +123,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
   );
 
   return (
-    <DiffSearchProvider findBarVisibility="toggle">
+    <DiffSearchProvider>
       {layout ? (
         layout({ tree, content })
       ) : (

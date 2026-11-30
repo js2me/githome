@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, observable, runInAction } from 'mobx';
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
 import {
@@ -12,33 +12,16 @@ import { registerFindShortcutHandler } from '@/shared/lib/find-shortcut';
 import { VM } from '@/shared/lib/view-models/vm';
 import { DiffSearchHighlightStore } from './search-highlights';
 
-export type DiffSearchFindBarVisibility = 'toggle' | 'always';
-
 export class DiffSearchVM extends VM<{
-  findBarVisibility?: DiffSearchFindBarVisibility;
   children: ReactNode;
 }> {
   @observable accessor query = '';
   @observable accessor activeIndex = 0;
   @observable accessor matchCount = 0;
-  @observable accessor miniBarActive = false;
-  @observable accessor isMainBarInView = true;
-  @observable private accessor isOpen = false;
+  @observable accessor isOpen = false;
 
   readonly highlights = new DiffSearchHighlightStore();
   readonly inputRef = createRef<HTMLInputElement>();
-  readonly miniInputRef = createRef<HTMLInputElement>();
-  readonly mainBarRef = createRef<HTMLDivElement>({
-    onChange: (bar) => {
-      this.visibilityObserver?.disconnect();
-      if (!bar) return;
-      this.visibilityObserver = new IntersectionObserver(([entry]) => {
-        if (entry) this.setMainBarVisibility(entry.isIntersecting);
-      });
-      this.visibilityObserver.observe(bar);
-    },
-  });
-  private visibilityObserver?: IntersectionObserver;
   private filesOwner?: object;
   private readonly files = new Map<string, DiffSearchFileEntry>();
   private readonly scrollHandlers = new Map<string, (rowId: string) => void>();
@@ -48,10 +31,6 @@ export class DiffSearchVM extends VM<{
   private focusFrame = 0;
   private scrollFrame = 0;
   private pendingFirstMatch = false;
-
-  @computed get showMainBar() {
-    return this.payload.findBarVisibility === 'always' || this.isOpen;
-  }
 
   willMount() {
     registerFindShortcutHandler(this.open);
@@ -67,12 +46,11 @@ export class DiffSearchVM extends VM<{
     cancelAnimationFrame(this.searchFrame);
     cancelAnimationFrame(this.focusFrame);
     cancelAnimationFrame(this.scrollFrame);
-    this.visibilityObserver?.disconnect();
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent) => {
     if (
-      !this.showMainBar ||
+      !this.isOpen ||
       (event.key !== 'Escape' && event.key !== 'F3') ||
       document.querySelector('dialog:modal')
     )
@@ -83,43 +61,20 @@ export class DiffSearchVM extends VM<{
     else this.onNext();
   };
 
-  @actionBound private setMainBarVisibility(visible: boolean) {
-    this.isMainBarInView = visible;
-    if (visible) {
-      if (
-        this.miniInputRef.current &&
-        document.activeElement === this.miniInputRef.current
-      ) {
-        this.inputRef.current?.focus({ preventScroll: true });
-        this.inputRef.current?.select();
-      }
-      this.miniBarActive = false;
-    }
-  }
-
   @actionBound open() {
     this.isOpen = true;
-    const rect = this.mainBarRef.current?.getBoundingClientRect();
-    this.setMainBarVisibility(
-      Boolean(rect && rect.bottom > 0 && rect.top < window.innerHeight),
-    );
-    this.miniBarActive = !this.isMainBarInView;
     cancelAnimationFrame(this.focusFrame);
     this.focusFrame = requestAnimationFrame(() => {
-      const input = this.miniBarActive
-        ? this.miniInputRef.current
-        : this.inputRef.current;
-      input?.focus();
+      const input = this.inputRef.current;
+      input?.focus({ preventScroll: true });
       input?.select();
     });
   }
 
   @actionBound onClose() {
     this.isOpen = false;
-    this.miniBarActive = false;
     this.setQuery('');
     this.inputRef.current?.blur();
-    this.miniInputRef.current?.blur();
   }
 
   @actionBound setQuery(query: string) {
