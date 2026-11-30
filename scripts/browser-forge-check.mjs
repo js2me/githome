@@ -411,7 +411,13 @@ try {
       await page.locator(`${reviews} .home-request-statuses::-p-text(Awaiting review)`).wait();
       await byText('//main//button', 'Mine').click();
       await byText('//main//span', 'My pull request').wait();
+      await page.reload();
+      await byText('//main//button[@aria-pressed="true"]', 'Mine').wait();
+      await byText('//main//span', 'My pull request').wait();
       await byText('//main//button', 'For my review').click();
+      await page.reload();
+      await byText('//main//button[@aria-pressed="true"]', 'For my review').wait();
+      await byText('//main//span', 'Inbox pull request').wait();
       await command.fill('Inbox');
       await page.locator(`${home} .home-command button[type="submit"]`).click();
       await byText('//main//span', 'Filtered inbox pull request').wait();

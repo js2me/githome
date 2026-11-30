@@ -7,18 +7,26 @@ import {
   createForgeAccountQuery,
   createForgeList,
 } from '@/shared/lib/forge/queries';
+import { appStorage } from '@/shared/lib/storage';
 import { GithubWorkspacePart } from '../workspace-part';
 import { GithubReviewTab } from './review-tab';
+
+type InboxMode = 'review' | 'mine';
+
+const inboxModeKey = appStorage.key<InboxMode>('github-inbox-mode', 'review');
 
 export class GithubNavigation extends GithubWorkspacePart {
   readonly dialog = createRef<HTMLDialogElement>();
   readonly input = createRef<HTMLInputElement>();
-  @observable accessor mode: 'review' | 'mine' = 'review';
   @observable accessor search = '';
   @observable accessor draft = '';
 
   @observable accessor repositoryFilter = '';
   @observable accessor repositoryCategory = 'all';
+
+  @computed get mode(): InboxMode {
+    return inboxModeKey.value === 'mine' ? 'mine' : 'review';
+  }
 
   @computed get recentRequests() {
     return this.parent.globals.stores.navTree.items
@@ -122,8 +130,8 @@ export class GithubNavigation extends GithubWorkspacePart {
       github.listInbox(username, mode, search, cursor, signal),
   );
 
-  @actionBound setMode(value: 'review' | 'mine') {
-    this.mode = value;
+  @actionBound setMode(value: InboxMode) {
+    inboxModeKey.value = value;
   }
   @actionBound setDraft(value: string) {
     this.draft = value;
