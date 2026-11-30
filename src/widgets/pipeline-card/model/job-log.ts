@@ -69,18 +69,6 @@ export class JobLogVM extends VM<JobLogProps> {
     if (!this.trace.isFetching) void this.trace.refetch();
   }
 
-  @actionBound
-  download() {
-    const url = URL.createObjectURL(
-      new Blob([this.text], { type: 'text/plain;charset=utf-8' }),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `job-${this.payload.jobId}.log`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   constructor(globals: Globals, params: ViewModelParams<JobLogProps>) {
     super(globals, params);
     this.trace = createPipelineJobTraceQuery({

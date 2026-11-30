@@ -1,7 +1,10 @@
 import { observer } from 'mobx-react-lite';
 import { cva, type VariantProps } from 'yummies/css';
-import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
-import { type MessageKey, t } from '@/shared/lib/i18n';
+import {
+  getMergeRequestState,
+  getMergeRequestStateLabel,
+  type MergeRequestStateSource,
+} from '../model/state';
 
 export const mrStateBadgeVariants = cva(
   'inline-flex shrink-0 items-center rounded-full border font-semibold leading-none',
@@ -46,38 +49,15 @@ export const getMrStateBadgeState = (state: string): MrStateBadgeState => {
   return 'draft';
 };
 
-type RequestState = Pick<
-  GitLabMergeRequestDC,
-  'state' | 'draft' | 'work_in_progress'
->;
-
-const isDraft = (mergeRequest: RequestState) =>
-  mergeRequest.draft ?? mergeRequest.work_in_progress ?? false;
-
-const stateLabels: Record<string, MessageKey> = {
-  draft: 'review.draft',
-  opened: 'review.open',
-  merged: 'review.merged',
-  closed: 'review.closed',
-  locked: 'review.locked',
-  reopened: 'review.reopened',
-};
-
 export const MrStateBadge = observer(
   ({
     mergeRequest,
     size = 'sm',
   }: {
-    mergeRequest: RequestState;
+    mergeRequest: MergeRequestStateSource;
     size?: NonNullable<VariantProps<typeof mrStateBadgeVariants>['size']>;
   }) => {
-    const stateKey =
-      mergeRequest.state === 'opened' && isDraft(mergeRequest)
-        ? 'draft'
-        : mergeRequest.state;
-    const labelKey = Object.hasOwn(stateLabels, stateKey)
-      ? stateLabels[stateKey]
-      : undefined;
+    const stateKey = getMergeRequestState(mergeRequest);
 
     return (
       <span
@@ -86,7 +66,7 @@ export const MrStateBadge = observer(
           size,
         })}
       >
-        {labelKey ? t(labelKey) : stateKey}
+        {getMergeRequestStateLabel(stateKey)}
       </span>
     );
   },

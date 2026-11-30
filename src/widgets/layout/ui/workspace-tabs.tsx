@@ -1,9 +1,14 @@
-import { Timeline } from '@gravity-ui/icons';
+import { CodePullRequest, Timeline } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
+import {
+  getMergeRequestState,
+  getMergeRequestStateColor,
+} from '@/entities/gitlab-merge-requests';
 import {
   isPipelinesNavItem,
   selectWorkspaceTab,
 } from '@/features/workspace-navigation';
+import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { ProjectAvatar } from '@/shared/ui/project-avatar';
 import { WorkbenchItemTab } from '@/shared/ui/workbench/item-tab';
@@ -16,7 +21,7 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
   const activeItemId =
     navigation.pipelines.activeItemId ?? navigation.mergeRequests.activeItemId;
   const { items, repositoriesByGroupId } = model;
-  const { activeTab, homeRef, restoreFocus } = model.tabFocus;
+  const { activeTab, activeClose, homeRef, restoreFocus } = model.tabFocus;
 
   return (
     <WorkbenchTabs
@@ -27,6 +32,7 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
       items={items.map((item) => {
         const current = item.id === activeItemId;
         const isPipelines = isPipelinesNavItem(item);
+        const status = isPipelines ? undefined : item.payload.status;
         const { connectionId, projectId } = item.payload;
         const repository = repositoriesByGroupId.get(item.groupId);
         const repositoryPath =
@@ -50,9 +56,18 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
             icon={
               isPipelines ? (
                 <Timeline className="size-4 text-brand" aria-hidden />
+              ) : status ? (
+                <CodePullRequest
+                  className={cn(
+                    'size-4',
+                    getMergeRequestStateColor(getMergeRequestState(status)),
+                  )}
+                  aria-hidden
+                />
               ) : undefined
             }
             targetRef={current ? activeTab : undefined}
+            closeRef={current ? activeClose : undefined}
             onSelect={() => selectWorkspaceTab(model.globals, item)}
             onClose={(target) => {
               if (isPipelines) navigation.pipelines.close(item);

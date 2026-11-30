@@ -2,6 +2,7 @@ import { createRef } from 'yummies/mobx';
 
 export class WorkbenchTabFocus {
   readonly homeRef = createRef<HTMLButtonElement>();
+  readonly activeClose = createRef<HTMLButtonElement>();
   readonly activeTab = createRef<HTMLButtonElement>({
     onChange: (button) => {
       const scroller = button?.closest('.workbench-tab-scroll');
@@ -16,6 +17,48 @@ export class WorkbenchTabFocus {
     },
   });
   private frame = 0;
+
+  connectShortcuts(target: Window, signal: AbortSignal) {
+    target.addEventListener(
+      'keydown',
+      (event) => {
+        if (
+          (event.key !== 'F4' && event.key !== 'Tab') ||
+          !event.ctrlKey ||
+          event.altKey ||
+          event.metaKey ||
+          (event.key === 'F4' && event.shiftKey) ||
+          event.isComposing ||
+          event.defaultPrevented
+        )
+          return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat) return;
+        if (event.key === 'F4') this.activeClose.current?.click();
+        else this.selectAdjacentTab(event.shiftKey ? -1 : 1);
+      },
+      { capture: true, signal },
+    );
+  }
+
+  private selectAdjacentTab(direction: -1 | 1) {
+    const home = this.homeRef.current;
+    const scroller = home?.closest('.workbench-tab-scroll');
+    if (!home || !scroller) return;
+    const tabs = [
+      home,
+      ...scroller.querySelectorAll<HTMLButtonElement>('.workbench-tab-target'),
+    ];
+    if (tabs.length < 2) return;
+
+    const index = Math.max(0, tabs.indexOf(this.activeTab.current ?? home));
+    const next = tabs[(index + direction + tabs.length) % tabs.length];
+    if (next === home) scroller.scrollLeft = 0;
+    next.focus({ preventScroll: true });
+    next.click();
+  }
 
   restoreFocus = (target: HTMLElement) => {
     if (

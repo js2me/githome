@@ -10,6 +10,10 @@ import { WorkbenchTabFocus } from '@/shared/ui/workbench/model/tab-focus';
 export class WorkspaceTabsVM extends WorkspaceVM {
   readonly tabFocus = new WorkbenchTabFocus();
 
+  willMount() {
+    this.tabFocus.connectShortcuts(window, this.unmountSignal);
+  }
+
   didUnmount() {
     this.tabFocus.dispose();
   }

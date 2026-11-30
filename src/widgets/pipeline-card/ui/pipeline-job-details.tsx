@@ -1,8 +1,8 @@
-import { ArrowUpRightFromSquare } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { durationLabel, PipelineStatus } from '@/entities/gitlab-pipelines';
 import type { GitLabJobDC } from '@/shared/api/gitlab';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { PipelineCopyButton } from './copy-button';
 import { JobLog } from './job-log';
 
 const describeTime = (value: string) =>
@@ -44,15 +44,12 @@ export const PipelineJobDetails = observer(
           </h3>
           <PipelineStatus status={job.status} />
           {job.web_url && (
-            <a
-              className="ml-auto inline-flex items-center gap-1 text-fg-link text-xs hover:underline"
-              href={job.web_url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t('common.openInGitLab')}
-              <ArrowUpRightFromSquare className="size-3" aria-hidden />
-            </a>
+            <PipelineCopyButton
+              key={job.id}
+              className="glass-control ml-auto inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 font-semibold text-xs"
+              value={job.web_url}
+              label={t('pipelines.copyJobLink')}
+            />
           )}
         </header>
         {metadata.some(({ value }) => value) && (

@@ -7,7 +7,7 @@ import { GithubWorkspaceTree } from './workspace-tree';
 
 export const GithubWorkspaceTabs = observer(
   ({ model }: { model: GithubNavigation }) => {
-    const { homeRef, activeTab, restoreFocus } = model.tabFocus;
+    const { homeRef, activeTab, activeClose, restoreFocus } = model.tabFocus;
     return (
       <WorkbenchTabs
         homeRef={homeRef}
@@ -32,6 +32,7 @@ export const GithubWorkspaceTabs = observer(
               title={tab.title}
               current={current}
               targetRef={current ? activeTab : undefined}
+              closeRef={current ? activeClose : undefined}
               onSelect={() => model.select(tab)}
               onClose={(target) => {
                 model.dismiss(tab);

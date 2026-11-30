@@ -10,7 +10,6 @@ import {
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
-import { MrStateBadge } from '@/entities/gitlab-merge-requests';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
@@ -18,6 +17,7 @@ import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
 import type { MergeRequestPageVM } from '../../../model';
 import { actionClass } from './action-classes';
 import { CopyControl } from './copy-control';
+import { MergeRequestTitle } from './header/merge-request-title';
 import { Timestamp } from './timestamp';
 
 const mergeStates: Record<string, string> = {
@@ -75,65 +75,136 @@ export const MergeRequestOverview = observer(function MergeRequestOverview({
       className="@container min-w-0"
     >
       <div className="flex min-w-0 flex-col gap-3 pb-3">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex min-w-0 max-w-full flex-auto items-center gap-1.5 text-fg-muted text-xs">
-            <CodePullRequest
-              aria-hidden="true"
-              className="shrink-0 text-[var(--glass-accent)]"
-              width={16}
-              height={16}
-            />
-            {projectPath}
-            <span className="shrink-0 font-mono font-semibold text-fg-default">
-              !{mr.iid}
-            </span>
-            <MrStateBadge mergeRequest={mr} />
-          </div>
-          <div className="flex max-w-full flex-wrap items-center gap-1.5">
-            {actions}
-            <CopyControl
-              key={mr.web_url}
-              value={mr.web_url}
-              label={t('review.copyMergeRequestLink')}
-            />
-            {Array.from(jiraProjects, ([url, projectKey]) => (
-              <a
-                key={url}
-                className={cn(actionClass, 'max-w-full no-underline')}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t('review.openProjectInJira', { v1: projectKey })}
-                title={t('review.openProjectInJira', { v1: projectKey })}
-              >
-                <span className="truncate">Jira · {projectKey}</span>
-                <ArrowUpRightFromSquare
+        <MergeRequestTitle
+          mergeRequest={mr}
+          toolbar={
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex min-w-0 max-w-full flex-auto items-center gap-1.5 text-fg-muted text-xs">
+                <CodePullRequest
+                  aria-hidden="true"
+                  className="shrink-0 text-[var(--glass-accent)]"
+                  width={16}
+                  height={16}
+                />
+                {projectPath}
+                <span className="shrink-0 font-mono font-semibold text-fg-default">
+                  !{mr.iid}
+                </span>
+              </div>
+              <div className="flex max-w-full flex-wrap items-center gap-1.5">
+                {actions}
+                <CopyControl
+                  key={mr.web_url}
+                  value={mr.web_url}
+                  label={t('review.copyMergeRequestLink')}
+                />
+                {Array.from(jiraProjects, ([url, projectKey]) => (
+                  <a
+                    key={url}
+                    className={cn(actionClass, 'max-w-full no-underline')}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t('review.openProjectInJira', {
+                      v1: projectKey,
+                    })}
+                    title={t('review.openProjectInJira', { v1: projectKey })}
+                  >
+                    <span className="truncate">Jira · {projectKey}</span>
+                    <ArrowUpRightFromSquare
+                      aria-hidden="true"
+                      width={14}
+                      height={14}
+                      className="shrink-0"
+                    />
+                  </a>
+                ))}
+                <a
+                  className={cn(actionClass, 'no-underline')}
+                  href={mr.web_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={t('common.openInGitLab')}
+                  title={t('common.openInGitLab')}
+                >
+                  <span className="sr-only @xs:not-sr-only">GitLab</span>
+                  <ArrowUpRightFromSquare
+                    aria-hidden="true"
+                    width={14}
+                    height={14}
+                  />
+                </a>
+              </div>
+            </div>
+          }
+          branches={
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="flex min-w-0 max-w-full items-center gap-1.5 text-fg-muted">
+                <CodeFork
+                  aria-hidden="true"
+                  width={15}
+                  height={15}
+                  className="@md:block hidden shrink-0"
+                />
+                <CopyControl
+                  key={`source-${mr.source_branch}`}
+                  branch="source"
+                  value={mr.source_branch}
+                  label={t('review.copySourceBranch')}
+                />
+                <ArrowRight
                   aria-hidden="true"
                   width={14}
                   height={14}
                   className="shrink-0"
                 />
-              </a>
-            ))}
-            <a
-              className={cn(actionClass, 'no-underline')}
-              href={mr.web_url}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={t('common.openInGitLab')}
-              title={t('common.openInGitLab')}
-            >
-              <span className="sr-only @xs:not-sr-only">GitLab</span>
-              <ArrowUpRightFromSquare
-                aria-hidden="true"
-                width={14}
-                height={14}
-              />
-            </a>
-          </div>
-        </div>
-
-        <h1 className="m-0 font-semibold @lg:text-[26px] text-fg-default text-xl leading-tight tracking-tight [overflow-wrap:anywhere]">
+                <CopyControl
+                  key={`target-${mr.target_branch}`}
+                  branch="target"
+                  value={mr.target_branch}
+                  label={t('review.copyTargetBranch')}
+                />
+              </div>
+              {branchIssues.map(({ key, url }) => (
+                <a
+                  key={key}
+                  className="inline-flex items-center gap-1 rounded-sm font-medium text-fg-link text-xs underline underline-offset-2"
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t('review.openIssueInJira', { v1: key })}
+                >
+                  {key}
+                  <ArrowUpRightFromSquare
+                    aria-hidden="true"
+                    width={12}
+                    height={12}
+                  />
+                </a>
+              ))}
+              {mr.state === 'opened' && mergeLabel && (
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1.5 font-medium text-xs',
+                    blocked ? 'text-[var(--color-danger-fg)]' : 'text-fg-muted',
+                  )}
+                >
+                  <MergeIcon
+                    aria-hidden="true"
+                    width={15}
+                    height={15}
+                    className={
+                      !blocked && mr.merge_status === 'can_be_merged'
+                        ? 'text-[var(--color-success-fg)]'
+                        : undefined
+                    }
+                  />
+                  {mergeLabel}
+                </span>
+              )}
+            </div>
+          }
+        >
           {titleParts.map(({ text, key, url, offset }) =>
             key && url ? (
               <a
@@ -150,73 +221,8 @@ export const MergeRequestOverview = observer(function MergeRequestOverview({
               text
             ),
           )}
-        </h1>
+        </MergeRequestTitle>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex min-w-0 max-w-full items-center gap-1.5 text-fg-muted">
-            <CodeFork
-              aria-hidden="true"
-              width={15}
-              height={15}
-              className="@md:block hidden shrink-0"
-            />
-            <CopyControl
-              key={`source-${mr.source_branch}`}
-              branch="source"
-              value={mr.source_branch}
-              label={t('review.copySourceBranch')}
-            />
-            <ArrowRight
-              aria-hidden="true"
-              width={14}
-              height={14}
-              className="shrink-0"
-            />
-            <CopyControl
-              key={`target-${mr.target_branch}`}
-              branch="target"
-              value={mr.target_branch}
-              label={t('review.copyTargetBranch')}
-            />
-          </div>
-          {branchIssues.map(({ key, url }) => (
-            <a
-              key={key}
-              className="inline-flex items-center gap-1 rounded-sm font-medium text-fg-link text-xs underline underline-offset-2"
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t('review.openIssueInJira', { v1: key })}
-            >
-              {key}
-              <ArrowUpRightFromSquare
-                aria-hidden="true"
-                width={12}
-                height={12}
-              />
-            </a>
-          ))}
-          {mr.state === 'opened' && mergeLabel && (
-            <span
-              className={cn(
-                'inline-flex items-center gap-1.5 font-medium text-xs',
-                blocked ? 'text-[var(--color-danger-fg)]' : 'text-fg-muted',
-              )}
-            >
-              <MergeIcon
-                aria-hidden="true"
-                width={15}
-                height={15}
-                className={
-                  !blocked && mr.merge_status === 'can_be_merged'
-                    ? 'text-[var(--color-success-fg)]'
-                    : undefined
-                }
-              />
-              {mergeLabel}
-            </span>
-          )}
-        </div>
         {reactions}
       </div>
 

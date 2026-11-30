@@ -61,6 +61,9 @@
   --color-success-fg: #166775;
   --color-stats-added: #166775;
 
+  --color-mr-draft: #80520a;
+  --color-mr-merged: #68469b;
+
   /* Danger */
   --color-danger-fg: #914c54;
   --color-stats-removed: #914c54;
@@ -240,6 +243,9 @@
   --color-success-emphasis-hover: #b4f5e6;
   --color-success-fg: #92e9d5;
   --color-stats-added: #92e9d5;
+
+  --color-mr-draft: #f6c453;
+  --color-mr-merged: #c4a7f3;
 
   --color-danger-fg: #ff8e91;
   --color-stats-removed: #ff8e91;

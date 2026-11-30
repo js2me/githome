@@ -1405,6 +1405,33 @@ try {
   await page.waitForSelector(`${beta}[aria-current="page"]`, { timeout: 5000 });
   await page.goto(`${BASE}/repository/1/pipelines`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(`${alpha}[aria-current="page"]`, { timeout: 5000 });
+  const switchTab = async (selector, reverse = false) => {
+    await page.keyboard.down('Control');
+    if (reverse) await page.keyboard.down('Shift');
+    try {
+      await page.keyboard.press('Tab');
+    } finally {
+      if (reverse) await page.keyboard.up('Shift');
+      await page.keyboard.up('Control');
+    }
+    await page.waitForSelector(`${selector}[aria-current="page"]`, { timeout: 5000 });
+    return page.$eval(selector, tab => document.activeElement === tab);
+  };
+  const homeTab = '.workbench-tab-home';
+  const mrTab = '.workbench-tab-target[title$="Mock MR #2"]';
+  await switchTab(homeTab);
+  const reverseFocus = [
+    await switchTab(alpha, true),
+    await switchTab(beta, true),
+    await switchTab(mrTab, true),
+    await switchTab(homeTab, true),
+  ];
+  check('Ctrl+Shift+Tab cycles left, wraps from Home and focuses the selected tab',
+    reverseFocus.every(Boolean));
+  await switchTab(mrTab);
+  await switchTab(beta);
+  await switchTab(alpha);
+  check('Ctrl+Tab cycles through workspace tabs in order and returns to Home', true);
   await openWorkspace();
   const betaRow = `${workspaceTree} li:has(> div > button[title="group/platform/beta"]) > ul button[title="Пайплайны"]`;
   await page.click(betaRow);
@@ -1412,8 +1439,11 @@ try {
   check('opening Pipelines from the project menu or by URL keeps one workspace tab per repository',
     new URL(page.url()).pathname === '/repository/2/pipelines' &&
     (await page.$$(alpha)).length === 1 && (await page.$$(beta)).length === 1);
-  await page.click(beta, { button: 'middle' });
+  await page.keyboard.down('Control');
+  await page.keyboard.press('F4');
+  await page.keyboard.up('Control');
   await page.waitForSelector(`${alpha}[aria-current="page"]`, { timeout: 5000 });
+  check('Ctrl+F4 closes only the active workspace tab', !await page.$(beta));
   await page.click(alpha, { button: 'middle' });
   await page.waitForSelector('.workbench-tab-target[title$="Mock MR #2"][aria-current="page"]', { timeout: 5000 });
   check('closing the active Pipelines tab selects the next tab, including a merge request',
@@ -2714,14 +2744,17 @@ try {
     await page.setViewport({ ...viewport, width: 320 });
     check('MR state and actions including Jira fit without overlap at 320px',
       await page.$eval(overview, (header, projectUrl) => {
-        const state = [...header.querySelectorAll('span')].find(span => span.innerText === 'Открыт');
+        const title = header.querySelector('[data-mr-state="opened"]');
+        const state = title?.querySelector('[data-mr-status-label]');
         const actions = header.querySelector(`a[href="${projectUrl}"]`)?.parentElement;
-        if (!state || !actions) return false;
-        const badge = state.getBoundingClientRect();
+        if (state?.innerText !== 'Открыт' || !actions) return false;
+        const style = getComputedStyle(title);
+        if (style.borderInlineStartWidth !== '3px' || style.borderInlineStartColor !== style.color) return false;
+        const label = state.getBoundingClientRect();
         return [...actions.querySelectorAll('a, button')].every(control => {
           const rect = control.getBoundingClientRect();
           return rect.left >= 0 && rect.right <= innerWidth &&
-            (rect.left >= badge.right || rect.right <= badge.left || rect.top >= badge.bottom || rect.bottom <= badge.top);
+            (rect.left >= label.right || rect.right <= label.left || rect.top >= label.bottom || rect.bottom <= label.top);
         });
       }, jiraProjectUrl));
   } finally {
@@ -3202,8 +3235,9 @@ try {
     { timeout: 5000 }, unloaded);
     const jobDetails = await page.$eval('dialog[open] pre', pre =>
       pre.closest('section').innerText.includes('Docker runner') &&
-      !!pre.closest('section').querySelector('a[href$="/jobs/700"]') &&
-      [...pre.closest('section').querySelectorAll('button')].some(el => el.textContent.includes('Скачать лог')));
+      !pre.closest('section').querySelector('a[href$="/jobs/700"]') &&
+      !!pre.closest('section').querySelector('button[aria-label="Скопировать ссылку на задачу"]') &&
+      !!pre.closest('section').querySelector('button[aria-label="Скопировать лог"]'));
     if (width <= 640) await page.click('dialog[open] button[aria-label="Обновить лог"]');
     await page.waitForFunction(count => {
       const output = document.querySelector('dialog[open] pre')?.textContent;
@@ -3212,6 +3246,19 @@ try {
     const logFilter = 'dialog[open] input[aria-label="Фильтр строк лога"]';
     await page.type(logFilter, 'running');
     await page.waitForFunction(() => document.querySelector('dialog[open] pre')?.textContent === 'Running script');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: async text => { window.copiedText = text; },
+      });
+    });
+    await page.click('dialog[open] button[aria-label="Скопировать лог"]');
+    await page.waitForFunction(() => /^Running script\nLog update \d+\n$/.test(window.copiedText),
+      { timeout: 3000 });
+    await page.click('dialog[open] button[aria-label="Скопировать ссылку на задачу"]');
+    await page.waitForFunction(url => window.copiedText === url, { timeout: 3000 },
+      pipelineJobs.find(job => job.id === 700).web_url);
+    check(`job actions copy the full unfiltered log and GitLab job URL at ${width}px`, true);
     await page.click('dialog[open] button[aria-label="Лог задания test-1"]');
     await page.waitForFunction(() => document.querySelector('dialog[open] pre')?.textContent === 'Tests passed\n');
     await page.click('dialog[open] button[aria-label="Лог задания test-1"]');
@@ -3509,6 +3556,21 @@ try {
 
   await page.goto(BASE + '/repository/1/merge-requests/11', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(close);
+  check('draft stripe spans the repository path, title, and branch row',
+    await page.$eval(`${header} [data-mr-state="draft"]`, title => {
+      const label = title.querySelector('[data-mr-status-label]');
+      const path = title.querySelector('nav');
+      const from = title.querySelector('button[aria-label^="Скопировать исходную ветку"]');
+      const to = title.querySelector('button[aria-label^="Скопировать целевую ветку"]');
+      const activeIcon = document.querySelector('.workbench-tab-target[aria-current="page"] svg');
+      const style = getComputedStyle(title);
+      return label.textContent === 'Черновик' && label.querySelector('svg') &&
+        path?.getBoundingClientRect().top < label.getBoundingClientRect().top &&
+        from && to && from.getBoundingClientRect().top >= title.querySelector('h1').getBoundingClientRect().bottom &&
+        getComputedStyle(label).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+        activeIcon && getComputedStyle(activeIcon).color === style.color &&
+        style.borderInlineStartWidth === '3px' && style.borderInlineStartColor === style.color;
+    }));
   check('draft merge is disabled and does not send a mutation', await page.$eval(merge, button =>
     button.disabled && button.tagName === 'BUTTON') && mergeInputs.length === 0);
   await page.click(close);
@@ -3519,10 +3581,22 @@ try {
   await page.click(close);
   await page.locator(`${header} dialog ::-p-aria([name="Закрыть мерж-реквест"][role="button"])`).click();
   await waitForState('Закрыт');
+  check('closing an MR updates both its stripe and active tab icon color',
+    await page.$eval(`${header} [data-mr-state="closed"]`, title => {
+      const style = getComputedStyle(title);
+      const activeIcon = document.querySelector('.workbench-tab-target[aria-current="page"] svg');
+      return style.borderInlineStartWidth === '3px' &&
+        style.borderInlineStartColor === style.color && activeIcon &&
+        getComputedStyle(activeIcon).color === style.color;
+    }));
   check('Close sends state_event only on confirmation and hides the MR actions',
     closeWrites.length === 1 && closeWrites[0].iid === 11 &&
     closeWrites[0].body.state_event === 'close' && await page.$(close) === null &&
     await page.$(merge) === null);
+  await page.click('.workbench-tab-home');
+  await page.waitForSelector('.workbench-tab-home[aria-current="page"]', { timeout: 5000 });
+  check('the closed MR tab keeps its status color when inactive',
+    Boolean(await page.$('.workbench-tab-target[title$="Refine navigation"]:not([aria-current]) svg[class*="--color-danger-fg"]')));
 } catch (error) {
   check('merge request lifecycle actions', false, String(error));
 }
@@ -3561,6 +3635,13 @@ try {
   mergeRejection = '';
   await page.locator(inDialog('Смержить')).click();
   await page.waitForFunction(() => [...document.querySelectorAll('header span')].some(el => el.textContent === 'Влит'));
+  check('the title switches to the merged accent after merging',
+    await page.$eval(`${header} [data-mr-state="merged"]`, title => {
+      const style = getComputedStyle(title);
+      const activeIcon = document.querySelector('.workbench-tab-target[aria-current="page"] svg');
+      return style.borderInlineStartWidth === '3px' && style.borderInlineStartColor === style.color &&
+        activeIcon && getComputedStyle(activeIcon).color === style.color;
+    }));
   await page.waitForSelector(header + ' dialog[open]', { hidden: true });
   const sent = mergeInputs.at(-1);
   check('merge stays in GitHome and sends reviewed SHA, squash, branch and commit options',

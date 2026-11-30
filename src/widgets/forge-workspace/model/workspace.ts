@@ -96,6 +96,10 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
   willMount() {
     if (this.payload.session.github) {
       this.githubNavigation.restoreTabs();
+      this.githubNavigation.tabFocus.connectShortcuts(
+        window,
+        this.unmountSignal,
+      );
       this.githubNavigation.picker.connect(
         () => this.githubNavigation.tabs.length,
         this.unmountSignal,

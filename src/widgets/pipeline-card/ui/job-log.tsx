@@ -1,7 +1,8 @@
-import { ArrowDownToLine, ArrowsRotateRight } from '@gravity-ui/icons';
+import { ArrowsRotateRight } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
 import { JobLogVM } from '../model/job-log';
+import { PipelineCopyButton } from './copy-button';
 
 const control =
   'glass-control inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 font-semibold text-xs disabled:opacity-50';
@@ -29,10 +30,11 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
           {t('pipelines.refresh')}
         </button>
         {text && (
-          <button className={control} type="button" onClick={model.download}>
-            <ArrowDownToLine className="size-3.5" aria-hidden />
-            {t('pipelines.downloadJobLog')}
-          </button>
+          <PipelineCopyButton
+            className={control}
+            value={text}
+            label={t('pipelines.copyJobLog')}
+          />
         )}
       </div>
       {text && (

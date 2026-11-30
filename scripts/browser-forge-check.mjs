@@ -467,13 +467,24 @@ try {
       await byText('//main//h1', 'Second review').wait();
       assert.equal(await page.$$eval('.workbench-tabs .workbench-item-tab', (tabs) => tabs.length), 2);
       assert.equal(await page.$('.mr-overview-content textarea'), null);
-      await page.locator('.workbench-tab-target[title^="octo/demo#7"]').click();
+      await page.keyboard.down('Control');
+      await page.keyboard.down('Shift');
+      await page.keyboard.press('Tab');
+      await page.keyboard.up('Shift');
+      await page.keyboard.up('Control');
       await byText('//main//h1', requestTitle).wait();
+      assert.equal(await page.$eval('.workbench-tab-target[title^="octo/demo#7"]',
+        tab => document.activeElement === tab), true);
       assert.equal(await draft.map((textarea) => textarea.value).wait(), 'A draft for PR #7');
-      await page.locator('.workbench-tab-target[title^="octo/demo#8"]').click();
+      await page.keyboard.down('Control');
+      await page.keyboard.press('Tab');
+      await page.keyboard.up('Control');
       await byText('//main//h1', 'Second review').wait();
-      await page.locator('.workbench-tabs button[aria-label^="Close octo/demo#8"]').click();
+      await page.keyboard.down('Control');
+      await page.keyboard.press('F4');
+      await page.keyboard.up('Control');
       await byText('//main//h1', requestTitle).wait();
+      assert.equal(await page.$('.workbench-tab-target[title^="octo/demo#8"]'), null);
       assert.equal(await page.$eval('.mr-overview-segments [aria-pressed="true"]', (button) => button.textContent.trim()), 'Discussion');
       await page.locator('.workbench-picker-button').click();
       await page.waitForSelector('.workbench-picker nav');

@@ -21,6 +21,7 @@ export function WorkbenchTabs({
       <nav
         className="workbench-tab-scroll"
         aria-label={t('workbench.openTabs')}
+        aria-keyshortcuts="Control+Tab Control+Shift+Tab"
       >
         <button
           ref={homeRef}
