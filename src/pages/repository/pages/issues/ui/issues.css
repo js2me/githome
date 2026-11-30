@@ -1,0 +1,202 @@
+@reference "../../../../../app/styles.css";
+
+.issue-button {
+  @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm;
+}
+
+.issue-primary {
+  @apply inline-flex min-h-8 items-center justify-center rounded-md px-3 py-1.5 font-medium text-sm;
+}
+
+.issue-input {
+  @apply min-w-0 rounded-md px-2.5 py-1.5 text-sm;
+}
+
+.issue-card {
+  @apply min-w-0 rounded-xl p-4;
+}
+
+.issue-field {
+  @apply flex min-w-0 flex-col gap-1.5 text-sm;
+}
+
+.issue-tag {
+  @apply inline-flex max-w-full items-center gap-1 rounded-full border border-border-default px-2 py-0.5 text-xs;
+}
+
+.issue-board-page {
+  @apply w-full min-w-0 space-y-4;
+}
+
+.issue-board-header {
+  @apply flex flex-wrap items-center justify-between gap-3;
+}
+
+.issue-board-badge {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl text-brand;
+  background: color-mix(in srgb, var(--color-brand) 12%, transparent);
+}
+
+.issue-board-filters {
+  @apply rounded-xl border border-border-default p-2.5;
+  background: var(--glass-surface);
+}
+
+.issue-board-filter-form {
+  @apply relative;
+  --filter-toggle-width: 10.75rem;
+}
+
+.issue-board-search {
+  @apply relative flex gap-2;
+  max-width: min(41rem, calc(100% - var(--filter-toggle-width)));
+}
+
+.issue-board-search .issue-input { padding-left: 2.25rem; }
+.issue-board-search button { white-space: nowrap; }
+
+.issue-search-icon {
+  @apply pointer-events-none absolute top-2.5 left-3 text-fg-muted;
+}
+
+.issue-board-filter-toggle {
+  @apply absolute top-0 right-0 cursor-pointer list-none;
+}
+
+.issue-board-filter-toggle::-webkit-details-marker { display: none; }
+
+.issue-board-filter-fields {
+  @apply mt-3 border-border-default border-t pt-3;
+}
+
+.issue-board-scroll {
+  @apply overflow-x-auto pb-3;
+  scrollbar-width: thin;
+}
+
+.issue-board-grid {
+  @apply grid items-stretch gap-3;
+  grid-template-columns:
+    repeat(var(--issue-active-columns, 1), minmax(min(17rem, 84vw), 1fr))
+    clamp(min(15rem, 72vw), 20vw, 22rem);
+}
+
+.issue-board-grid[data-columns='3'] { --issue-active-columns: 2; }
+
+.issue-board-lane {
+  @apply flex min-w-0 flex-col rounded-xl border border-border-default p-2.5;
+  height: max(17rem, calc(100dvh - 17.5rem));
+  container-type: inline-size;
+  background: var(--color-canvas-muted);
+  min-height: 17rem;
+  transition: border-color 120ms, background-color 120ms;
+  --lane-ink: var(--color-fg-muted);
+}
+
+.issue-board-lane[data-lane='progress'] { --lane-ink: light-dark(#8a5700, #f0bb64); }
+.issue-board-lane[data-lane='closed'] { --lane-ink: light-dark(#247347, #79c99e); }
+.issue-board-lane[data-drop='true'] {
+  border-color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 9%, var(--color-canvas-muted));
+}
+
+.issue-board-lane-heading {
+  @apply mb-2.5 flex min-h-10 shrink-0 items-center gap-2 border-border-default border-b px-1.5 pb-2.5;
+}
+
+.issue-board-lane-icon { color: var(--lane-ink); }
+
+.issue-board-count {
+  @apply ml-auto rounded-full px-2 py-0.5 font-mono font-semibold text-xs;
+  color: var(--lane-ink);
+  background: color-mix(in srgb, var(--lane-ink) 10%, transparent);
+}
+
+.issue-board-empty {
+  @apply rounded-lg border border-border-default border-dashed px-3 py-5 text-center text-fg-muted text-sm;
+}
+
+.issue-board-cards {
+  @apply grid min-h-0 content-start gap-2.5 overflow-y-auto;
+  scrollbar-width: thin;
+  overscroll-behavior-y: contain;
+  padding: 2px;
+  margin: -2px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 36rem) {
+  .issue-board-lane:not([data-lane='closed']) .issue-board-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.issue-board-card {
+  @apply relative flex min-w-0 flex-col gap-2 rounded-lg border border-border-default p-3;
+  background: light-dark(var(--color-canvas-overlay), color-mix(in srgb, var(--color-canvas-overlay), var(--color-fg-default) 5%));
+  box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
+  transition: border-color 120ms, box-shadow 120ms;
+}
+
+.issue-board-card:hover, .issue-board-card:focus-within {
+  border-color: color-mix(in srgb, var(--color-brand) 42%, var(--color-border-default));
+  box-shadow: 0 3px 10px rgb(0 0 0 / 12%);
+}
+
+.issue-board-card[data-dragging='true'] { opacity: .5; }
+
+.issue-board-title {
+  @apply min-w-0 break-words font-semibold text-fg-default text-sm leading-snug hover:text-brand hover:underline;
+}
+
+.issue-board-title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.issue-board-move {
+  @apply relative z-10 inline-grid size-6 shrink-0 place-items-center rounded text-fg-muted hover:text-brand;
+  background: var(--glass-hover);
+}
+
+.issue-board-move select {
+  @apply absolute inset-0 w-full cursor-pointer opacity-0 disabled:cursor-not-allowed;
+  color: var(--color-fg-default);
+  background: var(--color-canvas-overlay);
+}
+
+.issue-board-move:focus-within { outline: 2px solid var(--color-brand); }
+
+.issue-label-dot {
+  @apply size-1.5 shrink-0 rounded-full;
+  background: var(--color-fg-muted);
+}
+
+.issue-board-card-meta {
+  @apply flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted text-xs;
+}
+
+.issue-board-card-meta > span { @apply inline-flex items-center gap-1.5; }
+
+.issue-board-people {
+  @apply mt-auto grid gap-1.5 border-border-default border-t pt-2 text-xs;
+}
+
+.issue-board-people > div {
+  @apply grid min-w-0 items-center gap-1.5;
+  grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+}
+
+.issue-board-people > div > :first-child { @apply text-fg-muted; }
+.issue-board-people > div > .issue-person { grid-column: 2; }
+.issue-person { @apply inline-flex min-w-0 items-center gap-1.5 font-medium text-fg-default; }
+.issue-person-avatar { @apply size-5 shrink-0 rounded-full object-cover; }
+
+@media (max-width: 575px) {
+  .issue-board-filter-form { --filter-toggle-width: 2.65rem; }
+  .issue-board-filter-toggle { width: 2.25rem; padding-inline: 0; font-size: 0; gap: 0; }
+  .issue-board-search { gap: .25rem; }
+  .issue-board-search button { padding-inline: .45rem; font-size: .75rem; }
+}

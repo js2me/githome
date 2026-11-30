@@ -1,6 +1,7 @@
 import {
   BookOpen,
   ChartLine,
+  CircleExclamation,
   Code,
   CodePullRequest,
   Timeline,
@@ -36,6 +37,12 @@ export const ProjectSections = observer(() => {
       icon: CodePullRequest,
       current: routes.mergeRequests.isOpened || routes.mergeRequest.isOpened,
       open: model.openMergeRequests,
+    },
+    {
+      label: t('issues.title'),
+      icon: CircleExclamation,
+      current: routes.issues.isOpened || routes.issue.isOpened,
+      open: model.openIssues,
     },
     {
       label: t('pipelines.pipelines'),

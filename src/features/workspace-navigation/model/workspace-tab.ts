@@ -3,6 +3,7 @@ import type { NavTreeItem } from '@/shared/lib/navigation/nav-tree';
 import type { Workspace } from './workspace';
 
 export const MERGE_REQUEST_NAV_KIND = 'merge-request';
+export const ISSUE_NAV_KIND = 'issue';
 export const PIPELINES_NAV_KIND = 'pipelines';
 
 export type MergeRequestStatus = Pick<
@@ -30,7 +31,18 @@ export type PipelinesNavItem = NavTreeItem<
   typeof PIPELINES_NAV_KIND,
   RepositoryTabTarget
 >;
-export type WorkspaceTab = MergeRequestNavItem | PipelinesNavItem;
+export interface IssueTabTarget extends RepositoryTabTarget {
+  issueIid: number;
+}
+
+export type IssueNavItem = NavTreeItem<typeof ISSUE_NAV_KIND, IssueTabTarget>;
+export type WorkspaceTab =
+  | MergeRequestNavItem
+  | PipelinesNavItem
+  | IssueNavItem;
+
+export const isIssueNavItem = (item: NavTreeItem): item is IssueNavItem =>
+  item.kind === ISSUE_NAV_KIND;
 
 export const isMergeRequestNavItem = (
   item: NavTreeItem,
@@ -41,12 +53,29 @@ export const isPipelinesNavItem = (
 ): item is PipelinesNavItem => item.kind === PIPELINES_NAV_KIND;
 
 export const isWorkspaceTab = (item: NavTreeItem): item is WorkspaceTab =>
-  isMergeRequestNavItem(item) || isPipelinesNavItem(item);
+  isMergeRequestNavItem(item) ||
+  isPipelinesNavItem(item) ||
+  isIssueNavItem(item);
 
 export function selectWorkspaceTab(workspace: Workspace, item: WorkspaceTab) {
-  const { mergeRequests, pipelines } = workspace.navigation;
+  const { mergeRequests, pipelines, issues } = workspace.navigation;
   if (isPipelinesNavItem(item)) pipelines.select(item);
+  else if (isIssueNavItem(item)) issues.select(item);
   else mergeRequests.select(item);
+}
+
+export function activeWorkspaceTabId(workspace: Workspace) {
+  const { pipelines, issues, mergeRequests } = workspace.navigation;
+  return (
+    issues.activeItemId ?? pipelines.activeItemId ?? mergeRequests.activeItemId
+  );
+}
+
+export function dismissWorkspaceTab(workspace: Workspace, item: WorkspaceTab) {
+  const { pipelines, issues, mergeRequests } = workspace.navigation;
+  if (isPipelinesNavItem(item)) pipelines.close(item);
+  else if (isIssueNavItem(item)) issues.close(item);
+  else mergeRequests.close(item);
 }
 
 export function closeWorkspaceTab(

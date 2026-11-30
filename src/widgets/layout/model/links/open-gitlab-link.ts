@@ -3,6 +3,7 @@ import type { Workspace } from '@/features/workspace-navigation';
 import { gitlabApi } from '@/shared/api/gitlab';
 import { GitLabApiError } from '@/shared/api/gitlab/client';
 import { seedMergeRequestDetail } from '@/shared/api/gitlab/queries/merge-requests/cache';
+import { parseIssueLocation } from '@/shared/lib/gitlab/links/issue';
 import { parsePipelineLocation } from '@/shared/lib/gitlab/links/pipeline';
 import { parseProjectLocation } from '@/shared/lib/gitlab/links/project';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
@@ -15,7 +16,8 @@ export async function openGitLabLink(
   beforeNavigate?: () => void,
 ) {
   const pipeline = parsePipelineLocation(link);
-  const project = pipeline ?? parseProjectLocation(link);
+  const issue = parseIssueLocation(link);
+  const project = issue ?? pipeline ?? parseProjectLocation(link);
   const { settings, repository } = workspace.stores;
   try {
     if (project) {
@@ -27,7 +29,9 @@ export async function openGitLabLink(
       }
       repository.setProject(target.project);
       const params = { projectId: String(target.project.id) };
-      if (pipeline) {
+      if (issue) {
+        workspace.navigation.issues.open(target.project.id, issue.iid);
+      } else if (pipeline) {
         await workspace.routes.pipelines.open(params, {
           query: { pipeline: String(pipeline.id) },
         });

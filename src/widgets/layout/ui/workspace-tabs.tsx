@@ -1,25 +1,22 @@
-import { CodePullRequest, Timeline } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import {
-  getMergeRequestState,
-  getMergeRequestStateColor,
-} from '@/entities/gitlab-merge-requests';
-import {
+  activeWorkspaceTabId,
+  dismissWorkspaceTab,
+  isMergeRequestNavItem,
   isPipelinesNavItem,
   selectWorkspaceTab,
 } from '@/features/workspace-navigation';
-import { cn } from '@/shared/lib/cn';
-import { t } from '@/shared/lib/i18n';
 import { ProjectAvatar } from '@/shared/ui/project-avatar';
 import { WorkbenchItemTab } from '@/shared/ui/workbench/item-tab';
 import { WorkbenchTabs } from '@/shared/ui/workbench/tabs';
 import { WorkspacePicker } from '../components/workspace/workspace-picker';
+import { WorkspaceTabIcon } from '../components/workspace/workspace-tab-icon';
+import { workspaceTabTitle } from '../model/workspace/workspace-tab-title';
 import { WorkspaceTabsVM } from '../model/workspace/workspace-tabs';
 
 export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
-  const { routes, navigation, stores } = model.globals;
-  const activeItemId =
-    navigation.pipelines.activeItemId ?? navigation.mergeRequests.activeItemId;
+  const { routes, stores } = model.globals;
+  const activeItemId = activeWorkspaceTabId(model.globals);
   const { items, repositoriesByGroupId } = model;
   const { activeTab, activeClose, homeRef, restoreFocus } = model.tabFocus;
 
@@ -32,15 +29,13 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
       items={items.map((item) => {
         const current = item.id === activeItemId;
         const isPipelines = isPipelinesNavItem(item);
-        const status = isPipelines ? undefined : item.payload.status;
+        const isMergeRequest = isMergeRequestNavItem(item);
         const { connectionId, projectId } = item.payload;
         const repository = repositoriesByGroupId.get(item.groupId);
         const repositoryPath =
           repository?.title ||
-          (isPipelines ? `#${projectId}` : item.payload.projectPath);
-        const pageTitle = isPipelines
-          ? t('pipelines.pipelines')
-          : item.title || t('common.mergeRequest');
+          (isMergeRequest ? item.payload.projectPath : `#${projectId}`);
+        const pageTitle = workspaceTabTitle(item);
         const title = isPipelines
           ? `${pageTitle} · ${repositoryPath.split('/').at(-1)}`
           : pageTitle;
@@ -53,25 +48,12 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
             label={label}
             title={title}
             current={current}
-            icon={
-              isPipelines ? (
-                <Timeline className="size-4 text-brand" aria-hidden />
-              ) : status ? (
-                <CodePullRequest
-                  className={cn(
-                    'size-4',
-                    getMergeRequestStateColor(getMergeRequestState(status)),
-                  )}
-                  aria-hidden
-                />
-              ) : undefined
-            }
+            icon={<WorkspaceTabIcon item={item} />}
             targetRef={current ? activeTab : undefined}
             closeRef={current ? activeClose : undefined}
             onSelect={() => selectWorkspaceTab(model.globals, item)}
             onClose={(target) => {
-              if (isPipelines) navigation.pipelines.close(item);
-              else navigation.mergeRequests.close(item);
+              dismissWorkspaceTab(model.globals, item);
               restoreFocus(target);
             }}
             avatar={

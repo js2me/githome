@@ -4,6 +4,7 @@ import { VM } from '@/shared/lib/view-models/vm';
 
 interface LoadMorePayload {
   disabled: boolean;
+  root?: Element | null;
   onLoadMore: () => void;
 }
 
@@ -18,8 +19,9 @@ export class LoadMoreSentinelVM extends VM<LoadMorePayload> {
           this.payload.disabled,
           this.sentinel.current,
           this.payload.onLoadMore,
+          this.payload.root,
         ] as const,
-      ([disabled, node, onLoadMore]) => {
+      ([disabled, node, onLoadMore, root]) => {
         this.observer?.disconnect();
         this.observer = null;
         if (disabled || !node || typeof IntersectionObserver === 'undefined')
@@ -30,7 +32,7 @@ export class LoadMoreSentinelVM extends VM<LoadMorePayload> {
             if (observer === this.observer && entry?.isIntersecting)
               onLoadMore();
           },
-          { rootMargin: '240px' },
+          { root, rootMargin: root ? '0px 0px 240px' : '240px' },
         );
         this.observer = observer;
         observer.observe(node);

@@ -19,6 +19,7 @@ type OptionKind =
   | 'link'
   | 'project'
   | 'mr'
+  | 'issues'
   | 'home'
   | 'files'
   | 'pipelines'
@@ -190,6 +191,13 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
           title: t('common.mergeRequests'),
           detail: repo,
           run: layout.openMergeRequests,
+        },
+        {
+          id: 'issues',
+          kind: 'issues',
+          title: t('issues.title'),
+          detail: repo,
+          run: layout.openIssues,
         },
         {
           id: 'pipelines',

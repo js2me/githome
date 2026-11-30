@@ -8,6 +8,7 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import { RepositoryPageVM } from '../model/page-vm';
 import { AnalyticsPage } from './routes/analytics-page';
 import { FilesPage } from './routes/files-page';
+import { IssuePage, IssuesPage } from './routes/issues-pages';
 import { MergeRequestPage } from './routes/merge-request-page';
 import { MergeRequestsPage } from './routes/merge-requests-page';
 import { PipelinesPage } from './routes/pipelines-page';
@@ -28,6 +29,8 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
         route={model.globals.routes.mergeRequest}
         view={MergeRequestPage}
       />
+      <RouteView route={model.globals.routes.issues} view={IssuesPage} />
+      <RouteView route={model.globals.routes.issue} view={IssuePage} />
       <RouteView route={model.globals.routes.pipelines} view={PipelinesPage} />
       <RouteView route={model.globals.routes.analytics} view={AnalyticsPage} />
       <section className="mx-auto max-w-page">

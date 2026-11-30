@@ -1,6 +1,10 @@
-import { Timeline } from '@gravity-ui/icons';
+import { CircleExclamation, Timeline } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import {
+  activeWorkspaceTabId,
+  dismissWorkspaceTab,
+  isIssueNavItem,
+  isMergeRequestNavItem,
   isPipelinesNavItem,
   selectWorkspaceTab,
   type WorkspaceTab,
@@ -8,6 +12,7 @@ import {
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import type { WorkspacePickerVM } from '../../model/workspace/workspace-picker';
+import { workspaceTabTitle } from '../../model/workspace/workspace-tab-title';
 import { CloseIcon } from '../close-icon';
 import { WorkspaceMrStatuses } from './workspace-mr-statuses';
 
@@ -20,14 +25,10 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
   model: WorkspacePickerVM;
   onClose: () => void;
 }) {
-  const { pipelines, mergeRequests } = model.globals.navigation;
   const isPipelines = isPipelinesNavItem(item);
-  const isActive =
-    (isPipelines ? pipelines.activeItemId : mergeRequests.activeItemId) ===
-    item.id;
-  const title = isPipelines
-    ? t('pipelines.pipelines')
-    : item.title || t('common.mergeRequest');
+  const isIssue = isIssueNavItem(item);
+  const isActive = activeWorkspaceTabId(model.globals) === item.id;
+  const title = workspaceTabTitle(item);
   return (
     <li
       className={cn(
@@ -48,8 +49,11 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
         }}
       >
         {isPipelines && <Timeline className="size-3.5 shrink-0" aria-hidden />}
+        {isIssue && (
+          <CircleExclamation className="size-3.5 shrink-0" aria-hidden />
+        )}
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        {!isPipelines && (
+        {isMergeRequestNavItem(item) && (
           <WorkspaceMrStatuses
             status={item.payload.status}
             review={model.reviewFor(item.id)}
@@ -62,8 +66,7 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
         aria-label={t('navigation.close', { v1: title })}
         title={t('navigation.closeItem')}
         onClick={() => {
-          if (isPipelines) pipelines.close(item);
-          else mergeRequests.close(item);
+          dismissWorkspaceTab(model.globals, item);
         }}
       >
         <CloseIcon />

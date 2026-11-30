@@ -1,6 +1,7 @@
 import { Repository } from '@/entities/gitlab-repositories';
 import type { Workspace } from '@/features/workspace-navigation';
 import {
+  IssueNavAdapter,
   MergeRequestNavAdapter,
   PipelinesNavAdapter,
 } from '@/features/workspace-navigation';
@@ -32,9 +33,11 @@ export class AppWorkspace extends Router implements Workspace {
     };
 
     this.navigation = {
+      issues: new IssueNavAdapter(this),
       mergeRequests: new MergeRequestNavAdapter(this),
       pipelines: new PipelinesNavAdapter(this),
     };
+    this.navigation.issues.start();
     this.navigation.mergeRequests.start();
     this.navigation.pipelines.start();
   }

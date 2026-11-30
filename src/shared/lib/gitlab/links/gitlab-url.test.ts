@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveGitlabQuickLink } from './gitlab-url';
+import { parseIssueLocation } from './issue';
 
 describe('resolveGitlabQuickLink', () => {
   it('keeps a pasted GitLab URL and its fragment', () => {
@@ -21,5 +22,32 @@ describe('resolveGitlabQuickLink', () => {
       expect(resolveGitlabQuickLink(term, 'https://gitlab.example')).toBe('');
     }
     expect(resolveGitlabQuickLink('group/project!42')).toBe('');
+  });
+});
+
+describe('GitLab issue links', () => {
+  it('accepts issue references and links on self-managed instances', () => {
+    const url = resolveGitlabQuickLink(
+      'group/team/project#42',
+      'gitlab.example/gitlab/',
+    );
+    expect(url).toBe(
+      'https://gitlab.example/gitlab/group/team/project/-/issues/42',
+    );
+    expect(parseIssueLocation(`${url}#note_7`)).toEqual({
+      origin: 'https://gitlab.example',
+      path: '/gitlab/group/team/project',
+      iid: 42,
+    });
+  });
+
+  it('rejects non-issue URLs and invalid IIDs', () => {
+    for (const url of [
+      'https://gitlab.example/group/project/-/issues/0',
+      'https://gitlab.example/group/project/-/issues/9007199254740992',
+      'https://gitlab.example/group/project/-/merge_requests/42',
+      'https://user@gitlab.example/group/project/-/issues/42',
+    ])
+      expect(parseIssueLocation(url)).toBeUndefined();
   });
 });

@@ -1,6 +1,7 @@
 import {
   ArrowUturnCcwLeft,
   ChartLine,
+  CircleExclamation,
   Code,
   CodePullRequest,
   Folder,
@@ -20,6 +21,7 @@ const icons = {
   link: Link,
   project: Folder,
   mr: CodePullRequest,
+  issues: CircleExclamation,
   home: House,
   files: Code,
   pipelines: Timeline,

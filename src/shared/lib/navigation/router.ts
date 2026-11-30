@@ -17,6 +17,8 @@ const defineRoutes = () => {
   const mergeRequest = mergeRequests.extend('/:mergeRequestIid', {
     exact: true,
   });
+  const issues = repository.extend('/issues', { exact: true });
+  const issue = issues.extend('/:issueIid', { exact: true });
   const pipelines = repository.extend('/pipelines', { exact: true });
   const analytics = repository.extend('/analytics', { exact: true });
 
@@ -36,6 +38,8 @@ const defineRoutes = () => {
     files,
     mergeRequests,
     mergeRequest,
+    issues,
+    issue,
     pipelines,
     analytics,
     notFound: createVirtualRoute(),
