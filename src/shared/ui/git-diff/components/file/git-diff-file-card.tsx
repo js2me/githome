@@ -253,29 +253,6 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
               </span>
             </button>
           )}
-          {!model.images && isExpanded && (
-            <button
-              className="git-diff-file-wrap glass-control inline-flex size-7 shrink-0 items-center justify-center rounded-md sm:hidden"
-              type="button"
-              title={t('settings.wrapLongLines')}
-              aria-label={t('settings.wrapLongLines')}
-              aria-pressed={content.wrapOnMobile}
-              onClick={content.toggleMobileWrap}
-            >
-              <svg
-                className="size-4"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.25"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d="M2 3.5h12M2 7.5h9a2 2 0 0 1 0 4H8m2-2-2 2 2 2M2 11.5h3" />
-              </svg>
-            </button>
-          )}
         </div>
       </header>
 

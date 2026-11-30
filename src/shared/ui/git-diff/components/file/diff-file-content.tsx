@@ -98,7 +98,6 @@ export const DiffFileContent = observer(({ model }: { model: FileGitDiff }) => {
       ref={model.viewport.attachBodyScroll}
       className="git-diff-body-scroll"
       data-wrap-code={wrapSourceCodeKey.value ? '' : undefined}
-      data-mobile-nowrap={content.wrapOnMobile ? undefined : ''}
       data-diff-side={
         change.new_file ? 'new' : change.deleted_file ? 'old' : undefined
       }

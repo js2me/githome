@@ -182,14 +182,12 @@
   overflow-wrap: var(--diff-code-break);
 }
 
-@media (width >= 40rem) {
-  .git-diff-body-scroll[data-wrap-code] {
-    --diff-code-width: 100%;
-    --diff-code-min-width: 0;
-    --diff-code-white-space: pre-wrap;
-    --diff-code-break: anywhere;
-    --diff-discussion-offset: 0px;
-  }
+.git-diff-body-scroll[data-wrap-code] {
+  --diff-code-width: 100%;
+  --diff-code-min-width: 0;
+  --diff-code-white-space: pre-wrap;
+  --diff-code-break: anywhere;
+  --diff-discussion-offset: 0px;
 }
 
 .git-diff-grid {
@@ -552,24 +550,10 @@
     padding: 0;
   }
 
-  .git-diff-file-wrap[aria-pressed='true'] {
-    border-color: var(--color-brand);
-    background: var(--color-brand-tint);
-    color: var(--color-brand-ink);
-  }
-
   .git-diff-body-scroll {
     --diff-old-line-width: 32px;
     --diff-new-line-width: 32px;
     --diff-prefix-width: 14px;
-  }
-
-  .git-diff-body-scroll:not([data-mobile-nowrap]) {
-    --diff-code-width: 100%;
-    --diff-code-min-width: 0;
-    --diff-code-white-space: pre-wrap;
-    --diff-code-break: anywhere;
-    --diff-discussion-offset: 0px;
   }
 
   .git-diff-body-scroll[data-diff-side='new'] {

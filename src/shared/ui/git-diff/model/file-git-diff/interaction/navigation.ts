@@ -104,12 +104,7 @@ export class FileGitDiffNavigation {
       });
     };
     const stop = reaction(
-      () =>
-        [
-          codeFontSizeKey.value,
-          wrapSourceCodeKey.value,
-          this.file.content.wrapOnMobile,
-        ] as const,
+      () => [codeFontSizeKey.value, wrapSourceCodeKey.value] as const,
       remeasure,
       { fireImmediately: true },
     );

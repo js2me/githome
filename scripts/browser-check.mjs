@@ -2255,6 +2255,22 @@ try {
   const scroll = '.git-diff-body-scroll';
   const thread = `${scroll} .git-diff-discussion:has(button[aria-label="Редактировать комментарий"])`;
   const avatar = '.git-diff-line-thread-avatars button';
+  const setCodeWrap = async (enabled) => {
+    await page.click('button[aria-label="Настройки"]');
+    await page.locator('dialog[open] nav button::-p-text(Просмотр кода)').setTimeout(5000).click();
+    const checkbox = 'dialog[open] section[aria-labelledby="settings-code"] input[type="checkbox"]';
+    await page.waitForSelector(checkbox, { visible: true });
+    check('code settings contain one wrap option', await page.$$eval(checkbox, inputs =>
+      inputs.length === 1 && inputs[0].labels[0].textContent.includes('Перенос длинных строк')));
+    if (await page.$eval(checkbox, input => input.checked) !== enabled) {
+      await page.click(checkbox);
+    }
+    await page.click('dialog[open] button[aria-label="Закрыть настройки"]');
+    await page.waitForFunction((selector, enabled) => {
+      const viewports = [...document.querySelectorAll(selector)];
+      return viewports.length > 0 && viewports.every(el => el.hasAttribute('data-wrap-code') === enabled);
+    }, { timeout: 5000 }, scroll, enabled);
+  };
   const inspect = () => page.$eval(thread, el => {
     const viewport = el.closest('.git-diff-body-scroll');
     const bounds = viewport.getBoundingClientRect();
@@ -2284,19 +2300,14 @@ try {
 
     if (width < 640) {
       const header = '.git-diff-file-header';
-      const wrapButton = `${header} .git-diff-file-wrap`;
-      const result = await inspect();
-      check(`mobile diff !${iid} wraps code and keeps discussions in view at ${width}px`,
-        result.codeFits && result.threadFits && result.markdownFits &&
-        expected.every(label => result.visibleButtons.includes(label)), JSON.stringify(result));
       check(`diff actions fit a compact header at ${width}px`, await page.$eval(header, el =>
         el.offsetHeight <= 84 && el.scrollWidth <= el.clientWidth + 1));
+      check(`no per-file wrap controls at ${width}px`,
+        !(await page.$(`${header} button[aria-label="Перенос длинных строк"]`)));
       if (iid === 159) {
         check('mobile new files omit the empty old line numbers', await page.$eval(
           `${scroll} .git-diff-line-num--old-border`, el => el.getBoundingClientRect().width === 0));
       }
-      await page.click(wrapButton);
-      await page.waitForSelector(`${scroll}[data-mobile-nowrap]`);
     }
 
     for (const offset of [0, 900]) {
@@ -2308,15 +2319,17 @@ try {
         expected.every(label => result.visibleButtons.includes(label)), JSON.stringify(result));
     }
 
-    if (width < 640) {
-      await page.click('.git-diff-file-wrap');
-      await page.waitForFunction(selector => {
-        const viewport = document.querySelector(selector);
-        return viewport && !viewport.hasAttribute('data-mobile-nowrap') &&
-          viewport.scrollWidth <= viewport.clientWidth + 1;
-      }, { timeout: 5000 }, scroll);
-      check(`mobile diff !${iid} can return to wrapped mode`, true);
+    await setCodeWrap(true);
+    const wrapped = await inspect();
+    check(`global setting wraps diff !${iid} and keeps discussions in view at ${width}px`,
+      wrapped.codeFits && wrapped.threadFits && wrapped.markdownFits &&
+      expected.every(label => wrapped.visibleButtons.includes(label)), JSON.stringify(wrapped));
+    if (width === 320) {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector(`${scroll}[data-wrap-code]`, { timeout: 5000 });
+      check('code wrap preference survives reload', true);
     }
+    await setCodeWrap(false);
   }
 
   await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
