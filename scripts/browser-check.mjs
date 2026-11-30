@@ -142,7 +142,11 @@ const nova = {
   path_with_namespace: 'oneui/frontend/nova',
   web_url: 'https://gitlab.mock/oneui/frontend/nova',
 };
-const mrs = AUTHORS.map((name, i) => mr(i + 1, `Mock MR #${i + 1}`, name));
+const mrs = AUTHORS.map((name, i) => ({
+  ...mr(i + 1, `Mock MR #${i + 1}`, name),
+  upvotes: i < 2 ? 3 - i : 0,
+  downvotes: i === 0 || i === 2 ? 1 : 0,
+}));
 const longMrTitle = `Refactor the shared libraries for the microfrontend host and application ${'LongIdentifier'.repeat(12)}`;
 const currentUser = user(1, 'Test User');
 const secondUser = user(2, 'Mira Rivera');
@@ -1068,9 +1072,20 @@ check('click "Merge requests"', new URL(page.url()).pathname.endsWith('/merge-re
 await sleep(4000);
 await checkMrList('MR list');
 
-await page.goBack({ waitUntil: 'domcontentloaded' });
+const historyArrow = async (key, pathname) => {
+  await page.keyboard.down('Alt');
+  try {
+    await page.keyboard.press(key);
+  } finally {
+    await page.keyboard.up('Alt');
+  }
+  await page.waitForFunction(expected => location.pathname === expected, { timeout: 5000 }, pathname);
+};
+await historyArrow('ArrowLeft', '/repository/1');
+check('Alt+Left goes back to the repository', true);
 await sleep(2500);
-await page.goForward({ waitUntil: 'domcontentloaded' });
+await historyArrow('ArrowRight', '/repository/1/merge-requests');
+check('Alt+Right goes forward to the merge request list', true);
 await sleep(3000);
 await checkMrList('MR list after back/forward');
 
@@ -1098,6 +1113,24 @@ try {
         bounds.left >= 0 && bounds.right <= window.innerWidth && row.scrollWidth <= row.clientWidth;
     }), { timeout: 5000 }, expectedStatuses);
     check(`MR rows show accurate review statuses within the ${width}px viewport`, true);
+    const reactions = await page.evaluate(() =>
+      [1, 2, 3, 4].map(iid => {
+        const row = document.querySelector(`main button[aria-label^="Открыть !${iid} "]`);
+        const summary = document.getElementById(row?.getAttribute('aria-describedby') ?? '');
+        return [...summary.querySelectorAll('[title]')]
+          .filter(badge => /^(Лайк|Дизлайк):/.test(badge.title))
+          .map(badge => [badge.title, [...badge.querySelectorAll('[aria-hidden]')]
+            .map(part => part.textContent).join('')]);
+      }),
+    );
+    check(`MR rows show only nonzero likes and dislikes at ${width}px`,
+      JSON.stringify(reactions) === JSON.stringify([
+        [['Лайк: 3', '👍3'], ['Дизлайк: 1', '👎1']],
+        [['Лайк: 2', '👍2']],
+        [['Дизлайк: 1', '👎1']],
+        [],
+      ]),
+      JSON.stringify(reactions));
     check(`Long MR title wraps beside its number at ${width}px`, await page.$eval(
       'main button[aria-label^="Открыть !4 "]',
       (row, expectedTitle) => {

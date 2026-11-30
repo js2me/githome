@@ -56,6 +56,8 @@ export interface GitLabMergeRequestDC {
   reviewers?: GitLabUserDC[];
   has_conflicts?: boolean;
   user_notes_count?: number;
+  upvotes?: number;
+  downvotes?: number;
   changes_count?: string;
   author?: {
     name?: string;

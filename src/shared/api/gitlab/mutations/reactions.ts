@@ -7,6 +7,7 @@ import {
   type MergeRequestReactionName,
   type MergeRequestReactionTarget,
 } from '../endpoints/merge-requests/reactions/award-emoji';
+import { invalidateProjectMergeRequests } from '../queries/merge-requests/cache';
 import { reactionKey } from '../queries/merge-requests/reactions';
 import { defineGitlabMutation } from './define-mutation';
 
@@ -37,6 +38,7 @@ export const toggleMergeRequestReaction = defineGitlabMutation(
         ? [...(awards ?? []).filter(({ id }) => id !== created.id), created]
         : awards?.filter(({ id }) => id !== existingId),
     );
+    void invalidateProjectMergeRequests(connection, target.projectId);
   },
 );
 
