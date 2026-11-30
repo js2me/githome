@@ -3,18 +3,20 @@ import type { ViewModelParams } from 'mobx-view-model';
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
 import type { PipelineJobAction } from '@/entities/gitlab-pipelines';
-import type { GitLabJobDC, GitLabPipelineSummaryDC } from '@/shared/api/gitlab';
+import type { GitLabJobDC } from '@/shared/api/gitlab';
 import { createPipelineStageOrderQuery } from '@/shared/api/gitlab/queries/pipelines';
 import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { getLocale } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { Globals } from '@/shared/model/globals';
+import type { JobLogSource } from './job-log';
 
 interface PipelineDetailsDialogProps {
-  projectId: number;
+  projectId?: number;
+  jobLogSource?: JobLogSource;
   projectPath?: string;
   pipelineId: number;
-  pipeline?: Partial<GitLabPipelineSummaryDC>;
+  pipeline?: { status?: string; ref?: string; web_url?: string };
   kindLabel?: string;
   manager?: { heading: string; history: ReactNode };
   jobs: readonly GitLabJobDC[];
@@ -22,6 +24,7 @@ interface PipelineDetailsDialogProps {
   error?: string | null;
   description?: ReactNode;
   actions?: ReactNode;
+  moreJobs?: ReactNode;
   jobControls?: {
     blocked?: boolean;
     pendingAction: (jobId: number) => PipelineJobAction | undefined;

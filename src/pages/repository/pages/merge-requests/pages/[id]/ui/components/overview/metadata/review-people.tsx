@@ -3,8 +3,8 @@ import { observer } from 'mobx-react-lite';
 import type { MergeRequestApprovalView } from '@/shared/lib/gitlab/merge-request-approval-view';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { Reviewer } from '@/widgets/request-review/review/reviewer';
 import type { MrMetadataEditor } from '../../../../model/metadata/editor';
-import { Reviewer } from '../reviewer';
 import { MetadataPicker } from './metadata-picker';
 
 export const ReviewPeople = observer(

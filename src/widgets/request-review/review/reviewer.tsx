@@ -1,6 +1,5 @@
 import { Check } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import type { GitLabMergeRequestReviewerDC } from '@/shared/api/gitlab';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
 
@@ -39,7 +38,10 @@ export const Reviewer = observer(
     reviewer,
     approved,
   }: {
-    reviewer: Pick<GitLabMergeRequestReviewerDC, 'user' | 'state'>;
+    reviewer: {
+      user: { name: string; avatar_url?: string | null };
+      state: string;
+    };
     approved: boolean;
   }) => {
     const requestedChanges = reviewer.state === 'requested_changes';

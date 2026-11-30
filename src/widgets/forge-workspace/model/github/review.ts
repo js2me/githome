@@ -166,6 +166,17 @@ export class GithubReviewModel extends GithubWorkspacePart {
     });
   }
 
+  @computed get reviewerDecisions() {
+    const decisions = new Map<string, GithubReview>();
+    for (const review of this.reviews.data ?? []) {
+      const login = review.user?.login;
+      if (login && review.state !== 'PENDING' && review.state !== 'COMMENTED') {
+        decisions.set(login, review);
+      }
+    }
+    return decisions;
+  }
+
   @computed get reviewHistory() {
     return (
       this.reviews.data?.filter(

@@ -1,90 +1,79 @@
 import { observer } from 'mobx-react-lite';
-import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
-import { ReviewWorkspaceFrame } from '@/shared/ui/review-workspace/frame';
-import { ReviewSegments } from '@/shared/ui/review-workspace/segments';
-import { CodeReview } from '@/widgets/code-review';
+import { ReviewCommitPicker } from '@/shared/ui/review-workspace/commit-picker';
+import { RequestReview } from '@/widgets/request-review';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { getGitlabCommitProps } from '../../changes/commit-review-props';
+import { DiffVersionPicker } from '../../changes/diff-version-picker';
 import { getGitlabReviewProps } from '../../changes/review-props';
 import { MrDiscussionPanel } from '../../discussions/mr-discussion-panel';
 import { MergeRequestHeader } from '../header/merge-request-header';
 import { MrContextPanel } from '../metadata/mr-context-panel';
 import { MrReviewActions } from '../mr-review-actions';
 import { MrCommitList } from './mr-commit-list';
-import { MrFilesSidebar } from './mr-files-sidebar';
-import { MrOverviewChanges } from './mr-overview-changes';
 
 export const MrOverviewWorkspace = observer(
   ({ model }: { model: MergeRequestDetailVM }) => {
     const detail = model.parentViewModel.mrInfo.detailView;
     if (!detail) return null;
     const { mergeRequest } = detail;
+    const { commits } = model;
+    const { selected, selectedId } = commits;
     const description = mergeRequest.description?.trim();
-    const panels = [
-      { id: 'description', label: t('review.description'), count: null },
-      {
-        id: 'discussion',
-        label: t('workbench.discussion'),
-        count: mergeRequest.user_notes_count || null,
-      },
-      {
-        id: 'commits',
-        label: t('workbench.commits'),
-        count:
-          model.commits.query.data?.pages[0]?.total ??
-          (model.commits.items.length || null),
-      },
-    ] as const;
+    const commitList = (
+      <MrCommitList model={commits} onSelect={model.selectCommit} />
+    );
 
     return (
-      <CodeReview
-        {...(model.commits.selectedId
-          ? getGitlabCommitProps(model)
-          : getGitlabReviewProps(model))}
-        treeNaturalWidthLimit={model.filesPane.autoTreeWidthLimit}
-        onTreeWidthChange={
-          model.filesPane.manualWidth
-            ? undefined
-            : model.filesPane.setNaturalWidth
+      <RequestReview
+        diff={{
+          ...(selectedId
+            ? getGitlabCommitProps(model)
+            : getGitlabReviewProps(model)),
+          fileTreeState: model.reviewSession.fileTree,
+        }}
+        mobileFiles={model.mobileFiles}
+        filesPane={model.filesPane}
+        onAttach={model.attachReviewWorkspace}
+        count={selectedId ? commits.changes.length : detail.changes.length}
+        loading={
+          selectedId
+            ? commits.query.isLoading || commits.diffQuery.isLoading
+            : detail.isPreparingDiffs
         }
-        fileTreeState={model.reviewSession.fileTree}
-        layout={({ tree, content }) => (
-          <ReviewWorkspaceFrame
-            mobileFiles={model.mobileFiles}
-            onAttach={model.attachReviewWorkspace}
-            sidebar={<MrFilesSidebar model={model} tree={tree} />}
-            header={<MergeRequestHeader model={model} />}
-            panels={
-              <ReviewSegments
-                panels={panels}
-                current={model.overviewPanel}
-                onSelect={model.setOverviewPanel}
-              />
-            }
-            overview={
-              model.overviewPanel === 'description' ? (
-                description ? (
-                  <GitLabMarkdown {...model.markdownScope} text={description} />
-                ) : (
-                  <p className="mr-pane-message">
-                    {t('workbench.noDescription')}
-                  </p>
-                )
-              ) : model.overviewPanel === 'discussion' ? (
-                <MrDiscussionPanel model={model} />
-              ) : (
-                <MrCommitList
-                  model={model.commits}
-                  onSelect={model.selectCommit}
-                />
-              )
-            }
-            review={<MrReviewActions model={model} />}
-            context={<MrContextPanel model={model} />}
-            changes={<MrOverviewChanges model={model} content={content} />}
-          />
-        )}
+        filters={
+          <>
+            <DiffVersionPicker
+              versions={detail.diffVersions}
+              selectedVersionId={detail.selectedDiffVersionId}
+              onSelectVersion={model.selectVersion}
+            />
+            <ReviewCommitPicker
+              pickerRef={model.commitPicker}
+              selected={selected?.short_id ?? selectedId?.slice(0, 8) ?? null}
+              onOpen={() => commits.load()}
+              onReset={() => model.selectCommit(null)}
+            >
+              {commitList}
+            </ReviewCommitPicker>
+          </>
+        }
+        header={<MergeRequestHeader model={model} />}
+        panel={model.overviewPanel}
+        onSelectPanel={model.setOverviewPanel}
+        discussionCount={mergeRequest.user_notes_count || null}
+        commitCount={
+          commits.query.data?.pages[0]?.total ?? (commits.items.length || null)
+        }
+        description={
+          description ? (
+            <GitLabMarkdown {...model.markdownScope} text={description} />
+          ) : undefined
+        }
+        discussion={<MrDiscussionPanel model={model} />}
+        commits={commitList}
+        review={<MrReviewActions model={model} />}
+        context={<MrContextPanel model={model} />}
       />
     );
   },

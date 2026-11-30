@@ -10,14 +10,13 @@ import {
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
-import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
+import type { MergeRequestStateSource } from '@/entities/gitlab-merge-requests';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
-import type { MergeRequestPageVM } from '../../../model';
 import { actionClass } from './action-classes';
 import { CopyControl } from './copy-control';
-import { MergeRequestTitle } from './header/merge-request-title';
+import { MergeRequestTitle } from './request-title';
 import { Timestamp } from './timestamp';
 
 const mergeStates: Record<string, string> = {
@@ -38,21 +37,50 @@ const mergeStates: Record<string, string> = {
   },
 };
 
-export const MergeRequestOverview = observer(function MergeRequestOverview({
+interface RequestHeaderData extends MergeRequestStateSource {
+  iid: number;
+  title: string;
+  web_url?: string;
+  source_branch: string;
+  target_branch: string;
+  author?: { name?: string; username?: string; avatar_url?: string | null };
+  assignees?: { name?: string }[];
+  merge_status?: string;
+  has_conflicts?: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+interface JiraLinks {
+  titleParts: readonly {
+    text: string;
+    key?: string;
+    url?: string;
+    offset: number;
+  }[];
+  jiraProjects: ReadonlyMap<string, string>;
+  branchIssues: readonly { key: string; url: string }[];
+}
+
+export const RequestHeader = observer(function RequestHeader({
   mergeRequest,
   jira,
+  provider,
   projectPath,
   actions,
   reactions,
 }: {
-  mergeRequest: GitLabMergeRequestDC;
-  jira: MergeRequestPageVM['jiraSummary'];
+  mergeRequest: RequestHeaderData;
+  provider: 'GitHub' | 'GitLab';
+  jira?: JiraLinks;
   projectPath?: ReactNode;
   actions?: ReactNode;
   reactions?: ReactNode;
 }) {
   const mr = mergeRequest;
-  const { titleParts, jiraProjects, branchIssues } = jira;
+  const openLabel = t(
+    provider === 'GitLab' ? 'common.openInGitLab' : 'forge.openOnProvider',
+  );
   const author = mr.author?.name || mr.author?.username;
   const assignees = mr.assignees
     ?.map((user) => user.name)
@@ -88,17 +116,20 @@ export const MergeRequestOverview = observer(function MergeRequestOverview({
                 />
                 {projectPath}
                 <span className="shrink-0 font-mono font-semibold text-fg-default">
-                  !{mr.iid}
+                  {provider === 'GitLab' ? '!' : '#'}
+                  {mr.iid}
                 </span>
               </div>
               <div className="flex max-w-full flex-wrap items-center gap-1.5">
                 {actions}
-                <CopyControl
-                  key={mr.web_url}
-                  value={mr.web_url}
-                  label={t('review.copyMergeRequestLink')}
-                />
-                {Array.from(jiraProjects, ([url, projectKey]) => (
+                {mr.web_url && (
+                  <CopyControl
+                    key={mr.web_url}
+                    value={mr.web_url}
+                    label={t('review.copyMergeRequestLink')}
+                  />
+                )}
+                {Array.from(jira?.jiraProjects ?? [], ([url, projectKey]) => (
                   <a
                     key={url}
                     className={cn(actionClass, 'max-w-full no-underline')}
@@ -119,21 +150,23 @@ export const MergeRequestOverview = observer(function MergeRequestOverview({
                     />
                   </a>
                 ))}
-                <a
-                  className={cn(actionClass, 'no-underline')}
-                  href={mr.web_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={t('common.openInGitLab')}
-                  title={t('common.openInGitLab')}
-                >
-                  <span className="sr-only @xs:not-sr-only">GitLab</span>
-                  <ArrowUpRightFromSquare
-                    aria-hidden="true"
-                    width={14}
-                    height={14}
-                  />
-                </a>
+                {mr.web_url && (
+                  <a
+                    className={cn(actionClass, 'no-underline')}
+                    href={mr.web_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={openLabel}
+                    title={openLabel}
+                  >
+                    <span className="sr-only @xs:not-sr-only">{provider}</span>
+                    <ArrowUpRightFromSquare
+                      aria-hidden="true"
+                      width={14}
+                      height={14}
+                    />
+                  </a>
+                )}
               </div>
             </div>
           }
@@ -165,7 +198,7 @@ export const MergeRequestOverview = observer(function MergeRequestOverview({
                   label={t('review.copyTargetBranch')}
                 />
               </div>
-              {branchIssues.map(({ key, url }) => (
+              {jira?.branchIssues.map(({ key, url }) => (
                 <a
                   key={key}
                   className="inline-flex items-center gap-1 rounded-sm font-medium text-fg-link text-xs underline underline-offset-2"
@@ -205,7 +238,7 @@ export const MergeRequestOverview = observer(function MergeRequestOverview({
             </div>
           }
         >
-          {titleParts.map(({ text, key, url, offset }) =>
+          {jira?.titleParts.map(({ text, key, url, offset }) =>
             key && url ? (
               <a
                 key={offset}
@@ -220,7 +253,7 @@ export const MergeRequestOverview = observer(function MergeRequestOverview({
             ) : (
               text
             ),
-          )}
+          ) ?? mr.title}
         </MergeRequestTitle>
 
         {reactions}

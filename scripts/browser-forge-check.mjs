@@ -156,10 +156,17 @@ try {
       response = { check_runs: [{ id: 901, name: 'Lint check', status: 'completed', conclusion: 'success' }] };
     }
     else if (github && path === '/repos/octo/demo/actions/runs') {
-      response = { workflow_runs: [{ id: 902, name: 'Build workflow', status: 'completed', conclusion: 'failure' }] };
+      assert.equal(url.searchParams.get('head_sha'), 'headsha');
+      response = { workflow_runs: [
+        { id: 902, name: 'Build workflow', status: 'completed', conclusion: 'failure', html_url: 'https://github.com/octo/demo/actions/runs/902', head_sha: 'headsha', head_branch: 'feature', run_attempt: 1 },
+        { id: 903, name: 'Test workflow', status: 'in_progress', html_url: 'https://github.com/octo/demo/actions/runs/903', head_sha: 'headsha', head_branch: 'feature', run_attempt: 1 },
+      ] };
     }
     else if (github && path === '/repos/octo/demo/actions/runs/902/jobs') {
       response = { jobs: [{ id: 904, name: 'Build job', status: 'completed', conclusion: 'failure', html_url: 'https://github.com/octo/demo/actions/runs/902/job/904' }] };
+    }
+    else if (github && path === '/repos/octo/demo/actions/runs/903/jobs') {
+      response = { jobs: [{ id: 905, name: 'Test job', status: 'in_progress' }] };
     }
     else if (github && path === '/repos/octo/demo/actions/jobs/904/logs') {
       assert.equal(request.headers().accept, 'text/plain');
@@ -199,8 +206,8 @@ try {
       pullState = 'closed';
       response = { merged: true };
     }
-    else if (github && path === '/repos/octo/demo/actions/runs/902/rerun') {
-      ciWrites.push(request.method());
+    else if (github && ['/repos/octo/demo/actions/runs/902/rerun', '/repos/octo/demo/actions/runs/903/cancel'].includes(path)) {
+      ciWrites.push([request.method(), path.split('/').slice(-2).join('/')]);
       response = {};
     }
     else if (path === reposPath) {
@@ -665,6 +672,7 @@ try {
       assert.match(viewedNote.body, /"path":"src\/demo.js"/);
       await page.locator('::-p-xpath(//main//form[.//button[normalize-space(.)="Approve"]]//textarea)').fill('**Review summary**');
       await byText('//main//button', 'Approve').click();
+      await page.waitForSelector('main .mr-review[data-tone="success"]');
       await byText('//main//span', '· Approved').wait();
       await byText('//main//strong', 'Review summary').wait();
       assert.deepEqual(githubWrites, [
@@ -746,23 +754,33 @@ try {
       await page.keyboard.press('Escape');
       await page.waitForSelector('.mr-files-inner', { hidden: true });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), true);
-      await byText('//main//li', 'Lint check success').wait();
-      await byText('//main//button', 'Build workflow · failure').click();
-      await byText('//main//a', 'Open job log on GitHub').wait();
-      await byText('//main//button', 'Job log').click();
-      await byText('//main//pre', 'Build job log output').wait();
-      page.once('dialog', (dialog) => void dialog.accept());
-      await byText('//main//button', 'Rerun workflow').click();
-      await page.waitForSelector('main button:not([disabled])::-p-text(Rerun workflow)');
-      assert.deepEqual(ciWrites, ['POST']);
-      await byText('//main//button', 'Edit labels').click();
+      await page.waitForSelector('main .mr-overview-workspace[data-review-panel="true"] .mr-context-review .mr-review');
+      await page.waitForSelector('main .mr-overview-header [data-mr-status-label]');
+      await byText('//main//summary', 'Checks').click();
+      await page.waitForFunction(() => [...document.querySelectorAll('main details[open] li')].some((row) => row.textContent.includes('Lint check') && row.textContent.includes('Passed')));
+      await page.locator('main button[aria-haspopup="dialog"][aria-label*="#902"]').click();
+      await page.waitForSelector('dialog.pipeline-manager[open] .pipeline-manager-history [data-pipeline-id="902"][aria-current="true"]');
+      await page.locator('dialog[open] button[aria-label*="Build job"]').click();
+      await byText('//dialog//pre', 'Build job log output').wait();
+      await page.locator('dialog[open] button[aria-label="Rerun workflow"]').click();
+      await page.waitForSelector('dialog[open] button[aria-label="Rerun workflow"]:not([disabled])');
+      await page.locator('dialog[open] .pipeline-manager-history button[data-pipeline-id="903"]').click();
+      await page.waitForSelector('dialog[open] .pipeline-manager-history [data-pipeline-id="903"][aria-current="true"]');
+      await page.waitForSelector('dialog[open] button[aria-label*="Test job"]');
+      assert.equal(await page.$('dialog[open] pre'), null);
+      await page.locator('dialog[open] button[aria-label="Cancel workflow"]').click();
+      await page.waitForSelector('dialog[open] button[aria-label="Cancel workflow"]:not([disabled])');
+      assert.deepEqual(ciWrites, [['POST', '902/rerun'], ['POST', '903/cancel']]);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog.pipeline-manager', { hidden: true });
+      await page.locator('main button[aria-label="Edit labels"]').click();
       await page.waitForSelector('main select[aria-label="Labels"] option[value="Ready"]');
       await page.select('main select[aria-label="Labels"]', 'Ready');
       await page.locator('main button[title="Ready"]').click();
       await page.waitForFunction(() => !document.querySelector('main button[title="Ready"]'));
-      await byText('//main//button', '👍 0').click();
-      await byText('//main//button', '👍 1').click();
-      await byText('//main//button', '👍 0').wait();
+      await page.locator('main button[title="Like"][aria-pressed="false"]').click();
+      await page.locator('main button[title="Like"][aria-pressed="true"]').click();
+      await page.waitForSelector('main button[title="Like"][aria-pressed="false"]:not([disabled])');
       assert.deepEqual(metadataWrites, [{ labels: ['Ready'] }, 'remove-label', { content: '+1' }, 'remove-reaction']);
       await page.locator('main input[aria-label="Reviewer username"]').fill('reviewer-1');
       await byText('//main//button', 'Request review').click();

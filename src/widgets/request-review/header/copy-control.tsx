@@ -2,8 +2,8 @@ import { Check, Copy, Link, Xmark } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { CopyControlVM } from '../../../model/copy-control';
 import { actionClass } from './action-classes';
+import { CopyControlVM } from './copy-control-model';
 
 export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
   const { value, label, branch } = model.payload;

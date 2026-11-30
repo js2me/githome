@@ -23,6 +23,7 @@ export const PipelineDetailsDialog = withPropsViewModel(
   ({ model }) => {
     const {
       projectId,
+      jobLogSource,
       pipelineId,
       pipeline,
       kindLabel,
@@ -32,6 +33,7 @@ export const PipelineDetailsDialog = withPropsViewModel(
       error,
       description,
       actions,
+      moreJobs,
       refreshing,
       onClose,
     } = model.payload;
@@ -207,10 +209,15 @@ export const PipelineDetailsDialog = withPropsViewModel(
             {model.visibleJobs.length > 0 && (
               <PipelineStageGraph model={model} detailsId={detailsId} />
             )}
+            {moreJobs}
             <div id={detailsId} hidden={!selectedJob}>
               {selectedJob && (
                 <div key={selectedJob.id} ref={model.revealJobDetails}>
-                  <PipelineJobDetails projectId={projectId} job={selectedJob} />
+                  <PipelineJobDetails
+                    projectId={projectId}
+                    job={selectedJob}
+                    logSource={jobLogSource}
+                  />
                 </div>
               )}
             </div>

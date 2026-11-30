@@ -6,6 +6,7 @@ import type {
   ForgePage,
   ForgePullRequestRef,
 } from '@/shared/api/forge/contracts';
+import type { InfiniteFetchQueryDynamicOptions } from '@/shared/lib/query/create-fetch-query';
 import {
   createScopedInfiniteQuery,
   createScopedQuery,
@@ -24,6 +25,7 @@ export const createForgeList = <T, S extends { session: ForgeSession }>(
     cursor: string | undefined,
     signal: AbortSignal,
   ) => Promise<ForgePage<T>>,
+  queryOptions?: InfiniteFetchQueryDynamicOptions,
 ) =>
   createScopedInfiniteQuery<ForgePage<T>, S, string | undefined>({
     abortSignal,
@@ -31,6 +33,7 @@ export const createForgeList = <T, S extends { session: ForgeSession }>(
     disabledKey,
     queryKey: key,
     queryFn: load,
+    queryOptions,
     initialPageParam: undefined,
     getNextPageParam: (lastPage, _allPages, _lastParam, allParams) =>
       allParams.includes(lastPage.nextCursor) ? undefined : lastPage.nextCursor,

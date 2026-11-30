@@ -1,4 +1,8 @@
-import type { LabelOption } from '../../../../model/metadata/editor';
+export interface RequestLabel {
+  name: string;
+  color?: string;
+  description?: string | null;
+}
 
 const hexColor = (value: string | undefined) => {
   const hex = value?.replace(/^#/, '');
@@ -19,7 +23,7 @@ const foreground = (hex: string) => {
     : '#fff';
 };
 
-export const LabelChip = ({ label }: { label: LabelOption }) => {
+export const LabelChip = ({ label }: { label: RequestLabel }) => {
   const hex = hexColor(label.color);
   const split = label.name.lastIndexOf('::');
   const scoped = split > 0 && split < label.name.length - 2;

@@ -1,10 +1,20 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
-import { PipelineCard, PipelineRunDialog } from '@/widgets/pipeline-card';
+import { PipelineRunDialog } from '@/widgets/pipeline-card';
+import { PipelineHistory } from '@/widgets/pipeline-card/overview/history';
+import { PipelinesSection } from '@/widgets/pipeline-card/overview/section';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
-import { pipelineSelectionKey } from '../../../../model/pipelines/select-pipelines';
-import { MrPipelineHistory, pipelineKindLabel } from './mr-pipeline-history';
+import {
+  pipelineSelectionKey,
+  type SelectedPipeline,
+} from '../../../../model/pipelines/select-pipelines';
+
+const pipelineKindLabel = (kind: SelectedPipeline['kind']) =>
+  kind === 'mr'
+    ? 'pipelines.mrPipeline'
+    : kind === 'branch'
+      ? 'pipelines.branchPipeline'
+      : 'pipelines.pipeline2';
 
 export const MrPipelines = observer(
   ({ model }: { model: MergeRequestDetailVM }) => {
@@ -13,35 +23,22 @@ export const MrPipelines = observer(
     const visibleCards = cards.length ? cards : history.slice(0, 1);
     const project = model.parentViewModel.project;
     const sameProject = selected?.projectId === model.markdownScope.projectId;
+    const item = (entry: SelectedPipeline) => ({
+      key: pipelineSelectionKey(entry),
+      id: entry.pipeline.id,
+      status: entry.pipeline.status,
+      href: entry.pipeline.web_url,
+      sha: entry.pipeline.sha,
+      name: t(pipelineKindLabel(entry.kind)),
+      open: () => manager.open(entry),
+    });
     return (
-      <section className="grid min-w-0 gap-2" aria-labelledby="mr-checks-title">
-        <h2
-          id="mr-checks-title"
-          className="font-semibold text-fg-muted text-sm"
-        >
-          {t('pipelines.pipelines')}
-        </h2>
-        {visibleCards.map((item) => (
-          <PipelineCard
-            key={pipelineSelectionKey(item)}
-            id={item.pipeline.id}
-            status={item.pipeline.status}
-            href={item.pipeline.web_url}
-            label={t(pipelineKindLabel(item.kind))}
-            onOpen={() => manager.open(item)}
-          />
-        ))}
-        {hasError ? (
-          <StatusMessage error>
-            {t('pipelines.couldNotLoadAllPipelines')}
-          </StatusMessage>
-        ) : (
-          history.length === 0 && (
-            <p className="text-fg-muted text-xs">
-              {t(historyLoading ? 'common.loading' : 'workbench.noChecks')}
-            </p>
-          )
-        )}
+      <PipelinesSection
+        cards={visibleCards.map(item)}
+        loading={historyLoading}
+        empty={!history.length}
+        error={hasError}
+      >
         {selected && (
           <PipelineRunDialog
             projectId={selected.projectId}
@@ -56,13 +53,23 @@ export const MrPipelines = observer(
             heading={t('pipelines.mrPipelineManager', {
               id: model.parentViewModel.mergeRequestIid,
             })}
-            history={<MrPipelineHistory model={manager} />}
+            history={
+              <PipelineHistory
+                items={history.map(item)}
+                selection={pipelineSelectionKey(selected)}
+                loading={historyLoading}
+                error={hasError}
+                hasMore={manager.hasMore}
+                refreshing={manager.refreshing}
+                onLoadMore={manager.loadMore}
+              />
+            }
             historyRefreshing={manager.refreshing}
             onRefreshHistory={manager.refresh}
             onClose={manager.close}
           />
         )}
-      </section>
+      </PipelinesSection>
     );
   },
 );

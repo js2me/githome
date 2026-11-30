@@ -3,10 +3,10 @@ import { observer } from 'mobx-react-lite';
 import { useId } from 'react';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog';
+import { LabelChip } from '@/widgets/request-review/metadata/label-chip';
 import type { MrMetadataEditor } from '../../../../model/metadata/editor';
 import { ApprovalRuleFilter } from './approval-rule-filter';
 import { CreateLabelForm } from './create-label-form';
-import { LabelChip } from './label-chip';
 import { ReviewerOption } from './reviewer-option';
 
 export const MetadataPicker = observer(

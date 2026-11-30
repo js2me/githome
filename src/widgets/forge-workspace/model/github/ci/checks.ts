@@ -1,9 +1,8 @@
 import { actionBound, computed, observable, runInAction } from 'mobx';
-import type { GithubCiItem } from '@/shared/api/github/workspace/ci/api';
+import type { GithubWorkflowRun } from '@/shared/api/github/workspace/ci/api';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import { createForgeList } from '@/shared/lib/forge/queries';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
 import type { GithubReviewModel } from '../review';
 
 class CiScope {
@@ -12,7 +11,6 @@ class CiScope {
 
 export class GithubChecks extends CiScope {
   @observable accessor runId: number | null = null;
-  @observable accessor logId: number | null = null;
   @observable accessor busy = false;
   @observable accessor error: string | null = null;
 
@@ -37,12 +35,32 @@ export class GithubChecks extends CiScope {
       forgeKey(session, 'github-runs', resource.repositoryId, sha),
     ({ github, resource, sha }, cursor, signal) =>
       github.listWorkflowRuns(resource.repositoryId, sha, cursor, signal),
+    { refetchInterval: 15_000, staleTime: 5_000, retry: false },
   );
 
+  @computed get history() {
+    return this.runs.data?.pages.flatMap(({ items }) => items) ?? [];
+  }
+
   @computed get selectedRun() {
-    return this.runs.data?.pages
-      .flatMap(({ items }) => items)
-      .find(({ id }) => id === this.runId);
+    return this.history.find(({ id }) => id === this.runId);
+  }
+
+  @computed get jobLogSource() {
+    const { scope, selectedRun } = this;
+    if (!scope || !selectedRun) return undefined;
+    const { session, github, resource } = scope;
+    return {
+      key: forgeKey(
+        session,
+        'github-job-log',
+        resource.repositoryId,
+        selectedRun.id,
+        selectedRun.run_attempt ?? 1,
+      ),
+      load: (jobId: number, signal: AbortSignal) =>
+        github.getJobLog(resource.repositoryId, jobId, signal),
+    };
   }
 
   readonly jobs = createForgeList(
@@ -52,39 +70,31 @@ export class GithubChecks extends CiScope {
         ? { ...this.scope, run: this.selectedRun }
         : null,
     ({ session, resource, run }) =>
-      forgeKey(session, 'github-jobs', resource.repositoryId, run.id),
+      forgeKey(
+        session,
+        'github-jobs',
+        resource.repositoryId,
+        run.id,
+        run.run_attempt ?? 1,
+      ),
     ({ github, resource, run }, cursor, signal) =>
       github.listWorkflowJobs(resource.repositoryId, run.id, cursor, signal),
+    { refetchInterval: 15_000, staleTime: 5_000, retry: false },
   );
 
-  readonly jobLog = createScopedQuery({
-    scope: () => {
-      const { scope, logId, selectedRun } = this;
-      return scope && logId && selectedRun
-        ? { ...scope, logId, runId: selectedRun.id }
-        : null;
-    },
-    disabledKey: ['github-job-log', null],
-    abortSignal: this.review.parent.unmountSignal,
-    queryKey: ({ session, resource, runId, logId }) =>
-      forgeKey(session, 'github-job-log', resource.repositoryId, runId, logId),
-    queryFn: ({ github, resource, logId }, signal) =>
-      github.getJobLog(resource.repositoryId, logId, signal),
-    queryOptions: { retry: false },
-  });
-
-  @actionBound selectLog(id: number) {
-    this.logId = this.logId === id ? null : id;
+  @actionBound refresh() {
+    void this.runs.refetch();
+    if (this.selectedRun) void this.jobs.refetch();
+    void this.checks.refetch();
   }
 
   @actionBound reset() {
     this.runId = null;
-    this.logId = null;
     this.error = null;
   }
-  @actionBound select(run: GithubCiItem) {
-    this.runId = run.id === this.runId ? null : run.id;
-    this.logId = null;
+
+  @actionBound select(run: GithubWorkflowRun) {
+    this.runId = run.id;
     this.error = null;
   }
 
@@ -106,11 +116,7 @@ export class GithubChecks extends CiScope {
         action,
         this.review.parent.unmountSignal,
       );
-      if (this.scope === scope) {
-        void this.runs.refetch();
-        void this.jobs.refetch();
-        void this.checks.refetch();
-      }
+      if (this.scope === scope) this.refresh();
     } catch (error) {
       if (this.scope === scope)
         runInAction(

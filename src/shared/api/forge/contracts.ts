@@ -31,9 +31,13 @@ export interface ForgePullRequest {
   webUrl: string;
   state: 'open' | 'merged' | 'closed';
   draft?: boolean;
+  createdAt?: string;
   updatedAt?: string;
   revision?: ForgeReviewRevision;
   changedFiles?: number;
+  discussionCount?: number;
+  commitCount?: number;
+  assignees?: ForgeAccount[];
   nodeId?: string;
   mergeable?: boolean | null;
   labels?: { id: number; name: string; color: string }[];

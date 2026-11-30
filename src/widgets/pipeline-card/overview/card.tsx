@@ -11,12 +11,14 @@ export const PipelineCard = ({
   status,
   href,
   onOpen,
+  provider = 'gitlab',
 }: {
   id: number;
   label: string;
   status: string;
   href?: string;
   onOpen: () => void;
+  provider?: 'github' | 'gitlab';
 }) => (
   <section
     className="min-w-0 rounded-lg border border-[var(--glass-border)] bg-[var(--glass-control)]"
@@ -32,7 +34,12 @@ export const PipelineCard = ({
           href={href}
           target="_blank"
           rel="noreferrer"
-          aria-label={t('pipelines.openPipelineInGitlab', { v1: id })}
+          aria-label={t(
+            provider === 'gitlab'
+              ? 'pipelines.openPipelineInGitlab'
+              : 'pipelines.openPipelineInGithub',
+            { v1: id },
+          )}
         >
           #{id}
           <ArrowUpRightFromSquare className="size-3" aria-hidden />
@@ -56,6 +63,3 @@ export const PipelineCard = ({
     </div>
   </section>
 );
-
-export { PipelineDetailsDialog } from './pipeline-details-dialog';
-export { PipelineRunDialog } from './pipeline-run-dialog';

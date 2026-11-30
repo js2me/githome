@@ -1,56 +1,33 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
+import { RequestLabels } from '@/widgets/request-review/metadata/label-section';
 import type { GithubPullMetadata } from '../../../model/github/pull-request/metadata';
 import { ForgeLoadMore } from '../../load-more';
 import { ForgeQueryStatus } from '../../query-status';
 
 export const GithubPullMetadataPanel = observer(
   ({ model }: { model: GithubPullMetadata }) => (
-    <section className="grid min-w-0 gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold text-fg-muted text-sm">
-          {t('mrMetadata.labels')}
-        </h2>
-        {model.canSetLabels && (
-          <button
-            type="button"
-            className="glass-control rounded px-2 py-1 text-sm"
-            aria-expanded={model.editingLabels}
-            onClick={model.toggleLabels}
-          >
-            {t('mrMetadata.editLabels')}
-          </button>
-        )}
-      </div>
-      <ul className="flex flex-wrap gap-2">
-        {model.appliedLabels.map((label) => (
-          <li
-            className="glass-control flex items-center gap-1 rounded-full px-2 py-1 text-xs"
-            key={label.id}
-          >
-            <span
-              className="size-2 rounded-full"
-              style={{
-                backgroundColor: /^[a-f\d]{6}$/i.test(label.color)
-                  ? `#${label.color}`
-                  : undefined,
-              }}
-            />
-            <span>{label.name}</span>
-            {model.editingLabels && model.canSetLabels && (
+    <RequestLabels
+      labels={model.appliedLabels}
+      onEdit={model.canSetLabels ? model.toggleLabels : undefined}
+      expanded={model.canSetLabels ? model.editingLabels : undefined}
+      busy={model.busy}
+      alongside={
+        model.editingLabels && model.canSetLabels
+          ? (label) => (
               <button
                 type="button"
-                className="px-1"
+                className="glass-control rounded px-1 text-xs"
                 disabled={model.busy}
                 title={label.name}
                 onClick={() => void model.changeLabel(label.name, false)}
               >
                 ×
               </button>
-            )}
-          </li>
-        ))}
-      </ul>
+            )
+          : undefined
+      }
+    >
       {model.editingLabels && model.canSetLabels && (
         <>
           <select
@@ -73,26 +50,7 @@ export const GithubPullMetadataPanel = observer(
           <ForgeLoadMore query={model.labels} />
         </>
       )}
-      <div className="flex flex-wrap gap-2">
-        {(['+1', '-1'] as const).map((content) => (
-          <button
-            type="button"
-            key={content}
-            className="glass-control rounded-lg px-2 py-1 text-sm"
-            aria-pressed={Boolean(model.vote(content))}
-            disabled={
-              model.busy ||
-              !model.reactions.data ||
-              model.review.account.data?.id == null
-            }
-            onClick={() => void model.react(content)}
-          >
-            {content === '+1' ? '👍' : '👎'} {model.voteCount(content)}
-          </button>
-        ))}
-      </div>
-      <ForgeQueryStatus query={model.reactions} />
       {model.error && <p role="alert">{model.error}</p>}
-    </section>
+    </RequestLabels>
   ),
 );

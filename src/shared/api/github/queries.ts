@@ -29,8 +29,12 @@ interface PullRequest {
   merged_at?: string | null;
   draft?: boolean;
   user: User | null;
+  created_at?: string;
   updated_at?: string;
   changed_files?: number;
+  comments?: number;
+  commits?: number;
+  assignees?: User[];
   node_id?: string;
   head: { ref: string; sha?: string; repo?: { full_name: string } | null };
   base: { ref: string; sha?: string };
@@ -51,8 +55,12 @@ const pullRequest = (pr: PullRequest): ForgePullRequest => ({
   webUrl: pr.html_url,
   state: pr.merged || pr.merged_at ? 'merged' : pr.state,
   draft: pr.draft,
+  createdAt: pr.created_at,
   updatedAt: pr.updated_at,
   changedFiles: pr.changed_files,
+  discussionCount: pr.comments,
+  commitCount: pr.commits,
+  assignees: pr.assignees?.map(mapAccount),
   nodeId: pr.node_id,
   mergeable: pr.mergeable,
   labels: pr.labels,

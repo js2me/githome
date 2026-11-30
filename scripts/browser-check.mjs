@@ -3387,7 +3387,7 @@ try {
   const managerTrigger = 'section[aria-label="Пайплайн MR"] button[aria-haspopup="dialog"]';
   await page.waitForSelector(managerTrigger, { visible: true, timeout: 5000 });
   check('pipeline cards replace the separate manager trigger',
-    !await page.$('section[aria-labelledby="mr-checks-title"] > button[aria-haspopup="dialog"]'));
+    !await page.$('section[data-request-pipelines] > button[aria-haspopup="dialog"]'));
   await page.click(managerTrigger);
   const managerDialog = await page.waitForSelector('.pipeline-manager[open]', { timeout: 5000 });
   const jobSearch = '.pipeline-manager input[aria-label="Фильтр по имени задачи или этапу"]';

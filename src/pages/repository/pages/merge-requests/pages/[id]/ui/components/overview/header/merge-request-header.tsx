@@ -1,8 +1,8 @@
 import { observer } from 'mobx-react-lite';
+import { RequestHeader } from '@/widgets/request-review/header/request-header';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrProjectPath } from '../../navigation/mr-project-path';
 import { MrLifecycleActions } from '../lifecycle/mr-lifecycle-actions';
-import { MergeRequestOverview } from '../merge-request-overview';
 import { MergeRequestReactions } from './merge-request-reactions';
 
 export const MergeRequestHeader = observer(
@@ -13,7 +13,8 @@ export const MergeRequestHeader = observer(
     if (!detail) return null;
     const { mergeRequest } = detail;
     return (
-      <MergeRequestOverview
+      <RequestHeader
+        provider="GitLab"
         mergeRequest={mergeRequest}
         jira={page.jiraSummary}
         projectPath={<MrProjectPath model={model} trailingSeparator />}

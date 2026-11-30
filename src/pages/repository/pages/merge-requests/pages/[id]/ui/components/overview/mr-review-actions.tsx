@@ -1,17 +1,9 @@
-import {
-  ArrowUturnCcwLeft,
-  Check,
-  Clock,
-  CodePullRequestCheck,
-  PencilToLine,
-} from '@gravity-ui/icons';
+import { ArrowUturnCcwLeft, Check, PencilToLine } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import { useId } from 'react';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { ReviewPanel } from '@/widgets/request-review/review/review-panel';
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 import type { MrReviewAction } from '../../../model/mr-info';
-import './mr-review-actions.css';
 import { ApprovalSummary } from './approval-summary';
 import { ReviewPeople } from './metadata/review-people';
 
@@ -36,7 +28,6 @@ const actionLabels = {
 
 export const MrReviewActions = observer(
   ({ model }: { model: MergeRequestDetailVM }) => {
-    const titleId = useId();
     const info = model.parentViewModel.mrInfo;
     const detail = info.detailView;
     if (!detail) return null;
@@ -63,53 +54,21 @@ export const MrReviewActions = observer(
     const approvalsLeft =
       approvals?.approvals_left ??
       approvalsRequired - (approvals?.approved_by.length ?? 0);
-    const status: {
-      tone: string;
-      label: MessageKey;
-      Icon: typeof Check;
-    } | null = changesRequested
-      ? {
-          tone: 'changes',
-          label: 'review.changesRequested',
-          Icon: PencilToLine,
-        }
+    const tone = changesRequested
+      ? 'changes'
       : approvalsRequired > 0
         ? approvalsLeft > 0
-          ? { tone: 'pending', label: 'review.awaitingApprovals', Icon: Clock }
-          : { tone: 'success', label: 'review.approved', Icon: Check }
-        : null;
+          ? 'pending'
+          : 'success'
+        : undefined;
 
     return (
-      <section
-        className="mr-review"
-        data-tone={status?.tone}
-        aria-labelledby={titleId}
-      >
-        <div className="mr-review-main">
-          <div className="mr-review-heading">
-            <span className="mr-review-icon" aria-hidden>
-              <CodePullRequestCheck className="size-6" />
-            </span>
-            <div className="grid min-w-0 gap-2" aria-live="polite">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                <h2
-                  id={titleId}
-                  className="font-semibold text-lg leading-tight"
-                >
-                  {t('review.review')}
-                </h2>
-                {status && (
-                  <span className="mr-review-status" data-tone={status.tone}>
-                    <status.Icon className="size-3.5 shrink-0" aria-hidden />
-                    {t(status.label)}
-                  </span>
-                )}
-              </div>
-              {approvals && <ApprovalSummary approvals={approvals} />}
-            </div>
-          </div>
-
-          {isOpenForReview && approvals && (
+      <ReviewPanel
+        tone={tone}
+        summary={approvals && <ApprovalSummary approvals={approvals} />}
+        actions={
+          isOpenForReview &&
+          approvals && (
             <div
               className="mr-review-actions"
               role="group"
@@ -152,17 +111,13 @@ export const MrReviewActions = observer(
                 )}
               </button>
             </div>
-          )}
-        </div>
-
-        {isOpenForReview && info.reviewActionError && (
-          <StatusMessage className="mx-4 mt-0 mb-4" error>
-            {info.reviewActionError}
-          </StatusMessage>
-        )}
-
-        <ReviewPeople metadata={model.metadata} approvals={approvals} />
-      </section>
+          )
+        }
+        error={isOpenForReview ? info.reviewActionError : null}
+        people={
+          <ReviewPeople metadata={model.metadata} approvals={approvals} />
+        }
+      />
     );
   },
 );

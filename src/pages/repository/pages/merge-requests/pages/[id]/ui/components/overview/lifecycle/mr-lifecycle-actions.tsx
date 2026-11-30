@@ -4,8 +4,8 @@ import { useId } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog';
+import { actionClass } from '@/widgets/request-review/header/action-classes';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
-import { actionClass } from '../action-classes';
 import { MrMergeAction } from './mr-merge-action';
 
 export const MrLifecycleActions = observer(

@@ -12,6 +12,19 @@ export interface GithubCiItem {
 
 export interface GithubCheck extends GithubCiItem {
   details_url?: string | null;
+  app?: { slug?: string | null } | null;
+}
+
+export interface GithubWorkflowRun extends GithubCiItem {
+  head_sha?: string;
+  head_branch?: string;
+  run_attempt?: number;
+}
+
+export interface GithubWorkflowJob extends GithubCiItem {
+  started_at?: string | null;
+  completed_at?: string | null;
+  runner_name?: string | null;
 }
 
 export const createGithubCiApi = (request: CloudRequest) => ({
@@ -34,7 +47,9 @@ export const createGithubCiApi = (request: CloudRequest) => ({
     cursor: string | undefined,
     signal: AbortSignal,
   ) => {
-    const { data, headers } = await request<{ workflow_runs: GithubCiItem[] }>(
+    const { data, headers } = await request<{
+      workflow_runs: GithubWorkflowRun[];
+    }>(
       cursor ??
         `${repositoryPath(repository)}/actions/runs?head_sha=${encodeURIComponent(sha)}&per_page=30`,
       signal,
@@ -47,7 +62,7 @@ export const createGithubCiApi = (request: CloudRequest) => ({
     cursor: string | undefined,
     signal: AbortSignal,
   ) => {
-    const { data, headers } = await request<{ jobs: GithubCiItem[] }>(
+    const { data, headers } = await request<{ jobs: GithubWorkflowJob[] }>(
       cursor ??
         `${repositoryPath(repository)}/actions/runs/${id}/jobs?per_page=50`,
       signal,

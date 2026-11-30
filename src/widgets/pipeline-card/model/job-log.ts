@@ -1,19 +1,27 @@
 import { actionBound, computed, observable, reaction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
 import { isPipelineActive } from '@/entities/gitlab-pipelines';
+import { CloudRequestError } from '@/shared/api/forge/cloud-client';
 import { GitLabApiError } from '@/shared/api/gitlab/client';
 import { createPipelineJobTraceQuery } from '@/shared/api/gitlab/queries/pipelines';
 import { t } from '@/shared/lib/i18n';
+import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { Globals } from '@/shared/model/globals';
 import { formatJobTrace } from './format-job-trace';
 
 const isAccessError = (error: unknown) =>
-  error instanceof GitLabApiError &&
+  (error instanceof GitLabApiError || error instanceof CloudRequestError) &&
   (error.status === 401 || error.status === 403);
 
+export interface JobLogSource {
+  key: readonly unknown[];
+  load: (jobId: number, signal: AbortSignal) => Promise<string>;
+}
+
 interface JobLogProps {
-  projectId: number;
+  projectId?: number;
+  source?: JobLogSource;
   jobId: number;
   status: string;
   name: string;
@@ -71,29 +79,50 @@ export class JobLogVM extends VM<JobLogProps> {
 
   constructor(globals: Globals, params: ViewModelParams<JobLogProps>) {
     super(globals, params);
-    this.trace = createPipelineJobTraceQuery({
-      globals,
-      abortSignal: this.unmountSignal,
-      params: () => ({
-        projectId: this.payload.projectId,
-        jobId: this.payload.jobId,
-      }),
-      queryOptions: {
-        staleTime: 0,
-        gcTime: 0,
-        retry: false,
-        refetchOnWindowFocus: false,
-        refetchInterval: ({ state }) => {
-          const error = state.error;
-          if (isAccessError(error)) return false;
-          return this.isLive
-            ? error instanceof GitLabApiError && error.status === 429
-              ? Math.max(5000, error.retryAfterMs ?? 0)
-              : 5000
-            : false;
-        },
-      },
-    });
+    this.trace = this.payload.source
+      ? createScopedQuery({
+          abortSignal: this.unmountSignal,
+          scope: () =>
+            this.payload.source && {
+              source: this.payload.source,
+              id: this.payload.jobId,
+            },
+          disabledKey: ['pipeline-job-log', null],
+          queryKey: ({ source, id }) => [...source.key, id],
+          queryFn: ({ source, id }, signal) => source.load(id, signal),
+          queryOptions: {
+            staleTime: 0,
+            gcTime: 0,
+            retry: false,
+            refetchOnWindowFocus: false,
+          },
+        })
+      : createPipelineJobTraceQuery({
+          globals,
+          abortSignal: this.unmountSignal,
+          params: () =>
+            this.payload.projectId === undefined
+              ? false
+              : {
+                  projectId: this.payload.projectId,
+                  jobId: this.payload.jobId,
+                },
+          queryOptions: {
+            staleTime: 0,
+            gcTime: 0,
+            retry: false,
+            refetchOnWindowFocus: false,
+            refetchInterval: ({ state }) => {
+              const error = state.error;
+              if (isAccessError(error)) return false;
+              return this.isLive
+                ? error instanceof GitLabApiError && error.status === 429
+                  ? Math.max(5000, error.retryAfterMs ?? 0)
+                  : 5000
+                : false;
+            },
+          },
+        });
   }
 
   willMount() {
@@ -116,7 +145,9 @@ export class JobLogVM extends VM<JobLogProps> {
 
   @computed
   get isAutoRefreshing() {
-    return this.isLive && !isAccessError(this.trace.error);
+    return (
+      !this.payload.source && this.isLive && !isAccessError(this.trace.error)
+    );
   }
 
   @computed
