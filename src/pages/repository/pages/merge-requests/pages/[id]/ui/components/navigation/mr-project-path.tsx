@@ -64,7 +64,7 @@ export const MrProjectPath = observer(
         {projectId !== null ? (
           <Link
             className={linkClass}
-            href={routes.repository.createUrl({ projectId }, null, {
+            href={routes.mergeRequests.createUrl({ projectId }, null, {
               mergeQuery: false,
             })}
             title={projectPath}

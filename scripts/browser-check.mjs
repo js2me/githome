@@ -15,7 +15,7 @@
  *
  * Checks:
  * - home -> project (lazy page under Suspense) -> Merge requests -> back -> forward
- * - repository breadcrumbs open nested groups and link back to the repository
+ * - breadcrumbs open nested groups and link from an MR to its repository's MR list
  * - exactly one visible avatar per author on every MR-list mount
  * - the «Мои» filter includes the user's open, merged and closed MRs and supports search
  * - review badges reflect approval and discussion states on desktop and mobile
@@ -3623,7 +3623,7 @@ try {
   for (const [link, pathname, destination] of [
     [rootLink, '/group/oneui', `main ${nestedLink}`],
     [nestedLink, '/group/oneui%2Ffrontend', repoLink],
-    ['a[href^="/repository/4?"]', '/repository/4', `${repoCrumbs} ${nestedLink}`],
+    ['a[href^="/repository/4/merge-requests?"]', '/repository/4/merge-requests', 'section[aria-labelledby="mr-list-heading"]'],
   ]) {
     await page.waitForSelector(`${mrCrumbs} ${link}`, { visible: true, timeout: 5000 });
     await page.click(`${mrCrumbs} ${link}`);
