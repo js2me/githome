@@ -12,10 +12,16 @@ export class ClipboardFeedback {
   }
 
   @actionBound
-  async copy(getValue: () => string | Promise<string>) {
-    const attempt = ++this.attempt;
+  reset() {
+    this.attempt++;
     window.clearTimeout(this.timer);
     this.status = 'idle';
+  }
+
+  @actionBound
+  async copy(getValue: () => string | Promise<string>) {
+    this.reset();
+    const attempt = this.attempt;
     let status: 'copied' | 'failed';
     try {
       const value = getValue();

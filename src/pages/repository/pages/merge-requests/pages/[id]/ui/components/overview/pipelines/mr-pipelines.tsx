@@ -1,4 +1,3 @@
-import { Timeline } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -11,6 +10,7 @@ export const MrPipelines = observer(
   ({ model }: { model: MergeRequestDetailVM }) => {
     const manager = model.pipelines;
     const { selected, cards, history, hasError, historyLoading } = manager;
+    const visibleCards = cards.length ? cards : history.slice(0, 1);
     const project = model.parentViewModel.project;
     const sameProject = selected?.projectId === model.markdownScope.projectId;
     return (
@@ -21,7 +21,7 @@ export const MrPipelines = observer(
         >
           {t('pipelines.pipelines')}
         </h2>
-        {cards.map((item) => (
+        {visibleCards.map((item) => (
           <PipelineCard
             key={pipelineSelectionKey(item)}
             id={item.pipeline.id}
@@ -31,17 +31,6 @@ export const MrPipelines = observer(
             onOpen={() => manager.open(item)}
           />
         ))}
-        {history.length > 0 && (
-          <button
-            type="button"
-            className="glass-control inline-flex min-h-8 items-center gap-2 justify-self-start rounded-md px-2 text-xs"
-            aria-haspopup="dialog"
-            onClick={() => manager.open()}
-          >
-            <Timeline className="size-3.5" aria-hidden />
-            {t('pipelines.manageMrPipelines')}
-          </button>
-        )}
         {hasError ? (
           <StatusMessage error>
             {t('pipelines.couldNotLoadAllPipelines')}

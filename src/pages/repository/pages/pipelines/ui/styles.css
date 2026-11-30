@@ -3,7 +3,7 @@
 }
 .pipeline-toolbar {
   display: grid;
-  grid-template-columns: minmax(10rem, 13rem) minmax(12rem, 23rem);
+  grid-template-columns: minmax(0, 13rem) minmax(0, 23rem) minmax(0, 15rem) auto;
   align-items: end;
   gap: .75rem;
   padding: 1rem 1.25rem;
@@ -12,7 +12,7 @@
 .pipeline-run,
 .pipeline-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, 9.5rem) 8.25rem 9rem 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 12rem) minmax(7rem, 9.5rem) 8.25rem 9rem 1rem;
   align-items: center;
   gap: .85rem;
   padding-inline: 1.25rem;
@@ -87,6 +87,20 @@
 .pipeline-meta > :not(:last-child) {
   flex-shrink: 0;
 }
+.pipeline-author {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .4rem;
+  font-size: .8rem;
+}
+.pipeline-author > [aria-hidden] {
+  flex: none;
+}
+.pipeline-author:empty::before {
+  content: "—";
+  color: var(--color-fg-muted);
+}
 .pipeline-activity {
   display: flex;
   flex-direction: column;
@@ -150,7 +164,11 @@
   overflow-wrap: anywhere;
 }
 
-@container (max-width: 50rem) {
+@container (max-width: 68rem) {
+  .pipeline-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-width: 55rem) {
   .pipeline-columns { display: none; }
   .pipeline-run {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -158,6 +176,11 @@
     gap: .5rem .75rem;
   }
   .pipeline-identity { grid-area: identity; }
+  .pipeline-run:has(.pipeline-author:not(:empty)) {
+    grid-template-areas: "identity actions" "author author" "summary date";
+  }
+  .pipeline-author { grid-area: author; }
+  .pipeline-author:empty { display: none; }
   .pipeline-status { grid-area: summary; }
   .pipeline-activity {
     grid-area: date;
@@ -174,6 +197,9 @@
     grid-template-areas: "identity identity" "summary actions" "date actions";
     row-gap: .25rem;
     padding: .85rem;
+  }
+  .pipeline-run:has(.pipeline-author:not(:empty)) {
+    grid-template-areas: "identity identity" "author author" "summary actions" "date actions";
   }
   .pipeline-identity { align-items: flex-start; }
   .pipeline-ref-icon { display: none; }

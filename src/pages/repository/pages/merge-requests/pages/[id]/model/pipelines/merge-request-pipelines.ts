@@ -129,8 +129,8 @@ export class MergeRequestPipelines {
   }
 
   @actionBound
-  open(item = this.cards[0] ?? this.history[0]) {
-    if (item && this.scope) this.selection = { scope: this.scope, item };
+  open(item: SelectedPipeline) {
+    if (this.scope) this.selection = { scope: this.scope, item };
   }
 
   @actionBound

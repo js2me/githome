@@ -5,51 +5,20 @@ import { PipelineDetailsDialog } from '@/widgets/pipeline-card';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
 import { RunAction } from './run-action';
-import { control, errorText, type RunProps } from './run-presentation';
-
-const sources: Record<string, string> = {
-  get push() {
-    return t('pipelines.branchOrTagUpdate');
-  },
-  get web() {
-    return t('pipelines.gitlabInterface');
-  },
-  api: 'API',
-  get merge_request_event() {
-    return t('pipelines.mergeRequest');
-  },
-  get schedule() {
-    return t('pipelines.schedule');
-  },
-  get trigger() {
-    return t('pipelines.trigger');
-  },
-  get pipeline() {
-    return t('pipelines.anotherPipeline');
-  },
-  get parent_pipeline() {
-    return t('pipelines.parentPipeline');
-  },
-  get chat() {
-    return t('pipelines.chat');
-  },
-  get external() {
-    return t('pipelines.externalService');
-  },
-  get webide() {
-    return t('pipelines.webIde');
-  },
-  get external_pull_request_event() {
-    return t('pipelines.externalPullRequest');
-  },
-};
+import {
+  control,
+  errorText,
+  pipelineSourceLabel,
+  type RunProps,
+} from './run-presentation';
 
 export const RunDetails = observer(({ model, run }: RunProps) => {
   const list = model.pipelineList;
   const iid = getPipelineMergeRequestIid(run);
   const mr = list.mergeRequestForPipeline(run);
   const duration = durationLabel(run.duration);
-  const author = run.user?.name || run.user?.username;
+  const user = list.userForPipeline(run);
+  const author = user?.name || user?.username;
   return (
     <PipelineDetailsDialog
       projectId={run.project_id}
@@ -87,7 +56,7 @@ export const RunDetails = observer(({ model, run }: RunProps) => {
             {run.source && (
               <div>
                 <dt>{t('pipelines.source')}</dt>
-                <dd>{sources[run.source] || run.source}</dd>
+                <dd>{pipelineSourceLabel(run.source)}</dd>
               </div>
             )}
             {author && (

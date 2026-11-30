@@ -334,6 +334,7 @@ const branchPipeline = {
   web_url: 'https://gitlab.mock/group/alpha/-/pipelines/4822',
 };
 let branchOnly = false;
+let historyOnly = false;
 const metadataUsers = [user(501, 'Review Candidate'), user(502, 'Second Reviewer')];
 const metadataLabels = [
   { id: 11, name: 'workflow::ready', color: '#1068bf', description: 'Ready to review', is_project_label: false },
@@ -438,18 +439,33 @@ const route = (url, postData, token, method) => {
   }
   if (p === '/api/v4/projects/1/pipelines') {
     if (searchParams.has('sha')) {
-      return searchParams.get('sha') === 'head-sha' &&
+      return !historyOnly && searchParams.get('sha') === 'head-sha' &&
         searchParams.get('scope') === 'branches' &&
         searchParams.get('ref') === imageMr.source_branch ? [branchPipeline] : [];
     }
-    return [pipeline];
+    const username = searchParams.get('username');
+    const source = searchParams.get('source');
+    const status = searchParams.get('status');
+    const ref = searchParams.get('ref');
+    const nextPage = searchParams.get('page') === '2';
+    const runs = nextPage ? [[{ ...pipeline, id: 4817 }, currentUser]] : [
+      [pipeline, currentUser],
+      [{ ...pipeline, id: 4818, sha: 'previous-sha',
+        status: previousPipelineStatus, web_url: 'https://gitlab.mock/group/alpha/-/pipelines/4818' }, secondUser],
+    ];
+    return runs.filter(([run, author]) =>
+      (!username || username === author.username) &&
+      (!source || source === run.source) &&
+      (!status || status === run.status) &&
+      (!ref || ref === run.ref),
+    ).map(([run]) => run);
   }
   const oldMrPipeline = {
     ...pipeline, id: 4818, iid: 29, sha: 'previous-sha', status: previousPipelineStatus,
     created_at: '2026-07-26T13:00:00Z', web_url: 'https://gitlab.mock/group/alpha/-/pipelines/4818',
   };
   if (p === '/api/v4/projects/1/merge_requests/156/pipelines') {
-    return branchOnly ? [] : [pipeline, branchPipeline, oldMrPipeline];
+    return branchOnly ? [] : historyOnly ? [oldMrPipeline] : [pipeline, branchPipeline, oldMrPipeline];
   }
   if (p === '/api/v4/projects/1/pipelines/4818') return oldMrPipeline;
   if (method === 'POST' && p === '/api/v4/projects/1/pipelines/4818/retry') {
@@ -577,7 +593,7 @@ const route = (url, postData, token, method) => {
     return { ...mr(158, unlinkedTitle, AUTHORS[0]), description: '', title_html: unlinkedTitle };
   }
   if (p.endsWith('/merge_requests/156')) {
-    const detail = branchOnly ? { ...imageMr, head_pipeline: null } : { ...imageMr };
+    const detail = branchOnly || historyOnly ? { ...imageMr, head_pipeline: null } : { ...imageMr };
     if (testMrMetadata) {
       detail.reviewers = metadataUsers.filter(item => assignedReviewers.has(item.username));
       detail.labels = metadataLabels.filter(item => appliedLabels.has(item.id)).map(item => item.name);
@@ -709,6 +725,18 @@ const route = (url, postData, token, method) => {
       else appliedLabels.delete(id);
       return { data: { mergeRequestSetLabels: { errors: [] } } };
     }
+    if (query?.includes('query PipelineUsers') && variables.path === 'group/alpha') {
+      const runs = Object.entries(variables).filter(([key]) => key.startsWith('run'));
+      const users = {
+        'gid://gitlab/Ci::Pipeline/4821': {
+          ...currentUser,
+          avatar_url: `data:image/png;base64,${pngBefore.toString('base64')}`,
+        },
+        'gid://gitlab/Ci::Pipeline/4818': { username: secondUser.username },
+      };
+      return { data: { project: Object.fromEntries(runs.map(([key, id]) =>
+        [key, { user: users[id] ?? null }])) } };
+    }
     if (query?.includes('PipelineStageOrder') && variables.id === 'gid://gitlab/Ci::Pipeline/4821') {
       return { data: { project: { pipeline: { stages: {
         nodes: [{ name: 'test' }, { name: 'build' }, { name: 'deploy-dev' }],
@@ -822,6 +850,18 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
       return;
     }
     const token = req.headers()['private-token'];
+    if (requestUrl.pathname.endsWith('/projects/1/pipelines') &&
+        requestUrl.searchParams.get('username') === currentUser.username &&
+        requestUrl.searchParams.get('source') === pipeline.source) {
+      const nextPage = requestUrl.searchParams.get('page') === '2' ? '' : '2';
+      req.respond({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'X-Next-Page': nextPage },
+        body: JSON.stringify(route(url, req.postData(), token, req.method())),
+      });
+      return;
+    }
     const awardPath = requestUrl.pathname.match(/\/merge_requests\/(\d+)\/award_emoji(?:\/(\d+))?$/);
     if (awardPath) {
       const awards = awardPath[1] === '156' ? mrAwards : [];
@@ -2954,6 +2994,77 @@ try {
 }
 
 try {
+  for (const width of [1280, 320]) {
+    await page.setViewport({ width, height: 640 });
+    await page.goto(BASE + '/repository/1/pipelines', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction((name, username) => {
+      const author = (id) => document.querySelector(`.pipeline-run:has(button[aria-label="Открыть пайплайн #${id}"]) .pipeline-author`);
+      const avatar = author(4821)?.querySelector('img');
+      return author(4821)?.innerText.includes(name) &&
+        avatar?.naturalWidth > 0 &&
+        author(4818)?.innerText.includes(username);
+    }, { timeout: 5000 }, currentUser.name, secondUser.username);
+    check(`pipeline rows show their own GitLab users and fit at ${width}px`,
+      await page.evaluate(() => {
+        const list = document.querySelector('.pipeline-list');
+        return list.scrollWidth <= list.clientWidth;
+      }));
+  }
+} catch (error) {
+  check('pipeline users in the repository list', false, String(error));
+}
+
+try {
+  await page.goto(BASE + '/repository/1/pipelines', { waitUntil: 'domcontentloaded' });
+  const row = id => `.pipeline-run button[aria-label="Открыть пайплайн #${id}"]`;
+  const mine = '.pipeline-toolbar input[type="checkbox"]';
+  const source = '.pipeline-toolbar > label:nth-of-type(2) select';
+  const status = '.pipeline-toolbar > label:first-child select';
+  const branch = '.pipeline-toolbar input[type="text"]';
+  const requestWith = (filters) => page.waitForRequest(req => {
+    const url = new URL(req.url());
+    return url.pathname.endsWith('/projects/1/pipelines') &&
+      Object.entries(filters).every(([key, value]) => url.searchParams.get(key) === value);
+  }, { timeout: 5000 });
+  await page.waitForSelector(row(4818));
+  const ownRequest = requestWith({ username: currentUser.username });
+  await page.click(mine);
+  await ownRequest;
+  await page.waitForSelector(row(4818), { hidden: true, timeout: 5000 });
+  await page.waitForSelector(row(4821));
+  check('Only mine filters by the active GitLab username', true);
+
+  await page.select(status, 'success');
+  await page.type(branch, pipeline.ref);
+  await page.focus(branch);
+  await page.keyboard.press('Enter');
+  const filters = { username: currentUser.username, source: pipeline.source, status: 'success', ref: pipeline.ref };
+  const combinedRequest = requestWith(filters);
+  await page.select(source, pipeline.source);
+  await combinedRequest;
+  const loadMore = 'button::-p-text(Загрузить ещё)';
+  await page.waitForSelector(loadMore, { visible: true, timeout: 5000 });
+  const nextPage = requestWith({ ...filters, page: '2' });
+  await page.click(loadMore);
+  await nextPage;
+  await page.waitForSelector(row(4817), { timeout: 5000 });
+  check('pipeline filters combine and apply to the next page', true);
+
+  await page.select(source, 'schedule');
+  await page.waitForFunction(() => document.querySelector('.pipeline-list')
+    ?.textContent.includes('По этим фильтрам пайплайнов нет'), { timeout: 5000 });
+  await page.click('button::-p-text(Сбросить фильтры)');
+  await page.waitForSelector(row(4818));
+  check('clearing pipeline filters restores the unfiltered list',
+    await page.$eval(mine, checkbox => !checkbox.checked) &&
+    await page.$eval(source, select => !select.value) &&
+    await page.$eval(status, select => !select.value) &&
+    await page.$eval(branch, input => !input.value));
+} catch (error) {
+  check('repository pipeline filters', false, String(error));
+}
+
+try {
   for (const { path, trigger, width } of [
     { path: '/repository/1/merge-requests/156', trigger: 'section[aria-label="Пайплайн MR"] button[aria-haspopup="dialog"]', width: 1280 },
     { path: '/repository/1/pipelines', trigger: 'button[aria-label="Открыть пайплайн #4821"]', width: 320 },
@@ -3020,11 +3131,28 @@ try {
   await page.goto(BASE + '/repository/1/merge-requests/156', { waitUntil: 'domcontentloaded' });
   const managerTrigger = 'section[aria-label="Пайплайн MR"] button[aria-haspopup="dialog"]';
   await page.waitForSelector(managerTrigger, { visible: true, timeout: 5000 });
+  check('pipeline cards replace the separate manager trigger',
+    !await page.$('section[aria-labelledby="mr-checks-title"] > button[aria-haspopup="dialog"]'));
   await page.click(managerTrigger);
   const managerDialog = await page.waitForSelector('.pipeline-manager[open]', { timeout: 5000 });
   const jobSearch = '.pipeline-manager input[aria-label="Фильтр по имени задачи или этапу"]';
   const historyItem = (id) => `.pipeline-manager-history button[data-pipeline-id="${id}"]`;
+  const copyPipelineLink = '.pipeline-manager button[aria-label="Скопировать ссылку"]';
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (text) => { window.copiedText = text; },
+    });
+  });
+  const expectCopiedPipeline = async (url) => {
+    await page.click(copyPipelineLink);
+    await page.waitForFunction((selector, expected) =>
+      window.copiedText === expected &&
+      document.querySelector(selector)?.textContent.includes('Скопировано'),
+    { timeout: 3000 }, copyPipelineLink, url);
+  };
   await page.waitForSelector(jobSearch, { visible: true, timeout: 5000 });
+  await expectCopiedPipeline(pipeline.web_url);
   await page.type(jobSearch, 'typecheck');
   check('manager filters the selected run jobs by name', await page.$$eval(
     '.pipeline-manager .pipeline-graph button[aria-label^="Лог задания"]',
@@ -3037,6 +3165,8 @@ try {
   await page.click(historyItem(4822));
   await page.waitForSelector('.pipeline-manager button[aria-label="Лог задания branch-test"]', { timeout: 5000 });
   check('the manager also switches to the related branch run', true);
+  await expectCopiedPipeline(branchPipeline.web_url);
+  check('the manager copies the GitLab link for the selected run', true);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.pipeline-manager[open]', { hidden: true, timeout: 3000 });
   branchOnly = true;
@@ -3048,8 +3178,18 @@ try {
   check('opening the branch run loads its own jobs', true);
   await page.keyboard.press('Escape');
   branchOnly = false;
+  historyOnly = true;
+  await page.goto(BASE + '/repository/1/merge-requests/156', { waitUntil: 'networkidle0' });
+  await page.waitForSelector('section[aria-label="Пайплайн MR"] a[href$="/4818"]');
+  await page.click(managerTrigger);
+  await page.waitForSelector('.pipeline-manager button[aria-label="Лог задания previous-mr-build"]');
+  check('pipeline history stays accessible when only an older run exists', true);
+  await page.keyboard.press('Escape');
 } catch (error) {
   check('pipeline detail dialogs', false, String(error));
+} finally {
+  branchOnly = false;
+  historyOnly = false;
 }
 
 try {

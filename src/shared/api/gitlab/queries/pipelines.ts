@@ -4,6 +4,7 @@ import type {
   GitLabMergeRequestDC,
   GitLabPipelineDC,
   GitLabPipelineSummaryDC,
+  GitLabPipelineUserDC,
 } from '@/shared/api/gitlab/data-contracts';
 import { gitlabApi } from '@/shared/api/gitlab/index';
 import {
@@ -87,6 +88,21 @@ export const createPipelineMergeRequestDetailsQuery = defineGitlabApiQuery<
   },
 });
 
+export const createPipelineUsersQuery = defineGitlabApiQuery<
+  Record<number, GitLabPipelineUserDC | undefined>,
+  { projectPath: string; pipelineIds: number[] }
+>({
+  queryKey: ({ connection, projectPath, pipelineIds }) => [
+    'pipeline-users',
+    ...gitlabConnectionKey(connection),
+    projectPath,
+    pipelineIds,
+  ],
+  queryFn: ({ connection, projectPath, pipelineIds, signal }) =>
+    gitlabApi.getPipelineUsers(connection, projectPath, pipelineIds, signal),
+  queryOptions: { staleTime: 300_000, retry: false },
+});
+
 export const createPipelineQuery = defineGitlabQuery<
   GitLabPipelineDC,
   { projectId: number; pipelineId: number }
@@ -96,10 +112,24 @@ export const createPipelineQuery = defineGitlabQuery<
 
 export const createProjectPipelinesQuery = defineInfiniteGitlabQuery<
   GitLabPipelineDC,
-  { projectId: number; status?: string; ref?: string }
->(({ projectId, status, ref }) => ({
+  {
+    projectId: number;
+    status?: string;
+    ref?: string;
+    source?: string;
+    username?: string;
+  }
+>(({ projectId, status, ref, source, username }) => ({
   path: `/projects/${projectId}/pipelines`,
-  query: { order_by: 'id', sort: 'desc', per_page: 20, status, ref },
+  query: {
+    order_by: 'id',
+    sort: 'desc',
+    per_page: 20,
+    status,
+    ref,
+    source,
+    username,
+  },
 }));
 
 export const createBranchPipelinesQuery = defineGitlabQuery<

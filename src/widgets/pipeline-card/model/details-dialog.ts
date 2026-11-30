@@ -5,6 +5,7 @@ import { createRef } from 'yummies/mobx';
 import type { PipelineJobAction } from '@/entities/gitlab-pipelines';
 import type { GitLabJobDC, GitLabPipelineSummaryDC } from '@/shared/api/gitlab';
 import { createPipelineStageOrderQuery } from '@/shared/api/gitlab/queries/pipelines';
+import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { getLocale } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { Globals } from '@/shared/model/globals';
@@ -34,6 +35,7 @@ interface PipelineDetailsDialogProps {
 export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   readonly dialog = createRef<HTMLDialogElement>();
   readonly closeButton = createRef<HTMLButtonElement>();
+  readonly clipboard = new ClipboardFeedback(this.unmountSignal);
   readonly stageOrder;
   @observable private accessor selectedJobId: number | null = null;
   @observable accessor jobSearch = '';
@@ -74,10 +76,17 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   }
 
   @actionBound
-  private resetJobFilters() {
+  private resetRunState() {
     this.jobSearch = '';
     this.jobStatus = '';
     this.selectedJobId = null;
+    this.clipboard.reset();
+  }
+
+  @actionBound
+  copyPipelineLink() {
+    const url = this.payload.pipeline?.web_url;
+    if (url) return this.clipboard.copy(() => url);
   }
 
   constructor(
@@ -141,7 +150,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   willMount() {
     reaction(
       () => `${this.payload.projectId}/${this.payload.pipelineId}`,
-      this.resetJobFilters,
+      this.resetRunState,
       { signal: this.unmountSignal },
     );
     reaction(

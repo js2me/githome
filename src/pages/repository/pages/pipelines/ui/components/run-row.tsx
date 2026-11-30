@@ -8,6 +8,7 @@ import {
 import { observer } from 'mobx-react-lite';
 import { durationLabel, PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
 import { RunAction } from './run-action';
@@ -23,6 +24,8 @@ export const RunRow = observer(({ model, run }: RunProps) => {
   const titleId = `pipeline-title-${run.id}`;
   const statusId = `pipeline-status-${run.id}`;
   const duration = durationLabel(run.duration);
+  const user = list.userForPipeline(run);
+  const author = user?.name || user?.username;
   const RefIcon = iid === null ? CodeFork : CodePullRequest;
   return (
     <li className="pipeline-run">
@@ -59,6 +62,23 @@ export const RunRow = observer(({ model, run }: RunProps) => {
             )}
           </div>
         </div>
+      </div>
+      <div className="pipeline-author">
+        {author && (
+          <>
+            <span className="sr-only">{t('pipelines.author')} </span>
+            <span aria-hidden>
+              <GitlabAvatar
+                avatarUrl={user?.avatar_url}
+                name={author}
+                className="size-5 rounded-full object-cover"
+              />
+            </span>
+            <span className="truncate" title={author}>
+              {author}
+            </span>
+          </>
+        )}
       </div>
       <div className="pipeline-status" id={statusId}>
         <PipelineStatus status={run.status} />

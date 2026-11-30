@@ -1,6 +1,8 @@
 import {
   ArrowsRotateRight,
   ArrowUpRightFromSquare,
+  Check,
+  Copy,
   Xmark,
 } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
@@ -36,6 +38,16 @@ export const PipelineDetailsDialog = withPropsViewModel(
     const titleId = useId();
     const detailsId = useId();
     const { selectedJob } = model;
+    const copyLabel = t('pipelines.copyLink');
+    const copyStatus = model.clipboard.status;
+    const copyFeedback =
+      copyStatus === 'copied'
+        ? t('review.copied')
+        : copyStatus === 'failed'
+          ? t('review.couldNotCopy')
+          : '';
+    const CopyIcon =
+      copyStatus === 'copied' ? Check : copyStatus === 'failed' ? Xmark : Copy;
 
     return (
       <GlassDialog
@@ -112,7 +124,21 @@ export const PipelineDetailsDialog = withPropsViewModel(
                 {t('pipelines.refresh')}
               </button>
               {actions}
-              {pipeline?.web_url && (
+              {manager && pipeline?.web_url && (
+                <button
+                  className="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
+                  type="button"
+                  aria-label={copyLabel}
+                  onClick={model.copyPipelineLink}
+                >
+                  <CopyIcon className="size-4" aria-hidden />
+                  {copyFeedback || copyLabel}
+                  <span className="sr-only" role="status">
+                    {copyFeedback}
+                  </span>
+                </button>
+              )}
+              {!manager && pipeline?.web_url && (
                 <a
                   className="inline-flex items-center gap-1 rounded-sm text-fg-link text-xs hover:underline"
                   href={pipeline.web_url}

@@ -92,11 +92,13 @@ export interface GitLabPipelineDC extends GitLabPipelineSummaryDC {
   finished_at?: string | null;
   duration?: number | null;
   queued_duration?: number | null;
-  user?: {
-    name?: string;
-    username?: string;
-    avatar_url?: string | null;
-  } | null;
+  user?: GitLabPipelineUserDC | null;
+}
+
+export interface GitLabPipelineUserDC {
+  name?: string | null;
+  username?: string | null;
+  avatar_url?: string | null;
 }
 
 export interface GitLabJobDC {

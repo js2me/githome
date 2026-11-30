@@ -17,8 +17,10 @@ import type {
   GitLabProjectDC,
 } from '@/shared/api/gitlab';
 import { gitlabApi } from '@/shared/api/gitlab';
+import { createConnectionProfileQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import {
   createPipelineMergeRequestDetailsQuery,
+  createPipelineUsersQuery,
   createProjectPipelinesQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
 import { t } from '@/shared/lib/i18n';
@@ -70,7 +72,11 @@ export const getPipelineMergeRequestIid = (
 export class PipelineList {
   readonly pipelinesQuery;
   readonly mergeRequestDetailsQuery;
+  readonly pipelineUsersQuery;
+  private readonly profileQuery;
   @observable accessor statusFilter = '';
+  @observable accessor sourceFilter = '';
+  @observable accessor onlyMine = false;
   @observable accessor refSearch = '';
   @observable accessor refFilter = '';
   @observableRef accessor openedRun: GitLabPipelineDC | null = null;
@@ -92,12 +98,17 @@ export class PipelineList {
   }
 
   constructor(private readonly params: PipelineListParams) {
+    this.profileQuery = createConnectionProfileQuery(
+      () => params.globals.stores.settings.activeConnection,
+      params.abortSignal,
+    );
     this.pipelinesQuery = createProjectPipelinesQuery({
       globals: params.globals,
       abortSignal: params.abortSignal,
       params: () => {
         const projectId = params.projectId();
-        if (projectId === null) {
+        const username = this.onlyMine ? this.currentUsername : undefined;
+        if (projectId === null || (this.onlyMine && !username)) {
           return false;
         }
 
@@ -105,6 +116,8 @@ export class PipelineList {
           projectId,
           status: this.statusFilter || undefined,
           ref: this.refFilter || undefined,
+          source: this.sourceFilter || undefined,
+          username,
         };
       },
       queryOptions: () => {
@@ -128,6 +141,20 @@ export class PipelineList {
         return projectId === null || iids.length === 0
           ? false
           : { projectId, iids };
+      },
+    });
+
+    this.pipelineUsersQuery = createPipelineUsersQuery({
+      globals: params.globals,
+      abortSignal: params.abortSignal,
+      params: () => {
+        const projectPath = params.project()?.path_with_namespace;
+        const pipelineIds = this.pipelines
+          .filter((run) => !run.user?.name && !run.user?.username)
+          .map((run) => run.id);
+        return projectPath && pipelineIds.length > 0
+          ? { projectPath, pipelineIds }
+          : false;
       },
     });
   }
@@ -164,7 +191,21 @@ export class PipelineList {
   }
 
   @computed
+  private get currentUsername() {
+    return this.profileQuery.data?.username?.trim() || undefined;
+  }
+
+  @computed
+  get hasFilters() {
+    return Boolean(
+      this.statusFilter || this.sourceFilter || this.refFilter || this.onlyMine,
+    );
+  }
+
+  @computed
   get isLoading() {
+    if (this.onlyMine && !this.currentUsername)
+      return this.profileQuery.isFetching;
     return this.pipelinesQuery.isLoading;
   }
 
@@ -185,6 +226,9 @@ export class PipelineList {
 
   @computed
   get errorMessage() {
+    if (this.onlyMine && !this.currentUsername) {
+      return t('pipelines.couldNotIdentifyCurrentUser');
+    }
     const error = this.pipelinesQuery.error;
     return error instanceof Error
       ? error.message
@@ -222,6 +266,12 @@ export class PipelineList {
     return iid === null ? null : (this.mergeRequestDetails[iid] ?? null);
   }
 
+  userForPipeline(pipeline: GitLabPipelineDC) {
+    return pipeline.user?.name || pipeline.user?.username
+      ? pipeline.user
+      : this.pipelineUsersQuery.data?.[pipeline.id];
+  }
+
   isPipelineCancelable(pipeline: GitLabPipelineDC) {
     return this.params.canManagePipelines() && canCancelStatus(pipeline.status);
   }
@@ -243,6 +293,25 @@ export class PipelineList {
   }
 
   @actionBound
+  setSourceFilter(source: string) {
+    this.sourceFilter = source;
+  }
+
+  @actionBound
+  setOnlyMine(onlyMine: boolean) {
+    this.onlyMine = onlyMine;
+  }
+
+  @actionBound
+  clearFilters() {
+    this.statusFilter = '';
+    this.sourceFilter = '';
+    this.onlyMine = false;
+    this.refSearch = '';
+    this.refFilter = '';
+  }
+
+  @actionBound
   setRefSearch(ref: string) {
     this.refSearch = ref;
   }
@@ -261,6 +330,10 @@ export class PipelineList {
 
   @actionBound
   refresh() {
+    if (this.onlyMine && !this.currentUsername) {
+      void this.profileQuery.refetch();
+      return;
+    }
     void this.pipelinesQuery.refetch();
   }
 
@@ -413,9 +486,7 @@ export class PipelineList {
       runInAction(() => {
         this.isCreateFormOpen = false;
         this.variablesText = '';
-        this.statusFilter = '';
-        this.refSearch = '';
-        this.refFilter = '';
+        this.clearFilters();
       });
       await this.pipelinesQuery.refetch();
     } catch (error) {

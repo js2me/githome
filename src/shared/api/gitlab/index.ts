@@ -11,6 +11,7 @@ import { getMergeRequestView } from './endpoints/merge-requests/get-merge-reques
 import { getProjectMergeRequests } from './endpoints/merge-requests/get-project-merge-requests';
 import { getMergeOptions } from './endpoints/merge-requests/lifecycle/merge-options';
 import { getPipelineStages } from './endpoints/pipelines/get-pipeline-stages';
+import { getPipelineUsers } from './endpoints/pipelines/get-pipeline-users';
 import { getPipelineJobTrace } from './endpoints/pipelines/jobs/get-pipeline-job-trace';
 import { getPipelineJobs } from './endpoints/pipelines/jobs/get-pipeline-jobs';
 import { getFrequentProjects } from './endpoints/projects/get-frequent-projects';
@@ -53,6 +54,7 @@ export const gitlabApi = {
   getPipelineJobs,
 
   getPipelineStages,
+  getPipelineUsers,
 
   getProjectReadme,
 
