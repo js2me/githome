@@ -88,8 +88,9 @@
 }
 
 .mr-overview-body {
+  --mr-overview-padding: clamp(14px, 2.4vw, 30px);
   min-width: 0;
-  padding: clamp(14px, 2.4vw, 30px);
+  padding: var(--mr-overview-padding);
 }
 
 .mr-overview-segments {

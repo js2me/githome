@@ -35,7 +35,7 @@ export const MergeRequestTitle = observer(
       <div
         data-mr-state={state}
         className={cn(
-          'flex min-w-0 flex-col gap-3 border-current border-s-[3px] ps-3',
+          '-ms-[calc(var(--mr-stripe-gap)+3px)] flex min-w-0 flex-col gap-3 border-current border-s-[3px] ps-(--mr-stripe-gap) [--mr-stripe-gap:min(12px,calc(var(--mr-overview-padding,15px)-3px))]',
           getMergeRequestStateColor(state),
         )}
       >
