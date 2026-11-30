@@ -1238,6 +1238,33 @@ const openMrFromProject = async (projectId, iid) => {
 };
 
 check('open MR tab from first repository with the workspace picker collapsed', await openMrFromProject(1, 1));
+const reviewCardViewport = page.viewport();
+try {
+  for (const width of [1440, 980, 320]) {
+    await page.setViewport({ ...reviewCardViewport, width, height: 800 });
+    await page.waitForSelector('.mr-review-progress[data-complete="true"]', { timeout: 5000 });
+    check(`MR review is visible in the expected position at ${width}px`,
+      await page.$eval('.mr-review', card => {
+        const title = document.querySelector('main h1').getBoundingClientRect();
+        const tabs = document.querySelector('.mr-overview-segments').getBoundingClientRect();
+        const bounds = card.getBoundingClientRect();
+        const actions = card.querySelector('.mr-review-actions').getBoundingClientRect();
+        const header = document.querySelector('.mr-overview-header').getBoundingClientRect();
+        const context = card.closest('.mr-context-panel');
+        const positioned = innerWidth > 1139
+          ? context?.firstElementChild.contains(card) && bounds.left >= header.right && bounds.top < title.top
+          : title.bottom <= bounds.top && bounds.bottom <= tabs.top;
+        return positioned &&
+          actions.bottom <= innerHeight && bounds.right <= innerWidth &&
+          card.scrollWidth <= card.clientWidth &&
+          card.querySelector('.mr-review-status').textContent.trim() === 'Одобрено';
+      }));
+  }
+} catch (error) {
+  check('MR review card layout', false, String(error));
+} finally {
+  await page.setViewport(reviewCardViewport);
+}
 check('open another MR in the first repository with the workspace picker collapsed', await openMrFromProject(1, 3));
 check('open MR tab from second repository with the workspace picker collapsed', await openMrFromProject(2, 2));
 
@@ -3475,7 +3502,7 @@ try {
   const mrUrl = BASE + '/repository/1/merge-requests/156';
   assignedReviewers.add('second.reviewer');
   await page.goto(mrUrl, { waitUntil: 'networkidle0' });
-  const editReviewers = 'button[aria-label="Изменить ревьюверов"]';
+  const editReviewers = '.mr-review button[aria-label="Изменить ревьюверов"]';
   const editLabels = 'button[aria-label="Изменить лейблы"]';
   const dialog = 'dialog[open]';
   const pick = (name, pressed) => page.waitForFunction((name, pressed) =>
@@ -3498,10 +3525,12 @@ try {
   await page.waitForRequest(req => new URL(req.url()).searchParams.get('search') === 'review.candidate');
   await choose('Review Candidate', false);
   await pick('Review Candidate', true);
+  await page.waitForFunction(() => document.querySelector('.mr-review-people')?.textContent.includes('Review Candidate'));
   await page.click(`${dialog} button[aria-label="Запросить повторное ревью у Review Candidate"]`);
   await page.waitForFunction(() => document.querySelector('dialog[open]')?.textContent.includes('Повторное ревью запрошено'));
   await choose('Review Candidate', true);
   await pick('Review Candidate', false);
+  await page.waitForFunction(() => !document.querySelector('.mr-review-people')?.textContent.includes('Review Candidate'));
   await page.keyboard.press('Escape');
   await page.waitForSelector(dialog, { hidden: true });
   check('reviewer can be added, re-requested and removed independently', metadataMutations.some(entry => entry[0] === 'rereview' && entry[1].endsWith('/501')) && [...assignedReviewers].join() === 'second.reviewer');

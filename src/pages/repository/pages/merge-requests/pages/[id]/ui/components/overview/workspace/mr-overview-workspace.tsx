@@ -10,6 +10,7 @@ import { getGitlabReviewProps } from '../../changes/review-props';
 import { MrDiscussionPanel } from '../../discussions/mr-discussion-panel';
 import { MergeRequestHeader } from '../header/merge-request-header';
 import { MrContextPanel } from '../metadata/mr-context-panel';
+import { MrReviewActions } from '../mr-review-actions';
 import { MrCommitList } from './mr-commit-list';
 import { MrFilesSidebar } from './mr-files-sidebar';
 import { MrOverviewChanges } from './mr-overview-changes';
@@ -79,6 +80,7 @@ export const MrOverviewWorkspace = observer(
                 />
               )
             }
+            review={<MrReviewActions model={model} />}
             context={<MrContextPanel model={model} />}
             changes={<MrOverviewChanges model={model} content={content} />}
           />

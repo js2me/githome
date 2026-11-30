@@ -6,7 +6,7 @@ export const ApprovalSummary = observer(
   ({ approvals }: { approvals: MergeRequestApprovalView }) => {
     if (!approvals.approvals_available) {
       return (
-        <p className="text-fg-muted text-xs">
+        <p className="text-fg-muted text-sm">
           {t('review.approvalsAreUnavailableOnThisGitlabServer')}
         </p>
       );
@@ -16,13 +16,13 @@ export const ApprovalSummary = observer(
     const approvedCount = approvals.approved_by.length;
     if (required === 0)
       return (
-        <p className="text-fg-muted text-xs">
+        <p className="text-fg-muted text-sm">
           {t('review.noApprovalsRequired')}
         </p>
       );
     if (required === null)
       return (
-        <p className="text-fg-muted text-xs">
+        <p className="text-fg-muted text-sm">
           {approvedCount ? (
             <>
               {t('review.approvalsReceived')} <strong>{approvedCount}</strong>
@@ -44,10 +44,10 @@ export const ApprovalSummary = observer(
     );
 
     return (
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-fg-muted text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-fg-muted text-sm">
         <span>
           {t('review.approvals2')}{' '}
-          <strong className="font-semibold text-fg-default">
+          <strong className="font-semibold text-fg-default tabular-nums">
             {t('review.approvalProgress', { approved: completed, required })}
           </strong>
         </span>

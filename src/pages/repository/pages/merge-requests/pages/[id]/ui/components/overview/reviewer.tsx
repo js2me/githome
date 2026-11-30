@@ -39,7 +39,7 @@ export const Reviewer = observer(
     reviewer,
     approved,
   }: {
-    reviewer: GitLabMergeRequestReviewerDC;
+    reviewer: Pick<GitLabMergeRequestReviewerDC, 'user' | 'state'>;
     approved: boolean;
   }) => {
     const requestedChanges = reviewer.state === 'requested_changes';

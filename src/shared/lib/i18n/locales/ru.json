@@ -466,6 +466,7 @@
   "review.assignee": "Ответственный",
   "review.assignees": "Ответственные",
   "review.autoMarkAsViewed": "Автоотметка просмотренных файлов",
+  "review.awaitingApprovals": "Ждёт одобрений",
   "review.awaitingReview": "Ожидает ревью",
   "review.cannotPostACommentWithoutDiffRefs": "Нельзя оставить комментарий: нет diff refs",
   "review.changes": "Изменения",

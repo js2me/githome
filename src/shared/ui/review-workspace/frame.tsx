@@ -9,6 +9,7 @@ export function ReviewWorkspaceFrame({
   header,
   panels,
   overview,
+  review,
   context,
   changes,
   onAttach,
@@ -18,27 +19,42 @@ export function ReviewWorkspaceFrame({
   header: ReactNode;
   panels: ReactNode;
   overview: ReactNode;
+  review?: ReactNode;
   context: ReactNode;
   changes: ReactNode;
   onAttach: (node: HTMLDivElement | null) => void;
 }) {
+  const contextPanel = (
+    <aside className="mr-context-panel" aria-label={t('workbench.review')}>
+      {review ? (
+        <>
+          <div className="mr-context-review">{review}</div>
+          <div className="mr-context-details">{context}</div>
+        </>
+      ) : (
+        context
+      )}
+    </aside>
+  );
+
   return (
     <div
       className="mr-overview-workspace"
+      data-review-panel={Boolean(review) || undefined}
       ref={onAttach}
       onTouchStart={mobileFiles.onTouchStart}
       onTouchEnd={mobileFiles.onTouchEnd}
       onTouchCancel={mobileFiles.onTouchCancel}
     >
       {sidebar}
+      {review && <div className="mr-overview-header">{header}</div>}
+      {review && contextPanel}
       <div className="mr-overview-body">
-        {header}
+        {!review && header}
         {panels}
         <div className="mr-overview-content">{overview}</div>
       </div>
-      <aside className="mr-context-panel" aria-label={t('workbench.review')}>
-        {context}
-      </aside>
+      {!review && contextPanel}
       {changes}
     </div>
   );

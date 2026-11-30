@@ -8,6 +8,7 @@
 
 .mr-overview-workspace {
   --mr-tree-width: var(--mr-tree-custom-width, clamp(14rem, 21vw, 17.25rem));
+  --mr-overview-padding: clamp(14px, 2.4vw, 30px);
   --diff-sticky-top: var(--workbench-header-height);
   display: grid;
   min-height: calc(100dvh - 88px);
@@ -88,7 +89,6 @@
 }
 
 .mr-overview-body {
-  --mr-overview-padding: clamp(14px, 2.4vw, 30px);
   min-width: 0;
   padding: var(--mr-overview-padding);
 }
@@ -121,6 +121,40 @@
 
 .mr-context-panel > * {
   min-width: 0;
+}
+
+.mr-context-details {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+
+.mr-overview-workspace[data-review-panel] {
+  grid-template-areas: "files header context" "files overview context" "files changes changes";
+  grid-template-rows: min-content auto 1fr;
+}
+
+.mr-overview-workspace[data-review-panel] > .mr-files-sidebar {
+  grid-area: files;
+}
+
+.mr-overview-workspace[data-review-panel] > .mr-overview-header {
+  grid-area: header;
+  min-width: 0;
+  padding: var(--mr-overview-padding) var(--mr-overview-padding) 0;
+}
+
+.mr-overview-workspace[data-review-panel] > .mr-overview-body {
+  grid-area: overview;
+  padding-block-start: 0;
+}
+
+.mr-overview-workspace[data-review-panel] > .mr-context-panel {
+  grid-area: context;
+}
+
+.mr-overview-workspace[data-review-panel] > .mr-overview-changes {
+  grid-area: changes;
 }
 
 .mr-overview-changes {
@@ -296,6 +330,25 @@
     grid-column: 2;
     padding: 0 16px 15px;
   }
+
+  .mr-overview-workspace[data-review-panel] {
+    grid-template-areas: "files header" "files review" "files overview" "files context" "files changes";
+    grid-template-rows: repeat(4, min-content) 1fr;
+  }
+
+  .mr-overview-workspace[data-review-panel] > .mr-context-panel {
+    display: contents;
+  }
+
+  .mr-context-review {
+    grid-area: review;
+    padding: 14px var(--mr-overview-padding) 0;
+  }
+
+  .mr-context-details {
+    grid-area: context;
+    padding: 0 var(--mr-overview-padding) 15px;
+  }
 }
 
 @media (max-width: 850px) {
@@ -307,6 +360,13 @@
     --mr-files-duration: 200ms;
     display: block;
     min-height: 0;
+  }
+
+  .mr-overview-workspace[data-review-panel] {
+    display: grid;
+    grid-template-areas: "files" "header" "review" "overview" "context" "changes";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
   }
 
   .mr-files-sidebar {

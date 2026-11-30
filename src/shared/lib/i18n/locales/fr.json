@@ -460,6 +460,7 @@
   "review.assignee": "Responsable",
   "review.assignees": "Responsables",
   "review.autoMarkAsViewed": "Marquer automatiquement les fichiers comme consultés",
+  "review.awaitingApprovals": "En attente d’approbations",
   "review.awaitingReview": "En attente de revue",
   "review.cannotPostACommentWithoutDiffRefs": "Impossible de commenter sans les références du diff",
   "review.changes": "Modifications",
