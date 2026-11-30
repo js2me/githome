@@ -45,7 +45,7 @@ export interface ForgePullRequestTarget {
 }
 export type ForgePullRequestNavItem = NavTreeItem<
   typeof FORGE_PULL_REQUEST_NAV_KIND,
-  ForgePullRequestTarget
+  ForgePullRequestTarget & { lastOpenedAt?: number }
 >;
 
 export const isForgePullRequestNavItem = (

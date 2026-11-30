@@ -113,7 +113,17 @@ try {
       const { query, variables } = JSON.parse(request.postData());
       const pageInfo = { endCursor: null, hasNextPage: false };
       const status = () => ({ isResolved: resolved, viewerCanResolve: !resolved, viewerCanUnresolve: resolved });
-      if (query.includes('query SearchPullRequests')) {
+      if (query.includes('query SearchInbox')) {
+        assert.match(variables.search, /is:pr is:open (?:review-requested|author):octo/);
+        const mine = variables.search.includes('author:octo');
+        const filtered = variables.search.includes('in:title "Inbox"');
+        response = { data: { search: { pageInfo, nodes: [{
+          number: 7, title: mine ? 'My pull request' : filtered ? 'Filtered inbox pull request' : 'Inbox pull request',
+          isDraft: true, author, repository: { nameWithOwner: 'octo/demo' },
+          headRefName: 'feature', baseRefName: 'main', updatedAt: '2026-02-20T00:00:00Z',
+          reviewDecision: 'REVIEW_REQUIRED', comments: { totalCount: 2 },
+        }] } } };
+      } else if (query.includes('query SearchPullRequests')) {
         assert.match(variables.search, /repo:octo\/demo is:pr is:open .*in:title "Common review"/);
         response = { data: { search: { pageInfo, nodes: [{
           id: 'github-pr-node', number: 7, title: 'Common review', body: 'Description', url: link, state: 'OPEN',
@@ -201,7 +211,7 @@ try {
       const name = second ? 'demo' : 'first';
       const repo = {
         name, full_name: `${slug}/${name}`,
-        ...(github ? { html_url: link } : { links: { html: { href: link } } }),
+        ...(github ? { id: second ? 2 : 1, full_name: second ? `${slug}/${name}` : `org/${name}`, html_url: link } : { links: { html: { href: link } } }),
       };
       if (github && !second) headers.link = `<${next}>; rel="next"`;
       response = github ? [repo] : { values: [repo], next: second ? undefined : next };
@@ -385,15 +395,54 @@ try {
       account,
     );
     if (provider === 'github') {
+      const home = 'main .home-dashboard';
+      const reviews = `${home} .home-review`;
+      const repoFilter = page.locator(`${home} input[aria-label="Filter loaded repositories"]`);
+      const command = page.locator(`${home} input[aria-label^="GitHub link"]`);
+      await byText('//main//span', 'Inbox pull request').wait();
+      await page.locator(`${reviews} .home-request-meta::-p-text(feature → main)`).wait();
+      await page.locator(`${reviews} .home-request-statuses::-p-text(Awaiting review)`).wait();
+      await byText('//main//button', 'Mine').click();
+      await byText('//main//span', 'My pull request').wait();
+      await byText('//main//button', 'For my review').click();
+      await command.fill('Inbox');
+      await page.locator(`${home} .home-command button[type="submit"]`).click();
+      await byText('//main//span', 'Filtered inbox pull request').wait();
+      await command.click();
+      await page.keyboard.down('Control');
+      await page.keyboard.press('a');
+      await page.keyboard.up('Control');
+      await page.keyboard.press('Backspace');
       await byText('//main//span', 'Inbox pull request').wait();
       await page.keyboard.down('Control');
       await page.keyboard.press('k');
       await page.keyboard.up('Control');
       await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.startsWith('GitHub link'));
       await page.keyboard.press('Escape');
+
+      await page.waitForSelector(`${home} .home-project-row[title="octo/demo"]`);
+      assert.equal(await page.$eval(`${home} .home-dashboard-grid`, (grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length), 2);
+      if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/github-home-desktop.png` });
+      await page.setViewport({ width: 390, height: 844 });
+      assert.equal(await page.$eval(`${home} .home-dashboard-grid`, (grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length), 1);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await page.setViewport({ width: 1440, height: 900 });
+
+      await page.select(`${home} .home-project-category`, 'personal');
+      assert.equal(await page.$(`${home} .home-project-row[title="org/first"]`), null);
+      await repoFilter.fill('missing');
+      await byText('//main//p', 'No loaded repositories match the filter.').wait();
+      await repoFilter.fill('octo/demo');
+      await page.locator(`${home} button[aria-label="Files in octo/demo"]`).click();
+      await byText('//main//button', 'src').wait();
+      await page.locator('.workbench-tab-home').click();
+      await page.locator(`${home} button[aria-label="Pull requests for octo/demo"]`).click();
+      await page.locator('main button[aria-label="#7 Common review"]').wait();
+      console.log('✓ GitHub home: adaptive layout, inbox scopes and search, repository pagination and actions');
+    } else {
+      await byText('//main//button', 'Load more').click();
+      await byText('//main//button', `${slug}/demo`).click();
     }
-    await byText('//main//button', 'Load more').click();
-    await byText('//main//button', `${slug}/demo`).click();
     if (provider === 'github') {
       await byText('//nav[contains(@class,"workbench-sections")]//button', 'Files').click();
       await byText('//main//button', 'src').click();
@@ -716,10 +765,19 @@ try {
     await byText('//main//h1', `${slug}/demo`).wait();
     if (provider === 'github') await page.locator('.workbench-tab-home').click();
     else await byText('//main//button', 'Back').click();
-    await byText('//main//button', `${slug}/first`).wait();
+    if (provider === 'github') {
+      await page.waitForSelector('main .home-project-row[title="org/first"]');
+    } else {
+      await byText('//main//button', `${slug}/first`).wait();
+    }
     assert.equal(new URL(page.url()).pathname, '/');
     if (provider === 'github') {
-      await openGithub('https://github.com/octo/demo/pull/7');
+      const recent = page.locator('main .home-recent-row::-p-text(Common review)');
+      await recent.click();
+      await byText('//main//h1', requestTitle).wait();
+      await page.locator('.workbench-tab-home').click();
+      await page.locator('main .home-command input').fill('https://github.com/octo/demo/pull/7');
+      await page.locator('main .home-command button[type="submit"]').click();
       await byText('//main//h1', requestTitle).wait();
       await byText('//main//button', 'Merge pull request').click();
       await byText('//main//button', 'Merge pull request · Confirm').click();

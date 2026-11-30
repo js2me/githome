@@ -16,14 +16,20 @@ export const ProjectExplorer = observer(({ model }: { model: HomePageVM }) => (
       id,
       label: count == null ? label : `${label} · ${formatProjectCount(count)}`,
     }))}
-    onCategoryChange={(category) => model.setActiveTab(category as ProjectListTab)}
+    onCategoryChange={(category) =>
+      model.setActiveTab(category as ProjectListTab)
+    }
     filterLabel={t('workbench.filterProjects')}
     filter={model.projectFilter}
     onFilterChange={model.setProjectFilter}
     loading={model.showProjectsLoading}
     loadingMore={model.showProjectsLoadingMore}
     error={model.showProjectsError && model.gitlabProjectsList.errorMessage}
-    empty={model.showProjectsEmpty ? t('home.noProjectsFor', { connection: model.connectionLabel }) : undefined}
+    empty={
+      model.showProjectsEmpty
+        ? t('home.noProjectsFor', { connection: model.connectionLabel })
+        : undefined
+    }
     noMatches={t('workbench.noMatchingProjects')}
     showList={model.showProjectsList}
     canLoadMore={model.canLoadMoreProjects}
@@ -33,15 +39,26 @@ export const ProjectExplorer = observer(({ model }: { model: HomePageVM }) => (
       name: project.name,
       path: project.data.path_with_namespace,
       open: () => model.openProject(project),
-      avatar: <ProjectAvatar className="size-6 shrink-0 rounded-md object-cover" id={project.data.id} avatarUrl={project.data.avatar_url} name={project.name} />,
+      avatar: (
+        <ProjectAvatar
+          className="size-6 shrink-0 rounded-md object-cover"
+          id={project.data.id}
+          avatarUrl={project.data.avatar_url}
+          name={project.name}
+        />
+      ),
       actions: [
         {
-          label: t('home.mergeRequestsFor', { v1: project.data.path_with_namespace }),
+          label: t('home.mergeRequestsFor', {
+            v1: project.data.path_with_namespace,
+          }),
           icon: <CodePullRequest className="size-4" aria-hidden />,
           open: () => model.openProjectMergeRequests(project),
         },
         {
-          label: t('home.pipelinesFor', { v1: project.data.path_with_namespace }),
+          label: t('home.pipelinesFor', {
+            v1: project.data.path_with_namespace,
+          }),
           icon: <Timeline className="size-4" aria-hidden />,
           open: () => model.openProjectPipelines(project),
         },

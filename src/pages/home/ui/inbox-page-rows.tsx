@@ -14,10 +14,12 @@ export const InboxPageRows = withPropsViewModel(
         title={request.title}
         reference={`!${request.iid}`}
         path={request.projectPath}
-        author={request.author && {
-          name: request.author.name || request.author.username || '',
-          avatarUrl: request.author.avatar_url,
-        }}
+        author={
+          request.author && {
+            name: request.author.name || request.author.username || '',
+            avatarUrl: request.author.avatar_url,
+          }
+        }
         sourceBranch={request.source_branch}
         targetBranch={request.target_branch}
         updatedAt={request.updated_at}
@@ -27,7 +29,9 @@ export const InboxPageRows = withPropsViewModel(
           <>
             <MrStateBadge mergeRequest={request} />
             <ReviewStatuses {...model.statusesFor(request)} />
-            {request.head_pipeline && <PipelineStatus status={request.head_pipeline.status} />}
+            {request.head_pipeline && (
+              <PipelineStatus status={request.head_pipeline.status} />
+            )}
           </>
         }
       />

@@ -69,7 +69,7 @@ export class ForgeNavAdapter {
     reaction(
       () => this.target,
       (target) => {
-        if (target) this.upsert(target);
+        if (target) this.upsert(target, undefined, Date.now());
       },
       { fireImmediately: true, equals: compareShallow },
     );
@@ -100,20 +100,36 @@ export class ForgeNavAdapter {
   }
 
   @action
-  upsert(target: ForgePullRequestTarget, title?: string) {
+  upsert(
+    target: ForgePullRequestTarget,
+    title?: string,
+    lastOpenedAt?: number,
+  ) {
     const { navTree } = this.workspace.stores;
     const id = tabId(target);
-    const existing = navTree.items.find((item) => item.id === id);
-    if (existing && (title === undefined || title === existing.title)) return;
-    navTree.upsertItem<ForgePullRequestNavItem['kind'], ForgePullRequestTarget>(
-      {
-        id,
-        groupId: '',
-        kind: FORGE_PULL_REQUEST_NAV_KIND,
-        title: title ?? '',
-        payload: target,
-      },
+    const existing = navTree.items.find(
+      (item): item is ForgePullRequestNavItem =>
+        item.id === id && isForgePullRequestNavItem(item),
     );
+    if (
+      existing &&
+      lastOpenedAt === undefined &&
+      (title === undefined || title === existing.title)
+    )
+      return;
+    navTree.upsertItem<
+      ForgePullRequestNavItem['kind'],
+      ForgePullRequestNavItem['payload']
+    >({
+      id,
+      groupId: '',
+      kind: FORGE_PULL_REQUEST_NAV_KIND,
+      title: title ?? existing?.title ?? '',
+      payload: {
+        ...target,
+        lastOpenedAt: lastOpenedAt ?? existing?.payload.lastOpenedAt,
+      },
+    });
   }
 
   select(item: ForgePullRequestNavItem) {

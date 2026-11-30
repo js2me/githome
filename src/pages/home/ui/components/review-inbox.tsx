@@ -12,13 +12,20 @@ export const ReviewInbox = observer(
       title={t('common.mergeRequests')}
       scopes={(['reviewer', 'author'] as const).map((scope) => ({
         id: scope,
-        label: scope === 'reviewer' ? t('home.forMyReview') : t('home.createdByMe'),
+        label:
+          scope === 'reviewer' ? t('home.forMyReview') : t('home.createdByMe'),
         active: reviewInbox.scope === scope,
         select: () => reviewInbox.setScope(scope),
       }))}
-      loadMore={!reviewInbox.error && reviewInbox.resultQuery.hasNextPage
-        ? { load: reviewInbox.loadMore, busy: reviewInbox.resultQuery.isFetching, loading: reviewInbox.resultQuery.isFetchingNextPage }
-        : undefined}
+      loadMore={
+        !reviewInbox.error && reviewInbox.resultQuery.hasNextPage
+          ? {
+              load: reviewInbox.loadMore,
+              busy: reviewInbox.resultQuery.isFetching,
+              loading: reviewInbox.resultQuery.isFetchingNextPage,
+            }
+          : undefined
+      }
     >
       {reviewInbox.isLoading && !reviewInbox.hasRequests && (
         <p className="home-empty-state" role="status">

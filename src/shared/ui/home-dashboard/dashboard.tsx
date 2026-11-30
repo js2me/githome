@@ -3,7 +3,12 @@ import logo from '../../../../resources/icons/128x128.png';
 import './dashboard.css';
 
 export const HomeDashboard = ({
-  connection, command, hint, review, projects, recent,
+  connection,
+  command,
+  hint,
+  review,
+  projects,
+  recent,
 }: {
   connection: string;
   command: ReactNode;
@@ -12,28 +17,28 @@ export const HomeDashboard = ({
   projects: ReactNode;
   recent: ReactNode;
 }) => (
-      <div className="home-dashboard">
-        <header className="home-dashboard-header">
-          <div className="home-dashboard-identity">
-            <img src={logo} alt="" width={32} height={32} />
-            <div className="min-w-0">
-              <h1>GitHome</h1>
-              <p className="home-connection" title={connection}>
-                {connection}
-              </p>
-            </div>
-          </div>
-          <div className="home-dashboard-search">
-            {command}
-            <p className="home-start-hint">{hint}</p>
-          </div>
-        </header>
-        <div className="home-dashboard-grid">
-          {review}
-          <div className="home-dashboard-sidebar">
-            {projects}
-            {recent}
-          </div>
+  <div className="home-dashboard">
+    <header className="home-dashboard-header">
+      <div className="home-dashboard-identity">
+        <img src={logo} alt="" width={32} height={32} />
+        <div className="min-w-0">
+          <h1>GitHome</h1>
+          <p className="home-connection" title={connection}>
+            {connection}
+          </p>
         </div>
       </div>
+      <div className="home-dashboard-search">
+        {command}
+        <p className="home-start-hint">{hint}</p>
+      </div>
+    </header>
+    <div className="home-dashboard-grid">
+      {review}
+      <div className="home-dashboard-sidebar">
+        {projects}
+        {recent}
+      </div>
+    </div>
+  </div>
 );

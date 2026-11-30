@@ -5,9 +5,23 @@ import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 export const HomeProjectExplorer = ({
-  title, categoryLabel, category, tabs, onCategoryChange, filterLabel, filter,
-  onFilterChange, projects, loading, loadingMore, error, empty, noMatches,
-  showList, canLoadMore, loadMore,
+  title,
+  categoryLabel,
+  category,
+  tabs,
+  onCategoryChange,
+  filterLabel,
+  filter,
+  onFilterChange,
+  projects,
+  loading,
+  loadingMore,
+  error,
+  empty,
+  noMatches,
+  showList,
+  canLoadMore,
+  loadMore,
 }: {
   title: string;
   categoryLabel: string;
@@ -36,10 +50,7 @@ export const HomeProjectExplorer = ({
 }) => {
   const id = useId();
   return (
-    <section
-      className="home-panel home-projects"
-      aria-labelledby={id}
-    >
+    <section className="home-panel home-projects" aria-labelledby={id}>
       <header className="home-panel-header">
         <h2 id={id}>
           <Folders className="size-4 text-fg-muted" aria-hidden />
@@ -52,9 +63,7 @@ export const HomeProjectExplorer = ({
             aria-label={categoryLabel}
             className="glass-control home-project-category"
             value={category}
-            onChange={(event) =>
-              onCategoryChange(event.target.value)
-            }
+            onChange={(event) => onCategoryChange(event.target.value)}
           >
             {tabs.map(({ id, label }) => (
               <option key={id} value={id}>
@@ -89,11 +98,7 @@ export const HomeProjectExplorer = ({
             {error}
           </StatusMessage>
         )}
-        {empty && (
-          <p className="home-explorer-message">
-            {empty}
-          </p>
-        )}
+        {empty && <p className="home-explorer-message">{empty}</p>}
         {showList && (
           <>
             {projects.length ? (
@@ -147,10 +152,7 @@ export const HomeProjectExplorer = ({
                 </button>
               )
             ) : (
-              <LoadMoreSentinel
-                disabled={!canLoadMore}
-                onLoadMore={loadMore}
-              />
+              <LoadMoreSentinel disabled={!canLoadMore} onLoadMore={loadMore} />
             )}
           </>
         )}

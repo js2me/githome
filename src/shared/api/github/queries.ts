@@ -11,6 +11,7 @@ import { githubList } from './workspace/list';
 import { searchGithubPullRequests } from './workspace/pull-request-search';
 
 interface Repository {
+  id: number;
   name: string;
   full_name: string;
   html_url: string;
@@ -37,6 +38,7 @@ interface PullRequest {
 
 const repository = (repo: Repository): ForgeRepository => ({
   id: repo.full_name,
+  numericId: repo.id,
   name: repo.name,
   path: repo.full_name,
   webUrl: repo.html_url,

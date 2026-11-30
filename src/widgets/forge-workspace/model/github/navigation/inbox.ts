@@ -1,5 +1,6 @@
 import { actionBound, computed, observable } from 'mobx';
 import { createRef } from 'yummies/mobx';
+import { isForgePullRequestNavItem } from '@/features/workspace-navigation';
 import { parseGithubResource } from '@/shared/api/github/workspace/navigation/inbox';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import {
@@ -15,6 +16,61 @@ export class GithubNavigation extends GithubWorkspacePart {
   @observable accessor mode: 'review' | 'mine' = 'review';
   @observable accessor search = '';
   @observable accessor draft = '';
+
+  @observable accessor repositoryFilter = '';
+  @observable accessor repositoryCategory = 'all';
+
+  @computed get recentRequests() {
+    return this.parent.globals.stores.navTree.items
+      .filter(isForgePullRequestNavItem)
+      .filter(({ payload }) => payload.connectionId === this.session?.id)
+      .sort(
+        (a, b) => (b.payload.lastOpenedAt ?? 0) - (a.payload.lastOpenedAt ?? 0),
+      )
+      .slice(0, 5);
+  }
+
+  @computed get loadedRepositories() {
+    const items =
+      this.parent.repositories.data?.pages.flatMap((page) => page.items) ?? [];
+    return [...new Map(items.map((item) => [item.id, item])).values()];
+  }
+
+  @computed get personalRepositories() {
+    const owner = this.account.data?.username?.toLowerCase();
+    return owner
+      ? this.loadedRepositories.filter(
+          ({ path }) => path.split('/')[0].toLowerCase() === owner,
+        )
+      : [];
+  }
+
+  @computed get visibleRepositories() {
+    const repositories =
+      this.repositoryCategory === 'personal'
+        ? this.personalRepositories
+        : this.loadedRepositories;
+    const filter = this.repositoryFilter.trim().toLowerCase();
+    return filter
+      ? repositories.filter(
+          ({ name, path }) =>
+            name.toLowerCase().includes(filter) ||
+            path.toLowerCase().includes(filter),
+        )
+      : repositories;
+  }
+
+  @actionBound setRepositoryFilter(value: string) {
+    this.repositoryFilter = value;
+  }
+
+  @actionBound setRepositoryCategory(value: string) {
+    this.repositoryCategory = value;
+  }
+
+  @computed get canSubmit() {
+    return Boolean(this.draft.trim());
+  }
 
   @computed get activeReview() {
     const forge = this.parent.globals.navigation.forge;
@@ -71,6 +127,7 @@ export class GithubNavigation extends GithubWorkspacePart {
   }
   @actionBound setDraft(value: string) {
     this.draft = value;
+    if (!value.trim()) this.search = '';
   }
   @actionBound submit() {
     const value = this.draft.trim();
@@ -78,7 +135,7 @@ export class GithubNavigation extends GithubWorkspacePart {
     this.dialog.current?.close();
     if (resource) {
       this.parent.openGithubResource(resource.repository, resource.number);
-      this.draft = '';
+      this.setDraft('');
     } else {
       this.search = value;
       if (this.parent.repository) this.openHome();

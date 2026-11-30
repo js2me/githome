@@ -149,12 +149,20 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
     };
   }
 
-  @actionBound openGithubResource(repository: string, number: number | null) {
+  @actionBound openGithubResource(
+    repository: string,
+    number: number | null,
+    view?: 'files',
+  ) {
     const [owner, repo] = repository.split('/');
     if (!owner || !repo || !this.payload.session.github) return;
     this.githubNavigation.rememberReview();
     const params = { connectionId: this.payload.session.id, owner, repo };
-    if (number === null) void this.globals.routes.forgeRepository.open(params);
+    if (number === null)
+      void this.globals.routes.forgeRepository.open(params, {
+        mergeQuery: false,
+        query: view ? { view } : {},
+      });
     else
       void this.globals.routes.forgePullRequest.open(
         {

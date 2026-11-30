@@ -3,7 +3,10 @@ import { type ReactNode, useId } from 'react';
 import { t } from '@/shared/lib/i18n';
 
 export const HomeReviewPanel = ({
-  title, scopes, loadMore, children,
+  title,
+  scopes,
+  loadMore,
+  children,
 }: {
   title: string;
   scopes: { id: string; label: string; active: boolean; select: () => void }[];

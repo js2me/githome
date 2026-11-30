@@ -13,6 +13,7 @@ export interface ForgeRepository {
   name: string;
   path: string;
   webUrl: string;
+  numericId?: number;
 }
 
 export type ForgePullRequestFilter = 'opened' | 'mine' | 'merged' | 'closed';
