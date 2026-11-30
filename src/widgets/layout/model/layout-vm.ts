@@ -338,6 +338,7 @@ export class LayoutVM extends WorkspaceVM {
       return;
     }
 
+    this.globals.navigation.mergeRequests.rememberReviewPosition();
     void this.globals.routes.pipelines.open({ projectId });
   }
 

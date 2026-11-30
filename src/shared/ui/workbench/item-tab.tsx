@@ -2,12 +2,13 @@ import { CodePullRequest, Xmark } from '@gravity-ui/icons';
 import type { ReactNode, Ref } from 'react';
 import { t } from '@/shared/lib/i18n';
 
-export function WorkbenchReviewTab({
+export function WorkbenchItemTab({
   label,
   title,
   current,
   targetRef,
   avatar,
+  icon = <CodePullRequest className="size-4 text-brand" aria-hidden />,
   onSelect,
   onClose,
 }: {
@@ -16,12 +17,13 @@ export function WorkbenchReviewTab({
   current: boolean;
   targetRef?: Ref<HTMLButtonElement>;
   avatar?: ReactNode;
+  icon?: ReactNode;
   onSelect: () => void;
   onClose: (element: HTMLElement) => void;
 }) {
   return (
     <div
-      className="workbench-tab workbench-mr-tab"
+      className="workbench-tab workbench-item-tab"
       data-current={current}
       onMouseDown={(event) => {
         if (event.button === 1) event.preventDefault();
@@ -40,7 +42,7 @@ export function WorkbenchReviewTab({
         className="workbench-tab-target"
         onClick={onSelect}
       >
-        <CodePullRequest className="size-4 text-brand" aria-hidden />
+        {icon}
         {avatar}
         <span className="truncate">{title}</span>
       </button>

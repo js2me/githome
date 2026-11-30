@@ -1,7 +1,7 @@
 import { actionBound, computed } from 'mobx';
 import {
-  isMergeRequestNavItem,
   isRepositoryNavGroup,
+  isWorkspaceTab,
   WorkspaceVM,
 } from '@/features/workspace-navigation';
 
@@ -16,7 +16,7 @@ export class WorkspaceTabsVM extends WorkspaceVM {
 
   @computed
   get items() {
-    return this.globals.stores.navTree.items.filter(isMergeRequestNavItem);
+    return this.globals.stores.navTree.items.filter(isWorkspaceTab);
   }
 
   @computed

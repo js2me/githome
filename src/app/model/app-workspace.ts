@@ -1,6 +1,9 @@
 import { Repository } from '@/entities/gitlab-repositories';
 import type { Workspace } from '@/features/workspace-navigation';
-import { MergeRequestNavAdapter } from '@/features/workspace-navigation';
+import {
+  MergeRequestNavAdapter,
+  PipelinesNavAdapter,
+} from '@/features/workspace-navigation';
 import { SettingsStore } from '@/shared/lib/gitlab/connection/settings';
 import { NavTreeStore } from '@/shared/lib/navigation/nav-tree';
 import { Router } from '@/shared/lib/navigation/router';
@@ -15,9 +18,7 @@ export class AppWorkspace extends Router implements Workspace {
     viewModels: VMStore;
     theme: ThemeManager;
   };
-  readonly navigation: {
-    mergeRequests: MergeRequestNavAdapter;
-  };
+  readonly navigation: Workspace['navigation'];
 
   constructor() {
     super();
@@ -32,7 +33,9 @@ export class AppWorkspace extends Router implements Workspace {
 
     this.navigation = {
       mergeRequests: new MergeRequestNavAdapter(this),
+      pipelines: new PipelinesNavAdapter(this),
     };
     this.navigation.mergeRequests.start();
+    this.navigation.pipelines.start();
   }
 }

@@ -1199,6 +1199,22 @@ check('open another MR in the first repository with the workspace picker collaps
 check('open MR tab from second repository with the workspace picker collapsed', await openMrFromProject(2, 2));
 
 await page.setViewport({ width: 980, height: 640, deviceScaleFactor: 1.5 });
+const headerLayout = await page.$eval('.workbench-header', header => {
+  const toolbar = header.querySelector('.workbench-toolbar');
+  const brand = toolbar.querySelector('.workbench-brand');
+  const tabs = toolbar.querySelector('.workbench-tabs');
+  const search = toolbar.querySelector('.workbench-command').getBoundingClientRect();
+  const account = toolbar.querySelector('.workbench-account').getBoundingClientRect();
+  const { paddingLeft, paddingRight } = getComputedStyle(toolbar);
+  return brand.textContent.trim() === '' &&
+    brand.querySelector('img').getBoundingClientRect().width === 20 &&
+    header.getBoundingClientRect().height === 36 &&
+    paddingLeft === '8px' && paddingRight === '0px' &&
+    tabs?.contains(document.querySelector('.workbench-picker')) &&
+    tabs.getBoundingClientRect().right <= search.left &&
+    search.width === 180 && account.left - search.right === 6 && account.top === search.top;
+});
+check('logo, workspace tabs and 180px search share one header row', headerLayout);
 const mainLayout = () => page.$eval('main', main => {
   const { x, y, width } = main.getBoundingClientRect();
   return { x, y, width };
@@ -1224,7 +1240,7 @@ const workspaceOpen = await page.$eval(workspace, (aside) => {
   const alphaRows = alpha?.querySelectorAll(':scope > ul > li') ?? [];
   return {
     expanded: trigger.getAttribute('aria-expanded') === 'true',
-    position: getComputedStyle(aside.closest('.workbench-tabs')).position,
+    position: getComputedStyle(aside.closest('.workbench-header')).position,
     opensDown: nav.getBoundingClientRect().top >= trigger.getBoundingClientRect().bottom - 1,
     navWidth: nav.clientWidth,
     navScrollWidth: nav.scrollWidth,
@@ -1282,6 +1298,22 @@ check('Escape closes the workspace and returns focus to its trigger',
   await page.$eval(workspaceTrigger, trigger => document.activeElement === trigger),
 );
 
+const desktopWorkspaceViewport = page.viewport();
+await page.setViewport({ ...desktopWorkspaceViewport, width: 320 });
+await openWorkspace();
+check('the compact header keeps tabs scrollable and the workspace menu in the mobile viewport',
+  await page.$eval('.workbench-header', header => {
+    const scroller = header.querySelector('.workbench-tab-scroll');
+    const menu = header.querySelector('.workbench-picker nav').getBoundingClientRect();
+    const search = header.querySelector('.workbench-command').getBoundingClientRect();
+    return scroller.clientWidth > 0 && scroller.scrollWidth > scroller.clientWidth &&
+      menu.left >= 0 && menu.right <= innerWidth &&
+      search.width === 32 && header.scrollWidth <= header.clientWidth;
+  }),
+);
+await page.mouse.move(1, 60);
+await page.setViewport(desktopWorkspaceViewport);
+
 const inactiveMrTab = '.workbench-tab-target[title$="Mock MR #3"]';
 const routeBeforeClosing = page.url();
 await page.click(inactiveMrTab, { button: 'middle' });
@@ -1328,6 +1360,34 @@ if (firstMrTab) {
   await page.waitForFunction(() => location.pathname === '/repository/2/merge-requests/2', { timeout: 5000 });
   check('middle-click on the active MR tab switches to the remaining MR',
     !await page.$('.workbench-tab-target[title$="Mock MR #1"]'));
+}
+
+try {
+  const pipelineTab = path => `.workbench-tab-target[title="${path} · Пайплайны"]`;
+  const alpha = pipelineTab('group/alpha');
+  const beta = pipelineTab('group/platform/beta');
+  await page.goto(`${BASE}/repository/2`, { waitUntil: 'domcontentloaded' });
+  await page.locator('.workbench-sections ::-p-aria([name="Пайплайны"][role="button"])')
+    .setTimeout(5000).click();
+  await page.waitForSelector(`${beta}[aria-current="page"]`, { timeout: 5000 });
+  await page.goto(`${BASE}/repository/1/pipelines`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(`${alpha}[aria-current="page"]`, { timeout: 5000 });
+  await openWorkspace();
+  const betaRow = `${workspaceTree} li:has(> div > button[title="group/platform/beta"]) > ul button[title="Пайплайны"]`;
+  await page.click(betaRow);
+  await page.waitForSelector(`${beta}[aria-current="page"]`, { timeout: 5000 });
+  check('opening Pipelines from the project menu or by URL keeps one workspace tab per repository',
+    new URL(page.url()).pathname === '/repository/2/pipelines' &&
+    (await page.$$(alpha)).length === 1 && (await page.$$(beta)).length === 1);
+  await page.click(beta, { button: 'middle' });
+  await page.waitForSelector(`${alpha}[aria-current="page"]`, { timeout: 5000 });
+  await page.click(alpha, { button: 'middle' });
+  await page.waitForSelector('.workbench-tab-target[title$="Mock MR #2"][aria-current="page"]', { timeout: 5000 });
+  check('closing the active Pipelines tab selects the next tab, including a merge request',
+    !await page.$(alpha) && !await page.$(beta) &&
+    new URL(page.url()).pathname === '/repository/2/merge-requests/2');
+} catch (error) {
+  check('Pipelines workspace tabs', false, String(error));
 }
 
 const checkTsxColors = async (cardSelector, label, search = false) => {
@@ -1772,8 +1832,10 @@ try {
   check('the workspace trigger sticks near the top while scrolling an MR',
     await page.$eval(workspace, (aside, initialTop) => {
       const { top } = aside.getBoundingClientRect();
-      const stickyTop = Number.parseFloat(getComputedStyle(aside.closest('.workbench-tabs')).top);
-      return window.scrollY > 0 && top < initialTop && Math.abs(top - stickyTop) < 1;
+      const header = aside.closest('.workbench-header');
+      const stickyTop = Number.parseFloat(getComputedStyle(header).top);
+      return window.scrollY > 0 && Math.abs(top - initialTop) < 1 &&
+        Math.abs(header.getBoundingClientRect().top - stickyTop) < 1;
     }, workspaceTopAtPageStart),
   );
   const point = await page.$eval(tree, nav => {

@@ -2,6 +2,7 @@ import { actionBound, computed, observable } from 'mobx';
 import {
   buildWorkspaceTree,
   isMergeRequestNavItem,
+  isWorkspaceTab,
   WorkspaceVM,
 } from '@/features/workspace-navigation';
 import { WorkbenchPickerModel } from '@/shared/ui/workbench/model/picker';
@@ -13,12 +14,13 @@ export class WorkspacePickerVM extends WorkspaceVM {
   private readonly reviews = createWorkspaceReviewQuery(
     this.globals,
     this.unmountSignal,
-    () => (this.picker.expanded ? this.items : []),
+    () =>
+      this.picker.expanded ? this.items.filter(isMergeRequestNavItem) : [],
   );
 
   @computed
   get items() {
-    return this.globals.stores.navTree.items.filter(isMergeRequestNavItem);
+    return this.globals.stores.navTree.items.filter(isWorkspaceTab);
   }
 
   @computed

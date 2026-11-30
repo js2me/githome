@@ -1,14 +1,20 @@
+import { Timeline } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
+import {
+  isPipelinesNavItem,
+  selectWorkspaceTab,
+} from '@/features/workspace-navigation';
 import { t } from '@/shared/lib/i18n';
 import { ProjectAvatar } from '@/shared/ui/project-avatar';
-import { WorkbenchReviewTab } from '@/shared/ui/workbench/review-tab';
+import { WorkbenchItemTab } from '@/shared/ui/workbench/item-tab';
 import { WorkbenchTabs } from '@/shared/ui/workbench/tabs';
 import { WorkspacePicker } from '../components/workspace/workspace-picker';
 import { WorkspaceTabsVM } from '../model/workspace/workspace-tabs';
 
 export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
   const { routes, navigation, stores } = model.globals;
-  const { activeItemId } = navigation.mergeRequests;
+  const activeItemId =
+    navigation.pipelines.activeItemId ?? navigation.mergeRequests.activeItemId;
   const { items, repositoriesByGroupId } = model;
   const { activeTab, homeRef, restoreFocus } = model.tabFocus;
 
@@ -20,21 +26,37 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
       onHome={model.openHome}
       items={items.map((item) => {
         const current = item.id === activeItemId;
-        const { connectionId, projectId, projectPath } = item.payload;
+        const isPipelines = isPipelinesNavItem(item);
+        const { connectionId, projectId } = item.payload;
         const repository = repositoriesByGroupId.get(item.groupId);
-        const repositoryPath = repository?.title || projectPath;
-        const title = item.title || t('common.mergeRequest');
-        const label = repositoryPath ? `${repositoryPath} · ${title}` : title;
+        const repositoryPath =
+          repository?.title ||
+          (isPipelines ? `#${projectId}` : item.payload.projectPath);
+        const pageTitle = isPipelines
+          ? t('pipelines.pipelines')
+          : item.title || t('common.mergeRequest');
+        const title = isPipelines
+          ? `${pageTitle} · ${repositoryPath.split('/').at(-1)}`
+          : pageTitle;
+        const label = repositoryPath
+          ? `${repositoryPath} · ${pageTitle}`
+          : pageTitle;
         return (
-          <WorkbenchReviewTab
+          <WorkbenchItemTab
             key={item.id}
             label={label}
             title={title}
             current={current}
+            icon={
+              isPipelines ? (
+                <Timeline className="size-4 text-brand" aria-hidden />
+              ) : undefined
+            }
             targetRef={current ? activeTab : undefined}
-            onSelect={() => navigation.mergeRequests.select(item)}
+            onSelect={() => selectWorkspaceTab(model.globals, item)}
             onClose={(target) => {
-              navigation.mergeRequests.close(item);
+              if (isPipelines) navigation.pipelines.close(item);
+              else navigation.mergeRequests.close(item);
               restoreFocus(target);
             }}
             avatar={

@@ -8,7 +8,7 @@
 
 .mr-overview-workspace {
   --mr-tree-width: var(--mr-tree-custom-width, clamp(14rem, 21vw, 17.25rem));
-  --diff-sticky-top: var(--workbench-tabs-height);
+  --diff-sticky-top: var(--workbench-header-height);
   display: grid;
   min-height: calc(100dvh - 88px);
   grid-template-columns: var(--mr-tree-width) minmax(0, 1fr) minmax(14rem, 24%);

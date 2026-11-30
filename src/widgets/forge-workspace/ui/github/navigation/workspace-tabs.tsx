@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
+import { WorkbenchItemTab } from '@/shared/ui/workbench/item-tab';
 import { WorkbenchPicker } from '@/shared/ui/workbench/picker';
-import { WorkbenchReviewTab } from '@/shared/ui/workbench/review-tab';
 import { WorkbenchTabs } from '@/shared/ui/workbench/tabs';
 import type { GithubNavigation } from '../../../model/github/navigation/inbox';
 import { GithubWorkspaceTree } from './workspace-tree';
@@ -26,7 +26,7 @@ export const GithubWorkspaceTabs = observer(
           const key = `${tab.repository}#${tab.number}`;
           const current = model.isCurrent(tab);
           return (
-            <WorkbenchReviewTab
+            <WorkbenchItemTab
               key={key}
               label={`${key} · ${tab.title}`}
               title={tab.title}

@@ -465,7 +465,7 @@ try {
       await draft.fill('A draft for PR #7');
       await openGithub('octo/demo#8');
       await byText('//main//h1', 'Second review').wait();
-      assert.equal(await page.$$eval('.workbench-tabs .workbench-mr-tab', (tabs) => tabs.length), 2);
+      assert.equal(await page.$$eval('.workbench-tabs .workbench-item-tab', (tabs) => tabs.length), 2);
       assert.equal(await page.$('.mr-overview-content textarea'), null);
       await page.locator('.workbench-tab-target[title^="octo/demo#7"]').click();
       await byText('//main//h1', requestTitle).wait();

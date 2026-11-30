@@ -1,10 +1,15 @@
+export { MergeRequestNavAdapter } from './model/merge-request-nav';
+export { PipelinesNavAdapter } from './model/pipelines/pipelines-nav';
+export { isRepositoryNavGroup } from './model/repository-nav-group';
+export { type Workspace, WorkspaceVM } from './model/workspace';
 export {
   isMergeRequestNavItem,
-  isRepositoryNavGroup,
-  MergeRequestNavAdapter,
+  isPipelinesNavItem,
+  isWorkspaceTab,
   type MergeRequestNavItem,
-} from './model/merge-request-nav';
-export { type Workspace, WorkspaceVM } from './model/workspace';
+  selectWorkspaceTab,
+  type WorkspaceTab,
+} from './model/workspace-tab';
 export {
   buildWorkspaceTree,
   type WorkspaceBranch,

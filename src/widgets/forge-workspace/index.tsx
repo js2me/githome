@@ -19,6 +19,7 @@ const rowClass =
 export interface ForgeWorkspaceRegions {
   content: ReactNode;
   command?: ReactNode;
+  tabs?: ReactNode;
   navigation?: ReactNode;
   onHome?: () => void;
 }
@@ -112,13 +113,9 @@ export const ForgeWorkspace = withPropsViewModel(
     if (!github) return render({ content: browse });
     return render({
       command: <GithubPullNavigation model={model.githubNavigation} />,
-      navigation: (
-        <>
-          <GithubWorkspaceTabs model={model.githubNavigation} />
-          {repository && !hasDetails && (
-            <GithubRepositoryNavigation model={model.githubRepository} />
-          )}
-        </>
+      tabs: <GithubWorkspaceTabs model={model.githubNavigation} />,
+      navigation: repository && !hasDetails && (
+        <GithubRepositoryNavigation model={model.githubRepository} />
       ),
       onHome: model.githubNavigation.openHome,
       content: hasDetails ? (

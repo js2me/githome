@@ -28,18 +28,28 @@ describe('buildWorkspaceTree', () => {
         payload: { connectionId, projectId: index, personalNamespace },
       });
       if (title.endsWith('/empty')) continue;
-      items.push({
-        id: `mr:${index}`,
-        groupId,
-        kind: 'merge-request',
-        title: 'Review',
-        payload: {
-          connectionId,
-          projectId: index,
-          projectPath: title,
-          mergeRequestIid: 1,
-        },
-      });
+      items.push(
+        index === 2
+          ? {
+              id: 'pipelines:2',
+              groupId,
+              kind: 'pipelines',
+              title: '',
+              payload: { connectionId, projectId: index },
+            }
+          : {
+              id: `mr:${index}`,
+              groupId,
+              kind: 'merge-request',
+              title: 'Review',
+              payload: {
+                connectionId,
+                projectId: index,
+                projectPath: title,
+                mergeRequestIid: 1,
+              },
+            },
+      );
     }
     expect(buildWorkspaceTree({ groups, items })).toMatchObject([
       {
@@ -61,7 +71,7 @@ describe('buildWorkspaceTree', () => {
         children: [
           {
             label: 'subgroup',
-            children: [{ label: 'two', items: [{ id: 'mr:2' }] }],
+            children: [{ label: 'two', items: [{ id: 'pipelines:2' }] }],
           },
         ],
       },

@@ -5,7 +5,7 @@ import type { WorkspaceBranch } from '@/features/workspace-navigation';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import type { WorkspacePickerVM } from '../../model/workspace/workspace-picker';
-import { WorkspaceMrRow } from './workspace-mr-row';
+import { WorkspaceItemRow } from './workspace-item-row';
 
 export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
   branch,
@@ -77,7 +77,7 @@ export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
                 />
               ))
             : branch.items.map((item) => (
-                <WorkspaceMrRow
+                <WorkspaceItemRow
                   key={item.id}
                   item={item}
                   model={model}

@@ -1,10 +1,9 @@
 import type { NavTreeStore } from '@/shared/lib/navigation/nav-tree';
 import {
-  isMergeRequestNavItem,
-  type MergeRequestNavItem,
-  REPOSITORY_NAV_GROUP_KIND,
+  isRepositoryNavGroup,
   type RepositoryNavGroup,
-} from './merge-request-nav';
+} from './repository-nav-group';
+import { isWorkspaceTab, type WorkspaceTab } from './workspace-tab';
 
 interface NamespaceBranch {
   kind: 'namespace';
@@ -20,7 +19,7 @@ interface ProjectBranch {
   id: string;
   label: string;
   group: RepositoryNavGroup;
-  items: MergeRequestNavItem[];
+  items: WorkspaceTab[];
 }
 
 export type WorkspaceBranch = NamespaceBranch | ProjectBranch;
@@ -28,9 +27,9 @@ export type WorkspaceBranch = NamespaceBranch | ProjectBranch;
 export function buildWorkspaceTree(
   store: Pick<NavTreeStore, 'groups' | 'items'>,
 ) {
-  const itemsByGroup = new Map<string, MergeRequestNavItem[]>();
+  const itemsByGroup = new Map<string, WorkspaceTab[]>();
   for (const item of store.items) {
-    if (!isMergeRequestNavItem(item)) continue;
+    if (!isWorkspaceTab(item)) continue;
     const items = itemsByGroup.get(item.groupId);
     if (items) items.push(item);
     else itemsByGroup.set(item.groupId, [item]);
@@ -39,9 +38,8 @@ export function buildWorkspaceTree(
   const roots: WorkspaceBranch[] = [];
   const namespaces = new Map<string, NamespaceBranch>();
   for (const group of store.groups) {
-    if (group.kind !== REPOSITORY_NAV_GROUP_KIND) continue;
-    const repository = group as RepositoryNavGroup;
-    const { connectionId, personalNamespace } = repository.payload ?? {};
+    if (!isRepositoryNavGroup(group)) continue;
+    const { connectionId, personalNamespace } = group.payload ?? {};
     const items = itemsByGroup.get(group.id);
     if (!items?.length || !connectionId) continue;
 
@@ -73,7 +71,7 @@ export function buildWorkspaceTree(
       kind: 'project',
       id: group.id,
       label: projectLabel,
-      group: repository,
+      group,
       items,
     });
   }

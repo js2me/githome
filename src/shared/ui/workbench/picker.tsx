@@ -83,7 +83,7 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
         <nav
           id={navigationId}
           aria-label={t('navigation.navigationTree')}
-          className="glass-overlay absolute top-full left-0 -mt-px flex max-h-[min(55dvh,24rem)] w-[26rem] max-w-[calc(100vw-1.5rem)] origin-top-left flex-col gap-3 overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl rounded-tl-none p-3 motion-safe:starting:scale-y-95 motion-safe:starting:opacity-0 motion-safe:transition-[opacity,scale] motion-safe:duration-150"
+          className="glass-overlay absolute top-full left-0 -mt-px flex max-h-[min(55dvh,24rem)] w-[26rem] max-w-[calc(100vw-3rem)] origin-top-left flex-col gap-3 overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl rounded-tl-none p-3 motion-safe:starting:scale-y-95 motion-safe:starting:opacity-0 motion-safe:transition-[opacity,scale] motion-safe:duration-150"
         >
           {renderTree(closeAndFocus)}
         </nav>

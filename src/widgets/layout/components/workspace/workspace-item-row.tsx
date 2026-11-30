@@ -1,23 +1,33 @@
+import { Timeline } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import type { MergeRequestNavItem } from '@/features/workspace-navigation';
+import {
+  isPipelinesNavItem,
+  selectWorkspaceTab,
+  type WorkspaceTab,
+} from '@/features/workspace-navigation';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import type { WorkspacePickerVM } from '../../model/workspace/workspace-picker';
 import { CloseIcon } from '../close-icon';
 import { WorkspaceMrStatuses } from './workspace-mr-statuses';
 
-export const WorkspaceMrRow = observer(function WorkspaceMrRow({
+export const WorkspaceItemRow = observer(function WorkspaceItemRow({
   item,
   model,
   onClose,
 }: {
-  item: MergeRequestNavItem;
+  item: WorkspaceTab;
   model: WorkspacePickerVM;
   onClose: () => void;
 }) {
-  const navigation = model.globals.navigation.mergeRequests;
-  const isActive = navigation.activeItemId === item.id;
-  const title = item.title || t('common.mergeRequest');
+  const { pipelines, mergeRequests } = model.globals.navigation;
+  const isPipelines = isPipelinesNavItem(item);
+  const isActive =
+    (isPipelines ? pipelines.activeItemId : mergeRequests.activeItemId) ===
+    item.id;
+  const title = isPipelines
+    ? t('pipelines.pipelines')
+    : item.title || t('common.mergeRequest');
   return (
     <li
       className={cn(
@@ -34,21 +44,27 @@ export const WorkspaceMrRow = observer(function WorkspaceMrRow({
         aria-current={isActive ? 'page' : undefined}
         onClick={() => {
           onClose();
-          navigation.select(item);
+          selectWorkspaceTab(model.globals, item);
         }}
       >
+        {isPipelines && <Timeline className="size-3.5 shrink-0" aria-hidden />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        <WorkspaceMrStatuses
-          status={item.payload.status}
-          review={model.reviewFor(item.id)}
-        />
+        {!isPipelines && (
+          <WorkspaceMrStatuses
+            status={item.payload.status}
+            review={model.reviewFor(item.id)}
+          />
+        )}
       </button>
       <button
         className="mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-fg-muted transition hover:bg-black/5 hover:text-fg-default focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 dark:hover:bg-white/10"
         type="button"
         aria-label={t('navigation.close', { v1: title })}
         title={t('navigation.closeItem')}
-        onClick={() => navigation.close(item)}
+        onClick={() => {
+          if (isPipelines) pipelines.close(item);
+          else mergeRequests.close(item);
+        }}
       >
         <CloseIcon />
       </button>

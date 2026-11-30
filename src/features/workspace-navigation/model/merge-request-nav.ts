@@ -1,58 +1,26 @@
 import { compareShallow, reaction } from 'mobx';
+import type { GitLabProjectDC } from '@/shared/api/gitlab';
 import type {
-  GitLabMergeRequestDC,
-  GitLabProjectDC,
-} from '@/shared/api/gitlab';
-import type {
-  NavTreeGroup,
   NavTreeItem,
   NavTreeStore,
 } from '@/shared/lib/navigation/nav-tree';
+import {
+  type RepositoryNavGroup,
+  repositoryGroupId,
+  upsertRepositoryGroup,
+} from './repository-nav-group';
 import { ReviewTabSession } from './review-tab-session';
 import type { Workspace } from './workspace';
+import {
+  closeWorkspaceTab,
+  isMergeRequestNavItem,
+  MERGE_REQUEST_NAV_KIND,
+  type MergeRequestNavItem,
+  type MergeRequestNavPayload,
+  type MergeRequestStatus,
+} from './workspace-tab';
 
-export const MERGE_REQUEST_NAV_KIND = 'merge-request';
-export const REPOSITORY_NAV_GROUP_KIND = 'repository';
 export const MERGE_REQUEST_TAB_LIFETIME = 2 * 60 * 60 * 1000;
-
-type MergeRequestStatus = Pick<
-  GitLabMergeRequestDC,
-  'state' | 'draft' | 'work_in_progress' | 'detailed_merge_status'
->;
-
-export interface MergeRequestNavPayload {
-  connectionId: string;
-  projectId: number;
-  projectPath: string;
-  mergeRequestIid: number;
-  lastOpenedAt?: number;
-  status?: MergeRequestStatus;
-}
-
-interface RepositoryNavGroupPayload {
-  connectionId: string;
-  projectId: number;
-  personalNamespace?: boolean;
-  avatarUrl?: string | null;
-}
-
-export type RepositoryNavGroup = NavTreeGroup<
-  typeof REPOSITORY_NAV_GROUP_KIND,
-  RepositoryNavGroupPayload
->;
-
-export const isRepositoryNavGroup = (
-  group: NavTreeGroup,
-): group is RepositoryNavGroup => group.kind === REPOSITORY_NAV_GROUP_KIND;
-
-export type MergeRequestNavItem = NavTreeItem<
-  typeof MERGE_REQUEST_NAV_KIND,
-  MergeRequestNavPayload
->;
-
-export const isMergeRequestNavItem = (
-  item: NavTreeItem,
-): item is MergeRequestNavItem => item.kind === MERGE_REQUEST_NAV_KIND;
 
 export const pruneOrphanedMergeRequestItems = (
   navTree: Pick<NavTreeStore, 'items' | 'removeItem'>,
@@ -75,9 +43,6 @@ export const pruneOrphanedMergeRequestItems = (
     navTree.removeItem(itemId);
   }
 };
-
-const createGroupId = (connectionId: string, projectId: number) =>
-  `repository:${connectionId}:${projectId}`;
 
 export const createMergeRequestNavItemId = (
   payload: Pick<
@@ -306,54 +271,17 @@ export class MergeRequestNavAdapter {
   }
 
   close(item: NavTreeItem) {
-    if (!isMergeRequestNavItem(item)) {
-      return;
-    }
-
-    const mergeRequestItem = item;
-    const mergeRequestItems = this.globals.stores.navTree.items.filter(
-      isMergeRequestNavItem,
-    );
-    const index = mergeRequestItems.findIndex(
-      (navItem) => navItem.id === mergeRequestItem.id,
-    );
-    const wasActive = this.activeItemId === mergeRequestItem.id;
-
-    this.globals.stores.navTree.removeItem(mergeRequestItem.id);
-
-    if (!wasActive || index < 0) {
-      return;
-    }
-
-    const remainingItems = mergeRequestItems.filter(
-      (navItem) => navItem.id !== mergeRequestItem.id,
-    );
-    const nextItem = remainingItems[index] ?? remainingItems[index - 1];
-
-    if (nextItem) {
-      this.touch(nextItem);
-      this.navigate(nextItem.payload);
-      return;
-    }
-
-    if (
-      !this.globals.stores.settings.connections.some(
-        (connection) => connection.id === mergeRequestItem.payload.connectionId,
-      )
-    ) {
-      return;
-    }
-
-    if (
-      this.globals.stores.settings.activeId !==
-      mergeRequestItem.payload.connectionId
-    ) {
-      this.globals.stores.settings.setActiveConnection(
-        mergeRequestItem.payload.connectionId,
-      );
-    }
-    void this.globals.routes.mergeRequests.open({
-      projectId: String(mergeRequestItem.payload.projectId),
+    if (!isMergeRequestNavItem(item)) return;
+    closeWorkspaceTab(this.globals, item, this.activeItemId, () => {
+      const { connectionId, projectId } = item.payload;
+      const { settings } = this.globals.stores;
+      if (!settings.connections.some(({ id }) => id === connectionId)) return;
+      if (settings.activeId !== connectionId) {
+        settings.setActiveConnection(connectionId);
+      }
+      void this.globals.routes.mergeRequests.open({
+        projectId: String(projectId),
+      });
     });
   }
 
@@ -383,7 +311,7 @@ export class MergeRequestNavAdapter {
       return;
     }
 
-    const groupId = createGroupId(connectionId, projectId);
+    const groupId = repositoryGroupId(connectionId, projectId);
     const projectPath = navTree.groups.find(
       (group) => group.id === groupId,
     )?.title;
@@ -435,28 +363,14 @@ export class MergeRequestNavAdapter {
     namespaceKind?: NonNullable<GitLabProjectDC['namespace']>['kind'],
     avatarUrl?: string | null,
   ) {
-    const groupId = createGroupId(payload.connectionId, payload.projectId);
-    const existing = this.globals.stores.navTree.groups.find(
-      (group) => group.id === groupId,
-    ) as RepositoryNavGroup | undefined;
-    this.globals.stores.navTree.upsertGroup<
-      typeof REPOSITORY_NAV_GROUP_KIND,
-      RepositoryNavGroupPayload
-    >({
-      id: groupId,
-      title: payload.projectPath,
-      kind: REPOSITORY_NAV_GROUP_KIND,
-      payload: {
-        connectionId: payload.connectionId,
-        projectId: payload.projectId,
-        avatarUrl:
-          avatarUrl === undefined ? existing?.payload?.avatarUrl : avatarUrl,
-        personalNamespace:
-          namespaceKind == null
-            ? existing?.payload?.personalNamespace
-            : namespaceKind === 'user',
-      },
-    });
+    const groupId = upsertRepositoryGroup(
+      this.globals.stores.navTree,
+      payload.connectionId,
+      payload.projectId,
+      payload.projectPath,
+      namespaceKind,
+      avatarUrl,
+    );
     this.globals.stores.navTree.upsertItem<
       typeof MERGE_REQUEST_NAV_KIND,
       MergeRequestNavPayload

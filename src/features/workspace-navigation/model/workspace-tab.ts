@@ -1,0 +1,67 @@
+import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
+import type { NavTreeItem } from '@/shared/lib/navigation/nav-tree';
+import type { Workspace } from './workspace';
+
+export const MERGE_REQUEST_NAV_KIND = 'merge-request';
+export const PIPELINES_NAV_KIND = 'pipelines';
+
+export type MergeRequestStatus = Pick<
+  GitLabMergeRequestDC,
+  'state' | 'draft' | 'work_in_progress' | 'detailed_merge_status'
+>;
+
+export interface RepositoryTabTarget {
+  connectionId: string;
+  projectId: number;
+}
+
+export interface MergeRequestNavPayload extends RepositoryTabTarget {
+  projectPath: string;
+  mergeRequestIid: number;
+  lastOpenedAt?: number;
+  status?: MergeRequestStatus;
+}
+
+export type MergeRequestNavItem = NavTreeItem<
+  typeof MERGE_REQUEST_NAV_KIND,
+  MergeRequestNavPayload
+>;
+export type PipelinesNavItem = NavTreeItem<
+  typeof PIPELINES_NAV_KIND,
+  RepositoryTabTarget
+>;
+export type WorkspaceTab = MergeRequestNavItem | PipelinesNavItem;
+
+export const isMergeRequestNavItem = (
+  item: NavTreeItem,
+): item is MergeRequestNavItem => item.kind === MERGE_REQUEST_NAV_KIND;
+
+export const isPipelinesNavItem = (
+  item: NavTreeItem,
+): item is PipelinesNavItem => item.kind === PIPELINES_NAV_KIND;
+
+export const isWorkspaceTab = (item: NavTreeItem): item is WorkspaceTab =>
+  isMergeRequestNavItem(item) || isPipelinesNavItem(item);
+
+export function selectWorkspaceTab(workspace: Workspace, item: WorkspaceTab) {
+  const { mergeRequests, pipelines } = workspace.navigation;
+  if (isPipelinesNavItem(item)) pipelines.select(item);
+  else mergeRequests.select(item);
+}
+
+export function closeWorkspaceTab(
+  workspace: Workspace,
+  item: WorkspaceTab,
+  activeItemId: string | null,
+  fallback: () => void,
+) {
+  const { navTree } = workspace.stores;
+  const tabs = navTree.items.filter(isWorkspaceTab);
+  const index = tabs.findIndex(({ id }) => id === item.id);
+  if (index < 0) return;
+  navTree.removeItem(item.id);
+  if (activeItemId !== item.id) return;
+  const next = tabs[index + 1] ?? tabs[index - 1];
+  if (next) selectWorkspaceTab(workspace, next);
+  else fallback();
+}

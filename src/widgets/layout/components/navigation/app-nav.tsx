@@ -11,10 +11,12 @@ export const AppNav = observer(
   ({
     model,
     command,
+    tabs,
     onHome,
   }: {
     model: LayoutVM;
     command?: ReactNode;
+    tabs?: ReactNode;
     onHome?: () => void;
   }) => {
     return (
@@ -26,11 +28,11 @@ export const AppNav = observer(
             aria-label={t('navigation.githomeHome')}
             onClick={onHome ?? model.openHome}
           >
-            <img src={logo} alt="" className="size-6" />
-            <span className="font-semibold tracking-tight">GitHome</span>
+            <img src={logo} alt="" className="size-5" />
           </button>
-          {command ?? (!model.cloudSession && <CommandPalette />)}
+          {tabs}
           <div className="workbench-tools">
+            {command ?? (!model.cloudSession && <CommandPalette />)}
             <ConnectionPicker model={model} />
             <SettingsDialog model={model} />
           </div>

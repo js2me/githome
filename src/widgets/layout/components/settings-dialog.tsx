@@ -51,7 +51,7 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
     <>
       <button
         type="button"
-        className={iconButtonClassName}
+        className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-fg-muted hover:text-fg-default"
         aria-label={t('settings.title')}
         aria-haspopup="dialog"
         onClick={() => {
