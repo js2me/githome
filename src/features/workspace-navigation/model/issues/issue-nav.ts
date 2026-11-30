@@ -1,4 +1,5 @@
-import { action, compareShallow, reaction } from 'mobx';
+import { action, compareShallow, observable, reaction } from 'mobx';
+import { accountQuery } from '@/shared/lib/navigation/account-location';
 import {
   repositoryGroupId,
   upsertRepositoryGroup,
@@ -19,6 +20,21 @@ export const issueTabId = ({
 }: IssueTabTarget) => `issue:${connectionId}:${projectId}:${issueIid}`;
 
 export class IssueNavAdapter {
+  private readonly discussions = new Map<
+    string,
+    { body: string; thread: boolean; showSystem: boolean }
+  >();
+
+  discussionFor(target: IssueTabTarget) {
+    const id = issueTabId(target);
+    let state = this.discussions.get(id);
+    if (!state) {
+      state = observable({ body: '', thread: false, showSystem: true });
+      this.discussions.set(id, state);
+    }
+    return state;
+  }
+
   constructor(private readonly workspace: Workspace) {}
 
   private get target(): IssueTabTarget | null {
@@ -71,7 +87,16 @@ export class IssueNavAdapter {
       },
       { fireImmediately: true, equals: compareShallow },
     );
+    const stopDiscussions = reaction(
+      () => navTree.items,
+      (items) => {
+        const open = new Set(items.map(({ id }) => id));
+        for (const id of this.discussions.keys())
+          if (!open.has(id)) this.discussions.delete(id);
+      },
+    );
     return () => {
+      stopDiscussions();
       stopRoute();
       stopConnections();
     };
@@ -116,18 +141,33 @@ export class IssueNavAdapter {
     navTree.upsertItem(item);
   }
 
-  open(projectId: number, issueIid: number, title?: string) {
-    const connectionId = this.workspace.stores.settings.activeConnection?.id;
+  open(
+    projectId: number,
+    issueIid: number,
+    title?: string,
+    connectionId = this.workspace.stores.settings.activeId,
+  ) {
     if (!connectionId) return;
     this.workspace.navigation.mergeRequests.rememberReviewPosition();
     this.upsert({ connectionId, projectId, issueIid }, title);
-    this.navigate(projectId, issueIid);
+    this.navigate({ connectionId, projectId, issueIid });
   }
 
-  private navigate(projectId: number, issueIid: number) {
+  private navigate(
+    { connectionId, projectId, issueIid }: IssueTabTarget,
+    restoreId?: string,
+  ) {
     void this.workspace.routes.issue.open(
       { projectId: String(projectId), issueIid: String(issueIid) },
-      { mergeQuery: false },
+      {
+        mergeQuery: false,
+        query: {
+          ...(restoreId
+            ? this.workspace.navigation.tabState.queryFor(restoreId)
+            : {}),
+          ...accountQuery(connectionId),
+        },
+      },
     );
   }
 
@@ -138,9 +178,7 @@ export class IssueNavAdapter {
     const { settings } = this.workspace.stores;
     if (!settings.connections.some(({ id }) => id === connectionId)) return;
     this.workspace.navigation.mergeRequests.rememberReviewPosition();
-    if (settings.activeId !== connectionId)
-      settings.setActiveConnection(connectionId);
-    this.navigate(projectId, issueIid);
+    this.navigate({ connectionId, projectId, issueIid }, item.id);
   }
 
   close(item: IssueNavItem) {

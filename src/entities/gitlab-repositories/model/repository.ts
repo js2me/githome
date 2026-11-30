@@ -27,8 +27,7 @@ export class Repository {
   }
 
   @action
-  setProject(project: GitLabProjectDC) {
-    const connectionId = this.connectionId;
+  setProject(project: GitLabProjectDC, connectionId = this.connectionId) {
     if (!connectionId) {
       return;
     }

@@ -6,7 +6,6 @@ import { ForgeWorkspaceVM } from './model/workspace';
 import { GithubInbox } from './ui/github/navigation/inbox';
 import { GithubPullNavigation } from './ui/github/navigation/pull-navigation';
 import { GithubRepositoryNavigation } from './ui/github/navigation/repository-navigation';
-import { GithubWorkspaceTabs } from './ui/github/navigation/workspace-tabs';
 import { GithubRepository } from './ui/github/repository';
 import { GithubReviewWorkspace } from './ui/github/workspace/review';
 import { ForgeLoadMore } from './ui/load-more';
@@ -19,7 +18,6 @@ const rowClass =
 export interface ForgeWorkspaceRegions {
   content: ReactNode;
   command?: ReactNode;
-  tabs?: ReactNode;
   navigation?: ReactNode;
   onHome?: () => void;
 }
@@ -113,7 +111,6 @@ export const ForgeWorkspace = withPropsViewModel(
     if (!github) return render({ content: browse });
     return render({
       command: <GithubPullNavigation model={model.githubNavigation} />,
-      tabs: <GithubWorkspaceTabs model={model.githubNavigation} />,
       navigation: repository && !hasDetails && (
         <GithubRepositoryNavigation model={model.githubRepository} />
       ),

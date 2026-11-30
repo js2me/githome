@@ -63,6 +63,7 @@ export const IssueActivity = withPropsViewModel(
         <IssueCommentForm
           scope={scope}
           label={t('issues.comment')}
+          draft={model.discussionState}
           allowThread
           save={(body, thread) =>
             addIssueComment(connection, target, body, undefined, thread)

@@ -1,5 +1,6 @@
-import { actionBound, computed, observable, reaction, untracked } from 'mobx';
+import { actionBound, computed, reaction } from 'mobx';
 import { WorkspaceVM } from '@/features/workspace-navigation';
+import { ReviewTabSession } from '@/features/workspace-navigation/model/review-tab-session';
 import type { ForgeSession } from '@/shared/api/forge/adapter';
 import type { ForgeRepository } from '@/shared/api/forge/contracts';
 import { createForgeCommentMutation } from '@/shared/lib/forge/mutations';
@@ -16,12 +17,17 @@ import { GithubRepositoryModel } from './github/repository';
 import { GithubReviewModel } from './github/review';
 
 export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
-  @observable private accessor bitbucketDraft = '';
+  @computed private get reviewSession() {
+    if (this.payload.session.github) return this.githubNavigation.activeReview;
+    const forge = this.globals.navigation.forge;
+    const target = forge.target;
+    return target?.connectionId === this.payload.session.id
+      ? forge.reviewFor(target, (id) => new ReviewTabSession(id))
+      : null;
+  }
 
   @computed get draft() {
-    return this.payload.session.github
-      ? (this.githubNavigation.activeReview?.generalDraft ?? '')
-      : this.bitbucketDraft;
+    return this.reviewSession?.generalDraft ?? '';
   }
 
   readonly repositories = createForgeRepositoryList(
@@ -95,57 +101,35 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
 
   willMount() {
     if (this.payload.session.github) {
-      this.githubNavigation.restoreTabs();
-      this.githubNavigation.tabFocus.connectShortcuts(
-        window,
-        this.unmountSignal,
-      );
-      this.githubNavigation.picker.connect(
-        () => this.githubNavigation.tabs.length,
-        this.unmountSignal,
-      );
       document.addEventListener(
         'keydown',
         this.githubNavigation.handleShortcut,
         { signal: this.unmountSignal },
       );
-      reaction(
-        () => {
-          const { repository, number, pullRequest } = this;
-          return repository && number
-            ? {
-                repository,
-                number,
-                title:
-                  pullRequest.data?.title ??
-                  untracked(
-                    () =>
-                      this.githubNavigation.tabs.find((tab) =>
-                        this.githubNavigation.isCurrent(tab),
-                      )?.title,
-                  ) ??
-                  `#${number}`,
-              }
-            : null;
-        },
-        this.githubNavigation.syncTab,
-        { signal: this.unmountSignal, fireImmediately: true },
-      );
     }
+    reaction(
+      () => {
+        const target = this.globals.navigation.forge.target;
+        const details = this.pullRequest.data;
+        return target?.connectionId === this.payload.session.id && details
+          ? { target, title: details.title }
+          : null;
+      },
+      (state) => {
+        if (state)
+          this.globals.navigation.forge.upsert(state.target, state.title);
+      },
+      { signal: this.unmountSignal, fireImmediately: true },
+    );
     reaction(
       () => this.scope,
       () => {
-        this.bitbucketDraft = '';
         this.createComment.reset();
         this.githubReview.reset();
         this.bitbucketReview.reset();
       },
       { signal: this.unmountSignal },
     );
-  }
-
-  didUnmount() {
-    this.githubNavigation.tabFocus.dispose();
   }
 
   @computed get showChanges() {
@@ -165,11 +149,7 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
     };
   }
 
-  @actionBound openGithubResource(
-    repository: string,
-    number: number | null,
-    commit?: string | null,
-  ) {
+  @actionBound openGithubResource(repository: string, number: number | null) {
     const [owner, repo] = repository.split('/');
     if (!owner || !repo || !this.payload.session.github) return;
     this.githubNavigation.rememberReview();
@@ -181,7 +161,7 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
           ...params,
           number: String(number),
         },
-        { query: commit ? { commit } : {} },
+        { mergeQuery: false },
       );
   }
 
@@ -223,18 +203,14 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
         repo,
       });
     } else {
-      void this.globals.routes.home.open();
+      this.globals.navigation.tabState.openHome();
     }
   }
 
   @actionBound
   setDraft(draft: string) {
-    if (!this.payload.session.github) {
-      this.bitbucketDraft = draft;
-      return;
-    }
-    const tab = this.githubNavigation.activeReview;
-    if (tab) tab.generalDraft = draft;
+    const review = this.reviewSession;
+    if (review) review.generalDraft = draft;
   }
 
   @actionBound

@@ -7,6 +7,7 @@ import { parseIssueLocation } from '@/shared/lib/gitlab/links/issue';
 import { parsePipelineLocation } from '@/shared/lib/gitlab/links/pipeline';
 import { parseProjectLocation } from '@/shared/lib/gitlab/links/project';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { resolveProjectTarget } from './open-project';
 
 export async function openGitLabLink(
@@ -24,19 +25,30 @@ export async function openGitLabLink(
       const target = await resolveProjectTarget(workspace, project, signal);
       if (signal.aborted) return;
       beforeNavigate?.();
-      if (settings.activeId !== target.connection.id) {
-        settings.setActiveConnection(target.connection.id);
-      }
-      repository.setProject(target.project);
+      workspace.navigation.mergeRequests.rememberReviewPosition();
+      const connectionId = target.connection.id;
+      repository.setProject(target.project, connectionId);
       const params = { projectId: String(target.project.id) };
       if (issue) {
-        workspace.navigation.issues.open(target.project.id, issue.iid);
+        workspace.navigation.issues.open(
+          target.project.id,
+          issue.iid,
+          undefined,
+          connectionId,
+        );
       } else if (pipeline) {
         await workspace.routes.pipelines.open(params, {
-          query: { pipeline: String(pipeline.id) },
+          mergeQuery: false,
+          query: {
+            ...accountQuery(connectionId),
+            pipeline: String(pipeline.id),
+          },
         });
       } else {
-        await workspace.routes.repository.open(params);
+        await workspace.routes.repository.open(params, {
+          mergeQuery: false,
+          query: accountQuery(connectionId),
+        });
       }
       return;
     }

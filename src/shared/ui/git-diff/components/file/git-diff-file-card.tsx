@@ -5,6 +5,7 @@ import { cva } from 'yummies/css';
 import { cn } from '@/shared/lib/cn';
 import { getDiffFileHeaderRowId } from '@/shared/lib/diff/diff-search';
 import { t } from '@/shared/lib/i18n';
+import { ACCOUNT_QUERY } from '@/shared/lib/navigation/account-location';
 import { ReviewFileButton } from '@/shared/ui/review-file-button';
 import type { FileGitDiff } from '../../model/file-git-diff';
 import { DiffThreadRow } from '../diff-rows';
@@ -25,6 +26,8 @@ const getOpenInFilesHref = ({ meta, parent: { payload } }: FileGitDiff) => {
   if (!markdownScope?.projectId || !meta.fileRef || !meta.filePath) return null;
 
   const query = new URLSearchParams();
+  if (markdownScope.connection)
+    query.set(ACCOUNT_QUERY, markdownScope.connection.id);
   if (headBranch) {
     query.set('branch', headBranch);
   }

@@ -1,8 +1,11 @@
-import { actionBound, computed, reaction } from 'mobx';
+import { actionBound, computed } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
 import { isPipelineActive } from '@/entities/gitlab-pipelines';
 import type { Workspace } from '@/features/workspace-navigation';
-import { WorkspaceVM } from '@/features/workspace-navigation';
+import {
+  createPipelinesTabState,
+  WorkspaceVM,
+} from '@/features/workspace-navigation';
 import type { GitLabJobDC, GitLabPipelineDC } from '@/shared/api/gitlab';
 import {
   createPipelineJobsQuery,
@@ -15,6 +18,7 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   readonly pipelineList: PipelineList;
   readonly jobs;
   readonly linkedPipelineQuery;
+  private readonly emptyState = createPipelinesTabState();
 
   constructor(
     globals: Workspace,
@@ -26,6 +30,15 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
       globals,
       abortSignal: this.unmountSignal,
       projectId: () => this.parentViewModel.projectId,
+      state: () => {
+        const projectId = this.parentViewModel.projectId;
+        const connectionId = globals.stores.settings.activeId;
+        return connectionId &&
+          projectId !== null &&
+          globals.routes.pipelines.isOpened
+          ? globals.navigation.pipelines.stateFor({ connectionId, projectId })
+          : this.emptyState;
+      },
       project: () => this.parentViewModel.project,
       defaultBranch: () =>
         this.parentViewModel.project?.default_branch?.trim() ?? null,
@@ -84,15 +97,6 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
         },
       },
     });
-    reaction(
-      () => [
-        this.parentViewModel.projectId,
-        globals.stores.settings.activeId,
-        globals.stores.settings.activeConnection?.credentialsRevision,
-      ],
-      () => this.pipelineList.selectPipeline(null),
-      { signal: this.unmountSignal },
-    );
   }
 
   @computed

@@ -10,6 +10,7 @@ import {
   getConnectionLabel,
   parseConnectionDraft,
 } from '@/shared/lib/gitlab/connection/connection';
+import type { accountLocation } from '@/shared/lib/navigation/account-location';
 import {
   type ConnectionsStorage,
   connectionsKey,
@@ -17,6 +18,14 @@ import {
 } from '@/shared/lib/storage';
 
 export class SettingsStore {
+  constructor(
+    private readonly routedAccount?: () => ReturnType<typeof accountLocation>,
+  ) {}
+
+  get selectedId() {
+    return this.snapshot.activeId;
+  }
+
   @computedStruct
   get snapshot(): ConnectionsStorage {
     return connectionsKey.value;
@@ -42,8 +51,15 @@ export class SettingsStore {
 
   @computedStruct
   get activeForgeItem(): ForgeConnection | null {
-    const { activeId, items } = this.snapshot;
-    return items.find((connection) => connection.id === activeId) ?? null;
+    // An explicitly scoped page must not fall back to a different account.
+    const route = this.routedAccount?.();
+    const item = this.allConnections.find(
+      ({ id }) => id === (route?.id ?? this.selectedId),
+    );
+    if (!item) return null;
+    if (route?.kind === 'gitlab' && item.gitlabUrl === undefined) return null;
+    if (route?.kind === 'cloud' && item.gitlabUrl !== undefined) return null;
+    return item;
   }
 
   private readonly selectedSession = computed(

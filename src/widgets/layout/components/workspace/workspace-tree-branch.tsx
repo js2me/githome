@@ -19,7 +19,22 @@ export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
   const childrenId = useId();
   const expanded = !model.collapsed.has(branch.id);
   const isNamespace = branch.kind === 'namespace';
-  const path = isNamespace ? branch.path : branch.group.title;
+  const path = isNamespace
+    ? branch.path
+    : branch.kind === 'project'
+      ? branch.group.title
+      : branch.label;
+  const connectionId = isNamespace
+    ? branch.connectionId
+    : branch.kind === 'project'
+      ? branch.group.payload?.connectionId
+      : branch.items[0]?.payload.connectionId;
+  const accounts = model.globals.stores.settings.connectionOptions;
+  const account =
+    accounts.length > 1
+      ? accounts.find(({ id }) => id === connectionId)?.label
+      : undefined;
+  const name = account ? `${path} · ${account}` : path;
   const label =
     branch.label && branch.label !== 'Загрузка репозитория…'
       ? branch.label
@@ -45,20 +60,28 @@ export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
           />
         </button>
         <button
-          aria-label={t('navigation.open2', { v1: path || label })}
+          aria-label={t('navigation.open2', { v1: name || label })}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md py-1.5 pr-2 text-left font-semibold text-xs hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
-          title={path || label}
+          title={name || label}
           type="button"
           onClick={() => {
             onClose();
             const navigation = model.globals.navigation.mergeRequests;
             if (isNamespace)
               navigation.selectNamespace(branch.connectionId, branch.path);
-            else navigation.selectGroup(branch.group);
+            else if (branch.kind === 'project')
+              navigation.selectGroup(branch.group);
+            else if (branch.items[0])
+              model.globals.navigation.forge.selectRepository(
+                branch.items[0].payload,
+              );
           }}
         >
           <Icon className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{label}</span>
+          {account && !isNamespace && (
+            <span className="max-w-24 truncate text-fg-muted">{account}</span>
+          )}
         </button>
       </div>
       <ul

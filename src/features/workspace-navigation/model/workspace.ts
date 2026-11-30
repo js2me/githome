@@ -8,6 +8,9 @@ import type { IssueNavAdapter } from './issues/issue-nav';
 import type { MergeRequestNavAdapter } from './merge-request-nav';
 import type { PipelinesNavAdapter } from './pipelines/pipelines-nav';
 
+import type { ForgeNavAdapter } from './tabs/forge-nav';
+import type { WorkspaceTabState } from './tabs/tab-state';
+
 export interface Workspace extends Pick<Router, 'routes' | 'query'>, Globals {
   readonly stores: Globals['stores'] & {
     readonly repository: Repository;
@@ -15,6 +18,8 @@ export interface Workspace extends Pick<Router, 'routes' | 'query'>, Globals {
   };
   readonly navigation: {
     readonly issues: IssueNavAdapter;
+    readonly forge: ForgeNavAdapter;
+    readonly tabState: WorkspaceTabState;
     readonly mergeRequests: MergeRequestNavAdapter;
     readonly pipelines: PipelinesNavAdapter;
   };

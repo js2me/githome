@@ -34,7 +34,6 @@ export class WorkspaceTabsVM extends WorkspaceVM {
 
   @actionBound
   openHome() {
-    this.globals.navigation.mergeRequests.rememberReviewPosition();
-    void this.globals.routes.home.open();
+    this.globals.navigation.tabState.openHome();
   }
 }

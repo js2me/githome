@@ -92,6 +92,10 @@ export class MergeRequestPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
     super(globals, params);
 
     this.mrInfo = new MrInfoModel({
+      getRequestedVersionId: () => {
+        const version = Number(globals.query.data.version);
+        return Number.isSafeInteger(version) && version > 0 ? version : null;
+      },
       globals,
       abortSignal: this.unmountSignal,
       target: () => {

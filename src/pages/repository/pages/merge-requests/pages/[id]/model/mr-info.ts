@@ -61,6 +61,7 @@ export interface MrInfoModelParams {
   readonly abortSignal: AbortSignal;
   readonly target: () => MergeRequestTarget | false;
   readonly params: () => MrInfoModelContext | false;
+  readonly getRequestedVersionId?: () => number | null;
 }
 
 const MR_POLL_INTERVAL_MS = 20_000;
@@ -171,6 +172,7 @@ export class MrInfoModel {
     });
 
     this.gitDiff = new MergeRequestGitDiff({
+      getRequestedVersionId: options.getRequestedVersionId,
       globals: options.globals,
       abortSignal: options.abortSignal,
       params: () => options.params(),

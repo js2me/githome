@@ -3,7 +3,12 @@ import {
   isRepositoryNavGroup,
   type RepositoryNavGroup,
 } from './repository-nav-group';
-import { isWorkspaceTab, type WorkspaceTab } from './workspace-tab';
+import {
+  type ForgePullRequestNavItem,
+  isForgePullRequestNavItem,
+  isWorkspaceTab,
+  type WorkspaceTab,
+} from './workspace-tab';
 
 interface NamespaceBranch {
   kind: 'namespace';
@@ -22,19 +27,58 @@ interface ProjectBranch {
   items: WorkspaceTab[];
 }
 
-export type WorkspaceBranch = NamespaceBranch | ProjectBranch;
+interface ForgeProjectBranch {
+  kind: 'forge-project';
+  id: string;
+  label: string;
+  items: ForgePullRequestNavItem[];
+}
 
-export function buildWorkspaceTree(
-  store: Pick<NavTreeStore, 'groups' | 'items'>,
+export type WorkspaceBranch =
+  | NamespaceBranch
+  | ProjectBranch
+  | ForgeProjectBranch;
+
+function appendForgeProject(
+  projects: Map<string, ForgeProjectBranch>,
+  item: ForgePullRequestNavItem,
 ) {
+  const { connectionId, owner, repo } = item.payload;
+  const label = `${owner}/${repo}`;
+  const id = JSON.stringify([
+    'forge-project',
+    connectionId,
+    label.toLowerCase(),
+  ]);
+  let branch = projects.get(id);
+  if (!branch) {
+    branch = { kind: 'forge-project', id, label, items: [] };
+    projects.set(id, branch);
+  }
+  branch.items.push(item);
+}
+
+function groupWorkspaceItems(items: NavTreeStore['items']) {
+  const forgeProjects = new Map<string, ForgeProjectBranch>();
   const itemsByGroup = new Map<string, WorkspaceTab[]>();
-  for (const item of store.items) {
+  for (const item of items) {
     if (!isWorkspaceTab(item)) continue;
+    if (isForgePullRequestNavItem(item)) {
+      appendForgeProject(forgeProjects, item);
+      continue;
+    }
     const items = itemsByGroup.get(item.groupId);
     if (items) items.push(item);
     else itemsByGroup.set(item.groupId, [item]);
   }
 
+  return { itemsByGroup, forgeProjects };
+}
+
+export function buildWorkspaceTree(
+  store: Pick<NavTreeStore, 'groups' | 'items'>,
+) {
+  const { itemsByGroup, forgeProjects } = groupWorkspaceItems(store.items);
   const roots: WorkspaceBranch[] = [];
   const namespaces = new Map<string, NamespaceBranch>();
   for (const group of store.groups) {
@@ -75,5 +119,5 @@ export function buildWorkspaceTree(
       items,
     });
   }
-  return roots;
+  return [...roots, ...forgeProjects.values()];
 }

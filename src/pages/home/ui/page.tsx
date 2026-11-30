@@ -1,7 +1,7 @@
 import { ArrowRight, LogoGitlab } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import logo from '../../../../resources/icons/128x128.png';
+import { HomeDashboard } from '@/shared/ui/home-dashboard/dashboard';
 import { HomePageVM } from '../model';
 import { InboxCommand } from './components/inbox-command';
 import { ProjectExplorer } from './components/project-explorer';
@@ -40,30 +40,14 @@ export const HomePage = withViewModel(
     }
 
     return (
-      <div className="home-dashboard">
-        <header className="home-dashboard-header">
-          <div className="home-dashboard-identity">
-            <img src={logo} alt="" width={32} height={32} />
-            <div className="min-w-0">
-              <h1>GitHome</h1>
-              <p className="home-connection" title={model.connectionLabel}>
-                {model.connectionLabel}
-              </p>
-            </div>
-          </div>
-          <div className="home-dashboard-search">
-            <InboxCommand model={model.command} />
-            <p className="home-start-hint">{t('workbench.inboxHint')}</p>
-          </div>
-        </header>
-        <div className="home-dashboard-grid">
-          <ReviewInbox reviewInbox={model.reviewInbox} />
-          <div className="home-dashboard-sidebar">
-            <ProjectExplorer model={model} />
-            <RecentRequests model={model} />
-          </div>
-        </div>
-      </div>
+      <HomeDashboard
+        connection={model.connectionLabel}
+        command={<InboxCommand model={model.command} />}
+        hint={t('workbench.inboxHint')}
+        review={<ReviewInbox reviewInbox={model.reviewInbox} />}
+        projects={<ProjectExplorer model={model} />}
+        recent={<RecentRequests model={model} />}
+      />
     );
   },
   { id: 'home' },

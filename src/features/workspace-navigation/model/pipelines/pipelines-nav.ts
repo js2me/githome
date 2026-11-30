@@ -1,4 +1,5 @@
 import { actionBound, compareShallow, reaction } from 'mobx';
+import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { upsertRepositoryGroup } from '../repository-nav-group';
 import type { Workspace } from '../workspace';
 import {
@@ -9,10 +10,27 @@ import {
   type RepositoryTabTarget,
 } from '../workspace-tab';
 
+import {
+  createPipelinesTabState,
+  type PipelinesTabState,
+} from './pipelines-tab-state';
+
 const tabId = ({ connectionId, projectId }: RepositoryTabTarget) =>
   `pipelines:${connectionId}:${projectId}`;
 
 export class PipelinesNavAdapter {
+  private readonly states = new Map<string, PipelinesTabState>();
+
+  stateFor(target: RepositoryTabTarget) {
+    const id = tabId(target);
+    let state = this.states.get(id);
+    if (!state) {
+      state = createPipelinesTabState();
+      this.states.set(id, state);
+    }
+    return state;
+  }
+
   constructor(private readonly workspace: Workspace) {}
 
   private get target(): RepositoryTabTarget | null {
@@ -81,7 +99,16 @@ export class PipelinesNavAdapter {
       },
       { fireImmediately: true, equals: compareShallow },
     );
+    const stopStates = reaction(
+      () => navTree.items,
+      (items) => {
+        const open = new Set(items.map(({ id }) => id));
+        for (const id of this.states.keys())
+          if (!open.has(id)) this.states.delete(id);
+      },
+    );
     return () => {
+      stopStates();
       stopRouteSync();
       stopConnectionSync();
     };
@@ -94,12 +121,15 @@ export class PipelinesNavAdapter {
     const { settings } = this.workspace.stores;
     if (!settings.connections.some(({ id }) => id === connectionId)) return;
     this.workspace.navigation.mergeRequests.rememberReviewPosition();
-    if (settings.activeId !== connectionId) {
-      settings.setActiveConnection(connectionId);
-    }
     void this.workspace.routes.pipelines.open(
       { projectId: String(projectId) },
-      { mergeQuery: false },
+      {
+        mergeQuery: false,
+        query: {
+          ...this.workspace.navigation.tabState.queryFor(item.id),
+          ...accountQuery(connectionId),
+        },
+      },
     );
   }
 

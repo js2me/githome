@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 import { mockProxy } from './browser/mock-proxy.mjs';
 
+const authFor = (provider, token) => provider === 'github'
+  ? `Bearer ${token}`
+  : `Basic ${Buffer.from(`work@example.com:${token}`).toString('base64')}`;
+
 const base = process.env.BASE ?? 'http://localhost:1420';
 const screenshotDir = process.env.GITHOME_SCREENSHOTS;
 const browser = await puppeteer.launch({
@@ -61,10 +65,8 @@ try {
     const [, provider, path] = match;
     const github = provider === 'github';
     const slug = github ? 'octo' : 'team';
-    const auth = github
-      ? 'Bearer test-github'
-      : `Basic ${Buffer.from('work@example.com:test-bitbucket').toString('base64')}`;
-    if (request.headers().authorization !== auth) {
+    const auth = request.headers().authorization;
+    if (![authFor(provider, `test-${provider}`), authFor(provider, `second-${provider}`)].includes(auth)) {
       errors.push(new Error(`Missing authentication for ${provider}`));
       await request.respond({ status: 401 });
       return;
@@ -726,6 +728,87 @@ try {
       await page.locator('header button.workbench-brand').click();
     }
     console.log(`✓ ${provider}: connection, pagination, comment deduplication and deep links${provider === 'github' ? ', branches, source, changes and review' : ', changes and review'}`);
+  }
+  const openProviderTab = (repo) =>
+    page.locator(`.workbench-tab-target[title*="${repo}#7"]`).click();
+  await openProviderTab('octo/demo');
+  await page.waitForFunction(() => location.pathname.endsWith('/octo/demo/pull-requests/7'));
+  await openProviderTab('team/demo');
+  await page.waitForFunction(() => location.pathname.endsWith('/team/demo/pull-requests/7'));
+  assert.equal(await page.$$eval('.workbench-item-tab', (tabs) => tabs.length), 2);
+  console.log('✓ GitHub and Bitbucket tabs remain visible and switch across accounts');
+  const originals = await page.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem('githome:connections'));
+    const originals = Object.fromEntries(settings.items.map(({ provider, id }) => [provider, id]));
+    const secondAccounts = settings.items.map((account) => ({
+      ...account, id: `second-${account.provider}`, gitToken: `second-${account.provider}`,
+    }));
+    localStorage.setItem('githome:connections', JSON.stringify({
+      ...settings, items: [...settings.items, ...secondAccounts],
+    }));
+    return originals;
+  });
+  await page.reload();
+  page.setDefaultTimeout(8000);
+  for (const [provider, repo, label, title] of [
+    ['github', 'octo/demo', 'GitHub', 'Common review'],
+    ['bitbucket', 'team/demo', 'Bitbucket · team', '#7 Common review'],
+  ]) {
+    const visibleTab = (number) =>
+      page.locator(`.workbench-tab-target[title^="${label} · ${number} · ${repo}#7"]`);
+    const waitAt = (id) => page.waitForFunction(
+      (path) => location.pathname === path, {}, `/forge/${id}/${repo}/pull-requests/7`,
+    );
+    const openDiscussion = async () => {
+      await byText('//main//h1', title).wait();
+      if (provider === 'github')
+        await page.locator('.mr-overview-segments button::-p-text(Discussion)').click();
+    };
+    const draft = page.locator('::-p-xpath(//main//form[.//button[normalize-space(.)="Post comment"]]//textarea)');
+    try {
+      await visibleTab(1).click();
+      await waitAt(originals[provider]);
+      await openDiscussion();
+      await draft.fill(`Draft one for ${provider}`);
+
+      await page.locator(picker).click();
+      await page.locator(`${dialog}[open] button[aria-label="${label} · 2"]`).click();
+      await page.waitForFunction((id) => new URLSearchParams(location.search).get('account') === id, {}, `second-${provider}`);
+      await page.keyboard.press('Escape');
+      const openSecond = async () => {
+        if (provider === 'github') {
+          await page.locator('header .workbench-command').click();
+          await page.locator('dialog[open] input[aria-label^="GitHub link"]').fill(`${repo}#7`);
+          await page.keyboard.press('Enter');
+        } else {
+          await byText('//main//button', 'Load more').click();
+          await byText('//main//button', repo).click();
+          await byText('//main//button', '#7 Common review').click();
+        }
+      };
+      const endpoint = provider === 'github'
+        ? '/github/repos/octo/demo/pulls/7'
+        : '/bitbucket/2.0/repositories/team/demo/pullrequests/7';
+      const [detail] = await Promise.all([
+        page.waitForResponse((response) => new URL(response.url()).pathname.endsWith(endpoint)),
+        openSecond(),
+      ]);
+      assert.equal(detail.request().headers().authorization, authFor(provider, `second-${provider}`));
+      await waitAt(`second-${provider}`);
+      await openDiscussion();
+      assert.equal(await draft.map((node) => node.value).wait(), '');
+      await draft.fill(`Draft two for ${provider}`);
+
+      await visibleTab(1).click();
+      await waitAt(originals[provider]);
+      assert.equal(await draft.map((node) => node.value).wait(), `Draft one for ${provider}`);
+      await visibleTab(2).click();
+      await waitAt(`second-${provider}`);
+      assert.equal(await draft.map((node) => node.value).wait(), `Draft two for ${provider}`);
+    } catch (cause) {
+      throw new Error(`Could not switch ${provider} accounts at ${page.url()}`, { cause });
+    }
+    console.log(`✓ ${provider}: same PR in two accounts uses separate credentials and drafts`);
   }
   assert.deepEqual(errors, []);
 } finally {

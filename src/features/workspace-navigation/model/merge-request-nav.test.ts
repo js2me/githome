@@ -332,6 +332,7 @@ describe('NavTreeStore', () => {
     });
     const navigation = new MergeRequestNavAdapter({
       routes: { mergeRequest: route },
+      navigation: { tabState: { queryFor: () => undefined } },
       stores: {
         navTree: store,
         settings: {
@@ -346,10 +347,10 @@ describe('NavTreeStore', () => {
     stopNavigation = navigation.start();
     vi.advanceTimersByTime(MERGE_REQUEST_TAB_LIFETIME - 1);
     navigation.select(store.items[0]);
-    expect(open).toHaveBeenCalledWith({
-      projectId: '1',
-      mergeRequestIid: '42',
-    });
+    expect(open).toHaveBeenCalledWith(
+      { projectId: '1', mergeRequestIid: '42' },
+      { mergeQuery: false, query: { account: 'active-connection' } },
+    );
     vi.advanceTimersByTime(MERGE_REQUEST_TAB_LIFETIME - 1);
     expect(store.items).toHaveLength(1);
     runInAction(() => {

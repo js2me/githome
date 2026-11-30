@@ -2,6 +2,7 @@ import { withViewModel } from 'mobx-view-model-react';
 import {
   activeWorkspaceTabId,
   dismissWorkspaceTab,
+  isForgePullRequestNavItem,
   isMergeRequestNavItem,
   isPipelinesNavItem,
   selectWorkspaceTab,
@@ -18,6 +19,15 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
   const { routes, stores } = model.globals;
   const activeItemId = activeWorkspaceTabId(model.globals);
   const { items, repositoriesByGroupId } = model;
+  const accounts = new Map(
+    stores.settings.connectionOptions.map(({ id, label }) => [id, label]),
+  );
+  const gitlabAccounts = new Map(
+    stores.settings.connections.map((connection) => [
+      connection.id,
+      connection,
+    ]),
+  );
   const { activeTab, activeClose, homeRef, restoreFocus } = model.tabFocus;
 
   return (
@@ -30,23 +40,31 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
         const current = item.id === activeItemId;
         const isPipelines = isPipelinesNavItem(item);
         const isMergeRequest = isMergeRequestNavItem(item);
-        const { connectionId, projectId } = item.payload;
+        const { connectionId } = item.payload;
+        const account =
+          accounts.size > 1 ? accounts.get(connectionId) : undefined;
+        const isForge = isForgePullRequestNavItem(item);
+        const projectId = isForge ? null : item.payload.projectId;
         const repository = repositoriesByGroupId.get(item.groupId);
-        const repositoryPath =
-          repository?.title ||
-          (isMergeRequest ? item.payload.projectPath : `#${projectId}`);
+        const repositoryPath = isForge
+          ? `${item.payload.owner}/${item.payload.repo}`
+          : repository?.title ||
+            (isMergeRequest ? item.payload.projectPath : `#${projectId}`);
         const pageTitle = workspaceTabTitle(item);
         const title = isPipelines
           ? `${pageTitle} · ${repositoryPath.split('/').at(-1)}`
           : pageTitle;
-        const label = repositoryPath
-          ? `${repositoryPath} · ${pageTitle}`
-          : pageTitle;
+        const label = isForge
+          ? `${repositoryPath}#${item.payload.number} · ${pageTitle}`
+          : repositoryPath
+            ? `${repositoryPath} · ${pageTitle}`
+            : pageTitle;
         return (
           <WorkbenchItemTab
             key={item.id}
-            label={label}
+            label={account ? `${account} · ${label}` : label}
             title={title}
+            account={account}
             current={current}
             icon={<WorkspaceTabIcon item={item} />}
             targetRef={current ? activeTab : undefined}
@@ -57,17 +75,15 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
               restoreFocus(target);
             }}
             avatar={
-              <ProjectAvatar
-                id={projectId}
-                avatarUrl={repository?.payload?.avatarUrl}
-                name={repositoryPath}
-                className="size-4 shrink-0 rounded-sm object-cover"
-                connection={
-                  stores.settings.connections.find(
-                    ({ id }) => id === connectionId,
-                  ) ?? null
-                }
-              />
+              projectId !== null && (
+                <ProjectAvatar
+                  id={projectId}
+                  avatarUrl={repository?.payload?.avatarUrl}
+                  name={repositoryPath}
+                  className="size-4 shrink-0 rounded-sm object-cover"
+                  connection={gitlabAccounts.get(connectionId) ?? null}
+                />
+              )
             }
           />
         );

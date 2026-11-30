@@ -28,14 +28,13 @@ export const Layout = withViewModel(
       content,
       command,
       navigation,
-      tabs,
       onHome,
     }: ForgeWorkspaceRegions) => (
       <div className="workbench">
         <AppNav
           model={model}
           command={command}
-          tabs={cloud ? tabs : <WorkspaceTabs />}
+          tabs={<WorkspaceTabs />}
           onHome={onHome}
         />
         {navigation}

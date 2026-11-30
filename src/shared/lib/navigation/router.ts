@@ -5,8 +5,10 @@ import {
   Router as RouterLib,
   routeConfig,
 } from 'mobx-route';
+import { ACCOUNT_QUERY, accountQuery } from './account-location';
 
 export interface RouterParams {
+  gitlabConnectionId?: () => string | null;
   history?: Parameters<typeof createBrowserHistory>[0];
 }
 
@@ -61,6 +63,20 @@ export class Router extends RouterLib<RoutesMap> {
     routeConfig.set({
       history,
       queryParams: query,
+      // Keep normal GitLab links (including copied URLs) on the current account.
+      createUrl: (url) => {
+        const route = url.params;
+        if (
+          !route ||
+          !('projectId' in route || 'groupPath' in route) ||
+          url.query?.[ACCOUNT_QUERY] !== undefined
+        )
+          return url;
+        const id = params?.gitlabConnectionId?.();
+        return id
+          ? { ...url, query: { ...url.query, ...accountQuery(id) } }
+          : url;
+      },
     });
 
     super({

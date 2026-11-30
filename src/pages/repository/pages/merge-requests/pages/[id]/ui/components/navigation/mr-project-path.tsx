@@ -50,7 +50,7 @@ export const MrProjectPath = observer(
                 <Link
                   className={linkClass}
                   href={routes.group.createUrl({ groupPath }, null, {
-                    omitQuery: true,
+                    mergeQuery: false,
                   })}
                   title={groupPath}
                 >
@@ -65,7 +65,7 @@ export const MrProjectPath = observer(
           <Link
             className={linkClass}
             href={routes.repository.createUrl({ projectId }, null, {
-              omitQuery: true,
+              mergeQuery: false,
             })}
             title={projectPath}
           >

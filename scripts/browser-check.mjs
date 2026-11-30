@@ -1414,7 +1414,7 @@ check('repository group is clickable', Boolean(alphaRepositoryGroup));
 if (alphaRepositoryGroup) {
   await alphaRepositoryGroup.click();
   await sleep(1000);
-  check('clicking a repository group opens that repository', page.url().endsWith('/repository/1'));
+  check('clicking a repository group opens that repository', new URL(page.url()).pathname.endsWith('/repository/1'));
 }
 
 await openWorkspace();
@@ -1423,7 +1423,7 @@ check('switch to the first MR tab', Boolean(firstMrTab));
 if (firstMrTab) {
   await firstMrTab.click();
   await sleep(1000);
-  check('first MR tab becomes active', page.url().endsWith('/repository/1/merge-requests/1'));
+  check('first MR tab becomes active', new URL(page.url()).pathname.endsWith('/repository/1/merge-requests/1'));
 
   const activeMrTab = '.workbench-tab-target[title$="Mock MR #1"][aria-current="page"]';
   await page.click(activeMrTab, { button: 'middle' });
@@ -1531,7 +1531,7 @@ try {
   const mrPath = '/repository/1/merge-requests/157';
   const filesPath = '/repository/1/files';
   const openFile = '.git-diff > article:first-child a[title="Открыть файл в Files"]';
-  const backToMr = `main a[href="${mrPath}"]`;
+  const backToMr = `main a[href^="${mrPath}?"]`;
   const selectedFile = 'main aside nav button[aria-current="true"]';
   await page.goto(BASE + mrPath, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(openFile, { visible: true });
@@ -1553,7 +1553,7 @@ try {
       buttons.map(button => button.textContent?.trim()).join('/')) === 'packages/feature-14');
   await page.click(backToMr);
   await page.waitForSelector(openFile, { visible: true });
-  check('Files returns to the MR review without carrying the file query', page.url() === BASE + mrPath);
+  check('Files returns to the MR review without carrying the file query', new URL(page.url()).pathname === mrPath && !new URL(page.url()).searchParams.has('file'));
 
   await page.goto(`${BASE}${filesPath}?${new URLSearchParams({ file: tsxChange.new_path })}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(selectedFile, { visible: true });
@@ -1662,7 +1662,7 @@ try {
   await page.waitForFunction(() => document.querySelector('main article output')?.textContent === '1/2');
   check('in-file search still searches source instead of line numbers or the editor', true);
 
-  await page.$eval(`main a[href="${mrPath}"]`, link => link.click());
+  await page.$eval(`main a[href^="${mrPath}?"]`, link => link.click());
   await page.waitForFunction(path => location.pathname === path, {}, mrPath);
   await page.waitForFunction(() => document.querySelector('.git-diff')?.textContent.includes('Reviewing a range directly from Files'));
   check('the comment posted in Files is displayed on return to the MR', true);
@@ -1685,9 +1685,11 @@ try {
   await page.waitForSelector(lineButton(1), { visible: true });
   await page.click(lineButton(1));
   await page.type(`${draft} textarea`, 'Comment on a historical MR version');
-  const historicalRequest = page.waitForRequest(isFileDiscussionPost);
-  await page.click(submit);
-  const historical = JSON.parse((await historicalRequest).postData()).position;
+  const [historicalRequest] = await Promise.all([
+    page.waitForRequest(isFileDiscussionPost, { timeout: 5000 }),
+    shortcut(),
+  ]);
+  const historical = JSON.parse(historicalRequest.postData()).position;
   check('Files keeps the selected historical diff version when posting a single line',
     historical.head_sha === 'previous-head-sha' &&
     historical.new_path === generatedPath &&
@@ -2668,7 +2670,7 @@ try {
 
   // Leave the MR and return through the same app, not just a full reload.
   await page.click(`${first} header a[title="Открыть файл в Files"]`);
-  const backToMr = 'main a[href="/repository/1/merge-requests/157"]';
+  const backToMr = 'main a[href^="/repository/1/merge-requests/157?"]';
   await page.waitForSelector(backToMr, { visible: true });
   await page.click(backToMr);
   await page.waitForSelector(`${stack}:not([open])`, { visible: true });
@@ -3588,9 +3590,9 @@ try {
   await page.goto(`${BASE}/repository/4`, { waitUntil: 'domcontentloaded' });
   const repoCrumbs = 'nav[aria-label="Путь к проекту"]';
   const groupCrumbs = 'nav[aria-label="Путь к группе"]';
-  const rootLink = 'a[href="/group/oneui"]';
-  const nestedLink = 'a[href="/group/oneui%2Ffrontend"]';
-  const repoLink = 'main a[href="/repository/4"]';
+  const rootLink = 'a[href^="/group/oneui?"]';
+  const nestedLink = 'a[href^="/group/oneui%2Ffrontend?"]';
+  const repoLink = 'main a[href^="/repository/4?"]';
   await page.waitForSelector(`${repoCrumbs} ${nestedLink}`);
   check('breadcrumb separates both groups and places the icon before nova',
     await page.$eval(repoCrumbs, nav => {
@@ -3621,7 +3623,7 @@ try {
   for (const [link, pathname, destination] of [
     [rootLink, '/group/oneui', `main ${nestedLink}`],
     [nestedLink, '/group/oneui%2Ffrontend', repoLink],
-    ['a[href="/repository/4"]', '/repository/4', `${repoCrumbs} ${nestedLink}`],
+    ['a[href^="/repository/4?"]', '/repository/4', `${repoCrumbs} ${nestedLink}`],
   ]) {
     await page.waitForSelector(`${mrCrumbs} ${link}`, { visible: true, timeout: 5000 });
     await page.click(`${mrCrumbs} ${link}`);
@@ -3639,11 +3641,11 @@ try {
   const workspace = '.group-workspace';
   const expandFrontend = `${workspace} button[aria-label="Развернуть frontend"]`;
   const expandDelivery = `${workspace} button[aria-label="Развернуть Delivery"]`;
-  const project = `${workspace} a[href="/repository/3"]`;
+  const project = `${workspace} a[href^="/repository/3?"]`;
   await page.waitForSelector(expandFrontend, { visible: true });
   check('the group explorer uses the full width and starts collapsed', await page.$eval(workspace, element =>
     element.getBoundingClientRect().width === document.documentElement.clientWidth) &&
-    !await page.$(`${workspace} a[href="/repository/4"]`));
+    !await page.$(`${workspace} a[href^="/repository/4?"]`));
   await page.click(expandFrontend);
   await page.waitForSelector(expandDelivery, { visible: true });
   await page.focus(expandDelivery);

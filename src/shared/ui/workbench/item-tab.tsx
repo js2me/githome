@@ -5,6 +5,7 @@ import { t } from '@/shared/lib/i18n';
 export function WorkbenchItemTab({
   label,
   title,
+  account,
   current,
   targetRef,
   closeRef,
@@ -15,6 +16,7 @@ export function WorkbenchItemTab({
 }: {
   label: string;
   title: string;
+  account?: string;
   current: boolean;
   targetRef?: Ref<HTMLButtonElement>;
   closeRef?: Ref<HTMLButtonElement>;
@@ -47,6 +49,11 @@ export function WorkbenchItemTab({
         {icon}
         {avatar}
         <span className="truncate">{title}</span>
+        {account && (
+          <span className="max-w-24 shrink-0 truncate text-fg-muted text-xs">
+            {account}
+          </span>
+        )}
       </button>
       <button
         ref={closeRef}

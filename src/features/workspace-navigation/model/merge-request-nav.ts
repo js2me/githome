@@ -1,5 +1,6 @@
 import { compareShallow, reaction } from 'mobx';
 import type { GitLabProjectDC } from '@/shared/api/gitlab';
+import { accountQuery } from '@/shared/lib/navigation/account-location';
 import type {
   NavTreeItem,
   NavTreeStore,
@@ -65,8 +66,7 @@ export class MergeRequestNavAdapter {
     return session;
   }
 
-  rememberReviewPosition() {
-    const id = this.activeItemId;
+  rememberReviewPosition(id = this.activeItemId) {
     if (id) this.reviewSessions.get(id)?.scroll.rememberForSwitch();
   }
 
@@ -75,6 +75,7 @@ export class MergeRequestNavAdapter {
   start() {
     const stopRouteSync = reaction(
       () => ({
+        connectionId: this.globals.stores.settings.activeId,
         isOpened: this.globals.routes.mergeRequest.isOpened,
         projectId: this.globals.routes.mergeRequest.params?.projectId,
         mergeRequestIid:
@@ -239,7 +240,7 @@ export class MergeRequestNavAdapter {
   select(item: NavTreeItem) {
     if (!isMergeRequestNavItem(item)) return;
     this.touch(item);
-    this.navigate(item.payload);
+    if (item.id !== this.activeItemId) this.navigate(item.payload, item.id);
   }
 
   selectGroup(group: RepositoryNavGroup) {
@@ -254,20 +255,21 @@ export class MergeRequestNavAdapter {
       return;
     }
 
-    if (this.globals.stores.settings.activeId !== connectionId) {
-      this.globals.stores.settings.setActiveConnection(connectionId);
-    }
-    void this.globals.routes.repository.open({
-      projectId: String(projectId),
-    });
+    this.rememberReviewPosition();
+    void this.globals.routes.repository.open(
+      { projectId: String(projectId) },
+      { mergeQuery: false, query: accountQuery(connectionId) },
+    );
   }
 
   selectNamespace(connectionId: string, groupPath: string) {
     const { settings } = this.globals.stores;
     if (!settings.connections.some(({ id }) => id === connectionId)) return;
-    if (settings.activeId !== connectionId)
-      settings.setActiveConnection(connectionId);
-    void this.globals.routes.group.open({ groupPath });
+    this.rememberReviewPosition();
+    void this.globals.routes.group.open(
+      { groupPath },
+      { mergeQuery: false, query: accountQuery(connectionId) },
+    );
   }
 
   close(item: NavTreeItem) {
@@ -276,12 +278,10 @@ export class MergeRequestNavAdapter {
       const { connectionId, projectId } = item.payload;
       const { settings } = this.globals.stores;
       if (!settings.connections.some(({ id }) => id === connectionId)) return;
-      if (settings.activeId !== connectionId) {
-        settings.setActiveConnection(connectionId);
-      }
-      void this.globals.routes.mergeRequests.open({
-        projectId: String(projectId),
-      });
+      void this.globals.routes.mergeRequests.open(
+        { projectId: String(projectId) },
+        { mergeQuery: false, query: accountQuery(connectionId) },
+      );
     });
   }
 
@@ -383,7 +383,7 @@ export class MergeRequestNavAdapter {
     });
   }
 
-  private navigate(payload: MergeRequestNavPayload) {
+  private navigate(payload: MergeRequestNavPayload, restoreId?: string) {
     if (this.activeItemId !== createMergeRequestNavItemId(payload)) {
       this.rememberReviewPosition();
     }
@@ -397,14 +397,21 @@ export class MergeRequestNavAdapter {
       return;
     }
 
-    if (this.globals.stores.settings.activeId !== payload.connectionId) {
-      this.globals.stores.settings.setActiveConnection(payload.connectionId);
-    }
-
-    void this.globals.routes.mergeRequest.open({
-      projectId: String(payload.projectId),
-      mergeRequestIid: String(payload.mergeRequestIid),
-    });
+    void this.globals.routes.mergeRequest.open(
+      {
+        projectId: String(payload.projectId),
+        mergeRequestIid: String(payload.mergeRequestIid),
+      },
+      {
+        mergeQuery: false,
+        query: {
+          ...(restoreId
+            ? this.globals.navigation.tabState.queryFor(restoreId)
+            : {}),
+          ...accountQuery(payload.connectionId),
+        },
+      },
+    );
   }
 
   private migrateLegacyTabs() {

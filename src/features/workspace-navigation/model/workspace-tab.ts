@@ -2,6 +2,7 @@ import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
 import type { NavTreeItem } from '@/shared/lib/navigation/nav-tree';
 import type { Workspace } from './workspace';
 
+export const FORGE_PULL_REQUEST_NAV_KIND = 'forge-pull-request';
 export const MERGE_REQUEST_NAV_KIND = 'merge-request';
 export const ISSUE_NAV_KIND = 'issue';
 export const PIPELINES_NAV_KIND = 'pipelines';
@@ -36,7 +37,23 @@ export interface IssueTabTarget extends RepositoryTabTarget {
 }
 
 export type IssueNavItem = NavTreeItem<typeof ISSUE_NAV_KIND, IssueTabTarget>;
+export interface ForgePullRequestTarget {
+  connectionId: string;
+  owner: string;
+  repo: string;
+  number: number;
+}
+export type ForgePullRequestNavItem = NavTreeItem<
+  typeof FORGE_PULL_REQUEST_NAV_KIND,
+  ForgePullRequestTarget
+>;
+
+export const isForgePullRequestNavItem = (
+  item: NavTreeItem,
+): item is ForgePullRequestNavItem => item.kind === FORGE_PULL_REQUEST_NAV_KIND;
+
 export type WorkspaceTab =
+  | ForgePullRequestNavItem
   | MergeRequestNavItem
   | PipelinesNavItem
   | IssueNavItem;
@@ -53,27 +70,35 @@ export const isPipelinesNavItem = (
 ): item is PipelinesNavItem => item.kind === PIPELINES_NAV_KIND;
 
 export const isWorkspaceTab = (item: NavTreeItem): item is WorkspaceTab =>
+  isForgePullRequestNavItem(item) ||
   isMergeRequestNavItem(item) ||
   isPipelinesNavItem(item) ||
   isIssueNavItem(item);
 
 export function selectWorkspaceTab(workspace: Workspace, item: WorkspaceTab) {
-  const { mergeRequests, pipelines, issues } = workspace.navigation;
-  if (isPipelinesNavItem(item)) pipelines.select(item);
+  if (item.id !== activeWorkspaceTabId(workspace))
+    workspace.navigation.tabState.rememberPosition();
+  const { mergeRequests, pipelines, issues, forge } = workspace.navigation;
+  if (isForgePullRequestNavItem(item)) forge.select(item);
+  else if (isPipelinesNavItem(item)) pipelines.select(item);
   else if (isIssueNavItem(item)) issues.select(item);
   else mergeRequests.select(item);
 }
 
 export function activeWorkspaceTabId(workspace: Workspace) {
-  const { pipelines, issues, mergeRequests } = workspace.navigation;
+  const { pipelines, issues, mergeRequests, forge } = workspace.navigation;
   return (
-    issues.activeItemId ?? pipelines.activeItemId ?? mergeRequests.activeItemId
+    issues.activeItemId ??
+    pipelines.activeItemId ??
+    mergeRequests.activeItemId ??
+    forge.activeItemId
   );
 }
 
 export function dismissWorkspaceTab(workspace: Workspace, item: WorkspaceTab) {
-  const { pipelines, issues, mergeRequests } = workspace.navigation;
-  if (isPipelinesNavItem(item)) pipelines.close(item);
+  const { pipelines, issues, mergeRequests, forge } = workspace.navigation;
+  if (isForgePullRequestNavItem(item)) forge.close(item);
+  else if (isPipelinesNavItem(item)) pipelines.close(item);
   else if (isIssueNavItem(item)) issues.close(item);
   else mergeRequests.close(item);
 }

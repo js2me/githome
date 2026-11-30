@@ -1,15 +1,12 @@
-import {
-  actionBound,
-  computed,
-  observable,
-  observableRef,
-  runInAction,
-} from 'mobx';
+import { actionBound, computed, observable, runInAction } from 'mobx';
 import {
   isPipelineActive,
   PipelineJobRunner,
 } from '@/entities/gitlab-pipelines';
-import type { Workspace } from '@/features/workspace-navigation';
+import type {
+  PipelinesTabState,
+  Workspace,
+} from '@/features/workspace-navigation';
 import type {
   GitLabMergeRequestDC,
   GitLabPipelineDC,
@@ -30,6 +27,7 @@ export interface PipelineListParams {
   globals: Workspace;
   abortSignal: AbortSignal;
   projectId: () => number | null;
+  state: () => PipelinesTabState;
   project: () => GitLabProjectDC | null;
   defaultBranch: () => string | null;
   canManagePipelines: () => boolean;
@@ -74,22 +72,17 @@ export class PipelineList {
   readonly mergeRequestDetailsQuery;
   readonly pipelineUsersQuery;
   private readonly profileQuery;
-  @observable accessor statusFilter = '';
-  @observable accessor sourceFilter = '';
-  @observable accessor onlyMine = false;
-  @observable accessor refSearch = '';
-  @observable accessor refFilter = '';
-  @observableRef accessor openedRun: GitLabPipelineDC | null = null;
   @observable accessor busyPipelineId: number | null = null;
   readonly jobRunner = new PipelineJobRunner();
   @observable private accessor actionErrorValue: Error | null = null;
 
+  get state() {
+    return this.params.state();
+  }
+
   get actionError() {
     return this.actionErrorValue?.message ?? null;
   }
-  @observable accessor isCreateFormOpen = false;
-  @observable accessor pipelineRef = '';
-  @observable accessor variablesText = '';
   @observable accessor isCreatingPipeline = false;
   @observable private accessor createPipelineErrorValue: Error | null = null;
 
@@ -107,21 +100,21 @@ export class PipelineList {
       abortSignal: params.abortSignal,
       params: () => {
         const projectId = params.projectId();
-        const username = this.onlyMine ? this.currentUsername : undefined;
-        if (projectId === null || (this.onlyMine && !username)) {
+        const username = this.state.onlyMine ? this.currentUsername : undefined;
+        if (projectId === null || (this.state.onlyMine && !username)) {
           return false;
         }
 
         return {
           projectId,
-          status: this.statusFilter || undefined,
-          ref: this.refFilter || undefined,
-          source: this.sourceFilter || undefined,
+          status: this.state.statusFilter || undefined,
+          ref: this.state.refFilter || undefined,
+          source: this.state.sourceFilter || undefined,
           username,
         };
       },
       queryOptions: () => {
-        const opened = this.openedRun;
+        const opened = this.state.openedRun;
         if (!opened) return { refetchInterval: false };
         return {
           refetchInterval: () =>
@@ -168,7 +161,7 @@ export class PipelineList {
 
   @computed
   get selectedPipeline() {
-    const opened = this.openedRun;
+    const opened = this.state.openedRun;
     return (
       opened && (this.pipelines.find((run) => run.id === opened.id) ?? opened)
     );
@@ -198,13 +191,16 @@ export class PipelineList {
   @computed
   get hasFilters() {
     return Boolean(
-      this.statusFilter || this.sourceFilter || this.refFilter || this.onlyMine,
+      this.state.statusFilter ||
+        this.state.sourceFilter ||
+        this.state.refFilter ||
+        this.state.onlyMine,
     );
   }
 
   @computed
   get isLoading() {
-    if (this.onlyMine && !this.currentUsername)
+    if (this.state.onlyMine && !this.currentUsername)
       return this.profileQuery.isFetching;
     return this.pipelinesQuery.isLoading;
   }
@@ -226,7 +222,7 @@ export class PipelineList {
 
   @computed
   get errorMessage() {
-    if (this.onlyMine && !this.currentUsername) {
+    if (this.state.onlyMine && !this.currentUsername) {
       return t('pipelines.couldNotIdentifyCurrentUser');
     }
     const error = this.pipelinesQuery.error;
@@ -289,36 +285,36 @@ export class PipelineList {
 
   @actionBound
   setStatusFilter(status: string) {
-    this.statusFilter = status;
+    this.state.statusFilter = status;
   }
 
   @actionBound
   setSourceFilter(source: string) {
-    this.sourceFilter = source;
+    this.state.sourceFilter = source;
   }
 
   @actionBound
   setOnlyMine(onlyMine: boolean) {
-    this.onlyMine = onlyMine;
+    this.state.onlyMine = onlyMine;
   }
 
   @actionBound
   clearFilters() {
-    this.statusFilter = '';
-    this.sourceFilter = '';
-    this.onlyMine = false;
-    this.refSearch = '';
-    this.refFilter = '';
+    this.state.statusFilter = '';
+    this.state.sourceFilter = '';
+    this.state.onlyMine = false;
+    this.state.refSearch = '';
+    this.state.refFilter = '';
   }
 
   @actionBound
   setRefSearch(ref: string) {
-    this.refSearch = ref;
+    this.state.refSearch = ref;
   }
 
   @actionBound
   applyRefFilter() {
-    this.refFilter = this.refSearch.trim();
+    this.state.refFilter = this.state.refSearch.trim();
   }
 
   @actionBound
@@ -330,7 +326,7 @@ export class PipelineList {
 
   @actionBound
   refresh() {
-    if (this.onlyMine && !this.currentUsername) {
+    if (this.state.onlyMine && !this.currentUsername) {
       void this.profileQuery.refetch();
       return;
     }
@@ -339,7 +335,7 @@ export class PipelineList {
 
   @actionBound
   selectPipeline(pipeline: GitLabPipelineDC | null) {
-    this.openedRun = pipeline;
+    this.state.openedRun = pipeline;
     this.actionErrorValue = null;
   }
 
@@ -414,28 +410,29 @@ export class PipelineList {
 
   @actionBound
   toggleCreateForm() {
-    this.isCreateFormOpen = !this.isCreateFormOpen;
+    this.state.isCreateFormOpen = !this.state.isCreateFormOpen;
     this.createPipelineErrorValue = null;
-    if (this.isCreateFormOpen && !this.pipelineRef.trim()) {
-      this.pipelineRef = this.params.defaultBranch() ?? '';
+    if (this.state.isCreateFormOpen && !this.state.pipelineRef.trim()) {
+      this.state.pipelineRef = this.params.defaultBranch() ?? '';
     }
   }
 
   @actionBound
   setPipelineRef(ref: string) {
-    this.pipelineRef = ref;
+    this.state.pipelineRef = ref;
   }
 
   @actionBound
   setVariablesText(value: string) {
-    this.variablesText = value;
+    this.state.variablesText = value;
   }
 
   @actionBound
   async createPipeline() {
     const projectId = this.params.projectId();
     const connection = this.params.globals.stores.settings.activeConnection;
-    const ref = this.pipelineRef.trim();
+    const state = this.state;
+    const ref = state.pipelineRef.trim();
     if (this.isCreatingPipeline) {
       return;
     }
@@ -463,7 +460,7 @@ export class PipelineList {
 
     let variables: GitLabPipelineVariableDC[];
     try {
-      variables = parsePipelineVariables(this.variablesText);
+      variables = parsePipelineVariables(state.variablesText);
     } catch (error) {
       this.createPipelineErrorValue =
         error instanceof Error
@@ -484,9 +481,9 @@ export class PipelineList {
         this.params.abortSignal,
       );
       runInAction(() => {
-        this.isCreateFormOpen = false;
-        this.variablesText = '';
-        this.clearFilters();
+        state.isCreateFormOpen = false;
+        state.variablesText = '';
+        if (this.state === state) this.clearFilters();
       });
       await this.pipelinesQuery.refetch();
     } catch (error) {

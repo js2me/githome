@@ -1,11 +1,18 @@
 import { Repository } from '@/entities/gitlab-repositories';
 import type { Workspace } from '@/features/workspace-navigation';
 import {
+  ForgeNavAdapter,
   IssueNavAdapter,
   MergeRequestNavAdapter,
   PipelinesNavAdapter,
+  WorkspaceTabState,
 } from '@/features/workspace-navigation';
 import { SettingsStore } from '@/shared/lib/gitlab/connection/settings';
+import {
+  ACCOUNT_QUERY,
+  accountLocation,
+  isGitLabPath,
+} from '@/shared/lib/navigation/account-location';
 import { NavTreeStore } from '@/shared/lib/navigation/nav-tree';
 import { Router } from '@/shared/lib/navigation/router';
 import { ThemeManager } from '@/shared/lib/theme/theme-manager';
@@ -22,8 +29,19 @@ export class AppWorkspace extends Router implements Workspace {
   readonly navigation: Workspace['navigation'];
 
   constructor() {
-    super();
-    const settings = new SettingsStore();
+    let settings: SettingsStore | undefined;
+    super({ gitlabConnectionId: () => settings?.activeId ?? null });
+    settings = new SettingsStore(() => accountLocation(this.history.location));
+    const { pathname, search, hash, state } = this.history.location;
+    if (
+      isGitLabPath(pathname) &&
+      !accountLocation(this.history.location) &&
+      settings.activeId
+    ) {
+      const query = new URLSearchParams(search);
+      query.set(ACCOUNT_QUERY, settings.activeId);
+      this.history.replace({ pathname, search: query.toString(), hash }, state);
+    }
     this.stores = {
       settings,
       navTree: new NavTreeStore(),
@@ -33,6 +51,8 @@ export class AppWorkspace extends Router implements Workspace {
     };
 
     this.navigation = {
+      forge: new ForgeNavAdapter(this),
+      tabState: new WorkspaceTabState(this),
       issues: new IssueNavAdapter(this),
       mergeRequests: new MergeRequestNavAdapter(this),
       pipelines: new PipelinesNavAdapter(this),
@@ -40,5 +60,7 @@ export class AppWorkspace extends Router implements Workspace {
     this.navigation.issues.start();
     this.navigation.mergeRequests.start();
     this.navigation.pipelines.start();
+    this.navigation.forge.start();
+    this.navigation.tabState.start();
   }
 }

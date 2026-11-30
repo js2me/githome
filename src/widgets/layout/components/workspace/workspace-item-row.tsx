@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import {
   activeWorkspaceTabId,
   dismissWorkspaceTab,
+  isForgePullRequestNavItem,
   isIssueNavItem,
   isMergeRequestNavItem,
   isPipelinesNavItem,
@@ -29,6 +30,14 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
   const isIssue = isIssueNavItem(item);
   const isActive = activeWorkspaceTabId(model.globals) === item.id;
   const title = workspaceTabTitle(item);
+  const accounts = model.globals.stores.settings.connectionOptions;
+  const account =
+    accounts.length > 1
+      ? accounts.find(({ id }) => id === item.payload.connectionId)?.label
+      : undefined;
+  const label = isForgePullRequestNavItem(item)
+    ? `${item.payload.owner}/${item.payload.repo} · ${title}`
+    : title;
   return (
     <li
       className={cn(
@@ -41,7 +50,7 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
       <button
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-brand"
         type="button"
-        title={title}
+        title={account ? `${label} · ${account}` : label}
         aria-current={isActive ? 'page' : undefined}
         onClick={() => {
           onClose();
@@ -52,7 +61,7 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
         {isIssue && (
           <CircleExclamation className="size-3.5 shrink-0" aria-hidden />
         )}
-        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <span className="min-w-0 flex-1 truncate">{label}</span>
         {isMergeRequestNavItem(item) && (
           <WorkspaceMrStatuses
             status={item.payload.status}

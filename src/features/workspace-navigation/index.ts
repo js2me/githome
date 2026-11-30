@@ -1,11 +1,18 @@
 export { IssueNavAdapter } from './model/issues/issue-nav';
 export { MergeRequestNavAdapter } from './model/merge-request-nav';
 export { PipelinesNavAdapter } from './model/pipelines/pipelines-nav';
+export {
+  createPipelinesTabState,
+  type PipelinesTabState,
+} from './model/pipelines/pipelines-tab-state';
 export { isRepositoryNavGroup } from './model/repository-nav-group';
+export { ForgeNavAdapter } from './model/tabs/forge-nav';
+export { WorkspaceTabState } from './model/tabs/tab-state';
 export { type Workspace, WorkspaceVM } from './model/workspace';
 export {
   activeWorkspaceTabId,
   dismissWorkspaceTab,
+  isForgePullRequestNavItem,
   isIssueNavItem,
   isMergeRequestNavItem,
   isPipelinesNavItem,

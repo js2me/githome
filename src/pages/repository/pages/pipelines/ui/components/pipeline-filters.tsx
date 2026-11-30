@@ -31,7 +31,7 @@ export const PipelineFilters = observer(({ list }: { list: PipelineList }) => (
       {t('pipelines.status')}
       <select
         className="glass-input h-9 min-w-0 rounded-lg px-2 font-normal text-fg-default text-sm"
-        value={list.statusFilter}
+        value={list.state.statusFilter}
         onChange={(event) => list.setStatusFilter(event.target.value)}
       >
         <option value="">{t('pipelines.allStatuses')}</option>
@@ -55,7 +55,7 @@ export const PipelineFilters = observer(({ list }: { list: PipelineList }) => (
           className="glass-input h-9 min-w-0 rounded-lg px-3 font-normal text-fg-default text-sm"
           type="text"
           placeholder={t('pipelines.forExampleMain')}
-          value={list.refSearch}
+          value={list.state.refSearch}
           onChange={(event) => list.setRefSearch(event.target.value)}
         />
       </label>
@@ -67,7 +67,7 @@ export const PipelineFilters = observer(({ list }: { list: PipelineList }) => (
       >
         <Magnifier width={16} height={16} aria-hidden />
       </button>
-      {list.refFilter && (
+      {list.state.refFilter && (
         <button
           className="glass-control grid size-9 shrink-0 place-items-center rounded-lg"
           type="button"
@@ -86,7 +86,7 @@ export const PipelineFilters = observer(({ list }: { list: PipelineList }) => (
       {t('pipelines.source')}
       <select
         className="glass-input h-9 min-w-0 rounded-lg px-2 font-normal text-fg-default text-sm"
-        value={list.sourceFilter}
+        value={list.state.sourceFilter}
         onChange={(event) => list.setSourceFilter(event.target.value)}
       >
         <option value="">{t('pipelines.allSources')}</option>
@@ -102,7 +102,7 @@ export const PipelineFilters = observer(({ list }: { list: PipelineList }) => (
         <input
           type="checkbox"
           className="size-4 accent-[var(--glass-accent)]"
-          checked={list.onlyMine}
+          checked={list.state.onlyMine}
           onChange={(event) => list.setOnlyMine(event.target.checked)}
         />
         {t('pipelines.onlyMine')}
@@ -110,7 +110,7 @@ export const PipelineFilters = observer(({ list }: { list: PipelineList }) => (
       <button
         type="button"
         className={`${control} disabled:opacity-50`}
-        disabled={!list.hasFilters && !list.refSearch}
+        disabled={!list.hasFilters && !list.state.refSearch}
         onClick={list.clearFilters}
       >
         {t('pipelines.clearFilters')}

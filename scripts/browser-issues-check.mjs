@@ -105,7 +105,7 @@ try {
   const button = (name) => page.locator(`::-p-aria([name=${JSON.stringify(name)}][role="button"])`);
   const field = (name) => page.locator(`::-p-aria([name=${JSON.stringify(name)}])`);
   const heading = (name) => page.waitForSelector(`::-p-aria([name=${JSON.stringify(name)}][role="heading"])`);
-  const issueLink = (iid) => page.locator(`a[href="/repository/77/issues/${iid}"]`);
+  const issueLink = (iid) => page.locator(`a[href="/repository/77/issues/${iid}?account=issues-test"]`);
   const tabs = () => page.$$eval('.workbench-item-tab .workbench-tab-target', (nodes) => nodes.map((node) => ({ text: node.textContent.trim(), active: node.hasAttribute('aria-current') })));
   const waitTab = (title, active = true) => page.waitForFunction((title, active) =>
     [...document.querySelectorAll('.workbench-item-tab .workbench-tab-target')].some((node) => node.textContent.trim() === title && node.hasAttribute('aria-current') === active), {}, title, active);
@@ -120,7 +120,7 @@ try {
   await page.$eval(scroll, (node) => { node.scrollTop = node.scrollHeight; });
   await issueLink(2).wait();
   assert.equal(await page.$eval(scroll, (node) => node.querySelectorAll('.issue-board-card').length), 19);
-  assert(await page.$('a[href="/repository/77/issues/1"]'));
+  assert(await page.$('a[href="/repository/77/issues/1?account=issues-test"]'));
   await issueLink(2).click();
   await heading('Second issue');
   await waitTab('#2 · Second issue');

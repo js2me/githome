@@ -44,7 +44,7 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
             <button
               className="glass-primary inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
               type="button"
-              aria-expanded={list.isCreateFormOpen}
+              aria-expanded={list.state.isCreateFormOpen}
               onClick={list.toggleCreateForm}
             >
               <Play width={14} height={14} aria-hidden />
@@ -54,7 +54,7 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
         </div>
       </header>
 
-      {list.isCreateFormOpen && (
+      {list.state.isCreateFormOpen && (
         <form
           className="glass-panel mb-4 grid gap-3 rounded-lg p-4"
           aria-label={t('pipelines.runAPipeline')}
@@ -69,7 +69,7 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
               className="glass-input min-w-0 rounded-lg px-3 py-2 font-normal"
               autoComplete="off"
               required
-              value={list.pipelineRef}
+              value={list.state.pipelineRef}
               onChange={(event) => list.setPipelineRef(event.target.value)}
             />
           </label>
@@ -81,7 +81,7 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
             <textarea
               className="glass-input min-h-20 min-w-0 rounded-lg px-3 py-2 font-mono font-normal"
               placeholder="ENV=staging"
-              value={list.variablesText}
+              value={list.state.variablesText}
               onChange={(event) => list.setVariablesText(event.target.value)}
             />
           </label>

@@ -6,43 +6,21 @@ import {
   createForgeAccountQuery,
   createForgeList,
 } from '@/shared/lib/forge/queries';
-import { WorkbenchPickerModel } from '@/shared/ui/workbench/model/picker';
-import { WorkbenchTabFocus } from '@/shared/ui/workbench/model/tab-focus';
 import { GithubWorkspacePart } from '../workspace-part';
 import { GithubReviewTab } from './review-tab';
 
-export interface GithubTab {
-  repository: string;
-  number: number;
-  title: string;
-}
-
 export class GithubNavigation extends GithubWorkspacePart {
-  readonly picker = new WorkbenchPickerModel();
-  readonly tabFocus = new WorkbenchTabFocus();
   readonly dialog = createRef<HTMLDialogElement>();
   readonly input = createRef<HTMLInputElement>();
   @observable accessor mode: 'review' | 'mine' = 'review';
   @observable accessor search = '';
   @observable accessor draft = '';
-  @observable accessor tabs: GithubTab[] = [];
-
-  private readonly reviews = new Map<string, GithubReviewTab>();
-
-  private key(repository: string, number: number) {
-    return `${repository.toLowerCase()}#${number}`;
-  }
 
   @computed get activeReview() {
-    const { repository, number } = this.parent;
-    if (!repository || number === null) return null;
-    const key = this.key(repository, number);
-    let review = this.reviews.get(key);
-    if (!review) {
-      review = new GithubReviewTab(`${this.session?.id}:${key}`);
-      this.reviews.set(key, review);
-    }
-    return review;
+    const forge = this.parent.globals.navigation.forge;
+    const target = forge.target;
+    if (!this.session || target?.connectionId !== this.session.id) return null;
+    return forge.reviewFor(target, (id) => new GithubReviewTab(id));
   }
 
   rememberReview() {
@@ -50,12 +28,11 @@ export class GithubNavigation extends GithubWorkspacePart {
     if (!review) return;
     review.scroll.rememberForSwitch();
     review.mobileFiles.close();
-    review.commit = this.parent.globals.query.data.commit ?? null;
   }
 
   @actionBound openHome() {
     this.rememberReview();
-    void this.parent.globals.routes.home.open();
+    this.parent.globals.navigation.tabState.openHome();
   }
 
   @actionBound openPalette() {
@@ -106,82 +83,6 @@ export class GithubNavigation extends GithubWorkspacePart {
       this.search = value;
       if (this.parent.repository) this.openHome();
     }
-  }
-
-  private get tabKey() {
-    const session = this.session;
-    return `githome:github-workspace:${session?.id}:${session?.credentialsRevision ?? 'original'}`;
-  }
-
-  @actionBound restoreTabs() {
-    if (!this.session) return;
-    try {
-      const tabs: unknown = JSON.parse(
-        localStorage.getItem(this.tabKey) ?? '[]',
-      );
-      if (!Array.isArray(tabs)) return;
-      this.tabs = tabs.filter(
-        (tab): tab is GithubTab =>
-          typeof tab?.title === 'string' &&
-          typeof tab.repository === 'string' &&
-          Number.isSafeInteger(tab.number) &&
-          tab.number > 0 &&
-          Boolean(parseGithubResource(`${tab.repository}#${tab.number}`)),
-      );
-    } catch {
-      // Navigation still works when local storage is unavailable.
-    }
-  }
-
-  private saveTabs() {
-    try {
-      localStorage.setItem(this.tabKey, JSON.stringify(this.tabs));
-    } catch {
-      /* Storage is optional. */
-    }
-  }
-
-  @actionBound syncTab(tab: GithubTab | null) {
-    if (!this.session || !tab) return;
-    const key = this.key(tab.repository, tab.number);
-    const index = this.tabs.findIndex(
-      (item) => this.key(item.repository, item.number) === key,
-    );
-    if (index >= 0) this.tabs[index] = tab;
-    else {
-      this.tabs = [...this.tabs, tab];
-    }
-    this.saveTabs();
-  }
-
-  isCurrent(tab: GithubTab) {
-    return (
-      this.parent.repository?.toLowerCase() === tab.repository.toLowerCase() &&
-      this.parent.number === tab.number
-    );
-  }
-
-  @actionBound select(tab: GithubTab) {
-    if (this.isCurrent(tab)) return;
-    this.parent.openGithubResource(
-      tab.repository,
-      tab.number,
-      this.reviews.get(this.key(tab.repository, tab.number))?.commit,
-    );
-  }
-
-  @actionBound dismiss(tab: GithubTab) {
-    if (!this.session) return;
-    const index = this.tabs.indexOf(tab);
-    if (index < 0) return;
-    this.tabs = this.tabs.filter((item) => item !== tab);
-    this.saveTabs();
-    if (this.isCurrent(tab)) {
-      const next = this.tabs[index] ?? this.tabs.at(-1);
-      if (next) this.select(next);
-      else this.openHome();
-    }
-    this.reviews.delete(this.key(tab.repository, tab.number));
   }
 
   @actionBound handleShortcut(event: KeyboardEvent) {

@@ -1,4 +1,4 @@
-import { actionBound, observable } from 'mobx';
+import { actionBound } from 'mobx';
 import { getIssueDiscussions } from '@/shared/api/gitlab/endpoints/issues/activity';
 import type { IssueTarget } from '@/shared/api/gitlab/endpoints/issues/contracts';
 import type { IssueScope } from '../../issue-scope';
@@ -13,7 +13,18 @@ interface Props {
 }
 
 export class IssueActivityVM extends IssueViewModel<Props> {
-  @observable accessor showSystem = true;
+  get discussionState() {
+    const { scope, target } = this.payload;
+    return scope.workspace.navigation.issues.discussionFor({
+      connectionId: scope.connection.id,
+      projectId: target.projectId,
+      issueIid: target.issueIid,
+    });
+  }
+
+  get showSystem() {
+    return this.discussionState.showSystem;
+  }
   readonly discussions = this.watch(
     () => [this.payload.scope.connection, this.payload.target],
     (signal) =>
@@ -24,6 +35,6 @@ export class IssueActivityVM extends IssueViewModel<Props> {
       ),
   );
   @actionBound setShowSystem(showSystem: boolean) {
-    this.showSystem = showSystem;
+    this.discussionState.showSystem = showSystem;
   }
 }

@@ -74,7 +74,10 @@ export const IssueBoardCard = observer(function IssueBoardCard({
       <a
         className="issue-board-title"
         draggable={false}
-        href={`/repository/${scope.projectId}/issues/${issue.iid}`}
+        href={scope.workspace.routes.issue.createUrl({
+          projectId: String(scope.projectId),
+          issueIid: String(issue.iid),
+        })}
         onClick={(event) => {
           if (
             event.button !== 0 ||

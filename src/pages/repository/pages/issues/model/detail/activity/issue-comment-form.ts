@@ -6,6 +6,7 @@ interface Props {
   scope: IssueScope;
   label: string;
   initial?: string;
+  draft?: { body: string; thread: boolean };
   allowThread?: boolean;
   save: (body: string, thread: boolean) => Promise<unknown>;
   onSaved: () => void;
@@ -13,13 +14,25 @@ interface Props {
 }
 
 export class IssueCommentFormVM extends IssueViewModel<Props> {
-  @observable accessor body = this.payload.initial ?? '';
-  @observable accessor thread = false;
+  private readonly draft =
+    this.payload.draft ??
+    observable({
+      body: this.payload.initial ?? '',
+      thread: false,
+    });
+
+  get body() {
+    return this.draft.body;
+  }
+
+  get thread() {
+    return this.draft.thread;
+  }
   readonly action = this.createAction();
   @actionBound setBody(body: string) {
-    this.body = body;
+    this.draft.body = body;
   }
   @actionBound setThread(thread: boolean) {
-    this.thread = thread;
+    this.draft.thread = thread;
   }
 }

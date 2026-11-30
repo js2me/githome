@@ -181,3 +181,27 @@ it('binds only the selected account and reuses its adapter until credentials cha
     bind.mockRestore();
   }
 });
+
+it('keeps explicit route accounts independent from the selected account', async () => {
+  const { observable, runInAction } = await import('mobx');
+  const { accountLocation } = await import(
+    '@/shared/lib/navigation/account-location'
+  );
+  const route = observable({
+    pathname: '/repository/77',
+    search: '?account=old',
+  });
+  const second = { ...existing, id: 'second', gitToken: 'other-token' };
+  connectionsKey.value = { items: [existing, second], activeId: second.id };
+  const store = new SettingsStore(() => accountLocation(route));
+
+  expect(store.selectedId).toBe(second.id);
+  expect(store.activeConnection?.gitToken).toBe(existing.gitToken);
+  runInAction(() => {
+    route.search = '?account=second';
+  });
+  expect(store.activeConnection?.gitToken).toBe(second.gitToken);
+  store.removeConnection(second.id);
+  expect(store.selectedId).toBe(existing.id);
+  expect(store.activeConnection).toBeNull();
+});

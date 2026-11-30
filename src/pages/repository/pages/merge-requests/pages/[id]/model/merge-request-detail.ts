@@ -100,8 +100,12 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
 
   @actionBound
   selectVersion(version: number | null) {
-    this.parentViewModel.mrInfo.selectDiffVersion(version);
-    this.selectCommit(null);
+    if (this.commitPicker.current) this.commitPicker.current.open = false;
+    this.parentViewModel.globals.query.update(
+      { view: null, file: null, commit: null, version },
+      false,
+    );
+    this.revealChanges();
   }
 
   private revealChanges() {

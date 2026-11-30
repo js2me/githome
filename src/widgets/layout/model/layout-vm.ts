@@ -249,8 +249,13 @@ export class LayoutVM extends WorkspaceVM {
   @actionBound
   selectConnection(id: string) {
     const settings = this.globals.stores.settings;
-    settings.setActiveConnection(id);
-    this.setConnectionDraft(settings.activeForgeItem);
+    const item = settings.allConnections.find((item) => item.id === id);
+    if (!item) return;
+    if (settings.activeSession?.id !== id) {
+      settings.setActiveConnection(id);
+      this.globals.navigation.tabState.openHome(id);
+    }
+    this.setConnectionDraft(item);
   }
 
   @actionBound
@@ -280,15 +285,27 @@ export class LayoutVM extends WorkspaceVM {
             this.draftGitToken,
             this.draftJiraUrl,
           );
-    if (saved) this.closeConnectionPopup();
+    if (saved) {
+      if (!this.draftConnectionId && settings.selectedId) {
+        this.globals.navigation.tabState.openHome(settings.selectedId);
+      }
+      this.closeConnectionPopup();
+    }
   }
 
   @actionBound
   removeConnection() {
     if (!this.draftConnectionId) return;
     const settings = this.globals.stores.settings;
+    const wasActive = settings.activeSession?.id === this.draftConnectionId;
     settings.removeConnection(this.draftConnectionId);
-    this.setConnectionDraft(settings.activeForgeItem);
+    const selected = settings.allConnections.find(
+      ({ id }) => id === settings.selectedId,
+    );
+    if (wasActive) this.globals.navigation.tabState.openHome(selected?.id);
+    this.setConnectionDraft(
+      wasActive ? (selected ?? null) : settings.activeForgeItem,
+    );
   }
 
   @action
@@ -304,7 +321,7 @@ export class LayoutVM extends WorkspaceVM {
 
   @actionBound
   openHome() {
-    void this.globals.routes.home.open();
+    this.globals.navigation.tabState.openHome();
   }
 
   @actionBound

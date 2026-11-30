@@ -11,7 +11,6 @@ export class GithubReviewTab extends ReviewTabSession {
   private scrollFrame = 0;
   readonly autoReviewMode = new AutoReviewMode(this.autoReview);
   readonly mobileFiles = new MobileFilesPane();
-  commit: string | null = null;
   readonly commitPicker = createRef<HTMLDetailsElement>();
 
   @actionBound selectPanel(panel: ReviewPanel) {
