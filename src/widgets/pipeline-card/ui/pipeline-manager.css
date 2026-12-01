@@ -1,6 +1,34 @@
+.pipeline-manager-layer {
+  position: fixed;
+  z-index: 49;
+  inset: var(--workbench-header-height) 0 var(--app-safe-bottom);
+}
+
+.pipeline-manager-layer:not(:has(.pipeline-manager[open])) {
+  display: none;
+}
+
+.pipeline-manager-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(17 23 37 / 0.5);
+}
+
+body:has(.pipeline-manager[open]) .workbench > :not(.workbench-header) {
+  interactivity: inert;
+}
+
+body:has(.pipeline-manager[open]) .workbench-main {
+  isolation: isolate;
+}
+
 .pipeline-manager {
-  width: min(88rem, calc(100% - 24px));
-  height: min(54rem, calc(100dvh - 48px));
+  --pipeline-manager-gutter: 12px;
+  position: absolute;
+  right: var(--app-safe-right);
+  left: var(--app-safe-left);
+  width: min(88rem, calc(100% - var(--app-safe-left) - var(--app-safe-right) - 2 * var(--pipeline-manager-gutter)));
+  height: min(54rem, calc(100% - 48px));
 }
 
 .pipeline-manager-layout {
@@ -109,8 +137,8 @@
 
 @media (max-width: 680px) {
   .pipeline-manager {
-    width: calc(100% - 16px);
-    height: calc(100dvh - 16px);
+    --pipeline-manager-gutter: 8px;
+    height: calc(100% - 16px);
   }
 
   .pipeline-manager-layout {

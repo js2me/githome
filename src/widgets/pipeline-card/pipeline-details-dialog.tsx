@@ -7,6 +7,7 @@ import {
 } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { useId } from 'react';
+import { createPortal } from 'react-dom';
 import {
   PipelineStatus,
   pipelineStatusLabel,
@@ -51,10 +52,11 @@ export const PipelineDetailsDialog = withPropsViewModel(
     const CopyIcon =
       copyStatus === 'copied' ? Check : copyStatus === 'failed' ? Xmark : Copy;
 
-    return (
+    const dialog = (
       <GlassDialog
         ref={model.dialog}
         aria-labelledby={titleId}
+        {...(manager && { closedby: 'closerequest' })}
         onClose={(event) => {
           if (!event.currentTarget.open) onClose();
         }}
@@ -85,7 +87,7 @@ export const PipelineDetailsDialog = withPropsViewModel(
             type="button"
             className="glass-control grid size-8 shrink-0 place-items-center rounded-lg"
             aria-label={t('pipelines.closePipelineDetails')}
-            onClick={() => model.dialog.current?.close()}
+            onClick={model.close}
           >
             <Xmark className="size-4" aria-hidden />
           </button>
@@ -225,5 +227,22 @@ export const PipelineDetailsDialog = withPropsViewModel(
         </div>
       </GlassDialog>
     );
+
+    return manager
+      ? createPortal(
+          <div className="pipeline-manager-layer">
+            <button
+              type="button"
+              className="pipeline-manager-backdrop"
+              aria-hidden="true"
+              tabIndex={-1}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={model.close}
+            />
+            {dialog}
+          </div>,
+          document.body,
+        )
+      : dialog;
   },
 );

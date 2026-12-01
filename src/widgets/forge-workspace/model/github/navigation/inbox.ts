@@ -154,7 +154,7 @@ export class GithubNavigation extends GithubWorkspacePart {
     if (
       event.key.toLowerCase() !== 'k' ||
       (!event.ctrlKey && !event.metaKey) ||
-      document.querySelector('dialog[open]')
+      document.querySelector('dialog:modal')
     )
       return;
     event.preventDefault();

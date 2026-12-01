@@ -295,7 +295,7 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
             target.closest('input, textarea, select'))
         )
           return;
-        if (document.querySelector('dialog[open]')) return;
+        if (document.querySelector('dialog:modal')) return;
         event.preventDefault();
         this.open();
       },

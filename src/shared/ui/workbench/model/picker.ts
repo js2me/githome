@@ -54,7 +54,7 @@ export class WorkbenchPickerModel {
           (event.code === 'KeyE' || event.key.toLowerCase() === 'e') &&
           count() > 0 &&
           this.trigger.current &&
-          !document.querySelector('dialog[open]')
+          !document.querySelector('dialog:modal')
         ) {
           event.preventDefault();
           if (event.repeat) return;
@@ -90,7 +90,7 @@ export class WorkbenchPickerModel {
       event.metaKey ||
       event.shiftKey ||
       active?.closest('input, textarea, select, [contenteditable="true"]') ||
-      document.querySelector('dialog[open]')
+      document.querySelector('dialog:modal')
     )
       return;
 

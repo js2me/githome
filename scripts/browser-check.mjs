@@ -3842,6 +3842,8 @@ try {
   check('the manager copies the GitLab link for the selected run', true);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.pipeline-manager[open]', { hidden: true, timeout: 3000 });
+  check('Escape from the pipeline manager returns focus to its opener',
+    await page.$eval(managerTrigger, trigger => trigger === document.activeElement));
   branchOnly = true;
   await page.goto(BASE + '/repository/1/merge-requests/156', { waitUntil: 'networkidle0' });
   await page.waitForSelector('section[aria-label="Пайплайн ветки"] a[href$="/4822"]');
@@ -3863,6 +3865,53 @@ try {
 } finally {
   branchOnly = false;
   historyOnly = false;
+}
+
+const pipelineManagerViewport = page.viewport();
+try {
+  const mrPath = '/repository/1/merge-requests/156';
+  const pipelinesPath = '/repository/1/pipelines';
+  const pipelinesTab = '.workbench-tab-target[title="group/alpha · Пайплайны"]';
+  const managerTrigger = 'section[aria-label="Пайплайн MR"] button[aria-haspopup="dialog"]';
+  const manager = 'dialog.pipeline-manager[open]';
+  const settingsTrigger = '.workbench-header button[aria-label="Настройки"]';
+  const settings = 'dialog[aria-labelledby="settings-title"][open]';
+  await page.goto(BASE + pipelinesPath, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(`${pipelinesTab}[aria-current="page"]`, { timeout: 5000 });
+
+  for (const { width, tab, path } of [
+    { width: 1280, tab: pipelinesTab, path: pipelinesPath },
+    { width: 320, tab: '.workbench-tab-home', path: '/' },
+  ]) {
+    await page.setViewport({ width, height: 640 });
+    await page.goto(BASE + mrPath, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(managerTrigger, { visible: true, timeout: 5000 });
+    await page.click(managerTrigger);
+    const dialog = await page.waitForSelector(manager, { visible: true, timeout: 5000 });
+    check(`the pipeline manager fits below the workspace header at ${width}px`,
+      await dialog.evaluate(pipelineDialog => {
+        const header = document.querySelector('.workbench-header').getBoundingClientRect();
+        const bounds = pipelineDialog.getBoundingClientRect();
+        return bounds.top >= header.bottom && bounds.bottom <= innerHeight;
+      }));
+
+    await page.click(settingsTrigger);
+    await page.waitForSelector(settings, { visible: true, timeout: 3000 });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(settings, { hidden: true, timeout: 3000 });
+    check(`settings open above the pipeline manager and Escape closes only settings at ${width}px`,
+      await dialog.evaluate(pipelineDialog => pipelineDialog.open));
+
+    await page.click(tab);
+    await page.waitForSelector(`${tab}[aria-current="page"]`, { timeout: 5000 });
+    await page.waitForSelector(manager, { hidden: true, timeout: 3000 });
+    check(`the workspace tab is clickable while the pipeline manager is open at ${width}px`,
+      new URL(page.url()).pathname === path);
+  }
+} catch (error) {
+  check('workspace header with the pipeline manager open', false, String(error));
+} finally {
+  await page.setViewport(pipelineManagerViewport);
 }
 
 try {

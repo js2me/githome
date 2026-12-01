@@ -127,6 +127,8 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
     if (this.payload.projectPath) void this.stageOrder.refetch();
   }
 
+  close = () => this.dialog.current?.close();
+
   @computed
   get stages() {
     const stages = new Map<string, GitLabJobDC[]>(
@@ -160,13 +162,28 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
       () => this.dialog.current,
       (dialog) => {
         if (!dialog) return;
-        dialog.showModal();
+        if (this.payload.manager) dialog.show();
+        else dialog.showModal();
         this.closeButton.current?.focus({ preventScroll: true });
-        return () => {
-          if (dialog.open) dialog.close();
-        };
       },
       { fireImmediately: true, signal: this.unmountSignal },
     );
+    if (this.payload.manager && !('closedBy' in HTMLDialogElement.prototype)) {
+      document.addEventListener(
+        'keydown',
+        (event) => {
+          if (
+            event.key === 'Escape' &&
+            !event.defaultPrevented &&
+            this.dialog.current?.open &&
+            !document.querySelector('dialog:modal')
+          ) {
+            event.preventDefault();
+            this.close();
+          }
+        },
+        { signal: this.unmountSignal },
+      );
+    }
   }
 }

@@ -8,9 +8,9 @@ export function connectAndroidBack(workspace: AppWorkspace) {
     return;
 
   const listener = App.addListener('backButton', ({ canGoBack }) => {
-    const dialog = [
-      ...document.querySelectorAll<HTMLDialogElement>('dialog[open]'),
-    ].at(-1);
+    const lastDialog = (selector: string) =>
+      [...document.querySelectorAll<HTMLDialogElement>(selector)].at(-1);
+    const dialog = lastDialog('dialog:modal') ?? lastDialog('dialog[open]');
     if (dialog) {
       dialog.close();
       return;
