@@ -4,7 +4,6 @@
   position: relative;
   display: grid;
   min-width: 0;
-  gap: 0.875rem;
   list-style: none;
   padding: 0;
 }
@@ -27,6 +26,19 @@
   gap: var(--discussion-gap);
 }
 
+.mr-discussion-entry + .mr-discussion-entry {
+  margin-block-start: 0.875rem;
+}
+
+.mr-discussion-entry:has(> .mr-discussion-system-event)
+  + .mr-discussion-entry:has(> .mr-discussion-system-event) {
+  margin-block-start: 0.125rem;
+}
+
+.mr-discussion-timeline:has(> :first-child > .mr-discussion-system-event)::before {
+  inset-block-start: 0.75rem;
+}
+
 .mr-discussion-rail-avatar {
   z-index: 0;
   margin-block-start: 0.65rem;
@@ -37,6 +49,64 @@
 .mr-discussion-rail-avatar > * {
   width: var(--discussion-avatar);
   height: var(--discussion-avatar);
+}
+
+.mr-discussion-entry:has(> .mr-discussion-system-event) > .mr-discussion-rail-avatar {
+  justify-self: center;
+  margin-block-start: 0.125rem;
+}
+
+.mr-discussion-entry:has(> .mr-discussion-system-event) > .mr-discussion-rail-avatar > * {
+  display: grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  font-size: 0.625rem;
+}
+
+.mr-discussion-system-event {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.875rem;
+  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.mr-discussion-event-author,
+.mr-discussion-event-time {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mr-discussion-event-author {
+  min-width: 0;
+  max-width: 40%;
+  flex: 0 1 auto;
+  color: var(--color-fg-default);
+  font-weight: 600;
+}
+
+.mr-discussion-system-event .mr-discussion-event-body {
+  /* Short actions keep their natural width while longer ones can wrap. */
+  min-width: 0;
+  max-width: calc(70% - 2rem);
+  flex: none;
+  color: inherit;
+  font: inherit;
+}
+
+.mr-discussion-event-body > p {
+  margin: 0;
+}
+
+.mr-discussion-event-time {
+  max-width: 30%;
+  flex: none;
+  color: var(--color-fg-subtle);
+  font-size: 0.6875rem;
 }
 
 .mr-discussion-thread {
@@ -279,7 +349,7 @@
   padding: 0.625rem 0.875rem;
 }
 
-.mr-discussion-replies > .mr-discussion-note {
+.mr-discussion-replies > :is(.mr-discussion-note, .mr-discussion-system-event) {
   border-block-start: 1px solid var(--color-border-subtle);
 }
 
@@ -310,7 +380,8 @@
   .mr-discussion-thread-heading,
   .mr-discussion-diff-head,
   .mr-discussion-footer,
-  .mr-discussion-note {
+  .mr-discussion-note,
+  .mr-discussion-system-event {
     padding-inline: 0.625rem;
   }
 

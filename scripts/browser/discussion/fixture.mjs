@@ -14,6 +14,14 @@ export const lineChange = {
 
 const date = '2026-11-30T10:00:00Z';
 const author = { id: 21, name: 'Example Reviewer', username: 'reviewer' };
+export const systemActivity = {
+  author: { id: 23, name: 'Review Automation Bot', username: 'review-bot' },
+  description: 'changed the description',
+  linkText: 'issue #2',
+  href: `https://${host}/team/session/-/issues/2`,
+  dates: ['2026-11-30T10:01:00Z', '2026-11-30T10:02:00Z', '2026-11-30T10:03:00Z'],
+};
+const linkedEvent = `mentioned in [${systemActivity.linkText}](${systemActivity.href})`;
 const refs = {
   current: { base_sha: 'current-base', start_sha: 'current-start', head_sha: 'current-head' },
   historical: { base_sha: 'older-base', start_sha: 'older-start', head_sha: 'older-head' },
@@ -27,7 +35,6 @@ export const body = {
   file: 'This comment applies to the whole file.',
   unavailable: 'This discussion refers to an unavailable version.',
   general: 'Please update the release notes.',
-  system: 'changed the title',
   reply: 'Added the missing cases.',
 };
 
@@ -106,7 +113,10 @@ export const createFixture = () => {
     thread(98, body.file, position('current', { position_type: 'file' })),
     thread(94, body.unavailable, position('unavailable', { new_line: 99 })),
     thread(95, body.general),
-    thread(96, body.system, undefined, { system: true }),
+    ...[systemActivity.description, systemActivity.description, linkedEvent]
+      .map((text, index) => thread(100 + index, text, undefined, {
+        system: true, author: systemActivity.author, created_at: systemActivity.dates[index],
+      })),
   ];
   discussions[0].notes.push({
     id: 99,
@@ -142,7 +152,13 @@ export const createFixture = () => {
       } else if (path === `${mrApiPath}/diffs`) result = diffs;
       else if (path === `${mrApiPath}/approvals`) result = { approved_by: [], approvals_left: 0 };
       else if (path === '/api/graphql') result = { data: {} };
-      else if (path === '/api/v4/markdown') result = { html: `<p>${JSON.parse(request.postData()).text}</p>` };
+      else if (path === '/api/v4/markdown') {
+        const { text } = JSON.parse(request.postData());
+        const html = text === linkedEvent
+          ? `mentioned in <a href="${systemActivity.href}">${systemActivity.linkText}</a>`
+          : text;
+        result = { html: `<p>${html}</p>` };
+      }
       else if (path === discussionPath) result = discussions;
       else if (path === `${discussionPath}/91/notes` && method === 'POST') {
         const payload = JSON.parse(request.postData());

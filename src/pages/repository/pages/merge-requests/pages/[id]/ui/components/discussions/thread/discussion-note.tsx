@@ -144,7 +144,6 @@ export const DiscussionNote = withPropsViewModel(
                 readReviewedFiles(note.body) ? REVIEWED_FILES_EMOJI : note.body
               }
               className="min-w-0 max-w-full text-fg-default"
-              italic={note.system}
             />
           )}
 

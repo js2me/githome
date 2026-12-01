@@ -13,6 +13,7 @@ import { DiscussionResolveActions } from '../discussion-resolve-actions';
 import { AuthorAvatar } from './author-avatar';
 import { DiscussionNote } from './discussion-note';
 import { DiscussionReply } from './discussion-reply';
+import { DiscussionSystemEvent } from './discussion-system-event';
 
 export const DiscussionThread = withPropsViewModel(
   DiscussionThreadVM,
@@ -34,6 +35,20 @@ export const DiscussionThread = withPropsViewModel(
     } = model.payload;
     const [firstNote, ...replies] = discussion.notes;
     if (!firstNote) return null;
+    const { markdownScope } = noteProps;
+    if (firstNote.system && !replies.length) {
+      return (
+        <>
+          <div className="mr-discussion-rail-avatar" aria-hidden>
+            <AuthorAvatar note={firstNote} />
+          </div>
+          <DiscussionSystemEvent
+            note={firstNote}
+            markdownScope={markdownScope}
+          />
+        </>
+      );
+    }
 
     const { resolved, expanded } = model;
     const position = getDiscussionPosition(discussion);
@@ -103,13 +118,20 @@ export const DiscussionThread = withPropsViewModel(
 
           {(!threaded || expanded) && (
             <>
-              <DiscussionNote
-                key={firstNote.id}
-                {...noteProps}
-                note={firstNote}
-                discussionId={discussion.id}
-                showAvatar={false}
-              />
+              {firstNote.system ? (
+                <DiscussionSystemEvent
+                  note={firstNote}
+                  markdownScope={markdownScope}
+                />
+              ) : (
+                <DiscussionNote
+                  key={firstNote.id}
+                  {...noteProps}
+                  note={firstNote}
+                  discussionId={discussion.id}
+                  showAvatar={false}
+                />
+              )}
               {replies.length > 0 && (
                 <div className="mr-discussion-replies">
                   {replies.map((note) => {
@@ -118,6 +140,12 @@ export const DiscussionThread = withPropsViewModel(
                       <div className="mr-discussion-version-note" key={note.id}>
                         <DiffThreadVersionHint {...hint} />
                       </div>
+                    ) : note.system ? (
+                      <DiscussionSystemEvent
+                        key={note.id}
+                        note={note}
+                        markdownScope={markdownScope}
+                      />
                     ) : (
                       <DiscussionNote
                         key={note.id}

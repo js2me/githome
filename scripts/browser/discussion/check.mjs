@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { mockProxy } from '../mock-proxy.mjs';
-import { body, createFixture, discussionPath, filePath, host, iid, lineChange, oldFilePath, projectId } from './fixture.mjs';
+import { body, createFixture, discussionPath, filePath, host, iid, lineChange, oldFilePath, projectId, systemActivity } from './fixture.mjs';
 
 const diffRow = '[data-discussion-diff-line]';
 const selectedRow = `${diffRow}[data-selected="true"]`;
 const fileLabel = '.mr-discussion-diff-path';
 const hintSelector = '[data-diff-thread-version-hint]';
+const systemEvent = '.mr-discussion-system-event';
 const exactButton = (label) => `::-p-aria([name=${JSON.stringify(label)}][role="button"])`;
 const clickButton = async (item, label) => {
   const button = await item.waitForSelector(exactButton(label), { visible: true });
@@ -77,14 +78,50 @@ export async function checkDiscussion({ browser, base, check }) {
     assert.match(contextRow.code, /auditHistoricalSession/);
     assert.equal(fixture.historyReads.length, 1, 'threads on the same historical version share one diff fetch');
 
-    step = 'preserve unavailable, general and system notes';
+    step = 'preserve unavailable and general notes';
     const unavailable = await inspect(body.unavailable, fileLabel);
     assert.ok((await unavailable.$eval(fileLabel, label => label.textContent)).includes(filePath));
     await page.waitForFunction(item => item.textContent.includes('Diff context is unavailable for this thread.'), {}, unavailable);
     assert.equal(await unavailable.$(selectedRow), null);
     const general = await inspect(body.general, 'p');
     assert.equal(await general.$(fileLabel), null);
-    await page.locator(`.mr-overview-content ::-p-text(${body.system})`).wait();
+
+    step = 'render short system events as a compact one-line timeline';
+    await page.waitForSelector(`${systemEvent} .mr-discussion-event-body a`);
+    const readEvents = () => page.$$eval(systemEvent, events => events.map(event => {
+      const author = event.querySelector('.mr-discussion-event-author');
+      const body = event.querySelector('.mr-discussion-event-body');
+      const time = event.querySelector('time');
+      const link = body.querySelector('a');
+      const range = document.createRange();
+      const centers = [author, body, time].flatMap(element => {
+        range.selectNodeContents(element);
+        return [...range.getClientRects()].filter(rect => rect.width > 0)
+          .map(rect => rect.top + rect.height / 2);
+      });
+      const { top, bottom, height, right } = event.getBoundingClientRect();
+      return {
+        author: author.textContent.trim(), body: body.textContent.trim(), date: time.getAttribute('datetime'),
+        link: link ? { text: link.textContent, href: link.href } : null,
+        text: event.innerText, top, bottom, height, right,
+        linesAligned: centers.length >= 3 && Math.max(...centers) - Math.min(...centers) <= 4,
+      };
+    }));
+    const events = await readEvents();
+    assert.deepEqual(events.map(({ body }) => body), [
+      systemActivity.description, systemActivity.description, `mentioned in ${systemActivity.linkText}`,
+    ]);
+    assert.deepEqual(events.map(({ date }) => date), systemActivity.dates);
+    assert.equal(events.at(-1).link?.href, systemActivity.href);
+    for (const [index, event] of events.entries()) {
+      assert.equal(event.author, systemActivity.author.name);
+      assert.ok(!event.text.includes(`@${systemActivity.author.username}`));
+      assert.ok(event.linesAligned && event.height > 0 && event.height <= 42, JSON.stringify(event));
+      if (index > 0) {
+        const gap = event.top - events[index - 1].bottom;
+        assert.ok(gap >= -1 && gap <= 12, `system event gap: ${gap}px`);
+      }
+    }
 
     step = 'keep the file card inside the mobile viewport';
     await page.setViewport({ width: 360, height: 800 });
@@ -93,6 +130,10 @@ export async function checkDiscussion({ browser, base, check }) {
       const { clientWidth, scrollWidth } = document.documentElement;
       return end <= clientWidth + 1 && scrollWidth <= clientWidth + 1;
     }, {}, current);
+    step = 'keep short system events on one line within a narrow viewport';
+    const mobileEvents = await readEvents();
+    assert.ok(mobileEvents.every(event => event.right <= 361));
+    for (const event of mobileEvents) assert.ok(event.linesAligned, JSON.stringify(event));
     await page.setViewport({ width: 1280, height: 800 });
 
     step = 'collapse the thread, then reply to it';
@@ -144,13 +185,16 @@ export async function checkDiscussion({ browser, base, check }) {
     }, {}, filePath, lineChange.versionId);
     await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('useCurrentSession'));
     assert.deepEqual(errors, []);
-    check('Discussion shows the original diff, supports thread actions and links to the line change in Changes', true);
+    check('Discussion keeps system events compact, shows the original diff and supports thread actions', true);
   } catch (error) {
-    const visibleText = await page.evaluate(() => {
+    const visibleText = await page.evaluate((step) => {
+      if (step.includes('system events')) {
+        return document.querySelector('.mr-overview-content')?.innerText.slice(-500);
+      }
       const current = [...document.querySelectorAll('.mr-discussion-thread')]
         .find(thread => thread.querySelector('.mr-discussion-diff-tag')?.textContent?.includes('201'));
       return current?.innerText.slice(-500) ?? document.body.innerText.slice(0, 500);
-    }).catch(() => '');
+    }, step).catch(() => '');
     check(`Discussion can ${step}`, false, [error.message, visibleText, ...errors].filter(Boolean).join('\n'));
   } finally {
     await context.close();
