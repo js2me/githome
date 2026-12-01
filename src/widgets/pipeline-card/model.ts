@@ -234,13 +234,14 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
   @actionBound
   async runJobs(jobs: readonly GitLabJobDC[]) {
     const connection = this.globals.stores.settings.activeConnection;
-    if (!connection || !this.canRunJobs || this.busyPipeline) return;
+    if (!connection || this.busyPipeline) return;
     const scope = this.pipelineKey;
     await this.jobRunner.run(jobs, {
       scope,
       connection,
       projectId: this.payload.projectId,
       signal: this.unmountSignal,
+      allowStatusFallback: this.canRunJobs,
       refresh: async () => {
         if (scope !== this.pipelineKey) return;
         this.payload.onRefreshHistory();

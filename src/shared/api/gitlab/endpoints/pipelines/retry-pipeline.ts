@@ -4,13 +4,13 @@ import type { GitLabPipelineDC } from '../../data-contracts';
 
 export const retryPipeline = (
   connection: GitLabConnection,
-  projectId: number,
+  projectId: number | string,
   pipelineId: number,
   signal?: AbortSignal,
 ): Promise<GitLabPipelineDC> =>
   gitlabPost(
     connection,
-    `/projects/${projectId}/pipelines/${pipelineId}/retry`,
+    `/projects/${encodeURIComponent(projectId)}/pipelines/${pipelineId}/retry`,
     {},
     signal,
   );

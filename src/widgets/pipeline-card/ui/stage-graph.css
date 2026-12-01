@@ -1,28 +1,41 @@
 .pipeline-graph {
-  display: flex;
-  align-items: flex-start;
-  gap: 2rem;
   max-height: min(25rem, 48dvh);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 1.5rem;
+  overflow-anchor: none;
+  scrollbar-width: auto;
   border-radius: 0.5rem;
   background: var(--glass-canvas);
   box-shadow: inset 0 0 0 1px var(--glass-border);
   color: var(--color-fg-default);
 }
 
-.pipeline-graph-stage {
+.pipeline-graph-content {
+  --graph-column-width: min(16rem, 73vw);
   position: relative;
-  flex: 0 0 min(16.0625rem, 100%);
+  display: flex;
+  align-items: flex-start;
+  gap: 2rem;
+  width: max-content;
+  min-width: 100%;
+  padding: 1.5rem;
+}
+
+.pipeline-graph-stage,
+.pipeline-graph-relations {
+  position: relative;
+  flex: 0 0 var(--graph-column-width);
   min-width: 0;
+}
+
+.pipeline-graph-stage {
   padding: 0.3125rem;
   border-radius: 0.75rem;
   background: var(--glass-hover);
   box-shadow: inset 0 0 0 1px var(--glass-border);
 }
 
-.pipeline-graph-stage + .pipeline-graph-stage::before {
+.pipeline-graph-content[data-view="stage"] .pipeline-graph-stage + .pipeline-graph-stage::before {
   position: absolute;
   top: 1.125rem;
   left: -2rem;
@@ -30,6 +43,74 @@
   height: 2px;
   background: color-mix(in srgb, var(--color-fg-muted) 60%, transparent);
   content: "";
+}
+
+.pipeline-graph-relations h3 {
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.pipeline-graph-relation {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.5rem;
+  background: var(--glass-hover);
+  font-size: 0.875rem;
+}
+
+.pipeline-graph-relation-kind {
+  display: inline-block;
+  border-radius: 1rem;
+  padding: 0 0.375rem;
+  background: var(--color-info-surface);
+  color: var(--color-fg-link);
+  font-size: 0.75rem;
+}
+
+.pipeline-graph-view-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.5rem;
+}
+
+.pipeline-graph-view-toggle button {
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+}
+
+.pipeline-graph-view-toggle button[aria-pressed="true"] {
+  background: var(--glass-selected);
+}
+
+.pipeline-graph-view-toggle button:focus-visible {
+  outline-offset: -2px;
+}
+
+.pipeline-graph-view-toggle button:disabled {
+  opacity: 0.5;
+}
+
+.pipeline-graph-dependency-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--color-fg-muted);
+  stroke-width: 1.5;
+}
+
+.pipeline-graph-dependency-lines path[data-active="true"] {
+  stroke: var(--color-brand);
+  stroke-width: 2.5;
 }
 
 .pipeline-graph-stage-header {
@@ -80,7 +161,8 @@
   white-space: nowrap;
 }
 
-.pipeline-graph-job-name:hover {
+.pipeline-graph-job-name:hover,
+.pipeline-graph-job[data-highlighted="true"] .pipeline-graph-job-name {
   background: var(--glass-hover);
 }
 
@@ -110,7 +192,7 @@
 }
 
 @media (max-width: 640px) {
-  .pipeline-graph {
+  .pipeline-graph-content {
     padding: 0.75rem;
   }
 }

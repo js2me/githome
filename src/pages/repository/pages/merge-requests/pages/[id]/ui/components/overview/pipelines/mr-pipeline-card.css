@@ -2,6 +2,8 @@
   --mr-pipeline-accent: var(--color-fg-muted);
   --mr-pipeline-border: color-mix(in srgb, var(--mr-pipeline-accent) 44%, var(--color-border-default));
   --mr-pipeline-surface: color-mix(in srgb, var(--mr-pipeline-accent) 7%, var(--color-canvas-overlay));
+  position: relative;
+  isolation: isolate;
   container-type: inline-size;
   min-width: 0;
   border: 1px solid var(--mr-pipeline-border);
@@ -24,6 +26,10 @@
 
 .mr-pipeline-card[data-tone="manual"] {
   --mr-pipeline-accent: var(--color-pipeline-manual);
+}
+
+.mr-pipeline-card:has(.mr-pipeline-card-details:hover) {
+  border-color: var(--mr-pipeline-accent);
 }
 
 .mr-pipeline-card-header {
@@ -66,6 +72,28 @@
   margin-inline-start: auto;
   padding: 3px 5px;
   border-radius: 6px;
+}
+
+.mr-pipeline-card-details::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: 9px;
+  content: "";
+}
+
+.mr-pipeline-card-details:focus-visible {
+  outline: none;
+}
+
+.mr-pipeline-card-details:focus-visible::after {
+  outline: 2px solid var(--glass-accent);
+  outline-offset: -2px;
+}
+
+.mr-pipeline-card :is(a, .mr-pipeline-environment-action, .mr-pipeline-mini-graph) {
+  position: relative;
+  z-index: 2;
 }
 
 .mr-pipeline-mini-graph {

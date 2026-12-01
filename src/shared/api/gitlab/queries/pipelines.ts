@@ -3,6 +3,7 @@ import type {
   GitLabJobDC,
   GitLabMergeRequestDC,
   GitLabPipelineDC,
+  GitLabPipelineGraphMetadataDC,
   GitLabPipelineSummaryDC,
   GitLabPipelineUserDC,
 } from '@/shared/api/gitlab/data-contracts';
@@ -26,6 +27,46 @@ export const createPipelineJobsQuery = defineGitlabApiQuery<
   ],
   queryFn: ({ connection, projectId, pipelineId, signal }) =>
     gitlabApi.getPipelineJobs(connection, projectId, pipelineId, signal),
+});
+
+export const createPipelineGraphMetadataQuery = defineGitlabApiQuery<
+  GitLabPipelineGraphMetadataDC,
+  { projectPath: string; pipelineId: number }
+>({
+  queryKey: ({ connection, projectPath, pipelineId }) => [
+    'pipeline-graph-metadata',
+    ...gitlabConnectionKey(connection),
+    projectPath,
+    pipelineId,
+  ],
+  queryFn: ({ connection, projectPath, pipelineId, signal }) =>
+    gitlabApi.getPipelineGraphMetadata(
+      connection,
+      projectPath,
+      pipelineId,
+      signal,
+    ),
+  queryOptions: { retry: false },
+});
+
+export const createPipelineJobHistoryQuery = defineGitlabApiQuery<
+  GitLabJobDC[],
+  { projectPath: string; pipelineId: number }
+>({
+  queryKey: ({ connection, projectPath, pipelineId }) => [
+    'pipeline-job-history',
+    ...gitlabConnectionKey(connection),
+    projectPath,
+    pipelineId,
+  ],
+  queryFn: ({ connection, projectPath, pipelineId, signal }) =>
+    gitlabApi.getPipelineJobHistory(
+      connection,
+      projectPath,
+      pipelineId,
+      signal,
+    ),
+  queryOptions: { retry: false },
 });
 
 export const createPipelineJobTraceQuery = defineGitlabApiQuery<

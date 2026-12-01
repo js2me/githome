@@ -12,15 +12,33 @@ interface PipelineJobRowProps {
   expanded: boolean;
   detailsId: string;
   actions?: ReactNode;
+  metadata?: ReactNode;
+  highlighted?: boolean;
   onToggle: () => void;
 }
 
 export const PipelineJobRow = observer(
-  ({ job, expanded, detailsId, actions, onToggle }: PipelineJobRowProps) => (
-    <li className="pipeline-graph-job">
+  ({
+    job,
+    expanded,
+    detailsId,
+    actions,
+    metadata,
+    highlighted,
+    onToggle,
+  }: PipelineJobRowProps) => (
+    <li
+      className="pipeline-graph-job"
+      data-pipeline-job-id={job.id}
+      data-highlighted={highlighted || undefined}
+    >
       <button
         type="button"
-        aria-label={t('pipelines.logForJob', { v1: job.name })}
+        aria-label={
+          job.kind === 'trigger'
+            ? `${job.name} — ${t('pipelines.trigger')}`
+            : t('pipelines.logForJob', { v1: job.name })
+        }
         aria-description={pipelineStatusLabel(job.status)}
         aria-expanded={expanded}
         aria-controls={detailsId}
@@ -29,8 +47,21 @@ export const PipelineJobRow = observer(
         title={job.name}
       >
         <PipelineStatus status={job.status} iconOnly />
-        <span>{job.name}</span>
+        <span className="flex min-w-0 flex-col items-start gap-0.5">
+          <span className="max-w-full truncate">{job.name}</span>
+          {job.kind === 'trigger' && (
+            <span className="rounded-full bg-info-surface px-1.5 text-fg-link text-xs">
+              {t('pipelines.trigger')}
+            </span>
+          )}
+          {job.retried && (
+            <span className="rounded-full bg-[var(--glass-hover)] px-1.5 text-fg-muted text-xs">
+              {t('pipelines.retriedAttempt')}
+            </span>
+          )}
+        </span>
       </button>
+      {metadata}
       {actions}
     </li>
   ),

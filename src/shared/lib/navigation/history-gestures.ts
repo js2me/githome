@@ -3,6 +3,12 @@ const intentDistance = 12;
 const swipeDistance = 90;
 const horizontalBias = 1.5;
 
+export interface HistoryGesturePreview {
+  direction: -1 | 1;
+  progress: number;
+  committed: boolean;
+}
+
 const keepsHorizontalScroll = (path: EventTarget[]) =>
   path.some((target) => {
     if (!(target instanceof Element)) return false;
@@ -30,16 +36,35 @@ const keepsHorizontalScroll = (path: EventTarget[]) =>
 export function connectHistoryGestures(
   target: EventTarget,
   navigate: (direction: -1 | 1) => void,
+  options?: {
+    canNavigate?: (direction: -1 | 1) => boolean;
+    preview?: (state: HistoryGesturePreview | null) => void;
+  },
 ) {
   let lastEventAt = -Infinity;
   let axis: 'pending' | 'horizontal' | 'blocked' = 'pending';
   let horizontal = 0;
   let vertical = 0;
   let packets = 0;
+  let dismissTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const hidePreview = () => {
+    if (dismissTimer === undefined) return;
+    clearTimeout(dismissTimer);
+    dismissTimer = undefined;
+    options?.preview?.(null);
+  };
+  const showPreview = (state: HistoryGesturePreview) => {
+    if (!options?.preview) return;
+    clearTimeout(dismissTimer);
+    options.preview(state);
+    dismissTimer = setTimeout(hidePreview, gestureGap);
+  };
 
   const onWheel = (input: Event) => {
     const event = input as WheelEvent;
     if (event.timeStamp - lastEventAt >= gestureGap) {
+      hidePreview();
       axis = 'pending';
       horizontal = vertical = packets = 0;
     }
@@ -56,6 +81,7 @@ export function connectHistoryGestures(
       event.shiftKey
     ) {
       axis = 'blocked';
+      hidePreview();
       return;
     }
 
@@ -78,14 +104,30 @@ export function connectHistoryGestures(
         : 'horizontal';
     }
 
-    if (axis !== 'horizontal' || packets < 3 || distance < swipeDistance) {
+    if (axis !== 'horizontal' || distance < intentDistance) {
+      hidePreview();
       return;
     }
+    const direction = horizontal < 0 ? -1 : 1;
+    if (options?.canNavigate?.(direction) === false) {
+      hidePreview();
+      return;
+    }
+    const committed = packets >= 3 && distance >= swipeDistance;
+    showPreview({
+      direction,
+      progress: Math.min(distance / swipeDistance, 1),
+      committed,
+    });
+    if (!committed) return;
     // Momentum wheel events belong to the same gesture, even after navigation.
     axis = 'blocked';
-    navigate(horizontal < 0 ? -1 : 1);
+    navigate(direction);
   };
 
   target.addEventListener('wheel', onWheel, { passive: true });
-  return () => target.removeEventListener('wheel', onWheel);
+  return () => {
+    hidePreview();
+    target.removeEventListener('wheel', onWheel);
+  };
 }

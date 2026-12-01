@@ -171,12 +171,7 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   async runJobs(jobs: readonly GitLabJobDC[]) {
     const run = this.selectedPipeline;
     const connection = this.globals.stores.settings.activeConnection;
-    if (
-      !run ||
-      !connection ||
-      !this.pipelineList.canManageJobs ||
-      this.pipelineList.busyPipelineId === run.id
-    )
+    if (!run || !connection || this.pipelineList.busyPipelineId === run.id)
       return;
 
     const scope = this.jobScope(run);
@@ -185,6 +180,7 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
       connection,
       projectId: run.project_id,
       signal: this.unmountSignal,
+      allowStatusFallback: this.pipelineList.canManageJobs,
       refresh: async () => {
         if (
           this.parentViewModel.projectId !== run.project_id ||

@@ -7,6 +7,7 @@
  * Usage:  node scripts/browser-check.mjs
  * Env:    BASE=http://localhost:1420  CHROME_PATH=/usr/bin/google-chrome
  *         GITHOME_SCREENSHOTS=/existing/folder captures the workspace with mock data
+ *         GITHOME_PIPELINE_PARITY=1 runs only the GitLab pipeline parity check
  *
  * How it works: injects a fake connection into localStorage
  * (`githome:connections` -> gitlab.mock) and intercepts all
@@ -39,8 +40,10 @@
  * - avatar titles map to the right authors, zero page/console errors
  */
 import puppeteer from 'puppeteer-core';
+import { checkHistoryGestures } from './browser/history-gestures.mjs';
 import { mockProxy } from './browser/mock-proxy.mjs';
 import { checkPipelineEnvironments, createEnvironmentFixture } from './browser/pipeline-environments.mjs';
+import { checkPipelineParity, createPipelineParityFixture } from './browser/pipeline-parity.mjs';
 import { checkRequestDescription, descriptionFixture, descriptionFixtureHtml } from './browser/request-description.mjs';
 import { checkVideoAttachment, videoAttachmentApiPath, videoAttachmentBody, videoAttachmentBytes, videoAttachmentHtml } from './browser/video-attachment.mjs';
 
@@ -48,6 +51,7 @@ const BASE = process.env.BASE ?? 'http://localhost:1420';
 const screenshotDir = process.env.GITHOME_SCREENSHOTS;
 const environmentFixture = createEnvironmentFixture();
 const reviewPerf = process.env.GITHOME_REVIEW_PERF === '1';
+const pipelineParityOnly = process.env.GITHOME_PIPELINE_PARITY === '1';
 let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
@@ -197,6 +201,7 @@ const pipeline = {
   source: 'merge_request_event', sha: 'head-sha', duration: 82,
   web_url: 'https://gitlab.mock/group/alpha/-/pipelines/4821', created_at: '2026-07-27T08:00:00Z',
 };
+const pipelineParityFixture = createPipelineParityFixture(pipeline);
 const linkedPipeline = {
   ...pipeline, id: 4819, ref: 'older-branch',
   web_url: 'https://gitlab.mock/group/alpha/-/pipelines/4819',
@@ -389,6 +394,11 @@ const closeWrites = [];
 const route = (url, postData, token, method) => {
   const { pathname, searchParams } = new URL(url);
   const p = pathname.replace('/git-proxy/gitlab.mock', '');
+  const parity = pipelineParityFixture.route(p, postData, method);
+  if (parity !== undefined) return parity;
+  if (/\/pipelines\/\d+\/test_report_summary$/.test(p)) {
+    return { total: { count: 0, time: 0, success: 0, failed: 0, skipped: 0, error: 0 }, test_suites: [] };
+  }
   if (p === '/api/v4/user') {
     accountProfileRequests.push(token);
     return accountProfiles.get(token) ?? {};
@@ -809,7 +819,8 @@ const route = (url, postData, token, method) => {
       return { data: { project: Object.fromEntries(runs.map(([key, id]) =>
         [key, { user: users[id] ?? null }])) } };
     }
-    if (query?.includes('PipelineStageOrder') && variables.id === 'gid://gitlab/Ci::Pipeline/4821') {
+    if ((query?.includes('PipelineStageOrder') || query?.includes('PipelineGraphMetadata')) &&
+      variables.id === 'gid://gitlab/Ci::Pipeline/4821' && !testDeploymentActions) {
       return { data: { project: { pipeline: { stages: {
         nodes: [{ name: 'test' }, { name: 'build' }, { name: 'deploy-dev' }],
         pageInfo: { hasNextPage: false, endCursor: null },
@@ -834,7 +845,12 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf) {
+if (!reviewPerf && !pipelineParityOnly) {
+try {
+  await checkHistoryGestures({ browser, base: BASE, check });
+} catch (error) {
+  check('desktop trackpad history previews', false, String(error));
+}
 const localePage = await browser.newPage();
 try {
   await localePage.setExtraHTTPHeaders({ 'Accept-Language': 'ru-RU' });
@@ -1089,6 +1105,16 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
     req.continue();
   }
 });
+
+if (pipelineParityOnly) {
+  try {
+    await checkPipelineParity({ page, base: BASE, check, fixture: pipelineParityFixture });
+    check('pipeline parity has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
 
 if (reviewPerf) {
   try {
@@ -3868,11 +3894,13 @@ try {
 }
 
 const pipelineManagerViewport = page.viewport();
+await checkPipelineParity({ page, base: BASE, check, fixture: pipelineParityFixture });
 try {
   const mrPath = '/repository/1/merge-requests/156';
   const pipelinesPath = '/repository/1/pipelines';
   const pipelinesTab = '.workbench-tab-target[title="group/alpha · Пайплайны"]';
-  const managerTrigger = 'section[aria-label="Пайплайн MR"] button[aria-haspopup="dialog"]';
+  const card = '.mr-pipeline-card[aria-label="Пайплайн MR"]';
+  const managerTrigger = `${card} button[aria-haspopup="dialog"]`;
   const manager = 'dialog.pipeline-manager[open]';
   const settingsTrigger = '.workbench-header button[aria-label="Настройки"]';
   const settings = 'dialog[aria-labelledby="settings-title"][open]';
@@ -3886,8 +3914,18 @@ try {
     await page.setViewport({ width, height: 640 });
     await page.goto(BASE + mrPath, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(managerTrigger, { visible: true, timeout: 5000 });
-    await page.click(managerTrigger);
+    const link = `${card} a[href$="/4821"]`;
+    await page.$eval(link, anchor => anchor.addEventListener('click', event => {
+      event.preventDefault();
+      anchor.dataset.clicked = 'true';
+    }, { once: true }));
+    await page.click(link);
+    check(`the GitLab link remains separately clickable at ${width}px`,
+      await page.$eval(link, anchor => anchor.dataset.clicked === 'true') && !await page.$(manager));
+
+    await page.click(`${card} .mr-pipeline-card-icon`);
     const dialog = await page.waitForSelector(manager, { visible: true, timeout: 5000 });
+    check(`clicking the pipeline card outside its arrow opens the manager at ${width}px`, true);
     check(`the pipeline manager fits below the workspace header at ${width}px`,
       await dialog.evaluate(pipelineDialog => {
         const header = document.querySelector('.workbench-header').getBoundingClientRect();

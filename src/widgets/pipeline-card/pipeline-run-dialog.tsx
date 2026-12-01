@@ -101,15 +101,12 @@ export const PipelineRunDialog = withPropsViewModel(
           .filter(Boolean)
           .join('\n')}
         onClose={onClose}
-        jobControls={
-          model.canRunJobs
-            ? {
-                blocked: Boolean(busyPipeline),
-                pendingAction: model.pendingJobAction,
-                run: model.runJobs,
-              }
-            : undefined
-        }
+        jobControls={{
+          allowStatusFallback: model.canRunJobs,
+          blocked: Boolean(busyPipeline),
+          pendingAction: model.pendingJobAction,
+          run: model.runJobs,
+        }}
       />
     );
   },

@@ -26,6 +26,8 @@ export const PipelineJobDetails = observer(
     const duration = durationLabel(job.duration);
     const queued = durationLabel(job.queued_duration);
     const runner = job.runner?.description || job.runner?.name;
+    const isTrigger = job.kind === 'trigger';
+    const downstreamPipeline = job.downstream_pipeline;
     const metadata = [
       { label: t('pipelines.duration'), value: duration },
       { label: t('pipelines.jobQueuedDuration'), value: queued },
@@ -53,17 +55,26 @@ export const PipelineJobDetails = observer(
             {job.name}
           </h3>
           <PipelineStatus status={job.status} />
-          {logSource && job.web_url && (
-            <a
-              href={job.web_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-fg-link text-xs hover:underline"
-            >
-              {t('forge.openJobLog')}
-              <ArrowUpRightFromSquare className="size-3" aria-hidden />
-            </a>
+          {isTrigger && (
+            <span className="rounded-full bg-info-surface px-1.5 text-fg-link text-xs">
+              {t('pipelines.trigger')}
+            </span>
           )}
+          {job.web_url &&
+            (logSource ||
+              isTrigger ||
+              job.status === 'manual' ||
+              job.action === 'play') && (
+              <a
+                href={job.web_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-fg-link text-xs hover:underline"
+              >
+                {t(logSource ? 'forge.openJobLog' : 'common.openInGitLab')}
+                <ArrowUpRightFromSquare className="size-3" aria-hidden />
+              </a>
+            )}
           {job.web_url && (
             <PipelineCopyButton
               key={job.id}
@@ -93,14 +104,35 @@ export const PipelineJobDetails = observer(
             {job.failure_reason.replaceAll('_', ' ')}
           </p>
         )}
-        <JobLog
-          key={job.id}
-          projectId={projectId}
-          source={logSource}
-          jobId={job.id}
-          name={job.name}
-          status={job.status}
-        />
+        {isTrigger ? (
+          downstreamPipeline && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <PipelineStatus status={downstreamPipeline.status} />
+              {downstreamPipeline.web_url ? (
+                <a
+                  href={downstreamPipeline.web_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-fg-link hover:underline"
+                >
+                  {t('pipelines.pipelineNumber', { id: downstreamPipeline.id })}
+                  <ArrowUpRightFromSquare className="size-3" aria-hidden />
+                </a>
+              ) : (
+                t('pipelines.pipelineNumber', { id: downstreamPipeline.id })
+              )}
+            </div>
+          )
+        ) : (
+          <JobLog
+            key={job.id}
+            projectId={projectId}
+            source={logSource}
+            jobId={job.id}
+            name={job.name}
+            status={job.status}
+          />
+        )}
       </section>
     );
   },

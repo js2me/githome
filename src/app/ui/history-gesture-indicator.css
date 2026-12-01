@@ -1,0 +1,36 @@
+.history-gesture-indicator {
+  position: fixed;
+  z-index: 90;
+  top: 50%;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  translate: 0 -50%;
+  transform: translateX(var(--history-gesture-shift));
+  pointer-events: none;
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  background: var(--glass-overlay);
+  box-shadow: var(--glass-float-shadow);
+  color: var(--color-fg-default);
+}
+
+.history-gesture-indicator[data-direction="back"] {
+  left: calc(var(--app-safe-left) + 14px);
+}
+
+.history-gesture-indicator[data-direction="forward"] {
+  right: calc(var(--app-safe-right) + 14px);
+}
+
+.history-gesture-indicator[data-committed="true"] {
+  border-color: var(--glass-accent);
+  color: var(--glass-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-gesture-indicator {
+    transform: none;
+  }
+}

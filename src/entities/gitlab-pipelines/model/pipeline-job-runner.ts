@@ -14,6 +14,8 @@ interface JobRunContext {
   projectId: number;
   signal: AbortSignal;
   refresh: () => Promise<unknown>;
+  allowStatusFallback?: boolean;
+  confirm?: (message: string) => boolean;
 }
 
 const operations = {
@@ -21,6 +23,9 @@ const operations = {
   retry: 'retryPipelineJob',
   cancel: 'cancelPipelineJob',
 } as const;
+
+const confirmJob = (message: string) =>
+  typeof window !== 'undefined' && window.confirm(message);
 
 export class PipelineJobRunner {
   private readonly pending = observable.map<string, PipelineJobAction>();
@@ -48,27 +53,54 @@ export class PipelineJobRunner {
 
   @actionBound
   async run(jobs: readonly GitLabJobDC[], context: JobRunContext) {
-    const { connection, projectId, scope, signal, refresh } = context;
+    const {
+      connection,
+      projectId,
+      scope,
+      signal,
+      refresh,
+      confirm = confirmJob,
+    } = context;
+    if (signal.aborted) return;
+
+    const seen = new Set<string>();
     const tasks = jobs.flatMap((job) => {
-      const action = pipelineJobAction(job.status);
+      const action = pipelineJobAction(job, context.allowStatusFallback);
       const key = `${scope}/${job.id}`;
-      if (!action || this.pending.has(key)) return [];
-      this.pending.set(key, action);
-      this.errors.delete(key);
+      if (!action || this.pending.has(key) || seen.has(key)) return [];
+      seen.add(key);
       return [{ job, action, key }];
     });
-    if (!tasks.length) return;
+    if (
+      !tasks.length ||
+      !tasks.every(
+        ({ job, action }) =>
+          (action !== 'play' && action !== 'retry') ||
+          !job.manual_confirmation ||
+          confirm(job.manual_confirmation),
+      )
+    )
+      return;
+
+    for (const { key, action } of tasks) {
+      this.pending.set(key, action);
+      this.errors.delete(key);
+    }
 
     try {
       const results = await Promise.all(
         tasks.map(async ({ job, action, key }) => {
           try {
-            await gitlabApi[operations[action]](
-              connection,
-              projectId,
-              job.id,
-              signal,
-            );
+            if (action === 'unschedule') {
+              await gitlabApi.unschedulePipelineJob(connection, job.id, signal);
+            } else {
+              await gitlabApi[operations[action]](
+                connection,
+                projectId,
+                job.id,
+                signal,
+              );
+            }
             return true;
           } catch (error) {
             if (!signal.aborted)

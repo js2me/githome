@@ -49,3 +49,59 @@ it('ignores diagonal and vertical scrolling, modified gestures, and isolated whe
 
   expect(navigate).not.toHaveBeenCalled();
 });
+
+it('previews a gesture before committing and clears a cancelled gesture', () => {
+  vi.useFakeTimers();
+  const target = new EventTarget();
+  const navigate = vi.fn();
+  const preview = vi.fn();
+  const disconnect = connectHistoryGestures(target, navigate, { preview });
+  try {
+    wheel(target, 0, { deltaX: -20 });
+    expect(preview).toHaveBeenLastCalledWith({
+      direction: -1,
+      progress: 20 / 90,
+      committed: false,
+    });
+    wheel(target, 16, { deltaX: 18 });
+    expect(preview).toHaveBeenLastCalledWith(null);
+    expect(navigate).not.toHaveBeenCalled();
+
+    wheel(target, 300, { deltaX: 30 });
+    expect(preview).toHaveBeenLastCalledWith({
+      direction: 1,
+      progress: 30 / 90,
+      committed: false,
+    });
+    vi.advanceTimersByTime(180);
+    expect(preview).toHaveBeenLastCalledWith(null);
+    expect(navigate).not.toHaveBeenCalled();
+
+    for (const time of [600, 616, 632]) wheel(target, time, { deltaX: 30 });
+    expect(preview).toHaveBeenLastCalledWith({
+      direction: 1,
+      progress: 1,
+      committed: true,
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(1);
+    vi.advanceTimersByTime(180);
+    expect(preview).toHaveBeenLastCalledWith(null);
+  } finally {
+    disconnect();
+    vi.useRealTimers();
+  }
+});
+
+it('does not preview or traverse history when the direction is unavailable', () => {
+  const target = new EventTarget();
+  const navigate = vi.fn();
+  const preview = vi.fn();
+  const disconnect = connectHistoryGestures(target, navigate, {
+    canNavigate: () => false,
+    preview,
+  });
+  for (const time of [0, 16, 32]) wheel(target, time);
+  expect(preview).not.toHaveBeenCalled();
+  expect(navigate).not.toHaveBeenCalled();
+  disconnect();
+});

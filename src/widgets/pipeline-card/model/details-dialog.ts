@@ -2,21 +2,44 @@ import { actionBound, computed, observable, reaction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
-import type { PipelineJobAction } from '@/entities/gitlab-pipelines';
-import type { GitLabJobDC } from '@/shared/api/gitlab';
-import { createPipelineStageOrderQuery } from '@/shared/api/gitlab/queries/pipelines';
+import {
+  isPipelineActive,
+  type PipelineJobAction,
+} from '@/entities/gitlab-pipelines';
+import type {
+  GitLabJobDC,
+  GitLabPipelineRelationDC,
+} from '@/shared/api/gitlab';
+import {
+  createPipelineTestReportSummaryQuery,
+  refreshPipelineTestReport,
+} from '@/shared/api/gitlab/queries/pipeline-test-reports';
+import {
+  createPipelineGraphMetadataQuery,
+  createPipelineJobHistoryQuery,
+  createPipelineStageOrderQuery,
+} from '@/shared/api/gitlab/queries/pipelines';
 import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { getLocale } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { Globals } from '@/shared/model/globals';
+import {
+  groupPipelineStages,
+  mergePipelineGraphJobs,
+  mergePipelineJobHistory,
+  pipelineDependencyLayout,
+} from './graph/graph-layout';
 import type { JobLogSource } from './job-log';
+import { RelatedPipelineRun } from './related-run';
+
+export type PipelineDetailsTab = 'pipeline' | 'jobs' | 'failed' | 'tests';
 
 interface PipelineDetailsDialogProps {
   projectId?: number;
   jobLogSource?: JobLogSource;
   projectPath?: string;
   pipelineId: number;
-  pipeline?: { status?: string; ref?: string; web_url?: string };
+  pipeline?: { status?: string; ref?: string; web_url?: string; sha?: string };
   kindLabel?: string;
   manager?: { heading: string; history: ReactNode };
   jobs: readonly GitLabJobDC[];
@@ -26,6 +49,7 @@ interface PipelineDetailsDialogProps {
   actions?: ReactNode;
   moreJobs?: ReactNode;
   jobControls?: {
+    allowStatusFallback?: boolean;
     blocked?: boolean;
     pendingAction: (jobId: number) => PipelineJobAction | undefined;
     run: (jobs: readonly GitLabJobDC[]) => Promise<void>;
@@ -37,16 +61,120 @@ interface PipelineDetailsDialogProps {
 
 export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   readonly dialog = createRef<HTMLDialogElement>();
+  readonly contents = createRef<HTMLDivElement>();
   readonly closeButton = createRef<HTMLButtonElement>();
   readonly clipboard = new ClipboardFeedback(this.unmountSignal);
   readonly stageOrder;
+  readonly graphMetadata;
+  readonly testReportSummary;
+  readonly jobHistory;
+  readonly related: RelatedPipelineRun;
   @observable private accessor selectedJobId: number | null = null;
+  @observable accessor tab: PipelineDetailsTab = 'pipeline';
+  @observable accessor graphView: 'stage' | 'dependencies' = 'stage';
+  @observable accessor showDependencies = false;
   @observable accessor jobSearch = '';
   @observable accessor jobStatus = '';
 
+  @computed get pipelineId() {
+    return this.related.target?.id ?? this.payload.pipelineId;
+  }
+
+  @computed get projectId() {
+    return this.related.target
+      ? this.related.projectId
+      : this.payload.projectId;
+  }
+
+  @computed get projectPath() {
+    return this.related.target
+      ? this.related.projectPath
+      : this.payload.projectPath;
+  }
+
+  @computed get pipeline() {
+    return this.related.target ? this.related.pipeline : this.payload.pipeline;
+  }
+
+  @computed get runKey() {
+    return `${this.globals.stores.settings.activeId}/${this.projectId}/${this.pipelineId}`;
+  }
+
+  @computed get jobs(): readonly GitLabJobDC[] {
+    const jobs = this.related.target ? this.related.jobs : this.payload.jobs;
+    return mergePipelineGraphJobs(jobs, this.graphMetadata.data);
+  }
+
+  @computed get allJobs() {
+    return mergePipelineJobHistory(this.jobs, this.jobHistory.data ?? []);
+  }
+
+  @computed get upstream() {
+    return this.graphMetadata.data?.upstream;
+  }
+
+  @computed get downstream() {
+    return this.jobs.flatMap(({ name, downstream_pipeline }) =>
+      downstream_pipeline ? [{ name, pipeline: downstream_pipeline }] : [],
+    );
+  }
+
+  @computed get failedJobs() {
+    return this.jobs.filter(
+      ({ status, kind }) =>
+        status === 'failed' && (kind == null || kind === 'build'),
+    );
+  }
+
+  @computed get jobsCount() {
+    return this.graphMetadata.data?.totalJobs ?? this.allJobs.length;
+  }
+
+  @computed private get shouldLoadJobHistory() {
+    return (
+      this.tab === 'jobs' ||
+      ((this.graphMetadata.isSuccess || this.graphMetadata.isError) &&
+        this.graphMetadata.data?.totalJobs == null)
+    );
+  }
+
+  @computed get tabJobs() {
+    if (this.tab === 'jobs') return this.allJobs;
+    if (this.tab === 'failed') return this.failedJobs;
+    return this.jobs;
+  }
+
+  @computed get jobControls(): PipelineDetailsDialogProps['jobControls'] {
+    if (this.related.target)
+      return {
+        allowStatusFallback: this.related.canManage,
+        blocked: this.related.busy,
+        pendingAction: this.related.pendingJobAction,
+        run: this.runJobs,
+      };
+    const { jobControls } = this.payload;
+    return jobControls && { ...jobControls, run: this.runJobs };
+  }
+
+  @actionBound
+  async runJobs(jobs: readonly GitLabJobDC[]) {
+    const key = this.runKey;
+    if (this.related.target) await this.related.runJobs(jobs);
+    else await this.payload.jobControls?.run(jobs);
+    if (key === this.runKey) {
+      this.refreshGraph();
+      if (this.projectPath && this.shouldLoadJobHistory)
+        void this.jobHistory.refetch();
+    }
+  }
+
+  @computed get hasPipelineGraph() {
+    return Boolean(this.jobs.length || this.upstream || this.downstream.length);
+  }
+
   @computed
   get jobStatuses() {
-    const statuses = new Set(this.payload.jobs.map(({ status }) => status));
+    const statuses = new Set(this.tabJobs.map(({ status }) => status));
     if (this.jobStatus) statuses.add(this.jobStatus);
     return [...statuses];
   }
@@ -59,7 +187,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   @computed
   get visibleJobs() {
     const term = this.jobSearch.trim().toLowerCase();
-    return this.payload.jobs.filter(
+    return this.tabJobs.filter(
       (job) =>
         (!this.jobStatus || job.status === this.jobStatus) &&
         (!term ||
@@ -79,16 +207,39 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   }
 
   @actionBound
-  private resetRunState() {
+  selectTab(tab: PipelineDetailsTab) {
+    this.selectedJobId = null;
     this.jobSearch = '';
     this.jobStatus = '';
-    this.selectedJobId = null;
+    this.tab = tab;
+  }
+
+  @actionBound
+  selectGraphView(view: 'stage' | 'dependencies') {
+    this.graphView = view;
+  }
+
+  @actionBound
+  setShowDependencies(show: boolean) {
+    this.showDependencies = show;
+  }
+
+  @actionBound
+  openRelated(relation: GitLabPipelineRelationDC) {
+    this.related.open(relation, this.payload.pipelineId);
+  }
+
+  @actionBound
+  private resetRunState() {
+    this.selectTab('pipeline');
+    this.graphView = 'stage';
     this.clipboard.reset();
+    this.contents.current?.scrollTo({ top: 0 });
   }
 
   @actionBound
   copyPipelineLink() {
-    const url = this.payload.pipeline?.web_url;
+    const url = this.pipeline?.web_url;
     if (url) return this.clipboard.copy(() => url);
   }
 
@@ -97,12 +248,56 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
     params: ViewModelParams<PipelineDetailsDialogProps>,
   ) {
     super(globals, params);
+    this.related = new RelatedPipelineRun(globals, this.unmountSignal);
+    this.graphMetadata = createPipelineGraphMetadataQuery({
+      globals,
+      abortSignal: this.unmountSignal,
+      params: () =>
+        this.projectPath
+          ? { projectPath: this.projectPath, pipelineId: this.pipelineId }
+          : false,
+      queryOptions: {
+        refetchInterval: () => {
+          if (isPipelineActive(this.pipeline?.status ?? '')) return 5000;
+          return this.tab === 'pipeline' ? 10000 : false;
+        },
+      },
+    });
+    this.jobHistory = createPipelineJobHistoryQuery({
+      globals,
+      abortSignal: this.unmountSignal,
+      params: () =>
+        this.projectPath && this.shouldLoadJobHistory
+          ? { projectPath: this.projectPath, pipelineId: this.pipelineId }
+          : false,
+      queryOptions: {
+        refetchInterval: () =>
+          this.tab === 'jobs' && isPipelineActive(this.pipeline?.status ?? '')
+            ? 5000
+            : false,
+      },
+    });
     this.stageOrder = createPipelineStageOrderQuery({
       globals,
       abortSignal: this.unmountSignal,
       params: () => {
-        const { projectPath, pipelineId } = this.payload;
-        return projectPath ? { projectPath, pipelineId } : false;
+        return this.projectPath &&
+          (this.graphMetadata.error ||
+            this.graphMetadata.data?.stageOrder.length === 0)
+          ? { projectPath: this.projectPath, pipelineId: this.pipelineId }
+          : false;
+      },
+    });
+    this.testReportSummary = createPipelineTestReportSummaryQuery({
+      globals,
+      abortSignal: this.unmountSignal,
+      params: () =>
+        this.projectId == null
+          ? false
+          : { projectId: this.projectId, pipelineId: this.pipelineId },
+      queryOptions: {
+        refetchInterval: () =>
+          isPipelineActive(this.pipeline?.status ?? '') ? 5000 : false,
       },
     });
   }
@@ -123,41 +318,68 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
 
   @actionBound
   refresh() {
-    this.payload.onRefresh();
-    if (this.payload.projectPath) void this.stageOrder.refetch();
+    if (this.related.target) this.related.refresh();
+    else this.payload.onRefresh();
+    this.refreshGraph();
+    if (this.projectPath && this.shouldLoadJobHistory)
+      void this.jobHistory.refetch();
+    const connection = this.globals.stores.settings.activeConnection;
+    if (connection && this.projectId != null)
+      void refreshPipelineTestReport(connection, {
+        projectId: this.projectId,
+        pipelineId: this.pipelineId,
+      });
+  }
+
+  @actionBound
+  async runRelatedPipelineAction() {
+    const key = this.runKey;
+    await this.related.runPipelineAction();
+    if (this.runKey === key) this.refresh();
+  }
+
+  refreshGraph() {
+    if (!this.projectPath) return;
+    if (
+      this.graphMetadata.error ||
+      this.graphMetadata.data?.stageOrder.length === 0
+    )
+      void this.stageOrder.refetch();
+    return this.graphMetadata.refetch();
   }
 
   close = () => this.dialog.current?.close();
 
   @computed
   get stages() {
-    const stages = new Map<string, GitLabJobDC[]>(
-      this.stageOrder.data?.map((name) => [name, []]),
+    return groupPipelineStages(
+      this.jobs,
+      this.graphMetadata.data?.stageOrder.length
+        ? this.graphMetadata.data.stageOrder
+        : (this.stageOrder.data ?? []),
+      getLocale(),
     );
-    for (const job of [...this.visibleJobs].reverse()) {
-      const stage = stages.get(job.stage);
-      if (stage) stage.push(job);
-      else stages.set(job.stage, [job]);
-    }
-    const collator = new Intl.Collator(getLocale(), { numeric: true });
-    return [...stages].flatMap(([stage, jobs]) =>
-      jobs.length
-        ? [
-            {
-              stage,
-              jobs: jobs.sort((a, b) => collator.compare(a.name, b.name)),
-            },
-          ]
-        : [],
-    );
+  }
+
+  @computed
+  get visibleJobIds() {
+    return new Set(this.visibleJobs.map(({ id }) => id));
+  }
+
+  @computed
+  get dependencyLayout() {
+    return pipelineDependencyLayout(this.stages);
   }
 
   willMount() {
     reaction(
       () => `${this.payload.projectId}/${this.payload.pipelineId}`,
-      this.resetRunState,
+      this.related.reset,
       { signal: this.unmountSignal },
     );
+    reaction(() => this.runKey, this.resetRunState, {
+      signal: this.unmountSignal,
+    });
     reaction(
       () => this.dialog.current,
       (dialog) => {

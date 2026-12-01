@@ -105,11 +105,30 @@ export interface GitLabPipelineUserDC {
   avatar_url?: string | null;
 }
 
+export type GitLabPipelineActionDC = 'play' | 'retry' | 'cancel';
+export type GitLabJobActionDC = GitLabPipelineActionDC | 'unschedule';
+
+export interface GitLabPipelineRelationDC
+  extends Omit<GitLabPipelineSummaryDC, 'project_id'> {
+  project_id?: number;
+  project_path?: string;
+  name?: string;
+  job_name?: string;
+  action?: GitLabPipelineActionDC | null;
+}
+
 export interface GitLabJobDC {
   id: number;
   name: string;
   stage: string;
   status: string;
+  kind?: 'build' | 'trigger' | 'external';
+  retried?: boolean;
+  action?: GitLabJobActionDC | null;
+  manual_confirmation?: string;
+  downstream_pipeline?: GitLabPipelineRelationDC | null;
+  needs?: string[];
+  scheduling_type?: string;
   allow_failure?: boolean;
   created_at?: string;
   started_at?: string | null;
@@ -119,6 +138,25 @@ export interface GitLabJobDC {
   failure_reason?: string | null;
   queued_duration?: number | null;
   runner?: { description?: string | null; name?: string | null } | null;
+}
+
+export interface GitLabPipelineGraphMetadataDC {
+  jobs: Record<
+    number,
+    Pick<
+      GitLabJobDC,
+      | 'action'
+      | 'manual_confirmation'
+      | 'needs'
+      | 'scheduling_type'
+      | 'downstream_pipeline'
+    >
+  >;
+  graphJobs: GitLabJobDC[];
+  stageOrder: string[];
+  stageActions: Record<string, 'play' | null>;
+  totalJobs?: number;
+  upstream: GitLabPipelineRelationDC | null;
 }
 
 export interface GitLabPipelineVariableDC {

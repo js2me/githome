@@ -135,6 +135,76 @@ body:has(.pipeline-manager[open]) .workbench-main {
   width: min(20rem, 100%);
 }
 
+.pipeline-details-tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.pipeline-details-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.625rem;
+  border-bottom: 2px solid transparent;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.pipeline-details-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+.pipeline-details-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--color-brand);
+  font-weight: 600;
+}
+
+.pipeline-details-tabs button span {
+  border-radius: 1rem;
+  padding: 0 0.375rem;
+  background: var(--glass-hover);
+  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+}
+
+.pipeline-jobs-list {
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.5rem;
+}
+
+.pipeline-jobs-list > li + li {
+  border-top: 1px solid var(--glass-border);
+}
+
+.pipeline-jobs-list .pipeline-graph-job-name {
+  padding-inline: 0.625rem;
+}
+
+.pipeline-jobs-metadata {
+  display: grid;
+  width: min(50%, 28rem);
+  grid-template-columns: 1fr 1fr 5rem;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+  padding-inline: 0.5rem;
+  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .pipeline-jobs-metadata {
+    width: min(40%, 11rem);
+    grid-template-columns: 1fr;
+    gap: 0.125rem;
+  }
+}
+
 @media (max-width: 680px) {
   .pipeline-manager {
     --pipeline-manager-gutter: 8px;

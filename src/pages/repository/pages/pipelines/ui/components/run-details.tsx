@@ -104,15 +104,12 @@ export const RunDetails = observer(({ model, run }: RunProps) => {
           <RunAction model={model} run={run} />
         </>
       }
-      jobControls={
-        list.canManageJobs
-          ? {
-              blocked: list.busyPipelineId === run.id,
-              pendingAction: model.pendingJobAction,
-              run: model.runJobs,
-            }
-          : undefined
-      }
+      jobControls={{
+        allowStatusFallback: list.canManageJobs,
+        blocked: list.busyPipelineId === run.id,
+        pendingAction: model.pendingJobAction,
+        run: model.runJobs,
+      }}
     />
   );
 });

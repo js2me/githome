@@ -4,13 +4,13 @@ import type { GitLabPipelineDC } from '../../data-contracts';
 
 export const cancelPipeline = (
   connection: GitLabConnection,
-  projectId: number,
+  projectId: number | string,
   pipelineId: number,
   signal?: AbortSignal,
 ): Promise<GitLabPipelineDC> =>
   gitlabPost(
     connection,
-    `/projects/${projectId}/pipelines/${pipelineId}/cancel`,
+    `/projects/${encodeURIComponent(projectId)}/pipelines/${pipelineId}/cancel`,
     {},
     signal,
   );

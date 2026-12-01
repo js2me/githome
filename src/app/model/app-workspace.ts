@@ -16,6 +16,7 @@ import {
 import { NavTreeStore } from '@/shared/lib/navigation/nav-tree';
 import { Router } from '@/shared/lib/navigation/router';
 import { ThemeManager } from '@/shared/lib/theme/theme-manager';
+import { HistoryGestureFeedback } from './history-gesture-feedback';
 import { VMStore } from './vm-store';
 
 export class AppWorkspace extends Router implements Workspace {
@@ -27,6 +28,7 @@ export class AppWorkspace extends Router implements Workspace {
     theme: ThemeManager;
   };
   readonly navigation: Workspace['navigation'];
+  readonly historyGesture = new HistoryGestureFeedback();
 
   constructor() {
     let settings: SettingsStore | undefined;

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GitLabJobDC } from '../../../data-contracts';
 import { getPipelineJobs } from './get-pipeline-jobs';
 
 const connection = {
@@ -7,6 +8,8 @@ const connection = {
   gitToken: 'fixture',
 };
 const fetchMock = vi.fn<typeof fetch>();
+const restJobs = vi.fn<typeof fetch>();
+const restTriggers = vi.fn<typeof fetch>();
 const makeJobs = (start: number, length: number) =>
   Array.from({ length }, (_, i) => ({
     id: start + i,
@@ -14,10 +17,8 @@ const makeJobs = (start: number, length: number) =>
     status: 'success',
     name: `build-${start + i}`,
   }));
-const page = (
-  jobs: ReturnType<typeof makeJobs>,
-  headers?: Record<string, string>,
-) => new Response(JSON.stringify(jobs), { headers });
+const page = (jobs: GitLabJobDC[], headers?: Record<string, string>) =>
+  new Response(JSON.stringify(jobs), { headers });
 const paths = () =>
   fetchMock.mock.calls.map(
     ([input]) => new URL(String(input), 'https://app.test'),
@@ -25,13 +26,21 @@ const paths = () =>
 
 describe('getPipelineJobs', () => {
   beforeEach(() => {
-    fetchMock.mockReset();
+    restJobs.mockReset();
+    restTriggers.mockReset().mockImplementation(async () => page([]));
+    fetchMock
+      .mockReset()
+      .mockImplementation((input, init) =>
+        String(input).includes('/jobs?')
+          ? restJobs(input, init)
+          : restTriggers(input, init),
+      );
     vi.stubGlobal('fetch', fetchMock);
   });
   afterEach(() => vi.unstubAllGlobals());
 
   it('loads all jobs in API order and excludes retried jobs from every page', async () => {
-    fetchMock
+    restJobs
       .mockResolvedValueOnce(
         page(makeJobs(1, 100), { 'X-Page': '1', 'X-Next-Page': '2' }),
       )
@@ -43,11 +52,12 @@ describe('getPipelineJobs', () => {
     expect(jobs.map((job) => job.id)).toEqual(
       makeJobs(1, 138).map((job) => job.id),
     );
-    expect(paths().map((url) => url.searchParams.get('page'))).toEqual([
+    const jobPaths = paths().filter((url) => url.pathname.endsWith('/jobs'));
+    expect(jobPaths.map((url) => url.searchParams.get('page'))).toEqual([
       '1',
       '2',
     ]);
-    for (const url of paths()) {
+    for (const url of jobPaths) {
       expect(url.pathname).toMatch(/\/projects\/20\/pipelines\/40\/jobs$/);
       expect(url.searchParams.get('include_retried')).toBe('false');
       expect(url.searchParams.get('per_page')).toBe('100');
@@ -59,17 +69,92 @@ describe('getPipelineJobs', () => {
     ).toBe(true);
   });
 
+  it('loads trigger jobs and downstream pipelines from every bridge page', async () => {
+    restJobs.mockResolvedValueOnce(page(makeJobs(1, 1)));
+    const downstream = {
+      id: 100,
+      project_id: 3,
+      ref: 'main',
+      sha: 'abcdef',
+      status: 'manual',
+      source: 'parent_pipeline',
+      web_url: 'https://gitlab.test/group/project/-/pipelines/100',
+    };
+    restTriggers
+      .mockResolvedValueOnce(
+        page(
+          [
+            {
+              id: 3,
+              name: 'deploy:downstream',
+              status: 'success',
+              stage: 'deploy',
+              downstream_pipeline: downstream,
+            },
+          ],
+          { 'X-Next-Page': '2' },
+        ),
+      )
+      .mockResolvedValueOnce(
+        page([
+          {
+            id: 2,
+            name: 'deploy:manual',
+            status: 'manual',
+            stage: 'deploy',
+            downstream_pipeline: null,
+          },
+        ]),
+      );
+    const result = await getPipelineJobs(connection, 1, 2);
+    expect(result).toEqual([
+      ...makeJobs(1, 1),
+      expect.objectContaining({
+        id: 3,
+        kind: 'trigger',
+        downstream_pipeline: downstream,
+      }),
+      expect.objectContaining({
+        id: 2,
+        kind: 'trigger',
+        downstream_pipeline: null,
+      }),
+    ]);
+    const pathsToBridges = paths().filter((url) =>
+      url.pathname.endsWith('/bridges'),
+    );
+    expect(pathsToBridges.map((url) => url.searchParams.get('page'))).toEqual([
+      '1',
+      '2',
+    ]);
+  });
+
+  it('supports GitLab instances exposing only the replacement trigger route', async () => {
+    restJobs.mockResolvedValueOnce(page(makeJobs(1, 1)));
+    restTriggers
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(page(makeJobs(1, 1)));
+    expect(await getPipelineJobs(connection, 1, 2)).toEqual([
+      expect.objectContaining({ id: 1, kind: 'trigger' }),
+    ]);
+    expect(paths().map((url) => url.pathname.split('/').at(-1))).toEqual([
+      'jobs',
+      'bridges',
+      'trigger_jobs',
+    ]);
+  });
+
   it('continues after full pages when pagination headers are hidden', async () => {
-    fetchMock
+    restJobs
       .mockResolvedValueOnce(page(makeJobs(1, 100)))
       .mockResolvedValueOnce(page(makeJobs(101, 100)))
       .mockResolvedValueOnce(page([]));
     expect(await getPipelineJobs(connection, 1, 2)).toHaveLength(200);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(restJobs).toHaveBeenCalledTimes(3);
   });
 
   it('follows Link and total-page headers on shorter server pages', async () => {
-    fetchMock
+    restJobs
       .mockResolvedValueOnce(
         page(makeJobs(1, 2), { Link: '</api/v4/jobs?page=2>; rel="next"' }),
       )
@@ -79,7 +164,7 @@ describe('getPipelineJobs', () => {
   });
 
   it('rejects repeated data, skipped pages and mismatched current page headers', async () => {
-    fetchMock
+    restJobs
       .mockResolvedValueOnce(page(makeJobs(1, 100)))
       .mockResolvedValueOnce(page(makeJobs(1, 100)));
     await expect(getPipelineJobs(connection, 1, 2)).rejects.toThrow(
@@ -91,14 +176,14 @@ describe('getPipelineJobs', () => {
       { Link: '</jobs?page=1>; rel="next"' },
     ];
     for (const headers of invalid) {
-      fetchMock.mockResolvedValueOnce(page(makeJobs(1, 2), headers));
+      restJobs.mockResolvedValueOnce(page(makeJobs(1, 2), headers));
       await expect(getPipelineJobs(connection, 1, 2)).rejects.toThrow();
     }
   });
 
   it('does not publish a partial list or start further requests after abort', async () => {
     const controller = new AbortController();
-    fetchMock.mockImplementationOnce(async () => {
+    restJobs.mockImplementationOnce(async () => {
       controller.abort();
       return page(makeJobs(1, 100), { 'X-Next-Page': '2' });
     });
