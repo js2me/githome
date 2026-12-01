@@ -35,8 +35,8 @@ export const PipelineJobRow = observer(
       <button
         type="button"
         aria-label={
-          job.kind === 'trigger'
-            ? `${job.name} — ${t('pipelines.trigger')}`
+          job.kind === 'trigger' || job.kind === 'external'
+            ? job.name
             : t('pipelines.logForJob', { v1: job.name })
         }
         aria-description={pipelineStatusLabel(job.status)}

@@ -42,7 +42,9 @@ export class PipelineRelationCardVM extends VM<PipelineRelationCardProps> {
     this.error = null;
     try {
       const send =
-        action === 'cancel' ? gitlabApi.cancelPipeline : gitlabApi.retryPipeline;
+        action === 'cancel'
+          ? gitlabApi.cancelPipeline
+          : gitlabApi.retryPipeline;
       await send(connection, project, pipeline.id, signal);
       if (!signal.aborted) await details.refreshGraph();
     } catch (error) {

@@ -27,6 +27,7 @@ export const PipelineJobDetails = observer(
     const queued = durationLabel(job.queued_duration);
     const runner = job.runner?.description || job.runner?.name;
     const isTrigger = job.kind === 'trigger';
+    const isExternal = job.kind === 'external';
     const downstreamPipeline = job.downstream_pipeline;
     const metadata = [
       { label: t('pipelines.duration'), value: duration },
@@ -63,6 +64,7 @@ export const PipelineJobDetails = observer(
           {job.web_url &&
             (logSource ||
               isTrigger ||
+              isExternal ||
               job.status === 'manual' ||
               job.action === 'play') && (
               <a
@@ -123,7 +125,7 @@ export const PipelineJobDetails = observer(
               )}
             </div>
           )
-        ) : (
+        ) : !isExternal && (
           <JobLog
             key={job.id}
             projectId={projectId}

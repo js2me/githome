@@ -115,6 +115,10 @@ export function pipelineDependencyLayout(stages: readonly PipelineStage[]) {
   }
 
   const columns: GitLabJobDC[][] = [];
-  for (const job of jobs) (columns[layer(job.id)] ??= []).push(job);
+  for (const job of jobs) {
+    const index = layer(job.id);
+    columns[index] ??= [];
+    columns[index].push(job);
+  }
   return { columns: columns.filter(Boolean), dependencies };
 }

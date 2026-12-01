@@ -21,7 +21,8 @@ export const PipelineRelationCard = withPropsViewModel(
     const heading =
       pipeline.name || name || pipeline.project_path || pipeline.ref;
     const sameProject =
-      (pipeline.project_id != null && pipeline.project_id === details.projectId) ||
+      (pipeline.project_id != null &&
+        pipeline.project_id === details.projectId) ||
       (details.projectPath && pipeline.project_path === details.projectPath);
     const child =
       !upstream &&
@@ -50,7 +51,9 @@ export const PipelineRelationCard = withPropsViewModel(
             <span>#{pipeline.id}</span>
           )}
           {!!name && name !== heading && (
-            <p className="truncate text-fg-muted" title={name}>{name}</p>
+            <p className="truncate text-fg-muted" title={name}>
+              {name}
+            </p>
           )}
           {child && (
             <span className="pipeline-graph-relation-kind">
