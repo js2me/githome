@@ -27,6 +27,10 @@ export const isDiscussionResolved = (discussion: GitLabDiscussionDC) => {
 export const isDiscussionResolvable = (discussion: GitLabDiscussionDC) =>
   discussion.notes.some((note) => note.resolvable);
 
+export const canToggleDiscussionResolution = (discussion: GitLabDiscussionDC) =>
+  isDiscussionResolvable(discussion) &&
+  !discussion.notes.some((note) => note.can_toggle_resolution === false);
+
 const normalizeDiffPath = (path: string | null | undefined) =>
   path?.replace(/^b\//, '').replace(/^\//, '') ?? '';
 

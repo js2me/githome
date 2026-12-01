@@ -1,10 +1,4 @@
-import {
-  actionBound,
-  compareShallow,
-  computed,
-  observable,
-  reaction,
-} from 'mobx';
+import { actionBound, computed, observable } from 'mobx';
 import type {
   GitLabDiscussionDC,
   GitLabNoteDC,
@@ -94,20 +88,6 @@ export class DiscussionThreadVM extends VM<
   @computed
   get resolved() {
     return isDiscussionResolved(this.payload.discussion);
-  }
-
-  willMount() {
-    reaction(
-      () => [this.payload.discussion.id, this.resolved] as const,
-      ([, resolved]) => {
-        this.expanded = !resolved;
-      },
-      {
-        fireImmediately: true,
-        equals: compareShallow,
-        signal: this.unmountSignal,
-      },
-    );
   }
 
   @actionBound

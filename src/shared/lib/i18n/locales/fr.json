@@ -133,6 +133,8 @@
   "discussion.olderDiff": "Ancienne version du diff",
   "discussion.startedOnFile": "a ouvert une discussion sur ce fichier",
   "discussion.startedThread": "a ouvert une discussion",
+  "discussion.systemEventCount": "Événements : {{count}}",
+  "discussion.systemEvents": "Événements système",
   "discussion.viewInChanges": "Afficher dans les modifications",
   "files.backToMergeRequest": "Retour à la MR",
   "files.branch": "Branche",

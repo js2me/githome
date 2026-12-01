@@ -2,13 +2,17 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { mockProxy } from '../mock-proxy.mjs';
-import { body, createFixture, discussionPath, filePath, host, iid, lineChange, oldFilePath, projectId, systemActivity } from './fixture.mjs';
+import { body, createFixture, discussionPath, filePath, host, iid, lineChange, oldFilePath, projectId, systemActivity, systemTimeline } from './fixture.mjs';
 
 const diffRow = '[data-discussion-diff-line]';
 const selectedRow = `${diffRow}[data-selected="true"]`;
 const fileLabel = '.mr-discussion-diff-path';
 const hintSelector = '[data-diff-thread-version-hint]';
 const systemEvent = '.mr-discussion-system-event';
+const eventStack = '[data-discussion-event-stack]';
+const replyForm = '.mr-discussion-reply-form';
+const replyArea = `${replyForm} textarea[placeholder="Write a reply…"]`;
+const replySubmit = `${replyForm} button[type="submit"]`;
 const exactButton = (label) => `::-p-aria([name=${JSON.stringify(label)}][role="button"])`;
 const clickButton = async (item, label) => {
   const button = await item.waitForSelector(exactButton(label), { visible: true });
@@ -49,6 +53,21 @@ export async function checkDiscussion({ browser, base, check }) {
 
     step = 'show context and the selected lines for a current multiline review';
     const current = await inspect(body.current, selectedRow);
+    const getReplyArea = () => current.waitForSelector(replyArea, { visible: true });
+    const waitForEmptyReply = () => page.waitForFunction((item, input, submit) =>
+      item.querySelector(input)?.value === '' && item.querySelector(submit)?.disabled === true,
+    {}, current, replyArea, replySubmit);
+    const sendReply = async () => {
+      const button = await current.waitForSelector(`${replySubmit}:enabled`, { visible: true });
+      await button.click();
+    };
+    step = 'show an empty reply form with a disabled send button right away';
+    await getReplyArea();
+    await current.waitForSelector(replySubmit, { visible: true });
+    await waitForEmptyReply();
+    assert.ok(await page.evaluate(selector => !document.activeElement?.matches(selector), replyArea));
+
+    step = 'show context and the selected lines for a current multiline review';
     const snippet = item => item.$$eval(selectedRow, rows => rows.map(row => ({
       numbers: [...row.querySelectorAll('.mr-discussion-diff-number')].map(cell => cell.textContent),
       code: row.querySelector('code')?.textContent,
@@ -72,7 +91,12 @@ export async function checkDiscussion({ browser, base, check }) {
     const historicalRows = await snippet(historical);
     assert.deepEqual(historicalRows, [{ numbers: ['18', ''], code: 'skipLegacySessionChecks();' }]);
     await historical.waitForSelector(hintSelector);
+
+    step = 'show a previously resolved thread expanded by default';
     const secondHistorical = await inspect(body.secondHistorical, selectedRow);
+    assert.match(await secondHistorical.evaluate(item => item.innerText), /Thread resolved/);
+    assert.ok(await secondHistorical.$eval('.mr-discussion-toggle', toggle =>
+      toggle.getAttribute('aria-expanded') === 'true'));
     const [contextRow] = await snippet(secondHistorical);
     assert.deepEqual(contextRow.numbers, ['19', '27']);
     assert.match(contextRow.code, /auditHistoricalSession/);
@@ -86,38 +110,75 @@ export async function checkDiscussion({ browser, base, check }) {
     const general = await inspect(body.general, 'p');
     assert.equal(await general.$(fileLabel), null);
 
-    step = 'render short system events as a compact one-line timeline';
+    step = 'group identical neighboring system events, without hiding other activity';
     await page.waitForSelector(`${systemEvent} .mr-discussion-event-body a`);
-    const readEvents = () => page.$$eval(systemEvent, events => events.map(event => {
-      const author = event.querySelector('.mr-discussion-event-author');
-      const body = event.querySelector('.mr-discussion-event-body');
-      const time = event.querySelector('time');
-      const link = body.querySelector('a');
-      const range = document.createRange();
-      const centers = [author, body, time].flatMap(element => {
-        range.selectNodeContents(element);
-        return [...range.getClientRects()].filter(rect => rect.width > 0)
-          .map(rect => rect.top + rect.height / 2);
-      });
-      const { top, bottom, height, right } = event.getBoundingClientRect();
-      return {
-        author: author.textContent.trim(), body: body.textContent.trim(), date: time.getAttribute('datetime'),
-        link: link ? { text: link.textContent, href: link.href } : null,
-        text: event.innerText, top, bottom, height, right,
-        linesAligned: centers.length >= 3 && Math.max(...centers) - Math.min(...centers) <= 4,
-      };
-    }));
-    const events = await readEvents();
-    assert.deepEqual(events.map(({ body }) => body), [
-      systemActivity.description, systemActivity.description, `mentioned in ${systemActivity.linkText}`,
+    const stacks = await page.$$(eventStack);
+    assert.equal(stacks.length, 2);
+    const grouping = await page.$$eval('.mr-discussion-timeline > li', (entries, stackSelector, eventSelector, comment) =>
+      entries.flatMap(entry => {
+        const stack = entry.querySelector(stackSelector);
+        if (stack) return ['stack'];
+        const event = entry.querySelector(eventSelector);
+        if (event) return [event.querySelector('.mr-discussion-event-body')?.textContent.trim()];
+        return entry.textContent.includes(comment) ? ['comment'] : [];
+      }), eventStack, systemEvent, body.between);
+    assert.deepEqual(grouping, [
+      'stack', `mentioned in ${systemActivity.linkText}`, systemActivity.description, 'comment', 'stack',
     ]);
-    assert.deepEqual(events.map(({ date }) => date), systemActivity.dates);
-    assert.equal(events.at(-1).link?.href, systemActivity.href);
+    for (const [index, stack] of stacks.entries()) {
+      const count = index === 0 ? 3 : 2;
+      assert.equal(await stack.evaluate(node => node.open), false);
+      const summary = await stack.$('summary');
+      assert.ok(summary);
+      const label = await summary.evaluate(node => node.textContent);
+      assert.ok(label.includes(systemActivity.description), label);
+      assert.equal(await summary.$eval('.mr-discussion-stack-count', counter => counter.textContent.trim()), `×${count}`);
+      assert.equal(await stack.$$eval(systemEvent, rows =>
+        rows.filter(row => !row.closest('summary') && row.getClientRects().length > 0).length), 0);
+      await summary.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForFunction((stack, selector, count, text) => {
+        const rows = [...stack.querySelectorAll(selector)].filter(row => !row.closest('summary'));
+        return stack.open && rows.length === count && rows.every(row =>
+          row.querySelector('.mr-discussion-event-body')?.textContent.trim() === text);
+      }, {}, stack, systemEvent, count, systemActivity.description);
+    }
+
+    step = 'render short system events as a compact one-line timeline';
+    const readEvents = () => page.$$eval(systemEvent, (events, stackSelector) => {
+      const stacks = [...document.querySelectorAll(stackSelector)];
+      return events.filter(event => !event.closest('summary')).map(event => {
+        const author = event.querySelector('.mr-discussion-event-author');
+        const body = event.querySelector('.mr-discussion-event-body');
+        const time = event.querySelector('time');
+        const link = body.querySelector('a');
+        const range = document.createRange();
+        const centers = [author, body, time].flatMap(element => {
+          range.selectNodeContents(element);
+          return [...range.getClientRects()].filter(rect => rect.width > 0)
+            .map(rect => rect.top + rect.height / 2);
+        });
+        const { top, bottom, height, right } = event.getBoundingClientRect();
+        return {
+          author: author.textContent.trim(), body: body.textContent.trim(), date: time.getAttribute('datetime'),
+          link: link ? { text: link.textContent, href: link.href } : null,
+          text: event.innerText, top, bottom, height, right,
+          stack: stacks.indexOf(event.closest(stackSelector)),
+          linesAligned: centers.length >= 3 && Math.max(...centers) - Math.min(...centers) <= 4,
+        };
+      });
+    }, eventStack);
+    const events = await readEvents();
+    const expected = systemTimeline.filter(item => item.system);
+    assert.deepEqual(events.map(({ body }) => body), expected.map(item => item.renderedBody));
+    assert.deepEqual(events.map(({ date }) => date), expected.map(item => item.date));
+    assert.deepEqual(events.map(({ stack }) => stack), [0, 0, 0, -1, -1, 1, 1]);
+    assert.equal(events[3].link?.href, systemActivity.href);
     for (const [index, event] of events.entries()) {
-      assert.equal(event.author, systemActivity.author.name);
-      assert.ok(!event.text.includes(`@${systemActivity.author.username}`));
+      assert.equal(event.author, expected[index].author.name);
+      assert.ok(!event.text.includes(`@${expected[index].author.username}`));
       assert.ok(event.linesAligned && event.height > 0 && event.height <= 42, JSON.stringify(event));
-      if (index > 0) {
+      if (index > 0 && event.stack >= 0 && event.stack === events[index - 1].stack) {
         const gap = event.top - events[index - 1].bottom;
         assert.ok(gap >= -1 && gap <= 12, `system event gap: ${gap}px`);
       }
@@ -140,22 +201,50 @@ export async function checkDiscussion({ browser, base, check }) {
     await clickButton(current, 'Collapse thread');
     await page.waitForFunction((item, text) => !item.innerText.includes(text), {}, current, body.current);
     await clickButton(current, 'Expand thread');
-    await clickButton(current, 'Reply');
-    const replyInput = await current.waitForSelector('textarea[placeholder="Write a reply…"]', { visible: true });
+    const replyInput = await getReplyArea();
     await replyInput.type(body.reply);
-    await clickButton(current, 'Reply');
+    await sendReply();
     await page.waitForFunction((item, text) => item.innerText.includes(text), {}, current, body.reply);
+    await waitForEmptyReply();
 
-    step = 'resolve and reopen the same thread';
+    step = 'keep comments and replies visible when resolving and reopening a thread';
+    const waitForThreadState = resolved => page.waitForFunction((item, resolved, text, reply) =>
+      Boolean(item.querySelector('.mr-discussion-resolved')) === resolved &&
+      item.querySelector('.mr-discussion-toggle')?.getAttribute('aria-expanded') === 'true' &&
+      item.innerText.includes(text) && item.innerText.includes(reply),
+    {}, current, resolved, body.current, body.reply);
     await clickButton(current, 'Resolve thread');
-    await page.waitForFunction(item => item.innerText.includes('Thread resolved'), {}, current);
+    await waitForThreadState(true);
+    await clickButton(current, 'Collapse thread');
+    await page.waitForFunction((item, text) => !item.innerText.includes(text), {}, current, body.current);
     await clickButton(current, 'Expand thread');
+    await waitForThreadState(true);
     await clickButton(current, 'Reopen thread');
-    await page.waitForFunction(item => !item.innerText.includes('Thread resolved'), {}, current);
+    await waitForThreadState(false);
+    const postReply = text => ({ method: 'POST', path: `${discussionPath}/91/notes`, payload: { body: text } });
+    const updateResolution = resolved => ({ method: 'PUT', path: `${discussionPath}/91`, payload: { resolved } });
+    const manualWrites = [postReply(body.reply), updateResolution(true), updateResolution(false)];
+    assert.deepEqual(fixture.writes, manualWrites);
+
+    step = 'keep the thread resolved and preserve the draft after a rejected reply';
+    await clickButton(current, 'Resolve thread');
+    await waitForThreadState(true);
+    fixture.rejectNextReply();
+    await (await getReplyArea()).type(body.reopeningReply);
+    await sendReply();
+    await current.waitForSelector(`${replyForm} [role="alert"]`, { visible: true });
+    await waitForThreadState(true);
+    assert.equal(await current.$eval(replyArea, input => input.value), body.reopeningReply);
+    const failedAttemptWrites = [...manualWrites, updateResolution(true), postReply(body.reopeningReply)];
+    assert.deepEqual(fixture.writes, failedAttemptWrites);
+
+    step = 'reopen a resolved thread after its reply is posted successfully';
+    await sendReply();
+    await waitForThreadState(false);
+    await page.waitForFunction((item, text) => item.innerText.includes(text), {}, current, body.reopeningReply);
+    await waitForEmptyReply();
     assert.deepEqual(fixture.writes, [
-      { method: 'POST', path: `${discussionPath}/91/notes`, payload: { body: body.reply } },
-      { method: 'PUT', path: `${discussionPath}/91`, payload: { resolved: true } },
-      { method: 'PUT', path: `${discussionPath}/91`, payload: { resolved: false } },
+      ...failedAttemptWrites, postReply(body.reopeningReply), updateResolution(false),
     ]);
 
     step = 'open the historical file in Changes without changing the current thread context';
@@ -185,17 +274,17 @@ export async function checkDiscussion({ browser, base, check }) {
     }, {}, filePath, lineChange.versionId);
     await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('useCurrentSession'));
     assert.deepEqual(errors, []);
-    check('Discussion keeps system events compact, shows the original diff and supports thread actions', true);
+    check('Discussion groups repeated system events, shows the original diff and supports thread actions', true);
   } catch (error) {
-    const visibleText = await page.evaluate((step) => {
+    const visibleText = await page.evaluate((step, currentNote) => {
       if (step.includes('system events')) {
         return document.querySelector('.mr-overview-content')?.innerText.slice(-500);
       }
       const current = [...document.querySelectorAll('.mr-discussion-thread')]
-        .find(thread => thread.querySelector('.mr-discussion-diff-tag')?.textContent?.includes('201'));
+        .find(thread => thread.innerText.includes(currentNote));
       return current?.innerText.slice(-500) ?? document.body.innerText.slice(0, 500);
-    }, step).catch(() => '');
-    check(`Discussion can ${step}`, false, [error.message, visibleText, ...errors].filter(Boolean).join('\n'));
+    }, step, body.current).catch(() => '');
+    check(`Discussion can ${step}`, false, [error.stack ?? error.message, visibleText, ...errors].filter(Boolean).join('\n'));
   } finally {
     await context.close();
   }

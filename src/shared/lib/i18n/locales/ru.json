@@ -139,6 +139,8 @@
   "discussion.olderDiff": "Старая версия изменений",
   "discussion.startedOnFile": "открыл(а) тред по файлу",
   "discussion.startedThread": "открыл(а) тред",
+  "discussion.systemEventCount": "Событий: {{count}}",
+  "discussion.systemEvents": "Системные события",
   "discussion.viewInChanges": "Показать в изменениях",
   "files.backToMergeRequest": "Назад к MR",
   "files.branch": "Ветка",

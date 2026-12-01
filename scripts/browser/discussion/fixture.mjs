@@ -19,7 +19,6 @@ export const systemActivity = {
   description: 'changed the description',
   linkText: 'issue #2',
   href: `https://${host}/team/session/-/issues/2`,
-  dates: ['2026-11-30T10:01:00Z', '2026-11-30T10:02:00Z', '2026-11-30T10:03:00Z'],
 };
 const linkedEvent = `mentioned in [${systemActivity.linkText}](${systemActivity.href})`;
 const refs = {
@@ -35,8 +34,27 @@ export const body = {
   file: 'This comment applies to the whole file.',
   unavailable: 'This discussion refers to an unavailable version.',
   general: 'Please update the release notes.',
+  between: 'Keep the follow-up description edits separate.',
   reply: 'Added the missing cases.',
+  reopeningReply: 'One more case still needs to be covered.',
 };
+
+export const systemTimeline = [
+  [systemActivity.description, systemActivity.author],
+  [systemActivity.description, author],
+  [systemActivity.description, systemActivity.author],
+  [linkedEvent, systemActivity.author],
+  [systemActivity.description, author],
+  [body.between, author],
+  [systemActivity.description, systemActivity.author],
+  [systemActivity.description, author],
+].map(([text, noteAuthor], index) => ({
+  text,
+  author: noteAuthor,
+  system: text !== body.between,
+  date: `2026-11-30T10:0${index + 1}:00Z`,
+  renderedBody: text === linkedEvent ? `mentioned in ${systemActivity.linkText}` : text,
+}));
 
 const project = {
   id: projectId, name: 'Session', path: 'session',
@@ -51,7 +69,7 @@ const mr = {
   source_branch: 'feature', target_branch: 'main', created_at: date, updated_at: date,
   web_url: `${project.web_url}/-/merge_requests/${iid}`,
   references: { short: `!${iid}`, full: `team/session!${iid}` },
-  diff_refs: refs.current, user_notes_count: 6,
+  diff_refs: refs.current, user_notes_count: 7,
 };
 
 const position = (version, values) => ({
@@ -108,14 +126,16 @@ export const createFixture = () => {
   }));
   const discussions = [
     thread(92, body.historical, position('historical', { old_line: 18 })),
-    thread(93, body.secondHistorical, position('historical', { old_line: 19, new_line: 27 })),
+    thread(93, body.secondHistorical, position('historical', { old_line: 19, new_line: 27 }), {
+      resolved: true,
+    }),
     current,
     thread(98, body.file, position('current', { position_type: 'file' })),
     thread(94, body.unavailable, position('unavailable', { new_line: 99 })),
     thread(95, body.general),
-    ...[systemActivity.description, systemActivity.description, linkedEvent]
-      .map((text, index) => thread(100 + index, text, undefined, {
-        system: true, author: systemActivity.author, created_at: systemActivity.dates[index],
+    ...systemTimeline
+      .map(({ text, system, author, date }, index) => thread(100 + index, text, undefined, {
+        system, author, created_at: date, updated_at: date,
       })),
   ];
   discussions[0].notes.push({
@@ -127,10 +147,15 @@ export const createFixture = () => {
   });
   const writes = [];
   const historyReads = [];
+  let nextReplyId = 110;
+  let rejectNextReply = false;
 
   return {
     writes,
     historyReads,
+    rejectNextReply() {
+      rejectNextReply = true;
+    },
     async handle(request) {
       const { pathname, searchParams } = new URL(request.url());
       const path = pathname.replace(`/git-proxy/${host}`, '');
@@ -163,7 +188,16 @@ export const createFixture = () => {
       else if (path === `${discussionPath}/91/notes` && method === 'POST') {
         const payload = JSON.parse(request.postData());
         writes.push({ method, path, payload });
-        result = { id: 97, body: payload.body, author, created_at: date, updated_at: date };
+        if (rejectNextReply) {
+          rejectNextReply = false;
+          await request.respond({
+            status: 422,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: 'Fixture rejected this reply' }),
+          });
+          return;
+        }
+        result = { id: nextReplyId++, body: payload.body, author, created_at: date, updated_at: date };
         current.notes.push(result);
       } else if (path === `${discussionPath}/91` && method === 'PUT') {
         const payload = JSON.parse(request.postData());

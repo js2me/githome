@@ -10,13 +10,13 @@ const mount = (onSubmit: (body: string) => Promise<boolean>) => {
     payload: {
       projectId: 1,
       isSubmitting: false,
+      submitBlocked: false,
       error: null,
       onSubmit,
       onClearError: vi.fn(),
     },
   });
   model.mount();
-  model.open();
   return model;
 };
 
@@ -32,13 +32,17 @@ describe('discussion reply', () => {
 
     reply.changeBody('A useful reply');
     await reply.submit();
-    expect(reply.isOpen).toBe(true);
     expect(reply.body).toBe('A useful reply');
     expect(reply.isBusy).toBe(false);
 
     await reply.submit();
     expect(onSubmit).toHaveBeenNthCalledWith(2, 'A useful reply');
-    expect(reply.isOpen).toBe(false);
+    expect(reply.body).toBe('');
+
+    onSubmit.mockResolvedValueOnce(true);
+    reply.changeBody('Another reply');
+    await reply.submit();
+    expect(onSubmit).toHaveBeenNthCalledWith(3, 'Another reply');
     expect(reply.body).toBe('');
   });
 
@@ -54,14 +58,30 @@ describe('discussion reply', () => {
     reply.changeBody('Keep this draft');
     const submit = reply.submit();
     await reply.submit();
-    reply.cancel();
     expect(onSubmit).toHaveBeenCalledOnce();
     expect(reply.body).toBe('Keep this draft');
 
     response.resolve(false);
     await submit;
-    reply.cancel();
-    expect(reply.isOpen).toBe(false);
-    expect(reply.body).toBe('');
+    expect(reply.body).toBe('Keep this draft');
+    expect(reply.isBusy).toBe(false);
+  });
+
+  it('can draft another reply while submission is temporarily blocked', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    const reply = mount(onSubmit);
+    reply.setPayload({ ...reply.payload, submitBlocked: true });
+
+    reply.changeBody('Another thread');
+    await reply.submit();
+    expect(reply.body).toBe('Another thread');
+    expect(reply.isBusy).toBe(false);
+    expect(reply.canSubmit).toBe(false);
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    reply.setPayload({ ...reply.payload, submitBlocked: false });
+    expect(reply.canSubmit).toBe(true);
+    await reply.submit();
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('Another thread');
   });
 });

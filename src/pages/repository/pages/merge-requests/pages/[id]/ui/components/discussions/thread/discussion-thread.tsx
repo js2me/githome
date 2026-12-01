@@ -1,6 +1,6 @@
 import { ChevronDown } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
-import { isDiscussionResolvable } from '@/shared/lib/gitlab/discussions/diff-discussions';
+import { canToggleDiscussionResolution } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
 import { DiffThreadVersionHint } from '@/shared/ui/git-diff/components/diff-rows/discussions/diff-thread-version-hint';
 import {
@@ -54,9 +54,7 @@ export const DiscussionThread = withPropsViewModel(
     const position = getDiscussionPosition(discussion);
     const threaded =
       Boolean(position) || (!discussion.individual_note && !firstNote.system);
-    const canResolve =
-      isDiscussionResolvable(discussion) &&
-      !discussion.notes.some((note) => note.can_toggle_resolution === false);
+    const canResolve = canToggleDiscussionResolution(discussion);
     const canReply =
       threaded && !discussion.individual_note && onReplyDiscussion;
 
@@ -163,7 +161,11 @@ export const DiscussionThread = withPropsViewModel(
                   {canReply && (
                     <DiscussionReply
                       projectId={noteProps.markdownScope.projectId}
-                      isSubmitting={Boolean(replyingDiscussionId)}
+                      isSubmitting={replyingDiscussionId === discussion.id}
+                      submitBlocked={
+                        Boolean(replyingDiscussionId) ||
+                        resolvingDiscussionId === discussion.id
+                      }
                       error={
                         replyErrorDiscussionId === discussion.id
                           ? replyError
@@ -181,6 +183,7 @@ export const DiscussionThread = withPropsViewModel(
                     resolved={resolved}
                     resolvable={canResolve}
                     isResolving={resolvingDiscussionId === discussion.id}
+                    disabled={replyingDiscussionId === discussion.id}
                     onResolve={onResolveDiscussion}
                     className="ml-auto"
                   />

@@ -9,6 +9,7 @@ export const DiscussionResolveActions = observer(
     resolved,
     resolvable,
     isResolving,
+    disabled = false,
     onResolve,
     className,
   }: {
@@ -16,6 +17,7 @@ export const DiscussionResolveActions = observer(
     resolved: boolean;
     resolvable: boolean;
     isResolving: boolean;
+    disabled?: boolean;
     onResolve: (discussionId: string, resolved: boolean) => void;
     className?: string;
   }) => {
@@ -28,7 +30,7 @@ export const DiscussionResolveActions = observer(
         <button
           className="glass-control inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-semibold text-xs disabled:cursor-wait"
           type="button"
-          disabled={isResolving}
+          disabled={isResolving || disabled}
           onClick={() => onResolve(discussionId, !resolved)}
         >
           <CheckIcon />

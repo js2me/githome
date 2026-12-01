@@ -6,19 +6,6 @@ import { DiscussionReplyVM } from '../../../../model/discussions/discussion-repl
 export const DiscussionReply = withPropsViewModel(
   DiscussionReplyVM,
   ({ model, projectId }) => {
-    if (!model.isOpen) {
-      return (
-        <button
-          className="glass-control mr-discussion-reply-button rounded-md px-2.5 py-1.5 font-semibold text-xs"
-          type="button"
-          ref={model.triggerRef}
-          onClick={model.open}
-        >
-          {t('diff.reply')}
-        </button>
-      );
-    }
-
     const { isBusy, error } = model;
     return (
       <form
@@ -30,14 +17,13 @@ export const DiscussionReply = withPropsViewModel(
       >
         <GitlabCommentEditor
           projectId={projectId}
-          inputRef={model.inputRef}
           className="text-sm"
           aria-label={t('diff.writeAReply')}
           aria-invalid={Boolean(error)}
           placeholder={t('diff.writeAReply')}
           value={model.body}
           onChange={model.changeBody}
-          rows={3}
+          rows={2}
           disabled={isBusy}
         />
         {error && (
@@ -45,23 +31,13 @@ export const DiscussionReply = withPropsViewModel(
             {error}
           </p>
         )}
-        <div className="flex flex-wrap gap-2">
-          <button
-            className="glass-primary rounded-md px-2.5 py-1.5 font-semibold text-xs"
-            type="submit"
-            disabled={isBusy || !model.body.trim()}
-          >
-            {isBusy ? t('review.posting') : t('diff.reply')}
-          </button>
-          <button
-            className="glass-control rounded-md px-2.5 py-1.5 font-semibold text-xs"
-            type="button"
-            disabled={isBusy}
-            onClick={model.cancel}
-          >
-            {t('common.cancel')}
-          </button>
-        </div>
+        <button
+          className="glass-primary w-fit rounded-md px-2.5 py-1.5 font-semibold text-xs"
+          type="submit"
+          disabled={!model.canSubmit}
+        >
+          {isBusy ? t('review.posting') : t('diff.reply')}
+        </button>
       </form>
     );
   },

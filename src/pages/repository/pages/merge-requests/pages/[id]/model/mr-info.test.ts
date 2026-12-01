@@ -2,10 +2,12 @@ import { environmentManager, isServer } from '@tanstack/query-core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  GitLabDiscussionDC,
   GitLabMergeRequestDC,
   GitLabMergeRequestVersionDC,
   GitLabProjectDC,
 } from '@/shared/api/gitlab';
+import { gitlabApi } from '@/shared/api/gitlab';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import type { Globals } from '@/shared/model/globals';
 import { MrInfoModel } from './mr-info';
@@ -33,7 +35,7 @@ const makeDiff = (id: number) =>
     ],
   });
 
-describe('MR diff freshness', () => {
+describe('merge request info', () => {
   let abortController: AbortController;
   let latestId: number;
   let title: string;
@@ -44,6 +46,7 @@ describe('MR diff freshness', () => {
   let detailRequests: number;
   let approvalsResponse: Promise<Response> | undefined;
   let discussionsResponse: Promise<Response> | undefined;
+  let discussions: GitLabDiscussionDC[];
   let fullProjectAvailable: boolean;
 
   beforeEach(() => {
@@ -59,6 +62,7 @@ describe('MR diff freshness', () => {
     detailRequests = 0;
     approvalsResponse = undefined;
     discussionsResponse = undefined;
+    discussions = [];
     fullProjectAvailable = true;
     vi.stubGlobal(
       'fetch',
@@ -101,7 +105,7 @@ describe('MR diff freshness', () => {
           case 'award_emoji':
             return Response.json([]);
           case 'discussions':
-            return discussionsResponse ?? Response.json([]);
+            return discussionsResponse ?? Response.json(discussions);
           case 'reviewers':
             return Response.json([]);
         }
@@ -114,6 +118,7 @@ describe('MR diff freshness', () => {
     abortController.abort();
     queryClient.clear();
     environmentManager.setIsServer(() => isServer);
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -260,4 +265,44 @@ describe('MR diff freshness', () => {
     expect(model.detailView?.changes[0]?.diff).toBe('+version 4');
     expect(diffRequests).toEqual([2, 3, 4]);
   });
+
+  it.each([true, false])(
+    'keeps the posted reply if reopening fails or is not permitted (permitted: %s)',
+    async (canReopen) => {
+      const note = {
+        id: 1,
+        body: 'Resolved thread',
+        created_at: '2026-12-01T10:00:00Z',
+        updated_at: '2026-12-01T10:00:00Z',
+        resolvable: true,
+        resolved: true,
+        can_toggle_resolution: canReopen,
+      };
+      discussions = [{ id: 'thread', individual_note: false, notes: [note] }];
+      const model = await openMr();
+      const post = vi
+        .spyOn(gitlabApi, 'createMergeRequestDiscussionNote')
+        .mockResolvedValue({ ...note, id: 2, body: 'Follow-up' });
+      const reopen = vi
+        .spyOn(gitlabApi, 'resolveMergeRequestDiscussion')
+        .mockRejectedValue(new Error('Could not reopen'));
+
+      await expect(
+        model.replyToDiscussionAndReopen('thread', ' Follow-up '),
+      ).resolves.toBe(true);
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        connection,
+        project,
+        13,
+        'thread',
+        'Follow-up',
+      );
+      expect(reopen).toHaveBeenCalledTimes(canReopen ? 1 : 0);
+      expect(model.replyDiscussionError).toBe('');
+      expect(model.resolveDiscussionError).toBe(
+        canReopen ? 'Could not reopen' : '',
+      );
+    },
+  );
 });

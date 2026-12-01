@@ -1,21 +1,10 @@
 import { observer } from 'mobx-react-lite';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
-import { getLocale, t } from '@/shared/lib/i18n';
+import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
 import { formatDiscussionDate } from '../../../../model/merge-request-discussions';
-
-const formatEventTime = (value: string) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString(getLocale(), {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-};
+import { formatSystemEventTime } from './format-system-event-time';
 
 export const DiscussionSystemEvent = observer(
   ({
@@ -45,7 +34,7 @@ export const DiscussionSystemEvent = observer(
           dateTime={note.created_at}
           title={formatDiscussionDate(note.created_at)}
         >
-          {formatEventTime(note.created_at)}
+          {formatSystemEventTime(note.created_at)}
         </time>
       </div>
     );

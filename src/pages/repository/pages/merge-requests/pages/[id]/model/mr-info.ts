@@ -29,6 +29,10 @@ import {
 } from '@/shared/api/gitlab/queries/merge-requests/detail';
 import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
 import {
+  canToggleDiscussionResolution,
+  isDiscussionResolved,
+} from '@/shared/lib/gitlab/discussions/diff-discussions';
+import {
   buildMergeRequestApprovalView,
   type MergeRequestApprovalView,
 } from '@/shared/lib/gitlab/merge-request-approval-view';
@@ -553,7 +557,22 @@ export class MrInfoModel {
   }
 
   @actionBound
-  async replyToDiscussion(discussionId: string, body: string) {
+  replyToDiscussionAndReopen(discussionId: string, body: string) {
+    return this.replyToDiscussion(discussionId, body, true);
+  }
+
+  @actionBound
+  async replyToDiscussion(
+    discussionId: string,
+    body: string,
+    reopenResolved = false,
+  ) {
+    if (
+      this.replyingDiscussionId ||
+      this.resolvingDiscussionId === discussionId
+    )
+      return false;
+
     const connection = this.options.globals.stores.settings.activeConnection;
     const mr = this.options.params();
     const trimmedBody = body.trim();
@@ -573,6 +592,13 @@ export class MrInfoModel {
       return false;
     }
 
+    const discussion = reopenResolved
+      ? this.mergeRequestDiscussions?.find(({ id }) => id === discussionId)
+      : undefined;
+    const shouldReopen =
+      discussion &&
+      isDiscussionResolved(discussion) &&
+      canToggleDiscussionResolution(discussion);
     this.replyingDiscussionId = discussionId;
 
     try {
@@ -583,6 +609,18 @@ export class MrInfoModel {
         discussionId,
         trimmedBody,
       );
+
+      if (shouldReopen) {
+        await this.changeDiscussionResolution(discussionId, () =>
+          gitlabApi.resolveMergeRequestDiscussion(
+            connection,
+            mr.project,
+            mr.mergeRequestIid,
+            discussionId,
+            false,
+          ),
+        );
+      }
 
       await this.refreshDiscussions();
       this.clearReplyDiscussionError();
@@ -860,6 +898,8 @@ export class MrInfoModel {
 
   @actionBound
   async resolveDiscussion(discussionId: string, resolved: boolean) {
+    if (this.replyingDiscussionId === discussionId) return false;
+
     const connection = this.options.globals.stores.settings.activeConnection;
     const mr = this.options.params();
 
@@ -870,10 +910,7 @@ export class MrInfoModel {
       return false;
     }
 
-    this.resolvingDiscussionId = discussionId;
-    this.resolveDiscussionErrorValue = null;
-
-    try {
+    return this.changeDiscussionResolution(discussionId, async () => {
       await gitlabApi.resolveMergeRequestDiscussion(
         connection,
         mr.project,
@@ -883,7 +920,20 @@ export class MrInfoModel {
       );
 
       await this.refreshDiscussions();
+    });
+  }
 
+  private async changeDiscussionResolution(
+    discussionId: string,
+    update: () => Promise<unknown>,
+  ) {
+    runInAction(() => {
+      this.resolvingDiscussionId = discussionId;
+      this.resolveDiscussionErrorValue = null;
+    });
+
+    try {
+      await update();
       return true;
     } catch (error) {
       runInAction(() => {
@@ -895,7 +945,8 @@ export class MrInfoModel {
       return false;
     } finally {
       runInAction(() => {
-        this.resolvingDiscussionId = '';
+        if (this.resolvingDiscussionId === discussionId)
+          this.resolvingDiscussionId = '';
       });
     }
   }

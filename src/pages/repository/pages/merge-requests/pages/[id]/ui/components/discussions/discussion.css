@@ -30,12 +30,12 @@
   margin-block-start: 0.875rem;
 }
 
-.mr-discussion-entry:has(> .mr-discussion-system-event)
-  + .mr-discussion-entry:has(> .mr-discussion-system-event) {
+.mr-discussion-entry:has(> :is(.mr-discussion-system-event, .mr-discussion-stack-details))
+  + .mr-discussion-entry:has(> :is(.mr-discussion-system-event, .mr-discussion-stack-details)) {
   margin-block-start: 0.125rem;
 }
 
-.mr-discussion-timeline:has(> :first-child > .mr-discussion-system-event)::before {
+.mr-discussion-timeline:has(> :first-child > :is(.mr-discussion-system-event, .mr-discussion-stack-details))::before {
   inset-block-start: 0.75rem;
 }
 
@@ -63,7 +63,8 @@
   font-size: 0.625rem;
 }
 
-.mr-discussion-system-event {
+.mr-discussion-system-event,
+.mr-discussion-stack-summary-row {
   display: flex;
   min-width: 0;
   align-items: baseline;
@@ -72,6 +73,75 @@
   color: var(--color-fg-muted);
   font-size: 0.75rem;
   line-height: 1.4;
+}
+
+.mr-discussion-stack-details {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.mr-discussion-stack-summary {
+  align-items: center;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.mr-discussion-stack-summary::-webkit-details-marker {
+  display: none;
+}
+
+.mr-discussion-stack-summary:hover {
+  background: var(--color-canvas-subtle);
+}
+
+.mr-discussion-stack-summary:focus-visible {
+  outline: 2px solid var(--color-accent-blue);
+  outline-offset: 2px;
+}
+
+.mr-discussion-stack-summary-row {
+  align-items: center;
+}
+
+.mr-discussion-stack-icon {
+  display: grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  justify-self: center;
+  border-radius: 50%;
+  background: var(--color-canvas-subtle);
+  box-shadow: 0 0 0 3px var(--color-canvas-default);
+  color: var(--color-fg-muted);
+}
+
+.mr-discussion-stack-details:not([open]) .mr-discussion-stack-chevron {
+  transform: rotate(-90deg);
+}
+
+.mr-discussion-stack-action {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-fg-default);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mr-discussion-stack-count {
+  flex: none;
+  border-radius: 9999px;
+  background: var(--color-canvas-subtle);
+  padding-inline: 0.375rem;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-discussion-stack-list {
+  display: grid;
+  margin-block: 0.125rem;
+  padding: 0;
+  list-style: none;
 }
 
 .mr-discussion-event-author,
@@ -381,8 +451,13 @@
   .mr-discussion-diff-head,
   .mr-discussion-footer,
   .mr-discussion-note,
-  .mr-discussion-system-event {
+  .mr-discussion-system-event,
+  .mr-discussion-stack-summary-row {
     padding-inline: 0.625rem;
+  }
+
+  .mr-discussion-stack-summary-row > .mr-discussion-event-time {
+    display: none;
   }
 
   .mr-discussion-diff-row {

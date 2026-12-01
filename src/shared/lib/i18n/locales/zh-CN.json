@@ -130,6 +130,8 @@
   "discussion.olderDiff": "旧版差异",
   "discussion.startedOnFile": "发起了针对此文件的讨论",
   "discussion.startedThread": "发起了讨论",
+  "discussion.systemEventCount": "事件数：{{count}}",
+  "discussion.systemEvents": "系统事件",
   "discussion.viewInChanges": "在更改中查看",
   "files.backToMergeRequest": "返回合并请求",
   "files.branch": "分支",
