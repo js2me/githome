@@ -195,6 +195,33 @@ export async function checkDiscussion({ browser, base, check }) {
     const mobileEvents = await readEvents();
     assert.ok(mobileEvents.every(event => event.right <= 361));
     for (const event of mobileEvents) assert.ok(event.linesAligned, JSON.stringify(event));
+
+    for (const width of [320, 390]) {
+      await page.setViewport({ width, height: 800 });
+      for (const [thread, label] of [[current, 'Resolve thread'], [secondHistorical, 'Reopen thread']]) {
+        step = `align Reply and ${label} below the editor at ${width}px`;
+        const layout = await thread.evaluate((thread, { label, replyArea, replyForm, replySubmit }) => {
+          const form = thread.querySelector(replyForm).getBoundingClientRect();
+          const editor = thread.querySelector(replyArea).getBoundingClientRect();
+          const footer = thread.querySelector('.mr-discussion-footer');
+          const reply = footer.querySelector(replySubmit);
+          const resolution = [...footer.querySelectorAll('button[type="button"]')]
+            .find(button => button.textContent.trim() === label);
+          const left = reply.getBoundingClientRect();
+          const right = resolution.getBoundingClientRect();
+          return {
+            fullWidthEditor: form.width - editor.width <= 2,
+            belowEditor: editor.bottom < Math.min(left.top, right.top),
+            sameRow: Math.abs(left.top - right.top) <= 1,
+            ordered: left.right < right.left,
+            fits: left.left >= form.left && right.right <= form.right && form.right <= innerWidth,
+            touchTargets: Math.min(left.height, right.height) >= 44,
+            labelsFit: [reply, resolution].every(button => button.scrollWidth <= button.clientWidth + 1),
+          };
+        }, { label, replyArea, replyForm, replySubmit });
+        assert.ok(Object.values(layout).every(Boolean), JSON.stringify(layout));
+      }
+    }
     await page.setViewport({ width: 1280, height: 800 });
 
     step = 'collapse the thread, then reply to it';

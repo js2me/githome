@@ -57,6 +57,15 @@ export const DiscussionThread = withPropsViewModel(
     const canResolve = canToggleDiscussionResolution(discussion);
     const canReply =
       threaded && !discussion.individual_note && onReplyDiscussion;
+    const resolveAction = canResolve ? (
+      <DiscussionResolveActions
+        discussionId={discussion.id}
+        resolved={resolved}
+        isResolving={resolvingDiscussionId === discussion.id}
+        disabled={replyingDiscussionId === discussion.id}
+        onResolve={onResolveDiscussion}
+      />
+    ) : null;
 
     return (
       <>
@@ -158,7 +167,7 @@ export const DiscussionThread = withPropsViewModel(
               )}
               {(canReply || canResolve) && (
                 <footer className="mr-discussion-footer">
-                  {canReply && (
+                  {canReply ? (
                     <DiscussionReply
                       projectId={noteProps.markdownScope.projectId}
                       isSubmitting={replyingDiscussionId === discussion.id}
@@ -176,17 +185,11 @@ export const DiscussionThread = withPropsViewModel(
                         if (replyErrorDiscussionId === discussion.id)
                           onClearReplyError();
                       }}
+                      secondaryAction={resolveAction}
                     />
+                  ) : (
+                    resolveAction
                   )}
-                  <DiscussionResolveActions
-                    discussionId={discussion.id}
-                    resolved={resolved}
-                    resolvable={canResolve}
-                    isResolving={resolvingDiscussionId === discussion.id}
-                    disabled={replyingDiscussionId === discussion.id}
-                    onResolve={onResolveDiscussion}
-                    className="ml-auto"
-                  />
                 </footer>
               )}
             </>

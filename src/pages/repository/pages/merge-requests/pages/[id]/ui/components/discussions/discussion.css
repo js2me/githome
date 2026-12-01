@@ -437,10 +437,6 @@
   background: var(--color-canvas-subtle);
 }
 
-.mr-discussion-reply-form {
-  flex: 1 1 100%;
-}
-
 @media (max-width: 540px) {
   .mr-discussion-timeline {
     --discussion-avatar: 1.5rem;
@@ -458,6 +454,10 @@
 
   .mr-discussion-stack-summary-row > .mr-discussion-event-time {
     display: none;
+  }
+
+  .mr-discussion-footer-action {
+    min-height: 2.75rem;
   }
 
   .mr-discussion-diff-row {
