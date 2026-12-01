@@ -30,7 +30,6 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
     this.reviewInbox = new ReviewInbox(
       globals,
       this.unmountSignal,
-      'reviewer',
       (projectId) =>
         this.gitlabProjectsList.projects.find(
           ({ data }) => data.id === projectId,

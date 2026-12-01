@@ -1077,6 +1077,22 @@ try {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  const authored = '.home-review button[aria-pressed="true"]::-p-text(Мои MR)';
+  await page.waitForSelector('.home-project-row', { visible: true });
+  await page.click('.home-project-row');
+  await page.waitForFunction(() => location.pathname.startsWith('/repository/'));
+  await page.click('.workbench-brand');
+  await page.waitForSelector(authored, { visible: true });
+  check('the selected MR scope survives returning to home', true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(authored, { visible: true });
+  await page.waitForFunction(selector => [...document.querySelectorAll(selector)].some(row =>
+    row.innerText.includes('Refine navigation')), { timeout: 5000 }, rows);
+  check('the selected MR scope and its results survive a reload', true);
+  await page.click('button::-p-text(На моё ревью)');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.home-review button[aria-pressed="true"]::-p-text(На моё ревью)', { visible: true });
+  check('switching back to the review queue is also persisted', true);
 } catch (error) {
   check('review badges in both dashboard tabs', false, String(error));
 }
@@ -1288,7 +1304,10 @@ const headerLayout = await page.$eval('.workbench-header', header => {
   const toolbar = header.querySelector('.workbench-toolbar');
   const brand = toolbar.querySelector('.workbench-brand');
   const tabs = toolbar.querySelector('.workbench-tabs');
-  const search = toolbar.querySelector('.workbench-command').getBoundingClientRect();
+  const searchButton = toolbar.querySelector('.workbench-command');
+  const search = searchButton.getBoundingClientRect();
+  const icon = searchButton.querySelector('svg').getBoundingClientRect();
+  const shortcut = searchButton.querySelector('kbd').getBoundingClientRect();
   const settings = toolbar.querySelector('button[aria-label="Настройки"]').getBoundingClientRect();
   const { paddingLeft, paddingRight } = getComputedStyle(toolbar);
   return brand.textContent.trim() === '' &&
@@ -1297,10 +1316,12 @@ const headerLayout = await page.$eval('.workbench-header', header => {
     paddingLeft === '8px' && paddingRight === '0px' &&
     tabs?.contains(document.querySelector('.workbench-picker')) &&
     tabs.getBoundingClientRect().right <= search.left &&
-    search.width === 180 && settings.left - search.right === 6 && settings.top === search.top &&
+    searchButton.childElementCount === 2 && shortcut.width > 0 &&
+    shortcut.left - icon.right === 6 && Math.abs(search.width - icon.width - shortcut.width - 22) < 1 &&
+    settings.left - search.right === 6 && settings.top === search.top &&
     !toolbar.querySelector('button[aria-label^="Переключить аккаунт"]');
 });
-check('logo, workspace tabs and 180px search share one header row', headerLayout);
+check('logo, workspace tabs and compact search share one header row', headerLayout);
 const mainLayout = () => page.$eval('main', main => {
   const { x, y, width } = main.getBoundingClientRect();
   return { x, y, width };

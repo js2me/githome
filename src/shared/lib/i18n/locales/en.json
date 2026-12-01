@@ -412,7 +412,6 @@
   "palette.recent": "Recently opened",
   "palette.results": "Search results",
   "palette.searchFailed": "Some results could not be loaded from GitLab.",
-  "palette.short": "Search",
   "palette.shortcuts": "Quick navigation",
   "palette.title": "Workspace search",
   "palette.trigger": "Search projects, merge requests and actions",

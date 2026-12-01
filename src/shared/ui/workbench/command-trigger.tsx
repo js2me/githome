@@ -13,7 +13,6 @@ export function WorkbenchCommandTrigger({ onClick }: { onClick: () => void }) {
       onClick={onClick}
     >
       <Magnifier className="size-4 shrink-0" aria-hidden />
-      <span className="workbench-command-label">{t('palette.short')}</span>
       <kbd aria-hidden className="workbench-key">
         {/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}
       </kbd>

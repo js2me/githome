@@ -409,7 +409,6 @@
   "palette.recent": "最近打开",
   "palette.results": "搜索结果",
   "palette.searchFailed": "部分 GitLab 搜索结果未能加载。",
-  "palette.short": "搜索",
   "palette.shortcuts": "快速导航",
   "palette.title": "搜索工作区",
   "palette.trigger": "搜索项目、合并请求和操作",

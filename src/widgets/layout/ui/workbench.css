@@ -51,16 +51,15 @@
 
 .workbench-command {
   display: flex;
-  width: 180px;
   min-width: 0;
   cursor: pointer;
   align-items: center;
-  justify-content: start;
-  gap: 9px;
+  justify-content: center;
+  gap: 6px;
   border: 1px solid var(--color-border-default);
   border-radius: 6px;
   background: var(--color-canvas-default);
-  padding: 0 8px 0 10px;
+  padding-inline: 7px;
   color: var(--color-fg-muted);
   font-size: 13px;
 }
@@ -71,15 +70,8 @@
   color: var(--color-fg-default);
 }
 
-.workbench-command-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .workbench-key {
   flex: none;
-  margin-left: auto;
   border: 1px solid var(--color-border-default);
   border-radius: 4px;
   background: var(--color-canvas-muted);
@@ -250,7 +242,6 @@
 
 @media (max-width: 767px), (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
   .workbench-key,
-  .workbench-command-label,
   .workbench-picker-label {
     display: none;
   }

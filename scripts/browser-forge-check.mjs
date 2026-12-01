@@ -529,7 +529,7 @@ try {
           bounds.left >= 40 && bounds.right <= innerWidth - 16 &&
           getComputedStyle(diff).boxShadow === 'none' &&
           getComputedStyle(document.querySelector('.mr-mobile-files')).display === 'flex' &&
-          getComputedStyle(document.querySelector('.workbench-command-label')).display === 'none' &&
+          getComputedStyle(document.querySelector('.workbench-command kbd')).display === 'none' &&
           document.documentElement.scrollWidth === innerWidth;
       }), true, 'landscape review fits inside the cutout without framing the diff');
       await page.setViewport(desktop);

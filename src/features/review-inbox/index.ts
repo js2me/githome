@@ -6,13 +6,17 @@ import {
   type InboxRequest,
   type InboxScope,
 } from '@/shared/api/gitlab/queries/merge-requests/review/inbox';
+import { appStorage } from '@/shared/lib/storage';
 
 export type InboxRow = InboxRequest & { projectPath: string };
 
 const numberFrom = (term: string) => /^!?([1-9]\d*)$/.exec(term)?.[1];
+const inboxScopeKey = appStorage.key<InboxScope>(
+  'gitlab-inbox-scope',
+  'reviewer',
+);
 
 export class ReviewInbox {
-  @observable accessor scope: InboxScope;
   @observable accessor filter = '';
   @observable private accessor remoteTerm = '';
 
@@ -24,10 +28,8 @@ export class ReviewInbox {
   constructor(
     private readonly globals: Workspace,
     abortSignal: AbortSignal,
-    scope: InboxScope = 'reviewer',
     private readonly projectPath?: (projectId: number) => string | undefined,
   ) {
-    this.scope = scope;
     this.userQuery = createConnectionUserIdQuery(
       () => globals.stores.settings.activeConnection,
       abortSignal,
@@ -54,6 +56,11 @@ export class ReviewInbox {
       () => clearTimeout(this.searchTimer),
       { once: true },
     );
+  }
+
+  @computed
+  get scope(): InboxScope {
+    return inboxScopeKey.value === 'author' ? 'author' : 'reviewer';
   }
 
   @computed
@@ -140,7 +147,7 @@ export class ReviewInbox {
 
   @actionBound
   setScope(scope: InboxScope) {
-    this.scope = scope;
+    inboxScopeKey.value = scope;
   }
 
   @actionBound
