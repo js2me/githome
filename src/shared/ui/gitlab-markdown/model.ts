@@ -3,16 +3,19 @@ import { actionBound, observable, reaction, runInAction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import { gitlabApi } from '@/shared/api/gitlab';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import { hydrateProxiedGitlabImages } from '@/shared/lib/gitlab/markdown/hydrate-gitlab-images';
+import { hydrateGitlabImages } from '@/shared/lib/gitlab/markdown/hydrate-gitlab-images';
+import { hydrateGitlabVideos } from '@/shared/lib/gitlab/markdown/hydrate-gitlab-videos';
 import {
   getCachedGitLabMarkdown,
   getGitLabMarkdownCacheKey,
   setCachedGitLabMarkdown,
 } from '@/shared/lib/gitlab/markdown/markdown-cache';
+import type { RepositoryMarkdownFile } from '@/shared/lib/gitlab/markdown/media/repository-image';
 import {
   postProcessGitLabHtml,
   sanitizeGitlabCodeBlocks,
 } from '@/shared/lib/gitlab/markdown/post-process-html';
+import { t } from '@/shared/lib/i18n';
 import { enhanceMarkdownCodeBlocks } from '@/shared/lib/syntax-highlight/rendering/enhance-markdown-code-blocks';
 import { VM } from '@/shared/lib/view-models/vm';
 
@@ -26,6 +29,7 @@ export interface GitlabMarkdownPayload extends GitlabMarkdownScope {
   text: string;
   className?: string;
   italic?: boolean;
+  repositoryFile?: RepositoryMarkdownFile;
 }
 
 export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
@@ -33,6 +37,7 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
   @observable accessor hasError = false;
 
   readonly container = createRef<HTMLDivElement>();
+  private releaseRender?: () => void;
 
   get hasScope(): boolean {
     const { connection, projectPath, projectId } = this.payload;
@@ -52,6 +57,9 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
   }
 
   willMount() {
+    this.unmountSignal.addEventListener('abort', () => this.releaseRender?.(), {
+      once: true,
+    });
     reaction(
       () => ({
         text: this.payload.text,
@@ -69,10 +77,13 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
         html: this.html,
         hasScope: this.hasScope,
         connection: this.payload.connection,
+        repositoryFile: this.payload.repositoryFile,
         isDark: this.globals.stores.theme.isDark,
         container: this.container.current,
       }),
       () => {
+        this.releaseRender?.();
+        this.releaseRender = undefined;
         const container = this.container.current;
         const connection = this.payload.connection;
         const html = this.html;
@@ -81,18 +92,27 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
           return;
         }
 
-        container.replaceChildren(
-          DOMPurify.sanitize(html, {
-            USE_PROFILES: { html: true },
-            ADD_ATTR: ['target'],
-            RETURN_DOM_FRAGMENT: true,
-          }),
+        const fragment = DOMPurify.sanitize(html, {
+          USE_PROFILES: { html: true },
+          ADD_ATTR: ['target'],
+          RETURN_DOM_FRAGMENT: true,
+        });
+        const cleanupImages = hydrateGitlabImages(
+          fragment,
+          connection,
+          this.payload,
         );
+        const cleanupVideos = hydrateGitlabVideos(
+          fragment,
+          connection,
+          this.payload,
+          t('common.openInGitLab'),
+        );
+        container.replaceChildren(fragment);
 
         let cancelled = false;
         const signal = this.unmountSignal;
         const theme = this.globals.stores.theme.syntaxTheme;
-        let cleanupImages: (() => void) | undefined;
 
         const frame = requestAnimationFrame(() => {
           if (
@@ -114,14 +134,13 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
               }
             }
           });
-
-          cleanupImages = hydrateProxiedGitlabImages(container, connection);
         });
 
-        return () => {
+        this.releaseRender = () => {
           cancelled = true;
           cancelAnimationFrame(frame);
-          cleanupImages?.();
+          cleanupImages();
+          cleanupVideos?.();
         };
       },
       { fireImmediately: true, signal: this.unmountSignal },

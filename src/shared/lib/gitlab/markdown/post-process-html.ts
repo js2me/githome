@@ -1,7 +1,4 @@
-import {
-  normalizeGitlabBaseUrl,
-  resolveGitlabAssetUrl,
-} from '@/shared/api/gitlab';
+import { normalizeGitlabBaseUrl } from '@/shared/api/gitlab';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 
 const isExternalUrl = (href: string) => /^https?:\/\//i.test(href);
@@ -30,18 +27,6 @@ export const postProcessGitLabHtml = (
     if (isExternalUrl(link.getAttribute('href') ?? '')) {
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
-    }
-  }
-
-  for (const image of document.querySelectorAll('img[src]')) {
-    const src = image.getAttribute('src');
-    if (!src) {
-      continue;
-    }
-
-    const resolvedSrc = resolveGitlabAssetUrl(connection, src);
-    if (resolvedSrc) {
-      image.setAttribute('src', resolvedSrc);
     }
   }
 

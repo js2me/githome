@@ -88,6 +88,10 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                   connection={connection}
                   projectPath={projectPath}
                   projectId={project.id}
+                  repositoryFile={{
+                    ref: project.default_branch || 'HEAD',
+                    filePath: model.readme.file_path || model.readme.file_name,
+                  }}
                   text={model.readme.content}
                   className="text-slate-800 text-sm leading-normal dark:text-slate-300"
                 />

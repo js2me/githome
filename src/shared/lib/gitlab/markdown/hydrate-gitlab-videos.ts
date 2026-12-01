@@ -1,0 +1,79 @@
+import { fetchGitlabAssetBlob } from '@/shared/api/gitlab';
+import type { GitLabConnection } from '../connection/connection';
+import { resolveMarkdownUpload } from './project-upload';
+
+export function hydrateGitlabVideos(
+  root: DocumentFragment,
+  connection: GitLabConnection,
+  project: { projectId: number; projectPath: string },
+  openInGitLab: string,
+) {
+  const uploads = [...root.querySelectorAll('video')].flatMap((video) => {
+    const source =
+      video.getAttribute('src') ??
+      video.querySelector('source[src]')?.getAttribute('src');
+    const upload =
+      source && resolveMarkdownUpload(source, connection.gitlabUrl, project);
+    return upload ? [{ video, upload }] : [];
+  });
+  if (!uploads.length) return;
+
+  const controller = new AbortController();
+  const { signal } = controller;
+  const objectUrls: string[] = [];
+  const loaders = new Map<Element, () => void>();
+  const observer =
+    typeof IntersectionObserver === 'undefined'
+      ? undefined
+      : new IntersectionObserver((entries) => {
+          for (const { isIntersecting, target } of entries) {
+            if (!isIntersecting) continue;
+            observer?.unobserve(target);
+            loaders.get(target)?.();
+            loaders.delete(target);
+          }
+        });
+
+  for (const { video, upload } of uploads) {
+    video.removeAttribute('src');
+    for (const child of video.querySelectorAll('source')) child.remove();
+    video.addEventListener(
+      'error',
+      () => {
+        const link = video.ownerDocument.createElement('a');
+        link.href = upload.web;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = openInGitLab;
+        video.after(link);
+      },
+      { once: true, signal },
+    );
+
+    const load = () => {
+      void fetchGitlabAssetBlob(connection, upload.api, signal)
+        .then((blob) => {
+          if (signal.aborted) return;
+          if (!blob.size || /^(?:text\/|application\/json)/i.test(blob.type))
+            throw new Error('GitLab returned a non-video response');
+          const objectUrl = URL.createObjectURL(blob);
+          objectUrls.push(objectUrl);
+          video.src = objectUrl;
+        })
+        .catch(() => {
+          // Older GitLab versions may only serve uploads via the original URL.
+          if (!signal.aborted) video.src = upload.web;
+        });
+    };
+    if (observer) {
+      loaders.set(video, load);
+      observer.observe(video);
+    } else load();
+  }
+
+  return () => {
+    controller.abort();
+    observer?.disconnect();
+    for (const url of objectUrls) URL.revokeObjectURL(url);
+  };
+}

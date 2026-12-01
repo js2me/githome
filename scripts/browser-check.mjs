@@ -42,6 +42,7 @@ import puppeteer from 'puppeteer-core';
 import { mockProxy } from './browser/mock-proxy.mjs';
 import { checkPipelineEnvironments, createEnvironmentFixture } from './browser/pipeline-environments.mjs';
 import { checkRequestDescription, descriptionFixture, descriptionFixtureHtml } from './browser/request-description.mjs';
+import { checkVideoAttachment, videoAttachmentApiPath, videoAttachmentBody, videoAttachmentBytes, videoAttachmentHtml } from './browser/video-attachment.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:1420';
 const screenshotDir = process.env.GITHOME_SCREENSHOTS;
@@ -319,6 +320,10 @@ const fileSource = [
   'platform.set(1);',
 ].join('\n');
 const repositorySearchRequests = [];
+let testVideoAttachment = false;
+let testReadmeImages = false;
+const readmeImageText = '# README with private images';
+const readmeImageUpload = '/uploads/0123456789abcdef0123456789abcdef/readme.png';
 const imageRequests = [];
 const imageMrDiffRefs = { base_sha: 'base-sha', start_sha: 'incorrect-parent', head_sha: 'head-sha' };
 const jiraBrowseUrl = 'https://tracker.example/jira/browse/';
@@ -529,6 +534,12 @@ const route = (url, postData, token, method) => {
   if (p === '/api/v4/markdown') {
     const { text = '', project, gfm } = JSON.parse(postData ?? '{}');
     if (text === descriptionFixture) return { html: descriptionFixtureHtml };
+    if (text === videoAttachmentBody) return { html: videoAttachmentHtml };
+    if (text === readmeImageText) return { html:
+      '<img src="../assets/Screen%20shot.png" alt="relative">' +
+      '<img src="/group/alpha/-/raw/main/diagram.png" alt="raw">' +
+      '<img src="/group/alpha/-/raw/main/logo.png" data-canonical-src="./logo.png" alt="canonical">' +
+      '<img src="/-/project/1' + readmeImageUpload + '" alt="attachment">' };
     if (text === unlinkedIssue) return { html: '' };
     const rendered = project === 'group/alpha' && gfm && text.includes(branchIssue)
       ? externalIssueHtml(branchIssue)
@@ -632,6 +643,13 @@ const route = (url, postData, token, method) => {
       user_notes_count: 2,
     };
   }
+  if (testVideoAttachment && p === '/api/v4/projects/1/merge_requests/160/discussions') {
+    return [{
+      id: 'video-attachment',
+      individual_note: true,
+      notes: [{ id: 9216, body: videoAttachmentBody, author: currentUser, created_at: '2026-11-29T08:00:00Z' }],
+    }];
+  }
   if (p.endsWith('/merge_requests/158')) {
     return { ...mr(158, unlinkedTitle, AUTHORS[0]), description: '', title_html: unlinkedTitle };
   }
@@ -661,6 +679,9 @@ const route = (url, postData, token, method) => {
   }
   if (p.includes('merge_requests')) return mrs;
   if (p.includes('/repository/readme')) {
+    if (testReadmeImages) return {
+      file_name: 'README.md', file_path: 'docs/start/README.md', content: readmeImageText,
+    };
     return { file_name: 'README.md', file_path: 'README.md', content: '# alpha\n\nmock readme content' };
   }
   if (p === '/api/v4/projects/1/search') {
@@ -901,6 +922,15 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
       return;
     }
     const token = req.headers()['private-token'];
+    if (requestUrl.pathname === videoAttachmentApiPath) {
+      const allowed = accountProfiles.has(token);
+      req.respond({
+        status: allowed ? 200 : 401,
+        contentType: allowed ? 'video/webm' : 'application/json',
+        body: allowed ? videoAttachmentBytes : '{}',
+      });
+      return;
+    }
     if (requestUrl.pathname.startsWith('/git-proxy/gitlab.mock/')) {
       const path = requestUrl.pathname.slice('/git-proxy/gitlab.mock'.length);
       const graphql = path === '/api/graphql' ? JSON.parse(req.postData() ?? '{}') : {};
@@ -1010,6 +1040,20 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
       return;
     }
     const imagePath = requestUrl.pathname.match(/\/repository\/files\/([^/]+)\/raw$/)?.[1];
+    if (testReadmeImages && (
+      requestUrl.pathname === '/git-proxy/gitlab.mock/api/v4/projects/1' + readmeImageUpload ||
+      imagePath && ['docs/assets/Screen shot.png', 'diagram.png', 'docs/start/logo.png'].includes(decodeURIComponent(imagePath))
+    )) {
+      const allowed = accountProfiles.has(token) && (!imagePath || (
+        requestUrl.searchParams.get('ref') === 'main' && requestUrl.searchParams.get('lfs') === 'true'
+      ));
+      req.respond({
+        status: allowed ? 200 : 401,
+        contentType: allowed ? 'image/png' : 'application/json',
+        body: allowed ? pngBefore : '{}',
+      });
+      return;
+    }
     const refRequest = requestUrl.pathname.match(/^\/git-proxy\/gitlab\.mock\/api\/v4\/projects\/1\/repository\/commits\/(draft%2F[^/]+)$/i);
     if (refRequest) {
       const match = decodeURIComponent(refRequest[1]) === 'draft/vk-one-shell';
@@ -3640,6 +3684,30 @@ try {
   await checkPipelineEnvironments({ page, base: BASE, check, fixture: environmentFixture, screenshotDir });
 } catch (error) {
   check('merge request pipeline environments', false, String(error));
+}
+
+try {
+  testVideoAttachment = true;
+  await checkVideoAttachment({ page, base: BASE, check });
+} catch (error) {
+  check('video attachment in an MR discussion', false, String(error));
+} finally {
+  testVideoAttachment = false;
+}
+
+try {
+  testReadmeImages = true;
+  await page.goto(BASE + '/repository/1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() =>
+    ['relative', 'raw', 'canonical', 'attachment'].every(alt => {
+      const image = document.querySelector('.gitlab-markdown img[alt="' + alt + '"]');
+      return image?.src.startsWith('blob:') && image.complete && image.naturalWidth > 0;
+    }), { timeout: 8000 });
+  check('README renders relative, raw and uploaded images from a private repository', true);
+} catch (error) {
+  check('private repository README images', false, String(error));
+} finally {
+  testReadmeImages = false;
 }
 
 try {
