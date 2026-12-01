@@ -38,12 +38,8 @@ export const VirtualizedDiffBody = observer(
         className="diff-viewport git-diff-rows w-full"
       >
         <div
-          className="relative w-full"
-          style={{
-            height: `${virtualizer.getTotalSize()}px`,
-            width: '100%',
-            position: 'relative',
-          }}
+          className="git-diff-virtual-rows"
+          style={{ height: `${virtualizer.getTotalSize()}px` }}
         >
           {virtualizer.getVirtualItems().map((virtualRow) => {
             const row = rows[virtualRow.index];
@@ -54,10 +50,6 @@ export const VirtualizedDiffBody = observer(
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}
                 style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: '100%',
                   transform: `translateY(${virtualRow.start - navigation.scrollMargin}px)`,
                 }}
               >

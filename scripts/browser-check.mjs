@@ -2319,6 +2319,17 @@ try {
         expected.every(label => result.visibleButtons.includes(label)), JSON.stringify(result));
     }
 
+    if (iid === 159) {
+      check(`virtualized diff row backgrounds fill the scrolled viewport at ${width}px`,
+        await page.$eval(scroll, el => {
+          el.scrollLeft = el.scrollWidth;
+          const right = el.getBoundingClientRect().left + el.clientWidth;
+          const cells = [...el.querySelectorAll('.git-diff-code--added')];
+          return el.scrollLeft > 0 && cells.length > 1 &&
+            cells.every(cell => cell.getBoundingClientRect().right >= right - 1);
+        }));
+    }
+
     await setCodeWrap(true);
     const wrapped = await inspect();
     check(`global setting wraps diff !${iid} and keeps discussions in view at ${width}px`,

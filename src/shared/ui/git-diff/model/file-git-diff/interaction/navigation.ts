@@ -108,13 +108,15 @@ export class FileGitDiffNavigation {
       remeasure,
       { fireImmediately: true },
     );
-    let width = element.clientWidth;
+    // Mounted rows can change the intrinsic width without resizing the viewport.
+    const scrollViewport = element.closest('.git-diff-body-scroll') ?? element;
+    let width = scrollViewport.clientWidth;
     const resize = new ResizeObserver(() => {
-      if (element.clientWidth === width) return;
-      width = element.clientWidth;
+      if (scrollViewport.clientWidth === width) return;
+      width = scrollViewport.clientWidth;
       remeasure();
     });
-    resize.observe(element);
+    resize.observe(scrollViewport);
 
     return () => {
       stopTracking();

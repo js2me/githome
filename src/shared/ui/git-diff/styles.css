@@ -159,6 +159,17 @@
   padding-inline-start: var(--diff-row-gutter);
 }
 
+/* Share one intrinsic width while the virtualizer positions each row vertically. */
+.git-diff-virtual-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.git-diff-virtual-rows > div {
+  grid-area: 1 / 1;
+}
+
 /* Code can scroll horizontally, but discussions stay inside the visible diff. */
 .git-diff-body-scroll .git-diff-discussion {
   width: min(100%, calc(100cqi - var(--diff-row-gutter)));
