@@ -130,10 +130,6 @@ export const collectDiffSearchMatchesAsync = async (
   query: string,
   options?: {
     signal?: AbortSignal;
-    onProgress?: (
-      matches: DiffSearchMatch[],
-      changedRowIds: readonly string[],
-    ) => void;
     linesPerChunk?: number;
   },
 ): Promise<DiffSearchMatch[]> => {
@@ -145,69 +141,32 @@ export const collectDiffSearchMatchesAsync = async (
   const matches: DiffSearchMatch[] = [];
   const linesPerChunk = options?.linesPerChunk ?? DIFF_SEARCH_LINES_PER_CHUNK;
   const signal = options?.signal;
-
-  const throwIfAborted = () => {
-    if (signal?.aborted) {
-      throw new DOMException('Diff search aborted', 'AbortError');
+  let itemsInChunk = 0;
+  const addMatches = (fileKey: string, rowId: string, text: string) => {
+    for (const { start, end } of findTextRanges(text, trimmedQuery)) {
+      matches.push({ fileKey, rowId, start, end });
     }
   };
 
-  const reportProgress = (changedRowIds: string[]) => {
-    if (changedRowIds.length === 0) {
-      return;
-    }
-
-    options?.onProgress?.(matches, changedRowIds);
-    changedRowIds.length = 0;
-  };
-
+  signal?.throwIfAborted();
   for (const [fileKey, { path, lines }] of files.entries()) {
-    throwIfAborted();
-
-    const changedRowIds: string[] = [];
-    const headerRowId = getDiffFileHeaderRowId(fileKey);
-
-    for (const range of findTextRanges(path, trimmedQuery)) {
-      matches.push({
-        fileKey,
-        rowId: headerRowId,
-        start: range.start,
-        end: range.end,
-      });
-
-      if (!changedRowIds.includes(headerRowId)) {
-        changedRowIds.push(headerRowId);
-      }
-    }
-
-    reportProgress(changedRowIds);
-
-    for (let offset = 0; offset < lines.length; offset += linesPerChunk) {
-      throwIfAborted();
-
-      const lineChunk = lines.slice(offset, offset + linesPerChunk);
-
-      for (const line of lineChunk) {
-        for (const range of findTextRanges(line.text, trimmedQuery)) {
-          matches.push({
-            fileKey,
-            rowId: line.rowId,
-            start: range.start,
-            end: range.end,
-          });
-
-          if (!changedRowIds.includes(line.rowId)) {
-            changedRowIds.push(line.rowId);
-          }
-        }
-      }
-
-      reportProgress(changedRowIds);
+    // Share a work budget across files, including those with only a few lines.
+    if (itemsInChunk >= linesPerChunk) {
       await yieldToMain();
+      signal?.throwIfAborted();
+      itemsInChunk = 0;
     }
+    addMatches(fileKey, getDiffFileHeaderRowId(fileKey), path);
+    itemsInChunk++;
 
-    if (lines.length === 0) {
-      await yieldToMain();
+    for (const { rowId, text } of lines) {
+      if (itemsInChunk >= linesPerChunk) {
+        await yieldToMain();
+        signal?.throwIfAborted();
+        itemsInChunk = 0;
+      }
+      addMatches(fileKey, rowId, text);
+      itemsInChunk++;
     }
   }
 

@@ -260,8 +260,10 @@ export class FileGitDiffContent extends DisposableModel {
           isDiffContentHidden: this.file.meta.isDiffContentHidden,
         }),
         (source) => {
+          const hadResolvedDiff = this.resolvedDiff !== null;
           this.resolvedDiff = null;
           this.isResolvingDiff = false;
+          if (hadResolvedDiff) this.file.parent.invalidateSearch();
 
           if (
             source.diff?.trim() ||
@@ -292,6 +294,7 @@ export class FileGitDiffContent extends DisposableModel {
                 this.resolvedDiff = source.deletedFile
                   ? buildDeletedFileUnifiedDiff(path, content)
                   : buildNewFileUnifiedDiff(path, content);
+                this.file.parent.invalidateSearch();
               });
             })
             .catch(() => {

@@ -12,6 +12,7 @@ export const DiffSearchProvider = withPropsViewModel(
           query={model.query}
           activeIndex={model.activeIndex}
           matchCount={model.matchCount}
+          isSearching={model.isSearching}
           inputRef={model.inputRef}
           onQueryChange={model.setQuery}
           onNext={model.onNext}

@@ -8,6 +8,7 @@
  * Env:    BASE=http://localhost:1420  CHROME_PATH=/usr/bin/google-chrome
  *         GITHOME_SCREENSHOTS=/existing/folder captures the workspace with mock data
  *         GITHOME_PIPELINE_PARITY=1 runs only the GitLab pipeline parity check
+ *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
  *
  * How it works: injects a fake connection into localStorage
  * (`githome:connections` -> gitlab.mock) and intercepts all
@@ -56,6 +57,7 @@ const screenshotDir = process.env.GITHOME_SCREENSHOTS;
 const environmentFixture = createEnvironmentFixture();
 const reviewPerf = process.env.GITHOME_REVIEW_PERF === '1';
 const pipelineParityOnly = process.env.GITHOME_PIPELINE_PARITY === '1';
+const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
 let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
@@ -865,7 +867,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !pipelineParityOnly) {
+if (!reviewPerf && !pipelineParityOnly && !diffSearchOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1162,6 +1164,156 @@ if (reviewPerf) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const diffFindBar = '.git-diff-find-bar';
+const diffFindInput = `${diffFindBar} input`;
+const diffFindStatus = `${diffFindBar} [role="status"]`;
+const openDiffFind = async () => {
+  await page.keyboard.down('Control');
+  await page.keyboard.press('f');
+  await page.keyboard.up('Control');
+  await page.waitForFunction(selector => document.activeElement === document.querySelector(selector),
+    { timeout: 5000 }, diffFindInput);
+};
+const waitForDiffFindStatus = text => page.waitForFunction(
+  (selector, text) => document.querySelector(selector)?.textContent === text,
+  { timeout: 8000 }, diffFindStatus, text,
+);
+const waitForDiffSearchLine = target => page.waitForFunction(selector => {
+  const item = document.querySelector(selector);
+  const rect = item?.getBoundingClientRect();
+  return item?.textContent.includes('virtualSearchTarget') && rect.top > 0 && rect.bottom < innerHeight;
+}, { timeout: 6000 }, target);
+const checkLongDiffSearch = async () => {
+  const viewport = '.diff-viewport';
+  await page.waitForSelector(`${viewport} [data-index="0"]`);
+  const target = `${viewport} [data-index="166"]`;
+  check('long diff initially mounts only nearby lines', !(await page.$(target)));
+  await openDiffFind();
+  const samples = await page.$eval(diffFindInput, async (input, selector) => {
+    const measure = () => ({ width: input.getBoundingClientRect().width, y: window.scrollY });
+    const setQuery = value => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, data: value }));
+    };
+    const status = document.querySelector(selector);
+    const statuses = [];
+    const observer = new MutationObserver(() => statuses.push(status.textContent));
+    observer.observe(status, { childList: true, subtree: true, characterData: true });
+
+    const empty = measure();
+    setQuery('virtualSearchTarge');
+    // Give the search work a frame to run, without waiting out the typing pause.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const typing = measure();
+    setQuery('virtualSearchTarget');
+    observer.disconnect();
+    return { empty, typing, statuses };
+  }, diffFindStatus);
+  check('typing a query does not immediately scroll the diff', samples.empty.y === samples.typing.y);
+  check('a pending diff search does not report no matches',
+    samples.statuses.includes('Ищем...') && !samples.statuses.includes('Нет совпадений'));
+  await waitForDiffFindStatus('1 / 1');
+  await waitForDiffSearchLine(target);
+  check('diff search scrolls to a line outside the mounted range after a pause', true);
+  const widthWithMatch = await page.$eval(diffFindInput, input => input.getBoundingClientRect().width);
+
+  await page.$eval(diffFindInput, input => input.select());
+  await page.keyboard.type('no-matching-diff-text');
+  await waitForDiffFindStatus('Нет совпадений');
+  const widthWithoutMatch = await page.$eval(diffFindInput, input => input.getBoundingClientRect().width);
+  check('the diff search field keeps its width with no query, a match, and no matches',
+    [samples.typing.width, widthWithMatch, widthWithoutMatch].every(width =>
+      Math.abs(width - samples.empty.width) < 1));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(diffFindBar, { hidden: true });
+  return target;
+};
+
+const checkProgressiveDiffs = async () => {
+  progressiveDiffGate = {
+    requested: Promise.withResolvers(),
+    release: Promise.withResolvers(),
+  };
+  try {
+    await page.setViewport({ width: 1280, height: 800 });
+    await page.goto(`${BASE}/repository/1/merge-requests/155`, { waitUntil: 'domcontentloaded' });
+    const tree = '.changes-file-tree';
+    await page.waitForSelector(`${tree} [data-changes-file-id]`, { timeout: 6000 });
+    await Promise.race([
+      progressiveDiffGate.requested.promise,
+      sleep(5000).then(() => { throw new Error('GitLab did not request the second diff page'); }),
+    ]);
+    check('the first 100 files and diffs are usable while GitLab is still sending the rest',
+      await page.$eval(`${tree} .changes-file-tree__header .changes-file-tree__count`, el => el.textContent.trim()) === '100' &&
+      await page.$$eval('.git-diff > article', files => files.length) === 100);
+
+    const firstRow = `${tree} [data-changes-file-id]`;
+    await page.click(firstRow);
+    check('an already loaded file can be selected before the last page',
+      await page.$eval(firstRow, el => el.getAttribute('aria-current')) === 'true');
+
+    await openDiffFind();
+    await page.keyboard.type('const value');
+    await waitForDiffFindStatus('1 / 200');
+    await page.waitForFunction(() => {
+      const target = document.querySelector('.git-diff-search-mark--active');
+      const row = target?.closest('[data-diff-row-id]')?.getBoundingClientRect();
+      return row && Math.abs((row.top + row.bottom) / 2 - innerHeight / 2) < 30;
+    }, { timeout: 5000 });
+    await page.keyboard.press('Enter');
+    await waitForDiffFindStatus('2 / 200');
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const tracker = await page.evaluateHandle(selector => {
+      const status = document.querySelector(selector);
+      const state = () => ({
+        rowId: document.querySelector('.git-diff-search-mark--active')
+          ?.closest('[data-diff-row-id]')?.getAttribute('data-diff-row-id'),
+        scrollY: window.scrollY,
+      });
+      const statuses = [status.textContent];
+      const observer = new MutationObserver(() => statuses.push(status.textContent));
+      observer.observe(status, { childList: true, subtree: true, characterData: true });
+      return { statuses, before: state(), state, observer };
+    }, diffFindStatus);
+    try {
+      progressiveDiffGate.release.resolve();
+      await page.waitForFunction(() =>
+        document.querySelectorAll('.git-diff > article').length === 255 &&
+        document.querySelector('.changes-file-tree__header .changes-file-tree__count')?.textContent.trim() === '255');
+      check('later diff pages extend the file tree without replacing the first page', true);
+      await waitForDiffFindStatus('2 / 508');
+      const { before, after, statuses } = await tracker.evaluate(tracker => {
+        tracker.observer.disconnect();
+        return { before: tracker.before, after: tracker.state(), statuses: tracker.statuses };
+      });
+      check('diff search publishes only the final count when a later page arrives',
+        statuses.every(status => status === '2 / 200' || status === '2 / 508'), statuses.join(' → '));
+      check('loading a diff page preserves the selected match and review position',
+        Boolean(before.rowId) && before.rowId === after.rowId && Math.abs(before.scrollY - after.scrollY) < 4);
+    } finally {
+      await tracker.dispose();
+    }
+    await page.keyboard.press('Escape');
+  } finally {
+    progressiveDiffGate.release.resolve();
+    progressiveDiffGate = undefined;
+  }
+};
+
+if (diffSearchOnly) {
+  try {
+    await page.setViewport({ width: 1280, height: 800 });
+    await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
+    await checkLongDiffSearch();
+    await checkProgressiveDiffs();
+    check('diff search has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } catch (error) {
+    check('diff search', false, error.stack ?? String(error));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
 
 const avatarTitles = () =>
   page.evaluate((names) =>
@@ -2213,36 +2365,9 @@ try {
 }
 
 try {
-  progressiveDiffGate = {
-    requested: Promise.withResolvers(),
-    release: Promise.withResolvers(),
-  };
-  await page.setViewport({ width: 1280, height: 800 });
-  await page.goto(`${BASE}/repository/1/merge-requests/155`, { waitUntil: 'domcontentloaded' });
-  const tree = '.changes-file-tree';
-  await page.waitForSelector(`${tree} [data-changes-file-id]`, { timeout: 6000 });
-  await Promise.race([
-    progressiveDiffGate.requested.promise,
-    sleep(5000).then(() => { throw new Error('GitLab did not request the second diff page'); }),
-  ]);
-  check('the first 100 files and diffs are usable while GitLab is still sending the rest',
-    await page.$eval(`${tree} .changes-file-tree__header .changes-file-tree__count`, el => el.textContent.trim()) === '100' &&
-    await page.$$eval('.git-diff > article', files => files.length) === 100);
-
-  const firstRow = `${tree} [data-changes-file-id]`;
-  await page.click(firstRow);
-  check('an already loaded file can be selected before the last page',
-    await page.$eval(firstRow, el => el.getAttribute('aria-current')) === 'true');
-  progressiveDiffGate.release.resolve();
-  await page.waitForFunction(() =>
-    document.querySelectorAll('.git-diff > article').length === 255 &&
-    document.querySelector('.changes-file-tree__header .changes-file-tree__count')?.textContent.trim() === '255');
-  check('later diff pages extend the file tree without replacing the first page', true);
+  await checkProgressiveDiffs();
 } catch (error) {
-  check('progressive MR file tree', false, String(error));
-} finally {
-  progressiveDiffGate?.release.resolve();
-  progressiveDiffGate = undefined;
+  check('progressive MR file tree and diff search', false, String(error));
 }
 
 // A narrow desktop window still has a sticky sidebar rather than a mobile drawer.
@@ -2479,22 +2604,7 @@ try {
   await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.workbench-tab-target[title$=" · TSX MR"]');
   await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
-  const viewport = '.diff-viewport';
-  await page.waitForSelector(`${viewport} [data-index="0"]`);
-  const target = `${viewport} [data-index="166"]`;
-  check('long diff initially mounts only nearby lines', !(await page.$(target)));
-
-  await page.keyboard.down('Control');
-  await page.keyboard.press('f');
-  await page.keyboard.up('Control');
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Поиск по файлам и коду');
-  await page.keyboard.type('virtualSearchTarget');
-  await page.waitForFunction(selector => {
-    const item = document.querySelector(selector);
-    const rect = item?.getBoundingClientRect();
-    return item?.textContent.includes('virtualSearchTarget') && rect.top > 0 && rect.bottom < innerHeight;
-  }, { timeout: 6000 }, target);
-  check('diff search scrolls to a line outside the mounted range', true);
+  const target = await checkLongDiffSearch();
 
   await page.$eval(`${target} button[title="Оставить комментарий"]`, button => button.click());
   await page.waitForFunction(() => {

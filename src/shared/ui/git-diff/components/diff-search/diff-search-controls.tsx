@@ -11,6 +11,7 @@ export const DiffSearchControls = observer(
     query,
     activeIndex,
     matchCount,
+    isSearching,
     inputRef,
     onQueryChange,
     onNext,
@@ -19,11 +20,18 @@ export const DiffSearchControls = observer(
     query: string;
     activeIndex: number;
     matchCount: number;
+    isSearching: boolean;
     inputRef: Ref<HTMLInputElement>;
     onQueryChange: (value: string) => void;
     onNext: () => void;
     onPrevious: () => void;
   }) => {
+    const status = !query.trim()
+      ? ''
+      : matchCount > 0
+        ? `${activeIndex + 1} / ${matchCount}`
+        : t(isSearching ? 'files.searching' : 'diff.noMatches');
+
     return (
       <>
         <DiffSearchInput
@@ -33,13 +41,13 @@ export const DiffSearchControls = observer(
           onNext={onNext}
           onPrevious={onPrevious}
         />
-        {query.trim() && (
-          <span className="shrink-0 text-[11px] text-fg-muted">
-            {matchCount > 0
-              ? `${activeIndex + 1} / ${matchCount}`
-              : t('diff.noMatches')}
-          </span>
-        )}
+        <span
+          className="git-diff-find-status truncate text-[11px] text-fg-muted"
+          role="status"
+          title={status || undefined}
+        >
+          {status}
+        </span>
         <button
           className={diffSearchControlButtonClassName}
           type="button"

@@ -6,6 +6,7 @@ export const DiffSearchFindBar = memo(
     query,
     activeIndex,
     matchCount,
+    isSearching,
     inputRef,
     onQueryChange,
     onNext,
@@ -14,6 +15,7 @@ export const DiffSearchFindBar = memo(
     query: string;
     activeIndex: number;
     matchCount: number;
+    isSearching: boolean;
     inputRef: Ref<HTMLInputElement>;
     onQueryChange: (value: string) => void;
     onNext: () => void;
@@ -24,6 +26,7 @@ export const DiffSearchFindBar = memo(
         query={query}
         activeIndex={activeIndex}
         matchCount={matchCount}
+        isSearching={isSearching}
         inputRef={inputRef}
         onQueryChange={onQueryChange}
         onNext={onNext}

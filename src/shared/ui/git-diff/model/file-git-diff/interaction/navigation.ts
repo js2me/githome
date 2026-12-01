@@ -5,13 +5,18 @@ import {
   codeFontSizeKey,
   wrapSourceCodeKey,
 } from '@/shared/lib/code-view-preferences';
-import type { DiffRevealRow } from '@/shared/lib/diff/navigation/scroll-to-diff-file';
+import { isDiffFileHeaderRowId } from '@/shared/lib/diff/diff-search';
+import {
+  type DiffRevealRow,
+  scrollToDiffFile,
+} from '@/shared/lib/diff/navigation/scroll-to-diff-file';
 import type { FileGitDiff } from '..';
 
 export class FileGitDiffNavigation {
   @observable accessor scrollMargin = 0;
   private restoringRow?: string;
-  private pendingSearchRow?: string;
+  private deferredRow?: string;
+  private pendingSearchScroll?: { run: () => void; cancel: () => void };
   private virtualizer?: Virtualizer<Window, HTMLDivElement>;
   private readonly viewportRefs = new WeakMap<
     Virtualizer<Window, HTMLDivElement>,
@@ -46,23 +51,29 @@ export class FileGitDiffNavigation {
       if (this.virtualizer) {
         stopMeasuring = this.watchMeasurements(element, this.virtualizer);
       }
-      const pending = this.pendingSearchRow;
-      this.pendingSearchRow = undefined;
-      const searchFrame = pending
+      const pending = this.deferredRow;
+      this.deferredRow = undefined;
+      const rowFrame = pending
         ? requestAnimationFrame(() => this.scrollToRow(pending))
         : 0;
+      this.pendingSearchScroll?.run();
       this.stopBody = () => {
         stopScroll();
         stopMeasuring?.();
         cancelAnimationFrame(scrollFrame);
-        cancelAnimationFrame(searchFrame);
+        cancelAnimationFrame(rowFrame);
       };
     },
   });
 
   constructor(private readonly file: FileGitDiff) {
     this.stopSearchUpdates = reaction(
-      () => [file.expand.expandState, file.expand.fileCacheVersion] as const,
+      () => {
+        const { expandState } = file.expand;
+        return Object.keys(expandState).length
+          ? ([expandState, file.expand.fileCacheVersion] as const)
+          : null;
+      },
       () => file.parent.invalidateSearch(),
     );
   }
@@ -160,7 +171,7 @@ export class FileGitDiffNavigation {
 
   @actionBound scrollToRow(rowId: string) {
     if (!this.bodyRef.current) {
-      this.pendingSearchRow = rowId;
+      this.deferredRow = rowId;
       this.file.viewport.reveal();
       return;
     }
@@ -178,7 +189,64 @@ export class FileGitDiffNavigation {
     }
   }
 
+  scrollToSearchRow(rowId: string, signal?: AbortSignal) {
+    this.pendingSearchScroll?.cancel();
+    if (signal?.aborted) return;
+    const header = isDiffFileHeaderRowId(rowId);
+    let frame: number | undefined;
+    const cancel = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      signal?.removeEventListener('abort', cancel);
+      this.pendingSearchScroll = undefined;
+    };
+    const run = () => {
+      if (frame !== undefined || (!header && !this.bodyRef.current)) return;
+      // Wait until the revealed file and its virtualizer have committed.
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        if (header) {
+          cancel();
+          if (scrollToDiffFile(this.file.meta.fileKey)) this.setActive();
+          return;
+        }
+        const body = this.bodyRef.current;
+        if (!body) return;
+        cancel();
+        this.scrollToSearchTarget(body, rowId);
+      });
+    };
+    this.pendingSearchScroll = { run, cancel };
+    signal?.addEventListener('abort', cancel, { once: true });
+    run();
+  }
+
+  private scrollToSearchTarget(body: HTMLDivElement, rowId: string) {
+    const element = body.querySelector(
+      `[data-diff-row-id="${CSS.escape(rowId)}"]`,
+    );
+    if (element) {
+      element.scrollIntoView({ block: 'center', behavior: 'instant' });
+    } else {
+      const virtualizer = this.virtualizer;
+      if (!virtualizer) return;
+      const row =
+        virtualizer.measurementsCache[this.file.rows.indexOfRow(rowId)];
+      if (!row) return;
+      // Use the document position of the just-revealed body rather than the
+      // virtualizer's possibly stale margin. Don't start a second scroll loop.
+      const top =
+        body.getBoundingClientRect().top +
+        window.scrollY +
+        row.start -
+        virtualizer.options.scrollMargin +
+        (row.size - window.innerHeight) / 2;
+      window.scrollTo({ top, behavior: 'instant' });
+    }
+    this.setActive();
+  }
+
   dispose() {
+    this.pendingSearchScroll?.cancel();
     this.stopSearchUpdates();
     this.stopBody?.();
     this.stopBody = undefined;

@@ -415,7 +415,8 @@ export class GitDiffVM extends VM<GitDiffPayload> {
                       : [];
                   },
                 },
-                (rowId: string) => file.navigation.scrollToRow(rowId),
+                (rowId: string, signal?: AbortSignal) =>
+                  file.navigation.scrollToSearchRow(rowId, signal),
               ] as const,
           ),
         );

@@ -23,6 +23,13 @@
   width: min(22rem, calc(100% - var(--app-safe-left) - var(--app-safe-right) - 2 * var(--diff-find-gap, 0.75rem)));
 }
 
+.git-diff-find-status {
+  min-width: 0;
+  flex: 0 0 min(6rem, 32%);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 .git-diff-file-header {
   --diff-file-inner-radius: calc(var(--radius-lg) - 1px);
   border-radius: var(--diff-file-inner-radius) var(--diff-file-inner-radius) 0 0;

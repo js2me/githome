@@ -71,19 +71,12 @@ export class DiffSearchHighlightStore {
     this.notifyRow(rowId);
   }
 
-  updateHighlightsForRows(
+  replaceMatches(
     matches: DiffSearchMatch[],
     activeMatch: DiffSearchMatch | null,
-    changedRowIds: readonly string[],
   ) {
-    if (changedRowIds.length === 0) {
-      return;
-    }
-
     const matchesByRowId = indexMatchesByRowId(matches);
-
-    for (const rowId of changedRowIds) {
-      const ranges = matchesByRowId.get(rowId) ?? [];
+    for (const [rowId, ranges] of matchesByRowId) {
       const activeRange =
         activeMatch && activeMatch.rowId === rowId
           ? { start: activeMatch.start, end: activeMatch.end }
@@ -91,10 +84,15 @@ export class DiffSearchHighlightStore {
 
       this.setRowState(rowId, { ranges, activeRange });
     }
+
+    for (const rowId of this.rowStates.keys()) {
+      if (!matchesByRowId.has(rowId)) {
+        this.setRowState(rowId, EMPTY_ROW_HIGHLIGHT);
+      }
+    }
   }
 
   updateActiveMatch(
-    matches: DiffSearchMatch[],
     previousActiveMatch: DiffSearchMatch | null,
     nextActiveMatch: DiffSearchMatch | null,
   ) {
@@ -106,7 +104,6 @@ export class DiffSearchHighlightStore {
       return;
     }
 
-    const matchesByRowId = indexMatchesByRowId(matches);
     const affectedRowIds = new Set<string>();
 
     if (previousActiveMatch) {
@@ -118,7 +115,7 @@ export class DiffSearchHighlightStore {
     }
 
     for (const rowId of affectedRowIds) {
-      const ranges = matchesByRowId.get(rowId) ?? [];
+      const { ranges } = this.getRowState(rowId);
       const activeRange =
         nextActiveMatch && nextActiveMatch.rowId === rowId
           ? { start: nextActiveMatch.start, end: nextActiveMatch.end }
