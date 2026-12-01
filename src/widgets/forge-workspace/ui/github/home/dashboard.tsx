@@ -1,4 +1,5 @@
 import { observer } from 'mobx-react-lite';
+import { AccountSwitcher } from '@/features/workspace-navigation/ui/account-switcher/account-switcher';
 import { t } from '@/shared/lib/i18n';
 import { HomeCommand } from '@/shared/ui/home-dashboard/command';
 import { HomeDashboard } from '@/shared/ui/home-dashboard/dashboard';
@@ -11,6 +12,7 @@ export const GithubDashboard = observer(
   ({ model }: { model: GithubNavigation }) => (
     <HomeDashboard
       connection="https://github.com"
+      account={<AccountSwitcher />}
       command={
         <HomeCommand
           label={t('forge.jumpToPullRequest')}

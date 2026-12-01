@@ -376,17 +376,18 @@ try {
   });
 
   await page.goto(base);
-  const picker = 'header button[aria-controls="workbench-connections-dialog"]';
-  const dialog = '#workbench-connections-dialog';
+  const picker = 'main button[aria-haspopup="dialog"][aria-label^="Switch account"]';
+  const dialog = '#settings-accounts';
   const byText = (xpath, text) =>
     page.locator(`::-p-xpath(${xpath}[normalize-space(.)=${JSON.stringify(text)}])`);
   for (const [provider, account, slug] of [
     ['github', 'GitHub Test', 'octo'],
     ['bitbucket', 'Bitbucket Test', 'team'],
   ]) {
-    await page.locator(picker).click();
+    await page.locator('header button[aria-label="Settings"]').click();
+    await byText('//dialog[@open]//nav//button', 'Accounts').click();
     if (provider === 'bitbucket') {
-      await byText('//dialog[@id="workbench-connections-dialog"]//button', 'New connection').click();
+      await byText('//*[@id="settings-accounts"]//button', 'New connection').click();
     }
     await page.select(`${dialog} select`, provider);
     if (provider === 'bitbucket') {
@@ -878,10 +879,10 @@ try {
       await openDiscussion();
       await draft.fill(`Draft one for ${provider}`);
 
+      await page.locator('header .workbench-brand').click();
       await page.locator(picker).click();
-      await page.locator(`${dialog}[open] button[aria-label="${label} · 2"]`).click();
+      await page.locator(`main dialog[open] button[aria-label="${label} · 2"]`).click();
       await page.waitForFunction((id) => new URLSearchParams(location.search).get('account') === id, {}, `second-${provider}`);
-      await page.keyboard.press('Escape');
       const openSecond = async () => {
         if (provider === 'github') {
           await page.locator('header .workbench-command').click();

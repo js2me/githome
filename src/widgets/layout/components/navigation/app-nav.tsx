@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
 import logo from '../../../../../resources/icons/128x128.png';
 import type { LayoutVM } from '../../model/layout-vm';
-import { ConnectionPicker } from '../connection-picker';
 import { SettingsDialog } from '../settings-dialog';
 
 export const AppNav = observer(
@@ -32,7 +31,6 @@ export const AppNav = observer(
           {tabs}
           <div className="workbench-tools">
             {command}
-            <ConnectionPicker model={model} />
             <SettingsDialog model={model} />
           </div>
         </div>

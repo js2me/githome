@@ -7,9 +7,10 @@ import { VM } from '@/shared/lib/view-models/vm';
 interface ConnectionButtonPayload {
   session: ForgeSession | null;
   fallbackLabel?: string;
-  placement: 'header' | 'list';
+  placement: 'trigger' | 'list';
   selected?: boolean;
   expanded?: boolean;
+  controls?: string;
   onClick: () => void;
 }
 
@@ -40,6 +41,8 @@ export class ConnectionButtonVM extends VM<ConnectionButtonPayload> {
   }
 
   @computed get label() {
-    return this.name ? `${this.name} · ${this.host}` : this.host;
+    return this.name
+      ? `${this.name} · ${this.host}`
+      : (this.payload.fallbackLabel ?? this.host);
   }
 }

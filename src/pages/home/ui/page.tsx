@@ -1,5 +1,6 @@
 import { ArrowRight, LogoGitlab } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
+import { AccountSwitcher } from '@/features/workspace-navigation/ui/account-switcher/account-switcher';
 import { t } from '@/shared/lib/i18n';
 import { HomeDashboard } from '@/shared/ui/home-dashboard/dashboard';
 import { HomePageVM } from '../model';
@@ -29,7 +30,7 @@ export const HomePage = withViewModel(
             <button
               type="button"
               className="glass-primary mt-6 inline-flex items-center gap-3 rounded-md px-4 py-2.5 font-semibold text-sm"
-              onClick={model.parentViewModel.openConnectionPopup}
+              onClick={model.parentViewModel.openAccountsSettings}
             >
               {t('home.setUpAConnection')}{' '}
               <ArrowRight className="size-4" aria-hidden />
@@ -42,6 +43,7 @@ export const HomePage = withViewModel(
     return (
       <HomeDashboard
         connection={model.connectionLabel}
+        account={<AccountSwitcher />}
         command={<InboxCommand model={model.command} />}
         hint={t('workbench.inboxHint')}
         review={<ReviewInbox reviewInbox={model.reviewInbox} />}

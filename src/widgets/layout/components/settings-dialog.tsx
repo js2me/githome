@@ -1,4 +1,11 @@
-import { CircleArrowDown, Code, Gear, Palette, Xmark } from '@gravity-ui/icons';
+import {
+  CircleArrowDown,
+  Code,
+  Gear,
+  Palette,
+  Persons,
+  Xmark,
+} from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import {
@@ -9,6 +16,7 @@ import { getLanguage, languages, setLanguage, t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog';
 import type { LayoutVM } from '../model/layout-vm';
 import { AppUpdatePanel } from './app-update-panel';
+import { AccountsSettings } from './settings/accounts-settings';
 import { SystemLinksSetting } from './settings/system-links-setting';
 
 const sections = [
@@ -21,6 +29,11 @@ const sections = [
     id: 'code',
     labelKey: 'settings.codeView',
     Icon: Code,
+  },
+  {
+    id: 'accounts',
+    labelKey: 'settings.accounts',
+    Icon: Persons,
   },
   {
     id: 'updates',
@@ -45,7 +58,7 @@ const iconButtonClassName =
 
 export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
   const { appSettings } = model;
-  const { dialog, section, setSection } = appSettings;
+  const { dialog, section } = appSettings;
 
   return (
     <>
@@ -54,10 +67,7 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
         className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-fg-muted hover:text-fg-default"
         aria-label={t('settings.title')}
         aria-haspopup="dialog"
-        onClick={() => {
-          dialog.current?.showModal();
-          void appSettings.refreshSystemLinks();
-        }}
+        onClick={() => model.openSettings()}
       >
         <Gear className="size-[18px]" aria-hidden />
       </button>
@@ -88,7 +98,7 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
           <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
             <nav
               aria-label={t('settings.settingsSections')}
-              className="grid shrink-0 grid-cols-3 gap-1 border-border-default border-b bg-[var(--glass-control)] p-2 sm:flex sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3"
+              className="grid shrink-0 grid-cols-2 gap-1 border-border-default border-b bg-[var(--glass-control)] p-2 sm:flex sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3 min-[430px]:grid-cols-4"
             >
               {sections.map(({ id, labelKey, Icon }) => (
                 <button
@@ -101,7 +111,7 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
                       ? 'bg-[var(--glass-selected)] text-[var(--glass-accent)]'
                       : 'text-fg-muted hover:bg-[var(--glass-hover)] hover:text-fg-default',
                   )}
-                  onClick={() => setSection(id)}
+                  onClick={() => model.setSettingsSection(id)}
                 >
                   <Icon
                     className="hidden size-4 shrink-0 min-[400px]:block"
@@ -242,6 +252,8 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
                   </div>
                 </section>
               )}
+
+              {section === 'accounts' && <AccountsSettings model={model} />}
 
               {section === 'updates' && (
                 <AppUpdatePanel model={appSettings.updates} />

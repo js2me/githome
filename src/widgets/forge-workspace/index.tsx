@@ -1,5 +1,6 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import type { ReactNode } from 'react';
+import { AccountSwitcher } from '@/features/workspace-navigation/ui/account-switcher/account-switcher';
 import type { ForgeSession } from '@/shared/api/forge/adapter';
 import { t } from '@/shared/lib/i18n';
 import { ForgeWorkspaceVM } from './model/workspace';
@@ -84,7 +85,12 @@ export const ForgeWorkspace = withPropsViewModel(
             </>
           ) : (
             <>
-              <h1 className="font-bold text-xl">{t('forge.repositories')}</h1>
+              <header className="flex flex-wrap items-center gap-3">
+                <h1 className="font-bold text-xl">{t('forge.repositories')}</h1>
+                <div className="min-w-0 max-w-56">
+                  <AccountSwitcher />
+                </div>
+              </header>
               <ForgeQueryStatus query={repositories} />
               {repositories.data?.pages.every(
                 (page) => page.items.length === 0,

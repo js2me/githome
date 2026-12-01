@@ -4,6 +4,7 @@ import './dashboard.css';
 
 export const HomeDashboard = ({
   connection,
+  account,
   command,
   hint,
   review,
@@ -11,6 +12,7 @@ export const HomeDashboard = ({
   recent,
 }: {
   connection: string;
+  account: ReactNode;
   command: ReactNode;
   hint: string;
   review: ReactNode;
@@ -27,6 +29,7 @@ export const HomeDashboard = ({
             {connection}
           </p>
         </div>
+        <div className="home-dashboard-account">{account}</div>
       </div>
       <div className="home-dashboard-search">
         {command}

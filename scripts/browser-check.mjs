@@ -1289,7 +1289,7 @@ const headerLayout = await page.$eval('.workbench-header', header => {
   const brand = toolbar.querySelector('.workbench-brand');
   const tabs = toolbar.querySelector('.workbench-tabs');
   const search = toolbar.querySelector('.workbench-command').getBoundingClientRect();
-  const account = toolbar.querySelector('.workbench-account').getBoundingClientRect();
+  const settings = toolbar.querySelector('button[aria-label="Настройки"]').getBoundingClientRect();
   const { paddingLeft, paddingRight } = getComputedStyle(toolbar);
   return brand.textContent.trim() === '' &&
     brand.querySelector('img').getBoundingClientRect().width === 20 &&
@@ -1297,7 +1297,8 @@ const headerLayout = await page.$eval('.workbench-header', header => {
     paddingLeft === '8px' && paddingRight === '0px' &&
     tabs?.contains(document.querySelector('.workbench-picker')) &&
     tabs.getBoundingClientRect().right <= search.left &&
-    search.width === 180 && account.left - search.right === 6 && account.top === search.top;
+    search.width === 180 && settings.left - search.right === 6 && settings.top === search.top &&
+    !toolbar.querySelector('button[aria-label^="Переключить аккаунт"]');
 });
 check('logo, workspace tabs and 180px search share one header row', headerLayout);
 const mainLayout = () => page.$eval('main', main => {
@@ -3211,8 +3212,9 @@ try {
 }
 
 try {
-  const trigger = 'header button[aria-haspopup="dialog"][aria-label^="Подключения ·"]';
-  const dialog = 'dialog[open][aria-labelledby="connections-title"]';
+  const trigger = 'main .home-dashboard-account button[aria-haspopup="dialog"]';
+  const dialog = '.home-dashboard-account dialog[open]';
+  const accountsSettings = '#settings-accounts';
   const row = user => `${dialog} button[aria-label="${user.name} · gitlab.mock"]`;
   const waitForIdentity = (selector, name, avatarWidth) => page.waitForFunction((selector, name, avatarWidth) => {
     const button = document.querySelector(selector);
@@ -3226,8 +3228,26 @@ try {
     localStorage.setItem('githome:connections', JSON.stringify({ items: [first, second], activeId: first.id }));
   }, primaryConnection, secondConnection);
   await page.goto(`${BASE}/repository/1`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.workbench-header');
+  check('repository header has no account switcher', !await page.$(trigger) &&
+    !await page.$('.workbench-header button[aria-label^="Переключить аккаунт"]'));
+  await page.click('.workbench-header button[aria-label="Настройки"]');
+  await page.click('dialog[open] nav button::-p-text(Аккаунты)');
+  await page.waitForSelector(`${accountsSettings} input[type="password"]`);
+  await page.click(`${accountsSettings} button[aria-label="gitlab.mock · 2"]`);
+  check('account settings can edit a different account without switching the workspace',
+    await page.$eval(`${accountsSettings} input[type="password"]`, (field, token) => field.value === token,
+      secondConnection.gitToken) &&
+    await page.evaluate(id => JSON.parse(localStorage.getItem('githome:connections')).activeId === id,
+      primaryConnection.id) &&
+    new URL(page.url()).pathname === '/repository/1');
+  await page.keyboard.press('Escape');
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
   await waitForIdentity(trigger, currentUser.name, 4);
-  check('account button shows the active GitLab name, host and private avatar', true);
+  check('home account button beside GitHome shows the active GitLab name, host and private avatar',
+    await page.$eval(trigger, button =>
+      button.closest('.home-dashboard-identity').querySelector('h1').getBoundingClientRect().right <=
+      button.getBoundingClientRect().left));
 
   const inactiveRow = (number) => `${dialog} button[aria-label="gitlab.mock · ${number}"]`;
   const beforeOpen = accountProfileRequests.length;
@@ -3239,18 +3259,16 @@ try {
     !accountProfileRequests.slice(beforeOpen).includes(secondConnection.gitToken));
   await page.click(inactiveRow(2));
   await waitForIdentity(trigger, secondUser.name, 8);
-  await page.keyboard.press('Escape');
   await page.waitForSelector(dialog, { hidden: true });
-  check('switching accounts updates the header and persisted active connection',
+  check('switching accounts updates the home dashboard and persisted active connection',
     await page.evaluate(id => JSON.parse(localStorage.getItem('githome:connections')).activeId === id, secondConnection.id));
 
   await page.setViewport({ width: 320, height: 760 });
   await page.waitForFunction(selector => document.querySelector(selector)?.querySelector('img')?.naturalWidth === 8, {}, trigger);
-  check('account control and avatar and avatar remain inside the 320px header',
+  check('account control and avatar remain inside the 320px home header',
     await page.$eval(trigger, button => {
       const bounds = button.getBoundingClientRect();
-      return bounds.left >= 0 && bounds.right <= innerWidth &&
-        [...button.querySelectorAll('span:not(:has(span))')].every(span => span.clientWidth >= span.scrollWidth);
+      return bounds.left >= 0 && bounds.right <= innerWidth && bounds.width >= 44;
     }));
 
   await page.setViewport({ width: 980, height: 760 });

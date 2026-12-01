@@ -20,8 +20,14 @@
   gap: 10px;
 }
 
-.home-dashboard-identity img {
+.home-dashboard-identity > img {
   flex: none;
+}
+
+.home-dashboard-account {
+  flex: 0 1 14rem;
+  min-width: 0;
+  margin-inline-start: clamp(0px, 1vw, 12px);
 }
 
 .home-dashboard-identity h1 {
@@ -375,8 +381,13 @@
   }
 }
 
+@media (max-width: 720px) {
+  .home-dashboard-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 540px) {
-  .home-dashboard-header,
   .home-dashboard-sidebar {
     grid-template-columns: minmax(0, 1fr);
   }

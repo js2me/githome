@@ -22,7 +22,7 @@ import type { ThemePreference } from '@/shared/lib/theme/theme-manager';
 import type { Globals } from '@/shared/model/globals';
 import { AppUpdates } from './app-updates';
 
-type SettingsSection = 'appearance' | 'code' | 'updates';
+export type SettingsSection = 'appearance' | 'code' | 'accounts' | 'updates';
 
 export class AppSettings {
   readonly dialog = createRef<HTMLDialogElement>();

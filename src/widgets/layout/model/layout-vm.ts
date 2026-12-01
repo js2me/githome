@@ -15,16 +15,14 @@ import {
   parseConnectionDraft,
 } from '@/shared/lib/gitlab/connection/connection';
 import { t } from '@/shared/lib/i18n';
-import { AppSettings } from './app-settings';
+import { AppSettings, type SettingsSection } from './app-settings';
 import { RefreshShortcut } from './refresh-shortcut';
 
 export class LayoutVM extends WorkspaceVM {
   readonly appSettings: AppSettings;
   readonly refreshShortcut = new RefreshShortcut();
-  readonly connectionDialog = createRef<HTMLDialogElement>();
   readonly connectionUrlInput = createRef<HTMLInputElement>();
 
-  @observable accessor isConnectionDialogOpen = false;
   @observable accessor draftConnectionId: string | null = null;
   @observable accessor draftGitlabUrl = '';
   @observable accessor draftGitToken = '';
@@ -227,23 +225,27 @@ export class LayoutVM extends WorkspaceVM {
   }
 
   @actionBound
-  openConnectionPopup() {
-    const dialog = this.connectionDialog.current;
-    if (!dialog) return;
-    this.setConnectionDraft(this.globals.stores.settings.activeForgeItem);
-    dialog.showModal();
-    this.isConnectionDialogOpen = true;
-    if (!this.draftConnectionId) this.connectionUrlInput.current?.focus();
+  openSettings(section = this.appSettings.section) {
+    this.setSettingsSection(section);
+    this.appSettings.dialog.current?.showModal();
+    void this.appSettings.refreshSystemLinks();
   }
 
   @actionBound
-  onConnectionDialogClosed() {
-    this.isConnectionDialogOpen = Boolean(this.connectionDialog.current?.open);
+  openAccountsSettings() {
+    this.openSettings('accounts');
   }
 
   @actionBound
-  closeConnectionPopup() {
-    this.connectionDialog.current?.close();
+  setSettingsSection(section: SettingsSection) {
+    if (
+      section === 'accounts' &&
+      (this.appSettings.section !== section ||
+        !this.appSettings.dialog.current?.open)
+    ) {
+      this.setConnectionDraft(this.globals.stores.settings.activeForgeItem);
+    }
+    this.appSettings.setSection(section);
   }
 
   @actionBound
@@ -251,10 +253,6 @@ export class LayoutVM extends WorkspaceVM {
     const settings = this.globals.stores.settings;
     const item = settings.allConnections.find((item) => item.id === id);
     if (!item) return;
-    if (settings.activeSession?.id !== id) {
-      settings.setActiveConnection(id);
-      this.globals.navigation.tabState.openHome(id);
-    }
     this.setConnectionDraft(item);
   }
 
@@ -289,7 +287,7 @@ export class LayoutVM extends WorkspaceVM {
       if (!this.draftConnectionId && settings.selectedId) {
         this.globals.navigation.tabState.openHome(settings.selectedId);
       }
-      this.closeConnectionPopup();
+      this.appSettings.dialog.current?.close();
     }
   }
 

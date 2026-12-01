@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import type { LayoutVM } from '../model/layout-vm';
+import type { LayoutVM } from '../../model/layout-vm';
 
 export const BitbucketConnectionFields = observer(
   ({ model }: { model: LayoutVM }) => (

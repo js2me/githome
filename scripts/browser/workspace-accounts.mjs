@@ -136,10 +136,10 @@ try {
   await page.locator(draft).fill('Draft for alpha');
 
   stage = 'switch accounts and open the second MR';
-  await page.locator('header button[aria-controls="workbench-connections-dialog"]').click();
+  await page.locator('header .workbench-brand').click();
+  await page.locator('main .home-dashboard-account button[aria-haspopup="dialog"]').click();
   await page.locator('dialog[open] button[aria-label="beta.gitlab.test"]').click();
   await page.waitForFunction(() => location.pathname === '/' && new URLSearchParams(location.search).get('account') === 'beta');
-  await page.keyboard.press('Escape');
   await page.locator('header .workbench-command').click();
   await page.locator('dialog[open] input').fill('https://beta.gitlab.test/team/demo/-/merge_requests/7');
   await page.keyboard.press('Enter');
@@ -150,17 +150,42 @@ try {
   await page.locator(draft).fill('Draft for beta');
   assert.equal(await page.$$('.workbench-item-tab').then((tabs) => tabs.length), 2);
 
-  stage = 'switch MR tabs and use browser history';
+  stage = 'switch MR tabs and use trackpad history gestures';
   await clickTab('Review alpha');
   await heading('Review alpha');
   await waitDraft(draft, 'Draft for alpha');
   assert.equal(page.url(), url(reviewPath, 'alpha'));
-  await page.goBack();
+  const swipeHistory = async (deltaX) => {
+    for (let packet = 0; packet < 4; packet++) {
+      await page.mouse.wheel({ deltaX });
+    }
+  };
+  await page.mouse.move(30, 500);
+  await swipeHistory(-35);
   await heading('Review beta');
   await waitDraft(draft, 'Draft for beta');
-  await page.goForward();
+  await new Promise(resolve => setTimeout(resolve, 250));
+  await swipeHistory(35);
   await heading('Review alpha');
   await waitDraft(draft, 'Draft for alpha');
+
+  stage = 'preserve horizontal scrolling at the edge of a scroll area';
+  await page.evaluate(() => {
+    const scroller = document.createElement('div');
+    scroller.id = 'gesture-scroll-fixture';
+    scroller.style.cssText = 'position:fixed;left:15px;top:440px;width:200px;height:110px;z-index:999;overflow-x:auto';
+    const content = document.createElement('div');
+    content.style.cssText = 'width:600px;height:90px';
+    scroller.append(content);
+    document.body.append(scroller);
+    scroller.scrollLeft = 50;
+  });
+  await page.mouse.move(120, 480);
+  await new Promise(resolve => setTimeout(resolve, 450));
+  await swipeHistory(-35);
+  await page.waitForFunction(() => document.querySelector('#gesture-scroll-fixture').scrollLeft === 0);
+  assert.equal(page.url(), url(reviewPath, 'alpha'));
+  await page.$eval('#gesture-scroll-fixture', node => node.remove());
 
   stage = 'send the original MR draft';
   await page.locator('.mr-overview-content button.glass-primary').click();

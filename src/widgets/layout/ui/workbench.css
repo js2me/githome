@@ -49,68 +49,6 @@
   border-radius: 6px;
 }
 
-.workbench-account {
-  display: inline-flex;
-  min-width: 0;
-  max-width: min(35vw, 18rem);
-  cursor: pointer;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid var(--color-border-default);
-  background: var(--color-canvas-overlay);
-  padding: 0 7px;
-  text-align: left;
-}
-
-.workbench-account:hover,
-.workbench-account[aria-expanded="true"] {
-  background: var(--glass-hover);
-}
-
-.workbench-account .workbench-account-avatar {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  border-radius: 5px;
-  outline: 1px solid var(--color-border-default);
-  outline-offset: -1px;
-  object-fit: cover;
-}
-
-.workbench-account-label {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-}
-
-.workbench-account-name,
-.workbench-account-host {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.workbench-account-name {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.workbench-account-host {
-  border-left: 1px solid var(--color-border-default);
-  padding-left: 7px;
-  color: var(--color-fg-muted);
-  font-size: 11px;
-}
-
-.workbench-account-chevron {
-  width: 11px;
-  height: 11px;
-  flex: none;
-  color: var(--color-fg-muted);
-}
-
 .workbench-command {
   display: flex;
   width: 180px;
@@ -313,7 +251,6 @@
 @media (max-width: 767px), (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
   .workbench-key,
   .workbench-command-label,
-  .workbench-account-host,
   .workbench-picker-label {
     display: none;
   }
@@ -326,18 +263,5 @@
 
   .workbench-breadcrumbs {
     font-size: 11px;
-  }
-}
-
-@media (max-width: 479px) {
-  .workbench-account {
-    min-width: 32px;
-    justify-content: center;
-    padding-inline: 5px;
-  }
-
-  .workbench-account-label,
-  .workbench-account:has(.workbench-account-avatar, svg:first-child) .workbench-account-chevron {
-    display: none;
   }
 }
