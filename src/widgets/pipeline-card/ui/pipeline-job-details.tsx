@@ -106,35 +106,37 @@ export const PipelineJobDetails = observer(
             {job.failure_reason.replaceAll('_', ' ')}
           </p>
         )}
-        {isTrigger ? (
-          downstreamPipeline && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <PipelineStatus status={downstreamPipeline.status} />
-              {downstreamPipeline.web_url ? (
-                <a
-                  href={downstreamPipeline.web_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-fg-link hover:underline"
-                >
-                  {t('pipelines.pipelineNumber', { id: downstreamPipeline.id })}
-                  <ArrowUpRightFromSquare className="size-3" aria-hidden />
-                </a>
-              ) : (
-                t('pipelines.pipelineNumber', { id: downstreamPipeline.id })
-              )}
-            </div>
-          )
-        ) : !isExternal && (
-          <JobLog
-            key={job.id}
-            projectId={projectId}
-            source={logSource}
-            jobId={job.id}
-            name={job.name}
-            status={job.status}
-          />
-        )}
+        {isTrigger
+          ? downstreamPipeline && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <PipelineStatus status={downstreamPipeline.status} />
+                {downstreamPipeline.web_url ? (
+                  <a
+                    href={downstreamPipeline.web_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-fg-link hover:underline"
+                  >
+                    {t('pipelines.pipelineNumber', {
+                      id: downstreamPipeline.id,
+                    })}
+                    <ArrowUpRightFromSquare className="size-3" aria-hidden />
+                  </a>
+                ) : (
+                  t('pipelines.pipelineNumber', { id: downstreamPipeline.id })
+                )}
+              </div>
+            )
+          : !isExternal && (
+              <JobLog
+                key={job.id}
+                projectId={projectId}
+                source={logSource}
+                jobId={job.id}
+                name={job.name}
+                status={job.status}
+              />
+            )}
       </section>
     );
   },
