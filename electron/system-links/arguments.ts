@@ -1,12 +1,13 @@
+import { parseBlobLocation } from "../../src/shared/lib/gitlab/links/blob";
 import { parseMergeRequestLocation } from "../../src/shared/lib/gitlab/links/merge-request";
 import { parsePipelineLocation } from "../../src/shared/lib/gitlab/links/pipeline";
-
 import { parseProjectLocation } from "../../src/shared/lib/gitlab/links/project";
 
 const actions = {
   "open-mr": parseMergeRequestLocation,
   "open-pipeline": parsePipelineLocation,
   "open-project": parseProjectLocation,
+  "open-file": parseBlobLocation,
 };
 
 export const isSupportedGitlabLink = (input: string) =>
@@ -30,7 +31,7 @@ export function readOpenMergeRequestArgument(argv: readonly string[]): string | 
 
 export function readGitHomeLink(input: string): string | undefined {
   if (!/^githome:/i.test(input)) return;
-  const raw = input.match(/^githome:\/\/(open-mr|open-pipeline|open-project)\?raw=(.*)$/s);
+  const raw = input.match(/^githome:\/\/([a-z-]+)\?raw=(.*)$/s);
   const parse = (action: string, url: string) => {
     if (!Object.hasOwn(actions, action)) return "";
     return actions[action as keyof typeof actions](url) ? url : "";

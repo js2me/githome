@@ -677,7 +677,11 @@ const route = (url, postData, token, method) => {
       packages: [['packages/feature-14', 'tree']],
       'packages/feature-14': [[tsxChange.new_path, 'blob']],
     };
-    return (items[path] ?? []).map(([path, type]) => ({
+    const entries = items[path] ?? [];
+    if (!path && searchParams.get('ref') === 'sticky-tree') {
+      entries.push(...Array.from({ length: 40 }, (_, index) => [`file-${index}.ts`, 'blob']));
+    }
+    return entries.map(([path, type]) => ({
       id: path, path, type, name: path.split('/').at(-1),
       mode: type === 'tree' ? '040000' : '100644',
     }));
@@ -1006,6 +1010,16 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
       return;
     }
     const imagePath = requestUrl.pathname.match(/\/repository\/files\/([^/]+)\/raw$/)?.[1];
+    const refRequest = requestUrl.pathname.match(/^\/git-proxy\/gitlab\.mock\/api\/v4\/projects\/1\/repository\/commits\/(draft%2F[^/]+)$/i);
+    if (refRequest) {
+      const match = decodeURIComponent(refRequest[1]) === 'draft/vk-one-shell';
+      req.respond({
+        status: match ? 200 : 404,
+        contentType: 'application/json',
+        body: JSON.stringify(match ? { id: 'a'.repeat(40) } : { message: 'Commit not found' }),
+      });
+      return;
+    }
     if (imagePath && decodeURIComponent(imagePath) === generatedPath &&
         requestUrl.searchParams.get('ref') === 'previous-head-sha') {
       req.respond({ status: 200, contentType: 'text/plain', body: 'export const schemaVersion = 2;\n' });
@@ -1750,6 +1764,61 @@ try {
     await page.$eval(findInFile, input => input.value) === 'platform.set');
 } catch (error) {
   check('navigation between the MR and Files', false, String(error));
+}
+
+const filesTreeViewport = page.viewport();
+try {
+  await page.setViewport({ width: 1280, height: 620 });
+  const tree = '.repository-files-tree';
+  const list = tree + ' nav';
+  const query = new URLSearchParams({ branch: 'sticky-tree', file: tsxChange.new_path });
+  await page.goto(`${BASE}/repository/1/files?${query}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(tree + ' nav button::-p-text(file-39.ts)');
+  await page.waitForSelector('main article pre > code span');
+  const measureTree = () => page.$eval(tree, panel => {
+    const bounds = panel.getBoundingClientRect();
+    const nav = panel.querySelector('nav');
+    return {
+      top: bounds.top,
+      bottom: bounds.bottom,
+      height: bounds.height,
+      header: document.querySelector('.workbench-header').getBoundingClientRect().bottom,
+      fits: bounds.bottom <= innerHeight - 15,
+      scrollable: nav.scrollHeight > nav.clientHeight,
+      page: scrollY,
+    };
+  });
+  const initial = await measureTree();
+  await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
+  await page.waitForFunction(selector => {
+    const panel = document.querySelector(selector);
+    const bounds = panel.getBoundingClientRect();
+    const header = document.querySelector('.workbench-header').getBoundingClientRect();
+    return Math.abs(bounds.top - header.bottom - 16) < 1 &&
+      Math.abs(bounds.bottom - (innerHeight - 16)) < 2;
+  }, { timeout: 5000 }, tree);
+  const stuck = await measureTree();
+  await page.hover(list);
+  await page.mouse.wheel({ deltaY: 240 });
+  await page.waitForFunction(selector => document.querySelector(selector).scrollTop > 0, {}, list);
+  check('Files tree stays under the header, fits the window and scrolls independently',
+    initial.fits && initial.scrollable && initial.top > stuck.top &&
+    stuck.fits && stuck.height > initial.height && (await measureTree()).page === stuck.page);
+  await page.setViewport({ width: 1280, height: 470 });
+  await page.waitForFunction(selector =>
+    Math.abs(document.querySelector(selector).getBoundingClientRect().bottom - (innerHeight - 16)) < 2,
+  { timeout: 5000 }, tree);
+  check('Files tree height updates when the window shrinks', (await measureTree()).height < stuck.height);
+  await page.setViewport({ width: 390, height: 640 });
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  check('Files tree stays compact in the stacked mobile layout', await page.$eval(tree, panel =>
+    getComputedStyle(panel).position !== 'sticky' &&
+    panel.getBoundingClientRect().height <= innerHeight * 0.4 &&
+    panel.querySelector('nav').scrollHeight > panel.querySelector('nav').clientHeight));
+} catch (error) {
+  check('Files tree sticky viewport sizing', false, String(error));
+} finally {
+  await page.setViewport(filesTreeViewport);
 }
 
 try {
@@ -3244,6 +3313,31 @@ try {
   check('a GitLab project link opens its repository overview', true);
 } catch (error) {
   check('opening a GitLab project by URL', false, String(error));
+}
+
+try {
+  const branch = 'draft/vk-one-shell';
+  const file = tsxChange.new_path;
+  const dialog = 'dialog[open][aria-labelledby="command-palette-title"]';
+  await page.goto(`${BASE}/repository/1`, { waitUntil: 'domcontentloaded' });
+  await page.click('.workbench-command');
+  await page.waitForSelector(dialog);
+  await page.keyboard.type(`https://gitlab.mock/group/alpha/-/blob/${branch}/${file}`);
+  const content = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith(`/repository/files/${encodeURIComponent(file)}/raw`) &&
+      url.searchParams.get('ref') === branch && response.ok();
+  }, { timeout: 5000 });
+  await page.keyboard.press('Enter');
+  await content;
+  await page.waitForFunction((branch, file) => {
+    const query = new URLSearchParams(location.search);
+    return location.pathname === '/repository/1/files' &&
+      query.get('branch') === branch && query.get('file') === file;
+  }, { timeout: 5000 }, branch, file);
+  check('a GitLab blob link opens the exact file on a branch containing a slash', !await page.$(dialog));
+} catch (error) {
+  check('opening a GitLab file by URL', false, String(error));
 }
 
 const paletteViewport = page.viewport();

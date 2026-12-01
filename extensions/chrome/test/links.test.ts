@@ -52,7 +52,7 @@ describe('GitHome Chrome links', () => {
     const manual = navigationRules(origin, false, bridge);
     const rule = automatic.addRules[1]!;
     const filter = new RegExp(rule.condition.regexFilter);
-    expect(automatic.removeRuleIds).toEqual([1, 2]);
+    expect(automatic.removeRuleIds).toEqual([1, 2, 3]);
     expect(rule.action.redirect.regexSubstitution).toBe('githome://open-pipeline?raw=\\0');
     expect(manual.addRules[1]?.action.redirect.regexSubstitution).toBe(`${bridge}?url=\\0`);
     expect(filter.test(pipeline)).toBe(true);
@@ -60,6 +60,29 @@ describe('GitHome Chrome links', () => {
     expect(new URL(appLink(pipeline, 'open-pipeline')).searchParams.get('url')).toBe(pipeline);
     for (const url of [pipeline.replace('/987', ''), pipeline.replace('/987', '/0'), pipeline.replace(origin, `${origin}.example.org`), mr]) {
       expect(filter.test(url)).toBe(false);
+    }
+  });
+
+  it('opens repository files with slash-separated refs in either mode', () => {
+    const blob = `${origin}/oneui/frontend/one-web/-/blob/draft/vk-one-shell/src/globals/app/loading/local-mf-apps.ts?ref_type=heads#L42`;
+    const bridge = 'chrome-extension://fixture/open.html';
+    const rule = navigationRules(origin, true, bridge).addRules.find(({ id }) => id === 3)!;
+    const manual = navigationRules(origin, false, bridge).addRules.find(({ id }) => id === 3)!;
+    const filter = new RegExp(rule.condition.regexFilter);
+    expect(rule.action.redirect.regexSubstitution).toBe('githome://open-file?raw=\\0');
+    expect(manual.action.redirect.regexSubstitution).toBe(`${bridge}?url=\\0`);
+    for (const link of [blob, blob.replace('draft/vk-one-shell', 'draft%2Fvk-one-shell')]) {
+      expect(filter.test(link)).toBe(true);
+      expect(gitlabLinkKind(link, origin)).toBe('open-file');
+      expect(new URL(appLink(link, 'open-file')).searchParams.get('url')).toBe(link);
+    }
+    for (const link of [
+      blob.replace(origin, `${origin}.invalid`),
+      blob.replace('/blob/', '/tree/'),
+      `${origin}/group/project/-/blob/main`,
+    ]) {
+      expect(filter.test(link)).toBe(false);
+      expect(gitlabLinkKind(link, origin)).toBeNull();
     }
   });
 });

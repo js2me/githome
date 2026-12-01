@@ -13,6 +13,7 @@ import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { Globals } from '@/shared/model/globals';
 import type { FileSearchTarget } from '../lib/file-find';
 import { sortRepositoryTreeItems } from '../lib/repository-tree-utils';
+import { trackFileTreePanel } from '../lib/track-file-tree-panel';
 
 export interface RepositoryTreeParams {
   globals: Globals;
@@ -34,6 +35,12 @@ export class RepositoryTreeModel {
   @observableRef accessor fileSearchTarget: FileSearchTarget | null = null;
 
   private revision = 0;
+  private stopTrackingPanel?: () => void;
+
+  readonly attachPanel = (panel: HTMLElement | null) => {
+    this.stopTrackingPanel?.();
+    this.stopTrackingPanel = panel ? trackFileTreePanel(panel) : undefined;
+  };
 
   constructor(private readonly params: RepositoryTreeParams) {
     reaction(

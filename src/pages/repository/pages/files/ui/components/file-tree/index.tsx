@@ -2,16 +2,20 @@ import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import type { RepositoryTreeModel } from '../../../model/repository-tree';
 import { TreeNode } from './tree-node';
+import './file-tree.css';
 
 export const FileTree = observer(
   ({ treeModel }: { treeModel: RepositoryTreeModel }) => {
     return (
-      <aside className="glass-panel flex max-h-[min(40vh,320px)] w-full min-w-0 flex-col overflow-hidden rounded-xl lg:max-h-[calc(100vh-2rem)]">
-        <div className="border-slate-200 border-b px-3 py-2.5 font-semibold text-slate-700 text-sm dark:border-slate-800 dark:text-slate-300">
+      <aside
+        ref={treeModel.attachPanel}
+        className="glass-panel repository-files-tree flex w-full min-w-0 shrink-0 flex-col self-start overflow-hidden rounded-xl"
+      >
+        <div className="shrink-0 border-slate-200 border-b px-3 py-2.5 font-semibold text-slate-700 text-sm dark:border-slate-800 dark:text-slate-300">
           {t('common.files')}
         </div>
 
-        <nav className="min-h-0 flex-1 overflow-auto p-1">
+        <nav className="min-h-0 flex-1 overflow-auto overscroll-y-contain p-1">
           {treeModel.isRootLoading && (
             <p className="px-2 py-2 text-slate-500 text-sm">
               {t('files.loadingFiles')}

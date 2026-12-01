@@ -40,12 +40,7 @@ export const FilesPage = withViewModel(FilesPageVM, ({ model }) => {
 
       {model.ref ? (
         <div className="flex min-w-0 flex-col gap-4 lg:flex-row">
-          <div className="w-full min-w-0 shrink-0 self-start lg:w-[min(100%,320px)]">
-            <div className="lg:sticky lg:top-[calc(var(--workbench-header-height)+1rem)]">
-              <FileTree treeModel={model.treeModel} />
-            </div>
-          </div>
-
+          <FileTree treeModel={model.treeModel} />
           <FileViewer model={model} />
         </div>
       ) : (

@@ -69,4 +69,12 @@ describe("githome://", () => {
       expect(readGitHomeLink(link)).toBe("");
     }
   });
+
+  it("accepts nested blob links and preserves their ref and fragment", () => {
+    const blob = "https://gitlab.example.com/team/tools/project/-/blob/draft/vk-one-shell/src/local-mf-apps.ts?ref_type=heads#L42";
+    expect(readGitHomeLink(`githome://open-file?raw=${blob}`)).toBe(blob);
+    expect(readGitHomeLink(`githome://open-file?url=${encodeURIComponent(blob)}`)).toBe(blob);
+    expect(readGitHomeLink(`githome://open-file?raw=${blob.replace("/blob/", "/tree/")}`)).toBe("");
+    expect(readGitHomeLink(`githome://open-file?raw=${url}`)).toBe("");
+  });
 });
