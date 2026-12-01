@@ -527,6 +527,8 @@
   "pipelines.prPipelineManager": "流水线管理器 · PR #{{id}}",
   "pipelines.noMatchingJobs": "未找到匹配的作业",
   "pipelines.retriedAttempt": "先前尝试",
+  "pipelines.jobAttempts": "作业尝试次数",
+  "pipelines.currentAttempt": "当前尝试",
   "pipelines.runHistory": "运行历史",
   "pipelines.running": "运行中",
   "pipelines.runningAPipelineRequiresTheDeveloperRole": "运行流水线需要 Developer 或更高权限。",

@@ -31,7 +31,7 @@ export const PipelineJobItem = observer(
     return (
       <PipelineJobRow
         job={job}
-        expanded={model.selectedJob?.id === job.id}
+        expanded={model.openedJob?.id === job.id}
         detailsId={detailsId}
         highlighted={highlighted}
         onToggle={() => model.toggleJob(job.id)}

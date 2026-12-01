@@ -536,6 +536,8 @@
   "pipelines.prPipelineManager": "Менеджер пайплайнов · PR #{{id}}",
   "pipelines.noMatchingJobs": "Нет задач по этому фильтру",
   "pipelines.retriedAttempt": "Предыдущая попытка",
+  "pipelines.jobAttempts": "Попытки запуска",
+  "pipelines.currentAttempt": "Текущая попытка",
   "pipelines.runHistory": "История запусков",
   "pipelines.running": "Выполняется",
   "pipelines.runningAPipelineRequiresTheDeveloperRole": "Для запуска пайплайна нужна роль Developer или выше.",

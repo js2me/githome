@@ -95,4 +95,40 @@ describe('getPipelineJobHistory', () => {
     ).rejects.toThrow();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+
+  it('finds previous attempts through REST when GitLab has an older GraphQL schema', async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ errors: [{ message: 'Unknown field' }] }),
+      )
+      .mockResolvedValueOnce(
+        Response.json([
+          { id: 9, name: 'verify', stage: 'test', status: 'success' },
+          { id: 8, name: 'verify', stage: 'build', status: 'success' },
+          { id: 7, name: 'verify', stage: 'test', status: 'failed' },
+        ]),
+      );
+    vi.stubGlobal('fetch', fetch);
+
+    const jobs = await getPipelineJobHistory(connection, 'group/project', 14);
+    const request = new URL(
+      String(fetch.mock.calls[1]?.[0]),
+      'https://app.test',
+    );
+    expect(request.pathname).toMatch(
+      /\/projects\/group%2Fproject\/pipelines\/14\/jobs$/,
+    );
+    expect(request.searchParams.get('include_retried')).toBe('true');
+    expect(jobs.filter((job) => job.retried)).toEqual([
+      {
+        id: 7,
+        name: 'verify',
+        stage: 'test',
+        status: 'failed',
+        retried: true,
+        action: null,
+      },
+    ]);
+  });
 });

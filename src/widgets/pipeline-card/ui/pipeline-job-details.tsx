@@ -1,5 +1,6 @@
 import { ArrowUpRightFromSquare } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
+import type { ReactNode } from 'react';
 import { durationLabel, PipelineStatus } from '@/entities/gitlab-pipelines';
 import type { GitLabJobDC } from '@/shared/api/gitlab';
 import { getLocale, t } from '@/shared/lib/i18n';
@@ -18,10 +19,12 @@ export const PipelineJobDetails = observer(
     projectId,
     job,
     logSource,
+    attempts,
   }: {
     projectId?: number;
     job: GitLabJobDC;
     logSource?: JobLogSource;
+    attempts?: ReactNode;
   }) => {
     const duration = durationLabel(job.duration);
     const queued = durationLabel(job.queued_duration);
@@ -86,6 +89,7 @@ export const PipelineJobDetails = observer(
             />
           )}
         </header>
+        {attempts}
         {metadata.some(({ value }) => value) && (
           <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs [overflow-wrap:anywhere] [&_dt]:text-fg-muted">
             {metadata.flatMap(({ label, value }) =>

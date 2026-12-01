@@ -70,6 +70,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   readonly jobHistory;
   readonly related: RelatedPipelineRun;
   @observable private accessor selectedJobId: number | null = null;
+  @observable private accessor selectedAttemptId: number | null = null;
   @observable accessor tab: PipelineDetailsTab = 'pipeline';
   @observable accessor graphView: 'stage' | 'dependencies' = 'stage';
   @observable accessor showDependencies = false;
@@ -133,6 +134,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   @computed private get shouldLoadJobHistory() {
     return (
       this.tab === 'jobs' ||
+      this.selectedJobId !== null ||
       ((this.graphMetadata.isSuccess || this.graphMetadata.isError) &&
         this.graphMetadata.data?.totalJobs == null)
     );
@@ -209,6 +211,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   @actionBound
   selectTab(tab: PipelineDetailsTab) {
     this.selectedJobId = null;
+    this.selectedAttemptId = null;
     this.jobSearch = '';
     this.jobStatus = '';
     this.tab = tab;
@@ -272,7 +275,8 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
           : false,
       queryOptions: {
         refetchInterval: () =>
-          this.tab === 'jobs' && isPipelineActive(this.pipeline?.status ?? '')
+          this.shouldLoadJobHistory &&
+          isPipelineActive(this.pipeline?.status ?? '')
             ? 5000
             : false,
       },
@@ -303,12 +307,44 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   }
 
   @computed
-  get selectedJob() {
+  get openedJob() {
     return this.visibleJobs.find(({ id }) => id === this.selectedJobId);
+  }
+
+  @computed
+  get jobAttempts() {
+    const job = this.openedJob;
+    if (
+      !job ||
+      this.projectId == null ||
+      !this.projectPath ||
+      job.kind === 'external'
+    )
+      return [];
+    return this.allJobs.filter(
+      (attempt) =>
+        attempt.name === job.name &&
+        attempt.stage === job.stage &&
+        (attempt.kind ?? 'build') === (job.kind ?? 'build'),
+    );
+  }
+
+  @computed
+  get selectedJob() {
+    return (
+      this.jobAttempts.find(({ id }) => id === this.selectedAttemptId) ??
+      this.openedJob
+    );
+  }
+
+  @actionBound
+  selectJobAttempt(id: number) {
+    this.selectedAttemptId = id;
   }
 
   @actionBound
   toggleJob(id: number) {
+    this.selectedAttemptId = null;
     this.selectedJobId = this.selectedJobId === id ? null : id;
   }
 

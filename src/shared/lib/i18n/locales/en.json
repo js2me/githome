@@ -530,6 +530,8 @@
   "pipelines.prPipelineManager": "Pipeline manager · PR #{{id}}",
   "pipelines.noMatchingJobs": "No matching jobs",
   "pipelines.retriedAttempt": "Retried attempt",
+  "pipelines.jobAttempts": "Job attempts",
+  "pipelines.currentAttempt": "Current attempt",
   "pipelines.runHistory": "Run history",
   "pipelines.running": "Running",
   "pipelines.runningAPipelineRequiresTheDeveloperRole": "Running a pipeline requires the Developer role or higher.",

@@ -530,6 +530,8 @@
   "pipelines.prPipelineManager": "Gestionnaire de pipelines · PR nº {{id}}",
   "pipelines.noMatchingJobs": "Aucune tâche correspondante",
   "pipelines.retriedAttempt": "Tentative précédente",
+  "pipelines.jobAttempts": "Tentatives de la tâche",
+  "pipelines.currentAttempt": "Tentative actuelle",
   "pipelines.runHistory": "Historique des exécutions",
   "pipelines.running": "En cours",
   "pipelines.runningAPipelineRequiresTheDeveloperRole": "Le rôle Developer ou supérieur est requis pour lancer un pipeline.",

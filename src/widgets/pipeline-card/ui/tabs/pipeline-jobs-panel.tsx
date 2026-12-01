@@ -3,6 +3,7 @@ import { pipelineStatusLabel } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
 import type { PipelineDetailsDialogVM } from '../../model/details-dialog';
 import { PipelineJobItem } from '../graph/pipeline-job-item';
+import { PipelineJobAttempts } from '../jobs/pipeline-job-attempts';
 import { PipelineJobDetails } from '../pipeline-job-details';
 import { PipelineStageGraph } from '../pipeline-stage-graph';
 
@@ -122,11 +123,12 @@ export const PipelineJobsPanel = observer(
         {!isRelated && moreJobs}
         <div id={detailsId} hidden={!selectedJob}>
           {selectedJob && (
-            <div key={selectedJob.id} ref={model.revealJobDetails}>
+            <div key={model.openedJob?.id} ref={model.revealJobDetails}>
               <PipelineJobDetails
                 projectId={projectId}
                 job={selectedJob}
                 logSource={jobLogSource}
+                attempts={<PipelineJobAttempts model={model} />}
               />
             </div>
           )}
