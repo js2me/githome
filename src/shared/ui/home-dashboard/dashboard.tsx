@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import logo from '../../../../resources/icons/128x128.png';
+import logo from '../../../../resources/githome-mark.svg';
 import './dashboard.css';
 
 export const HomeDashboard = ({

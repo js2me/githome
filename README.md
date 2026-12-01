@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="resources/icons/128x128.png" width="96" height="96" alt="Логотип GitHome">
+  <img src="resources/githome-mark.svg" width="96" height="96" alt="Логотип GitHome">
 </p>
 
 <h1 align="center">GitHome</h1>

@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
-import logo from '../../../../../resources/icons/128x128.png';
+import logo from '../../../../../resources/githome-mark.svg';
 import type { LayoutVM } from '../../model/layout-vm';
 import { SettingsDialog } from '../settings-dialog';
 
