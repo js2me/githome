@@ -151,11 +151,46 @@ try {
   await page.locator(draft).fill('Draft for beta');
   assert.equal(await page.$$('.workbench-item-tab').then((tabs) => tabs.length), 2);
 
-  stage = 'switch MR tabs and use trackpad history gestures';
-  await clickTab('Review alpha');
+  stage = 'select a workspace tab with Arrow Up, Arrow Down and Enter';
+  const workspaceTrigger = '.workbench-picker .workbench-picker-button';
+  const workspacePopup = '.workbench-picker nav[aria-label="Navigation tree"]';
+  const option = (title) => `${workspacePopup} button[data-workbench-tab-option][title^="${title}"]`;
+  const waitFocus = (selector) => page.waitForFunction(
+    (selector) => document.activeElement?.matches(selector), {}, selector,
+  );
+  await page.focus(tab('Review beta'));
+  await page.hover(workspaceTrigger);
+  await page.waitForSelector(workspacePopup, { visible: true });
+  await waitFocus(tab('Review beta'));
+  for (const [key, title] of [
+    ['ArrowUp', 'Review alpha'], ['ArrowUp', 'Review alpha'],
+    ['ArrowDown', 'Review beta'], ['ArrowDown', 'Review beta'],
+    ['ArrowUp', 'Review alpha'],
+  ]) {
+    await page.keyboard.press(key);
+    await waitFocus(option(title));
+    assert.equal(page.url(), url(reviewPath, 'beta'));
+    assert.equal(await page.$eval(option('Review beta'), (button) => button.getAttribute('aria-current')), 'page');
+  }
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(workspacePopup, { hidden: true });
   await heading('Review alpha');
-  await waitDraft(draft, 'Draft for alpha');
   assert.equal(page.url(), url(reviewPath, 'alpha'));
+  assert.equal(await page.$$('.workbench-item-tab').then((tabs) => tabs.length), 2);
+
+  stage = 'open the workspace picker with the keyboard and cancel a focused switch';
+  await page.focus(workspaceTrigger);
+  await page.keyboard.press('Enter');
+  await waitFocus(option('Review alpha'));
+  await page.keyboard.press('ArrowDown');
+  await waitFocus(option('Review beta'));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(workspacePopup, { hidden: true });
+  await waitFocus(workspaceTrigger);
+  assert.equal(page.url(), url(reviewPath, 'alpha'));
+
+  stage = 'switch MR tabs and use trackpad history gestures';
+  await waitDraft(draft, 'Draft for alpha');
   const swipeHistory = async (deltaX) => {
     for (let packet = 0; packet < 4; packet++) {
       await page.mouse.wheel({ deltaX });
@@ -360,7 +395,7 @@ try {
   await page.waitForFunction(() => window.androidMinimized);
   assert.deepEqual(errors, []);
 
-  console.log('Cross-account workspace passed for drafts, pipeline filters, history, desktop links, Android Back and pull-to-refresh.');
+  console.log('Cross-account workspace passed for keyboard tab selection, drafts, pipeline filters, history, desktop links, Android Back and pull-to-refresh.');
 } catch (error) {
   const content = await page.$eval('body', (body) => body.innerText.trim().slice(0, 1000));
   throw new Error(`Failed to ${stage} at ${page.url()}\n${content}\n${errors.join('\n')}`, { cause: error });

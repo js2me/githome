@@ -21,6 +21,7 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
     trigger,
     navigation,
     setExpanded,
+    openAndFocus,
     closeAndFocus,
   } = model;
   if (!count) return null;
@@ -61,7 +62,10 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
         aria-label={t('navigation.workspace')}
         aria-keyshortcuts={model.keyShortcut}
         title={`${t('navigation.workspace')} (${model.shortcutHint})`}
-        onClick={() => setExpanded(true)}
+        onClick={(event) => {
+          if (event.detail === 0) openAndFocus();
+          else setExpanded(true);
+        }}
       >
         <Layers className="size-3.5 text-fg-muted" aria-hidden="true" />
         <span className="workbench-picker-label">

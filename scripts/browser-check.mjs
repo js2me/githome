@@ -1403,6 +1403,7 @@ try {
 const workspace = 'aside[aria-label="Рабочая область"]';
 const workspaceTrigger = `${workspace} button[aria-expanded]`;
 const workspaceTree = `${workspace} nav[aria-label="Навигационное дерево"]`;
+const workspaceOption = 'button[data-workbench-tab-option]';
 const waitForWorkspace = (expanded) => page.waitForSelector(
   `${workspace}[data-expanded="${expanded}"]`, { timeout: 3000 },
 );
@@ -1545,11 +1546,8 @@ await page.click(`${workspaceTree} button[aria-label="Свернуть platform"
 check('workspace subgroups can be collapsed',
   !(await page.$(`${workspaceTree} button[title="group/platform/beta"]`)));
 await page.keyboard.press('ArrowDown');
-check('workspace arrows skip collapsed descendants', await page.$eval(workspaceTree, nav => {
-  const collapsed = nav.querySelector('button[aria-label="Развернуть platform"]')?.closest('[data-workbench-row]');
-  const rows = [...nav.querySelectorAll('[data-workbench-row]')];
-  return collapsed && Math.min(rows.indexOf(collapsed) + 1, rows.length - 1) === rows.indexOf(document.activeElement.closest('[data-workbench-row]'));
-}));
+check('workspace arrows skip folders, close buttons and collapsed descendants',
+  await page.$eval(workspaceTree, (nav, selector) => nav.querySelector(selector) === document.activeElement, workspaceOption));
 await page.click(`${workspaceTree} button[aria-label="Развернуть platform"]`);
 await page.click(`${workspaceTree} button[title="group/platform"]`);
 await page.waitForFunction(() => decodeURIComponent(location.pathname) === '/group/group/platform', { timeout: 5000 });
@@ -1563,28 +1561,26 @@ check('workspace closes when the pointer leaves', true);
 await page.focus(workspaceTrigger);
 await page.keyboard.press('Enter');
 await waitForWorkspace(true);
-await page.keyboard.press('Tab');
-check('keyboard users can open the workspace picker and reach the list',
-  await page.$eval(workspaceTree, nav => nav.contains(document.activeElement)),
-);
+check('opening the workspace picker with Enter focuses its first available tab',
+  await page.$eval(workspaceTree, (nav, selector) => nav.querySelector(selector) === document.activeElement, workspaceOption));
 await page.focus(workspaceTrigger);
-const rowCount = await page.$eval(workspaceTree, nav => {
+const rowCount = await page.$eval(workspaceTree, (nav, selector) => {
   nav.style.maxHeight = '120px';
-  return nav.querySelectorAll('[data-workbench-row]').length;
-});
-const workspaceFocus = () => page.$eval(workspaceTree, nav => {
+  return nav.querySelectorAll(selector).length;
+}, workspaceOption);
+const workspaceFocus = () => page.$eval(workspaceTree, (nav, selector) => {
   const active = document.activeElement;
   const row = active.closest('[data-workbench-row]');
   const bounds = row?.getBoundingClientRect();
   const panel = nav.getBoundingClientRect();
   return {
-    index: [...nav.querySelectorAll('[data-workbench-row]')].indexOf(row),
+    index: [...nav.querySelectorAll(selector)].indexOf(active),
     primary: row?.firstElementChild === active,
     visible: bounds?.top >= panel.top - 1 && bounds?.bottom <= panel.bottom + 1,
     scrollTop: nav.scrollTop,
     pageScroll: window.scrollY,
   };
-});
+}, workspaceOption);
 const pageBeforeArrows = await page.evaluate(() => window.scrollY);
 const visited = [];
 for (let index = 0; index < rowCount; index++) {
@@ -1595,7 +1591,7 @@ await page.keyboard.press('ArrowDown');
 const bottomFocus = await workspaceFocus();
 await page.keyboard.press('ArrowUp');
 const previousFocus = await workspaceFocus();
-check('workspace arrows focus one button per row and scroll only the panel',
+check('workspace arrows focus only tabs, clamp at the ends and scroll only the panel',
   rowCount > 1 && visited.every((focus, index) =>
     focus.index === index && focus.primary && focus.visible && focus.pageScroll === pageBeforeArrows) &&
   bottomFocus.index === rowCount - 1 && bottomFocus.scrollTop > 0 &&
@@ -1624,7 +1620,7 @@ await page.focus('.workbench-brand');
 await toggleWorkspaceShortcut();
 await waitForWorkspace(true);
 check('workspace shortcut opens the panel and focuses the list',
-  await page.$eval(workspaceTree, nav => nav.contains(document.activeElement)));
+  await page.$eval(workspaceTree, (nav, selector) => nav.querySelector(selector) === document.activeElement, workspaceOption));
 await toggleWorkspaceShortcut();
 await waitForWorkspace(false);
 check('pressing the workspace shortcut again closes it and focuses the trigger',

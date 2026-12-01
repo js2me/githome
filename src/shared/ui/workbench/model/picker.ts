@@ -2,6 +2,7 @@ import { actionBound, observable, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 
 const rowSelector = '[data-workbench-row]';
+const tabSelector = 'button[data-workbench-tab-option]:not(:disabled)';
 
 export class WorkbenchPickerModel {
   readonly root = createRef<HTMLElement>();
@@ -11,7 +12,7 @@ export class WorkbenchPickerModel {
     onChange: (nav) => {
       if (!nav || !this.focusOnOpen) return;
       this.focusOnOpen = false;
-      this.focusRow(nav, nav.querySelector(rowSelector));
+      this.focusCurrentTab(nav);
     },
   });
   @observable accessor expanded = false;
@@ -59,15 +60,12 @@ export class WorkbenchPickerModel {
           event.preventDefault();
           if (event.repeat) return;
           if (this.expanded) this.closeAndFocus();
-          else {
-            this.focusOnOpen = true;
-            this.setExpanded(true);
-          }
+          else this.openAndFocus();
           return;
         }
         if (!this.expanded) return;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          this.moveRowFocus(event, event.key === 'ArrowDown' ? 1 : -1);
+          this.moveTabFocus(event, event.key === 'ArrowDown' ? 1 : -1);
           return;
         }
         if (event.key !== 'Escape') return;
@@ -80,7 +78,7 @@ export class WorkbenchPickerModel {
     );
   }
 
-  private moveRowFocus(event: KeyboardEvent, direction: 1 | -1) {
+  private moveTabFocus(event: KeyboardEvent, direction: 1 | -1) {
     const nav = this.navigation.current;
     const active = document.activeElement;
     if (
@@ -89,28 +87,50 @@ export class WorkbenchPickerModel {
       event.ctrlKey ||
       event.metaKey ||
       event.shiftKey ||
-      active?.closest('input, textarea, select, [contenteditable="true"]') ||
+      active?.closest('input, textarea, select') ||
+      (active instanceof HTMLElement && active.isContentEditable) ||
       document.querySelector('dialog:modal')
     )
       return;
 
-    const rows = [...nav.querySelectorAll(rowSelector)].filter(
-      (row) => row.getClientRects().length > 0,
+    const tabs = this.visibleTabs(nav);
+    if (!tabs.length) return;
+    const focusedRow = active?.closest(rowSelector);
+    const focusedIndex = tabs.findIndex(
+      (tab) => tab.parentElement === focusedRow,
     );
-    if (!rows.length) return;
-    const currentRow = active?.closest(rowSelector);
-    const index = currentRow ? rows.indexOf(currentRow) : -1;
+    const index =
+      focusedIndex >= 0
+        ? focusedIndex
+        : tabs.findIndex((tab) => tab.getAttribute('aria-current') === 'page');
     const next =
-      index < 0 ? (direction === 1 ? 0 : rows.length - 1) : index + direction;
+      index < 0
+        ? direction === 1
+          ? 0
+          : tabs.length - 1
+        : Math.min(tabs.length - 1, Math.max(0, index + direction));
     event.preventDefault();
-    if (rows[next]) this.focusRow(nav, rows[next]);
+    this.focusTab(nav, tabs[next]);
   }
 
-  private focusRow(nav: HTMLElement, row: Element | null) {
-    const button = row?.querySelector<HTMLButtonElement>(
-      ':scope > button:not(:disabled)',
+  private visibleTabs(nav: HTMLElement) {
+    return [...nav.querySelectorAll<HTMLButtonElement>(tabSelector)].filter(
+      (tab) => tab.getClientRects().length > 0,
     );
-    (button ?? nav).focus({ preventScroll: true });
+  }
+
+  private focusCurrentTab(nav: HTMLElement) {
+    const tabs = this.visibleTabs(nav);
+    this.focusTab(
+      nav,
+      tabs.find((tab) => tab.getAttribute('aria-current') === 'page') ??
+        tabs[0],
+    );
+  }
+
+  private focusTab(nav: HTMLElement, tab?: HTMLButtonElement) {
+    (tab ?? nav).focus({ preventScroll: true });
+    const row = tab?.parentElement;
     if (!row) return;
 
     const { top, bottom } = row.getBoundingClientRect();
@@ -126,6 +146,15 @@ export class WorkbenchPickerModel {
   @actionBound setExpanded(expanded: boolean) {
     if (!expanded) this.focusOnOpen = false;
     this.expanded = expanded;
+  }
+
+  @actionBound openAndFocus() {
+    const nav = this.navigation.current;
+    if (nav) this.focusCurrentTab(nav);
+    else {
+      this.focusOnOpen = true;
+      this.setExpanded(true);
+    }
   }
 
   @actionBound closeAndFocus() {
