@@ -1,5 +1,6 @@
 import { observable, runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
+import { connectPullToRefresh } from './pull-to-refresh';
 
 const minimumNoticeMs = 1_000;
 
@@ -14,21 +15,8 @@ export class RefreshShortcut {
         this.isVisible = visible;
       });
 
-    const onKeyDown = async (event: KeyboardEvent) => {
-      if (
-        !(event.ctrlKey || event.metaKey) ||
-        event.code !== 'KeyR' ||
-        event.altKey ||
-        event.shiftKey ||
-        event.isComposing ||
-        event.defaultPrevented
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      if (event.repeat || refreshing) return;
-
+    const refresh = async () => {
+      if (refreshing) return;
       clearTimeout(hideTimer);
       const startedAt = Date.now();
       refreshing = true;
@@ -50,11 +38,24 @@ export class RefreshShortcut {
 
     target.addEventListener(
       'keydown',
-      (event) => {
-        void onKeyDown(event as KeyboardEvent);
+      (input) => {
+        const event = input as KeyboardEvent;
+        if (
+          !(event.ctrlKey || event.metaKey) ||
+          event.code !== 'KeyR' ||
+          event.altKey ||
+          event.shiftKey ||
+          event.isComposing ||
+          event.defaultPrevented
+        ) {
+          return;
+        }
+        event.preventDefault();
+        if (!event.repeat) void refresh();
       },
       { signal },
     );
+    connectPullToRefresh(target, () => void refresh(), signal);
     signal.addEventListener(
       'abort',
       () => {

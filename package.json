@@ -36,6 +36,7 @@
     "link:debug:packages": "npx --yes packalink"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.5.2",
     "@gravity-ui/icons": "^2.18.0",
     "@shikijs/langs": "^4.2.0",

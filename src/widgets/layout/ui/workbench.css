@@ -240,6 +240,12 @@
   padding: clamp(10px, 1.2vw, 22px);
 }
 
+@media (any-pointer: coarse) {
+  html:has(.workbench-main) {
+    overscroll-behavior-y: contain;
+  }
+}
+
 @media (max-width: 767px), (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
   .workbench-key,
   .workbench-picker-label {

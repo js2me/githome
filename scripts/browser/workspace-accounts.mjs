@@ -95,6 +95,7 @@ try {
     if (path === '/user') body = user;
     else if (path === '/projects/77' || path === '/projects/team%2Fdemo') body = project;
     else if (path.endsWith('/repository/readme')) body = { file_name: 'README.md', content: '# Demo' };
+    else if (path === '/projects/77/merge_requests') body = [mr];
     else if (path.endsWith('/merge_requests/7')) body = mr;
     else if (path.endsWith('/merge_requests/8')) {
       body = {
@@ -258,9 +259,108 @@ try {
   assert.equal(page.url(), url(reviewPath, 'alpha'));
   assert.equal(await page.$$('.workbench-item-tab').then((tabs) => tabs.length), tabCount);
   assert.ok(await page.$(githubTab));
+
+  stage = 'navigate back from an MR through the Android bridge';
+  await page.evaluateOnNewDocument(() => {
+    window.androidBridge = {};
+    window.androidMinimized = false;
+    window.Capacitor = {
+      PluginHeaders: [{
+        name: 'App',
+        methods: [
+          { name: 'addListener', rtype: 'callback' },
+          { name: 'minimizeApp', rtype: 'promise' },
+        ],
+      }],
+      nativeCallback(_plugin, _method, { eventName }, callback) {
+        if (eventName === 'backButton') {
+          window.sendAndroidBack = (canGoBack) => callback({ canGoBack });
+        }
+        return 'android-back';
+      },
+      nativePromise(_plugin, method) {
+        if (method === 'minimizeApp') window.androidMinimized = true;
+        return Promise.resolve();
+      },
+    };
+  });
+  const mrListPath = '/repository/77/merge-requests';
+  const back = async (canGoBack, path) => {
+    await page.waitForFunction(() => typeof window.sendAndroidBack === 'function');
+    await page.evaluate(hasHistory => window.sendAndroidBack(hasHistory), canGoBack);
+    await page.waitForFunction(expected => location.href === expected, {}, url(path, 'alpha'));
+    assert.equal(await page.evaluate(() => window.androidMinimized), false);
+  };
+  await page.setViewport({ width: 390, height: 780, isMobile: true, hasTouch: true });
+  await page.goto(url(mrListPath, 'alpha'));
+  await page.locator('main button[aria-label="Open !7 Review alpha"]').click();
+  await heading('Review alpha');
+
+  stage = 'pull down to refresh live MR data without navigating';
+  const input = await page.createCDPSession();
+  const pull = async (dx, dy) => {
+    await input.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: 195, y: 230 }],
+    });
+    try {
+      for (let step = 1; step <= 8; step++) {
+        await new Promise(resolve => setTimeout(resolve, 20));
+        await input.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: 195 + dx * step / 8, y: 230 + dy * step / 8 }],
+        });
+      }
+    } finally {
+      await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  };
+  const refreshing = page.locator('[role="status"]::-p-text(Refreshing data…)');
+  const reviewReads = () => reads.filter(({ path }) => path.endsWith('/merge_requests/7')).length;
+  const beforePull = reviewReads();
+  await pull(0, 40);
+  await pull(125, 10);
+  assert.equal(reviewReads(), beforePull);
+  const refreshed = page.waitForRequest(req =>
+    new URL(req.url()).pathname.endsWith('/merge_requests/7'));
+  await pull(0, 150);
+  await Promise.all([refreshed, refreshing.wait()]);
+  assert.equal(page.url(), url(reviewPath, 'alpha'));
+  await page.waitForFunction(() => !Array.from(document.querySelectorAll('[role="status"]'))
+    .some(node => node.textContent.includes('Refreshing data…')));
+
+  stage = 'scroll a review without refreshing when the gesture starts below the top';
+  const afterPull = reviewReads();
+  await page.evaluate(() => {
+    const spacer = document.createElement('div');
+    spacer.id = 'pull-to-refresh-spacer';
+    spacer.style.height = '300px';
+    document.body.append(spacer);
+    window.scrollTo(0, 70);
+  });
+  await page.waitForFunction(() => window.scrollY >= 65);
+  await pull(0, 150);
+  assert.equal(reviewReads(), afterPull);
+  await page.$eval('#pull-to-refresh-spacer', spacer => spacer.remove());
+
+  stage = 'navigate back from an MR through the Android bridge';
+  await page.locator('header button[aria-label="Settings"]').click();
+  await page.waitForSelector('dialog[open]');
+  await back(true, reviewPath);
+  await page.waitForSelector('dialog[open]', { hidden: true });
+  await back(true, mrListPath);
+
+  stage = 'return to the project MR list from an Android deep link without history';
+  await page.goto(url(reviewPath, 'alpha'));
+  await heading('Review alpha');
+  await back(false, mrListPath);
+
+  await back(false, '/');
+  await page.evaluate(() => window.sendAndroidBack(false));
+  await page.waitForFunction(() => window.androidMinimized);
   assert.deepEqual(errors, []);
 
-  console.log('Cross-account workspace passed for identical GitLab IDs, drafts, pipeline filters, history, reload, writes and desktop links from GitHub PRs.');
+  console.log('Cross-account workspace passed for drafts, pipeline filters, history, desktop links, Android Back and pull-to-refresh.');
 } catch (error) {
   const content = await page.$eval('body', (body) => body.innerText.trim().slice(0, 1000));
   throw new Error(`Failed to ${stage} at ${page.url()}\n${content}\n${errors.join('\n')}`, { cause: error });

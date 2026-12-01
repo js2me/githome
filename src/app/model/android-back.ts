@@ -1,0 +1,46 @@
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { accountQuery } from '@/shared/lib/navigation/account-location';
+import type { AppWorkspace } from './app-workspace';
+
+export function connectAndroidBack(workspace: AppWorkspace) {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android')
+    return;
+
+  const listener = App.addListener('backButton', ({ canGoBack }) => {
+    const dialog = [
+      ...document.querySelectorAll<HTMLDialogElement>('dialog[open]'),
+    ].at(-1);
+    if (dialog) {
+      dialog.close();
+      return;
+    }
+
+    const { routes, stores, navigation, history } = workspace;
+    if (canGoBack) {
+      navigation.tabState.rememberPosition();
+      history.go(-1);
+      return;
+    }
+
+    // Deep links can start at a detail page without a history entry.
+    const projectId = routes.mergeRequest.params?.projectId;
+    const accountId = stores.settings.activeSession?.id;
+    const options = {
+      replace: true,
+      mergeQuery: false,
+      query: accountId ? accountQuery(accountId) : {},
+    };
+    if (routes.mergeRequest.isOpened && projectId) {
+      navigation.tabState.rememberPosition();
+      void routes.mergeRequests.open({ projectId }, options);
+    } else if (!routes.home.isOpened) {
+      navigation.tabState.rememberPosition();
+      void routes.home.open(undefined, options);
+    } else {
+      void App.minimizeApp();
+    }
+  });
+
+  return () => void listener.then((handle) => handle.remove());
+}
