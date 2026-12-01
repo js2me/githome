@@ -26,47 +26,39 @@ interface EnvironmentDetails {
   userPermissions?: { stopEnvironment?: boolean };
 }
 
+interface EnvironmentActionsResult {
+  project?: {
+    environment?: EnvironmentDetails | null;
+    pipeline?: { job?: { id: string; canPlayJob?: boolean } | null } | null;
+  } | null;
+}
+
 const getEnvironmentDetails = async (
   connection: GitLabConnection,
   { projectPath, pipelineId }: EnvironmentPipeline,
-  deployments: Deployment[],
+  { environment, deployable }: Deployment,
   signal?: AbortSignal,
 ) => {
-  const params = deployments.map((_, index) => `$name${index}: String!`);
-  const fields = deployments.map(
-    (_, index) => `env${index}: environment(name: $name${index}) {
-      state userPermissions { stopEnvironment }
-    }`,
-  );
-  const variables: Record<string, unknown> = { path: projectPath };
-  const jobs: string[] = [];
-  deployments.forEach(({ environment, deployable }, index) => {
-    variables[`name${index}`] = environment.name;
-    if (
-      deployable?.status === 'manual' &&
-      deployable.pipeline?.id === pipelineId &&
-      deployable.name
-    ) {
-      params.push(`$job${index}: String!`);
-      variables[`job${index}`] = deployable.name;
-      jobs.push(`job${index}: job(name: $job${index}) { id canPlayJob }`);
-    }
-  });
-  if (jobs.length) {
-    params.push('$pipeline: CiPipelineID!');
-    variables.pipeline = `gid://gitlab/Ci::Pipeline/${pipelineId}`;
-    fields.push(`pipeline(id: $pipeline) { ${jobs.join('\n')} }`);
-  }
-  return gitlabGraphql<{
-    project?: Partial<Record<`env${number}`, EnvironmentDetails | null>> & {
-      pipeline?: Record<string, { id: string; canPlayJob?: boolean } | null>;
-    };
-  }>(
+  const jobName =
+    deployable?.status === 'manual' && deployable.pipeline?.id === pipelineId
+      ? deployable.name
+      : undefined;
+  return gitlabGraphql<EnvironmentActionsResult>(
     connection,
-    `query PipelineEnvironmentPermissions($path: ID!, ${params.join(', ')}) {
-      project(fullPath: $path) { ${fields.join('\n')} }
+    `query PipelineEnvironmentPermissions($path: ID!, $name: String!${jobName ? ', $pipeline: CiPipelineID!, $job: String!' : ''}) {
+      project(fullPath: $path) {
+        environment(name: $name) { state userPermissions { stopEnvironment } }
+        ${jobName ? 'pipeline(id: $pipeline) { job(name: $job) { id canPlayJob } }' : ''}
+      }
     }`,
-    variables,
+    {
+      path: projectPath,
+      name: environment.name,
+      ...(jobName && {
+        pipeline: `gid://gitlab/Ci::Pipeline/${pipelineId}`,
+        job: jobName,
+      }),
+    },
     signal,
   )
     .then(({ project }) => project)
@@ -120,11 +112,11 @@ export const getRestEnvironments = async (
   }
   const entries = [...matches.values()];
   if (!entries.length) return [];
-  const details = await getEnvironmentDetails(
-    connection,
-    pipeline,
-    entries,
-    signal,
+  // GitLab permits Environment.userPermissions only once per GraphQL request.
+  const details = await Promise.all(
+    entries.map((entry) =>
+      getEnvironmentDetails(connection, pipeline, entry, signal),
+    ),
   );
   const base = normalizeGitlabBaseUrl(connection.gitlabUrl);
   const projectUrl = `${base}/${projectPath.split('/').map(encodeURIComponent).join('/')}`;
@@ -132,8 +124,8 @@ export const getRestEnvironments = async (
   return entries.map(
     ({ environment, deployable, status, updated_at }, index) => {
       const { id, name, external_url } = environment;
-      const info = details?.[`env${index}`];
-      const job = details?.pipeline?.[`job${index}`];
+      const info = details[index]?.environment;
+      const job = details[index]?.pipeline?.job;
       const manual = deployable?.status === 'manual';
       return {
         id,

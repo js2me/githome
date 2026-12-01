@@ -1,4 +1,4 @@
-import { Pencil, Plus, Xmark } from '@gravity-ui/icons';
+import { Pencil, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
@@ -9,7 +9,7 @@ export const RequestLabels = observer(
   ({
     labels,
     onEdit,
-    onAdd,
+    addControl,
     onRemove,
     suggestions = [],
     onApplySuggestion,
@@ -21,7 +21,7 @@ export const RequestLabels = observer(
   }: {
     labels: readonly RequestLabel[];
     onEdit?: () => void;
-    onAdd?: () => void;
+    addControl?: ReactNode;
     onRemove?: (label: RequestLabel) => void;
     suggestions?: readonly RequestLabel[];
     onApplySuggestion?: (label: RequestLabel) => void;
@@ -51,23 +51,9 @@ export const RequestLabels = observer(
           </button>
         )}
       </div>
-      {labels.length || onAdd ? (
-        <ul className="flex flex-wrap items-center gap-1.5">
-          {onAdd && (
-            <li>
-              <button
-                type="button"
-                className="glass-control grid size-8 place-items-center rounded-full"
-                aria-haspopup={dialog ? 'dialog' : undefined}
-                aria-label={t('mrMetadata.addLabels')}
-                title={t('mrMetadata.addLabels')}
-                disabled={busy}
-                onClick={onAdd}
-              >
-                <Plus className="size-4" aria-hidden />
-              </button>
-            </li>
-          )}
+      {labels.length || addControl ? (
+        <ul className="flex flex-wrap items-center gap-1.5 [container-type:inline-size]">
+          {addControl && <li>{addControl}</li>}
           {labels.map((label) => (
             <li
               key={label.name}

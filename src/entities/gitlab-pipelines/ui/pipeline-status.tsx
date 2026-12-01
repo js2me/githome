@@ -84,45 +84,61 @@ const statuses: Record<string, StatusAppearance> = {
   },
 };
 
+const outlinedStatusIcons: Record<string, typeof Clock> = {
+  success: Check,
+  failed: Xmark,
+  manual: PauseFill,
+  blocked: PauseFill,
+  canceled: Minus,
+  skipped: Minus,
+};
+
 export const pipelineStatusLabel = (status: string): string => {
   const key = statuses[status]?.labelKey;
   return key ? t(key) : status.replaceAll('_', ' ');
 };
 
 export const PipelineStatus = observer(
-  ({ status, iconOnly = false }: { status: string; iconOnly?: boolean }) => {
+  ({
+    status,
+    iconOnly = false,
+    compact = false,
+  }: {
+    status: string;
+    iconOnly?: boolean;
+    compact?: boolean;
+  }) => {
     const appearance = statuses[status];
     const { icon: Icon = CircleDashed, color = 'text-fg-muted' } =
       appearance ?? {};
     const label = pipelineStatusLabel(status);
 
     const spinning = status === 'running' || status === 'canceling';
+    const borderWidth = compact ? 'border' : 'border-2';
     const spinner = (
       <span
-        className="size-full rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"
+        className={`size-full rounded-full border-current border-r-transparent motion-safe:animate-spin ${borderWidth}`}
         aria-hidden
       />
     );
 
     if (iconOnly) {
-      const StatusIcon =
-        status === 'success'
-          ? Check
-          : status === 'failed'
-            ? Xmark
-            : status === 'manual' || status === 'blocked'
-              ? PauseFill
-              : status === 'canceled' || status === 'skipped'
-                ? Minus
-                : Icon;
+      const StatusIcon = outlinedStatusIcons[status] ?? Icon;
       return (
         <span
           role="img"
           aria-label={label}
           title={label}
-          className={`grid size-6 shrink-0 place-items-center rounded-full bg-current/10 ${color} ${spinning ? '' : 'border-2 border-current'}`}
+          className={`grid shrink-0 place-items-center rounded-full bg-current/10 ${color} ${compact ? 'size-3.5' : 'size-6'} ${spinning ? '' : `${borderWidth} border-current`}`}
         >
-          {spinning ? spinner : <StatusIcon className="size-3.5" aria-hidden />}
+          {spinning ? (
+            spinner
+          ) : (
+            <StatusIcon
+              className={compact ? 'size-2.5' : 'size-3.5'}
+              aria-hidden
+            />
+          )}
         </span>
       );
     }

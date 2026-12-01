@@ -61,10 +61,10 @@ export class MrMetadataEditor {
   } | null = null;
   @observable private accessor rereviewRecipient: string | null = null;
   @observable accessor creatingLabel = false;
+  @observable accessor pickerAbove = false;
   @observable accessor labelName = '';
   @observable accessor labelDescription = '';
   @observable accessor labelColor = '#428bca';
-  private dialog?: HTMLDialogElement;
   private searchTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly options: EditorOptions) {
@@ -129,7 +129,6 @@ export class MrMetadataEditor {
     reaction(
       () =>
         this.canUpdate &&
-        this.labelSuggestions.length < labelSuggestionLimit &&
         this.labelCatalog.hasNextPage &&
         !this.labelCatalog.isFetching &&
         !this.labelCatalog.error,
@@ -213,6 +212,8 @@ export class MrMetadataEditor {
 
   @computed
   get labelSuggestions() {
+    // The tail is only known once the catalog has reached its last page.
+    if (this.labelCatalog.hasNextPage) return [];
     const suggestions = new Map<string, LabelOption>();
     const applied = new Set(this.labels.map(({ name }) => name));
     for (const page of this.labelCatalog.data?.pages ?? []) {
@@ -224,11 +225,9 @@ export class MrMetadataEditor {
         )
           continue;
         suggestions.set(label.name, asLabelOption(label));
-        if (suggestions.size === labelSuggestionLimit)
-          return [...suggestions.values()];
       }
     }
-    return [...suggestions.values()];
+    return [...suggestions.values()].slice(-labelSuggestionLimit);
   }
 
   @computed
@@ -308,24 +307,26 @@ export class MrMetadataEditor {
     return this.labels.some((label) => label.name === name);
   }
 
-  attachDialog = (element: HTMLDialogElement | null) => {
-    this.dialog = element ?? undefined;
-    if (element && !element.open) {
-      element.showModal();
-      element.querySelector<HTMLInputElement>('input[type=search]')?.focus();
-    }
+  focusPickerInput = (input: HTMLInputElement | null) => {
+    input?.focus({ preventScroll: true });
   };
 
   @actionBound
-  open(field: Field) {
+  togglePicker(field: Field, trigger: HTMLButtonElement) {
     if (!this.canUpdate || this.busy) return;
+    if (this.field === field) {
+      this.close();
+      return;
+    }
+    const { top, bottom } = trigger.getBoundingClientRect();
+    const height = window.innerHeight;
+    this.pickerAbove = height - bottom < Math.min(top, height * 0.45 + 6);
     this.close();
     this.field = field;
   }
 
   @actionBound
   close() {
-    if (this.dialog?.open) this.dialog.close();
     clearTimeout(this.searchTimer);
     this.field = null;
     this.ruleId = '';

@@ -41,7 +41,11 @@ export class PopupVM extends VM<PopupPayload> {
         document.addEventListener(
           'keydown',
           (event) => {
-            if (event.key === 'Escape') this.payload.onClose();
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            if (this.panel.current?.contains(document.activeElement)) {
+              this.trigger.current?.focus();
+            }
+            this.payload.onClose();
           },
           { signal },
         );

@@ -42,7 +42,10 @@ export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
   const Icon = isNamespace ? Folder : FolderCode;
   return (
     <li className="min-w-0">
-      <div className="flex min-w-0 items-center rounded-lg text-fg-muted hover:bg-[var(--glass-hover)]">
+      <div
+        data-workbench-row
+        className="flex min-w-0 items-center rounded-lg text-fg-muted hover:bg-[var(--glass-hover)]"
+      >
         <button
           aria-controls={childrenId}
           aria-expanded={expanded}

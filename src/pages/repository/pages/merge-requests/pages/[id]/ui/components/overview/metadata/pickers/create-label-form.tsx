@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import type { MrMetadataEditor } from '../../../../model/metadata/editor';
+import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
 
 export const CreateLabelForm = observer(
   ({ model }: { model: MrMetadataEditor }) => (
@@ -14,6 +14,7 @@ export const CreateLabelForm = observer(
       <label className="grid gap-1 text-sm">
         {t('mrMetadata.labelName')}
         <input
+          ref={model.focusPickerInput}
           className="glass-input rounded-lg px-3 py-2"
           required
           value={model.labelName}

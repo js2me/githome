@@ -1,6 +1,8 @@
 import { actionBound, observable, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 
+const rowSelector = '[data-workbench-row]';
+
 export class WorkbenchPickerModel {
   readonly root = createRef<HTMLElement>();
   readonly trigger = createRef<HTMLButtonElement>();
@@ -9,9 +11,7 @@ export class WorkbenchPickerModel {
     onChange: (nav) => {
       if (!nav || !this.focusOnOpen) return;
       this.focusOnOpen = false;
-      (
-        nav.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? nav
-      ).focus({ preventScroll: true });
+      this.focusRow(nav, nav.querySelector(rowSelector));
     },
   });
   @observable accessor expanded = false;
@@ -65,7 +65,12 @@ export class WorkbenchPickerModel {
           }
           return;
         }
-        if (!this.expanded || event.key !== 'Escape') return;
+        if (!this.expanded) return;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          this.moveRowFocus(event, event.key === 'ArrowDown' ? 1 : -1);
+          return;
+        }
+        if (event.key !== 'Escape') return;
         if (this.root.current?.contains(document.activeElement)) {
           event.preventDefault();
           this.closeAndFocus();
@@ -73,6 +78,49 @@ export class WorkbenchPickerModel {
       },
       { signal },
     );
+  }
+
+  private moveRowFocus(event: KeyboardEvent, direction: 1 | -1) {
+    const nav = this.navigation.current;
+    const active = document.activeElement;
+    if (
+      !nav ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      active?.closest('input, textarea, select, [contenteditable="true"]') ||
+      document.querySelector('dialog[open]')
+    )
+      return;
+
+    const rows = [...nav.querySelectorAll(rowSelector)].filter(
+      (row) => row.getClientRects().length > 0,
+    );
+    if (!rows.length) return;
+    const currentRow = active?.closest(rowSelector);
+    const index = currentRow ? rows.indexOf(currentRow) : -1;
+    const next =
+      index < 0 ? (direction === 1 ? 0 : rows.length - 1) : index + direction;
+    event.preventDefault();
+    if (rows[next]) this.focusRow(nav, rows[next]);
+  }
+
+  private focusRow(nav: HTMLElement, row: Element | null) {
+    const button = row?.querySelector<HTMLButtonElement>(
+      ':scope > button:not(:disabled)',
+    );
+    (button ?? nav).focus({ preventScroll: true });
+    if (!row) return;
+
+    const { top, bottom } = row.getBoundingClientRect();
+    const panel = nav.getBoundingClientRect();
+    // Client sizes are unscaled, even while the panel opens with a transform.
+    const scale = panel.height / nav.offsetHeight || 1;
+    const start = panel.top + (nav.clientTop + 2) * scale;
+    const end = start + (nav.clientHeight - 4) * scale;
+    if (top < start) nav.scrollTop += (top - start) / scale;
+    else if (bottom > end) nav.scrollTop += (bottom - end) / scale;
   }
 
   @actionBound setExpanded(expanded: boolean) {

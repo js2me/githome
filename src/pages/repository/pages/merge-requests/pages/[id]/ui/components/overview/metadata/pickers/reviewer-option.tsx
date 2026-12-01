@@ -3,7 +3,7 @@ import { observer } from 'mobx-react-lite';
 import type { GitLabUserDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
-import type { MrMetadataEditor } from '../../../../model/metadata/editor';
+import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
 
 export const ReviewerOption = observer(
   ({ model, user }: { model: MrMetadataEditor; user: GitLabUserDC }) => {

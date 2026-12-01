@@ -40,6 +40,7 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
     : title;
   return (
     <li
+      data-workbench-row
       className={cn(
         'group flex min-w-0 items-center rounded-lg transition',
         isActive

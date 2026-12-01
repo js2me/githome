@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import type { MrMetadataEditor } from '../../../../model/metadata/editor';
+import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
 
 export const ApprovalRuleFilter = observer(
   ({ model }: { model: MrMetadataEditor }) => {

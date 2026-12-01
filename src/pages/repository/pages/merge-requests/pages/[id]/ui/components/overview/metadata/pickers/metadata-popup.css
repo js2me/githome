@@ -1,0 +1,4 @@
+.mr-metadata-popup--above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}

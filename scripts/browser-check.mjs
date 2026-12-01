@@ -345,12 +345,12 @@ let branchOnly = false;
 let historyOnly = false;
 const metadataUsers = [user(501, 'Review Candidate'), user(502, 'Second Reviewer')];
 const metadataLabels = [
-  { id: 11, name: 'workflow::ready', color: '#1068bf', description: 'Ready to review', is_project_label: false },
-  { id: 12, name: 'archived example', color: '#666666', archived: true },
+  { id: 24, name: 'needs tests', color: '#fbca04' },
   { id: 21, name: 'bug', color: '#d73a4a' },
   { id: 22, name: 'documentation', color: '#0075ca' },
   { id: 23, name: 'enhancement', color: '#a2eeef' },
-  { id: 24, name: 'needs tests', color: '#fbca04' },
+  { id: 11, name: 'workflow::ready', color: '#1068bf', description: 'Ready to review', is_project_label: false },
+  { id: 12, name: 'archived example', color: '#666666', archived: true },
 ];
 let testMrMetadata = false;
 let metadataCanUpdate = true;
@@ -923,6 +923,18 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
       });
       return;
     }
+    if (testMrMetadata && requestUrl.pathname.endsWith('/projects/1/labels') &&
+        req.method() === 'GET' && !requestUrl.searchParams.has('search')) {
+      const secondPage = requestUrl.searchParams.get('page') === '2';
+      const labels = route(url, req.postData(), token, req.method());
+      req.respond({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'X-Next-Page': secondPage ? '' : '2' },
+        body: JSON.stringify(secondPage ? labels.slice(4) : labels.slice(0, 4)),
+      });
+      return;
+    }
     const awardPath = requestUrl.pathname.match(/\/merge_requests\/(\d+)\/award_emoji(?:\/(\d+))?$/);
     if (awardPath) {
       const awards = awardPath[1] === '156' ? mrAwards : [];
@@ -1414,6 +1426,12 @@ try {
 await page.click(`${workspaceTree} button[aria-label="Свернуть platform"]`);
 check('workspace subgroups can be collapsed',
   !(await page.$(`${workspaceTree} button[title="group/platform/beta"]`)));
+await page.keyboard.press('ArrowDown');
+check('workspace arrows skip collapsed descendants', await page.$eval(workspaceTree, nav => {
+  const collapsed = nav.querySelector('button[aria-label="Развернуть platform"]')?.closest('[data-workbench-row]');
+  const rows = [...nav.querySelectorAll('[data-workbench-row]')];
+  return collapsed && Math.min(rows.indexOf(collapsed) + 1, rows.length - 1) === rows.indexOf(document.activeElement.closest('[data-workbench-row]'));
+}));
 await page.click(`${workspaceTree} button[aria-label="Развернуть platform"]`);
 await page.click(`${workspaceTree} button[title="group/platform"]`);
 await page.waitForFunction(() => decodeURIComponent(location.pathname) === '/group/group/platform', { timeout: 5000 });
@@ -1431,6 +1449,40 @@ await page.keyboard.press('Tab');
 check('keyboard users can open the workspace picker and reach the list',
   await page.$eval(workspaceTree, nav => nav.contains(document.activeElement)),
 );
+await page.focus(workspaceTrigger);
+const rowCount = await page.$eval(workspaceTree, nav => {
+  nav.style.maxHeight = '120px';
+  return nav.querySelectorAll('[data-workbench-row]').length;
+});
+const workspaceFocus = () => page.$eval(workspaceTree, nav => {
+  const active = document.activeElement;
+  const row = active.closest('[data-workbench-row]');
+  const bounds = row?.getBoundingClientRect();
+  const panel = nav.getBoundingClientRect();
+  return {
+    index: [...nav.querySelectorAll('[data-workbench-row]')].indexOf(row),
+    primary: row?.firstElementChild === active,
+    visible: bounds?.top >= panel.top - 1 && bounds?.bottom <= panel.bottom + 1,
+    scrollTop: nav.scrollTop,
+    pageScroll: window.scrollY,
+  };
+});
+const pageBeforeArrows = await page.evaluate(() => window.scrollY);
+const visited = [];
+for (let index = 0; index < rowCount; index++) {
+  await page.keyboard.press('ArrowDown');
+  visited.push(await workspaceFocus());
+}
+await page.keyboard.press('ArrowDown');
+const bottomFocus = await workspaceFocus();
+await page.keyboard.press('ArrowUp');
+const previousFocus = await workspaceFocus();
+check('workspace arrows focus one button per row and scroll only the panel',
+  rowCount > 1 && visited.every((focus, index) =>
+    focus.index === index && focus.primary && focus.visible && focus.pageScroll === pageBeforeArrows) &&
+  bottomFocus.index === rowCount - 1 && bottomFocus.scrollTop > 0 &&
+  previousFocus.index === rowCount - 2 && previousFocus.visible);
+await page.$eval(workspaceTree, nav => nav.style.removeProperty('max-height'));
 await page.keyboard.press('Escape');
 await waitForWorkspace(false);
 check('Escape closes the workspace and returns focus to its trigger',
@@ -3498,7 +3550,7 @@ try {
 
 try {
   for (const { path, trigger, width } of [
-    { path: '/repository/1/merge-requests/156', trigger: 'section[aria-label="Пайплайн MR"] button[aria-haspopup="dialog"]', width: 1280 },
+    { path: '/repository/1/merge-requests/156', trigger: '.mr-files-filters .mr-pipeline-label', width: 1280 },
     { path: '/repository/1/pipelines', trigger: 'button[aria-label="Открыть пайплайн #4821"]', width: 320 },
   ]) {
     await page.setViewport({ width, height: 640 });
@@ -3509,6 +3561,19 @@ try {
       check('MR and branch show separate statuses', await page.evaluate(() =>
         document.querySelector('section[aria-label="Пайплайн MR"]')?.textContent.includes('Успешно') &&
         document.querySelector('section[aria-label="Пайплайн ветки"]')?.textContent.includes('Ошибка')));
+      await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+      check('the pipeline status stays visible to the right of Commits while scrolling',
+        await page.$eval(trigger, label => {
+          const commit = label.previousElementSibling?.querySelector('summary');
+          const commitBounds = commit?.getBoundingClientRect();
+          const bounds = label.getBoundingClientRect();
+          return scrollY > 0 && commitBounds &&
+            bounds.left >= commitBounds.right && Math.abs(bounds.top - commitBounds.top) <= 2 &&
+            bounds.top >= 0 && bounds.bottom < innerHeight &&
+            document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)?.closest('button') === label &&
+            label.textContent.trim() === 'Пайплайн' &&
+            label.querySelector('[role="img"]')?.getAttribute('aria-label') === 'Успешно';
+        }));
     }
     const button = await page.waitForSelector(trigger, { visible: true, timeout: 5000 });
     const before = await button.boundingBox();
@@ -3710,37 +3775,49 @@ try {
   const mrUrl = BASE + '/repository/1/merge-requests/156';
   assignedReviewers.add('second.reviewer');
   await page.goto(mrUrl, { waitUntil: 'networkidle0' });
-  const addReviewers = '.mr-review-people ul > li:first-child > button[aria-label="Добавить ревьюеров"]';
+  const addReviewers = '.mr-review-people button[aria-label="Добавить ревьюеров"]';
   const addLabels = 'button[aria-label="Добавить лейблы"]';
   const dialog = 'dialog[open]';
-  const pick = (name, pressed) => page.waitForFunction((name, pressed) =>
-    [...document.querySelectorAll('dialog[open] button[aria-pressed]')]
+  const reviewerPopup = '.mr-reviewer-popup';
+  let picker = reviewerPopup;
+  const pick = (name, pressed) => page.waitForFunction((picker, name, pressed) =>
+    [...document.querySelectorAll(picker + ' button[aria-pressed]')]
       .find(button => !button.disabled && button.textContent.includes(name) && button.getAttribute('aria-pressed') === String(pressed)) ?? false,
-  { timeout: 5000 }, name, pressed);
+  { timeout: 5000 }, picker, name, pressed);
   const choose = async (name, pressed) => { const button = await pick(name, pressed); await button.asElement().click(); };
   check('reviewer picker has a circular plus at the start of the list',
     await page.$eval(addReviewers, button => {
       const box = button.getBoundingClientRect();
-      return box.width === box.height &&
+      return button.closest('li') === button.closest('ul').firstElementChild &&
+        box.width === box.height &&
         parseFloat(getComputedStyle(button).borderRadius) >= box.width / 2 &&
         button.getAttribute('aria-haspopup') === 'dialog';
     }));
   await page.click(addReviewers);
-  const search = await page.waitForSelector(`${dialog} input[type=search]`);
-  check('MR reviewer picker focuses search', await search.evaluate(el => document.activeElement === el));
-  const filter = `${dialog} select`;
+  const search = await page.waitForSelector(`${reviewerPopup} input[type=search]`);
+  check('reviewer popup is anchored to the plus and focuses search without opening a modal',
+    !await page.$(dialog) && await search.evaluate(input => {
+      const popup = input.closest('[role="dialog"]');
+      const anchor = popup.parentElement.firstElementChild.getBoundingClientRect();
+      const bounds = popup.getBoundingClientRect();
+      const gap = bounds.top > anchor.bottom ? bounds.top - anchor.bottom : anchor.top - bounds.bottom;
+      return document.activeElement === input && Math.abs(bounds.left - anchor.left) < 1 &&
+        gap > 0 && gap < 12 && bounds.right <= innerWidth;
+    }));
+  const filter = `${reviewerPopup} select`;
   await page.waitForSelector(`${filter} option[value="41"]`);
   await page.select(filter, '41');
   await pick('Review Candidate', false);
   check('GitLab approval rules filter eligible reviewers independently of membership',
-    !await page.$eval(dialog, el => el.textContent.includes('Second Reviewer')) &&
-    await page.$eval(dialog, el => el.textContent.includes('Одобрения: 0 из 2')));
+    !await page.$eval(reviewerPopup, el => el.textContent.includes('Second Reviewer')) &&
+    await page.$eval(reviewerPopup, el => el.textContent.includes('Одобрения: 0 из 2')));
   await page.select(filter, '');
   await search.type('@review.candidate');
   await page.waitForRequest(req => new URL(req.url()).searchParams.get('search') === 'review.candidate');
   await choose('Review Candidate', false);
   await pick('Review Candidate', true);
-  await page.waitForFunction(() => document.querySelector('.mr-review-people')?.textContent.includes('Review Candidate'));
+  const candidateRow = '.mr-reviewer button[aria-label="Убрать Review Candidate из ревьюеров"]';
+  await page.waitForSelector(candidateRow);
   await search.focus();
   await page.keyboard.press('End');
   await page.keyboard.down('Shift');
@@ -3748,15 +3825,22 @@ try {
   await page.keyboard.up('Shift');
   await page.keyboard.press('Backspace');
   await pick('Second Reviewer', true);
-  check('reviewer picker keeps multiple reviewers selected in the same dialog',
+  check('reviewer picker keeps multiple reviewers selected in the same popup',
     Boolean(await pick('Review Candidate', true)));
-  await page.click(`${dialog} button[aria-label="Запросить повторное ревью у Review Candidate"]`);
-  await page.waitForFunction(() => document.querySelector('dialog[open]')?.textContent.includes('Повторное ревью запрошено'));
+  await page.click(`${reviewerPopup} button[aria-label="Запросить повторное ревью у Review Candidate"]`);
+  await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Повторное ревью запрошено'), {}, reviewerPopup);
   await choose('Review Candidate', true);
   await pick('Review Candidate', false);
-  await page.waitForFunction(() => !document.querySelector('.mr-review-people')?.textContent.includes('Review Candidate'));
+  await page.waitForSelector(candidateRow, { hidden: true });
+  await search.focus();
   await page.keyboard.press('Escape');
-  await page.waitForSelector(dialog, { hidden: true });
+  await page.waitForSelector(reviewerPopup, { hidden: true });
+  check('Escape closes the reviewer popup and restores focus', await page.$eval(addReviewers, button =>
+    button === document.activeElement && button.getAttribute('aria-expanded') === 'false'));
+  await page.click(addReviewers);
+  await page.waitForSelector(reviewerPopup);
+  await page.mouse.click(2, 200);
+  await page.waitForSelector(reviewerPopup, { hidden: true });
   check('reviewer can be added, re-requested and removed independently', metadataMutations.some(entry => entry[0] === 'rereview' && entry[1].endsWith('/501')) && [...assignedReviewers].join() === 'second.reviewer');
   const removeButton = 'button[aria-label="Убрать Second Reviewer из ревьюеров"]';
   const removeReviewer = `.mr-review-people ${removeButton}`;
@@ -3773,17 +3857,18 @@ try {
   await page.click(removeReviewer);
   await page.waitForSelector(reviewerRow, { hidden: true, timeout: 5000 });
   check('inline removal unassigns the selected reviewer without opening the picker',
-    metadataMutations.some(entry => entry.join() === 'reviewer,second.reviewer,REMOVE') && !await page.$(dialog));
+    metadataMutations.some(entry => entry.join() === 'reviewer,second.reviewer,REMOVE') && !await page.$(reviewerPopup));
   const suggestion = '.mr-label-suggestion';
   const readySuggestion = `${suggestion}[aria-label="Добавить лейбл workflow::ready"]`;
   const removeReadyLabel = 'button[aria-label="Убрать лейбл workflow::ready"]';
   await page.waitForSelector(readySuggestion);
-  check('labels show four translucent unapplied non-archived suggestions', await page.$$eval(suggestion, buttons =>
-    buttons.length === 4 && buttons.every(button =>
-      Number(getComputedStyle(button).opacity) < 1 && !button.textContent.includes('archived example'))));
-  check('the label picker opens from the first chip-list item', await page.$eval(addLabels, button =>
-    button.parentElement === button.closest('ul').firstElementChild &&
-    button.getAttribute('aria-haspopup') === 'dialog'));
+  check('labels suggest the last four eligible catalog entries across pages', await page.$$eval(suggestion, buttons =>
+    buttons.map(button => button.getAttribute('aria-label')).join(',') ===
+      ['bug', 'documentation', 'enhancement', 'workflow::ready'].map(name => 'Добавить лейбл ' + name).join(',') &&
+    buttons.every(button => Number(getComputedStyle(button).opacity) < 1)));
+  check('the compact label picker trigger is the first chip-list item', await page.$eval(addLabels, button =>
+    button.closest('li') === button.closest('ul').firstElementChild &&
+    button.getBoundingClientRect().width === 24));
   await page.click(readySuggestion);
   await page.waitForSelector(`${removeReadyLabel}:not(:disabled)`);
   await page.waitForSelector(`${suggestion}[aria-label="Добавить лейбл needs tests"]`);
@@ -3799,23 +3884,44 @@ try {
   await page.waitForSelector(readySuggestion);
   check('inline label removal unassigns it without opening the picker',
     !appliedLabels.has(11) && !await page.$(removeReadyLabel) && !await page.$(dialog));
+  picker = '.mr-label-popup';
+  await page.click(addLabels);
+  const labelSearch = await page.waitForSelector(`${picker} input[type=search]`);
+  check('label popup is anchored to the plus and focuses search without opening a modal',
+    !await page.$(dialog) && await labelSearch.evaluate(input => {
+      const popup = input.closest('[role="dialog"]');
+      const anchor = popup.parentElement.firstElementChild.getBoundingClientRect();
+      const bounds = popup.getBoundingClientRect();
+      const gap = bounds.top > anchor.bottom ? bounds.top - anchor.bottom : anchor.top - bounds.bottom;
+      return document.activeElement === input && Math.abs(bounds.left - anchor.left) < 1 &&
+        gap > 0 && gap < 12 && bounds.right <= innerWidth;
+    }));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(picker, { hidden: true });
+  check('Escape closes the labels popup and restores focus', await page.$eval(addLabels, button =>
+    button === document.activeElement && button.getAttribute('aria-expanded') === 'false'));
+  await page.click(addLabels);
+  await page.waitForSelector(picker);
+  await page.mouse.click(2, 200);
+  await page.waitForSelector(picker, { hidden: true });
   await page.click(addLabels);
   await choose('Ready to review', false);
   await pick('Ready to review', true);
-  check('MR label picker excludes archived labels', !await page.$eval(dialog, el => el.textContent.includes('archived example')));
+  check('MR label picker excludes archived labels', !await page.$eval(picker, el => el.textContent.includes('archived example')));
   await choose('Ready to review', true);
   await pick('Ready to review', false);
-  await page.type(`${dialog} input[type=search]`, 'priority::high');
-  await page.$eval(dialog, el => [...el.querySelectorAll('button')].find(button => button.textContent.includes('Новый лейбл проекта')).click());
-  await page.type(`${dialog} textarea`, 'Needs attention');
-  await page.$eval(`${dialog} input[type="color"]`, input => {
+  await page.type(`${picker} input[type=search]`, 'priority::high');
+  await page.click(`${picker} button::-p-text(Новый лейбл проекта)`);
+  await page.waitForSelector(`${picker} textarea`);
+  await page.type(`${picker} textarea`, 'Needs attention');
+  await page.$eval(`${picker} input[type="color"]`, input => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '#aa3311');
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await page.click(`${dialog} button[type=submit]`);
-  await page.waitForSelector(`${dialog} input[type=search]`);
+  await page.click(`${picker} button[type=submit]`);
+  await page.waitForSelector(`${picker} input[type=search]`);
   await page.keyboard.press('Escape');
-  await page.waitForSelector(dialog, { hidden: true });
+  await page.waitForSelector(picker, { hidden: true });
   await page.goto(mrUrl, { waitUntil: 'networkidle0' });
   await page.waitForSelector('main span[title="Needs attention"]');
   check('MR labels can be added, removed, created and persisted with color',
@@ -3823,6 +3929,20 @@ try {
     metadataMutations.some(entry => entry.join() === 'label,11,REMOVE') &&
     metadataMutations.some(entry => entry.join() === 'create,priority::high,#aa3311,Needs attention') &&
     appliedLabels.has(13));
+  await page.setViewport({ width: 390, height: 640, isMobile: true, hasTouch: true });
+  await page.waitForSelector(addLabels, { visible: true });
+  await page.$eval(addLabels, button => window.scrollTo({
+    top: scrollY + button.getBoundingClientRect().bottom - innerHeight + 24,
+    behavior: 'instant',
+  }));
+  await page.click(addLabels);
+  await page.waitForSelector(picker, { visible: true });
+  check('on a narrow viewport the label popup opens upward when space below is tight', await page.$eval(picker, popup => {
+    const anchor = popup.parentElement.firstElementChild.getBoundingClientRect();
+    const bounds = popup.getBoundingClientRect();
+    return bounds.bottom < anchor.top && bounds.top >= 0 && bounds.left >= 0 && bounds.right <= innerWidth;
+  }));
+  await page.setViewport({ width: 1280, height: 800 });
   metadataCanUpdate = false;
   assignedReviewers.add('second.reviewer');
   await page.goto(mrUrl, { waitUntil: 'networkidle0' });

@@ -10,6 +10,7 @@ import { MrDiscussionPanel } from '../../discussions/mr-discussion-panel';
 import { MergeRequestHeader } from '../header/merge-request-header';
 import { MrContextPanel } from '../metadata/mr-context-panel';
 import { MrReviewActions } from '../mr-review-actions';
+import { MrPipelineLabel } from '../pipelines/mr-pipeline-label';
 import { MrCommitList } from './mr-commit-list';
 
 export const MrOverviewWorkspace = observer(
@@ -48,14 +49,17 @@ export const MrOverviewWorkspace = observer(
               selectedVersionId={detail.selectedDiffVersionId}
               onSelectVersion={model.selectVersion}
             />
-            <ReviewCommitPicker
-              pickerRef={model.commitPicker}
-              selected={selected?.short_id ?? selectedId?.slice(0, 8) ?? null}
-              onOpen={() => commits.load()}
-              onReset={() => model.selectCommit(null)}
-            >
-              {commitList}
-            </ReviewCommitPicker>
+            <div className="inline-flex items-center gap-[5px]">
+              <ReviewCommitPicker
+                pickerRef={model.commitPicker}
+                selected={selected?.short_id ?? selectedId?.slice(0, 8) ?? null}
+                onOpen={() => commits.load()}
+                onReset={() => model.selectCommit(null)}
+              >
+                {commitList}
+              </ReviewCommitPicker>
+              <MrPipelineLabel model={model.pipelines} />
+            </div>
           </>
         }
         header={<MergeRequestHeader model={model} />}

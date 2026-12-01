@@ -65,13 +65,24 @@ export function createEnvironmentFixture() {
             environment: { id: 77, name: 'unrelated deployment' },
             deployable: { id: 9236, status: 'success', pipeline: { id: 4800 } },
           },
+          {
+            id: 104, sha: 'head-sha', ref: 'refs/merge-requests/156/head', status: 'created',
+            environment: { id: 78, name: 'fallback protected' },
+            deployable: { id: 9237, name: 'deploy-protected', status: 'manual', pipeline: { id: 4821 } },
+          },
         ] : [] };
       }
       if (query?.includes('PipelineEnvironmentPermissions')) {
+        if (query.match(/\buserPermissions\b/g)?.length !== 1) {
+          return { data: { errors: [{ message: '"userPermissions" field can be requested only for 1 Environment(s) at a time.' }] } };
+        }
+        const canDeploy = variables?.name === 'fallback dev' &&
+          variables?.job === 'deploy-fallback' && variables?.pipeline === 'gid://gitlab/Ci::Pipeline/4821';
         return { data: { data: { project: {
-          env0: { state: 'available', userPermissions: { stopEnvironment: false } },
-          env1: { state: 'available', userPermissions: { stopEnvironment: false } },
-          pipeline: { job1: { id: 'gid://gitlab/Ci::Build/9235', canPlayJob: true } },
+          environment: { state: 'available', userPermissions: { stopEnvironment: canDeploy } },
+          pipeline: variables?.job && {
+            job: { id: 'gid://gitlab/Ci::Build/' + (canDeploy ? '9235' : '9237'), canPlayJob: canDeploy },
+          },
         } } } };
       }
       if (query?.includes('PipelineOverviewStages') && variables?.id === 'gid://gitlab/Ci::Pipeline/4821') {
@@ -121,10 +132,11 @@ export async function checkPipelineEnvironments({ page, base, check, fixture, sc
     await page.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
     await open();
     await page.waitForSelector(`${card} button[aria-label="Развернуть в fallback dev"]`, { timeout: 5000 });
-    check('REST fallback restores only the relevant deployments when the widget requires sign-in',
+    check('REST fallback shows deploy and stop only where GitLab grants permission',
       await page.$eval(card, el => el.textContent.includes('fallback preview') &&
-        el.textContent.includes('fallback dev') && !el.textContent.includes('unrelated deployment') &&
-        !el.querySelector('button[aria-label^="Остановить"]') &&
+        el.textContent.includes('fallback protected') && !el.textContent.includes('unrelated deployment') &&
+        Boolean(el.querySelector('button[aria-label="Остановить fallback dev"]')) &&
+        el.querySelectorAll('.mr-pipeline-environment button').length === 2 &&
         el.scrollWidth <= el.clientWidth + 1));
   } finally {
     fixture.setMode(false);
