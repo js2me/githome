@@ -135,7 +135,7 @@ export const PipelineStatus = observer(
             spinner
           ) : (
             <StatusIcon
-              className={compact ? 'size-2.5' : 'size-3.5'}
+              className={compact ? 'size-2' : 'size-3.5'}
               aria-hidden
             />
           )}
