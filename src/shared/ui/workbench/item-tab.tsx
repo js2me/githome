@@ -9,6 +9,7 @@ export function WorkbenchItemTab({
   current,
   targetRef,
   closeRef,
+  closeKeyShortcuts,
   avatar,
   icon = <CodePullRequest className="size-4 text-brand" aria-hidden />,
   onSelect,
@@ -20,6 +21,7 @@ export function WorkbenchItemTab({
   current: boolean;
   targetRef?: Ref<HTMLButtonElement>;
   closeRef?: Ref<HTMLButtonElement>;
+  closeKeyShortcuts: string;
   avatar?: ReactNode;
   icon?: ReactNode;
   onSelect: () => void;
@@ -60,7 +62,7 @@ export function WorkbenchItemTab({
         type="button"
         className="workbench-tab-close"
         aria-label={t('navigation.close', { v1: label })}
-        aria-keyshortcuts={current ? 'Control+F4' : undefined}
+        aria-keyshortcuts={current ? closeKeyShortcuts : undefined}
         title={t('navigation.closeItem')}
         onClick={(event) => onClose(event.currentTarget)}
       >

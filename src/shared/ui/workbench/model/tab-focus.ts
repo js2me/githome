@@ -18,25 +18,34 @@ export class WorkbenchTabFocus {
   });
   private frame = 0;
 
-  connectShortcuts(target: Window, signal: AbortSignal) {
+  constructor(private readonly isMacDesktop: boolean) {}
+
+  get closeKeyShortcuts() {
+    return this.isMacDesktop ? 'Control+F4 Meta+W' : 'Control+F4';
+  }
+
+  connectShortcuts(target: EventTarget, signal: AbortSignal) {
     target.addEventListener(
       'keydown',
-      (event) => {
-        if (
-          (event.key !== 'F4' && event.key !== 'Tab') ||
-          !event.ctrlKey ||
-          event.altKey ||
-          event.metaKey ||
-          (event.key === 'F4' && event.shiftKey) ||
-          event.isComposing ||
-          event.defaultPrevented
-        )
-          return;
+      (input) => {
+        const event = input as KeyboardEvent;
+        if (event.altKey || event.isComposing || event.defaultPrevented) return;
+
+        const control = event.ctrlKey && !event.metaKey;
+        const close =
+          !event.shiftKey &&
+          ((control && event.key === 'F4') ||
+            (this.isMacDesktop &&
+              event.metaKey &&
+              !event.ctrlKey &&
+              (event.code === 'KeyW' || event.key === 'w')));
+        const cycle = control && event.key === 'Tab';
+        if (!close && !cycle) return;
 
         event.preventDefault();
         event.stopPropagation();
         if (event.repeat) return;
-        if (event.key === 'F4') this.activeClose.current?.click();
+        if (close) this.activeClose.current?.click();
         else this.selectAdjacentTab(event.shiftKey ? -1 : 1);
       },
       { capture: true, signal },

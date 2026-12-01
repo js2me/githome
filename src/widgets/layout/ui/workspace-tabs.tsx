@@ -28,7 +28,8 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
       connection,
     ]),
   );
-  const { activeTab, activeClose, homeRef, restoreFocus } = model.tabFocus;
+  const { activeTab, activeClose, closeKeyShortcuts, homeRef, restoreFocus } =
+    model.tabFocus;
 
   return (
     <WorkbenchTabs
@@ -69,6 +70,7 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
             icon={<WorkspaceTabIcon item={item} />}
             targetRef={current ? activeTab : undefined}
             closeRef={current ? activeClose : undefined}
+            closeKeyShortcuts={closeKeyShortcuts}
             onSelect={() => selectWorkspaceTab(model.globals, item)}
             onClose={(target) => {
               dismissWorkspaceTab(model.globals, item);

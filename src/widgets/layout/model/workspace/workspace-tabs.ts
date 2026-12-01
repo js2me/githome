@@ -8,7 +8,9 @@ import {
 import { WorkbenchTabFocus } from '@/shared/ui/workbench/model/tab-focus';
 
 export class WorkspaceTabsVM extends WorkspaceVM {
-  readonly tabFocus = new WorkbenchTabFocus();
+  readonly tabFocus = new WorkbenchTabFocus(
+    window.githomeDesktop?.platform === 'darwin',
+  );
 
   willMount() {
     this.tabFocus.connectShortcuts(window, this.unmountSignal);
