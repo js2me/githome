@@ -1405,6 +1405,29 @@ check('Escape closes the workspace and returns focus to its trigger',
   await page.$eval(workspaceTrigger, trigger => document.activeElement === trigger),
 );
 
+const workspaceShortcut = await page.evaluate(() =>
+  /Mac|iPad|iPhone/.test(navigator.platform) ? 'Meta' : 'Control',
+);
+const toggleWorkspaceShortcut = async () => {
+  await page.keyboard.down(workspaceShortcut);
+  await page.keyboard.down('Shift');
+  try {
+    await page.keyboard.press('KeyE');
+  } finally {
+    await page.keyboard.up('Shift');
+    await page.keyboard.up(workspaceShortcut);
+  }
+};
+await page.focus('.workbench-brand');
+await toggleWorkspaceShortcut();
+await waitForWorkspace(true);
+check('workspace shortcut opens the panel and focuses the list',
+  await page.$eval(workspaceTree, nav => nav.contains(document.activeElement)));
+await toggleWorkspaceShortcut();
+await waitForWorkspace(false);
+check('pressing the workspace shortcut again closes it and focuses the trigger',
+  await page.$eval(workspaceTrigger, trigger => document.activeElement === trigger));
+
 const desktopWorkspaceViewport = page.viewport();
 await page.setViewport({ ...desktopWorkspaceViewport, width: 320 });
 await openWorkspace();

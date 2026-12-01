@@ -19,6 +19,7 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
     expanded: isExpanded,
     root,
     trigger,
+    navigation,
     setExpanded,
     closeAndFocus,
   } = model;
@@ -58,6 +59,8 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
         aria-expanded={isExpanded}
         aria-controls={isExpanded ? navigationId : undefined}
         aria-label={t('navigation.workspace')}
+        aria-keyshortcuts={model.keyShortcut}
+        title={`${t('navigation.workspace')} (${model.shortcutHint})`}
         onClick={() => setExpanded(true)}
       >
         <Layers className="size-3.5 text-fg-muted" aria-hidden="true" />
@@ -81,7 +84,9 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
 
       {isExpanded && (
         <nav
+          ref={navigation}
           id={navigationId}
+          tabIndex={-1}
           aria-label={t('navigation.navigationTree')}
           className="glass-overlay absolute top-full left-0 -mt-px flex max-h-[min(55dvh,24rem)] w-[26rem] max-w-[calc(100vw-3rem)] origin-top-left flex-col gap-3 overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl rounded-tl-none p-3 motion-safe:starting:scale-y-95 motion-safe:starting:opacity-0 motion-safe:transition-[opacity,scale] motion-safe:duration-150"
         >
