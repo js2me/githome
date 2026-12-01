@@ -451,7 +451,18 @@ const route = (url, postData, token, method) => {
     const source = searchParams.get('source');
     const status = searchParams.get('status');
     const ref = searchParams.get('ref');
+    const tagsOnly = searchParams.get('scope') === 'tags';
     const nextPage = searchParams.get('page') === '2';
+    if (tagsOnly || ref === 'v1.2.3') {
+      const tags = [
+        { ...pipeline, id: 4824, ref: 'v1.2.3' },
+        { ...pipeline, id: 4823, ref: 'v1.2.2' },
+      ];
+      const candidates = tagsOnly ? tags : [...tags, { ...pipeline, id: 4825, ref: 'v1.2.3' }];
+      return candidates.filter(run =>
+        (!ref || ref === run.ref) && (!status || status === run.status) &&
+        (!source || source === run.source) && (!username || username === currentUser.username));
+    }
     const runs = nextPage ? [[{ ...pipeline, id: 4817 }, currentUser]] : [
       [pipeline, currentUser],
       [{ ...pipeline, id: 4818, sha: 'previous-sha',
@@ -671,7 +682,11 @@ const route = (url, postData, token, method) => {
           created_at: '2026-07-01T00:00:00Z',
         },
       },
-    ];
+    ].filter(({ name }) => name.includes(searchParams.get('search') ?? ''));
+  }
+  if (p === '/api/v4/projects/1/repository/tags') {
+    return [{ name: 'v1.2.3' }, { name: 'v1.2.2' }].filter(({ name }) =>
+      name.includes(searchParams.get('search') ?? ''));
   }
   if (/\/repository\/(tree|commits|tags|contributors)/.test(p)) return [];
   if (p.includes('/languages')) return { TypeScript: 80.0, CSS: 20.0 };
@@ -3282,7 +3297,7 @@ try {
 try {
   await page.goto(BASE + '/repository/1/pipelines', { waitUntil: 'domcontentloaded' });
   const row = id => `.pipeline-run button[aria-label="Открыть пайплайн #${id}"]`;
-  const mine = '.pipeline-toolbar input[type="checkbox"]';
+  const mine = '.pipeline-toolbar label::-p-text(Только мои)';
   const source = '.pipeline-toolbar > label:nth-of-type(2) select';
   const status = '.pipeline-toolbar > label:first-child select';
   const branch = '.pipeline-toolbar input[type="text"]';
@@ -3321,12 +3336,64 @@ try {
   await page.click('button::-p-text(Сбросить фильтры)');
   await page.waitForSelector(row(4818));
   check('clearing pipeline filters restores the unfiltered list',
-    await page.$eval(mine, checkbox => !checkbox.checked) &&
+    await page.$eval(mine, label => !label.querySelector('input').checked) &&
     await page.$eval(source, select => !select.value) &&
     await page.$eval(status, select => !select.value) &&
     await page.$eval(branch, input => !input.value));
 } catch (error) {
   check('repository pipeline filters', false, String(error));
+}
+
+const refAutocompleteViewport = page.viewport();
+try {
+  await page.setViewport({ width: 320, height: 640, hasTouch: true });
+  await page.goto(BASE + '/repository/1/pipelines', { waitUntil: 'domcontentloaded' });
+  const input = '.pipeline-toolbar [role="combobox"]';
+  const options = '.pipeline-toolbar [role="listbox"]';
+  const option = (name) => `${options} [role="option"]::-p-text(${name})`;
+  const tagsOnly = '.pipeline-toolbar label::-p-text(Последние по тегам)';
+  const row = id => `.pipeline-run button[aria-label="Открыть пайплайн #${id}"]`;
+  await page.waitForSelector(input, { visible: true });
+  await page.type(input, 'mai');
+  await page.waitForSelector(option('main'), { visible: true });
+  await page.keyboard.press('ArrowDown');
+  await page.waitForSelector(`${options} [aria-selected="true"]`, { visible: true });
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(options, { hidden: true });
+  check('keyboard autocompletes a branch',
+    await page.$eval(input, field => field.value === 'main'));
+
+  await page.click('button::-p-text(Сбросить фильтры)');
+  await page.click(tagsOnly);
+  await page.waitForSelector(row(4823), { visible: true, timeout: 5000 });
+  check('latest per tag shows multiple tag pipelines and hides branch pipelines',
+    Boolean(await page.$(row(4824))) && !await page.$(row(4821)));
+
+  await page.click(tagsOnly);
+  await page.type(input, 'v1.');
+  await page.waitForSelector(option('v1.2.3'), { visible: true });
+  const request = page.waitForRequest(req => {
+    const url = new URL(req.url());
+    return url.pathname.endsWith('/projects/1/pipelines') &&
+      url.searchParams.get('ref') === 'v1.2.3' &&
+      url.searchParams.get('scope') === 'tags';
+  }, { timeout: 5000 });
+  await page.tap(option('v1.2.3'));
+  await request;
+  await page.waitForSelector(options, { hidden: true });
+  await page.waitForSelector(row(4824), { visible: true, timeout: 5000 });
+  check('choosing a tag applies it immediately and excludes a branch of the same name',
+    await page.$eval(input, field => field.value === 'v1.2.3') &&
+    !await page.$(row(4825)) && !await page.$(row(4823)));
+  await page.click('button::-p-text(Сбросить фильтры)');
+  await page.waitForSelector(row(4821), { visible: true, timeout: 5000 });
+  check('reset clears tag scope and ref together',
+    await page.$eval(tagsOnly, label => !label.querySelector('input').checked) &&
+    await page.$eval(input, field => !field.value));
+} catch (error) {
+  check('pipeline branch and tag autocomplete', false, String(error));
+} finally {
+  await page.setViewport(refAutocompleteViewport);
 }
 
 try {

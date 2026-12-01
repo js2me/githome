@@ -7,6 +7,7 @@ import type {
 import { gitlabApi } from '@/shared/api/gitlab/index';
 import {
   defineGitlabApiQuery,
+  defineGitlabQuery,
   defineInfiniteGitlabQuery,
 } from '@/shared/api/gitlab/queries/core/define-query';
 import { isImagePath } from '@/shared/lib/image-path';
@@ -87,6 +88,14 @@ export const createProjectBranchesQuery = defineGitlabApiQuery<
   queryFn: ({ connection, projectId, signal }) =>
     gitlabApi.getProjectBranches(connection, projectId, signal),
 });
+
+export const createProjectRefSuggestionsQuery = defineGitlabQuery<
+  { name: string }[],
+  { projectId: number; kind: 'branches' | 'tags'; search: string }
+>(({ projectId, kind, search }) => ({
+  path: `/projects/${projectId}/repository/${kind}`,
+  query: { search: search || undefined, per_page: 10 },
+}));
 
 export const createRepositoryCommitsQuery = defineInfiniteGitlabQuery<
   GitLabCommitDC,

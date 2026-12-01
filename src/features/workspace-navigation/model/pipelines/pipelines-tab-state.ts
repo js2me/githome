@@ -7,6 +7,7 @@ export const createPipelinesTabState = () =>
       statusFilter: '',
       sourceFilter: '',
       onlyMine: false,
+      latestByTag: false,
       refSearch: '',
       refFilter: '',
       openedRun: null as GitLabPipelineDC | null,

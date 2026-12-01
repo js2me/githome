@@ -116,10 +116,12 @@ export const createProjectPipelinesQuery = defineInfiniteGitlabQuery<
     projectId: number;
     status?: string;
     ref?: string;
+    // GitLab returns only the latest run for each tag in this scope.
+    scope?: 'tags';
     source?: string;
     username?: string;
   }
->(({ projectId, status, ref, source, username }) => ({
+>(({ projectId, status, ref, scope, source, username }) => ({
   path: `/projects/${projectId}/pipelines`,
   query: {
     order_by: 'id',
@@ -127,6 +129,7 @@ export const createProjectPipelinesQuery = defineInfiniteGitlabQuery<
     per_page: 20,
     status,
     ref,
+    scope,
     source,
     username,
   },

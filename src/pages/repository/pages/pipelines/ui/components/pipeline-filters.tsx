@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
 import type { PipelineList } from '../../model/pipeline-list';
+import { PipelineRefInput } from './pipeline-ref-input';
 import {
   control,
   pipelineSourceLabel,
@@ -49,16 +50,7 @@ export const PipelineFilters = observer(({ list }: { list: PipelineList }) => (
         list.applyRefFilter();
       }}
     >
-      <label className="grid min-w-0 flex-1 gap-1.5 font-semibold text-fg-muted text-xs">
-        {t('pipelines.branchOrTag')}
-        <input
-          className="glass-input h-9 min-w-0 rounded-lg px-3 font-normal text-fg-default text-sm"
-          type="text"
-          placeholder={t('pipelines.forExampleMain')}
-          value={list.state.refSearch}
-          onChange={(event) => list.setRefSearch(event.target.value)}
-        />
-      </label>
+      <PipelineRefInput list={list} />
       <button
         className="glass-control grid size-9 shrink-0 place-items-center rounded-lg"
         type="submit"
@@ -98,6 +90,15 @@ export const PipelineFilters = observer(({ list }: { list: PipelineList }) => (
       </select>
     </label>
     <div className="flex flex-wrap items-center gap-2">
+      <label className="glass-control inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold text-sm">
+        <input
+          type="checkbox"
+          className="size-4 accent-[var(--glass-accent)]"
+          checked={list.state.latestByTag}
+          onChange={(event) => list.setLatestByTag(event.target.checked)}
+        />
+        {t('pipelines.latestByTag')}
+      </label>
       <label className="glass-control inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold text-sm">
         <input
           type="checkbox"

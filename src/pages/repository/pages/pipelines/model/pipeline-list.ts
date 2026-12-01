@@ -80,6 +80,10 @@ export class PipelineList {
     return this.params.state();
   }
 
+  get projectId() {
+    return this.params.projectId();
+  }
+
   get actionError() {
     return this.actionErrorValue?.message ?? null;
   }
@@ -109,6 +113,7 @@ export class PipelineList {
           projectId,
           status: this.state.statusFilter || undefined,
           ref: this.state.refFilter || undefined,
+          scope: this.state.latestByTag ? 'tags' : undefined,
           source: this.state.sourceFilter || undefined,
           username,
         };
@@ -194,6 +199,7 @@ export class PipelineList {
       this.state.statusFilter ||
         this.state.sourceFilter ||
         this.state.refFilter ||
+        this.state.latestByTag ||
         this.state.onlyMine,
     );
   }
@@ -303,6 +309,7 @@ export class PipelineList {
     this.state.statusFilter = '';
     this.state.sourceFilter = '';
     this.state.onlyMine = false;
+    this.state.latestByTag = false;
     this.state.refSearch = '';
     this.state.refFilter = '';
   }
@@ -310,6 +317,18 @@ export class PipelineList {
   @actionBound
   setRefSearch(ref: string) {
     this.state.refSearch = ref;
+  }
+
+  @actionBound
+  setLatestByTag(enabled: boolean) {
+    this.state.latestByTag = enabled;
+  }
+
+  @actionBound
+  selectRefFilter(ref: string, kind: 'branches' | 'tags') {
+    this.state.refSearch = ref;
+    this.state.latestByTag = kind === 'tags';
+    this.applyRefFilter();
   }
 
   @actionBound

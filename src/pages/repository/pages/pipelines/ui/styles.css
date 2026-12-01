@@ -1,6 +1,9 @@
 .pipeline-list {
   container-type: inline-size;
 }
+.pipeline-list:has(.pipeline-ref-options) {
+  overflow: visible;
+}
 .pipeline-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 13rem) minmax(0, 23rem) minmax(0, 15rem) auto;
