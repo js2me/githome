@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { pipelineJobAction } from '@/entities/gitlab-pipelines';
+import type { GitLabJobDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import { PipelineGraphVM } from '../model/graph/graph-view';
 import { PipelineDependencyLines } from './graph/pipeline-dependency-lines';
@@ -155,38 +156,34 @@ export const PipelineStageGraph = withPropsViewModel(
               model.stages.map(({ stage, jobs: allJobs }) => {
                 const jobs = allJobs.filter(({ id }) => visible.has(id));
                 if (!jobs.length) return null;
-                const manualJobs = controls
-                  ? jobs.filter(
-                      (job) =>
-                        controls.pendingAction(job.id) === 'play' ||
-                        (job.status === 'manual' &&
-                          pipelineJobAction(
-                            job,
-                            controls.allowStatusFallback,
-                          ) === 'play'),
+                const playable: GitLabJobDC[] = [];
+                let starting = false;
+                if (controls && !model.hasJobFilter) {
+                  for (const job of jobs) {
+                    const pending = controls.pendingAction(job.id);
+                    if (pending === 'play') starting = true;
+                    // The stage button batches the same play actions as the job buttons.
+                    if (
+                      !pending &&
+                      pipelineJobAction(job, controls.allowStatusFallback) ===
+                        'play'
                     )
-                  : [];
-                const playable = manualJobs.filter(
-                  (job) => !controls?.pendingAction(job.id),
-                );
-                const stageAction =
-                  model.graphMetadata.data?.stageActions[stage];
+                      playable.push(job);
+                  }
+                }
                 return (
                   <section key={stage} className="pipeline-graph-stage">
                     <div className="pipeline-graph-stage-header">
                       <h3>{stage}</h3>
-                      {controls &&
-                        stageAction !== null &&
-                        !model.hasJobFilter &&
-                        manualJobs.length > 0 && (
-                          <PipelineJobAction
-                            action="play"
-                            target={{ stage }}
-                            busy={playable.length === 0}
-                            disabled={controls.blocked || playable.length === 0}
-                            onRun={() => void controls.run(playable)}
-                          />
-                        )}
+                      {controls && (starting || playable.length > 0) && (
+                        <PipelineJobAction
+                          action="play"
+                          target={{ stage }}
+                          busy={playable.length === 0}
+                          disabled={controls.blocked || playable.length === 0}
+                          onRun={() => void controls.run(playable)}
+                        />
+                      )}
                     </div>
                     <ul>
                       {jobs.map((job) => (

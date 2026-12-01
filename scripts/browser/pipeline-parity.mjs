@@ -138,7 +138,10 @@ export function createPipelineParityFixture(baseRun) {
         return { data: { project: { pipeline: { jobs: graphPage(attempts) } } } };
       }
       if (id === primaryId) {
-        const stages = graphPage(stageNames.map(name => ({ name })));
+        const stages = graphPage(stageNames.map(name => ({
+          name,
+          detailedStatus: { action: null },
+        })));
         const jobs = graphPage([
           graphJob(builds[0], { needs: [] }),
           graphJob(builds[1], { needs: ['prepare'] }),
@@ -223,6 +226,10 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
       !await page.$(action(previousAttemptId)) &&
       !await page.$(action(protectedId)) &&
       await page.$eval(action(replayId), el => el.getAttribute('aria-label').startsWith('Запустить')));
+    await page.click(tab('pipeline'));
+    await page.click(`${graphControls} [role="group"] button[aria-pressed="false"]`);
+    const replayStage = `${graph} .pipeline-graph-stage-header button[aria-label="Запустить ручные задачи этапа build-server-image"]`;
+    await page.waitForSelector(replayStage, { timeout: 5000 });
     let confirmed = false;
     const confirmReplay = async dialog => {
       confirmed = dialog.message() === confirmation;
@@ -234,9 +241,10 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
         page.waitForResponse(response =>
           new URL(response.url()).pathname.endsWith(`/jobs/${replayId}/play`) &&
           response.request().method() === 'POST', { timeout: 5000 }),
-        page.click(action(replayId)),
+        page.click(replayStage),
       ]);
-      check('a previously successful manual job confirms and uses play, not retry', replay.ok() && confirmed);
+      check('stage launch confirms and replays a successful manual job even without a GitLab stage action',
+        replay.ok() && confirmed);
     } finally {
       page.off('dialog', confirmReplay);
     }
