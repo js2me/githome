@@ -17,20 +17,6 @@ export interface InlineDiffThread {
 export const getUserDiscussionNotes = (discussion: GitLabDiscussionDC) =>
   discussion.notes.filter((note) => !note.system);
 
-export const isSystemActivityDiscussion = (discussion: GitLabDiscussionDC) =>
-  discussion.notes.length > 0 && discussion.notes.every((note) => note.system);
-
-export const filterDiscussionsForActivity = (
-  discussions: GitLabDiscussionDC[],
-): GitLabDiscussionDC[] =>
-  discussions
-    .filter((discussion) => !isSystemActivityDiscussion(discussion))
-    .map((discussion) => ({
-      ...discussion,
-      notes: getUserDiscussionNotes(discussion),
-    }))
-    .filter((discussion) => discussion.notes.length > 0);
-
 export const isDiscussionResolved = (discussion: GitLabDiscussionDC) => {
   const resolvableNotes = discussion.notes.filter((note) => note.resolvable);
   return (

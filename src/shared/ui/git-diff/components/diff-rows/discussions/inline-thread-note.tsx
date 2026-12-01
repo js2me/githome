@@ -5,48 +5,12 @@ import {
   canEditGitLabNote,
   getDiscussionNoteKey,
 } from '@/shared/lib/gitlab/discussions/note-permissions';
-import { getLocale, t } from '@/shared/lib/i18n';
+import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
 import { InlineNoteVM } from '../../../model/discussion-rows';
-
-const formatRelativeTime = (value: string) => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  const diffMs = Date.now() - date.getTime();
-  const relativeTime = new Intl.RelativeTimeFormat(getLocale());
-  const diffMinutes = Math.floor(diffMs / 60_000);
-
-  if (diffMinutes < 1) {
-    return t('diff.justNow');
-  }
-
-  if (diffMinutes < 60) {
-    return relativeTime.format(-diffMinutes, 'minute');
-  }
-
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) {
-    return relativeTime.format(-diffHours, 'hour');
-  }
-
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 7) {
-    return relativeTime.format(-diffDays, 'day');
-  }
-
-  return date.toLocaleString(getLocale(), {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
+import { formatRelativeTime } from './format-relative-time';
 
 export const InlineThreadNote = withPropsViewModel(
   InlineNoteVM,

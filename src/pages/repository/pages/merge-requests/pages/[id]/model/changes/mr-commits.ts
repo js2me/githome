@@ -55,6 +55,18 @@ export class MrCommits {
   }
 
   @computed
+  get count() {
+    const pages = this.query.data?.pages;
+    const total = pages?.[0]?.total;
+    if (total != null && Number.isSafeInteger(total) && total >= 0)
+      return total;
+
+    // A partially loaded list is not the total number of commits in the MR.
+    const lastPage = pages?.at(-1);
+    return lastPage && !lastPage.hasNextPage ? this.items.length : null;
+  }
+
+  @computed
   get selected() {
     return this.items.find(({ id }) => id === this.selectedId);
   }

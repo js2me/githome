@@ -31,6 +31,7 @@ import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
 import type { FileReviewContext } from '@/shared/ui/review-file-button/model';
 import { trackAutoReview } from './auto-review/track';
 import type { DiffSearchVM } from './diff-search';
+import type { DiffThreadVersionHintInfo } from './discussion-rows';
 import { FileGitDiff } from './file-git-diff';
 import type { FileGitDiffContent } from './file-git-diff/content/content';
 import type { DiffImageLoader } from './file-git-diff/content/images';
@@ -63,6 +64,10 @@ export interface GitDiffProps {
   loadFileImage?: DiffImageLoader;
   onResolveThread?: (discussionId: string, resolved: boolean) => void;
   resolvingDiscussionId?: string | null;
+  getThreadVersionHint?: (
+    discussionId: string,
+    change: ReviewFileChange,
+  ) => DiffThreadVersionHintInfo | undefined;
   onReplyThread?: (discussionId: string, body: string) => Promise<boolean>;
   replyingDiscussionId?: string | null;
   replyErrorDiscussionId?: string | null;

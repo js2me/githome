@@ -83,6 +83,7 @@ export const getGitlabReviewProps = (
             loadFileImage: info.gitDiff.loadFileImage,
             onResolveThread: info.resolveDiscussion,
             resolvingDiscussionId: info.resolvingDiscussionId,
+            getThreadVersionHint: model.getThreadVersionHint,
             onReplyThread: info.replyToDiscussion,
             replyingDiscussionId: info.replyingDiscussionId || null,
             replyErrorDiscussionId: info.replyDiscussionErrorKey || null,

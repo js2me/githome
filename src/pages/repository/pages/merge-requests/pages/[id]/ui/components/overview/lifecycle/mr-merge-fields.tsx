@@ -1,11 +1,21 @@
 import { observer } from 'mobx-react-lite';
+import { useId } from 'react';
 import type { GitLabMergeOptions } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-options';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
 import type { MrMerge } from '../../../../model/merge/mr-merge';
 
 export const MrMergeFields = observer(
-  ({ model, options }: { model: MrMerge; options: GitLabMergeOptions }) => {
+  ({
+    model,
+    options,
+    onShowCommits,
+  }: {
+    model: MrMerge;
+    options: GitLabMergeOptions;
+    onShowCommits: () => void;
+  }) => {
+    const commitCountId = useId();
     if (options.autoMergeEnabled)
       return <StatusMessage>{t('review.autoMergeEnabled')}</StatusMessage>;
     if (options.mergeOngoing)
@@ -47,17 +57,35 @@ export const MrMergeFields = observer(
             </label>
           )}
           {(!options.squashReadOnly || options.squashOnMerge) && (
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={model.squash}
-                disabled={options.squashReadOnly}
-                onChange={(event) => {
-                  model.squash = event.target.checked;
-                }}
-              />
-              {t('review.squashCommits')}
-            </label>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={model.squash}
+                  disabled={options.squashReadOnly}
+                  aria-describedby={commitCountId}
+                  onChange={(event) => {
+                    model.squash = event.target.checked;
+                  }}
+                />
+                {t('review.squashCommits')}
+              </label>
+              <span className="text-fg-muted" aria-hidden>
+                ·
+              </span>
+              <button
+                id={commitCountId}
+                type="button"
+                className="cursor-pointer text-fg-link underline decoration-current/45 underline-offset-2 hover:decoration-current disabled:cursor-default disabled:opacity-50"
+                onClick={onShowCommits}
+              >
+                {options.commitCount == null
+                  ? t('workbench.commits')
+                  : t('review.mergeCommitCount', {
+                      count: options.commitCount,
+                    })}
+              </button>
+            </div>
           )}
           {!options.mergeRequestsFfOnlyEnabled && (
             <label className="grid gap-1 font-semibold">

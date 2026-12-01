@@ -30,16 +30,20 @@
  * - retain TSX token colors on changed words and newly added lines in small and large MRs
  * - compare PNG and JPEG revisions and open either side in the zoom viewer
  * - submit a file-level comment and render the new thread on the file
+ * - show current and historical file context in Discussion and reply to a thread
  * - mark changed rows as viewed without hiding the diff, then restore the stack on reopen
  * - restore reviewed files from one plain MR note and reset only changed diffs
  * - copy the GitLab URL from the MR header and open an MR by a pasted URL
  * - add and remove GitLab emoji reactions from the MR header
  * - follow Jira references from the MR overview with the keyboard and copy each branch
  * - send merge actions to native GitLab and close a draft only after confirming
+ * - open the paginated commit list from the exact count in the merge dialog
+ * - show the Commits tab total before loading the list and keep it across pages
  * - identify and switch between two GitLab users on the same host
  * - avatar titles map to the right authors, zero page/console errors
  */
 import puppeteer from 'puppeteer-core';
+import { checkDiscussion } from './browser/discussion/check.mjs';
 import { checkHistoryGestures } from './browser/history-gestures.mjs';
 import { mockProxy } from './browser/mock-proxy.mjs';
 import { checkPipelineEnvironments, createEnvironmentFixture } from './browser/pipeline-environments.mjs';
@@ -386,6 +390,16 @@ const mergeRuns = new Map([
   ['174', { ...mr(174, 'Runs on a train', AUTHORS[0]), draft: false }],
   ['175', { ...mr(175, 'Checks have not passed', AUTHORS[0]), draft: false }],
 ]);
+const mergeCommits = new Map([
+  ['173', ['Prepare merge fixture', 'Update merge fixture', 'Finish merge fixture']],
+  ['174', ['Build merge train fixture']],
+  ['175', []],
+].map(([iid, titles]) => [iid, titles.map((title, index) => ({
+  id: `${iid}${index}`.padEnd(40, '0'), short_id: `${iid}${index}0000`, title,
+  author_name: 'Example developer', committed_date: '2026-11-24T12:00:00Z',
+}))]));
+const mergeCommitReads = [];
+const mergeOptionReads = [];
 const mergeInputs = [];
 let mergeRejection = '';
 const cancelMergeInputs = [];
@@ -749,13 +763,15 @@ const route = (url, postData, token, method) => {
     const { query, variables } = JSON.parse(postData ?? '{}');
     if (query?.includes('query GitHomeMergeOptions')) {
       const run = mergeRuns.get(variables.iid);
+      mergeOptionReads.push(variables.iid);
       return { data: { project: { mergeRequestsFfOnlyEnabled: false, mergeRequest: {
         mergeable: run.iid === 173,
         mergeOngoing: false,
         autoMergeEnabled: run.merge_when_pipeline_succeeds ?? false,
         availableAutoMergeStrategies: run.iid === 174 ? ['merge_train'] : [],
         diffHeadSha: 'reviewed-head',
-        shouldRemoveSourceBranch: false, forceRemoveSourceBranch: true, commitCount: 3,
+        shouldRemoveSourceBranch: false, forceRemoveSourceBranch: true,
+        commitCount: mergeCommits.get(variables.iid)?.length ?? 0,
         squashReadOnly: false, squashOnMerge: false,
         defaultMergeCommitMessage: 'Default merge message',
         defaultSquashCommitMessage: 'Default squash message',
@@ -776,6 +792,10 @@ const route = (url, postData, token, method) => {
       return { data: { mergeRequestAccept: {
         errors: [], mergeRequest: { state: run.state, autoMergeEnabled: run.merge_when_pipeline_succeeds ?? false },
       } } };
+    }
+    if (query?.includes('query MrMetadata') && variables.path === 'group/alpha' && mergeCommits.has(variables.iid)) {
+      const mergeRequest = query.includes('commitCount') ? { commitCount: mergeCommits.get(variables.iid).length } : {};
+      return { data: { project: { mergeRequest } } };
     }
     if (testMrMetadata && query?.includes('query MrMetadata')) {
       return { data: { project: {
@@ -846,6 +866,7 @@ const browser = await puppeteer.launch({
 });
 
 if (!reviewPerf && !pipelineParityOnly) {
+await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
 } catch (error) {
@@ -960,6 +981,19 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
         });
         return;
       }
+    }
+    const commitListIid = requestUrl.pathname.match(/\/projects\/1\/merge_requests\/(\d+)\/commits$/)?.[1];
+    const commits = mergeCommits.get(commitListIid);
+    if (commits) {
+      const page = Number(requestUrl.searchParams.get('page') ?? 1);
+      mergeCommitReads.push([commitListIid, page]);
+      req.respond({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'X-Next-Page': page === 1 && commits.length > 2 ? '2' : '' },
+        body: JSON.stringify(commits.slice((page - 1) * 2, page * 2)),
+      });
+      return;
     }
     if (requestUrl.pathname.endsWith('/projects/1/pipelines') &&
         requestUrl.searchParams.get('username') === currentUser.username &&
@@ -2628,13 +2662,13 @@ try {
 
   await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
   await page.locator('.mr-overview-segments button::-p-text(Обсуждение)').setTimeout(5000).click();
-  const general = '::-p-xpath(//section[./div/button and .//p[normalize-space(.)="General thread for folding"]]/div/button[normalize-space(.)="Свернуть тред"])';
+  const general = '::-p-xpath(//p[normalize-space(.)="General thread for folding"]/ancestor::*[self::article or self::section][.//button[@aria-expanded="true"]][1]//button[@aria-expanded="true"])';
   const waitGeneral = present => page.waitForFunction(present =>
     [...document.querySelectorAll('.mr-overview-content p')]
       .some(el => el.textContent === 'General thread for folding') === present, { timeout: 5000 }, present);
   await waitGeneral(true);
   const collapseGeneral = await page.waitForSelector(general, { timeout: 5000 });
-  const generalThread = await collapseGeneral.evaluateHandle(button => button.closest('section'));
+  const generalThread = await collapseGeneral.evaluateHandle(button => button.closest('.mr-discussion-thread, section'));
   await collapseGeneral.click();
   await waitGeneral(false);
   const showGeneral = await generalThread.$('button[aria-expanded="false"]');
@@ -4339,6 +4373,7 @@ try {
   const header = 'header[aria-label="Сводка merge request"]';
   const action = label => `${header} ::-p-aria([name="${label}"][role="button"])`;
   const inDialog = label => `${header} dialog[open] ::-p-aria([name="${label}"][role="button"])`;
+  const commitTab = count => `.mr-overview-segments ::-p-aria([name="Коммиты ${count}"][role="button"])`;
   const waitForMergeResult = async message => {
     await page.waitForSelector(header + ' dialog[open]', { hidden: true });
     await page.waitForFunction(text =>
@@ -4346,19 +4381,48 @@ try {
         !el.closest('dialog') && el.textContent === text),
     { timeout: 5000 }, message);
   };
-  const openMerge = async (iid, label = 'Смержить') => {
+  const openMerge = async (iid, count) => {
     await page.goto(BASE + '/repository/1/merge-requests/' + iid, {waitUntil:'domcontentloaded'});
-    await page.locator(action(label)).click();
+    await page.locator(commitTab(count)).wait();
+    check(`Commits shows ${count} before opening the list or merge dialog`,
+      !mergeOptionReads.includes(String(iid)) && !mergeCommitReads.some(([readIid]) => readIid === String(iid)) &&
+      await page.$eval(commitTab(count), button => button.getAttribute('aria-pressed') === 'false'));
+    await page.locator(action('Смержить')).click();
     await page.waitForSelector(header + ' dialog[open]');
   };
-  await openMerge(175);
+  await openMerge(175, 0);
   await page.waitForFunction(() => document.querySelector('dialog[open]')?.innerText.includes('GitLab пока не разрешает слияние'));
   check('blocked merge has no confirmation action', !await page.$(inDialog('Смержить')) && mergeInputs.length === 0);
   await page.keyboard.press('Escape');
 
-  await openMerge(173);
+  await openMerge(173, 3);
   const openPages = (await browser.pages()).length;
-  await page.locator('dialog[open] ::-p-aria([name="Объединить коммиты (squash)"][role="checkbox"])').click();
+  const squash = 'dialog[open] ::-p-aria([name="Объединить коммиты (squash)"][role="checkbox"])';
+  await page.locator(inDialog('3 коммита')).wait();
+  check('merge confirmation shows all commits before the commit list is loaded',
+    !mergeCommitReads.some(([iid]) => iid === '173'));
+  const squashInput = await page.waitForSelector(squash);
+  await squashInput.evaluate(input => {
+    input.addEventListener('change', () => { input.dataset.changedByCount = 'true'; });
+  });
+  await page.locator(inDialog('3 коммита')).click();
+  await page.waitForSelector(header + ' dialog[open]', { hidden: true });
+  await page.waitForSelector('.mr-overview-segments button[aria-pressed="true"]::-p-text(Коммиты)');
+  const list = '.mr-overview-content .mr-commit-list';
+  const rows = `${list} .mr-commit-row`;
+  const commits = () => page.$$eval(`${rows} strong`, titles => titles.map(title => title.textContent));
+  await page.waitForFunction(selector => document.querySelectorAll(selector).length === 2, {}, rows);
+  check('the Commits tab keeps the total even when only the first page is loaded', Boolean(await page.$(commitTab(3))));
+  check('the count opens Commits without changing Squash or requesting a merge',
+    !await squashInput.evaluate(input => input.checked || input.dataset.changedByCount === 'true') &&
+    mergeInputs.length === 0 && (await browser.pages()).length === openPages &&
+    (await commits()).join(', ') === 'Prepare merge fixture, Update merge fixture');
+  await page.locator(`${list} button::-p-text(Показать ещё)`).click();
+  await page.waitForFunction(selector => document.querySelectorAll(selector).length === 3, {}, rows);
+  check('the linked list can load the remaining commits', (await commits()).at(-1) === 'Finish merge fixture');
+
+  await page.locator(action('Смержить')).click();
+  await page.locator(squash).click();
   await page.locator('dialog[open] ::-p-aria([name="Удалить исходную ветку"][role="checkbox"])').click();
   await page.locator('dialog[open] ::-p-aria([name="Сообщение squash-коммита"][role="textbox"])').fill('Squashed in GitHome');
   await page.locator('dialog[open] ::-p-aria([name="Сообщение merge-коммита"][role="textbox"])').fill('Merged from GitHome');
@@ -4384,7 +4448,9 @@ try {
     sent.squashCommitMessage === 'Squashed in GitHome' && sent.commitMessage === 'Merged from GitHome' &&
     !sent.strategy && (await browser.pages()).length === openPages);
 
-  await openMerge(174);
+  await openMerge(174, 1);
+  await page.locator(inDialog('1 коммит')).wait();
+  check('merge confirmation uses the singular form for one commit', true);
   await page.locator(inDialog('Добавить в очередь слияния')).click();
   await waitForMergeResult('Запрос на слияние передан в GitLab.');
   check('GitLab merge train is respected and the dialog closes automatically', mergeInputs.at(-1).strategy === 'MERGE_TRAIN');

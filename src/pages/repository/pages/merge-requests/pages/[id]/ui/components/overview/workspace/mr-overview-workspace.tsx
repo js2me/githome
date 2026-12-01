@@ -1,4 +1,5 @@
 import { observer } from 'mobx-react-lite';
+import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
 import { ReviewCommitPicker } from '@/shared/ui/review-workspace/commit-picker';
 import { RequestReview } from '@/widgets/request-review';
@@ -66,16 +67,23 @@ export const MrOverviewWorkspace = observer(
         panel={model.overviewPanel}
         onSelectPanel={model.setOverviewPanel}
         discussionCount={mergeRequest.user_notes_count || null}
-        commitCount={
-          commits.query.data?.pages[0]?.total ?? (commits.items.length || null)
-        }
+        commitCount={model.metadata.metadata.data?.commitCount ?? commits.count}
         description={
           description ? (
             <GitLabMarkdown {...model.markdownScope} text={description} />
           ) : undefined
         }
         discussion={<MrDiscussionPanel model={model} />}
-        commits={commitList}
+        commits={
+          <div
+            ref={model.commitsPanel}
+            tabIndex={-1}
+            role="region"
+            aria-label={t('workbench.commits')}
+          >
+            {commitList}
+          </div>
+        }
         review={<MrReviewActions model={model} />}
         context={<MrContextPanel model={model} />}
       />

@@ -24,6 +24,10 @@ export interface ReviewNoteLinePoint {
 }
 
 export interface ReviewNotePosition {
+  position_type?: string | null;
+  base_sha?: string | null;
+  start_sha?: string | null;
+  head_sha?: string | null;
   old_path?: string | null;
   new_path?: string | null;
   old_line?: number | null;

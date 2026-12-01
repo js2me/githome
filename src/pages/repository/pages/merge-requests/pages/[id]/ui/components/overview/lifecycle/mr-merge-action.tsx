@@ -77,7 +77,13 @@ export const MrMergeAction = observer(
                 )}
               </div>
             )}
-            {options && <MrMergeFields model={merge} options={options} />}
+            {options && (
+              <MrMergeFields
+                model={merge}
+                options={options}
+                onShowCommits={model.showMergeCommits}
+              />
+            )}
           </div>
           <div className="mt-5 flex flex-wrap justify-end gap-2">
             <button

@@ -270,6 +270,10 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
             <DiffThreadRow
               key={`file-thread:${thread.discussionId}`}
               thread={thread}
+              versionHint={payload.getThreadVersionHint?.(
+                thread.discussionId,
+                model.change,
+              )}
               onResolveThread={onResolveThread}
               resolvingDiscussionId={resolvingDiscussionId}
               onReplyThread={onReplyThread}

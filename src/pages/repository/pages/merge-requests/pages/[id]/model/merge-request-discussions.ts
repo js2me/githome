@@ -5,11 +5,32 @@ import {
   observable,
   reaction,
 } from 'mobx';
-import type { GitLabDiscussionDC, GitLabNoteDC } from '@/shared/api/gitlab';
+import type {
+  GitLabDiscussionDC,
+  GitLabNoteDC,
+  GitLabNotePositionDC,
+} from '@/shared/api/gitlab';
 import { isDiscussionResolved } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { DiscussionNoteEditor } from '@/shared/lib/gitlab/discussions/discussion-note-editor';
+import { getLocale } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
+import type { DiffThreadVersionHintInfo } from '@/shared/ui/git-diff/model/discussion-rows';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
+import type { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs';
+
+export const getDiscussionPosition = (discussion: GitLabDiscussionDC) =>
+  discussion.notes.find((note) => !note.system && note.position)?.position ??
+  null;
+
+export const formatDiscussionDate = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString(getLocale(), {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+};
 
 interface NoteActions {
   currentUserId?: number | null;
@@ -34,7 +55,7 @@ interface NoteActions {
 interface DiscussionNoteProps extends NoteActions {
   markdownScope: GitlabMarkdownScope;
   discussionId: string;
-  isReply: boolean;
+  showAvatar: boolean;
   note: GitLabNoteDC;
 }
 
@@ -47,8 +68,22 @@ export class DiscussionNoteVM extends VM<DiscussionNoteProps> {
 
 export interface DiscussionsProps extends NoteActions {
   markdownScope: GitlabMarkdownScope;
+  mergeRequestUrl?: string;
+  getNoteVersionHint: (
+    note: GitLabNoteDC,
+    position: GitLabNotePositionDC,
+  ) => DiffThreadVersionHintInfo | undefined;
+  getDiffContext: (
+    position: GitLabNotePositionDC,
+  ) => ReturnType<MergeRequestDiscussionDiffs['forPosition']>;
+  onOpenFile: (file: string, version: number | null) => void;
   onResolveDiscussion: (discussionId: string, resolved: boolean) => void;
   resolvingDiscussionId: string | null;
+  onReplyDiscussion?: (discussionId: string, body: string) => Promise<boolean>;
+  replyingDiscussionId: string;
+  replyErrorDiscussionId: string;
+  replyError: string | null;
+  onClearReplyError: () => void;
 }
 
 export class DiscussionThreadVM extends VM<

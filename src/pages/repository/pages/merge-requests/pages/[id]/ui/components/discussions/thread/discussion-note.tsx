@@ -1,49 +1,21 @@
 import { Pencil, TrashBin } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
-import type { GitLabNoteDC } from '@/shared/api/gitlab';
-import { cn } from '@/shared/lib/cn';
 import {
   canEditGitLabNote,
   getDiscussionNoteKey,
 } from '@/shared/lib/gitlab/discussions/note-permissions';
-import { getLocale, t } from '@/shared/lib/i18n';
+import { t } from '@/shared/lib/i18n';
 import {
   REVIEWED_FILES_EMOJI,
   readReviewedFiles,
 } from '@/shared/lib/reviewed-files/note';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
-import { DiscussionNoteVM } from '../../../../model/merge-request-discussions';
+import {
+  DiscussionNoteVM,
+  formatDiscussionDate,
+} from '../../../../model/merge-request-discussions';
 import { AuthorAvatar } from './author-avatar';
-
-const formatDateTime = (value: string) => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return date.toLocaleString(getLocale(), {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
-const formatPosition = (note: GitLabNoteDC) => {
-  if (note.type !== 'DiffNote' || !note.position) {
-    return null;
-  }
-
-  const path = note.position.new_path ?? note.position.old_path;
-  if (!path) {
-    return null;
-  }
-
-  const line = note.position.new_line ?? note.position.old_line;
-  return line ? `${path}:${line}` : path;
-};
 
 export const DiscussionNote = withPropsViewModel(
   DiscussionNoteVM,
@@ -52,7 +24,7 @@ export const DiscussionNote = withPropsViewModel(
       markdownScope,
       note,
       discussionId,
-      isReply,
+      showAvatar,
       currentUserId = null,
       onUpdateDiscussionNote,
       onDeleteDiscussionNote,
@@ -64,7 +36,6 @@ export const DiscussionNote = withPropsViewModel(
     } = model.payload;
     const { editor } = model;
     const { isEditing, editBody } = editor;
-    const position = formatPosition(note);
     const authorName = note.author?.name ?? t('review.unknown');
     const authorUsername = note.author?.username ?? '';
     const canEdit = canEditGitLabNote(note, currentUserId);
@@ -74,37 +45,26 @@ export const DiscussionNote = withPropsViewModel(
     const noteDeleteError =
       deleteNoteErrorKey === noteKey ? deleteNoteError : null;
     return (
-      <article
-        className={cn(
-          'flex gap-3 px-4 py-3.5',
-          note.system && 'bg-[var(--glass-control)]',
-          isReply && 'pt-0 pb-3.5 pl-[52px]',
-        )}
-      >
-        <AuthorAvatar note={note} />
+      <div className="mr-discussion-note">
+        {showAvatar && <AuthorAvatar note={note} />}
 
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <header className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <span className="font-bold text-slate-900 text-sm dark:text-slate-200">
+              <span className="font-semibold text-fg-default text-sm">
                 {authorName}
               </span>
               {authorUsername && (
-                <span className="text-[13px] text-slate-500">
+                <span className="break-all text-[13px] text-fg-muted">
                   @{authorUsername}
                 </span>
               )}
               <time
-                className="text-slate-400 text-xs"
+                className="text-fg-muted text-xs"
                 dateTime={note.created_at}
               >
-                {formatDateTime(note.created_at)}
+                {formatDiscussionDate(note.created_at)}
               </time>
-              {note.resolvable && note.resolved && (
-                <span className="rounded-full bg-green-100 px-2 py-0.5 font-bold text-[11px] text-green-800 uppercase dark:bg-green-950 dark:text-green-300">
-                  {t('common.resolved')}
-                </span>
-              )}
             </div>
 
             {canEdit && !isEditing && (
@@ -138,15 +98,6 @@ export const DiscussionNote = withPropsViewModel(
               </div>
             )}
           </header>
-
-          {position && (
-            <div className="flex items-center gap-1.5 text-slate-500 text-xs">
-              <span>{t('review.file')}</span>
-              <code className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700 text-xs dark:bg-slate-800 dark:text-slate-200">
-                {position}
-              </code>
-            </div>
-          )}
 
           {isEditing ? (
             <div>
@@ -192,7 +143,7 @@ export const DiscussionNote = withPropsViewModel(
               text={
                 readReviewedFiles(note.body) ? REVIEWED_FILES_EMOJI : note.body
               }
-              className="min-w-0 max-w-full text-slate-800 dark:text-slate-300"
+              className="min-w-0 max-w-full text-fg-default"
               italic={note.system}
             />
           )}
@@ -203,7 +154,7 @@ export const DiscussionNote = withPropsViewModel(
             </div>
           )}
         </div>
-      </article>
+      </div>
     );
   },
 );

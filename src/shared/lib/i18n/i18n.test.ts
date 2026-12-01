@@ -78,4 +78,13 @@ describe('interface localization', () => {
       '已隐藏 2 行未更改的内容',
     );
   });
+
+  it('distinguishes one and multiple commits in the merge dialog', () => {
+    expect(t('review.mergeCommitCount', { count: 1 })).toBe('1 commit');
+    expect(t('review.mergeCommitCount', { count: 2 })).toBe('2 commits');
+    setLanguage('ru');
+    expect(t('review.mergeCommitCount', { count: 1 })).toBe('1 коммит');
+    expect(t('review.mergeCommitCount', { count: 2 })).toBe('2 коммита');
+    expect(t('review.mergeCommitCount', { count: 5 })).toBe('5 коммитов');
+  });
 });

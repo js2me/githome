@@ -1,18 +1,29 @@
 import { actionBound, compareShallow, computed, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
+import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
+import type { GitLabNoteDC, GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { invalidateProjectMergeRequests } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
-import { filterDiscussionsForActivity } from '@/shared/lib/gitlab/discussions/diff-discussions';
+import {
+  type DiscussionChangeEvent,
+  getDiscussionChangeEvents,
+  parseDiscussionChangeEvent,
+} from '@/shared/lib/gitlab/discussions/discussion-change-event';
 import { parseMergeRequestLocation } from '@/shared/lib/gitlab/links/merge-request';
 import { matchGitlabProject } from '@/shared/lib/gitlab/links/project';
+import { t } from '@/shared/lib/i18n';
+import { ACCOUNT_QUERY } from '@/shared/lib/navigation/account-location';
 import { VM } from '@/shared/lib/view-models/vm';
+import type { DiffThreadVersionHintInfo } from '@/shared/ui/git-diff/model/discussion-rows';
 import { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
 import { MobileFilesPane } from '@/shared/ui/review-workspace/model/mobile-files-pane';
 import { AutoReviewMode } from '@/widgets/code-review';
 import { MrCommits } from './changes/mr-commits';
+import { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs';
 import type { MergeRequestPageVM } from './index';
 import { MrMerge } from './merge/mr-merge';
+import { getDiscussionPosition } from './merge-request-discussions';
 import { MrMetadataEditor } from './metadata/editor';
 import { MergeRequestPipelines } from './pipelines/merge-request-pipelines';
 
@@ -58,10 +69,30 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   readonly merge = new MrMerge(this.parentViewModel.mrInfo, this.unmountSignal);
   readonly closeMrDialog = createRef<HTMLDialogElement>();
   readonly commitPicker = createRef<HTMLDetailsElement>();
+  readonly commitsPanel = createRef<HTMLDivElement>();
   readonly reviewSession =
     this.parentViewModel.globals.navigation.mergeRequests.reviewSession(
       this.parentViewModel.globals.navigation.mergeRequests.activeItemId,
     );
+  readonly discussionDiffs = new MergeRequestDiscussionDiffs({
+    gitDiff: this.parentViewModel.mrInfo.gitDiff,
+    globals: this.globals,
+    abortSignal: this.unmountSignal,
+    params: () => {
+      const { selectedProject, mergeRequestIid } = this.parentViewModel;
+      return selectedProject && mergeRequestIid !== null
+        ? { project: selectedProject, mergeRequestIid }
+        : false;
+    },
+    getMergeRequestDetail: () => this.parentViewModel.mrInfo.mergeRequestDetail,
+    getPositions: () =>
+      this.overviewPanel === 'discussion'
+        ? this.activityDiscussions.flatMap((discussion) => {
+            const position = getDiscussionPosition(discussion);
+            return position ? [position] : [];
+          })
+        : [],
+  });
 
   @actionBound attachReviewWorkspace(element: HTMLDivElement | null) {
     this.mobileFiles.attach(element);
@@ -109,6 +140,122 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     this.revealChanges();
   }
 
+  @actionBound
+  openDiscussionFile(file: string, version: number | null) {
+    const { globals } = this.parentViewModel;
+    const {
+      file: currentFile,
+      commit,
+      version: currentVersion,
+    } = globals.query.data;
+    this.mobileFiles.close();
+
+    if (
+      currentFile === file &&
+      !commit &&
+      (Number(currentVersion) || null) === version
+    ) {
+      const change = this.parentViewModel.mrInfo.gitDiff.displayChanges?.find(
+        (item) => (item.deleted_file ? item.old_path : item.new_path) === file,
+      );
+      if (change) {
+        this.fileNavigation.jumpToFile(
+          getDiffFileKey(change.old_path, change.new_path),
+        );
+        return;
+      }
+    }
+
+    globals.query.update({ view: null, file, commit: null, version }, false);
+    this.revealChanges();
+  }
+
+  @computed
+  private get discussionChangeEvents() {
+    const url = this.parentViewModel.mrInfo.mergeRequestDetail?.web_url;
+    const events = new Map<string, DiscussionChangeEvent>();
+    for (const discussion of this.activityDiscussions) {
+      if (!getDiscussionPosition(discussion)) continue;
+      const latest = getDiscussionChangeEvents(discussion.notes, url).at(-1);
+      if (latest) events.set(discussion.id, latest);
+    }
+    return events;
+  }
+
+  getThreadVersionHint = (discussionId: string, change: ReviewFileChange) => {
+    const event = this.discussionChangeEvents.get(discussionId);
+    return event
+      ? this.makeVersionHint(
+          event,
+          change.deleted_file ? change.old_path : change.new_path,
+        )
+      : undefined;
+  };
+
+  getNoteVersionHint = (note: GitLabNoteDC, position: GitLabNotePositionDC) => {
+    const event = parseDiscussionChangeEvent(
+      note,
+      this.parentViewModel.mrInfo.mergeRequestDetail?.web_url,
+    );
+    return event
+      ? this.makeVersionHint(
+          event,
+          [position.new_path, position.old_path].find(
+            (path) => path && path !== '/dev/null',
+          ),
+        )
+      : undefined;
+  };
+
+  private makeVersionHint(
+    event: DiscussionChangeEvent,
+    file?: string | null,
+  ): DiffThreadVersionHintInfo {
+    const { mergeRequestIid } = this.parentViewModel;
+    const { projectId, connection } = this.markdownScope;
+    const {
+      authorName,
+      versionId,
+      versionNumber,
+      changedAt,
+      target,
+      versionPath,
+    } = event;
+    const hint = {
+      authorName: authorName ?? t('review.unknown'),
+      versionNumber,
+      changedAt,
+      target,
+    };
+    const mrUrl = this.parentViewModel.mrInfo.mergeRequestDetail?.web_url;
+    const originalUrl =
+      mrUrl && versionPath ? new URL(versionPath, mrUrl) : null;
+    if (!versionId) return hint;
+    // An explicit start SHA describes a comparison GitHome's version picker
+    // cannot represent. Keep GitLab's exact link for that case.
+    if (
+      originalUrl?.searchParams.has('start_sha') ||
+      !projectId ||
+      !mergeRequestIid
+    ) {
+      return originalUrl
+        ? { ...hint, href: originalUrl.href, external: true }
+        : hint;
+    }
+
+    const query = new URLSearchParams({ version: String(versionId) });
+    if (connection) query.set(ACCOUNT_QUERY, connection.id);
+    if (file) query.set('file', file);
+    return {
+      ...hint,
+      href: `/repository/${projectId}/merge-requests/${mergeRequestIid}?${query}`,
+      onOpenVersion: () => {
+        if (file) this.openDiscussionFile(file, versionId);
+        else this.selectVersion(versionId);
+      },
+    };
+  }
+
   private revealChanges() {
     this.mobileFiles.close();
     this.scheduleScroll(() =>
@@ -125,6 +272,19 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   setOverviewPanel(panel: MergeRequestDetailVM['overviewPanel']) {
     this.reviewSession.overviewPanel = panel;
     if (panel === 'commits') this.commits.load();
+  }
+
+  @actionBound
+  showMergeCommits() {
+    if (this.merge.busy) return;
+    this.merge.close();
+    this.mobileFiles.close();
+    this.setOverviewPanel('commits');
+    this.scheduleScroll(() => {
+      const panel = this.commitsPanel.current;
+      panel?.scrollIntoView({ block: 'nearest' });
+      panel?.focus({ preventScroll: true });
+    });
   }
 
   @computed
@@ -146,9 +306,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
 
   @computed
   get activityDiscussions() {
-    return filterDiscussionsForActivity(
-      this.parentViewModel.mrInfo.detailView?.discussions ?? [],
-    );
+    return this.parentViewModel.mrInfo.mergeRequestDiscussions ?? [];
   }
 
   @computed

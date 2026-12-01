@@ -9,16 +9,24 @@ import {
   removeDiffDecoration,
   requestDiffDecoration,
 } from '@/shared/lib/syntax-highlight/diff-worker/queue';
-import { getLanguageFromPath } from '@/shared/lib/syntax-highlight/languages/language-from-path';
+import {
+  getLanguageFromPath,
+  type SyntaxLanguage,
+} from '@/shared/lib/syntax-highlight/languages/language-from-path';
 import type {
   SyntaxTheme,
   SyntaxToken,
 } from '@/shared/lib/syntax-highlight/syntax-highlighter';
-import type { FileGitDiff } from '..';
 
 const CHUNK = 32;
 const CACHE_LINES = 2048;
 let generation = 0;
+
+interface FileDiffHighlightingInput {
+  parsed: () => ParsedFileDiff | null;
+  theme: () => SyntaxTheme;
+  paths: () => readonly string[];
+}
 
 export class FileDiffHighlighting implements DiffDecorationSource {
   private detach?: () => void;
@@ -27,6 +35,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
   private generation = 0;
   private parsed?: ParsedFileDiff | null;
   private theme?: SyntaxTheme;
+  private language?: SyntaxLanguage | null;
   private positions?: Map<DiffDisplayLine, { hunk: number; index: number }>;
   private hunks?: DiffDisplayLine[][];
   private readonly cursors = new Map<number, number>();
@@ -43,7 +52,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     { deep: false },
   );
 
-  constructor(private readonly file: FileGitDiff) {}
+  constructor(private readonly input: FileDiffHighlightingInput) {}
 
   getTokens(line: DiffDisplayLine) {
     return this.syntax.get(line);
@@ -102,12 +111,11 @@ export class FileDiffHighlighting implements DiffDecorationSource {
       );
       observer.observe(this.root);
     }
-    const stop = autorun(() =>
-      this.setContent(
-        this.file.content.parsed,
-        this.file.parent.globals.stores.theme.syntaxTheme,
-      ),
-    );
+    const stop = autorun(() => {
+      const language =
+        this.input.paths().map(getLanguageFromPath).find(Boolean) ?? null;
+      this.setContent(this.input.parsed(), this.input.theme(), language);
+    });
     this.detach = () => {
       observer?.disconnect();
       stop();
@@ -118,11 +126,18 @@ export class FileDiffHighlighting implements DiffDecorationSource {
   @actionBound private setContent(
     parsed: ParsedFileDiff | null,
     theme: SyntaxTheme,
+    language: SyntaxLanguage | null,
   ) {
-    if (parsed === this.parsed && theme === this.theme) return;
+    if (
+      parsed === this.parsed &&
+      theme === this.theme &&
+      language === this.language
+    )
+      return;
     const changed = parsed !== this.parsed;
     this.parsed = parsed;
     this.theme = theme;
+    this.language = language;
     this.generation = ++generation;
     this.cursors.clear();
     this.syntax.clear();
@@ -173,7 +188,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
         },
         receive: (result) =>
           runInAction(() => {
-            if (gen !== this.generation) return;
+            if (!this.root || gen !== this.generation) return;
             for (const [index, { line }] of pairs.entries())
               this.words.set(
                 line,
@@ -183,9 +198,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
           }),
       };
 
-    const language =
-      getLanguageFromPath(this.file.change.new_path) ??
-      getLanguageFromPath(this.file.change.old_path);
+    const language = this.language;
     if (!language || !this.parsed || !this.theme) return;
     if (!this.positions || !this.hunks) {
       const positions = new Map<
@@ -223,7 +236,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
         },
         receive: (result) =>
           runInAction(() => {
-            if (gen !== this.generation) return;
+            if (!this.root || gen !== this.generation) return;
             if (result.type !== 'syntax') {
               if (start) this.cursors.delete(hunk);
               else this.syntax.set(line, null);

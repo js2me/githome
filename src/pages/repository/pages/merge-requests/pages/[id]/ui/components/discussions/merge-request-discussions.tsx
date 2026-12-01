@@ -4,6 +4,7 @@ import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
 import type { DiscussionsProps } from '../../../model/merge-request-discussions';
 import { DiscussionThread } from './thread/discussion-thread';
+import './discussion.css';
 
 export const MergeRequestDiscussions = observer(
   ({
@@ -15,15 +16,13 @@ export const MergeRequestDiscussions = observer(
     }
 
     return (
-      <div className="flex flex-col gap-3">
+      <ol className="mr-discussion-timeline">
         {discussions.map((discussion) => (
-          <DiscussionThread
-            key={discussion.id}
-            {...threadProps}
-            discussion={discussion}
-          />
+          <li key={discussion.id} className="mr-discussion-entry">
+            <DiscussionThread {...threadProps} discussion={discussion} />
+          </li>
         ))}
-      </div>
+      </ol>
     );
   },
 );

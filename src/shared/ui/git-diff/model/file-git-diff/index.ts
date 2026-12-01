@@ -42,7 +42,11 @@ export class FileGitDiff {
   private fileDraft?: FileReviewDraft;
 
   get highlighting() {
-    this.highlightModel ??= new FileDiffHighlighting(this);
+    this.highlightModel ??= new FileDiffHighlighting({
+      parsed: () => this.content.parsed,
+      theme: () => this.parent.globals.stores.theme.syntaxTheme,
+      paths: () => [this.change.new_path, this.change.old_path],
+    });
     return this.highlightModel;
   }
   get images() {

@@ -116,6 +116,10 @@ export class MergeRequestGitDiff {
   get revision(): string {
     const version = this.selectedVersion;
     if (this.options.getRequestedVersionId?.() && !version) return '';
+    return this.getRevisionForVersion(version);
+  }
+
+  getRevisionForVersion(version: GitLabMergeRequestVersionDC | null): string {
     const latest = version ? '' : this.latestRevision;
     return this.scope && (version || latest)
       ? JSON.stringify([

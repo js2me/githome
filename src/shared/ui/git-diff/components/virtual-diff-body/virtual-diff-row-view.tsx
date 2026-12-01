@@ -73,10 +73,19 @@ export const VirtualDiffRowView = observer(
     }
 
     if (row.type === 'thread') {
+      const expanded = file.rows.isThreadExpanded(row.thread);
       return (
         <DiffThreadRow
           markdownScope={payload.markdownScope}
           thread={row.thread}
+          versionHint={
+            expanded
+              ? payload.getThreadVersionHint?.(
+                  row.thread.discussionId,
+                  file.change,
+                )
+              : undefined
+          }
           onEditing={(editor, active) =>
             file.rows.setEditor(row.id, editor, active)
           }
@@ -87,7 +96,7 @@ export const VirtualDiffRowView = observer(
           replyErrorDiscussionId={payload.replyErrorDiscussionId}
           replyError={payload.replyError}
           onClearReplyError={payload.onClearReplyError}
-          expanded={file.rows.isThreadExpanded(row.thread)}
+          expanded={expanded}
           onToggleExpand={() => file.rows.toggleThread(row.thread)}
           currentUserId={payload.currentUserId}
           onUpdateNote={payload.onUpdateDiscussionNote}

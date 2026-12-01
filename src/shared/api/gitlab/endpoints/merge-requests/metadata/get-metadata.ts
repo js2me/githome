@@ -18,6 +18,7 @@ export const getMergeRequestMetadata = async (
     project: {
       userPermissions: { createLabel: boolean };
       mergeRequest: {
+        commitCount?: number | null;
         userPermissions: {
           updateMergeRequest: boolean;
         };
@@ -30,6 +31,7 @@ export const getMergeRequestMetadata = async (
       project(fullPath: $path) {
         userPermissions { createLabel }
         mergeRequest(iid: $iid) {
+          commitCount
           userPermissions { updateMergeRequest }
           labels(first: 100) { nodes { id title color description } }
         }
@@ -40,6 +42,7 @@ export const getMergeRequestMetadata = async (
   );
   const mr = data.project?.mergeRequest;
   return {
+    commitCount: mr?.commitCount ?? null,
     canUpdate: mr?.userPermissions?.updateMergeRequest,
     canCreateLabel: data.project?.userPermissions?.createLabel,
     labels: mr?.labels?.nodes ?? [],

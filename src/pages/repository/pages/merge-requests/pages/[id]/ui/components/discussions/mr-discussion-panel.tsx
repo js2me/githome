@@ -16,9 +16,22 @@ export const MrDiscussionPanel = observer(
         ) : model.activityDiscussions.length ? (
           <MergeRequestDiscussions
             markdownScope={markdownScope}
+            mergeRequestUrl={info.mergeRequestDetail?.web_url}
+            getNoteVersionHint={model.getNoteVersionHint}
             discussions={model.activityDiscussions}
+            getDiffContext={(position) =>
+              model.discussionDiffs.forPosition(position)
+            }
+            onOpenFile={model.openDiscussionFile}
             onResolveDiscussion={info.resolveDiscussion}
             resolvingDiscussionId={info.resolvingDiscussionId}
+            onReplyDiscussion={
+              model.parentViewModel.project ? info.replyToDiscussion : undefined
+            }
+            replyingDiscussionId={info.replyingDiscussionId}
+            replyErrorDiscussionId={info.replyDiscussionErrorKey}
+            replyError={info.replyDiscussionError || null}
+            onClearReplyError={info.clearReplyDiscussionError}
             {...model.noteActions}
           />
         ) : (

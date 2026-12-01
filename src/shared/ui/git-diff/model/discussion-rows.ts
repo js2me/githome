@@ -36,9 +36,20 @@ interface InlineNoteVMPayload {
   onEditing?: (editor: string, active: boolean) => void;
 }
 
+export interface DiffThreadVersionHintInfo {
+  authorName: string;
+  versionNumber: number;
+  changedAt: string;
+  target?: 'line' | 'file';
+  href?: string;
+  external?: boolean;
+  onOpenVersion?: () => void;
+}
+
 interface DiffThreadVMPayload {
   markdownScope?: GitlabMarkdownScope;
   thread: InlineDiffThread;
+  versionHint?: DiffThreadVersionHintInfo;
   onResolveThread?: (discussionId: string, resolved: boolean) => void;
   resolvingDiscussionId?: string | null;
   onReplyThread?: (discussionId: string, body: string) => Promise<boolean>;

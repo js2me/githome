@@ -3,12 +3,14 @@ import { t } from '@/shared/lib/i18n';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
 import { DiffThreadVM } from '../../../model/discussion-rows';
 import { CollapsedThreadAvatar } from './collapsed-thread-avatar';
+import { DiffThreadVersionHint } from './diff-thread-version-hint';
 import { InlineThreadNote } from './inline-thread-note';
 
 export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
   const {
     markdownScope,
     thread,
+    versionHint,
     onResolveThread,
     resolvingDiscussionId,
     onReplyThread,
@@ -108,6 +110,8 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
                 ))}
               </div>
             )}
+
+            {versionHint && <DiffThreadVersionHint {...versionHint} />}
 
             {onReplyThread && (
               <div className="mt-3 border-slate-200 border-t pt-3 dark:border-slate-700">
