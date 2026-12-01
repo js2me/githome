@@ -11,6 +11,7 @@ import {
   ReviewSegments,
 } from '@/shared/ui/review-workspace/segments';
 import { CodeReview, type CodeReviewProps } from '@/widgets/code-review';
+import { RequestDescription } from './description/request-description';
 
 interface RequestReviewProps {
   diff: Omit<
@@ -99,15 +100,15 @@ export const RequestReview = observer(
             />
           }
           overview={
-            panel === 'discussion'
-              ? discussion
-              : panel === 'commits'
-                ? commits
-                : (description ?? (
-                    <p className="mr-pane-message">
-                      {t('workbench.noDescription')}
-                    </p>
-                  ))
+            panel === 'discussion' ? (
+              discussion
+            ) : panel === 'commits' ? (
+              commits
+            ) : description ? (
+              <RequestDescription>{description}</RequestDescription>
+            ) : (
+              <p className="mr-pane-message">{t('workbench.noDescription')}</p>
+            )
           }
           review={review}
           context={context}

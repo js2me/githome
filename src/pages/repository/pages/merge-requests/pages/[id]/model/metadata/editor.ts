@@ -30,6 +30,7 @@ export const asLabelOption = (label: GitLabProjectLabelDC): LabelOption => ({
 });
 
 type Field = 'reviewers' | 'labels';
+const labelSuggestionLimit = 4;
 
 interface EditorOptions {
   globals: Globals;
@@ -46,14 +47,18 @@ export class MrMetadataEditor {
   readonly metadata;
   readonly reviewerCandidates;
   readonly approvalState;
-  readonly labelCandidates;
+  private readonly labelCatalog;
+  private readonly labelSearch;
   readonly profile;
   @observable accessor field: Field | null = null;
   @observable accessor search = '';
   @observable accessor ruleId = '';
   @observable private accessor remoteSearch = '';
   @observable accessor busy = false;
-  @observable private accessor actionError: Error | null = null;
+  @observable private accessor actionError: {
+    field: Field;
+    error: Error;
+  } | null = null;
   @observable private accessor rereviewRecipient: string | null = null;
   @observable accessor creatingLabel = false;
   @observable accessor labelName = '';
@@ -106,12 +111,33 @@ export class MrMetadataEditor {
       queryOptions: { retry: false },
       params: () => !this.selectedRule && pickerParams('reviewers'),
     });
-    this.labelCandidates = createLabelCandidatesQuery({
+    this.labelCatalog = createLabelCandidatesQuery({
+      globals,
+      abortSignal,
+      queryOptions: { retry: false, staleTime: 20_000 },
+      params: () => {
+        const current = target();
+        return this.canUpdate && current && { projectId: current.projectId };
+      },
+    });
+    this.labelSearch = createLabelCandidatesQuery({
       globals,
       abortSignal,
       queryOptions: { retry: false },
-      params: () => pickerParams('labels'),
+      params: () => !!this.remoteSearch && pickerParams('labels'),
     });
+    reaction(
+      () =>
+        this.canUpdate &&
+        this.labelSuggestions.length < labelSuggestionLimit &&
+        this.labelCatalog.hasNextPage &&
+        !this.labelCatalog.isFetching &&
+        !this.labelCatalog.error,
+      (loadMore) => {
+        if (loadMore) void this.labelCatalog.fetchNextPage();
+      },
+      { signal: abortSignal, fireImmediately: true },
+    );
     this.profile = createConnectionProfileQuery(
       () =>
         this.field === 'reviewers'
@@ -136,7 +162,13 @@ export class MrMetadataEditor {
   }
 
   get errorMessage() {
-    return this.actionError?.message;
+    return this.field === null ? undefined : this.errorFor(this.field);
+  }
+
+  errorFor(field: Field) {
+    return this.actionError?.field === field
+      ? this.actionError.error.message
+      : undefined;
   }
 
   get canUpdate() {
@@ -173,6 +205,30 @@ export class MrMetadataEditor {
       ]),
     );
     return names.map((name) => metadata.get(name) ?? { name });
+  }
+
+  get labelCandidates() {
+    return this.remoteSearch ? this.labelSearch : this.labelCatalog;
+  }
+
+  @computed
+  get labelSuggestions() {
+    const suggestions = new Map<string, LabelOption>();
+    const applied = new Set(this.labels.map(({ name }) => name));
+    for (const page of this.labelCatalog.data?.pages ?? []) {
+      for (const label of page.items) {
+        if (
+          label.archived ||
+          applied.has(label.name) ||
+          suggestions.has(label.name)
+        )
+          continue;
+        suggestions.set(label.name, asLabelOption(label));
+        if (suggestions.size === labelSuggestionLimit)
+          return [...suggestions.values()];
+      }
+    }
+    return [...suggestions.values()];
   }
 
   @computed
@@ -320,6 +376,7 @@ export class MrMetadataEditor {
   }
 
   private async mutate(
+    field: Field,
     operation: (
       connection: NonNullable<
         Globals['stores']['settings']['activeConnection']
@@ -354,10 +411,13 @@ export class MrMetadataEditor {
     } catch (error) {
       if (scope === this.scope && !abortSignal.aborted)
         runInAction(() => {
-          this.actionError =
-            error instanceof Error
-              ? error
-              : new LocalizedError('common.couldNotCompleteTheAction');
+          this.actionError = {
+            field,
+            error:
+              error instanceof Error
+                ? error
+                : new LocalizedError('common.couldNotCompleteTheAction'),
+          };
         });
       return false;
     } finally {
@@ -369,12 +429,20 @@ export class MrMetadataEditor {
 
   @actionBound
   toggleReviewer(user: GitLabUserDC) {
-    const selected = !this.hasReviewer(user.id);
-    return this.mutate((connection, target, signal) =>
+    return this.setReviewer(user.username, !this.hasReviewer(user.id));
+  }
+
+  @actionBound
+  removeReviewer(username: string) {
+    return this.setReviewer(username, false);
+  }
+
+  private setReviewer(username: string, selected: boolean) {
+    return this.mutate('reviewers', (connection, target, signal) =>
       gitlabApi.changeMergeRequestReviewer(
         connection,
         target,
-        user.username,
+        username,
         selected,
         signal,
       ),
@@ -384,7 +452,7 @@ export class MrMetadataEditor {
   @actionBound
   async rereview(user: GitLabUserDC) {
     if (!this.hasReviewer(user.id)) return;
-    const saved = await this.mutate((connection, target, signal) =>
+    const saved = await this.mutate('reviewers', (connection, target, signal) =>
       gitlabApi.requestMergeRequestRereview(
         connection,
         target,
@@ -400,8 +468,12 @@ export class MrMetadataEditor {
 
   @actionBound
   toggleLabel(label: LabelOption) {
-    const selected = !this.hasLabel(label.name);
-    return this.mutate((connection, target, signal) =>
+    return this.setLabel(label, !this.hasLabel(label.name));
+  }
+
+  @actionBound
+  setLabel(label: LabelOption, selected: boolean) {
+    return this.mutate('labels', (connection, target, signal) =>
       gitlabApi.changeMergeRequestLabel(
         connection,
         target,
@@ -427,32 +499,38 @@ export class MrMetadataEditor {
       description: this.labelDescription.trim(),
     };
     const scope = this.scope;
-    const saved = await this.mutate(async (connection, target, signal) => {
-      const created = await gitlabApi.createProjectLabel(
-        connection,
-        target.projectId,
-        label,
-        signal,
-      );
-      try {
-        await gitlabApi.changeMergeRequestLabel(
+    const saved = await this.mutate(
+      'labels',
+      async (connection, target, signal) => {
+        const created = await gitlabApi.createProjectLabel(
           connection,
-          target,
-          asLabelOption(created),
-          true,
+          target.projectId,
+          label,
           signal,
         );
-      } catch (error) {
-        if (scope === this.scope) this.cancelLabel();
-        throw new LocalizedError('mrMetadata.labelCreatedNotAttached', {
-          name: created.name,
-          error: error instanceof Error ? error.message : '',
-        });
-      } finally {
-        if (scope === this.scope && this.field === 'labels' && !signal.aborted)
-          void this.labelCandidates.invalidate();
-      }
-    });
+        try {
+          await gitlabApi.changeMergeRequestLabel(
+            connection,
+            target,
+            asLabelOption(created),
+            true,
+            signal,
+          );
+        } catch (error) {
+          if (scope === this.scope) this.cancelLabel();
+          throw new LocalizedError('mrMetadata.labelCreatedNotAttached', {
+            name: created.name,
+            error: error instanceof Error ? error.message : '',
+          });
+        } finally {
+          if (scope === this.scope && !signal.aborted) {
+            void this.labelCatalog.invalidate();
+            if (this.field === 'labels' && this.remoteSearch)
+              void this.labelSearch.invalidate();
+          }
+        }
+      },
+    );
     if (saved) this.cancelLabel();
   }
 }

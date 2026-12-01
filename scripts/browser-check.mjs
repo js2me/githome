@@ -22,6 +22,7 @@
  * - long MR titles wrap beside their numbers without overflowing
  * - capped pages share the same maximum width without overflowing on mobile
  * - open multiple MR tabs across repositories, switch between them, and close one
+ * - open another tab's repository and close other tabs using the context menu
  * - open the sticky workspace picker by pointer and keyboard without shifting the page
  * - scroll and select files in a 255-file merge request
  * - reveal a nested file in Files, find text in it, and return to the originating MR
@@ -39,9 +40,12 @@
  */
 import puppeteer from 'puppeteer-core';
 import { mockProxy } from './browser/mock-proxy.mjs';
+import { checkPipelineEnvironments, createEnvironmentFixture } from './browser/pipeline-environments.mjs';
+import { checkRequestDescription, descriptionFixture, descriptionFixtureHtml } from './browser/request-description.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:1420';
 const screenshotDir = process.env.GITHOME_SCREENSHOTS;
+const environmentFixture = createEnvironmentFixture();
 const reviewPerf = process.env.GITHOME_REVIEW_PERF === '1';
 let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
@@ -343,6 +347,10 @@ const metadataUsers = [user(501, 'Review Candidate'), user(502, 'Second Reviewer
 const metadataLabels = [
   { id: 11, name: 'workflow::ready', color: '#1068bf', description: 'Ready to review', is_project_label: false },
   { id: 12, name: 'archived example', color: '#666666', archived: true },
+  { id: 21, name: 'bug', color: '#d73a4a' },
+  { id: 22, name: 'documentation', color: '#0075ca' },
+  { id: 23, name: 'enhancement', color: '#a2eeef' },
+  { id: 24, name: 'needs tests', color: '#fbca04' },
 ];
 let testMrMetadata = false;
 let metadataCanUpdate = true;
@@ -520,6 +528,7 @@ const route = (url, postData, token, method) => {
   }
   if (p === '/api/v4/markdown') {
     const { text = '', project, gfm } = JSON.parse(postData ?? '{}');
+    if (text === descriptionFixture) return { html: descriptionFixtureHtml };
     if (text === unlinkedIssue) return { html: '' };
     const rendered = project === 'group/alpha' && gfm && text.includes(branchIssue)
       ? externalIssueHtml(branchIssue)
@@ -554,6 +563,7 @@ const route = (url, postData, token, method) => {
         : [{ ...tsxChange, diff: reviewPatch }, ...(reviewIncludeGenerated ? [generatedChange] : [])],
     };
     if (p.includes('/159/')) return { diff_files: [longDiffChange] };
+    if (p.includes('/160/')) return { diff_files: [tsxChange, generatedChange] };
     return { diff_files: p.includes('/156/') ? imageMrChanges : [] };
   }
   if (p.endsWith('/merge_requests/155')) return mr(155, 'Large MR', AUTHORS[0]);
@@ -612,6 +622,14 @@ const route = (url, postData, token, method) => {
     return {
       ...mr(159, 'Long diff', AUTHORS[0]),
       diff_refs: { base_sha: 'base-sha', start_sha: 'start-sha', head_sha: 'head-sha' },
+    };
+  }
+  if (p.endsWith('/merge_requests/160')) {
+    return {
+      ...mr(160, 'Упростить обновление конфигурации', 'Алексей Иванов'),
+      description: descriptionFixture,
+      source_branch: 'feature/simplify-config-reload',
+      user_notes_count: 2,
     };
   }
   if (p.endsWith('/merge_requests/158')) {
@@ -879,6 +897,20 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
       return;
     }
     const token = req.headers()['private-token'];
+    if (requestUrl.pathname.startsWith('/git-proxy/gitlab.mock/')) {
+      const path = requestUrl.pathname.slice('/git-proxy/gitlab.mock'.length);
+      const graphql = path === '/api/graphql' ? JSON.parse(req.postData() ?? '{}') : {};
+      const environmentReply = environmentFixture.reply(path, req.method(), graphql.query, graphql.variables);
+      if (environmentReply) {
+        req.respond({
+          status: environmentReply.status ?? 200,
+          contentType: 'application/json',
+          headers: environmentReply.status === 302 ? { Location: '/users/sign_in' } : {},
+          body: JSON.stringify(environmentReply.data ?? null),
+        });
+        return;
+      }
+    }
     if (requestUrl.pathname.endsWith('/projects/1/pipelines') &&
         requestUrl.searchParams.get('username') === currentUser.username &&
         requestUrl.searchParams.get('source') === pipeline.source) {
@@ -3459,6 +3491,12 @@ try {
 }
 
 try {
+  await checkPipelineEnvironments({ page, base: BASE, check, fixture: environmentFixture, screenshotDir });
+} catch (error) {
+  check('merge request pipeline environments', false, String(error));
+}
+
+try {
   for (const { path, trigger, width } of [
     { path: '/repository/1/merge-requests/156', trigger: 'section[aria-label="Пайплайн MR"] button[aria-haspopup="dialog"]', width: 1280 },
     { path: '/repository/1/pipelines', trigger: 'button[aria-label="Открыть пайплайн #4821"]', width: 320 },
@@ -3672,15 +3710,22 @@ try {
   const mrUrl = BASE + '/repository/1/merge-requests/156';
   assignedReviewers.add('second.reviewer');
   await page.goto(mrUrl, { waitUntil: 'networkidle0' });
-  const editReviewers = '.mr-review button[aria-label="Изменить ревьюверов"]';
-  const editLabels = 'button[aria-label="Изменить лейблы"]';
+  const addReviewers = '.mr-review-people ul > li:first-child > button[aria-label="Добавить ревьюеров"]';
+  const addLabels = 'button[aria-label="Добавить лейблы"]';
   const dialog = 'dialog[open]';
   const pick = (name, pressed) => page.waitForFunction((name, pressed) =>
     [...document.querySelectorAll('dialog[open] button[aria-pressed]')]
       .find(button => !button.disabled && button.textContent.includes(name) && button.getAttribute('aria-pressed') === String(pressed)) ?? false,
   { timeout: 5000 }, name, pressed);
   const choose = async (name, pressed) => { const button = await pick(name, pressed); await button.asElement().click(); };
-  await page.click(editReviewers);
+  check('reviewer picker has a circular plus at the start of the list',
+    await page.$eval(addReviewers, button => {
+      const box = button.getBoundingClientRect();
+      return box.width === box.height &&
+        parseFloat(getComputedStyle(button).borderRadius) >= box.width / 2 &&
+        button.getAttribute('aria-haspopup') === 'dialog';
+    }));
+  await page.click(addReviewers);
   const search = await page.waitForSelector(`${dialog} input[type=search]`);
   check('MR reviewer picker focuses search', await search.evaluate(el => document.activeElement === el));
   const filter = `${dialog} select`;
@@ -3696,6 +3741,15 @@ try {
   await choose('Review Candidate', false);
   await pick('Review Candidate', true);
   await page.waitForFunction(() => document.querySelector('.mr-review-people')?.textContent.includes('Review Candidate'));
+  await search.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('Home');
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('Backspace');
+  await pick('Second Reviewer', true);
+  check('reviewer picker keeps multiple reviewers selected in the same dialog',
+    Boolean(await pick('Review Candidate', true)));
   await page.click(`${dialog} button[aria-label="Запросить повторное ревью у Review Candidate"]`);
   await page.waitForFunction(() => document.querySelector('dialog[open]')?.textContent.includes('Повторное ревью запрошено'));
   await choose('Review Candidate', true);
@@ -3704,7 +3758,48 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForSelector(dialog, { hidden: true });
   check('reviewer can be added, re-requested and removed independently', metadataMutations.some(entry => entry[0] === 'rereview' && entry[1].endsWith('/501')) && [...assignedReviewers].join() === 'second.reviewer');
-  await page.click(editLabels);
+  const removeButton = 'button[aria-label="Убрать Second Reviewer из ревьюеров"]';
+  const removeReviewer = `.mr-review-people ${removeButton}`;
+  const reviewerRow = `.mr-review-people li:has(${removeButton})`;
+  const removeOpacity = () => page.$eval(removeReviewer, button => getComputedStyle(button).opacity);
+  await page.mouse.move(1, 1);
+  check('inline reviewer removal is hidden at rest', await removeOpacity() === '0');
+  await page.hover(reviewerRow);
+  check('hovering a reviewer reveals the remove button', await removeOpacity() === '1');
+  await page.mouse.move(1, 1);
+  await page.focus(removeReviewer);
+  check('keyboard focus also reveals the remove button', await removeOpacity() === '1');
+  await page.hover(reviewerRow);
+  await page.click(removeReviewer);
+  await page.waitForSelector(reviewerRow, { hidden: true, timeout: 5000 });
+  check('inline removal unassigns the selected reviewer without opening the picker',
+    metadataMutations.some(entry => entry.join() === 'reviewer,second.reviewer,REMOVE') && !await page.$(dialog));
+  const suggestion = '.mr-label-suggestion';
+  const readySuggestion = `${suggestion}[aria-label="Добавить лейбл workflow::ready"]`;
+  const removeReadyLabel = 'button[aria-label="Убрать лейбл workflow::ready"]';
+  await page.waitForSelector(readySuggestion);
+  check('labels show four translucent unapplied non-archived suggestions', await page.$$eval(suggestion, buttons =>
+    buttons.length === 4 && buttons.every(button =>
+      Number(getComputedStyle(button).opacity) < 1 && !button.textContent.includes('archived example'))));
+  check('the label picker opens from the first chip-list item', await page.$eval(addLabels, button =>
+    button.parentElement === button.closest('ul').firstElementChild &&
+    button.getAttribute('aria-haspopup') === 'dialog'));
+  await page.click(readySuggestion);
+  await page.waitForSelector(`${removeReadyLabel}:not(:disabled)`);
+  await page.waitForSelector(`${suggestion}[aria-label="Добавить лейбл needs tests"]`);
+  check('clicking a suggestion applies it and replenishes the suggestions',
+    appliedLabels.has(11) && !await page.$(readySuggestion) && !await page.$(dialog));
+  const readyLabel = `li:has(> ${removeReadyLabel})`;
+  await page.mouse.move(1, 1);
+  const labelRemoveOpacity = () => page.$eval(removeReadyLabel, button => getComputedStyle(button).opacity);
+  check('the applied label remove button is hidden at rest', await labelRemoveOpacity() === '0');
+  await page.hover(readyLabel);
+  check('hovering a label shows its remove button', await labelRemoveOpacity() === '1');
+  await page.click(removeReadyLabel);
+  await page.waitForSelector(readySuggestion);
+  check('inline label removal unassigns it without opening the picker',
+    !appliedLabels.has(11) && !await page.$(removeReadyLabel) && !await page.$(dialog));
+  await page.click(addLabels);
   await choose('Ready to review', false);
   await pick('Ready to review', true);
   check('MR label picker excludes archived labels', !await page.$eval(dialog, el => el.textContent.includes('archived example')));
@@ -3729,9 +3824,11 @@ try {
     metadataMutations.some(entry => entry.join() === 'create,priority::high,#aa3311,Needs attention') &&
     appliedLabels.has(13));
   metadataCanUpdate = false;
+  assignedReviewers.add('second.reviewer');
   await page.goto(mrUrl, { waitUntil: 'networkidle0' });
   check('read-only MR shows the labels but no edit controls',
-    Boolean(await page.$('main span[title="Needs attention"]')) && !await page.$(editLabels) && !await page.$(editReviewers));
+    Boolean(await page.$('main span[title="Needs attention"]')) && !await page.$(addLabels) && !await page.$(addReviewers) &&
+    !await page.$(removeReviewer) && !await page.$(suggestion) && !await page.$('.mr-label-remove'));
 } catch (error) {
   check('MR metadata management', false, String(error));
 } finally {
@@ -3932,6 +4029,77 @@ try {
   check('merging in GitHome', false, String(error));
 } finally {
   mergeRejection = '';
+}
+
+try {
+  const viewport = page.viewport();
+  const path = '/repository/2/pipelines';
+  const mrPath = '/repository/1/merge-requests/156';
+  const tab = '.workbench-tab-target[title*="beta · Пайплайны"]';
+  const menu = '[role="menu"][aria-label="Действия вкладки"]';
+  const openRepo = `${menu} button::-p-text(Открыть репозиторий)`;
+  const closeOthers = `${menu} button::-p-text(Закрыть другие вкладки)`;
+  const openPath = pathname => page.goto(`${BASE}${pathname}?account=${primaryConnection.id}`, { waitUntil: 'domcontentloaded' });
+  const tabCount = () => page.$$eval('.workbench-tab-target', items => items.length);
+
+  try {
+    await page.setViewport({ width: 1280, height: 760 });
+    await openPath(path);
+    await page.waitForSelector(tab, { visible: true, timeout: 5000 });
+    await openPath(mrPath);
+    await page.waitForSelector('.workbench-tab-target[aria-current="page"]', { timeout: 5000 });
+    const count = await tabCount();
+    await page.click(tab, { button: 'right' });
+    await page.waitForSelector(menu, { visible: true, timeout: 3000 });
+    check('right click opens both actions on an inactive tab without selecting it',
+      new URL(page.url()).pathname === mrPath && count > 1 &&
+      Boolean(await page.$(openRepo)) && Boolean(await page.$(closeOthers)) &&
+      await page.$eval(tab, button => button.getAttribute('aria-expanded') === 'true'));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(menu, { hidden: true });
+    check('Escape returns focus to the tab', await page.$eval(tab, el => el === document.activeElement));
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('F10');
+    await page.keyboard.up('Shift');
+    await page.waitForSelector(menu, { visible: true, timeout: 3000 });
+    await page.keyboard.press('ArrowDown');
+    check('keyboard can open and navigate the tab menu',
+      await page.$eval(closeOthers, el => el === document.activeElement));
+    await page.click('main h1');
+    await page.waitForSelector(menu, { hidden: true });
+
+    await page.click(tab, { button: 'right' });
+    await page.click(openRepo);
+    await page.waitForFunction(account => location.pathname === '/repository/2' &&
+      new URLSearchParams(location.search).get('account') === account, { timeout: 5000 }, primaryConnection.id);
+    check('Open repository uses the tab’s project and account without closing tabs', await tabCount() === count);
+    await openPath(mrPath);
+    await page.waitForSelector(tab, { visible: true });
+    await page.click(tab, { button: 'right' });
+    await page.waitForSelector(menu, { visible: true });
+    if (screenshotDir) await page.screenshot({
+      path: `${screenshotDir}/githome-tab-menu.png`,
+      clip: { x: 0, y: 0, width: 1280, height: 155 },
+    });
+    await page.click(closeOthers);
+    await page.waitForFunction((tab, path) =>
+      location.pathname === path && document.querySelectorAll('.workbench-tab-target').length === 1 &&
+      document.querySelector(tab)?.getAttribute('aria-current') === 'page', { timeout: 5000 }, tab, path);
+    check('Close other tabs keeps and activates the chosen tab and keeps Home', Boolean(await page.$('.workbench-tab-home')));
+    await page.click(tab, { button: 'right' });
+    check('Close other tabs is disabled when only one tab is open', await page.$eval(closeOthers, button => button.disabled));
+    await page.keyboard.press('Escape');
+  } finally {
+    await page.setViewport(viewport);
+  }
+} catch (error) {
+  check('workspace tab context menu', false, String(error));
+}
+
+try {
+  await checkRequestDescription({ page, base: BASE, check, screenshotDir });
+} catch (error) {
+  check('expandable MR description', false, String(error));
 }
 
 try {

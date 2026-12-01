@@ -1,0 +1,24 @@
+.mr-description-preview {
+  overflow: clip;
+}
+
+.mr-description-preview[data-collapsed] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 100px), transparent calc(100% - 36px));
+}
+
+.mr-description-toggle {
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.mr-description-preview[data-collapsed] + .mr-description-toggle {
+  position: absolute;
+  inset: auto 0 0;
+  padding-top: 0;
+  pointer-events: none;
+}
+
+.mr-description-toggle > button {
+  pointer-events: auto;
+}

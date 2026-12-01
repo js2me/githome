@@ -8,6 +8,7 @@ import {
   pipelineSelectionKey,
   type SelectedPipeline,
 } from '../../../../model/pipelines/select-pipelines';
+import { MrPipelineCard } from './mr-pipeline-card';
 
 const pipelineKindLabel = (kind: SelectedPipeline['kind']) =>
   kind === 'mr'
@@ -19,8 +20,16 @@ const pipelineKindLabel = (kind: SelectedPipeline['kind']) =>
 export const MrPipelines = observer(
   ({ model }: { model: MergeRequestDetailVM }) => {
     const manager = model.pipelines;
-    const { selected, cards, history, hasError, historyLoading } = manager;
-    const visibleCards = cards.length ? cards : history.slice(0, 1);
+    const {
+      selected,
+      visibleCards,
+      environmentPipeline,
+      history,
+      hasError,
+      historyLoading,
+    } = manager;
+    const environmentKey =
+      environmentPipeline && pipelineSelectionKey(environmentPipeline);
     const project = model.parentViewModel.project;
     const sameProject = selected?.projectId === model.markdownScope.projectId;
     const item = (entry: SelectedPipeline) => ({
@@ -35,6 +44,16 @@ export const MrPipelines = observer(
     return (
       <PipelinesSection
         cards={visibleCards.map(item)}
+        renderCard={(card, index) => (
+          <MrPipelineCard
+            card={card}
+            pipeline={visibleCards[index].pipeline}
+            stages={manager.stagesFor(visibleCards[index])}
+            environments={
+              card.key === environmentKey ? manager.environments : undefined
+            }
+          />
+        )}
         loading={historyLoading}
         empty={!history.length}
         error={hasError}

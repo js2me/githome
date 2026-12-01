@@ -179,6 +179,13 @@
   color: var(--color-accent-blue);
 }
 
+@media (hover: hover), (pointer: none) {
+  .mr-reviewer:not(:hover, :focus-within) .mr-reviewer-remove {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 @container (inline-size >= 38rem) {
   .mr-review-people:has(> :nth-child(2)) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

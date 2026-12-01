@@ -1,0 +1,6 @@
+@media (hover: hover), (pointer: none) {
+  .mr-label-item:not(:hover, :focus-within) .mr-label-remove {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

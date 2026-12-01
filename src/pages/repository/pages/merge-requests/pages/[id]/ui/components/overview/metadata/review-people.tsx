@@ -1,4 +1,4 @@
-import { Pencil } from '@gravity-ui/icons';
+import { Plus } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { MergeRequestApprovalView } from '@/shared/lib/gitlab/merge-request-approval-view';
 import { t } from '@/shared/lib/i18n';
@@ -16,6 +16,7 @@ export const ReviewPeople = observer(
     approvals: MergeRequestApprovalView | null;
   }) => {
     const approvers = approvals?.approved_by ?? [];
+    const error = metadata.field === null && metadata.errorFor('reviewers');
     const approvedIds = new Set(approvers.map(({ user }) => user.id));
     const reviewers = new Map(
       (approvals?.reviewers ?? []).map(
@@ -34,37 +35,51 @@ export const ReviewPeople = observer(
       <>
         <div className="mr-review-people">
           <div className="min-w-0">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-semibold text-fg-muted text-sm">
-                {t('review.reviewers')}
-              </h3>
+            <h3 className="mb-2 font-semibold text-fg-muted text-sm">
+              {t('review.reviewers')}
+            </h3>
+            <ul className="flex flex-wrap items-center gap-x-4 gap-y-2">
               {metadata.canUpdate && (
-                <button
-                  type="button"
-                  className="glass-control inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs"
-                  aria-haspopup="dialog"
-                  aria-label={t('mrMetadata.editReviewers')}
-                  disabled={metadata.busy}
-                  onClick={() => metadata.open('reviewers')}
-                >
-                  <Pencil className="size-3.5" aria-hidden />
-                  {t('mrMetadata.edit')}
-                </button>
+                <li>
+                  <button
+                    type="button"
+                    className="glass-control grid size-8 place-items-center rounded-full"
+                    aria-haspopup="dialog"
+                    aria-label={t('mrMetadata.addReviewers')}
+                    title={t('mrMetadata.addReviewers')}
+                    disabled={metadata.busy}
+                    onClick={() => metadata.open('reviewers')}
+                  >
+                    <Plus className="size-4" aria-hidden />
+                  </button>
+                </li>
               )}
-            </div>
-            {reviewers.size ? (
-              <ul className="flex flex-wrap gap-x-4 gap-y-2">
-                {Array.from(reviewers.values(), (reviewer) => (
-                  <Reviewer
-                    key={reviewer.user.id}
-                    reviewer={reviewer}
-                    approved={approvedIds.has(reviewer.user.id)}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p className="text-fg-muted text-xs">
-                {t('mrMetadata.noReviewers')}
+              {Array.from(reviewers.values(), (reviewer) => (
+                <Reviewer
+                  key={reviewer.user.id}
+                  reviewer={reviewer}
+                  approved={approvedIds.has(reviewer.user.id)}
+                  onRemove={
+                    metadata.canUpdate && reviewer.user.username
+                      ? () =>
+                          void metadata.removeReviewer(reviewer.user.username)
+                      : undefined
+                  }
+                  removeDisabled={metadata.busy}
+                />
+              ))}
+              {!reviewers.size && (
+                <li className="text-fg-muted text-xs">
+                  {t('mrMetadata.noReviewers')}
+                </li>
+              )}
+            </ul>
+            {error && (
+              <p
+                role="alert"
+                className="mt-2 whitespace-pre-line text-[var(--color-danger-fg)] text-xs"
+              >
+                {error}
               </p>
             )}
           </div>

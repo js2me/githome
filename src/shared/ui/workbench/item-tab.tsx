@@ -14,6 +14,8 @@ export function WorkbenchItemTab({
   icon = <CodePullRequest className="size-4 text-brand" aria-hidden />,
   onSelect,
   onClose,
+  onOpenMenu,
+  menuExpanded,
 }: {
   label: string;
   title: string;
@@ -26,11 +28,22 @@ export function WorkbenchItemTab({
   icon?: ReactNode;
   onSelect: () => void;
   onClose: (element: HTMLElement) => void;
+  onOpenMenu?: (trigger: HTMLButtonElement, x: number, y: number) => void;
+  menuExpanded?: boolean;
 }) {
   return (
     <div
       className="workbench-tab workbench-item-tab"
       data-current={current}
+      onContextMenu={(event) => {
+        if (!onOpenMenu) return;
+        const trigger = event.currentTarget.querySelector<HTMLButtonElement>(
+          '.workbench-tab-target',
+        );
+        if (!trigger) return;
+        event.preventDefault();
+        onOpenMenu(trigger, event.clientX, event.clientY);
+      }}
       onMouseDown={(event) => {
         if (event.button === 1) event.preventDefault();
       }}
@@ -45,8 +58,22 @@ export function WorkbenchItemTab({
         type="button"
         title={label}
         aria-current={current ? 'page' : undefined}
+        aria-haspopup={onOpenMenu ? 'menu' : undefined}
+        aria-expanded={onOpenMenu ? Boolean(menuExpanded) : undefined}
         className="workbench-tab-target"
         onClick={onSelect}
+        onKeyDown={(event) => {
+          if (
+            !onOpenMenu ||
+            (event.key !== 'ContextMenu' &&
+              !(event.shiftKey && event.key === 'F10'))
+          )
+            return;
+          event.preventDefault();
+          const trigger = event.currentTarget;
+          const bounds = trigger.getBoundingClientRect();
+          onOpenMenu(trigger, bounds.left, bounds.bottom);
+        }}
       >
         {icon}
         {avatar}

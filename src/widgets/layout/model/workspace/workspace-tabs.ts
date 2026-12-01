@@ -1,19 +1,34 @@
-import { actionBound, computed } from 'mobx';
+import { actionBound, computed, reaction } from 'mobx';
 import {
+  isForgePullRequestNavItem,
   isRepositoryNavGroup,
   isWorkspaceTab,
+  selectWorkspaceTab,
   WorkspaceVM,
 } from '@/features/workspace-navigation';
-
+import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { WorkbenchTabFocus } from '@/shared/ui/workbench/model/tab-focus';
+import { WorkspaceTabMenu } from './workspace-tab-menu';
 
 export class WorkspaceTabsVM extends WorkspaceVM {
   readonly tabFocus = new WorkbenchTabFocus(
     window.githomeDesktop?.platform === 'darwin',
   );
+  readonly tabMenu = new WorkspaceTabMenu();
 
   willMount() {
     this.tabFocus.connectShortcuts(window, this.unmountSignal);
+    this.tabMenu.connect(window, this.unmountSignal);
+    reaction(
+      () => {
+        const tab = this.tabMenu.context?.tab;
+        return tab && !this.items.some(({ id }) => id === tab.id);
+      },
+      (removed) => {
+        if (removed) this.tabMenu.close();
+      },
+      { signal: this.unmountSignal },
+    );
   }
 
   didUnmount() {
@@ -37,5 +52,36 @@ export class WorkspaceTabsVM extends WorkspaceVM {
   @actionBound
   openHome() {
     this.globals.navigation.tabState.openHome();
+  }
+
+  @actionBound
+  openTabRepository() {
+    const tab = this.tabMenu.context?.tab;
+    if (!tab) return;
+    this.tabMenu.close(true);
+    const { navigation, routes } = this.globals;
+    navigation.tabState.rememberPosition();
+    if (isForgePullRequestNavItem(tab)) {
+      navigation.forge.selectRepository(tab.payload);
+      return;
+    }
+    const { projectId, connectionId } = tab.payload;
+    void routes.repository.open(
+      { projectId: String(projectId) },
+      { mergeQuery: false, query: accountQuery(connectionId) },
+    );
+  }
+
+  @actionBound
+  closeOtherTabs() {
+    const tab = this.tabMenu.context?.tab;
+    if (!tab) return;
+    const others = this.items.filter(({ id }) => id !== tab.id);
+    this.tabMenu.close(true);
+    if (!others.length) return;
+    selectWorkspaceTab(this.globals, tab);
+    this.globals.stores.navTree.removeItems(
+      new Set(others.map(({ id }) => id)),
+    );
   }
 }

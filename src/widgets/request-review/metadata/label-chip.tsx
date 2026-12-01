@@ -1,3 +1,5 @@
+import { cn } from '@/shared/lib/cn';
+
 export interface RequestLabel {
   name: string;
   color?: string;
@@ -23,13 +25,22 @@ const foreground = (hex: string) => {
     : '#fff';
 };
 
-export const LabelChip = ({ label }: { label: RequestLabel }) => {
+export const LabelChip = ({
+  label,
+  className,
+}: {
+  label: RequestLabel;
+  className?: string;
+}) => {
   const hex = hexColor(label.color);
   const split = label.name.lastIndexOf('::');
   const scoped = split > 0 && split < label.name.length - 2;
   return (
     <span
-      className="inline-flex min-w-0 max-w-full overflow-hidden rounded-full bg-[var(--glass-selected)] font-medium text-fg-default text-xs [overflow-wrap:anywhere]"
+      className={cn(
+        'inline-flex min-w-0 max-w-full overflow-hidden rounded-full bg-[var(--glass-selected)] font-medium text-fg-default text-xs [overflow-wrap:anywhere]',
+        className,
+      )}
       style={
         hex ? { backgroundColor: `#${hex}`, color: foreground(hex) } : undefined
       }

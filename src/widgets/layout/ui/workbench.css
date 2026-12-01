@@ -184,6 +184,42 @@
   color: var(--color-fg-default);
 }
 
+.workbench-tab-menu {
+  position: fixed;
+  z-index: 100;
+  display: grid;
+  min-width: min(13rem, calc(100vw - 12px));
+  max-width: calc(100vw - 12px);
+  max-height: calc(100dvh - 12px);
+  padding: 4px;
+  overflow: auto;
+  border-radius: 8px;
+}
+
+.workbench-tab-menu > button {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: var(--color-fg-default);
+  text-align: start;
+  font-size: 13px;
+}
+
+.workbench-tab-menu > button:not(:disabled):is(:hover, :focus) {
+  background: var(--glass-hover);
+}
+
+.workbench-tab-menu > button:not(:disabled) {
+  cursor: pointer;
+}
+
+.workbench-tab-menu > button:disabled {
+  opacity: 0.5;
+}
+
 .workbench-tabs :focus-visible,
 .workbench-sections :focus-visible {
   outline-offset: -2px;

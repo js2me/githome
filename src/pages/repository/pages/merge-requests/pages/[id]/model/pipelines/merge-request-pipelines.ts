@@ -1,10 +1,13 @@
 import { actionBound, computed, observable } from 'mobx';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
+import { pipelineProjectPath } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
 import {
   createBranchPipelinesQuery,
   createMergeRequestPipelinesQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
 import type { Globals } from '@/shared/model/globals';
+import { MergeRequestEnvironments } from './merge-request-environments';
+import { createPipelineStageStatusesQuery } from './pipeline-stage-statuses';
 import {
   mergeRequestHeadSha,
   pipelineHistory,
@@ -16,6 +19,7 @@ import {
 interface Options {
   globals: Globals;
   abortSignal: AbortSignal;
+  projectPath: () => string;
   target: () => { projectId: number; mr: GitLabMergeRequestDC } | null;
 }
 
@@ -24,6 +28,8 @@ const polling = { refetchInterval: 15_000, staleTime: 5000, retry: false };
 export class MergeRequestPipelines {
   private readonly mrRuns;
   private readonly branchRuns;
+  private readonly stageQueries;
+  readonly environments;
   @observable private accessor selection: {
     scope: string;
     item: SelectedPipeline;
@@ -71,6 +77,35 @@ export class MergeRequestPipelines {
       },
       queryOptions: polling,
     });
+    this.stageQueries = [0, 1].map((index) =>
+      createPipelineStageStatusesQuery({
+        globals,
+        abortSignal,
+        params: () => {
+          const card = this.visibleCards[index];
+          const connection = globals.stores.settings.activeConnection;
+          if (!card || !connection) return null;
+          const projectPath =
+            card.projectId === target()?.projectId
+              ? options.projectPath()
+              : pipelineProjectPath(
+                  connection.gitlabUrl,
+                  card.pipeline.web_url,
+                );
+          return projectPath
+            ? { projectPath, pipelineId: card.pipeline.id }
+            : null;
+        },
+      }),
+    );
+    this.environments = new MergeRequestEnvironments({
+      globals,
+      abortSignal,
+      context: target,
+      currentPipeline: () => this.environmentPipeline,
+      projectPath: options.projectPath,
+      refreshPipelines: this.refresh,
+    });
   }
 
   @computed
@@ -84,6 +119,30 @@ export class MergeRequestPipelines {
           this.branchRuns.data ?? [],
         )
       : [];
+  }
+
+  @computed
+  get visibleCards() {
+    return this.cards.length ? this.cards : this.history.slice(0, 1);
+  }
+
+  @computed
+  get environmentPipeline() {
+    const mr = this.options.target()?.mr;
+    if (!mr) return undefined;
+    const candidates = mr.state === 'merged' ? this.visibleCards : this.cards;
+    return (
+      candidates.find(({ pipeline }) => pipeline.id === mr.head_pipeline?.id) ??
+      candidates[0]
+    );
+  }
+
+  stagesFor(card: SelectedPipeline) {
+    const key = pipelineSelectionKey(card);
+    const index = this.visibleCards.findIndex(
+      (entry) => pipelineSelectionKey(entry) === key,
+    );
+    return this.stageQueries[index]?.data ?? [];
   }
 
   @computed

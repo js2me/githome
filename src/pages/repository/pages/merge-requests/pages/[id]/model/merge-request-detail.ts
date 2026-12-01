@@ -20,6 +20,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   readonly pipelines = new MergeRequestPipelines({
     globals: this.globals,
     abortSignal: this.unmountSignal,
+    projectPath: () => this.markdownScope.projectPath,
     target: () => {
       const projectId = this.markdownScope.projectId;
       const mr = this.parentViewModel.mrInfo.mergeRequestDetail;

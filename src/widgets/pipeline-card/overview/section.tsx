@@ -1,5 +1,5 @@
 import { observer } from 'mobx-react-lite';
-import { type ReactNode, useId } from 'react';
+import { Fragment, type ReactNode, useId } from 'react';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { PipelineCard } from './card';
@@ -21,6 +21,7 @@ export const PipelinesSection = observer(
     empty,
     error,
     children,
+    renderCard,
     provider = 'gitlab',
   }: {
     cards: readonly PipelineRunItem[];
@@ -28,6 +29,7 @@ export const PipelinesSection = observer(
     empty: boolean;
     error: boolean;
     children?: ReactNode;
+    renderCard?: (item: PipelineRunItem, index: number) => ReactNode;
     provider?: 'github' | 'gitlab';
   }) => {
     const titleId = useId();
@@ -40,17 +42,21 @@ export const PipelinesSection = observer(
         <h2 id={titleId} className="font-semibold text-fg-muted text-sm">
           {t('pipelines.pipelines')}
         </h2>
-        {cards.map(({ key, id, status, href, name, open }) => (
-          <PipelineCard
-            key={key}
-            id={id}
-            status={status}
-            href={href}
-            label={name}
-            onOpen={open}
-            provider={provider}
-          />
-        ))}
+        {cards.map((card, index) =>
+          renderCard ? (
+            <Fragment key={card.key}>{renderCard(card, index)}</Fragment>
+          ) : (
+            <PipelineCard
+              key={card.key}
+              id={card.id}
+              status={card.status}
+              href={card.href}
+              label={card.name}
+              onOpen={card.open}
+              provider={provider}
+            />
+          ),
+        )}
         {error ? (
           <StatusMessage error>
             {t('pipelines.couldNotLoadAllPipelines')}

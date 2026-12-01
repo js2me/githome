@@ -1,4 +1,4 @@
-import { Check } from '@gravity-ui/icons';
+import { Check, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
@@ -37,23 +37,42 @@ export const Reviewer = observer(
   ({
     reviewer,
     approved,
+    onRemove,
+    removeDisabled,
   }: {
     reviewer: {
       user: { name: string; avatar_url?: string | null };
       state: string;
     };
     approved: boolean;
+    onRemove?: () => void;
+    removeDisabled?: boolean;
   }) => {
     const requestedChanges = reviewer.state === 'requested_changes';
     const status = approved && !requestedChanges ? 'approved' : reviewer.state;
     const state = reviewerStates[status];
     return (
-      <li className="flex min-w-0 max-w-full items-center gap-2">
-        <GitlabAvatar
-          className="size-7 shrink-0 rounded-full object-cover"
-          name={reviewer.user.name}
-          avatarUrl={reviewer.user.avatar_url}
-        />
+      <li className="mr-reviewer flex min-w-0 max-w-full items-center gap-2">
+        <span className="relative flex shrink-0">
+          <GitlabAvatar
+            className="size-7 shrink-0 rounded-full object-cover"
+            name={reviewer.user.name}
+            avatarUrl={reviewer.user.avatar_url}
+          />
+          {onRemove && (
+            <button
+              type="button"
+              className="glass-control absolute -end-1.5 -top-1.5 mr-reviewer-remove grid size-5 place-items-center rounded-full hover:text-[var(--color-danger-fg)]"
+              aria-label={t('forge.removeReviewer', {
+                name: reviewer.user.name,
+              })}
+              disabled={removeDisabled}
+              onClick={onRemove}
+            >
+              <Xmark className="size-3" aria-hidden />
+            </button>
+          )}
+        </span>
         <span className="grid min-w-0 gap-0.5">
           <span className="font-medium text-[13px] leading-tight [overflow-wrap:anywhere]">
             {reviewer.user.name}
