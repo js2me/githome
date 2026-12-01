@@ -156,11 +156,17 @@ export class FileReviewState {
     );
     this.disposers.push(
       reaction(
-        () => (this.verifying ? null : this.checked),
-        (reviewed) => {
-          if (reviewed !== null) this.payload?.onReviewedChange(reviewed);
+        // An explicit unmark suppresses auto-review even if already unchecked.
+        () =>
+          [
+            this.verifying ? null : this.checked,
+            this.pending === false,
+          ] as const,
+        ([reviewed, unmarking]) => {
+          if (reviewed !== null)
+            this.payload?.onReviewedChange(reviewed, unmarking);
         },
-        { fireImmediately: true },
+        { equals: compareShallow, fireImmediately: true },
       ),
     );
   }

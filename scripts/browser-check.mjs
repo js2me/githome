@@ -9,6 +9,7 @@
  *         GITHOME_SCREENSHOTS=/existing/folder captures the workspace with mock data
  *         GITHOME_PIPELINE_PARITY=1 runs only the GitLab pipeline parity check
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
+ *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
  *
  * How it works: injects a fake connection into localStorage
  * (`githome:connections` -> gitlab.mock) and intercepts all
@@ -50,6 +51,7 @@ import { mockProxy } from './browser/mock-proxy.mjs';
 import { checkPipelineEnvironments, createEnvironmentFixture } from './browser/pipeline-environments.mjs';
 import { checkPipelineParity, createPipelineParityFixture } from './browser/pipeline-parity.mjs';
 import { checkRequestDescription, descriptionFixture, descriptionFixtureHtml } from './browser/request-description.mjs';
+import { checkAutoReviewComments } from './browser/review/auto-review-comments.mjs';
 import { checkVideoAttachment, videoAttachmentApiPath, videoAttachmentBody, videoAttachmentBytes, videoAttachmentHtml } from './browser/video-attachment.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:1420';
@@ -58,6 +60,7 @@ const environmentFixture = createEnvironmentFixture();
 const reviewPerf = process.env.GITHOME_REVIEW_PERF === '1';
 const pipelineParityOnly = process.env.GITHOME_PIPELINE_PARITY === '1';
 const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
+const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
 let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
@@ -654,6 +657,19 @@ const route = (url, postData, token, method) => {
       ...sourceReviewDiscussions,
     ];
   }
+  const replyThreadId = p.match(/^\/api\/v4\/projects\/1\/merge_requests\/157\/discussions\/(source-review-\d+)\/notes$/)?.[1];
+  if (replyThreadId && method === 'POST') {
+    const discussion = sourceReviewDiscussions.find(({ id }) => id === replyThreadId);
+    if (discussion) {
+      const { body } = JSON.parse(postData);
+      const note = {
+        id: 18000 + Number(replyThreadId.split('-').at(-1)) * 100 + discussion.notes.length,
+        body, author: accountProfiles.get(token), created_at: new Date().toISOString(),
+      };
+      discussion.notes.push(note);
+      return note;
+    }
+  }
   if (p.endsWith('/merge_requests/169')) return mr(169, 'MR opened by link', AUTHORS[0]);
   if (p.endsWith('/merge_requests/159')) {
     return {
@@ -867,7 +883,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !pipelineParityOnly && !diffSearchOnly) {
+if (!reviewPerf && !pipelineParityOnly && !diffSearchOnly && !autoReviewCommentsOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1161,6 +1177,41 @@ if (reviewPerf) {
     await browser.close();
   }
   process.exit(0);
+}
+
+const runAutoReviewComments = async () => {
+  const viewport = page.viewport();
+  const previousDiscussionCount = sourceReviewDiscussions.length;
+  const previousReviewWriteCount = reviewWrites.length;
+  const previousReviewNote = reviewNote;
+  const previousCommentsEnabled = reviewCommentsEnabled;
+  reviewNote = undefined;
+  reviewCommentsEnabled = true;
+  try {
+    await page.setViewport({ width: 1280, height: 1050 });
+    await checkAutoReviewComments({
+      page, check, mrUrl: `${BASE}/repository/1/merge-requests/157`,
+      change: tsxChange, otherChange: generatedChange, getReviewBody: () => reviewNote?.body,
+    });
+  } catch (error) {
+    check('commenting with automatic diff review', false, error.stack ?? String(error));
+  } finally {
+    sourceReviewDiscussions.length = previousDiscussionCount;
+    reviewWrites.length = previousReviewWriteCount;
+    reviewCommentsEnabled = previousCommentsEnabled;
+    reviewNote = previousReviewNote;
+    await page.setViewport(viewport);
+  }
+};
+
+if (autoReviewCommentsOnly) {
+  try {
+    await runAutoReviewComments();
+    check('auto-review comments have no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -3049,6 +3100,8 @@ try {
 } finally {
   await page.evaluate(() => localStorage.removeItem('githome:changes-file-tree:group-by-category'));
 }
+
+await runAutoReviewComments();
 
 try {
   const mrUrl = `${BASE}/repository/1/merge-requests/157`;

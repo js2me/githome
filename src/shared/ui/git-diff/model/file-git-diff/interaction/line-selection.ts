@@ -177,7 +177,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
     }
 
     const formKey = this.formKey;
-    const success = await this.file.parent.payload.onAddComment(input);
+    const success = await this.file.comments.addComment(input);
 
     if (
       success &&

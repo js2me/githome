@@ -27,7 +27,7 @@ export const MrDiscussionPanel = observer(
             resolvingDiscussionId={info.resolvingDiscussionId}
             onReplyDiscussion={
               model.parentViewModel.project
-                ? info.replyToDiscussionAndReopen
+                ? model.replyToDiscussion
                 : undefined
             }
             replyingDiscussionId={info.replyingDiscussionId}

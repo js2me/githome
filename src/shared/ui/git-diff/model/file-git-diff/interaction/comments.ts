@@ -1,4 +1,5 @@
 import { actionBound, computed } from 'mobx';
+import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
 import type { FileGitDiff } from '..';
 
 export class FileGitDiffComments {
@@ -19,6 +20,37 @@ export class FileGitDiffComments {
   }
 
   constructor(private readonly file: FileGitDiff) {}
+
+  private async post(send: () => Promise<boolean>) {
+    const { parent, change } = this.file;
+    const { autoReviewEnabled, fileReview } = parent.payload;
+    const posted = await send();
+    if (
+      posted &&
+      autoReviewEnabled &&
+      fileReview &&
+      !parent.unmountSignal.aborted
+    )
+      fileReview.store.setReviewed(
+        change,
+        fileReview.head,
+        fileReview.base,
+        false,
+      );
+    return posted;
+  }
+
+  addComment(input: CreateDiffCommentInput) {
+    return this.post(() => this.file.parent.payload.onAddComment(input));
+  }
+
+  @actionBound
+  replyToThread(discussionId: string, body: string) {
+    const { onReplyThread } = this.file.parent.payload;
+    return onReplyThread
+      ? this.post(() => onReplyThread(discussionId, body))
+      : Promise.resolve(false);
+  }
 
   @actionBound
   toggleFileCommentOpen() {
@@ -43,7 +75,7 @@ export class FileGitDiffComments {
     }
 
     const { change } = this.file.meta;
-    const success = await this.file.parent.payload.onAddComment({
+    const success = await this.addComment({
       body: trimmedBody,
       oldPath: change.old_path,
       newPath: change.new_path,

@@ -276,7 +276,7 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
               )}
               onResolveThread={onResolveThread}
               resolvingDiscussionId={resolvingDiscussionId}
-              onReplyThread={onReplyThread}
+              onReplyThread={onReplyThread ? comments.replyToThread : undefined}
               replyingDiscussionId={replyingDiscussionId}
               replyErrorDiscussionId={replyErrorDiscussionId}
               replyError={replyError}

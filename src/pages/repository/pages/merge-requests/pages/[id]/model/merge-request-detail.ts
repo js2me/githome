@@ -5,6 +5,7 @@ import type { GitLabNoteDC, GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { invalidateProjectMergeRequests } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
+import { positionMatchesChange } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import {
   type DiscussionChangeEvent,
   getDiscussionChangeEvents,
@@ -109,6 +110,32 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   readonly filesPane = new MrFilesPane(this.reviewSession);
   readonly autoReview = new AutoReviewMode(this.reviewSession.autoReview);
   private scrollFrame = 0;
+
+  @actionBound
+  async replyToDiscussion(discussionId: string, body: string) {
+    const { mrInfo } = this.parentViewModel;
+    const detail = this.autoReview.enabled ? mrInfo.detailView : null;
+    const discussion = detail?.discussions?.find(
+      ({ id }) => id === discussionId,
+    );
+    const position = discussion && getDiscussionPosition(discussion);
+    const change =
+      position &&
+      (detail?.changes.find(
+        ({ old_path, new_path }) =>
+          old_path === position.old_path && new_path === position.new_path,
+      ) ??
+        detail?.changes.find((file) => positionMatchesChange(position, file)));
+    const posted = await mrInfo.replyToDiscussionAndReopen(discussionId, body);
+    if (posted && change && detail?.headRef && !this.unmountSignal.aborted)
+      mrInfo.reviewedFiles.setReviewed(
+        change,
+        detail.headRef,
+        detail.baseRef ?? null,
+        false,
+      );
+    return posted;
+  }
 
   @actionBound
   selectFile(fileKey: string) {

@@ -91,7 +91,9 @@ export const VirtualDiffRowView = observer(
           }
           onResolveThread={payload.onResolveThread}
           resolvingDiscussionId={payload.resolvingDiscussionId}
-          onReplyThread={payload.onReplyThread}
+          onReplyThread={
+            payload.onReplyThread ? file.comments.replyToThread : undefined
+          }
           replyingDiscussionId={payload.replyingDiscussionId}
           replyErrorDiscussionId={payload.replyErrorDiscussionId}
           replyError={payload.replyError}
