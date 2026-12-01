@@ -221,6 +221,25 @@ jobs:
           merge-multiple: true
           path: release-artifacts
 
+      - name: Validate Windows update artifacts
+        working-directory: release-artifacts
+        run: |
+          ruby -ryaml <<'RUBY'
+          manifest = YAML.safe_load_file('latest.yml')
+          version = ENV.fetch('GITHOME_RELEASE_VERSION')
+          abort "Windows update manifest must advertise version #{version}" unless manifest.fetch('version') == version
+
+          installers = manifest.fetch('files').map { |file| file.fetch('url') }
+          abort 'Windows update manifest path must match a files entry' unless installers.include?(manifest.fetch('path'))
+
+          installers.each do |installer|
+            abort "Windows installer name is not safe for GitHub Releases: #{installer.inspect}" unless installer.match?(/\A[A-Za-z0-9][A-Za-z0-9._-]*\.exe\z/)
+            [installer, "#{installer}.blockmap"].each do |artifact|
+              abort "Windows update manifest references a missing artifact: #{artifact}" unless File.file?(artifact)
+            end
+          end
+          RUBY
+
       - name: Package Chrome extension
         working-directory: extensions/chrome
         run: zip -q ../../release-artifacts/githome-chrome.zip manifest.json *.html *.css *.js content/*.js icons/*.png
