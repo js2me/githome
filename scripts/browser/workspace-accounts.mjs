@@ -64,7 +64,8 @@ try {
     return request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
   await mockProxy(page, '*/git-proxy/*', async (request) => {
-    const [, , host, , , ...segments] = new URL(request.url()).pathname.split('/');
+    const pathname = new URL(request.url()).pathname;
+    const [, , host, , , ...segments] = pathname.split('/');
     const path = '/' + segments.join('/');
     const id = host.split('.')[0];
     const headers = request.headers();
@@ -92,8 +93,22 @@ try {
       created_at: date, updated_at: date, web_url: `https://${host}/team/demo/-/issues/7`,
     };
     if (path.startsWith('/projects/')) reads.push({ id, token, path });
+    const usageProjects = [80, 78, 79].map(projectId => ({
+      ...project,
+      id: projectId,
+      name: `Project ${projectId}`,
+      path_with_namespace: `team/project-${projectId}`,
+      web_url: `https://${host}/team/project-${projectId}`,
+    }));
     let body = [];
     if (path === '/user') body = user;
+    else if (path.endsWith('/contributed_projects')) body = usageProjects;
+    else if (pathname.endsWith('/api/graphql') && request.postData()?.includes('GitHomeFrecentProjects')) {
+      body = id === 'alpha'
+        ? { data: { frecentProjects: [{ id: 'gid://gitlab/Project/78' }, { id: 'gid://gitlab/Project/80' }] } }
+        : { errors: [{ message: 'Field frecentProjects does not exist', extensions: { code: 'undefinedField' } }] };
+    }
+    else if (/^\/projects\/(78|79|80)$/.test(path)) body = usageProjects.find(project => path.endsWith(`/${project.id}`));
     else if (path === '/projects/77' || path === '/projects/team%2Fdemo') body = project;
     else if (path.endsWith('/repository/readme')) body = { file_name: 'README.md', content: '# Demo' };
     else if (path === '/projects/77/merge_requests') body = [mr];
@@ -460,9 +475,33 @@ try {
   await back(false, '/');
   await page.evaluate(() => window.sendAndroidBack(false));
   await page.waitForFunction(() => window.androidMinimized);
+
+  stage = 'rank projects from the GitLab visit history';
+  const waitProjectOrder = order => page.waitForFunction(expected =>
+    Array.from(document.querySelectorAll('.home-project-row'), row => row.title).join(',') ===
+      expected.map(id => `team/project-${id}`).join(','),
+    {}, order);
+  await page.goto(url('/', 'alpha'));
+  await waitProjectOrder([78, 80, 79]);
+
+  stage = 'rank projects by local usage when GitLab lacks visit history';
+  await page.goto(url('/', 'beta'));
+  await waitProjectOrder([80, 78, 79]);
+  const visit = async id => {
+    await page.locator(`.home-project-row[title="team/project-${id}"]`).click();
+    await page.waitForFunction(path => location.pathname === path, {}, `/repository/${id}`);
+    await page.locator('header .workbench-brand').click();
+    await page.waitForFunction(() => location.pathname === '/');
+  };
+  await visit(79);
+  await visit(79);
+  await visit(78);
+  await waitProjectOrder([79, 78, 80]);
+  await page.reload();
+  await waitProjectOrder([79, 78, 80]);
   assert.deepEqual(errors, []);
 
-  console.log('Cross-account workspace passed for keyboard tab selection, drafts, pipeline filters, history, desktop links, Android Back and pull-to-refresh.');
+  console.log('Cross-account workspace passed, including project ranking from GitLab and local history.');
 } catch (error) {
   const content = await page.$eval('body', (body) => body.innerText.trim().slice(0, 1000));
   throw new Error(`Failed to ${stage} at ${page.url()}\n${content}\n${errors.join('\n')}`, { cause: error });

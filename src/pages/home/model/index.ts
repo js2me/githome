@@ -8,6 +8,7 @@ import {
   type Workspace,
   WorkspaceVM,
 } from '@/features/workspace-navigation';
+import { createFrequentProjectIdsQuery } from '@/shared/api/gitlab/queries/projects';
 import type { LayoutVM } from '@/widgets/layout';
 import {
   GitlabProjectsList,
@@ -17,6 +18,7 @@ import { InboxCommandModel } from './inbox-command';
 
 export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
   readonly gitlabProjectsList: GitlabProjectsList;
+  private readonly frequentProjectIds;
   readonly reviewInbox: ReviewInbox;
   readonly command: InboxCommandModel;
   @observable accessor projectFilter = '';
@@ -27,6 +29,10 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
       globals,
       abortSignal: this.unmountSignal,
     });
+    this.frequentProjectIds = createFrequentProjectIdsQuery(
+      globals,
+      this.unmountSignal,
+    );
     this.reviewInbox = new ReviewInbox(
       globals,
       this.unmountSignal,
@@ -67,12 +73,23 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
   @computed
   get visibleProjects() {
     const query = this.projectFilter.trim().toLowerCase();
-    return this.gitlabProjectsList.projects.filter(
-      ({ name, data }) =>
-        !query ||
-        name.toLowerCase().includes(query) ||
-        data.path_with_namespace.toLowerCase().includes(query),
-    );
+    const orderedIds = new Set([
+      ...(this.frequentProjectIds.data ?? []),
+      ...this.globals.stores.repository.frequentlyUsedProjectIds,
+    ]);
+    const ranks = new Map(Array.from(orderedIds, (id, index) => [id, index]));
+    return this.gitlabProjectsList.projects
+      .filter(
+        ({ name, data }) =>
+          !query ||
+          name.toLowerCase().includes(query) ||
+          data.path_with_namespace.toLowerCase().includes(query),
+      )
+      .sort(
+        (a, b) =>
+          (ranks.get(a.data.id) ?? ranks.size) -
+          (ranks.get(b.data.id) ?? ranks.size),
+      );
   }
 
   @computed

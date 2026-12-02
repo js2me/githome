@@ -2,12 +2,36 @@ import type {
   GitLabProjectDC,
   GitLabProjectReadmeDC,
 } from '@/shared/api/gitlab/data-contracts';
-import { defineGitlabQuery } from '@/shared/api/gitlab/queries/core/define-query';
 import type { FetchQueryParams } from '@/shared/lib/query/create-fetch-query';
+import { getFrequentProjectIds } from '../endpoints/projects/get-frequent-projects';
+import {
+  createGitlabApiQuery,
+  type GitlabQueryContext,
+} from './core/create-query';
 import {
   defineGitlabListQuery,
+  defineGitlabQuery,
   defineInfiniteGitlabQuery,
 } from './core/define-query';
+import { gitlabConnectionKey } from './core/keys';
+
+export const createFrequentProjectIdsQuery = (
+  globals: GitlabQueryContext,
+  abortSignal: AbortSignal,
+) =>
+  createGitlabApiQuery({
+    globals,
+    abortSignal,
+    params: () => ({}),
+    queryKey: ({ connection }) => [
+      'frecent-projects',
+      ...gitlabConnectionKey(connection),
+    ],
+    queryFn: ({ connection, signal }) =>
+      getFrequentProjectIds(connection, signal),
+    // Older GitLab versions may not have this GraphQL field.
+    queryOptions: { staleTime: 10 * 60 * 1000, retry: false },
+  });
 
 export const createProjectRawReadmeQuery = defineGitlabQuery<
   GitLabProjectReadmeDC | null,

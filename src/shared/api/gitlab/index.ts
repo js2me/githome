@@ -1,5 +1,3 @@
-import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import type { GitLabProjectDC } from './data-contracts';
 import { renderMarkdown } from './endpoints/markdown/render-markdown';
 import { getMergeRequestApprovalSummaries } from './endpoints/merge-requests/approvals/get-merge-request-approval-summaries';
 import { getMergeRequestDiscussionSummaries } from './endpoints/merge-requests/discussions/queries/get-merge-request-discussion-summaries';
@@ -16,7 +14,6 @@ import { getPipelineGraphMetadata } from './endpoints/pipelines/graph/get-pipeli
 import { getPipelineJobHistory } from './endpoints/pipelines/graph/get-pipeline-job-history';
 import { getPipelineJobTrace } from './endpoints/pipelines/jobs/get-pipeline-job-trace';
 import { getPipelineJobs } from './endpoints/pipelines/jobs/get-pipeline-jobs';
-import { getFrequentProjects } from './endpoints/projects/get-frequent-projects';
 import { getProject } from './endpoints/projects/get-project';
 import { getProjectAnalytics } from './endpoints/projects/get-project-analytics';
 import { getProjectBranches } from './endpoints/repository/get-project-branches';
@@ -37,14 +34,6 @@ export const gitlabApi = {
   ...pipelineMutations,
   ...mergeRequestMutations,
   ...markdownMutations,
-
-  async getFrequentProjects(
-    connection: GitLabConnection,
-    options?: { limit?: number; signal?: AbortSignal },
-  ): Promise<GitLabProjectDC[]> {
-    const limit = options?.limit ?? 10;
-    return getFrequentProjects(connection, limit, options?.signal);
-  },
 
   getProject,
 

@@ -1,3 +1,4 @@
+import { compareShallow, reaction } from 'mobx';
 import { Repository } from '@/entities/gitlab-repositories';
 import type { Workspace } from '@/features/workspace-navigation';
 import {
@@ -64,5 +65,24 @@ export class AppWorkspace extends Router implements Workspace {
     this.navigation.pipelines.start();
     this.navigation.forge.start();
     this.navigation.tabState.start();
+
+    const repository = this.stores.repository;
+    reaction(
+      () => {
+        const route = this.routes.repository;
+        const projectId = Number(route.params?.projectId);
+        const account = repository.usageAccount;
+        return route.isOpened &&
+          account &&
+          Number.isSafeInteger(projectId) &&
+          projectId > 0
+          ? ([account, projectId] as const)
+          : null;
+      },
+      (visit) => {
+        if (visit) repository.recordVisit(...visit);
+      },
+      { fireImmediately: true, equals: compareShallow },
+    );
   }
 }
