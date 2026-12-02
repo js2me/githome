@@ -84,7 +84,7 @@ export class GithubNavigation extends GithubWorkspacePart {
     const forge = this.parent.globals.navigation.forge;
     const target = forge.target;
     if (!this.session || target?.connectionId !== this.session.id) return null;
-    return forge.reviewFor(target, (id) => new GithubReviewTab(id));
+    return forge.reviewFor(target, () => new GithubReviewTab());
   }
 
   rememberReview() {
