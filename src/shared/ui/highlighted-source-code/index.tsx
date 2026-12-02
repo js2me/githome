@@ -11,13 +11,15 @@ import { sourceTokenSpans } from './token-spans';
 export const HighlightedSourceCode = withPropsViewModel(
   HighlightedSourceCodeVM,
   ({ model }) => {
-    const { content, review } = model.payload;
-    if (review)
+    const { content, review, linkedRange, linkedLineRef } = model.payload;
+    if (review || linkedRange)
       return (
         <ReviewSourceCode
           lines={model.lines}
           tokens={model.highlightedLines}
           review={review}
+          linkedRange={linkedRange}
+          linkedLineRef={linkedLineRef}
         />
       );
 

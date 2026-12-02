@@ -5,6 +5,7 @@ import {
   reaction,
   runInAction,
 } from 'mobx';
+import type { RefCallback } from 'react';
 import { getLanguageFromPath } from '@/shared/lib/syntax-highlight/languages/language-from-path';
 import type { SyntaxToken } from '@/shared/lib/syntax-highlight/shiki-highlighter';
 import { highlightCodeBlockTokens } from '@/shared/lib/syntax-highlight/shiki-highlighter';
@@ -15,6 +16,8 @@ export interface HighlightedSourceCodePayload {
   filePath: string;
   content: string;
   review?: SourceCodeReview;
+  linkedRange?: { start: number; end: number };
+  linkedLineRef?: RefCallback<HTMLDivElement>;
 }
 
 export class HighlightedSourceCodeVM extends VM<HighlightedSourceCodePayload> {

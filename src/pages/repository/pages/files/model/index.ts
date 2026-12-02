@@ -7,6 +7,7 @@ import {
   createProjectBranchesQuery,
   createRepositoryFileContentQuery,
 } from '@/shared/api/gitlab/queries/repository';
+import { parseBlobLineRange } from '@/shared/lib/gitlab/links/blob';
 import { t } from '@/shared/lib/i18n';
 import { isImagePath } from '@/shared/lib/image-path';
 import type { RepositoryPageVM } from '../../../model/page-vm';
@@ -37,6 +38,19 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   readonly fileViewerContent = createRef<HTMLDivElement>();
   readonly getFileViewerContent = () => this.fileViewerContent.current;
+  private linkedLineFrame = 0;
+  readonly focusLinkedLine = (line: HTMLDivElement | null) => {
+    cancelAnimationFrame(this.linkedLineFrame);
+    if (!line) return;
+    this.linkedLineFrame = requestAnimationFrame(() => {
+      line.scrollIntoView({
+        block: 'center',
+        inline: 'nearest',
+        behavior: 'instant',
+      });
+      line.focus({ preventScroll: true });
+    });
+  };
 
   private lastProjectId: number | null = null;
 
@@ -139,6 +153,7 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   }
 
   didUnmount() {
+    cancelAnimationFrame(this.linkedLineFrame);
     if (this.imageUrl) URL.revokeObjectURL(this.imageUrl);
   }
 
@@ -225,6 +240,19 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   @computed
   get selectedFilePath() {
     return this.treeModel.selectedFilePath;
+  }
+
+  @computed
+  get linkedLineRange() {
+    const { file, branch, commit, lines } = this.querySync.readQuery();
+    if (
+      file !== this.selectedFilePath ||
+      commit !== this.commitsModel.selectedCommitSha
+    )
+      return undefined;
+    if (!commit && (branch ?? this.defaultBranch) !== this.branchRef)
+      return undefined;
+    return parseBlobLineRange(lines);
   }
 
   @computed

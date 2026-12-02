@@ -14,6 +14,8 @@ const accounts = ['alpha', 'beta'].map((id) => ({
   gitlabUrl: `https://${id}.gitlab.test`,
 }));
 const newReviewTitle = 'New GitLab review notes';
+const blobSha = 'cf5f6b59c0'.padEnd(40, 'a');
+const blobFile = 'src/app/content.tsx';
 
 const page = await browser.newPage();
 page.setDefaultTimeout(8000);
@@ -64,7 +66,7 @@ try {
     return request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
   await mockProxy(page, '*/git-proxy/*', async (request) => {
-    const pathname = new URL(request.url()).pathname;
+    const { pathname, searchParams } = new URL(request.url());
     const [, , host, , , ...segments] = pathname.split('/');
     const path = '/' + segments.join('/');
     const id = host.split('.')[0];
@@ -93,6 +95,22 @@ try {
       created_at: date, updated_at: date, web_url: `https://${host}/team/demo/-/issues/7`,
     };
     if (path.startsWith('/projects/')) reads.push({ id, token, path });
+    if (path.startsWith('/projects/77/repository/commits/')) {
+      const revision = decodeURIComponent(path.split('/').at(-1));
+      return request.respond({
+        status: revision === blobSha.slice(0, 10) ? 200 : 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: blobSha }),
+      });
+    }
+    if (path === `/projects/77/repository/files/${encodeURIComponent(blobFile)}/raw`) {
+      const correctRef = searchParams.get('ref') === blobSha;
+      return request.respond({
+        status: correctRef ? 200 : 404,
+        contentType: 'text/plain',
+        body: Array.from({ length: 190 }, (_, index) => `export const line${index + 1} = ${index + 1};`).join('\n'),
+      });
+    }
     const usageProjects = [80, 78, 79].map(projectId => ({
       ...project,
       id: projectId,
@@ -499,9 +517,37 @@ try {
   await waitProjectOrder([79, 78, 80]);
   await page.reload();
   await waitProjectOrder([79, 78, 80]);
+
+  stage = 'open a GitLab blob with a short SHA and focus its highlighted line range';
+  const blobLink = `https://beta.gitlab.test/team/demo/-/blob/${blobSha.slice(0, 10)}/${blobFile}`;
+  const highlighted = '[data-source-linked-line]';
+  await page.locator('header .workbench-command').click();
+  await page.locator('dialog[open] input').fill(`${blobLink}#L142-169`);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => {
+    const line = document.querySelector('[data-source-line="142"]');
+    const bounds = line?.getBoundingClientRect();
+    return line && document.activeElement === line && bounds.top > 36 && bounds.bottom < innerHeight;
+  });
+  const fileQuery = new URL(page.url()).searchParams;
+  assert.equal(fileQuery.get('commit'), blobSha);
+  assert.equal(fileQuery.get('file'), blobFile);
+  assert.deepEqual(await page.$$eval(highlighted, lines => lines.map(line => Number(line.dataset.sourceLine))),
+    Array.from({ length: 28 }, (_, index) => index + 142));
+  await page.reload();
+  await page.waitForSelector(`${highlighted}[data-source-line="169"]`);
+
+  stage = 'change and clear the focused source lines without switching files';
+  await page.evaluate(link => window.deliverDesktopLinks(link), `${blobLink}#L38`);
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-source-line') === '38');
+  assert.equal(await page.$$eval(highlighted, lines => lines.length), 1);
+  await page.evaluate(link => window.deliverDesktopLinks(link), blobLink);
+  await page.waitForFunction(() => !new URLSearchParams(location.search).has('lines') &&
+    !document.querySelector('[data-source-linked-line]') &&
+    Boolean(document.querySelector('main article pre')));
   assert.deepEqual(errors, []);
 
-  console.log('Cross-account workspace passed, including project ranking from GitLab and local history.');
+  console.log('Cross-account workspace passed, including project ranking and GitLab file links with line ranges.');
 } catch (error) {
   const content = await page.$eval('body', (body) => body.innerText.trim().slice(0, 1000));
   throw new Error(`Failed to ${stage} at ${page.url()}\n${content}\n${errors.join('\n')}`, { cause: error });

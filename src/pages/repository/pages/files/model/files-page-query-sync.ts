@@ -5,15 +5,17 @@ export const FILES_QUERY_KEYS = {
   branch: 'branch',
   commit: 'commit',
   file: 'file',
+  lines: 'lines',
 } as const;
 
 export type FilesQueryData = {
   branch: string | null;
   commit: string | null;
   file: string | null;
+  lines: string | null;
 };
 
-type FilesQueryState = FilesQueryData;
+type FilesQueryState = Omit<FilesQueryData, 'lines'>;
 
 export class FilesPageQuerySync {
   private syncingFromQuery = false;
@@ -65,6 +67,7 @@ export class FilesPageQuerySync {
       branch: data[FILES_QUERY_KEYS.branch]?.trim() || null,
       commit: data[FILES_QUERY_KEYS.commit]?.trim() || null,
       file: data[FILES_QUERY_KEYS.file]?.trim() || null,
+      lines: data[FILES_QUERY_KEYS.lines] ?? null,
     };
   }
 
@@ -84,6 +87,14 @@ export class FilesPageQuerySync {
         [FILES_QUERY_KEYS.branch]: state.branch,
         [FILES_QUERY_KEYS.commit]: state.commit,
         [FILES_QUERY_KEYS.file]: state.file,
+        [FILES_QUERY_KEYS.lines]:
+          current.file === state.file &&
+          current.commit === state.commit &&
+          (current.commit !== null ||
+            !current.branch ||
+            current.branch === state.branch)
+            ? current.lines
+            : null,
       },
       { replace: true },
     );

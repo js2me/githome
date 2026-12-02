@@ -22,7 +22,8 @@ export async function resolveBlobTarget(
     const name = parts.slice(0, end).join('/');
     const branch = refType ? `refs/${refType}/${name}` : name;
     const file = parts.slice(end).join('/');
-    if (parts.length === 2) return { branch, file };
+    const shortSha = !refType && end === 1 && /^[\da-f]{7,64}$/i.test(first);
+    if (parts.length === 2 && !shortSha) return { branch, file };
 
     try {
       const revision = await fetchGitlabJson<{ id: string }>(
@@ -30,7 +31,12 @@ export async function resolveBlobTarget(
         `/projects/${projectId}/repository/commits/${encodeURIComponent(branch)}`,
         { signal },
       );
-      if (revision?.id) return { branch, file };
+      if (revision?.id) {
+        return shortSha &&
+          revision.id.toLowerCase().startsWith(first.toLowerCase())
+          ? { commit: revision.id, file }
+          : { branch, file };
+      }
     } catch (error) {
       if (!(error instanceof GitLabApiError) || error.status !== 404)
         throw error;

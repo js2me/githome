@@ -1,6 +1,6 @@
 import { Plus } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, type RefCallback } from 'react';
 import { cn } from '@/shared/lib/cn';
 import {
   codeFontSizeKey,
@@ -23,19 +23,26 @@ export const ReviewSourceCode = observer(
     lines,
     tokens,
     review,
+    linkedRange,
+    linkedLineRef,
   }: {
     lines: string[];
     tokens: SyntaxToken[][] | null;
-    review: SourceCodeReview;
+    review?: SourceCodeReview;
+    linkedRange?: { start: number; end: number };
+    linkedLineRef?: RefCallback<HTMLDivElement>;
   }) => (
     <div className="min-w-0">
       {lines.map((text, index) => {
         const line = index + 1;
-        const canComment = review.canComment(line);
+        const firstLinkedLine = linkedRange?.start === line;
+        const canComment = review?.canComment(line);
         const selected =
-          review.selection &&
+          review?.selection &&
           line >= review.selection.start &&
           line <= review.selection.end;
+        const linked =
+          linkedRange && line >= linkedRange.start && line <= linkedRange.end;
         const lineTokens = tokens?.[index];
         const label = `${t('diff.addAComment')} · ${line}`;
         return (
@@ -43,11 +50,15 @@ export const ReviewSourceCode = observer(
             <div
               className={cn(
                 'group grid min-h-[1.625em] grid-cols-[4rem_minmax(0,1fr)] font-mono text-slate-800 leading-relaxed dark:text-slate-300',
-                selected && 'bg-info-surface',
+                (selected || linked) && 'bg-info-surface',
               )}
+              data-source-line={line}
+              data-source-linked-line={linked || undefined}
+              tabIndex={firstLinkedLine ? -1 : undefined}
+              ref={firstLinkedLine ? linkedLineRef : undefined}
               style={{ fontSize: `${codeFontSizeKey.value}px` }}
             >
-              {canComment ? (
+              {canComment && review ? (
                 <button
                   type="button"
                   className="flex h-[1.625em] select-none items-center justify-between gap-1 px-2 text-fg-muted tabular-nums hover:bg-info-surface hover:text-fg-default focus-visible:outline focus-visible:outline-accent-blue disabled:cursor-not-allowed"
@@ -84,7 +95,7 @@ export const ReviewSourceCode = observer(
                 {lineTokens?.length ? sourceTokenSpans(lineTokens) : text}
               </code>
             </div>
-            {review.selection?.end === line && review.editor}
+            {review?.selection?.end === line && review.editor}
           </Fragment>
         );
       })}

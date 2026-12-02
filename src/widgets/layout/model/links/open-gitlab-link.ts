@@ -12,6 +12,9 @@ import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { resolveProjectTarget } from './open-project';
 import { resolveBlobTarget } from './resolve-blob-target';
 
+const fileLineQuery = (blob: ReturnType<typeof parseBlobLocation>) =>
+  blob?.lines ? `L${blob.lines.start}-${blob.lines.end}` : null;
+
 export async function openGitLabLink(
   workspace: Workspace,
   link: string,
@@ -48,7 +51,11 @@ export async function openGitLabLink(
       if (file) {
         await workspace.routes.files.open(params, {
           mergeQuery: false,
-          query: { ...accountQuery(connectionId), ...file },
+          query: {
+            ...accountQuery(connectionId),
+            ...file,
+            lines: fileLineQuery(blob),
+          },
         });
       } else if (issue) {
         workspace.navigation.issues.open(

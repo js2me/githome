@@ -5,7 +5,7 @@ import { HighlightedSourceCode } from '@/shared/ui/highlighted-source-code';
 import type { FilesPageVM } from '../../../model';
 
 export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
-  const { mrComments, selectedFilePath, fileContent } = model;
+  const { mrComments, selectedFilePath, fileContent, linkedLineRange } = model;
   const { draft, mutation } = mrComments;
   if (!selectedFilePath || fileContent === null) return null;
 
@@ -25,6 +25,8 @@ export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
       <HighlightedSourceCode
         filePath={selectedFilePath}
         content={fileContent}
+        linkedRange={linkedLineRange}
+        linkedLineRef={model.focusLinkedLine}
         review={
           mrComments.enabled
             ? {

@@ -31,7 +31,11 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
             content={model.getFileViewerContent}
             ready={!model.isFileContentLoading && model.fileContent !== null}
             target={model.treeModel.fileSearchTarget}
-            isMarkdown={model.isMarkdownFile && !model.mrComments.enabled}
+            isMarkdown={
+              model.isMarkdownFile &&
+              !model.mrComments.enabled &&
+              !model.linkedLineRange
+            }
             onOpen={model.searchModel.close}
           />
         )}
@@ -52,6 +56,7 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
         {model.fileContent &&
           !model.isFileContentLoading &&
           model.isMarkdownFile &&
+          !model.linkedLineRange &&
           !model.mrComments.enabled && (
             <GitLabMarkdown
               connection={model.connection}
@@ -75,9 +80,9 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
         {model.fileContent !== null &&
           !model.isFileContentLoading &&
           !model.isImageFile &&
-          (!model.isMarkdownFile || model.mrComments.enabled) && (
-            <SourceReview model={model} />
-          )}
+          (!model.isMarkdownFile ||
+            model.mrComments.enabled ||
+            model.linkedLineRange) && <SourceReview model={model} />}
       </div>
     </article>
   );
