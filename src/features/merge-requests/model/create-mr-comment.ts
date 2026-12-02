@@ -47,7 +47,8 @@ export class CreateMrComment {
   }
 
   @actionBound
-  async submit(input: CreateDiffCommentInput) {
+  async submit(input: CreateDiffCommentInput, signal?: AbortSignal) {
+    if (signal && (signal.aborted || this.isSubmitting)) return false;
     const connection = this.options.globals.stores.settings.activeConnection;
     const mr = this.options.params();
     const diffRefs = this.options.getDiffRefs();
@@ -88,12 +89,15 @@ export class CreateMrComment {
           ...input,
           body: input.body.trim(),
         },
+        signal,
       );
 
-      this.options.onDiscussionCreated(discussion, { ...mr, connection });
+      if (!signal?.aborted)
+        this.options.onDiscussionCreated(discussion, { ...mr, connection });
 
       return true;
     } catch (error) {
+      if (signal?.aborted) return false;
       runInAction(() => {
         this.submitErrorValue =
           error instanceof Error

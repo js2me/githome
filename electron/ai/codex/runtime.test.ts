@@ -13,7 +13,7 @@ vi.mock("node:child_process", async (importOriginal) => ({
 }));
 
 interface Request {
-  id?: number;
+  id?: string | number;
   method?: string;
   params?: Record<string, unknown>;
   result?: unknown;
@@ -40,6 +40,7 @@ class MockCodex extends EventEmitter {
     this.stdin.on("data", (chunk: Buffer) => {
       const request = JSON.parse(chunk.toString()) as Request;
       this.requests.push(request);
+      this.emit("clientMessage", request);
       this.handle(request);
     });
   }
@@ -54,6 +55,19 @@ class MockCodex extends EventEmitter {
 
   event(method: string, params: unknown): void {
     this.send({ method, params });
+  }
+
+  clientResponse(id: string): Promise<Request> {
+    const response = this.requests.find((request) => request.id === id);
+    if (response) return Promise.resolve(response);
+    return new Promise((resolve) => {
+      const listen = (request: Request) => {
+        if (request.id !== id) return;
+        this.off("clientMessage", listen);
+        resolve(request);
+      };
+      this.on("clientMessage", listen);
+    });
   }
 
   private handle({ id, method, params }: Request): void {
@@ -99,7 +113,7 @@ const model = (slug: string, efforts: string[], extra: Record<string, unknown> =
   ...extra,
 });
 
-function complete(mock: MockCodex, request: Request, content: string) {
+function complete(mock: MockCodex, request: Request, content: string, started = false) {
   const turnId = `turn-${request.id}`;
   const { threadId } = request.params ?? {};
   const item = { id: "reply-1", type: "agentMessage", text: content };
@@ -116,11 +130,32 @@ function complete(mock: MockCodex, request: Request, content: string) {
     itemId: item.id,
     delta: content.slice(0, 4),
   });
-  mock.respond(request.id, { turn: { id: turnId } });
+  if (!started) mock.respond(request.id, { turn: { id: turnId } });
   mock.event("item/completed", { threadId, turnId, item });
   mock.event("turn/completed", {
     threadId,
     turn: { id: turnId, status: "completed", items: [item] },
+  });
+}
+
+function requestComment(
+  mock: MockCodex,
+  request: Request,
+  id: string,
+  overrides: Record<string, unknown> = {},
+) {
+  mock.send({
+    id,
+    method: "item/tool/call",
+    params: {
+      threadId: request.params?.threadId,
+      turnId: `turn-${request.id}`,
+      callId: id,
+      namespace: null,
+      tool: "publish_review_comment",
+      arguments: { body: "  Why expose this constant?  " },
+      ...overrides,
+    },
   });
 }
 
@@ -153,6 +188,7 @@ describe("CodexRuntime", () => {
   it("streams one scoped conversation, denies approval and resumes with the same process", async () => {
     mock.onTurn = (request) => {
       mock.send({ id: "permission", method: "item/commandExecution/requestApproval" });
+      requestComment(mock, request, "unavailable");
       complete(mock, request, "Because the boundary changed.");
     };
 
@@ -172,6 +208,12 @@ describe("CodexRuntime", () => {
     expect(mock.requests).toContainEqual({
       id: "permission",
       result: { decision: "decline" },
+    });
+    expect(mock.requests.find((r) => r.method === "initialize")?.params).toMatchObject({
+      capabilities: { experimentalApi: true },
+    });
+    await expect(mock.clientResponse("unavailable")).resolves.toMatchObject({
+      result: { success: false },
     });
     expect(mock.requests.find((r) => r.method === "thread/start")?.params).toEqual({
       cwd: options.cwd,
@@ -197,6 +239,81 @@ describe("CodexRuntime", () => {
         excludeTurns: true,
       },
     );
+  });
+
+  it("provides one scoped publishing attempt even for calls before turn/start returns", async () => {
+    const publishReviewComment = vi.fn(async () => ({ success: true, message: "Published." }));
+    mock.onTurn = (request) => {
+      requestComment(mock, request, "wrong-thread", { threadId: "other-thread" });
+      requestComment(mock, request, "wrong-turn", { turnId: "other-turn" });
+      requestComment(mock, request, "wrong-namespace", { namespace: "unknown" });
+      requestComment(mock, request, "wrong-tool", { tool: "other-tool" });
+      requestComment(mock, request, "target-override", {
+        arguments: { body: "Valid body", newPath: "another/file.ts" },
+      });
+      requestComment(mock, request, "quick-action", {
+        arguments: { body: "Valid paragraph.\n\n  /close" },
+      });
+      requestComment(mock, request, "valid-call");
+      requestComment(mock, request, "replayed-call", { callId: "valid-call" });
+      requestComment(mock, request, "second-comment");
+      mock.respond(request.id, { turn: { id: `turn-${request.id}` } });
+      void mock.clientResponse("valid-call").then(() => complete(mock, request, "Published.", true));
+    };
+
+    await expect(runtime.runTurn({ ...options, publishReviewComment })).resolves.toMatchObject({
+      text: "Published.",
+    });
+    expect(publishReviewComment).toHaveBeenCalledExactlyOnceWith("Why expose this constant?", expect.any(AbortSignal));
+    expect(mock.requests.find((r) => r.method === "thread/start")?.params).toMatchObject({
+      ephemeral: true,
+      sandbox: "read-only",
+      dynamicTools: [{
+        type: "function",
+        name: "publish_review_comment",
+        inputSchema: { required: ["body"], additionalProperties: false },
+      }],
+    });
+    for (const id of ["valid-call", "replayed-call"]) {
+      await expect(mock.clientResponse(id)).resolves.toMatchObject({
+        result: { success: true, contentItems: [{ type: "inputText", text: "Published." }] },
+      });
+    }
+    for (const id of ["wrong-thread", "wrong-turn", "wrong-namespace", "wrong-tool", "target-override", "quick-action", "second-comment"]) {
+      await expect(mock.clientResponse(id)).resolves.toMatchObject({ result: { success: false } });
+    }
+    await expect(runtime.runTurn({ ...options, threadId: "thread-1", publishReviewComment }))
+      .rejects.toThrow("must start a new Codex thread");
+  });
+
+  it("cancels an in-flight publication and rejects tool calls after the turn ends", async () => {
+    const controller = new AbortController();
+    let turnRequest: Request | undefined;
+    mock.onTurn = (request) => {
+      turnRequest = request;
+      mock.respond(request.id, { turn: { id: `turn-${request.id}` } });
+      requestComment(mock, request, "in-flight");
+    };
+    let markPublishing: (signal: AbortSignal) => void = () => {};
+    const publishingStarted = new Promise<AbortSignal>((resolve) => {
+      markPublishing = resolve;
+    });
+    const publishReviewComment = vi.fn((_body: string, signal: AbortSignal) => {
+      markPublishing(signal);
+      return new Promise<{ success: boolean; message: string }>((resolve) => {
+        signal.addEventListener("abort", () => resolve({ success: false, message: "Cancelled." }), { once: true });
+      });
+    });
+    const run = runtime.runTurn({ ...options, signal: controller.signal, publishReviewComment });
+    const toolSignal = await publishingStarted;
+    expect(toolSignal.aborted).toBe(false);
+    controller.abort();
+    expect(toolSignal.aborted).toBe(true);
+    await expect(run).rejects.toMatchObject({ name: "AbortError" });
+    await expect(mock.clientResponse("in-flight")).resolves.toMatchObject({ result: { success: false } });
+    requestComment(mock, turnRequest as Request, "late-call");
+    await expect(mock.clientResponse("late-call")).resolves.toMatchObject({ result: { success: false } });
+    expect(publishReviewComment).toHaveBeenCalledTimes(1);
   });
 
   it("uses the configured provider and lists only supported public model metadata", async () => {

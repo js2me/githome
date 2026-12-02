@@ -1,4 +1,4 @@
-import type { GitLabDiscussionDC } from '@/shared/api/gitlab';
+import { type GitLabDiscussionDC, gitlabApi } from '@/shared/api/gitlab';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import {
   gitlabReviewHeadKey,
@@ -38,6 +38,37 @@ export const getGitlabReviewProps = (
   const projectLoadError = !project && repository.errorMessage;
   const preparing = isPreparingDiffs || (!project && repository.isLoading);
   const treeData = { changes, discussions: discussions ?? emptyDiscussions };
+  const reviewHeadKey = gitlabReviewHeadKey(mergeRequest);
+  const validateAiComment =
+    project && connection && detail.selectedDiffVersionId === null
+      ? async (signal: AbortSignal) => {
+          const isCurrent = () => {
+            const currentConnection = model.globals.stores.settings.activeConnection;
+            const currentMr = info.mergeRequestDetail;
+            return (
+              !signal.aborted &&
+              currentConnection?.id === connection.id &&
+              currentConnection.credentialsRevision === connection.credentialsRevision &&
+              page.project?.id === project.id &&
+              info.selectedDiffVersionId === null &&
+              currentMr?.iid === mergeRequest.iid &&
+              gitlabReviewHeadKey(currentMr) === reviewHeadKey
+            );
+          };
+          if (!isCurrent()) return false;
+          const latest = await gitlabApi.getMergeRequestDetail(
+            connection,
+            project,
+            mergeRequest.iid,
+            signal,
+          );
+          return (
+            isCurrent() &&
+            gitlabReviewHeadKey(latest) === reviewHeadKey &&
+            (!latest.sha || latest.sha === latest.diff_refs?.head_sha)
+          );
+        }
+      : undefined;
 
   return {
     revision: diffRevision,
@@ -109,6 +140,7 @@ export const getGitlabReviewProps = (
                       ),
                     )
                 : undefined,
+            validateAiComment,
             drafts: model.reviewSession.drafts(diffRevision),
             viewportLayout: model.reviewSession.layout(diffRevision),
             markdownScope: model.markdownScope,

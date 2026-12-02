@@ -21,12 +21,25 @@ interface WireMessage {
 type NotificationListener = (method: string, params: unknown) => void;
 type CloseListener = (error: Error) => void;
 
+type DynamicToolResult = {
+  contentItems: { type: "inputText"; text: string }[];
+  success: boolean;
+};
+
+export const toolResult = (success: boolean, text: string): DynamicToolResult => ({
+  contentItems: [{ type: "inputText", text }],
+  success,
+});
+
+type ToolCallListener = (params: unknown) => Promise<DynamicToolResult> | undefined;
+
 export class CodexRpc {
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly lines: ReturnType<typeof createInterface>;
   private readonly requests = new Map<number, PendingRequest>();
   private readonly notifications = new Set<NotificationListener>();
   private readonly closeListeners = new Set<CloseListener>();
+  private readonly toolCalls = new Set<ToolCallListener>();
   private nextId = 1;
   private endError?: Error;
 
@@ -76,6 +89,7 @@ export class CodexRpc {
   async initialize(): Promise<void> {
     await this.request("initialize", {
       clientInfo: { name: "githome", title: "GitHome", version: "0.1.0" },
+      capabilities: { experimentalApi: true },
     });
     this.write({ method: "initialized" });
   }
@@ -110,6 +124,11 @@ export class CodexRpc {
     };
   }
 
+  subscribeToolCalls(listener: ToolCallListener): () => void {
+    if (!this.endError) this.toolCalls.add(listener);
+    return () => this.toolCalls.delete(listener);
+  }
+
   close(error = new Error("Codex App Server connection closed.")): void {
     if (this.endError) return;
     this.endError = error;
@@ -121,6 +140,7 @@ export class CodexRpc {
     }
     this.requests.clear();
     this.notifications.clear();
+    this.toolCalls.clear();
     for (const listener of this.closeListeners) listener(error);
     this.closeListeners.clear();
   }
@@ -140,10 +160,14 @@ export class CodexRpc {
     }
     if (!message || typeof message !== "object") return;
     if (typeof message.method === "string") {
-      if (message.id != null) this.denyServerRequest(message.id, message.method);
-      else
+      if (typeof message.id === "string" || typeof message.id === "number") {
+        if (message.method === "item/tool/call") {
+          void this.handleToolCall(message.id, message.params);
+        } else this.denyServerRequest(message.id, message.method);
+      } else {
         for (const listener of this.notifications)
           listener(message.method, message.params);
+      }
       return;
     }
     if (typeof message.id !== "number") return;
@@ -154,6 +178,29 @@ export class CodexRpc {
     if (message.error)
       pending.reject(new Error(message.error.message ?? "Codex App Server error."));
     else pending.resolve(message.result);
+  }
+
+  private async handleToolCall(id: number | string, params: unknown): Promise<void> {
+    let result: DynamicToolResult | undefined;
+    try {
+      for (const listener of this.toolCalls) {
+        const response = listener(params);
+        if (!response) continue;
+        result = await response;
+        break;
+      }
+    } catch {
+      result = toolResult(false, "GitHome could not run this tool.");
+    }
+    if (this.endError) return;
+    try {
+      this.write({
+        id,
+        result: result ?? toolResult(false, "This tool is unavailable for this turn."),
+      });
+    } catch {
+      this.close(new Error("The connection to Codex App Server was lost."));
+    }
   }
 
   private denyServerRequest(id: number | string, method: string): void {

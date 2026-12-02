@@ -1,5 +1,6 @@
 import type { CodexModelSelection } from "../../../src/shared/lib/ai/types";
-import type { CodexRpc } from "./rpc";
+import { readReviewCommentCall, type ReviewCommentPublisher } from "./review-comment";
+import { type CodexRpc, toolResult } from "./rpc";
 
 interface AssistantItem {
   id: string;
@@ -28,6 +29,7 @@ interface TurnOptions extends CodexModelSelection {
   cwd: string;
   prompt: string;
   signal?: AbortSignal;
+  publishReviewComment?: ReviewCommentPublisher;
   onStarted: () => void;
   onDelta: (text: string) => void;
 }
@@ -38,7 +40,7 @@ export const codexAbortError = () =>
   new DOMException("Codex turn cancelled.", "AbortError");
 
 export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<string> {
-  const { threadId, cwd, prompt, model, effort, signal, onStarted, onDelta } = options;
+  const { threadId, cwd, prompt, model, effort, signal, onStarted, onDelta, publishReviewComment } = options;
   if (signal?.aborted) return Promise.reject(codexAbortError());
 
   return new Promise((resolve, reject) => {
@@ -49,17 +51,51 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
     let unsubscribe: () => void;
     let timer: NodeJS.Timeout;
     let interrupting = false;
+    const toolAbort = new AbortController();
+    let notifyTurnReady: () => void = () => {};
+    const turnReady = new Promise<void>((resolve) => { notifyTurnReady = resolve; });
+    let submission: { callId: string; result: Promise<ReturnType<typeof toolResult>> } | undefined;
+    const unsubscribeToolCalls = publishReviewComment && rpc.subscribeToolCalls((params) => {
+      const call = readReviewCommentCall(params, threadId);
+      if (!call) return;
+
+      return turnReady.then(() => {
+        if (settled || toolAbort.signal.aborted || signal?.aborted || call.turnId !== turnId)
+          return toolResult(false, "Publication is unavailable for this turn.");
+        if (!call.body)
+          return toolResult(false, "Provide a valid Markdown comment body without GitLab quick actions.");
+        if (submission) {
+          return call.callId === submission.callId
+            ? submission.result
+            : toolResult(false, "This turn has already attempted to publish a comment. Do not retry.");
+        }
+
+        const body = call.body;
+        const result = Promise.resolve().then(async () => {
+          if (toolAbort.signal.aborted)
+            return toolResult(false, "The publishing turn was cancelled.");
+          const response = await publishReviewComment(body, toolAbort.signal);
+          return toolResult(response.success, response.message);
+        }).catch(() => toolResult(false, "GitHome could not publish the comment."));
+        submission = { callId: call.callId, result };
+        return result;
+      });
+    });
 
     const finish = (result: string | Error) => {
       if (settled) return;
       settled = true;
       unsubscribe?.();
+      unsubscribeToolCalls?.();
+      toolAbort.abort();
+      notifyTurnReady();
       clearTimeout(timer);
       signal?.removeEventListener("abort", interrupt);
       if (result instanceof Error) reject(result);
       else resolve(result);
     };
     const interrupt = () => {
+      toolAbort.abort();
       if (!turnId || settled || interrupting) return;
       interrupting = true;
       // Don't release this thread for another turn until we receive its terminal event.
@@ -152,6 +188,7 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
         }
         onStarted();
         if (signal?.aborted) interrupt();
+        notifyTurnReady();
         for (const [method, event] of earlyEvents) applyEvent(method, event);
         earlyEvents.length = 0;
       })

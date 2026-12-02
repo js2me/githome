@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld("githomeAi", {
   setCleanupSettings: (settings) => ipcRenderer.invoke("ai:cleanup-settings:set", settings),
   run: (request) => ipcRenderer.invoke("ai:run", request),
   cancel: (requestId) => ipcRenderer.invoke("ai:cancel", requestId),
+  finishReviewComment: (requestId, callId, result) =>
+    ipcRenderer.invoke("ai:review-comment:finish", requestId, callId, result),
   subscribe: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, update: AiTurnEvent) => listener(update);
     ipcRenderer.on("ai:event", handler);

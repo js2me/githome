@@ -48,6 +48,7 @@ export interface GitDiffProps {
   hiddenFileKeys?: ReadonlySet<string>;
   aiReview?: AiReviewContext;
   loadLatestAiReview?: (signal: AbortSignal) => Promise<AiLatestReview>;
+  validateAiComment?: (signal: AbortSignal) => Promise<boolean>;
   drafts?: ReviewDiffDrafts;
   viewportLayout?: ReviewDiffLayout;
   discussions: ReviewDiscussion[];
@@ -55,7 +56,10 @@ export interface GitDiffProps {
   canComment: boolean;
   isSubmittingComment: boolean;
   submitCommentError: string | null;
-  onAddComment: (input: CreateDiffCommentInput) => Promise<boolean>;
+  onAddComment: (
+    input: CreateDiffCommentInput,
+    signal?: AbortSignal,
+  ) => Promise<boolean>;
   onClearSubmitError: () => void;
   fileReview?: FileReviewContext;
   autoReviewEnabled?: boolean;

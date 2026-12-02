@@ -1,14 +1,11 @@
 import { actionBound, computed, observable } from 'mobx';
-import type { DiffLineSelection } from '@/shared/lib/diff/diff-line-selection';
 import {
-  getLineFromVirtualRows,
-  isMultiLineSelection,
+  type DiffLineSelection,
   normalizeDiffLineSelection,
 } from '@/shared/lib/diff/diff-line-selection';
-import { getDiffLineSide } from '@/shared/lib/gitlab/diff/line-code';
-import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
 import type { FileGitDiff } from '..';
 import { DisposableModel } from '../disposable';
+import { getLineCommentInput } from './line-comment-input';
 
 export class FileGitDiffLineSelection extends DisposableModel {
   get lineSelection() {
@@ -132,49 +129,14 @@ export class FileGitDiffLineSelection extends DisposableModel {
     }
 
     const { rows, meta } = this.file;
-    const normalized = normalizeDiffLineSelection(
-      this.lineSelection.startKey,
-      this.lineSelection.endKey,
+    const input = getLineCommentInput(
+      meta.change,
+      rows.baseVirtualRows,
       rows.orderedLineKeys,
-    );
-    const endLine = getLineFromVirtualRows(
-      rows.baseVirtualRows,
-      normalized.endKey,
-    );
-    const startLine = getLineFromVirtualRows(
-      rows.baseVirtualRows,
-      normalized.startKey,
-    );
-
-    if (!endLine) {
-      return;
-    }
-
-    const input: CreateDiffCommentInput = {
+      this.lineSelection,
       body,
-      oldPath: meta.change.old_path,
-      newPath: meta.change.new_path,
-      oldLine: endLine.oldLine,
-      newLine: endLine.newLine,
-    };
-
-    if (
-      startLine &&
-      isMultiLineSelection(this.lineSelection, rows.orderedLineKeys)
-    ) {
-      input.lineRange = {
-        start: {
-          oldLine: startLine.oldLine,
-          newLine: startLine.newLine,
-          type: getDiffLineSide(startLine),
-        },
-        end: {
-          oldLine: endLine.oldLine,
-          newLine: endLine.newLine,
-          type: getDiffLineSide(endLine),
-        },
-      };
-    }
+    );
+    if (!input) return;
 
     const formKey = this.formKey;
     const success = await this.file.comments.addComment(input);

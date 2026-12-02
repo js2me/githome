@@ -9,6 +9,7 @@ import {
 import { isLanguage } from "../../src/shared/lib/i18n/language";
 import { CodexRuntime } from "./codex";
 import { getDeveloperInstructions, getPrompt } from "./prompt";
+import { ReviewCommentPublication } from "./review-comment";
 import { WorkspaceCleanupScheduler } from "./scheduler";
 import { runWorkspaceCleanup } from "./workspace/cleanup-process";
 import { ReviewWorkspaceCache } from "./workspace/workspace";
@@ -28,6 +29,8 @@ function readRequest(value: unknown): AiTurnRequest {
     (request.model !== undefined && !isCodexOption(request.model)) ||
     (request.effort !== undefined && !isCodexOption(request.effort)) ||
     (request.threadId !== undefined && !isId(request.threadId)) ||
+    (request.canPublishComment !== undefined && typeof request.canPublishComment !== "boolean") ||
+    (request.canPublishComment && request.threadId !== undefined) ||
     !isCodexSystemPrompt(request.systemPrompt) ||
     !isLanguage(request.language) ||
     !isText(request.question, 8000) ||
@@ -68,7 +71,7 @@ export function setupAi(
   );
   const resumeCleanup = () => cleanup.refresh();
   powerMonitor.on("resume", resumeCleanup);
-  const active = new Map<string, AbortController>();
+  const active = new Map<string, { controller: AbortController; comment?: ReviewCommentPublication }>();
 
   const isLocal = (url: string) => {
     if (!URL.canParse(url)) return false;
@@ -111,7 +114,16 @@ export function setupAi(
   });
   ipcMain.handle("ai:cancel", (event, requestId: unknown) => {
     const contents = authorize(event);
-    if (isId(requestId)) active.get(`${contents.id}:${requestId}`)?.abort();
+    if (isId(requestId)) active.get(`${contents.id}:${requestId}`)?.controller.abort();
+  });
+  ipcMain.handle("ai:review-comment:finish", (event, requestId: unknown, callId: unknown, result: unknown) => {
+    const contents = authorize(event);
+    if (
+      isId(requestId) && isId(callId) &&
+      (result === "published" || result === "unavailable" || result === "failed")
+    ) {
+      active.get(`${contents.id}:${requestId}`)?.comment?.finish(callId, result);
+    }
   });
   ipcMain.handle("ai:run", async (event, input: unknown): Promise<AiTurnResult> => {
     const contents = authorize(event);
@@ -120,15 +132,19 @@ export function setupAi(
     const key = `${contents.id}:${requestId}`;
     if (active.has(key)) throw new Error("This Codex request is already running");
     const controller = new AbortController();
-    active.set(key, controller);
-    const abort = () => controller.abort();
-    contents.once("destroyed", abort);
 
     const send = (update: AiTurnEvent) => {
-      if (!controller.signal.aborted && !contents.isDestroyed() && isLocal(contents.getURL())) {
-        contents.send("ai:event", update);
-      }
+      if (controller.signal.aborted || contents.isDestroyed() || !isLocal(contents.getURL())) return false;
+      contents.send("ai:event", update);
+      return true;
     };
+    const comment = request.canPublishComment
+      ? new ReviewCommentPublication((callId, body) =>
+          send({ requestId, type: "publish-review-comment", callId, body }))
+      : undefined;
+    active.set(key, { controller, comment });
+    const abort = () => controller.abort();
+    contents.once("destroyed", abort);
 
     let stage: "workspace" | "codex" = "workspace";
     try {
@@ -143,6 +159,7 @@ export function setupAi(
           model: request.model,
           effort: request.effort,
           signal: controller.signal,
+          publishReviewComment: comment?.publish,
           onThread: () => {},
           onDelta: (delta) => send({ requestId, type: "delta", delta }),
         });
@@ -155,13 +172,14 @@ export function setupAi(
         ? { status: "cancelled" }
         : { status: "error", stage };
     } finally {
+      comment?.close();
       active.delete(key);
       contents.removeListener("destroyed", abort);
     }
   });
 
   return () => {
-    for (const controller of active.values()) controller.abort();
+    for (const { controller } of active.values()) controller.abort();
     powerMonitor.removeListener("resume", resumeCleanup);
     cleanup.dispose();
     runtime.dispose();

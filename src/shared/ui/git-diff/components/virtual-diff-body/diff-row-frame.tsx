@@ -23,6 +23,7 @@ export const DiffRowFrame = observer(
     const thread = ai?.lineThread;
     const anchor = ai?.lineAnchor;
     const showAi = row.type === 'line' && anchor?.endKey === row.lineKey;
+    const discussions = file.parent.aiDiscussions;
     return (
       <>
         <div
@@ -37,7 +38,12 @@ export const DiffRowFrame = observer(
               thread={thread}
               anchor={anchor}
               onClose={ai.closeLine}
-              onSubmit={() => void file.parent.aiDiscussions.submit(thread)}
+              onSubmit={() => void discussions.submit(thread)}
+              onPublishComment={
+                discussions.canPublishLineComment
+                  ? () => void discussions.submit(thread, true)
+                  : undefined
+              }
             />
           </div>
         )}

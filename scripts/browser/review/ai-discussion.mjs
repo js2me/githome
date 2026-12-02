@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
-import { createFixture, filePath, host, iid, projectId } from '../discussion/fixture.mjs';
+import { createFixture, discussionPath, filePath, host, iid, projectId } from '../discussion/fixture.mjs';
 import { mockProxy } from '../mock-proxy.mjs';
 
 const base = process.env.BASE ?? 'http://localhost:1420';
@@ -11,6 +11,7 @@ const lineAction = `${file} .git-diff-ai-button`;
 const thread = '[data-ai-diff-thread]';
 const question = `${thread} textarea`;
 const send = `${thread} button[type="submit"]`;
+const publish = `${thread} button[data-ai-publish-comment]`;
 const systemPrompt = 'Use one paragraph and mention the relevant path.';
 const markdownAnswer = [
   '## Answer from mock Codex',
@@ -53,13 +54,28 @@ try {
     }, code);
   };
   const fixture = createFixture();
-  await mockProxy(page, `*/git-proxy/${host}/*`, request => fixture.handle({
-    ...request,
-    respond: response => request.respond({
-      ...response,
-      body: response.body.replaceAll('current-head', head),
-    }),
-  }));
+  const published = [];
+  let fixtureHead = head;
+  await mockProxy(page, `*/git-proxy/${host}/*`, request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === `/git-proxy/${host}${discussionPath}`) {
+      const payload = JSON.parse(request.postData());
+      published.push(payload);
+      return request.respond({ status: 201, contentType: 'application/json', body: JSON.stringify({
+        id: 'codex-discussion', individual_note: false, notes: [{
+          id: 411, body: payload.body, position: payload.position, type: 'DiffNote',
+          author: { id: 21, name: 'Example Reviewer', username: 'reviewer' },
+          created_at: '2026-11-30T10:00:00Z', updated_at: '2026-11-30T10:00:00Z',
+        }],
+      }) });
+    }
+    return fixture.handle({
+      ...request,
+      respond: response => request.respond({
+        ...response,
+        body: response.body.replaceAll('current-head', fixtureHead),
+      }),
+    });
+  });
   await page.evaluateOnNewDocument((host, markdownAnswer) => {
     localStorage.setItem('githome.language', 'en');
     localStorage.setItem('githome:codex-enabled', 'true');
@@ -69,7 +85,12 @@ try {
     }));
     window.aiRequests = [];
     window.aiCancelled = [];
+    window.aiCommentResults = [];
     const listeners = new Set();
+    window.callAiCommentTool = (index, callId, body) => {
+      const { requestId } = window.aiRequests[index];
+      for (const notify of listeners) notify({ requestId, type: 'publish-review-comment', callId, body });
+    };
     window.githomeAi = {
       status: async () => ({ installed: true, loggedIn: true, version: '0.170.0' }),
       models: async () => [
@@ -79,6 +100,9 @@ try {
       cancel: async (requestId) => {
         window.aiCancelled.push(requestId);
         window.finishAiTurn('cancelled');
+      },
+      finishReviewComment: async (requestId, callId, result) => {
+        window.aiCommentResults.push({ requestId, callId, result });
       },
       subscribe: listener => {
         listeners.add(listener);
@@ -113,6 +137,7 @@ try {
   await page.$eval(fileAction, button => button.click());
   await page.waitForSelector(question);
   assert.equal(await page.$eval(question, field => field.value), 'Why was this change needed?');
+  assert.equal(await page.$(publish), null, 'a file-level question has no publication action');
   await page.$eval(send, button => button.click());
   await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'selected change', {}, `${thread} p > code`);
   const request = await page.evaluate(() => window.aiRequests[0]);
@@ -169,6 +194,8 @@ try {
   assert.match(await page.$eval(thread, panel => panel.textContent), /Line \+201/);
   await page.$eval(send, button => button.click());
   await page.waitForFunction(() => window.aiRequests.length === 2);
+  await page.evaluate(() => window.callAiCommentTool(1, 'not-authorized', 'This must not be posted.'));
+  assert.equal(await page.evaluate(() => Boolean(window.aiRequests[1].canPublishComment)), false);
   const inline = await page.evaluate(() => JSON.parse(window.aiRequests[1].context));
   assert.deepEqual(inline.selectedLines, ['+201', '+201']);
   assert.match(inline.diff, /useCurrentSession/);
@@ -216,7 +243,40 @@ try {
   assert.match(await page.$eval(`${thread} header`, header => header.textContent), /\+201.*\+202/);
   assert.equal(await page.evaluate(() => window.aiRequests.length), 0);
   assert.deepEqual(fixture.writes, []);
-  console.log('✓ AI threads render Markdown, stream, reopen, cancel, and choose the task profile from the question');
+  assert.deepEqual(published, []);
+
+  const comment = 'Why are both changes needed?';
+  await page.locator(question).fill('Post a comment asking why both changes are needed.');
+  await page.locator(publish).click();
+  await page.waitForFunction(() => window.aiRequests.length === 1);
+  const publication = await page.evaluate(() => window.aiRequests[0]);
+  assert.equal(publication.canPublishComment, true);
+  assert.equal(publication.threadId, undefined, 'publishing uses an isolated native turn');
+  await page.evaluate((body) => {
+    window.callAiCommentTool(0, 'publish', body);
+    window.callAiCommentTool(0, 'duplicate', 'This must not be posted twice.');
+  }, comment);
+  await page.waitForFunction(() => window.aiCommentResults.some(({ callId, result }) => callId === 'publish' && result === 'published'));
+  assert.equal(published.length, 1);
+  assert.equal(published[0].body, comment);
+  assert.deepEqual({ ...published[0].position, line_range: undefined }, {
+    position_type: 'text', base_sha: 'current-base', start_sha: 'current-start',
+    head_sha: head, old_path: filePath, new_path: filePath, new_line: 202, line_range: undefined,
+  });
+  assert.equal(published[0].position.line_range.start.new_line, 201);
+  assert.equal(published[0].position.line_range.end.new_line, 202);
+  await page.evaluate(() => window.finishAiTurn());
+  await page.waitForSelector(question);
+
+  await page.locator(question).fill('Post a comment on this range after examining the code.');
+  await page.locator(publish).click();
+  await page.waitForFunction(() => window.aiRequests.length === 2);
+  fixtureHead = 'b'.repeat(40);
+  await page.evaluate(() => window.callAiCommentTool(1, 'stale-head', 'This range has changed.'));
+  await page.waitForFunction(() => window.aiCommentResults.some(({ callId, result }) => callId === 'stale-head' && result === 'unavailable'));
+  assert.equal(published.length, 1, 'a changed MR head cannot receive a comment from the previous diff');
+  await page.evaluate(() => window.finishAiTurn());
+  console.log('✓ AI threads stream and persist, and publish exactly once on the authorized GitLab diff');
 } finally {
   await browser.close();
 }

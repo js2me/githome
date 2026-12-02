@@ -61,6 +61,7 @@ export interface AiTurnRequest extends CodexModelSelection {
   task: AiTask;
   requestId: string;
   threadId?: string;
+  canPublishComment?: boolean;
   workspace: AiReviewWorkspace;
   systemPrompt: string;
   language: Language;
@@ -68,9 +69,27 @@ export interface AiTurnRequest extends CodexModelSelection {
   context: string;
 }
 
+export const AI_REVIEW_COMMENT_LIMIT = 10_000;
+
+export const isAiReviewCommentBody = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length <= AI_REVIEW_COMMENT_LIMIT &&
+  Boolean(value.trim()) &&
+  !value.includes('\0') &&
+  // A GitLab quick action can mutate the merge request, not just add a note.
+  !/^[^\S\r\n]*\//m.test(value);
+
+export type AiReviewCommentResult = 'published' | 'unavailable' | 'failed';
+
 export type AiTurnEvent =
   | { requestId: string; type: 'running' }
-  | { requestId: string; type: 'delta'; delta: string };
+  | { requestId: string; type: 'delta'; delta: string }
+  | {
+      requestId: string;
+      type: 'publish-review-comment';
+      callId: string;
+      body: string;
+    };
 
 export type AiTurnResult =
   | { status: 'ok'; threadId: string; text: string }
@@ -104,6 +123,11 @@ export interface GitHomeAiApi {
   ): Promise<AiCleanupSettings>;
   run(request: AiTurnRequest): Promise<AiTurnResult>;
   cancel(requestId: string): Promise<void>;
+  finishReviewComment?(
+    requestId: string,
+    callId: string,
+    result: AiReviewCommentResult,
+  ): Promise<void>;
   subscribe(listener: (event: AiTurnEvent) => void): () => void;
 }
 

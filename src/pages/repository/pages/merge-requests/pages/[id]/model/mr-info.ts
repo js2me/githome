@@ -476,10 +476,10 @@ export class MrInfoModel {
   }
 
   @actionBound
-  async submitDiffComment(input: CreateDiffCommentInput) {
+  async submitDiffComment(input: CreateDiffCommentInput, signal?: AbortSignal) {
     return this.gitDiff.displayChanges === null
       ? false
-      : this.diffComment.submit(input);
+      : this.diffComment.submit(input, signal);
   }
 
   @actionBound

@@ -40,8 +40,11 @@ export class FileGitDiffComments {
     return posted;
   }
 
-  addComment(input: CreateDiffCommentInput) {
-    return this.post(() => this.file.parent.payload.onAddComment(input));
+  addComment(input: CreateDiffCommentInput, signal?: AbortSignal) {
+    const { onAddComment } = this.file.parent.payload;
+    return this.post(() =>
+      signal ? onAddComment(input, signal) : onAddComment(input),
+    );
   }
 
   @actionBound

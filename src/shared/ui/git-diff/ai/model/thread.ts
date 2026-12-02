@@ -3,7 +3,11 @@ import {
   getCodexSelection,
   getCodexSystemPrompt,
 } from '@/shared/lib/ai/preferences';
-import type { GitHomeAiApi } from '@/shared/lib/ai/types';
+import {
+  type AiReviewCommentResult,
+  type GitHomeAiApi,
+  isAiReviewCommentBody,
+} from '@/shared/lib/ai/types';
 import { getLanguage, t } from '@/shared/lib/i18n';
 import {
   type AiThreadStatus,
@@ -18,6 +22,11 @@ import { inferAiTask } from './infer-task';
 export type AiTargetResolver = (
   signal: AbortSignal,
 ) => AiThreadTarget | Promise<AiThreadTarget>;
+
+export type AiCommentPublisher = (
+  body: string,
+  signal: AbortSignal,
+) => Promise<AiReviewCommentResult>;
 
 async function getInstructionsKey(systemPrompt: string, language: string) {
   const encoded = new TextEncoder().encode(
@@ -37,6 +46,7 @@ export class AiDiscussionThread {
   } | null = null;
   @observable accessor answer = '';
   @observable accessor error: 'revision' | 'workspace' | 'codex' | null = null;
+  @observable accessor publicationResult: AiReviewCommentResult | null = null;
   @observable accessor status: AiThreadStatus | undefined;
   @observableRef accessor record: AiThreadRecord;
 
@@ -75,7 +85,10 @@ export class AiDiscussionThread {
     this.save(record);
   }
 
-  @actionBound async submit(resolveTarget: AiTargetResolver) {
+  @actionBound async submit(
+    resolveTarget: AiTargetResolver,
+    resolvePublisher?: (target: AiThreadTarget) => AiCommentPublisher | undefined,
+  ) {
     if (!this.draft.trim() || this.pending) return;
     const requestId = crypto.randomUUID();
     const question = this.draft.trim();
@@ -90,6 +103,7 @@ export class AiDiscussionThread {
     this.pending = { phase: 'preparing', question };
     this.answer = '';
     this.error = null;
+    this.publicationResult = null;
     let unsubscribe: (() => void) | undefined;
     try {
       const [resolved, instructionsKey] = await Promise.all([
@@ -111,10 +125,18 @@ export class AiDiscussionThread {
       runInAction(() => {
         this.status = target.status;
       });
+      const finishReviewComment = this.api.finishReviewComment;
+      const publish = finishReviewComment && resolvePublisher?.(target);
+      if (resolvePublisher && !publish) {
+        runInAction(() => {
+          this.publicationResult = 'unavailable';
+        });
+        return;
+      }
       const { original, latest, history } = this.record;
-      // Codex cannot replace developer instructions in a live native thread.
+      // Codex cannot replace instructions or add tools in a live native thread.
       const threadId =
-        isSameAiRevision(latest, target.snapshot) &&
+        !publish && isSameAiRevision(latest, target.snapshot) &&
         history.instructionsKey === instructionsKey
           ? history.threadId
           : undefined;
@@ -124,9 +146,33 @@ export class AiDiscussionThread {
         original,
         threadId ? [] : history.messages,
       );
+      let attemptedCall: string | undefined;
+      const finishPublication = async (callId: string, body: string) => {
+        if (!finishReviewComment || attemptedCall === callId) return;
+        const allowed = publish && attemptedCall === undefined;
+        let result: AiReviewCommentResult = 'unavailable';
+        if (allowed) {
+          attemptedCall = callId;
+          if (!controller.signal.aborted && isAiReviewCommentBody(body)) {
+            try {
+              result = await publish(body.trim(), controller.signal);
+            } catch {
+              result = controller.signal.aborted ? 'unavailable' : 'failed';
+            }
+          }
+          runInAction(() => {
+            if (this.requestId === requestId) this.publicationResult = result;
+          });
+        }
+        await finishReviewComment.call(this.api, requestId, callId, result);
+      };
       unsubscribe = this.api.subscribe((event) => {
         if (event.requestId !== requestId || this.requestId !== requestId)
           return;
+        if (event.type === 'publish-review-comment') {
+          void finishPublication(event.callId, event.body).catch(() => {});
+          return;
+        }
         runInAction(() => {
           if (event.type === 'running')
             this.pending = { phase: 'running', question };
@@ -139,6 +185,7 @@ export class AiDiscussionThread {
         task,
         ...selection,
         threadId,
+        ...(publish && { canPublishComment: true }),
         workspace: target.context.workspace,
         systemPrompt,
         language,
@@ -149,6 +196,8 @@ export class AiDiscussionThread {
         if (this.requestId !== requestId) return;
         if (result.status === 'error') this.error = result.stage;
         if (result.status !== 'ok') return;
+        if (publish && this.publicationResult === null)
+          this.publicationResult = 'unavailable';
         this.updateRecord({
           ...this.record,
           original:
@@ -164,7 +213,7 @@ export class AiDiscussionThread {
               ? target.snapshot
               : (this.record.lastAttached ?? original),
           history: {
-            threadId: result.threadId,
+            threadId: publish ? undefined : result.threadId,
             instructionsKey,
             messages: [
               ...this.history.messages,
@@ -182,6 +231,7 @@ export class AiDiscussionThread {
       });
     } finally {
       unsubscribe?.();
+      controller.abort();
       runInAction(() => {
         if (this.requestId === requestId) this.clearRequest();
       });
@@ -198,12 +248,10 @@ export class AiDiscussionThread {
 
   @actionBound cancel() {
     if (!this.requestId) return;
+    this.targetController?.abort();
     if (this.requestStarted)
       void this.api.cancel(this.requestId).catch(() => {});
-    else {
-      this.targetController?.abort();
-      this.clearRequest();
-    }
+    else this.clearRequest();
   }
 
   dispose() {

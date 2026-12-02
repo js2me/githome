@@ -1,5 +1,6 @@
 import { Sparkles, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
+import type { AiReviewCommentResult } from '@/shared/lib/ai/types';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import type { AiAnchor, AiThreadStatus } from '../model/context';
 import type { AiDiscussionThread } from '../model/thread';
@@ -18,6 +19,12 @@ const statusKeys: Partial<Record<AiThreadStatus, MessageKey>> = {
   unknown: 'ai.fragmentUnknown',
 };
 
+const publicationKeys: Record<AiReviewCommentResult, MessageKey> = {
+  published: 'ai.commentPublished',
+  unavailable: 'ai.commentUnavailable',
+  failed: 'ai.commentFailed',
+};
+
 export const DiffAiThread = observer(
   ({
     thread,
@@ -25,14 +32,17 @@ export const DiffAiThread = observer(
     detached,
     onClose,
     onSubmit,
+    onPublishComment,
   }: {
     thread: AiDiscussionThread;
     anchor?: AiAnchor;
     detached?: boolean;
     onClose: () => void;
     onSubmit: () => void;
+    onPublishComment?: () => void;
   }) => {
-    const { history, pending, draft, answer, error, status } = thread;
+    const { history, pending, draft, answer, error, status, publicationResult } =
+      thread;
     const statusKey =
       (status ? statusKeys[status] : undefined) ??
       (detached ? 'ai.fragmentUnattached' : undefined);
@@ -99,6 +109,15 @@ export const DiffAiThread = observer(
             )}
           </p>
         )}
+        {publicationResult && (
+          <p
+            className="my-2 text-fg-muted"
+            role="status"
+            data-ai-publication-result={publicationResult}
+          >
+            {t(publicationKeys[publicationResult])}
+          </p>
+        )}
         {!pending && (
           <form
             className="flex flex-col items-start gap-2"
@@ -126,13 +145,26 @@ export const DiffAiThread = observer(
                 if (!event.repeat) onSubmit();
               }}
             />
-            <button
-              className={buttonClass}
-              type="submit"
-              disabled={!draft.trim()}
-            >
-              {t('ai.send')}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                className={buttonClass}
+                type="submit"
+                disabled={!draft.trim()}
+              >
+                {t('ai.send')}
+              </button>
+              {onPublishComment && (
+                <button
+                  className={buttonClass}
+                  type="button"
+                  disabled={!draft.trim()}
+                  data-ai-publish-comment
+                  onClick={onPublishComment}
+                >
+                  {t('ai.publishComment')}
+                </button>
+              )}
+            </div>
           </form>
         )}
       </section>
