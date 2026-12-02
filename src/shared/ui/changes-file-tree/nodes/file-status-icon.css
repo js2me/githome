@@ -1,0 +1,40 @@
+.changes-file-tree,
+.changes-file-tree__status-icon {
+  --changes-tree-added: #216145;
+  --changes-tree-removed: #9b3547;
+  --changes-tree-renamed: #325b92;
+  --changes-tree-modified: #785411;
+}
+
+.dark .changes-file-tree,
+.dark .changes-file-tree__status-icon {
+  --changes-tree-added: #77d69a;
+  --changes-tree-removed: #ff9da7;
+  --changes-tree-renamed: #8fbbf1;
+  --changes-tree-modified: #e5b858;
+}
+
+.changes-file-tree__status-icon {
+  display: inline-flex;
+  height: 14px;
+  width: 14px;
+  shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.changes-file-tree__status-icon--added {
+  color: var(--changes-tree-added);
+}
+
+.changes-file-tree__status-icon--deleted {
+  color: var(--changes-tree-removed);
+}
+
+.changes-file-tree__status-icon--renamed {
+  color: var(--changes-tree-renamed);
+}
+
+.changes-file-tree__status-icon--modified {
+  color: var(--changes-tree-modified);
+}

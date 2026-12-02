@@ -23,11 +23,13 @@ export const ReviewSourceCode = observer(
     lines,
     tokens,
     review,
+    lineAnnotations,
     linkedRange,
     linkedLineRef,
   }: {
     lines: string[];
     tokens: SyntaxToken[][] | null;
+    lineAnnotations?: ReadonlyMap<number, ReactNode>;
     review?: SourceCodeReview;
     linkedRange?: { start: number; end: number };
     linkedLineRef?: RefCallback<HTMLDivElement>;
@@ -95,6 +97,7 @@ export const ReviewSourceCode = observer(
                 {lineTokens?.length ? sourceTokenSpans(lineTokens) : text}
               </code>
             </div>
+            {lineAnnotations?.get(line)}
             {review?.selection?.end === line && review.editor}
           </Fragment>
         );

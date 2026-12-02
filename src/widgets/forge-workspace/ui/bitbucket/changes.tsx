@@ -1,5 +1,9 @@
 import { observer } from 'mobx-react-lite';
+import { loadLatestBitbucketAiReview } from '@/shared/lib/ai/latest/bitbucket';
+import { createAiReviewPublisher } from '@/shared/lib/ai/latest/publish';
 import { createAiReviewContext } from '@/shared/lib/ai/review-context';
+import { cloudReviewHeadKey } from '@/shared/lib/ai/review-snapshot';
+import { forgePullRequestKey } from '@/shared/lib/forge/keys';
 import { t } from '@/shared/lib/i18n';
 import { CodeReview } from '@/widgets/code-review';
 import type { BitbucketReviewModel } from '../../model/bitbucket/review';
@@ -11,6 +15,11 @@ export const BitbucketChanges = observer(
     const request = model.workspace.pullRequest.data;
     if (!scope) return <p role="alert">{t('diff.couldNotLoadDiff2')}</p>;
     const aiRevision = model.aiHeadRevision;
+    const account = model.workspace.globals.stores.settings.activeForgeItem;
+    const connection =
+      account?.provider === 'bitbucket' && account.id === scope.session.id
+        ? account
+        : null;
 
     return (
       <CodeReview
@@ -33,8 +42,7 @@ export const BitbucketChanges = observer(
                 aiReview:
                   request &&
                   createAiReviewContext({
-                    connection:
-                      model.workspace.globals.stores.settings.activeForgeItem,
+                    connection,
                     repository: scope.resource.repositoryId,
                     number: scope.resource.number,
                     revision: aiRevision,
@@ -45,6 +53,20 @@ export const BitbucketChanges = observer(
                     sourceRepository: scope.revision.headRepository,
                     sourceBranch: request.sourceBranch,
                   }),
+                loadLatestAiReview: connection
+                  ? (signal: AbortSignal) =>
+                      loadLatestBitbucketAiReview(
+                        connection,
+                        scope.bitbucket,
+                        scope.resource,
+                        signal,
+                        createAiReviewPublisher(
+                          forgePullRequestKey(scope.session, scope.resource),
+                          cloudReviewHeadKey,
+                          () => !signal.aborted,
+                        ),
+                      )
+                  : undefined,
                 discussions: model.discussions,
                 canComment: model.canComment,
                 isSubmittingComment: pending !== null,

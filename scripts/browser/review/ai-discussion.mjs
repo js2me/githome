@@ -112,7 +112,11 @@ try {
   await page.$eval(fileAction, button => button.click());
 
   await page.waitForSelector(lineAction);
-  await page.$$eval(lineAction, buttons => buttons[1].click());
+  await page.$$eval(lineAction, buttons => {
+    const button = buttons.find(item => item.closest('.group')?.querySelector('code')?.textContent.includes('useCurrentSession'));
+    if (!button) throw new Error('Mock diff line for useCurrentSession is not rendered');
+    button.click();
+  });
   await page.waitForSelector(question);
   assert.match(await page.$eval(thread, panel => panel.textContent), /Line \+201/);
   await page.$eval(send, button => button.click());
@@ -128,10 +132,18 @@ try {
   await page.$eval(`${thread} header button`, button => button.click());
 
   await page.$$eval(`${file} .git-diff-comment-button:not(.git-diff-ai-button)`, buttons => {
-    buttons[1].click();
-    buttons[2].dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    const forCode = text => buttons.find(item => item.closest('.group')?.querySelector('code')?.textContent.includes(text));
+    const first = forCode('useCurrentSession');
+    const last = forCode('clearSessionOnSignOut');
+    if (!first || !last) throw new Error('Mock diff range is not rendered');
+    first.click();
+    last.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
   });
-  await page.$$eval(lineAction, buttons => buttons[2].click());
+  await page.$$eval(lineAction, buttons => {
+    const button = buttons.find(item => item.closest('.group')?.querySelector('code')?.textContent.includes('clearSessionOnSignOut'));
+    if (!button) throw new Error('Mock diff line for clearSessionOnSignOut is not rendered');
+    button.click();
+  });
   await page.waitForSelector(question);
   await page.$eval(send, button => button.click());
   await page.waitForFunction(() => window.aiRequests.length === 3);

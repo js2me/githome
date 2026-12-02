@@ -1,5 +1,6 @@
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { ReviewAiThreads } from './ai/ui/review-threads';
 import { GitDiffFile } from './components/file/git-diff-file';
 import { ReviewedDiffStack } from './components/file/reviewed-diff-stack';
 import './styles.css';
@@ -12,6 +13,7 @@ export const GitDiffView = withPropsViewModel(
     model: {
       payload: { changes, hiddenFileKeys, fileReview },
       visibleFiles,
+      aiDiscussions,
       reviewedStackAnchor,
       listRef,
       collapseViewedFiles,
@@ -20,9 +22,12 @@ export const GitDiffView = withPropsViewModel(
   }) => {
     if (changes.length === 0) {
       return (
-        <StatusMessage>
-          {t('diff.noChangesFoundInThisMergeRequest')}
-        </StatusMessage>
+        <>
+          <ReviewAiThreads model={aiDiscussions} />
+          <StatusMessage>
+            {t('diff.noChangesFoundInThisMergeRequest')}
+          </StatusMessage>
+        </>
       );
     }
 
@@ -47,6 +52,7 @@ export const GitDiffView = withPropsViewModel(
 
     return (
       <>
+        <ReviewAiThreads model={aiDiscussions} />
         {fileReview && hiddenFileKeys?.size !== changes.length && (
           <div className="mb-2 flex justify-end">
             <button

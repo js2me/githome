@@ -7,7 +7,7 @@ import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts
 import type { Comment } from '../comment';
 import { fetchBitbucketPage } from '../page';
 import { commentsPath, repositoryPath } from '../paths';
-import { resolveBitbucketCommitHash } from './commit';
+import { getBitbucketCommitHash, resolveBitbucketCommitHash } from './commit';
 import { parseBitbucketDiff } from './diff';
 import { bitbucketInlinePayload } from './discussions';
 
@@ -15,6 +15,8 @@ const specFor = ({ head, base }: ForgeReviewRevision) =>
   `${encodeURIComponent(head)}..${encodeURIComponent(base)}`;
 
 export const createBitbucketReviewApi = (request: CloudRequest) => ({
+  getCommitHash: (repository: string, hash: string, signal: AbortSignal) =>
+    getBitbucketCommitHash(request, repository, hash, signal),
   resolveCommitHash: (repository: string, hash: string, signal: AbortSignal) =>
     resolveBitbucketCommitHash(request, repository, hash, signal),
   listChanges: async (

@@ -8,14 +8,13 @@ export const isBitbucketFullCommitHash = (hash: string) =>
 export const isBitbucketShortCommitHash = (hash: string) =>
   /^[a-f0-9]{7,39}$/i.test(hash);
 
-export const resolveBitbucketCommitHash = async (
+export const getBitbucketCommitHash = async (
   request: CloudRequest,
   repository: string,
   hash: string,
   signal: AbortSignal,
 ) => {
-  if (isBitbucketFullCommitHash(hash)) return hash.toLowerCase();
-  if (!isBitbucketShortCommitHash(hash)) {
+  if (!isBitbucketFullCommitHash(hash) && !isBitbucketShortCommitHash(hash)) {
     throw new LocalizedError('review.fileVersionIsUnavailable');
   }
   const prefix = hash.toLowerCase();
@@ -28,4 +27,15 @@ export const resolveBitbucketCommitHash = async (
     throw new LocalizedError('review.fileVersionIsUnavailable');
   }
   return full;
+};
+
+export const resolveBitbucketCommitHash = async (
+  request: CloudRequest,
+  repository: string,
+  hash: string,
+  signal: AbortSignal,
+) => {
+  return isBitbucketFullCommitHash(hash)
+    ? hash.toLowerCase()
+    : getBitbucketCommitHash(request, repository, hash, signal);
 };

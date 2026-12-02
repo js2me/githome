@@ -124,7 +124,6 @@ export class FileGitDiff {
 
   dispose() {
     this.parent.cancelCollapsedExpand(this.content);
-    this.aiDiscussions?.dispose();
     this.reviewState?.dispose();
     this.content.dispose();
     this.imageModel?.dispose();

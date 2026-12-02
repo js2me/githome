@@ -21,8 +21,8 @@ export const DiffRowFrame = observer(
     const form = file.rows.commentForm;
     const ai = row.type === 'line' ? file.ai : undefined;
     const thread = ai?.lineThread;
-    const showAi =
-      row.type === 'line' && thread?.anchor?.endKey === row.lineKey;
+    const anchor = ai?.lineAnchor;
+    const showAi = row.type === 'line' && anchor?.endKey === row.lineKey;
     return (
       <>
         <div
@@ -33,7 +33,12 @@ export const DiffRowFrame = observer(
         </div>
         {showAi && thread && ai && (
           <div className="w-full min-w-full">
-            <DiffAiThread thread={thread} onClose={ai.closeLine} />
+            <DiffAiThread
+              thread={thread}
+              anchor={anchor}
+              onClose={ai.closeLine}
+              onSubmit={() => void file.parent.aiDiscussions.submit(thread)}
+            />
           </div>
         )}
         {form?.index === index && (

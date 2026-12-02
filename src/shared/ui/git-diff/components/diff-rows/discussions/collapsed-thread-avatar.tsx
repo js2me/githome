@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
 import { ThreadAvatarVM } from '../../../model/discussion-rows';
+import './collapsed-thread-avatar.css';
 
 const getNotePreview = (body: string, maxLength = 160) => {
   const plain = body

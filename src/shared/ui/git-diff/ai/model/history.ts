@@ -1,3 +1,5 @@
+import type { AiThreadSnapshot, AiThreadStatus } from './context';
+
 export interface AiMessage {
   id: string;
   question: string;
@@ -9,32 +11,58 @@ export interface AiHistory {
   messages: AiMessage[];
 }
 
-const historyKey = (key: string) => `githome.ai.discussion.v1:${key}`;
+export interface AiThreadRecord {
+  id: string;
+  original: AiThreadSnapshot;
+  latest: AiThreadSnapshot;
+  lastAttached?: AiThreadSnapshot;
+  lastStatus?: AiThreadStatus;
+  history: AiHistory;
+  updatedAt: number;
+}
+
+const historyPrefix = 'githome.ai.discussion.v1:';
+export const legacyAiHistoryPrefix = historyPrefix;
+const historyKey = (key: string) => `${historyPrefix}${key}`;
+
+export function parseAiHistory(value: unknown): AiHistory {
+  const history = value as Partial<AiHistory> | null;
+  if (history && Array.isArray(history.messages)) {
+    return {
+      threadId:
+        typeof history.threadId === 'string' ? history.threadId : undefined,
+      messages: history.messages.flatMap((message) =>
+        typeof message?.id === 'string' &&
+        typeof message.question === 'string' &&
+        typeof message.answer === 'string'
+          ? [
+              {
+                id: message.id,
+                question: message.question,
+                answer: message.answer,
+              },
+            ]
+          : [],
+      ),
+    };
+  }
+  return { messages: [] };
+}
 
 export function readAiHistory(
   key: string,
   storage?: Pick<Storage, 'getItem'>,
 ): AiHistory {
   try {
-    const history = JSON.parse(
-      (storage ?? globalThis.localStorage)?.getItem(historyKey(key)) ?? 'null',
-    ) as Partial<AiHistory> | null;
-    if (history && Array.isArray(history.messages)) {
-      return {
-        threadId:
-          typeof history.threadId === 'string' ? history.threadId : undefined,
-        messages: history.messages.filter(
-          (message) =>
-            typeof message?.id === 'string' &&
-            typeof message.question === 'string' &&
-            typeof message.answer === 'string',
-        ),
-      };
-    }
+    return parseAiHistory(
+      JSON.parse(
+        (storage ?? globalThis.localStorage)?.getItem(historyKey(key)) ??
+          'null',
+      ),
+    );
   } catch {
-    // An unavailable or invalid store should not prevent discussing a diff.
+    return { messages: [] };
   }
-  return { messages: [] };
 }
 
 export function writeAiHistory(

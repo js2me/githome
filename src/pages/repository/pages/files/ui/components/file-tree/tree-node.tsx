@@ -1,6 +1,8 @@
 import { observer } from 'mobx-react-lite';
 import type { GitLabRepositoryTreeItemDC } from '@/shared/api/gitlab';
 import { cn } from '@/shared/lib/cn';
+import type { ChangeFileStatus } from '@/shared/lib/file-tree/build-changes-tree';
+import { FileStatusIcon } from '@/shared/ui/changes-file-tree/nodes/file-status-icon';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon';
 import type { RepositoryTreeModel } from '../../../model/repository-tree';
 
@@ -9,10 +11,12 @@ export const TreeNode = observer(
     item,
     depth,
     treeModel,
+    fileStatuses,
   }: {
     item: GitLabRepositoryTreeItemDC;
     depth: number;
     treeModel: RepositoryTreeModel;
+    fileStatuses: ReadonlyMap<string, ChangeFileStatus>;
   }) => {
     if (item.type === 'tree') {
       const isExpanded = treeModel.isFolderExpanded(item.path);
@@ -61,12 +65,14 @@ export const TreeNode = observer(
                 item={child}
                 depth={depth + 1}
                 treeModel={treeModel}
+                fileStatuses={fileStatuses}
               />
             ))}
         </div>
       );
     }
 
+    const status = fileStatuses.get(item.path);
     const isActive = treeModel.selectedFilePath === item.path;
 
     return (
@@ -83,7 +89,8 @@ export const TreeNode = observer(
         onClick={() => treeModel.selectFile(item.path)}
       >
         <FileTypeIcon path={item.path} className="shrink-0" />
-        <span className="min-w-0 truncate">{item.name}</span>
+        <span className="min-w-0 flex-1 truncate">{item.name}</span>
+        {status && <FileStatusIcon status={status} />}
       </button>
     );
   },

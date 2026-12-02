@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import { getCodexSelection } from '@/shared/lib/ai/preferences';
 import type {
@@ -6,7 +6,15 @@ import type {
   AiTurnEvent,
   GitHomeAiApi,
 } from '@/shared/lib/ai/types';
-import { type AiAnchor, aiThreadKey, serializeAiContext } from './context';
+import {
+  type AiAnchor,
+  type AiThreadTarget,
+  aiReviewScope,
+  aiThreadKey,
+  serializeAiContext,
+  snapshotAiThread,
+} from './context';
+import type { AiThreadRecord } from './history';
 import { AiDiscussionThread } from './thread';
 
 vi.mock('@/shared/lib/ai/preferences', () => ({
@@ -43,7 +51,32 @@ const anchor: AiAnchor = {
   snippet: '+2 +createScope()',
 };
 
-afterEach(() => vi.unstubAllGlobals());
+const snapshot = snapshotAiThread(review, change, anchor);
+const initialTarget: AiThreadTarget = { context: review, snapshot };
+const targetAt = (revision: string, baseRevision?: string): AiThreadTarget => {
+  const context: AiReviewContext = {
+    ...review,
+    baseRevision,
+    workspace: { ...review.workspace, revision },
+  };
+  return { context, snapshot: snapshotAiThread(context, change, anchor) };
+};
+const makeRecord = (): AiThreadRecord => ({
+  id: 'logical-thread',
+  original: snapshot,
+  latest: snapshot,
+  history: { messages: [] },
+  updatedAt: 0,
+});
+const makeApi = (run = vi.fn<GitHomeAiApi['run']>()) => ({
+  status: vi.fn(),
+  models: vi.fn(),
+  getCleanupSettings: vi.fn(),
+  setCleanupSettings: vi.fn(),
+  run,
+  cancel: vi.fn(),
+  subscribe: vi.fn(() => vi.fn()),
+});
 
 describe('private AI discussions', () => {
   it('scopes history to a connection, revision, and exact anchor', () => {
@@ -59,6 +92,9 @@ describe('private AI discussions', () => {
         change,
         anchor,
       ),
+    );
+    expect(aiReviewScope(review)).toBe(
+      aiReviewScope(targetAt('b'.repeat(40)).context),
     );
     expect(aiThreadKey(review, change, anchor)).not.toContain(
       review.workspace.credentials?.token,
@@ -86,11 +122,6 @@ describe('private AI discussions', () => {
         ? { model: 'search-model', effort: 'low' }
         : { model: 'review-model', effort: 'high' },
     );
-    const storage = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => storage.set(key, value),
-    });
     let emit: ((update: AiTurnEvent) => void) | undefined;
     const unsubscribe = vi.fn();
     const subscribe = vi.fn((listener: (update: AiTurnEvent) => void) => {
@@ -106,20 +137,12 @@ describe('private AI discussions', () => {
         text: 'It is used in client.ts.',
       };
     });
-    const api: GitHomeAiApi = {
-      status: vi.fn(),
-      models: vi.fn(),
-      getCleanupSettings: vi.fn(),
-      setCleanupSettings: vi.fn(),
-      run,
-      cancel: vi.fn(),
-      subscribe,
-    };
-    const key = aiThreadKey(review, change, anchor);
-    const input = serializeAiContext(review, change, anchor);
-    const original = new AiDiscussionThread(key, anchor, review, input, api);
+    const api = { ...makeApi(run), subscribe };
+    const save = vi.fn();
+    const original = new AiDiscussionThread(makeRecord(), api, save);
     original.setDraft('Why is this needed?');
-    const first = original.submit();
+    const first = original.submit(() => initialTarget);
+    await Promise.resolve();
     expect(original.answer).toBe('It is used in client.ts.');
     await first;
     expect(original.pending).toBeNull();
@@ -130,12 +153,12 @@ describe('private AI discussions', () => {
     });
     expect(unsubscribe).toHaveBeenCalledTimes(1);
 
-    const reopened = new AiDiscussionThread(key, anchor, review, input, api);
+    const reopened = new AiDiscussionThread(save.mock.calls[0][0], api, save);
     expect(reopened.history.messages.at(0)?.question).toBe(
       'Why is this needed?',
     );
     reopened.setDraft('Where is it tested?');
-    await reopened.submit();
+    await reopened.submit(() => initialTarget);
     expect(run.mock.calls.at(-1)?.[0]).toMatchObject({
       threadId: 'thread-123',
       question: 'Where is it tested?',
@@ -145,12 +168,110 @@ describe('private AI discussions', () => {
     });
     expect(reopened.history.messages).toHaveLength(2);
     reopened.setDraft('Why does this test use a child client?');
-    await reopened.submit();
+    await reopened.submit(() => initialTarget);
     expect(run.mock.calls.at(-1)?.[0]).toMatchObject({
       threadId: 'thread-123',
       task: 'discuss',
       model: 'review-model',
       effort: 'high',
     });
+  });
+
+  it('uses a new native session and carries both revisions and UI history across changes', async () => {
+    const api = makeApi(
+      vi.fn<GitHomeAiApi['run']>().mockResolvedValue({
+        status: 'ok',
+        text: 'An answer in the latest tree.',
+        threadId: 'new-native-id',
+      }),
+    );
+    const thread = new AiDiscussionThread(
+      {
+        ...makeRecord(),
+        history: {
+          threadId: 'old-native-id',
+          messages: [
+            {
+              id: 'q1',
+              question: 'Why is this needed?',
+              answer: 'Because clients need scopes.',
+            },
+          ],
+        },
+      },
+      api,
+      vi.fn(),
+    );
+    const next = targetAt('b'.repeat(40), 'c'.repeat(40));
+    next.snapshot = {
+      ...next.snapshot,
+      anchor: undefined,
+      diff: '',
+      newPath: 'renamed.ts',
+    };
+    next.status = 'outsideDiff';
+    next.note =
+      'The fragment is present in the file but not in the current diff.';
+    thread.setDraft('Is this still needed?');
+    await thread.submit(() => next);
+
+    const payload = api.run.mock.calls[0][0];
+    expect(payload.threadId).toBeUndefined();
+    expect(payload.workspace.revision).toBe('b'.repeat(40));
+    expect(JSON.parse(payload.context)).toMatchObject({
+      checkedOutCommit: 'b'.repeat(40),
+      previousReviewContext: {
+        checkedOutCommit: 'a'.repeat(40),
+        diff: anchor.snippet,
+      },
+      fragmentStatus: 'outsideDiff',
+      fragmentNote: next.note,
+      conversationHistory: [
+        {
+          question: 'Why is this needed?',
+          answer: 'Because clients need scopes.',
+        },
+      ],
+    });
+    expect(payload.context).not.toContain(review.workspace.credentials?.token);
+    expect(thread.history.messages).toHaveLength(2);
+    expect(thread.record.lastAttached).toEqual(snapshot);
+    expect(thread.status).toBe('outsideDiff');
+
+    thread.setDraft('Why?');
+    await thread.submit(() => next);
+    expect(api.run.mock.calls[1][0].threadId).toBe('new-native-id');
+
+    thread.setDraft('And after rebasing?');
+    await thread.submit(() => targetAt('b'.repeat(40), 'd'.repeat(40)));
+    expect(api.run.mock.calls[2][0].threadId).toBeUndefined();
+  });
+
+  it('aborts the latest revision check without starting a Codex session', async () => {
+    const api = makeApi();
+    const thread = new AiDiscussionThread(makeRecord(), api, vi.fn());
+    let signal: AbortSignal | undefined;
+    const { promise, resolve } = Promise.withResolvers<AiThreadTarget>();
+    const pending = thread.submit((requestSignal) => {
+      signal = requestSignal;
+      return promise;
+    });
+    expect(thread.pending?.phase).toBe('preparing');
+    thread.cancel();
+    expect(signal?.aborted).toBe(true);
+    expect(thread.pending).toBeNull();
+    resolve(initialTarget);
+    await pending;
+    expect(api.run).not.toHaveBeenCalled();
+  });
+
+  it('reports latest revision check failures without sending stale context', async () => {
+    const api = makeApi();
+    const thread = new AiDiscussionThread(makeRecord(), api, vi.fn());
+    await thread.submit(async () => {
+      throw new Error('Network error fetching latest MR');
+    });
+    expect(thread.error).toBe('revision');
+    expect(api.run).not.toHaveBeenCalled();
   });
 });

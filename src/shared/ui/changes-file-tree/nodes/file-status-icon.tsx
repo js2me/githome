@@ -7,6 +7,7 @@ import {
 import { observer } from 'mobx-react-lite';
 import type { ChangeFileStatus } from '@/shared/lib/file-tree/build-changes-tree';
 import { t } from '@/shared/lib/i18n';
+import './file-status-icon.css';
 
 const fileStatuses = {
   added: {

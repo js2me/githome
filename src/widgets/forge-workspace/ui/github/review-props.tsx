@@ -1,4 +1,8 @@
+import { loadLatestGithubAiReview } from '@/shared/lib/ai/latest/github';
+import { createAiReviewPublisher } from '@/shared/lib/ai/latest/publish';
 import { createAiReviewContext } from '@/shared/lib/ai/review-context';
+import { cloudReviewHeadKey } from '@/shared/lib/ai/review-snapshot';
+import { forgePullRequestKey } from '@/shared/lib/forge/keys';
 import { t } from '@/shared/lib/i18n';
 import type { CodeReviewProps } from '@/widgets/code-review';
 import type { GithubReviewTab } from '../../model/github/navigation/review-tab';
@@ -13,6 +17,12 @@ export function getGithubReviewProps(
     model;
   const viewedError = viewedFiles.error;
   const request = model.parent.pullRequest.data;
+  const scope = model.scope;
+  const account = model.parent.globals.stores.settings.activeForgeItem;
+  const connection =
+    account?.provider === 'github' && account.id === scope?.session.id
+      ? account
+      : null;
   const total = request?.changedFiles ?? 0;
   if (!revision)
     return { status: <p role="alert">{t('diff.couldNotLoadDiff2')}</p> };
@@ -54,18 +64,32 @@ export function getGithubReviewProps(
       ? {
           changes: files,
           aiReview:
-            request && model.scope
+            request && scope
               ? createAiReviewContext({
-                  connection:
-                    model.parent.globals.stores.settings.activeForgeItem,
-                  repository: model.scope.resource.repositoryId,
-                  number: model.scope.resource.number,
+                  connection,
+                  repository: scope.resource.repositoryId,
+                  number: scope.resource.number,
                   revision: revision.head,
                   baseRevision: revision.base,
                   title: request.title,
                   description: request.description,
                   reviewUrl: request.webUrl,
                 })
+              : undefined,
+          loadLatestAiReview:
+            connection && scope
+              ? (signal: AbortSignal) =>
+                  loadLatestGithubAiReview(
+                    connection,
+                    scope.github,
+                    scope.resource,
+                    signal,
+                    createAiReviewPublisher(
+                      forgePullRequestKey(scope.session, scope.resource),
+                      cloudReviewHeadKey,
+                      () => !signal.aborted && !model.commits.selectedSha,
+                    ),
+                  )
               : undefined,
           drafts: tab.drafts(diffRevision),
           viewportLayout: tab.layout(diffRevision),

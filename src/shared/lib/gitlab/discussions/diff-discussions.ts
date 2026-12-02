@@ -234,7 +234,7 @@ export const getOrphanThreadsForChange = (
 const getDiscussionAnchorNote = (discussion: GitLabDiscussionDC) =>
   discussion.notes.find((note) => note.position);
 
-const buildInlineThread = (
+export const buildInlineThread = (
   discussion: GitLabDiscussionDC,
 ): InlineDiffThread | null => {
   const thread: InlineDiffThread = {

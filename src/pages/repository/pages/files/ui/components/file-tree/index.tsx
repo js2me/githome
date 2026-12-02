@@ -1,11 +1,18 @@
 import { observer } from 'mobx-react-lite';
+import type { ChangeFileStatus } from '@/shared/lib/file-tree/build-changes-tree';
 import { t } from '@/shared/lib/i18n';
 import type { RepositoryTreeModel } from '../../../model/repository-tree';
 import { TreeNode } from './tree-node';
 import './file-tree.css';
 
 export const FileTree = observer(
-  ({ treeModel }: { treeModel: RepositoryTreeModel }) => {
+  ({
+    treeModel,
+    fileStatuses,
+  }: {
+    treeModel: RepositoryTreeModel;
+    fileStatuses: ReadonlyMap<string, ChangeFileStatus>;
+  }) => {
     return (
       <aside
         ref={treeModel.attachPanel}
@@ -42,6 +49,7 @@ export const FileTree = observer(
               item={item}
               depth={0}
               treeModel={treeModel}
+              fileStatuses={fileStatuses}
             />
           ))}
         </nav>

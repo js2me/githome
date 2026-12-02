@@ -1,20 +1,40 @@
 import { Sparkles, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import { t } from '@/shared/lib/i18n';
+import { type MessageKey, t } from '@/shared/lib/i18n';
+import type { AiAnchor, AiThreadStatus } from '../model/context';
 import type { AiDiscussionThread } from '../model/thread';
 
 const buttonClass =
   'glass-control cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60';
 
+const statusKeys: Partial<Record<AiThreadStatus, MessageKey>> = {
+  moved: 'ai.fragmentMoved',
+  changed: 'ai.fragmentChanged',
+  missing: 'ai.fragmentMissing',
+  outsideDiff: 'ai.fragmentOutsideDiff',
+  inFile: 'ai.fragmentInFile',
+  removed: 'ai.fileRemoved',
+  unknown: 'ai.fragmentUnknown',
+};
+
 export const DiffAiThread = observer(
   ({
     thread,
+    anchor = thread.anchor,
+    detached,
     onClose,
+    onSubmit,
   }: {
     thread: AiDiscussionThread;
+    anchor?: AiAnchor;
+    detached?: boolean;
     onClose: () => void;
+    onSubmit: () => void;
   }) => {
-    const { anchor, history, pending, draft, answer, error } = thread;
+    const { history, pending, draft, answer, error, status } = thread;
+    const statusKey =
+      (status ? statusKeys[status] : undefined) ??
+      (detached ? 'ai.fragmentUnattached' : undefined);
     const label = !anchor
       ? t('ai.fileAnchor')
       : anchor.startKey === anchor.endKey
@@ -40,6 +60,11 @@ export const DiffAiThread = observer(
             <Xmark className="size-4" aria-hidden />
           </button>
         </header>
+        {statusKey && (
+          <p className="mb-2 text-fg-muted text-xs" role="status">
+            {t(statusKey)}
+          </p>
+        )}
         {history.messages.map(({ id, question, answer }) => (
           <div className="my-2 space-y-2" key={id}>
             <p className="wrap-break-word whitespace-pre-wrap">
@@ -74,7 +99,13 @@ export const DiffAiThread = observer(
         )}
         {error && (
           <p role="alert" className="my-2 text-red-700 dark:text-red-300">
-            {t(error === 'workspace' ? 'ai.workspaceFailed' : 'ai.failed')}
+            {t(
+              error === 'workspace'
+                ? 'ai.workspaceFailed'
+                : error === 'revision'
+                  ? 'ai.revisionFailed'
+                  : 'ai.failed',
+            )}
           </p>
         )}
         {!pending && (
@@ -82,7 +113,7 @@ export const DiffAiThread = observer(
             className="flex flex-col items-start gap-2"
             onSubmit={(event) => {
               event.preventDefault();
-              void thread.submit();
+              onSubmit();
             }}
           >
             <textarea
@@ -101,7 +132,7 @@ export const DiffAiThread = observer(
                 )
                   return;
                 event.preventDefault();
-                if (!event.repeat) void thread.submit();
+                if (!event.repeat) onSubmit();
               }}
             />
             <button

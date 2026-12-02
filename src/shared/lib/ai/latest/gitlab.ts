@@ -1,0 +1,118 @@
+import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
+import {
+  type GitLabMergeRequestDC,
+  type GitLabProjectDC,
+  gitlabApi,
+} from '@/shared/api/gitlab';
+import { gitlabFetch } from '@/shared/api/gitlab/client';
+import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { createAiReviewContext } from '../review-context';
+import {
+  type AiLatestReview,
+  collectReviewDiff,
+  hasCompleteReviewDiff,
+  probeReviewHeadFile,
+  readCoherentReview,
+  requireAiReviewContext,
+} from '../review-snapshot';
+
+const fileCount = (count: string | undefined) =>
+  count && /^\d+$/.test(count) ? Number(count) : undefined;
+
+export const gitlabReviewHeadKey = ({
+  diff_refs,
+  source_project_id,
+}: GitLabMergeRequestDC) =>
+  JSON.stringify([
+    diff_refs?.head_sha,
+    diff_refs?.base_sha,
+    diff_refs?.start_sha,
+    source_project_id,
+  ]);
+
+export async function loadLatestGitlabAiReview(
+  connection: GitLabConnection,
+  project: GitLabProjectDC,
+  iid: number,
+  signal: AbortSignal,
+  publish?: (head: GitLabMergeRequestDC) => void,
+): Promise<AiLatestReview> {
+  const path = `/projects/${project.id}/merge_requests/${iid}/diffs`;
+  const { head, diff } = await readCoherentReview(
+    () => gitlabApi.getMergeRequestDetail(connection, project, iid, signal),
+    () =>
+      collectReviewDiff(async (cursor) => {
+        const params = new URLSearchParams({
+          page: cursor ?? '1',
+          per_page: '100',
+          unidiff: 'true',
+        });
+        const response = await gitlabFetch(
+          connection,
+          `${path}?${params}`,
+          signal,
+          { cache: 'no-store' },
+        );
+        const next = response.headers.get('x-next-page');
+        return {
+          items: (await response.json()) as ReviewFileChange[],
+          nextCursor: next && /^[1-9]\d*$/.test(next) ? next : undefined,
+        };
+      }, signal),
+    (mr) => JSON.stringify([gitlabReviewHeadKey(mr), mr.sha]),
+    signal,
+  );
+  if (
+    head.sha &&
+    head.diff_refs?.head_sha &&
+    head.sha.toLowerCase() !== head.diff_refs.head_sha.toLowerCase()
+  ) {
+    throw new LocalizedError('review.preparingDiff');
+  }
+  const context = requireAiReviewContext(
+    createAiReviewContext({
+      connection,
+      repository: project.path_with_namespace,
+      number: iid,
+      revision: head.diff_refs?.head_sha,
+      baseRevision: head.diff_refs?.base_sha || head.diff_refs?.start_sha,
+      reviewUrl: head.web_url,
+      title: head.title,
+      description: head.description,
+    }),
+  );
+  const projectId = head.source_project_id ?? project.id;
+  const sha = context.workspace.revision;
+  publish?.(head);
+  return {
+    context,
+    changes: diff.changes,
+    complete: hasCompleteReviewDiff(
+      diff.changes,
+      fileCount(head.changes_count),
+      diff.reachedEnd,
+    ),
+    loadHeadFile: (file) =>
+      probeReviewHeadFile(
+        async () =>
+          (
+            await gitlabFetch(
+              connection,
+              `/projects/${projectId}/repository/files/${encodeURIComponent(file)}/raw?ref=${encodeURIComponent(sha)}`,
+              signal,
+            )
+          ).text(),
+        async () => {
+          const response = await gitlabFetch(
+            connection,
+            `/projects/${projectId}/repository/commits/${encodeURIComponent(sha)}`,
+            signal,
+          );
+          const commit = (await response.json()) as { id?: string };
+          return commit.id?.toLowerCase() === sha.toLowerCase();
+        },
+        signal,
+      ),
+  };
+}

@@ -1,12 +1,21 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, reaction, runInAction } from 'mobx';
 import {
   CreateMrComment,
   MergeRequestGitDiff,
 } from '@/features/merge-requests';
 import { cacheMergeRequestDiscussion } from '@/shared/api/gitlab/queries/merge-requests/cache';
-import { createMergeRequestDetailQuery } from '@/shared/api/gitlab/queries/merge-requests/detail';
+import {
+  createMergeRequestDetailQuery,
+  createMergeRequestDiscussionsQuery,
+} from '@/shared/api/gitlab/queries/merge-requests/detail';
+import {
+  type ChangeFileStatus,
+  getChangeFileStatus,
+} from '@/shared/lib/file-tree/build-changes-tree';
+import { createReviewDiscussionIndex } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import type { FilesPageVM } from '..';
 import { matchMrFileSide, sourceLinePositions } from './line-positions';
+import { placeSourceThreads } from './source-threads';
 
 const positiveId = (value?: string | null) => {
   if (!value || !/^[1-9]\d*$/.test(value)) return null;
@@ -23,6 +32,7 @@ interface Draft {
 
 export class MrSourceComments {
   private readonly detailQuery;
+  private readonly discussionsQuery;
   private readonly diff;
   readonly mutation;
   private readonly drafts = observable.map<string, Draft>();
@@ -30,16 +40,17 @@ export class MrSourceComments {
 
   constructor(private readonly page: FilesPageVM) {
     const { globals, unmountSignal } = page;
+    const params = () => {
+      const { projectId } = page;
+      const iid = this.iid;
+      return projectId !== null && iid
+        ? { projectId, mergeRequestIid: iid }
+        : false;
+    };
     this.detailQuery = createMergeRequestDetailQuery({
       globals,
       abortSignal: unmountSignal,
-      params: () => {
-        const { projectId } = page;
-        const iid = this.iid;
-        return projectId !== null && iid
-          ? { projectId, mergeRequestIid: iid }
-          : false;
-      },
+      params,
     });
     this.diff = new MergeRequestGitDiff({
       globals,
@@ -48,6 +59,22 @@ export class MrSourceComments {
       getMergeRequestDetail: () => this.detailQuery.data ?? null,
       getRequestedVersionId: () => this.versionId,
     });
+    const discussions = createMergeRequestDiscussionsQuery({
+      globals,
+      abortSignal: unmountSignal,
+      params: () => (this.sourceSide ? params() : false),
+    });
+    this.discussionsQuery = discussions;
+    reaction(
+      () =>
+        discussions.hasNextPage &&
+        !discussions.isFetching &&
+        !discussions.isFetchNextPageError,
+      (loadMore) => {
+        if (loadMore) void discussions.fetchNextPage();
+      },
+      { fireImmediately: true, signal: unmountSignal },
+    );
     this.mutation = new CreateMrComment({
       globals,
       params: () => (this.context ? this.target : false),
@@ -91,6 +118,54 @@ export class MrSourceComments {
           start_sha: version.start_commit_sha,
         }
       : undefined;
+  }
+
+  @computed private get sourceSide() {
+    const { ref } = this.page;
+    const refs = this.refs;
+    if (!ref || !refs) return;
+    if (ref === refs.head_sha) return 'new';
+    if (ref === refs.base_sha) return 'old';
+  }
+
+  @computed get fileStatuses() {
+    const statuses = new Map<string, ChangeFileStatus>();
+    const side = this.sourceSide;
+    if (!side) return statuses;
+    for (const change of this.diff.displayChanges ?? []) {
+      if (side === 'new' && change.deleted_file) continue;
+      if (side === 'old' && change.new_file) continue;
+      const path = side === 'new' ? change.new_path : change.old_path;
+      statuses.set(path, getChangeFileStatus(change));
+    }
+    return statuses;
+  }
+
+  @computed private get discussionIndex() {
+    return createReviewDiscussionIndex(
+      this.discussionsQuery.data?.pages.flatMap(({ items }) => items) ?? [],
+    );
+  }
+
+  @computed get threads() {
+    const { selectedFilePath: path, ref, fileContent } = this.page;
+    const side = this.sourceSide;
+    if (!path || !ref || !side || !this.refs) return;
+    const paths = { old_path: path, new_path: path };
+    const change = matchMrFileSide(
+      this.diff.displayChanges ?? [],
+      path,
+      ref,
+      this.refs,
+    )?.change;
+    const discussions = this.discussionIndex.forChange(change ?? paths);
+    if (!discussions.length) return;
+    return placeSourceThreads(discussions, {
+      side,
+      ref,
+      path,
+      content: fileContent,
+    });
   }
 
   @computed private get context() {

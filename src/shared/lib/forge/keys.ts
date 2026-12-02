@@ -14,6 +14,18 @@ export const forgeKey = (
   ...resource: (string | number)[]
 ) => [...forgeConnectionKey(session), ...resource] as const;
 
+export const forgePullRequestKey = (
+  session: ForgeSession,
+  ref: ForgePullRequestRef,
+) =>
+  forgeKey(
+    session,
+    'repositories',
+    ref.repositoryId,
+    'pull-requests',
+    ref.number,
+  );
+
 export const forgeCommentsKey = (
   session: ForgeSession,
   ref: ForgePullRequestRef,

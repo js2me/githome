@@ -11,7 +11,12 @@ import {
   createScopedInfiniteQuery,
   createScopedQuery,
 } from '@/shared/lib/query/create-scoped-query';
-import { forgeCommentsKey, forgeKey, forgePostedCommentsKey } from './keys';
+import {
+  forgeCommentsKey,
+  forgeKey,
+  forgePostedCommentsKey,
+  forgePullRequestKey,
+} from './keys';
 
 const disabledKey = ['forge', null] as const;
 type Scope<T> = { session: ForgeSession; resource: T };
@@ -90,14 +95,7 @@ export const createForgePullRequestQuery = (
     abortSignal,
     scope,
     disabledKey,
-    queryKey: ({ session, resource }) =>
-      forgeKey(
-        session,
-        'repositories',
-        resource.repositoryId,
-        'pull-requests',
-        resource.number,
-      ),
+    queryKey: ({ session, resource }) => forgePullRequestKey(session, resource),
     queryFn: ({ session, resource }, signal) =>
       session.adapter.getPullRequest(resource, signal),
   });

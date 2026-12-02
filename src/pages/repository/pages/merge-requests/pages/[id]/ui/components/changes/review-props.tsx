@@ -1,4 +1,10 @@
 import type { GitLabDiscussionDC } from '@/shared/api/gitlab';
+import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
+import {
+  gitlabReviewHeadKey,
+  loadLatestGitlabAiReview,
+} from '@/shared/lib/ai/latest/gitlab';
+import { createAiReviewPublisher } from '@/shared/lib/ai/latest/publish';
 import { createAiReviewContext } from '@/shared/lib/ai/review-context';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -17,6 +23,8 @@ export const getGitlabReviewProps = (
 
   const review = info.reviewedFiles;
   const repository = page.parentViewModel;
+  const project = page.project;
+  const connection = model.globals.stores.settings.activeConnection;
   const {
     mergeRequest,
     changes,
@@ -27,8 +35,8 @@ export const getGitlabReviewProps = (
     baseRef,
     discussions,
   } = detail;
-  const projectLoadError = !page.project && repository.errorMessage;
-  const preparing = isPreparingDiffs || (!page.project && repository.isLoading);
+  const projectLoadError = !project && repository.errorMessage;
+  const preparing = isPreparingDiffs || (!project && repository.isLoading);
   const treeData = { changes, discussions: discussions ?? emptyDiscussions };
 
   return {
@@ -68,10 +76,10 @@ export const getGitlabReviewProps = (
         ? {
             ...treeData,
             aiReview:
-              (page.project &&
+              (project &&
                 createAiReviewContext({
-                  connection: model.globals.stores.settings.activeConnection,
-                  repository: page.project.path_with_namespace,
+                  connection,
+                  repository: project.path_with_namespace,
                   number: mergeRequest.iid,
                   revision: headRef,
                   baseRevision: baseRef,
@@ -80,6 +88,27 @@ export const getGitlabReviewProps = (
                   reviewUrl: mergeRequest.web_url,
                 })) ||
               undefined,
+            loadLatestAiReview:
+              project && connection
+                ? (signal: AbortSignal) =>
+                    loadLatestGitlabAiReview(
+                      connection,
+                      project,
+                      mergeRequest.iid,
+                      signal,
+                      createAiReviewPublisher(
+                        mergeRequestDetailKey(
+                          connection,
+                          project.id,
+                          mergeRequest.iid,
+                        ),
+                        gitlabReviewHeadKey,
+                        () =>
+                          !signal.aborted &&
+                          info.selectedDiffVersionId === null,
+                      ),
+                    )
+                : undefined,
             drafts: model.reviewSession.drafts(diffRevision),
             viewportLayout: model.reviewSession.layout(diffRevision),
             markdownScope: model.markdownScope,

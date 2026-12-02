@@ -281,7 +281,11 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
       </header>
 
       {aiThread && ai && (
-        <DiffAiThread thread={aiThread} onClose={ai.toggleFile} />
+        <DiffAiThread
+          thread={aiThread}
+          onClose={model.parent.aiDiscussions.close}
+          onSubmit={() => void model.parent.aiDiscussions.submit(aiThread)}
+        />
       )}
 
       {isFileCommentOpen && (

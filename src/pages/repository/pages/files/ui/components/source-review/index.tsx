@@ -3,6 +3,7 @@ import { t } from '@/shared/lib/i18n';
 import { DiffCommentFormRow } from '@/shared/ui/git-diff/components/diff-rows';
 import { HighlightedSourceCode } from '@/shared/ui/highlighted-source-code';
 import type { FilesPageVM } from '../../../model';
+import { SourceThreads } from './source-threads';
 
 export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
   const { mrComments, selectedFilePath, fileContent, linkedLineRange } = model;
@@ -23,6 +24,15 @@ export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
         </p>
       )}
       <HighlightedSourceCode
+        lineAnnotations={
+          mrComments.threads &&
+          new Map(
+            [...mrComments.threads.byLine].map(([line, threads]) => [
+              line,
+              <SourceThreads model={model} threads={threads} />,
+            ]),
+          )
+        }
         filePath={selectedFilePath}
         content={fileContent}
         linkedRange={linkedLineRange}

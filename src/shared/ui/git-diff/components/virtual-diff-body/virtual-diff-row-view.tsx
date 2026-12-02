@@ -59,7 +59,7 @@ export const VirtualDiffRowView = observer(
             ai && lineKey ? () => ai.toggleLine(lineKey) : undefined
           }
           isDiscussionOpen={Boolean(
-            lineKey && ai?.lineThread?.anchor?.endKey === lineKey,
+            lineKey && ai?.lineAnchor?.endKey === lineKey,
           )}
           onCommentClick={(shiftKey) => {
             if (row.lineKey) {

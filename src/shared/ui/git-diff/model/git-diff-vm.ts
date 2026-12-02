@@ -13,6 +13,7 @@ import type {
   ReviewDiscussion,
   ReviewFileChange,
 } from '@/shared/api/forge/review-contracts';
+import type { AiLatestReview } from '@/shared/lib/ai/review-snapshot';
 import type { AiReviewContext } from '@/shared/lib/ai/types';
 import {
   getDiffFileElementId,
@@ -30,6 +31,7 @@ import type { DiffFileContentLoader } from '@/shared/lib/syntax-highlight/types'
 import { VM } from '@/shared/lib/view-models/vm';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
 import type { FileReviewContext } from '@/shared/ui/review-file-button/model';
+import { ReviewAiDiscussions } from '../ai/review/discussions';
 import { trackAutoReview } from './auto-review/track';
 import type { DiffSearchVM } from './diff-search';
 import type { DiffThreadVersionHintInfo } from './discussion-rows';
@@ -45,6 +47,7 @@ export interface GitDiffProps {
   changes: ReviewFileChange[];
   hiddenFileKeys?: ReadonlySet<string>;
   aiReview?: AiReviewContext;
+  loadLatestAiReview?: (signal: AbortSignal) => Promise<AiLatestReview>;
   drafts?: ReviewDiffDrafts;
   viewportLayout?: ReviewDiffLayout;
   discussions: ReviewDiscussion[];
@@ -102,6 +105,7 @@ interface GitDiffPayload extends GitDiffProps {
 }
 
 export class GitDiffVM extends VM<GitDiffPayload> {
+  readonly aiDiscussions = new ReviewAiDiscussions(this);
   private readonly fileModelCache = new Map<string, FileGitDiff>();
   private readonly pendingCollapsedExpands = new Set<FileGitDiffContent>();
   private activeCollapsedExpands = 0;

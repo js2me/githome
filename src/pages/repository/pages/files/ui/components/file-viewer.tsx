@@ -5,6 +5,7 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import type { FilesPageVM } from '../../model';
 import { FileFind } from './file-find/file-find';
 import { SourceReview } from './source-review';
+import { SourceThreads } from './source-review/source-threads';
 
 export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
   if (!model.selectedFilePath) {
@@ -14,6 +15,12 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
       </div>
     );
   }
+
+  const threads = model.mrComments.threads;
+  const showSource =
+    model.mrComments.enabled ||
+    model.linkedLineRange ||
+    Boolean(threads?.byLine.size);
 
   return (
     <article className="glass-panel flex min-h-[320px] min-w-0 flex-1 flex-col overflow-clip rounded-xl">
@@ -31,11 +38,7 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
             content={model.getFileViewerContent}
             ready={!model.isFileContentLoading && model.fileContent !== null}
             target={model.treeModel.fileSearchTarget}
-            isMarkdown={
-              model.isMarkdownFile &&
-              !model.mrComments.enabled &&
-              !model.linkedLineRange
-            }
+            isMarkdown={model.isMarkdownFile && !showSource}
             onOpen={model.searchModel.close}
           />
         )}
@@ -56,8 +59,7 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
         {model.fileContent &&
           !model.isFileContentLoading &&
           model.isMarkdownFile &&
-          !model.linkedLineRange &&
-          !model.mrComments.enabled && (
+          !showSource && (
             <GitLabMarkdown
               connection={model.connection}
               projectPath={model.projectPath}
@@ -80,9 +82,12 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
         {model.fileContent !== null &&
           !model.isFileContentLoading &&
           !model.isImageFile &&
-          (!model.isMarkdownFile ||
-            model.mrComments.enabled ||
-            model.linkedLineRange) && <SourceReview model={model} />}
+          (!model.isMarkdownFile || showSource) && (
+            <SourceReview model={model} />
+          )}
+        {!model.isFileContentLoading && !!threads?.atFile.length && (
+          <SourceThreads model={model} threads={threads.atFile} />
+        )}
       </div>
     </article>
   );
