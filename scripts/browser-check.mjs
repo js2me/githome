@@ -1492,6 +1492,27 @@ const checkProgressiveDiffs = async () => {
       await page.$eval(`${tree} .changes-file-tree__header .changes-file-tree__count`, el => el.textContent.trim()) === '100' &&
       await page.$$eval('.git-diff > article', files => files.length) === 100);
 
+    const firstDiff = '.mr-overview-changes .git-diff > article:first-of-type';
+    await page.$eval(firstDiff, article => article.scrollIntoView({ block: 'start' }));
+    await page.waitForSelector(`${firstDiff} .git-diff-file-header`);
+    check('the diff section covers the sticky review card, including the right gutter',
+      await page.$eval(firstDiff, article => {
+        const changes = article.closest('.mr-overview-changes');
+        const card = document.querySelector('.mr-context-panel .mr-review').getBoundingClientRect();
+        const diff = article.getBoundingClientRect();
+        const header = article.querySelector('.git-diff-file-header').getBoundingClientRect();
+        const left = Math.max(card.left, diff.left);
+        const right = Math.min(card.right, diff.right, innerWidth);
+        const top = Math.max(card.top, header.bottom);
+        const bottom = Math.min(card.bottom, diff.bottom, innerHeight);
+        const y = (top + bottom) / 2;
+        const gutterX = (diff.right + card.right) / 2;
+        return left < right && top < bottom && diff.right < card.right && gutterX < innerWidth &&
+          article.contains(document.elementFromPoint((left + right) / 2, y)) &&
+          document.elementFromPoint(gutterX, y) === changes &&
+          getComputedStyle(changes).backgroundColor === getComputedStyle(changes.closest('.workbench')).backgroundColor;
+      }));
+
     const firstRow = `${tree} [data-changes-file-id]`;
     await page.click(firstRow);
     check('an already loaded file can be selected before the last page',

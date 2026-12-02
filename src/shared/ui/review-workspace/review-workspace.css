@@ -168,6 +168,12 @@
     max-block-size: calc(100dvh - var(--diff-sticky-top) - var(--app-safe-bottom));
     overflow: auto;
   }
+
+  /* Cover the sticky panel even in the gaps around the diff cards. */
+  .mr-overview-changes {
+    z-index: 1;
+    background: var(--color-canvas-default);
+  }
 }
 
 .mr-context-details {
