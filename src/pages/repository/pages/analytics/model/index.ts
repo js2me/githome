@@ -1,36 +1,40 @@
 import { actionBound, computed, observable, observableRef } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
+import { type Workspace, WorkspaceVM } from '@/features/workspace-navigation';
 import type {
   GitLabMergeRequestDC,
   GitLabProjectAnalyticsDC,
 } from '@/shared/api/gitlab';
 import { createProjectAnalyticsQuery } from '@/shared/api/gitlab/queries/analytics';
-import { getLocale, t } from '@/shared/lib/i18n';
-import { VM } from '@/shared/lib/view-models/vm';
-import type { Globals } from '@/shared/model/globals';
+import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
+import { t } from '@/shared/lib/i18n';
 import type { RepositoryPageVM } from '../../../model/page-vm';
+import {
+  activityBuckets,
+  filterRequests,
+  type Grouping,
+  type JiraFilter,
+  PERIODS,
+  type Period,
+  type RequestSort,
+  sortRequests,
+  summarizeAuthors,
+  summarizeRequests,
+  toRequestRow,
+} from './dashboard';
 
-const JIRA_ID_PATTERN = /\b[A-Z][A-Z0-9]+-\d+\b/i;
-const hasJiraId = (mergeRequest: GitLabMergeRequestDC) =>
-  JIRA_ID_PATTERN.test(
-    [
-      mergeRequest.title,
-      mergeRequest.description,
-      mergeRequest.source_branch,
-      mergeRequest.target_branch,
-    ]
-      .filter(Boolean)
-      .join('\n'),
-  );
-const getChangedFileCount = (mergeRequest: GitLabMergeRequestDC) => {
-  const count = Number.parseInt(mergeRequest.changes_count ?? '', 10);
-  return Number.isFinite(count) ? count : 0;
-};
+export const REQUEST_PAGE_SIZE = 10;
 
-type AnalyticsPeriod = 30 | 90 | 180;
-
-export class AnalyticsPageVM extends VM<{}, RepositoryPageVM> {
-  @observable accessor period: AnalyticsPeriod = 90;
+export class AnalyticsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
+  @observable accessor period: Period = 90;
+  @observable accessor author = '';
+  @observable accessor branch = '';
+  @observable accessor jira: JiraFilter = 'all';
+  @observable accessor search = '';
+  @observable accessor grouping: Grouping | null = null;
+  @observable accessor sort: RequestSort = 'recent';
+  @observable accessor authorMetric: 'count' | 'files' = 'count';
+  @observable accessor requestPage = 0;
   @observableRef accessor analyticsProgress: GitLabProjectAnalyticsDC = {
     commits: [],
     mergedMergeRequests: [],
@@ -42,7 +46,10 @@ export class AnalyticsPageVM extends VM<{}, RepositoryPageVM> {
 
   readonly analyticsQuery;
 
-  constructor(globals: Globals, params: ViewModelParams<{}, RepositoryPageVM>) {
+  constructor(
+    globals: Workspace,
+    params: ViewModelParams<{}, RepositoryPageVM>,
+  ) {
     super(globals, params);
 
     this.analyticsQuery = createProjectAnalyticsQuery({
@@ -95,7 +102,7 @@ export class AnalyticsPageVM extends VM<{}, RepositoryPageVM> {
     }
 
     return JSON.stringify([
-      connection.gitlabUrl,
+      ...gitlabConnectionKey(connection),
       projectId,
       this.parentViewModel.project?.default_branch?.trim() || null,
       this.range.since,
@@ -124,102 +131,110 @@ export class AnalyticsPageVM extends VM<{}, RepositoryPageVM> {
   }
 
   @computed
-  get mergeRequestsWithJiraId() {
-    return this.analytics.mergedMergeRequests.filter(hasJiraId);
+  get rows() {
+    const start = this.range.start.getTime();
+    const end = Date.parse(this.range.until);
+    return this.analytics.mergedMergeRequests
+      .map(toRequestRow)
+      .filter((row) => row.mergedAt >= start && row.mergedAt <= end);
   }
 
   @computed
-  get totalChangedFiles() {
-    return this.analytics.mergedMergeRequests.reduce(
-      (total, mergeRequest) => total + getChangedFileCount(mergeRequest),
-      0,
+  get filterOptions() {
+    return {
+      authors: summarizeAuthors(this.rows).sort((a, b) =>
+        a.name.localeCompare(b.name),
+      ),
+      branches: [
+        ...new Set(this.rows.map((row) => row.branch).filter(Boolean)),
+      ].sort(),
+    };
+  }
+
+  @computed
+  get filteredRows() {
+    return filterRequests(this.rows, this);
+  }
+
+  @computed
+  get hasFilters() {
+    return Boolean(
+      this.author || this.branch || this.jira !== 'all' || this.search,
     );
   }
 
   @computed
-  get authorChanges() {
-    const changesByAuthor = new Map<
-      string,
-      { author: string; mergeRequests: number; changedFiles: number }
-    >();
+  get summary() {
+    return summarizeRequests(this.filteredRows);
+  }
 
-    for (const mergeRequest of this.analytics.mergedMergeRequests) {
-      const author =
-        mergeRequest.author?.name?.trim() || t('analytics.unnamed');
-      const username = mergeRequest.author?.username?.trim().toLowerCase();
-      const key = username || author.toLowerCase();
-      const stats = changesByAuthor.get(key) ?? {
-        author,
-        mergeRequests: 0,
-        changedFiles: 0,
-      };
+  @computed
+  get jiraCoverage() {
+    const rows = filterRequests(this.rows, {
+      author: this.author,
+      branch: this.branch,
+      search: this.search,
+      jira: 'all',
+    });
+    const linked = rows.filter((row) => row.jira.length > 0).length;
+    return { linked, total: rows.length };
+  }
 
-      stats.mergeRequests += 1;
-      stats.changedFiles += getChangedFileCount(mergeRequest);
-      changesByAuthor.set(key, stats);
-    }
-
-    return [...changesByAuthor.values()]
+  @computed
+  get authorStats() {
+    const metric = this.authorMetric;
+    return summarizeAuthors(
+      filterRequests(this.rows, {
+        author: '',
+        branch: this.branch,
+        search: this.search,
+        jira: this.jira,
+      }),
+    )
       .sort(
-        (left, right) =>
-          right.changedFiles - left.changedFiles ||
-          right.mergeRequests - left.mergeRequests,
+        (a, b) =>
+          b[metric] - a[metric] ||
+          b.count - a.count ||
+          a.name.localeCompare(b.name),
       )
-      .slice(0, 10);
+      .slice(0, 6);
+  }
+
+  @computed
+  get activityGrouping(): Grouping {
+    return this.grouping ?? (this.period <= 30 ? 'day' : 'week');
   }
 
   @computed
   get activityBuckets() {
-    const bucketDays = this.period === 30 ? 1 : 7;
-    const bucketCount = Math.ceil(this.period / bucketDays);
-    const bucketDuration = bucketDays * 24 * 60 * 60 * 1000;
-    const counts = Array.from({ length: bucketCount }, () => ({
-      commits: 0,
-      mergeRequests: 0,
-      jiraMergeRequests: 0,
-    }));
+    return activityBuckets(
+      this.range.start.getTime(),
+      this.period,
+      this.activityGrouping,
+      this.analytics.commits,
+      this.filteredRows,
+    );
+  }
 
-    for (const commit of this.analytics.commits) {
-      const index = Math.floor(
-        (Date.parse(commit.committed_date) - this.range.start.getTime()) /
-          bucketDuration,
-      );
-      if (index >= 0 && index < counts.length) {
-        counts[index].commits += 1;
-      }
-    }
+  @computed
+  get requestPageCount() {
+    return Math.max(1, Math.ceil(this.filteredRows.length / REQUEST_PAGE_SIZE));
+  }
 
-    for (const mergeRequest of this.analytics.mergedMergeRequests) {
-      if (!mergeRequest.merged_at) {
-        continue;
-      }
+  @computed
+  get currentPage() {
+    return Math.min(this.requestPage, this.requestPageCount - 1);
+  }
 
-      const index = Math.floor(
-        (Date.parse(mergeRequest.merged_at) - this.range.start.getTime()) /
-          bucketDuration,
-      );
-      if (index >= 0 && index < counts.length) {
-        counts[index].mergeRequests += 1;
-        if (hasJiraId(mergeRequest)) {
-          counts[index].jiraMergeRequests += 1;
-        }
-      }
-    }
+  @computed
+  get sortedRows() {
+    return sortRequests(this.filteredRows, this.sort);
+  }
 
-    return counts.map((count, index) => {
-      const date = new Date(
-        this.range.start.getTime() + index * bucketDuration,
-      );
-
-      return {
-        ...count,
-        label: date.toLocaleDateString(getLocale(), {
-          day: 'numeric',
-          month: 'short',
-          timeZone: 'UTC',
-        }),
-      };
-    });
+  @computed
+  get visibleRows() {
+    const start = this.currentPage * REQUEST_PAGE_SIZE;
+    return this.sortedRows.slice(start, start + REQUEST_PAGE_SIZE);
   }
 
   @computed
@@ -260,10 +275,78 @@ export class AnalyticsPageVM extends VM<{}, RepositoryPageVM> {
   }
 
   @actionBound
-  setPeriod(value: string) {
-    const period = Number(value);
-    if (period === 30 || period === 90 || period === 180) {
+  setPeriod(period: Period) {
+    if (PERIODS.includes(period) && period !== this.period) {
       this.period = period;
+      this.clearFilters();
+    }
+  }
+
+  @actionBound
+  clearFilters() {
+    this.author = '';
+    this.branch = '';
+    this.jira = 'all';
+    this.search = '';
+    this.requestPage = 0;
+  }
+
+  @actionBound
+  setAuthor(value: string) {
+    this.author = value;
+    this.requestPage = 0;
+  }
+
+  @actionBound
+  setBranch(value: string) {
+    this.branch = value;
+    this.requestPage = 0;
+  }
+
+  @actionBound
+  setJira(value: JiraFilter) {
+    this.jira = value;
+    this.requestPage = 0;
+  }
+
+  @actionBound
+  setSearch(value: string) {
+    this.search = value;
+    this.requestPage = 0;
+  }
+
+  @actionBound
+  setGrouping(value: Grouping) {
+    this.grouping = value;
+  }
+
+  @actionBound
+  setSort(value: RequestSort) {
+    this.sort = value;
+    this.requestPage = 0;
+  }
+
+  @actionBound
+  setAuthorMetric(value: 'count' | 'files') {
+    this.authorMetric = value;
+  }
+
+  @actionBound
+  setRequestPage(value: number) {
+    this.requestPage = value;
+  }
+
+  @actionBound
+  openRequest({ iid, title }: GitLabMergeRequestDC) {
+    const { project } = this.parentViewModel;
+    const connectionId = this.globals.stores.settings.activeId;
+    if (project && connectionId) {
+      this.globals.navigation.mergeRequests.open(
+        connectionId,
+        project,
+        iid,
+        title,
+      );
     }
   }
 }

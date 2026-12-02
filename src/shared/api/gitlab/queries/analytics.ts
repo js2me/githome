@@ -44,7 +44,7 @@ export const createProjectAnalyticsQuery = ({
         signal,
         onProgress(
           JSON.stringify([
-            connection.gitlabUrl,
+            ...gitlabConnectionKey(connection),
             projectId,
             defaultBranch,
             since,

@@ -60,19 +60,15 @@ const getMergeRequestChangedFileCount = async (
     return detail.changes_count;
   }
 
-  const diffsResponse = await gitlabFetch(
+  const diffs = await getAllPages<unknown>(
     connection,
-    buildGitlabPath(`${mergeRequestPath}/diffs`, { per_page: 1 }),
+    `${mergeRequestPath}/diffs`,
+    { per_page: PER_PAGE },
     signal,
   );
-  const total = diffsResponse.headers.get('X-Total');
-
-  if (total !== null) {
-    return total;
-  }
-
-  const firstDiffPage = (await diffsResponse.json()) as unknown[];
-  return String(firstDiffPage.length);
+  return diffs.length === MAX_PAGES * PER_PAGE
+    ? `${diffs.length}+`
+    : String(diffs.length);
 };
 
 const enrichMergeRequestsWithChangeCounts = async (
@@ -95,15 +91,23 @@ const enrichMergeRequestsWithChangeCounts = async (
     );
     enriched.push(
       ...(await Promise.all(
-        batch.map(async (mergeRequest) => ({
-          ...mergeRequest,
-          changes_count: await getMergeRequestChangedFileCount(
-            connection,
-            projectId,
-            mergeRequest,
-            signal,
-          ),
-        })),
+        batch.map(async (mergeRequest) => {
+          if (mergeRequest.changes_count) return mergeRequest;
+          try {
+            return {
+              ...mergeRequest,
+              changes_count: await getMergeRequestChangedFileCount(
+                connection,
+                projectId,
+                mergeRequest,
+                signal,
+              ),
+            };
+          } catch {
+            signal.throwIfAborted();
+            return mergeRequest;
+          }
+        }),
       )),
     );
     onBatch?.([...enriched, ...mergeRequests.slice(enriched.length)]);
@@ -121,6 +125,13 @@ export const getProjectAnalytics = async (
   signal: AbortSignal,
   onProgress?: (analytics: GitLabProjectAnalyticsDC) => void,
 ): Promise<GitLabProjectAnalyticsDC> => {
+  const start = Date.parse(since);
+  const end = Date.parse(until);
+  const mergedInRange = (items: GitLabMergeRequestDC[]) =>
+    items.filter((request) => {
+      const time = Date.parse(request.merged_at ?? '');
+      return time >= start && time <= end;
+    });
   let commits: GitLabCommitDC[] = [];
   let mergedMergeRequests: GitLabMergeRequestDC[] = [];
   const publishProgress = () =>
@@ -150,22 +161,21 @@ export const getProjectAnalytics = async (
       `/projects/${projectId}/merge_requests`,
       {
         state: 'merged',
-        merged_after: since,
-        merged_before: until,
-        order_by: 'merged_at',
-        sort: 'asc',
+        updated_after: since,
+        order_by: 'updated_at',
+        sort: 'desc',
         per_page: PER_PAGE,
       },
       signal,
       (items) => {
-        mergedMergeRequests = items;
+        mergedMergeRequests = mergedInRange(items);
         publishProgress();
       },
     ),
   ]);
 
   commits = loadedCommits;
-  mergedMergeRequests = loadedMergeRequests;
+  mergedMergeRequests = mergedInRange(loadedMergeRequests);
   publishProgress();
 
   return {

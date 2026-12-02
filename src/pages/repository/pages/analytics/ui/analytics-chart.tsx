@@ -1,4 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
+import { t } from '@/shared/lib/i18n';
 import { AnalyticsChartVM } from '../model/chart';
 
 export const AnalyticsChart = withPropsViewModel(
@@ -6,11 +7,9 @@ export const AnalyticsChart = withPropsViewModel(
   ({ model }) => (
     <div
       ref={model.container}
-      className={
-        model.payload.kind === 'activity'
-          ? 'h-[320px] w-full sm:h-[360px]'
-          : 'h-[300px] w-full sm:h-[360px]'
-      }
+      className="analytics-chart"
+      role="img"
+      aria-label={t('analytics.activityChartDescription')}
     />
   ),
 );
