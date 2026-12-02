@@ -1,8 +1,10 @@
 import { actionBound, observable, observableRef, runInAction } from 'mobx';
+import { getCodexSelection } from '@/shared/lib/ai/preferences';
 import type { AiReviewContext, GitHomeAiApi } from '@/shared/lib/ai/types';
 import { t } from '@/shared/lib/i18n';
 import type { AiAnchor } from './context';
 import { type AiHistory, readAiHistory, writeAiHistory } from './history';
+import { inferAiTask } from './infer-task';
 
 export class AiDiscussionThread {
   @observable accessor draft: string;
@@ -35,6 +37,8 @@ export class AiDiscussionThread {
     if (!this.draft.trim() || this.pending) return;
     const requestId = crypto.randomUUID();
     const question = this.draft.trim();
+    const task = inferAiTask(question);
+    const selection = getCodexSelection(task);
     this.requestId = requestId;
     this.pending = { phase: 'preparing', question };
     this.answer = '';
@@ -52,6 +56,8 @@ export class AiDiscussionThread {
       });
       const result = await this.api.run({
         requestId,
+        task,
+        ...selection,
         threadId: this.history.threadId,
         workspace: this.context.workspace,
         question,

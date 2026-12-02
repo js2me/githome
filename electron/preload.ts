@@ -30,6 +30,9 @@ contextBridge.exposeInMainWorld("githomeDesktop", {
 
 contextBridge.exposeInMainWorld("githomeAi", {
   status: () => ipcRenderer.invoke("ai:status"),
+  models: () => ipcRenderer.invoke("ai:models"),
+  getCleanupSettings: () => ipcRenderer.invoke("ai:cleanup-settings"),
+  setCleanupSettings: (settings) => ipcRenderer.invoke("ai:cleanup-settings:set", settings),
   run: (request) => ipcRenderer.invoke("ai:run", request),
   cancel: (requestId) => ipcRenderer.invoke("ai:cancel", requestId),
   subscribe: (listener) => {

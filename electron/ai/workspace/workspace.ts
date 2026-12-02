@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { access, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { pruneExpiredCheckouts, removeCheckout, touchCheckout } from './cleanup';
+import { removeCheckout, touchCheckout } from './cleanup';
 import { type GitCredentials, GitError, runGit } from './git';
 
 export interface ReviewWorkspaceRequest {
@@ -69,29 +69,90 @@ const exists = async (file: string) => {
 
 const allowedFailure = (error: unknown) => error instanceof GitError && error.kind === 'failed';
 
+// Wait through a failed sweep, but let a cancelled review stop waiting promptly.
+function waitForMaintenance(maintenance: Promise<unknown>, signal?: AbortSignal) {
+  if (!signal) return maintenance.then(() => undefined, () => undefined);
+  return new Promise<void>((resolve, reject) => {
+    const detach = () => signal.removeEventListener('abort', abort);
+    const finish = () => {
+      detach();
+      resolve();
+    };
+    const abort = () => {
+      detach();
+      reject(signal.reason);
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) abort();
+    void maintenance.then(finish, finish);
+  });
+}
+
 export class ReviewWorkspaceCache {
   private readonly pending = new Map<string, Promise<unknown>>();
   private readonly cacheDirectory: string;
-  private startupCleanup?: Promise<void>;
+  private readonly inUse = new Map<string, number>();
+  private maintenance?: Promise<unknown>;
 
   constructor(cacheDirectory: string) {
     this.cacheDirectory = resolve(cacheDirectory);
   }
 
-  async prepare(request: ReviewWorkspaceRequest, signal?: AbortSignal): Promise<string> {
+  prepare(request: ReviewWorkspaceRequest, signal?: AbortSignal): Promise<string> {
+    return this.useCheckout(request, signal, (checkout) => checkout);
+  }
+
+  // Reserve the path before starting Git and retain the lease until Codex ends its turn.
+  async useCheckout<T>(
+    request: ReviewWorkspaceRequest,
+    signal: AbortSignal | undefined,
+    use: (checkout: string) => T | Promise<T>,
+  ): Promise<T> {
     signal?.throwIfAborted();
     const input = normalizeRequest(request);
-    // The app owns one cache instance. No worktree is active until this first sweep completes.
-    this.startupCleanup ??= pruneExpiredCheckouts(this.cacheDirectory).catch(() => undefined);
-    await this.startupCleanup;
+    while (this.maintenance) {
+      await waitForMaintenance(this.maintenance, signal);
+    }
     signal?.throwIfAborted();
     const key = createHash('sha256')
       .update(JSON.stringify([input.repositoryUrl, input.cacheScope, input.revision.length]))
       .digest('hex');
+    const directory = join(this.cacheDirectory, key);
+    const path = join(directory, 'worktrees', input.revision);
+    this.inUse.set(path, (this.inUse.get(path) ?? 0) + 1);
+    let checkout: string | undefined;
+    try {
+      checkout = await this.prepareCheckout(key, directory, input, signal);
+      signal?.throwIfAborted();
+      return await use(checkout);
+    } finally {
+      if (checkout) await touchCheckout(checkout);
+      const count = this.inUse.get(path) ?? 1;
+      if (count === 1) this.inUse.delete(path);
+      else this.inUse.set(path, count - 1);
+    }
+  }
+
+  maintain<T>(run: (protectedWorktrees: string[]) => Promise<T>): Promise<T> {
+    const previous = this.maintenance ?? Promise.resolve();
+    const cleanup = previous.catch(() => undefined).then(() => run([...this.inUse.keys()]));
+    const barrier = cleanup.finally(() => {
+      if (this.maintenance === barrier) this.maintenance = undefined;
+    });
+    this.maintenance = barrier;
+    return barrier;
+  }
+
+  private async prepareCheckout(
+    key: string,
+    directory: string,
+    input: ReviewWorkspaceRequest,
+    signal?: AbortSignal,
+  ) {
     const previous = this.pending.get(key);
     const operation = (previous ?? Promise.resolve())
       .catch(() => undefined)
-      .then(() => this.checkout(join(this.cacheDirectory, key), input, signal));
+      .then(() => this.checkout(directory, input, signal));
     this.pending.set(key, operation);
     try {
       return await operation;

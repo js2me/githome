@@ -1,3 +1,4 @@
+import type { CodexModelSelection } from "../../../src/shared/lib/ai/types";
 import type { CodexRpc } from "./rpc";
 
 interface AssistantItem {
@@ -22,7 +23,7 @@ interface TurnEvent {
   delta?: string;
 }
 
-interface TurnOptions {
+interface TurnOptions extends CodexModelSelection {
   threadId: string;
   cwd: string;
   prompt: string;
@@ -37,7 +38,7 @@ export const codexAbortError = () =>
   new DOMException("Codex turn cancelled.", "AbortError");
 
 export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<string> {
-  const { threadId, cwd, prompt, signal, onStarted, onDelta } = options;
+  const { threadId, cwd, prompt, model, effort, signal, onStarted, onDelta } = options;
   if (signal?.aborted) return Promise.reject(codexAbortError());
 
   return new Promise((resolve, reject) => {
@@ -136,6 +137,8 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
         threadId,
         cwd,
         input: [{ type: "text", text: prompt, text_elements: [] }],
+        ...(model ? { model } : {}),
+        ...(effort ? { effort } : {}),
         approvalPolicy: "never",
         sandboxPolicy: { type: "readOnly", networkAccess: false },
       })

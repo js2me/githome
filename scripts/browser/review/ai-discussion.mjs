@@ -41,6 +41,10 @@ try {
     const listeners = new Set();
     window.githomeAi = {
       status: async () => ({ installed: true, loggedIn: true, version: '0.170.0' }),
+      models: async () => [
+        { id: 'review-model', label: 'Review model', reasoningEfforts: ['high'] },
+        { id: 'search-model', label: 'Search model', reasoningEfforts: ['low'] },
+      ],
       cancel: async (requestId) => {
         window.aiCancelled.push(requestId);
         window.finishAiTurn('cancelled');
@@ -61,6 +65,16 @@ try {
   }, host);
 
   await page.goto(`${base}/repository/${projectId}/merge-requests/${iid}`, { waitUntil: 'domcontentloaded' });
+  await page.click('button[aria-label="Settings"]');
+  await page.locator('dialog button::-p-text(Integrations)').click();
+  await page.waitForSelector('dialog fieldset select option[value="review-model"]');
+  const [reviewModel, reviewEffort, searchModel, searchEffort] = await page.$$('dialog fieldset select');
+  await reviewModel.select('review-model');
+  await reviewEffort.select('high');
+  await searchModel.select('search-model');
+  await searchEffort.select('low');
+  await page.$eval('dialog header button', button => button.click());
+
   await page.waitForSelector(fileAction);
   await page.$eval(fileAction, button => button.click());
   await page.waitForSelector(question);
@@ -68,6 +82,10 @@ try {
   await page.$eval(send, button => button.click());
   await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Reading the selected change'), {}, thread);
   const request = await page.evaluate(() => window.aiRequests[0]);
+  assert.deepEqual(
+    [request.task, request.model, request.effort],
+    ['discuss', 'review-model', 'high'],
+  );
   assert.equal(request.workspace.revision, head);
   assert.equal(request.workspace.repositoryUrl, `https://${host}/team/session.git`);
   assert.match(JSON.parse(request.context).diff, /clearSessionOnSignOut/);
@@ -78,10 +96,17 @@ try {
   await page.waitForSelector(fileAction);
   await page.$eval(fileAction, button => button.click());
   await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Answer from mock Codex'), {}, thread);
-  await page.type(question, 'Where is this used?');
+  assert.equal(await page.$(`${thread} select`), null);
+  await page.type(question, 'Where is clearSessionOnSignOut called?');
   await page.$eval(send, button => button.click());
   await page.waitForFunction(() => window.aiRequests.length === 1);
-  assert.equal(await page.evaluate(() => window.aiRequests[0].threadId), 'test-thread');
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const { threadId, task, model, effort } = window.aiRequests[0];
+      return [threadId, task, model, effort];
+    }),
+    ['test-thread', 'search', 'search-model', 'low'],
+  );
   await page.evaluate(() => window.finishAiTurn());
   await page.waitForSelector(question);
   await page.$eval(fileAction, button => button.click());
@@ -114,7 +139,7 @@ try {
   assert.deepEqual(range.selectedLines, ['+201', '+202']);
   assert.match(range.diff, /useCurrentSession[\s\S]*clearSessionOnSignOut/);
   assert.deepEqual(fixture.writes, []);
-  console.log('✓ AI file, line and range threads stream, reopen, cancel, and never post to GitLab');
+  console.log('✓ AI threads stream, reopen, cancel, and choose the task profile from the question');
 } finally {
   await browser.close();
 }

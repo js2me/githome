@@ -29,6 +29,10 @@ class MockCodex extends EventEmitter {
   policy = { type: "readOnly", networkAccess: false };
   onTurn?: (request: Request) => void;
   threadCwd?: unknown;
+  threadModel?: unknown;
+  threadEffort?: unknown;
+  modelConfig: Record<string, string> = {};
+  modelPages: Record<string, unknown> = {};
 
   constructor() {
     super();
@@ -54,9 +58,13 @@ class MockCodex extends EventEmitter {
   private handle({ id, method, params }: Request): void {
     if (method === "initialize") this.respond(id, {});
     else if (method === "config/read")
-      this.respond(id, { config: { mcp_servers: this.mcpServers } });
+      this.respond(id, { config: { mcp_servers: this.mcpServers, ...this.modelConfig } });
+    else if (method === "model/list")
+      this.respond(id, this.modelPages[String(params?.cursor ?? "")] ?? { data: [] });
     else if (method === "thread/read")
-      this.respond(id, { thread: { cwd: this.threadCwd } });
+      this.respond(id, {
+        thread: { cwd: this.threadCwd, model: this.threadModel, reasoningEffort: this.threadEffort },
+      });
     else if (method === "thread/start" || method === "thread/resume") {
       this.threadCwd = params?.cwd;
       this.respond(id, {
@@ -65,8 +73,11 @@ class MockCodex extends EventEmitter {
         approvalPolicy: "never",
         sandbox: this.policy,
       });
-    } else if (method === "turn/start") this.onTurn?.({ id, method, params });
-    else if (method === "turn/interrupt") {
+    } else if (method === "turn/start") {
+      if (params?.model) this.threadModel = params.model;
+      if (params?.effort) this.threadEffort = params.effort;
+      this.onTurn?.({ id, method, params });
+    } else if (method === "turn/interrupt") {
       this.respond(id, {});
       this.event("turn/completed", {
         threadId: params?.threadId,
@@ -77,6 +88,15 @@ class MockCodex extends EventEmitter {
 }
 
 const mockSpawn = vi.mocked(spawn);
+
+const model = (slug: string, efforts: string[], extra: Record<string, unknown> = {}) => ({
+  id: `preset-${slug}`,
+  model: slug,
+  displayName: slug.toUpperCase(),
+  supportedReasoningEfforts: efforts.map((reasoningEffort) => ({ reasoningEffort })),
+  defaultReasoningEffort: efforts.at(0),
+  ...extra,
+});
 
 function complete(mock: MockCodex, request: Request, content: string) {
   const turnId = `turn-${request.id}`;
@@ -168,6 +188,85 @@ describe("CodexRuntime", () => {
         excludeTurns: true,
       },
     );
+  });
+
+  it("uses the configured provider and lists only supported public model metadata", async () => {
+    mock.modelConfig = { model: "second", model_provider: "custom-provider" };
+    mock.modelPages = {
+      "": {
+        data: [
+          model("first", ["medium"], { isDefault: true, availableAccessPrograms: { internal: true } }),
+          model("hidden", ["high"], { hidden: true }),
+          model("invalid choice", ["high"]),
+        ],
+        nextCursor: "page-2",
+      },
+      "page-2": {
+        data: [
+          model("first", ["medium"]),
+          model("second", ["low", "provider-native", "low", "not selectable"], { description: "Config default" }),
+        ],
+        nextCursor: null,
+      },
+    };
+    await expect(runtime.listModels(options.executable)).resolves.toEqual([
+      { id: "first", label: "FIRST", reasoningEfforts: ["medium"], defaultReasoningEffort: "medium" },
+      {
+        id: "second",
+        label: "SECOND",
+        description: "Config default",
+        reasoningEfforts: ["low", "provider-native"],
+        defaultReasoningEffort: "low",
+        isDefault: true,
+      },
+    ]);
+    const list = mock.requests.filter((r) => r.method === "model/list");
+    expect(list).toHaveLength(2);
+    expect(list[0].params).toMatchObject({ modelProvider: "custom-provider", includeHidden: false });
+    expect(list[1].params).toMatchObject({ cursor: "page-2" });
+  });
+
+  it("applies selected settings in new turns and restores the CLI default on a resumed thread", async () => {
+    mock.modelConfig = { model: "main-model", model_reasoning_effort: "medium" };
+    mock.modelPages = {
+      "": {
+        data: [model("main-model", ["low", "medium"]), model("search-model", ["low", "high"])],
+      },
+    };
+    mock.onTurn = (request) => complete(mock, request, "Done.");
+    const reply = await runtime.runTurn({ ...options, model: "search-model", effort: "high" });
+    const firstThread = mock.requests.find((request) => request.method === "thread/start");
+    const firstTurn = mock.requests.find((request) => request.method === "turn/start");
+    expect(firstThread?.params).toMatchObject({
+      model: "search-model",
+      config: { model_reasoning_effort: "high" },
+    });
+    expect(firstTurn?.params).toMatchObject({ model: "search-model", effort: "high" });
+
+    await runtime.runTurn({ ...options, threadId: reply.threadId });
+    const resumedThread = mock.requests.find((request) => request.method === "thread/resume");
+    expect(resumedThread?.params).toMatchObject({
+      model: "main-model",
+      config: { model_reasoning_effort: "medium" },
+    });
+    expect(mock.requests.filter((request) => request.method === "turn/start").at(-1)?.params)
+      .toMatchObject({ model: "main-model", effort: "medium" });
+    await runtime.runTurn({ ...options, threadId: reply.threadId });
+    const repeated = mock.requests.filter((request) => request.method === "turn/start").at(-1)?.params;
+    expect(repeated).not.toHaveProperty("model");
+    expect(repeated).not.toHaveProperty("effort");
+  });
+
+  it("allows an effort-only override for the default and rejects a model's unsupported effort before starting a turn", async () => {
+    mock.modelPages = { "": { data: [model("main-model", ["low", "medium"], { isDefault: true })] } };
+    mock.onTurn = (request) => complete(mock, request, "Done.");
+    await expect(runtime.runTurn({ ...options, effort: "medium" })).resolves.toMatchObject({ text: "Done." });
+    const turn = mock.requests.find((request) => request.method === "turn/start");
+    expect(turn?.params).toMatchObject({ effort: "medium" });
+    expect(turn?.params).not.toHaveProperty("model");
+    await expect(runtime.runTurn({ ...options, model: "main-model", effort: "high" }))
+      .rejects.toThrow("does not support this reasoning effort");
+    expect(mock.requests.filter((request) => request.method === "turn/start")).toHaveLength(1);
   });
 
   it("interrupts the right turn if the user stops while turn/start is pending", async () => {

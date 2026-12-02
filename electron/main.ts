@@ -182,7 +182,11 @@ if (gotSingleInstanceLock) {
     }
     setupAppUpdater(() => appOrigin);
     disposeAi = setupAi(
-      path.join(app.getPath("userData"), "ai-workspaces"),
+      {
+        cacheDirectory: path.join(app.getPath("userData"), "ai-workspaces"),
+        cleanupSettingsFile: path.join(app.getPath("userData"), "ai-workspace-cleanup.json"),
+        cleanupWorkerPath: path.join(__dirname, "ai-workspace-cleanup.js"),
+      },
       () => mainWindow,
       () => appOrigin,
     );

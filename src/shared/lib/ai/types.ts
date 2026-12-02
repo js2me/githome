@@ -1,3 +1,26 @@
+export type AiTask = 'discuss' | 'search';
+
+// The App Server catalog can advertise model-specific reasoning levels.
+export type CodexReasoningEffort = string;
+
+export function isCodexOption(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9_.:/-]{1,256}$/i.test(value);
+}
+
+export interface CodexModelSelection {
+  model?: string;
+  effort?: CodexReasoningEffort;
+}
+
+export interface CodexModel {
+  id: string;
+  label: string;
+  description?: string;
+  reasoningEfforts: CodexReasoningEffort[];
+  defaultReasoningEffort?: CodexReasoningEffort;
+  isDefault?: boolean;
+}
+
 export interface CodexStatus {
   installed: boolean;
   loggedIn: boolean;
@@ -21,7 +44,8 @@ export interface AiReviewContext {
   baseRevision?: string;
 }
 
-export interface AiTurnRequest {
+export interface AiTurnRequest extends CodexModelSelection {
+  task: AiTask;
   requestId: string;
   threadId?: string;
   workspace: AiReviewWorkspace;
@@ -38,8 +62,31 @@ export type AiTurnResult =
   | { status: 'cancelled' }
   | { status: 'error'; stage: 'workspace' | 'codex' };
 
+export interface AiCleanupPreferences {
+  enabled: boolean;
+  intervalDays: number;
+  maxIdleDays: number;
+}
+
+export interface AiCleanupSettings extends AiCleanupPreferences {
+  lastRunAt?: number;
+}
+
+export const AI_CLEANUP_MAX_DAYS = 365;
+
+export const AI_CLEANUP_DEFAULTS: Readonly<AiCleanupPreferences> = {
+  enabled: true,
+  intervalDays: 5,
+  maxIdleDays: 7,
+};
+
 export interface GitHomeAiApi {
   status(): Promise<CodexStatus>;
+  models(): Promise<CodexModel[]>;
+  getCleanupSettings(): Promise<AiCleanupSettings>;
+  setCleanupSettings(
+    settings: AiCleanupPreferences,
+  ): Promise<AiCleanupSettings>;
   run(request: AiTurnRequest): Promise<AiTurnResult>;
   cancel(requestId: string): Promise<void>;
   subscribe(listener: (event: AiTurnEvent) => void): () => void;

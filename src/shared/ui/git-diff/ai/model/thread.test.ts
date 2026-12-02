@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
+import { getCodexSelection } from '@/shared/lib/ai/preferences';
 import type {
   AiReviewContext,
   AiTurnEvent,
@@ -7,6 +8,10 @@ import type {
 } from '@/shared/lib/ai/types';
 import { type AiAnchor, aiThreadKey, serializeAiContext } from './context';
 import { AiDiscussionThread } from './thread';
+
+vi.mock('@/shared/lib/ai/preferences', () => ({
+  getCodexSelection: vi.fn(() => ({})),
+}));
 
 const review: AiReviewContext = {
   workspace: {
@@ -75,7 +80,12 @@ describe('private AI discussions', () => {
     expect(JSON.parse(large).diffTruncated).toBe(true);
   });
 
-  it('streams a response, then reopens the same Codex thread with saved history', async () => {
+  it('streams and continues the same thread choosing the profile from each question', async () => {
+    vi.mocked(getCodexSelection).mockImplementation((task) =>
+      task === 'search'
+        ? { model: 'search-model', effort: 'low' }
+        : { model: 'review-model', effort: 'high' },
+    );
     const storage = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -98,6 +108,9 @@ describe('private AI discussions', () => {
     });
     const api: GitHomeAiApi = {
       status: vi.fn(),
+      models: vi.fn(),
+      getCleanupSettings: vi.fn(),
+      setCleanupSettings: vi.fn(),
       run,
       cancel: vi.fn(),
       subscribe,
@@ -110,6 +123,11 @@ describe('private AI discussions', () => {
     expect(original.answer).toBe('It is used in client.ts.');
     await first;
     expect(original.pending).toBeNull();
+    expect(run.mock.calls[0][0]).toMatchObject({
+      task: 'discuss',
+      model: 'review-model',
+      effort: 'high',
+    });
     expect(unsubscribe).toHaveBeenCalledTimes(1);
 
     const reopened = new AiDiscussionThread(key, anchor, review, input, api);
@@ -121,7 +139,18 @@ describe('private AI discussions', () => {
     expect(run.mock.calls.at(-1)?.[0]).toMatchObject({
       threadId: 'thread-123',
       question: 'Where is it tested?',
+      task: 'search',
+      model: 'search-model',
+      effort: 'low',
     });
     expect(reopened.history.messages).toHaveLength(2);
+    reopened.setDraft('Why does this test use a child client?');
+    await reopened.submit();
+    expect(run.mock.calls.at(-1)?.[0]).toMatchObject({
+      threadId: 'thread-123',
+      task: 'discuss',
+      model: 'review-model',
+      effort: 'high',
+    });
   });
 });

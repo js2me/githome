@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,13 @@ const originalRunGit = (await vi.importActual<typeof import('./git')>('./git')).
 const repositoryUrl = 'https://git.example.test/team/project.git';
 const credentials = { username: 'oauth2', token: 'test-clone-token' };
 const mockedGit = vi.mocked(runGit);
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
 
 describe('ReviewWorkspaceCache', () => {
   let temp: string;
@@ -112,22 +119,54 @@ describe('ReviewWorkspaceCache', () => {
     expect(fetchCalls()).toHaveLength(2);
   });
 
-  it('removes expired checkouts between app runs without evicting their cached commits', async () => {
-    const request = { repositoryUrl, revision: firstRevision, cacheScope: 'retired-connection' };
-    const recent = { repositoryUrl, revision: latestRevision, cacheScope: 'current-connection' };
-    const expiredCheckout = await cache.prepare(request);
-    const recentCheckout = await cache.prepare(recent);
-    const past = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
-    await utimes(expiredCheckout, past, past);
+  it('protects active checkouts until every review using them completes', async () => {
+    const request = { repositoryUrl, revision: firstRevision };
+    const firstEntered = deferred<string>();
+    const secondEntered = deferred<string>();
+    const releaseFirst = deferred<void>();
+    const releaseSecond = deferred<void>();
+    const first = cache.useCheckout(request, undefined, async (checkout) => {
+      firstEntered.resolve(checkout);
+      await releaseFirst.promise;
+    });
+    const checkout = await firstEntered.promise;
 
-    await cache.prepare(recent);
-    expect(await readFile(join(expiredCheckout, 'tracked.txt'), 'utf8')).toBe('first version\n');
+    const second = cache.useCheckout(request, undefined, async (checkout) => {
+      secondEntered.resolve(checkout);
+      await releaseSecond.promise;
+    });
+    expect(await secondEntered.promise).toBe(checkout);
+    const collect = async (active: string[]) => active;
+    expect(await cache.maintain(collect)).toEqual([checkout]);
 
-    const restarted = new ReviewWorkspaceCache(join(temp, 'cache'));
-    expect(await restarted.prepare(recent)).toBe(recentCheckout);
-    await expect(readFile(join(expiredCheckout, 'tracked.txt'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
-    expect(await restarted.prepare(request)).toBe(expiredCheckout);
-    expect(fetchCalls()).toHaveLength(2);
+    releaseFirst.resolve();
+    await first;
+    expect(await cache.maintain(collect)).toEqual([checkout]);
+    releaseSecond.resolve();
+    await second;
+    expect(await cache.maintain(collect)).toEqual([]);
+  });
+
+  it('waits for the worker before starting Git and allows cancellation while waiting', async () => {
+    const scanStarted = deferred<void>();
+    const releaseScan = deferred<void>();
+    const scan = cache.maintain(async () => {
+      scanStarted.resolve();
+      await releaseScan.promise;
+    });
+    await scanStarted.promise;
+    const request = { repositoryUrl, revision: firstRevision };
+    const controller = new AbortController();
+    const pending = cache.prepare(request, controller.signal);
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(mockedGit).not.toHaveBeenCalled();
+    const review = cache.prepare(request);
+    expect(mockedGit).not.toHaveBeenCalled();
+    releaseScan.resolve();
+    await scan;
+    expect(await readFile(join(await review, 'tracked.txt'), 'utf8')).toBe('first version\n');
   });
 
   it.each<Partial<ReviewWorkspaceRequest>>([

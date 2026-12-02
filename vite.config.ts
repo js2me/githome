@@ -76,7 +76,11 @@ export default defineConfig(({ mode, command }) => {
         ? [
             electron({
               main: {
-                entry: 'electron/main.ts',
+                entry: {
+                  main: 'electron/main.ts',
+                  'ai-workspace-cleanup':
+                    'electron/ai/workspace/maintenance/worker.ts',
+                },
                 vite: {
                   build: {
                     outDir: 'dist-electron',

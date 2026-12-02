@@ -1,10 +1,13 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import type { CodexCliSettings } from '../../model/integrations/codex-cli-settings';
+import { AiWorkspaceCleanupSetting } from './ai-workspace-cleanup-setting';
+import { CodexTaskSetting } from './codex-task-setting';
 
 export const CodexCliSetting = observer(
   ({ model }: { model: CodexCliSettings }) => {
-    const { status, checking, failed } = model;
+    const { status, checking, failed, loadingModels, modelsFailed, models } =
+      model;
 
     return (
       <section aria-labelledby="settings-integrations">
@@ -31,7 +34,7 @@ export const CodexCliSetting = observer(
             <button
               type="button"
               className="glass-control rounded-lg px-3 py-2 font-semibold"
-              disabled={checking}
+              disabled={checking || loadingModels}
               onClick={() => void model.check()}
             >
               {t(checking ? 'settings.codexChecking' : 'settings.codexCheck')}
@@ -57,6 +60,26 @@ export const CodexCliSetting = observer(
               )}
             </p>
           </div>
+          <div className="grid gap-3 px-4 py-4">
+            <div>
+              <h4 className="font-semibold text-sm">
+                {t('settings.codexModels')}
+              </h4>
+              <p className="mt-1 text-fg-muted text-xs">
+                {t('settings.codexModelsDescription')}
+              </p>
+            </div>
+            <CodexTaskSetting task="discuss" model={model} />
+            <CodexTaskSetting task="search" model={model} />
+            <div className="text-fg-muted text-xs empty:hidden" role="status">
+              {loadingModels && t('settings.codexLoadingModels')}
+              {modelsFailed && t('settings.codexModelsFailed')}
+              {!loadingModels &&
+                models?.length === 0 &&
+                t('settings.codexNoModels')}
+            </div>
+          </div>
+          <AiWorkspaceCleanupSetting model={model.workspaceCleanup} />
         </div>
       </section>
     );

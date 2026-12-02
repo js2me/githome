@@ -1,9 +1,12 @@
-import { lstat, readdir, rm, utimes } from 'node:fs/promises';
-import { join } from 'node:path';
-import { GitError, runGit } from './git';
+import { lstat, readdir, rm, utimes } from "node:fs/promises";
+import { join, relative, resolve, sep } from "node:path";
+import { GitError, runGit } from "./git";
+import type { WorkspaceCleanupRequest, WorkspaceCleanupResult } from "./maintenance/protocol";
 
-const retentionMs = 7 * 24 * 60 * 60 * 1000;
+const repositoryKey = /^[a-f0-9]{64}$/;
+const revisionId = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 const cleanupLimit = 16;
+const gitRemovalTimeoutMs = 10_000;
 
 export const touchCheckout = async (checkout: string) => {
   const now = new Date();
@@ -12,29 +15,74 @@ export const touchCheckout = async (checkout: string) => {
 
 export async function removeCheckout(repository: string, checkout: string, signal?: AbortSignal) {
   try {
-    await runGit([`--git-dir=${repository}`, 'worktree', 'remove', '--force', '--', checkout], { signal });
+    await runGit([`--git-dir=${repository}`, "worktree", "remove", "--force", "--", checkout], { signal });
   } catch (error) {
-    if (!(error instanceof GitError) || error.kind !== 'failed') throw error;
+    if (!(error instanceof GitError)) throw error;
     await rm(checkout, { recursive: true, force: true });
   }
 }
 
-export async function pruneExpiredCheckouts(cacheDirectory: string) {
-  const expiresBefore = Date.now() - retentionMs;
-  const roots = await readdir(cacheDirectory, { withFileTypes: true }).catch(() => []);
-  let attempts = 0;
-  for (const root of roots) {
-    if (!root.isDirectory() || !/^[a-f0-9]{64}$/.test(root.name)) continue;
-    const worktrees = join(cacheDirectory, root.name, 'worktrees');
-    const repository = join(cacheDirectory, root.name, 'objects.git');
-    const entries = await readdir(worktrees, { withFileTypes: true }).catch(() => []);
-    for (const entry of entries) {
-      if (!entry.isDirectory() || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(entry.name)) continue;
-      const checkout = join(worktrees, entry.name);
-      const info = await lstat(checkout).catch(() => undefined);
-      if (!info?.isDirectory() || info.mtimeMs >= expiresBefore) continue;
-      await removeCheckout(repository, checkout).catch(() => undefined);
-      if (++attempts >= cleanupLimit) return;
+function getProtectedRepositories(cacheDirectory: string, worktrees: readonly string[]) {
+  const names = new Set<string>();
+  for (const worktree of worktrees) {
+    const [key, directory, revision, ...rest] = relative(cacheDirectory, resolve(worktree)).split(sep);
+    if (repositoryKey.test(key) && directory === "worktrees" && revisionId.test(revision) && !rest.length) {
+      names.add(key);
     }
   }
+  return names;
+}
+
+async function inspect(path: string) {
+  try {
+    return await lstat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+export async function cleanupExpiredWorktrees({
+  cacheDirectory: inputDirectory,
+  expiresBefore,
+  protectedWorktrees,
+}: WorkspaceCleanupRequest): Promise<WorkspaceCleanupResult> {
+  const cacheDirectory = resolve(inputDirectory);
+  const result: WorkspaceCleanupResult = { removed: 0, failed: 0, hasMore: false };
+
+  // Reject symbolic links for the cache and every path component inside it.
+  if (!(await inspect(cacheDirectory))?.isDirectory()) return result;
+
+  const protectedRepositories = getProtectedRepositories(cacheDirectory, protectedWorktrees);
+  const roots = await readdir(cacheDirectory, { withFileTypes: true });
+  let attempts = 0;
+  for (const root of roots) {
+    if (!root.isDirectory() || !repositoryKey.test(root.name) || protectedRepositories.has(root.name)) continue;
+    const rootPath = join(cacheDirectory, root.name);
+    const worktrees = join(rootPath, "worktrees");
+    const repository = join(rootPath, "objects.git");
+    if (!(await inspect(rootPath))?.isDirectory() || !(await inspect(worktrees))?.isDirectory()) continue;
+    const repositoryInfo = await inspect(repository);
+    if (repositoryInfo && !repositoryInfo.isDirectory()) continue;
+
+    const entries = await readdir(worktrees, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !revisionId.test(entry.name)) continue;
+      const checkout = join(worktrees, entry.name);
+      const info = await inspect(checkout);
+      if (!info?.isDirectory() || info.mtimeMs >= expiresBefore) continue;
+      if (attempts >= cleanupLimit) return { ...result, hasMore: true };
+      attempts += 1;
+      try {
+        if (repositoryInfo) {
+          await removeCheckout(repository, checkout, AbortSignal.timeout(gitRemovalTimeoutMs));
+        }
+        else await rm(checkout, { recursive: true, force: true });
+        result.removed += 1;
+      } catch {
+        result.failed += 1;
+      }
+    }
+  }
+  return result;
 }

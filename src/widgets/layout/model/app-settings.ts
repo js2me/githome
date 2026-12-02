@@ -39,7 +39,10 @@ export class AppSettings {
   @actionBound
   setSection(section: SettingsSection) {
     this.section = section;
-    if (section === 'integrations') void this.codex.check();
+    if (section === 'integrations') {
+      void this.codex.check();
+      void this.codex.workspaceCleanup.load();
+    }
   }
 
   private readonly desktopLinks = window.githomeDesktop?.systemLinks;

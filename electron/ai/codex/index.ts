@@ -1,12 +1,19 @@
 import { realpath } from "node:fs/promises";
 import { isAbsolute, relative } from "node:path";
+import type { CodexModel, CodexModelSelection } from "../../../src/shared/lib/ai/types";
 import { type CodexStatus, findCodex, getCodexStatus } from "./executable";
+import {
+  listCodexModels,
+  readCodexConfig,
+  resolveTurnModel,
+  type SavedModelOptions,
+} from "./models";
 import { CodexRpc } from "./rpc";
 import { codexAbortError, runCodexTurn } from "./turn";
 
 export type { CodexStatus } from "./executable";
 
-export interface CodexTurnOptions {
+export interface CodexTurnOptions extends CodexModelSelection {
   executable?: string;
   cwd: string;
   threadId?: string;
@@ -17,7 +24,7 @@ export interface CodexTurnOptions {
 }
 
 interface CodexThread {
-  thread?: { id?: string; cwd?: string };
+  thread?: SavedModelOptions & { id?: string; cwd?: string };
   cwd?: string;
   approvalPolicy?: string;
   sandbox?: { type?: string; networkAccess?: boolean };
@@ -38,6 +45,11 @@ export class CodexRuntime {
     return getCodexStatus(executable);
   }
 
+  async listModels(executable?: string): Promise<CodexModel[]> {
+    const rpc = await this.connect(executable);
+    return listCodexModels(rpc, await readCodexConfig(rpc));
+  }
+
   async runTurn(options: CodexTurnOptions): Promise<{ threadId: string; text: string }> {
     const { prompt, executable, signal, onThread, onDelta } = options;
     if (!isAbsolute(options.cwd))
@@ -56,6 +68,7 @@ export class CodexRuntime {
       this.activeThreads.add(previousThreadId);
     }
     try {
+      let previousSettings: SavedModelOptions | undefined;
       if (previousThreadId) {
         // A renderer-supplied Codex ID must already belong to this GitHome worktree.
         const previous = await rpc.request<CodexThread>("thread/read", {
@@ -65,15 +78,17 @@ export class CodexRuntime {
         if (!previous.thread?.cwd || relative(cwd, previous.thread.cwd)) {
           throw new Error("The Codex thread belongs to another workspace.");
         }
+        previousSettings = previous.thread;
       }
-      const { config } = await rpc.request<{
-        config?: { mcp_servers?: Record<string, unknown> };
-      }>("config/read", { cwd });
+      const config = await readCodexConfig(rpc, cwd);
+      if (signal?.aborted) throw codexAbortError();
+      const modelOptions = await resolveTurnModel(rpc, config, options, previousSettings);
       if (signal?.aborted) throw codexAbortError();
       const readOnlyConfig = {
+        ...(modelOptions.effort ? { model_reasoning_effort: modelOptions.effort } : {}),
         // An empty map would merge with the user's configured servers. Disable each by name.
         mcp_servers: Object.fromEntries(
-          Object.keys(config?.mcp_servers ?? {}).map((name) => [
+          Object.keys(config.mcp_servers ?? {}).map((name) => [
             name,
             { enabled: false },
           ]),
@@ -84,6 +99,7 @@ export class CodexRuntime {
         {
           ...(previousThreadId ? { threadId: previousThreadId, excludeTurns: true } : {}),
           cwd,
+          ...(modelOptions.model ? { model: modelOptions.model } : {}),
           sandbox: "read-only",
           approvalPolicy: "never",
           config: readOnlyConfig,
@@ -107,6 +123,7 @@ export class CodexRuntime {
       openedThreadId = threadId;
       this.activeThreads.add(threadId);
       const text = await runCodexTurn(rpc, {
+        ...modelOptions,
         threadId,
         cwd,
         prompt,
