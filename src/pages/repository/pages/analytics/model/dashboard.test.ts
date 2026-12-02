@@ -9,6 +9,7 @@ import {
   mergeDuration,
   requestFiles,
   sortRequests,
+  summarizeAuthors,
   summarizeRequests,
   toRequestRow,
 } from './dashboard';
@@ -31,6 +32,19 @@ const request = (
 });
 
 describe('repository analytics', () => {
+  it('keeps a known avatar when other requests omit it', () => {
+    const avatarUrl = 'https://gitlab.example/avatar/alice.png';
+    const rows = [
+      request(),
+      request({ author: { username: 'alice', avatar_url: avatarUrl } }),
+      request({ author: { username: 'alice', avatar_url: ' ' } }),
+    ].map(toRequestRow);
+
+    expect(summarizeAuthors(rows)).toMatchObject([
+      { key: '@alice', avatarUrl, count: 3 },
+    ]);
+  });
+
   it('uses unique Jira keys from MR content without treating numbered branch names as Jira issues', () => {
     expect(jiraKeys(request({ description: 'See APP-42 and OPS-9' }))).toEqual([
       'APP-42',
