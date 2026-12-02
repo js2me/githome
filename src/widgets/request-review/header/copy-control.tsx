@@ -6,7 +6,7 @@ import { actionClass } from './action-classes';
 import { CopyControlVM } from './copy-control-model';
 
 export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
-  const { value, label, branch, showLabel } = model.payload;
+  const { value, label, branch, showLabel, iconOnly } = model.payload;
   const copyStatus = model.clipboard.status;
   const actionLabel = branch ? `${label} ${value}` : label;
   const feedback =
@@ -20,7 +20,7 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
       ? Check
       : copyStatus === 'failed'
         ? Xmark
-        : branch
+        : branch || iconOnly
           ? Copy
           : Link;
   return (
@@ -47,7 +47,7 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
           copyStatus === 'failed' && 'text-[var(--color-danger-fg)]',
         )}
       />
-      {!branch && (
+      {!branch && !iconOnly && (
         <span className={showLabel ? undefined : 'sr-only @md:not-sr-only'}>
           {feedback || t('review.link')}
         </span>

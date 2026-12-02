@@ -38,13 +38,17 @@ function setup(overrides: Partial<LinkPlatform> = {}) {
 }
 
 describe("system link routing", () => {
-  it("handles only valid MRs under a configured GitLab base while enabled", async () => {
+  it("handles only valid MRs and environments under a configured GitLab base while enabled", async () => {
     const { router } = setup();
     router.syncGitlabs(["gitlab.example.com/engineering"]);
-    expect(await router.shouldOpenMergeRequest(mr)).toBe(false);
+    expect(await router.shouldOpenGitlabLink(mr)).toBe(false);
     expect(await router.setEnabled(true)).toEqual({ available: true, enabled: true });
-    expect(await router.shouldOpenMergeRequest(`${mr}/diffs?view=parallel#note_6`)).toBe(true);
+    expect(await router.shouldOpenGitlabLink(`${mr}/diffs?view=parallel#note_6`)).toBe(true);
+    const environment = mr.replace("merge_requests/155", "environments/462497?tab=deployment-history");
+    expect(await router.shouldOpenGitlabLink(environment)).toBe(true);
     for (const url of [
+      environment.replace("/engineering/", "/elsewhere/"),
+      environment.replace("/462497?", "/462497/stop?"),
       mr.replace("/engineering/", "/engineering-other/"),
       mr.replace("gitlab.example.com", "gitlab.example.com.example.org"),
       mr.replace("merge_requests", "issues"),
@@ -52,10 +56,10 @@ describe("system link routing", () => {
       mr.replace("/155", "/0"),
       mr.replace("https:", "http:"),
     ]) {
-      expect(await router.shouldOpenMergeRequest(url)).toBe(false);
+      expect(await router.shouldOpenGitlabLink(url)).toBe(false);
     }
     router.syncGitlabs([]);
-    expect(await router.shouldOpenMergeRequest(mr)).toBe(false);
+    expect(await router.shouldOpenGitlabLink(mr)).toBe(false);
   });
 
   it("remembers the browser before taking over and opens non-MRs there after restarting", async () => {
@@ -65,7 +69,7 @@ describe("system link routing", () => {
     expect(readFileSync(config, "utf8")).not.toContain("not-stored");
 
     const { router: restarted, platform, external } = setup();
-    expect(await restarted.shouldOpenMergeRequest(mr)).toBe(true);
+    expect(await restarted.shouldOpenGitlabLink(mr)).toBe(true);
     await restarted.openInBrowser("https://example.org/docs?p=a%20b#section");
     expect(platform.openWith).toHaveBeenCalledWith(chrome, "https://example.org/docs?p=a%20b#section");
     expect(external).not.toHaveBeenCalled();

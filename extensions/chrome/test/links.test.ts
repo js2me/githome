@@ -52,7 +52,7 @@ describe('GitHome Chrome links', () => {
     const manual = navigationRules(origin, false, bridge);
     const rule = automatic.addRules[1]!;
     const filter = new RegExp(rule.condition.regexFilter);
-    expect(automatic.removeRuleIds).toEqual([1, 2, 3]);
+    expect(automatic.removeRuleIds).toEqual([1, 2, 3, 4]);
     expect(rule.action.redirect.regexSubstitution).toBe('githome://open-pipeline?raw=\\0');
     expect(manual.addRules[1]?.action.redirect.regexSubstitution).toBe(`${bridge}?url=\\0`);
     expect(filter.test(pipeline)).toBe(true);
@@ -83,6 +83,27 @@ describe('GitHome Chrome links', () => {
     ]) {
       expect(filter.test(link)).toBe(false);
       expect(gitlabLinkKind(link, origin)).toBeNull();
+    }
+  });
+
+  it('opens environment history in either redirect mode', () => {
+    const url = `${origin}/group/sub/project/-/environments/462497?tab=deployment-history`;
+    const bridge = 'chrome-extension://fixture/open.html';
+    const automatic = navigationRules(origin, true, bridge).addRules.find(({ id }) => id === 4)!;
+    const manual = navigationRules(origin, false, bridge).addRules.find(({ id }) => id === 4)!;
+    const filter = new RegExp(automatic.condition.regexFilter);
+    expect(filter.test(url)).toBe(true);
+    expect(gitlabLinkKind(url, origin)).toBe('open-environment');
+    expect(automatic.action.redirect.regexSubstitution).toBe('githome://open-environment?raw=\\0');
+    expect(manual.action.redirect.regexSubstitution).toBe(`${bridge}?url=\\0`);
+    expect(new URL(appLink(url, 'open-environment')).searchParams.get('url')).toBe(url);
+    for (const collection of [url.replace('/462497', ''), url.replace('/462497', '/folders/feature')]) {
+      expect(filter.test(collection)).toBe(true);
+      expect(gitlabLinkKind(collection, origin)).toBe('open-environment');
+    }
+    for (const invalid of [url.replace('/462497', '/462497/stop'), url.replace(origin, `${origin}.invalid`)]) {
+      expect(filter.test(invalid)).toBe(false);
+      expect(gitlabLinkKind(invalid, origin)).toBeNull();
     }
   });
 });

@@ -1,4 +1,10 @@
 export { IssueNavAdapter } from './model/issues/issue-nav';
+export {
+  isResourceId,
+  type ProjectResource,
+  projectResourceLinks,
+} from './model/links/project-resource';
+export { resolveProjectTarget } from './model/links/resolve-project-target';
 export { MergeRequestNavAdapter } from './model/merge-request-nav';
 export { PipelinesNavAdapter } from './model/pipelines/pipelines-nav';
 export {

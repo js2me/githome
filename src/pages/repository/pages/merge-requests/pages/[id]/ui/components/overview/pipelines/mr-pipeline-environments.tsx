@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import type { MergeRequestEnvironments } from '../../../../model/pipelines/merge-request-environments';
+import { MrEnvironmentHistoryPopover } from './mr-environment-history-popover';
 import { MrPipelineEnvironment } from './mr-pipeline-environment';
 
 export const MrPipelineEnvironments = observer(
@@ -22,6 +23,12 @@ export const MrPipelineEnvironments = observer(
               />
             ))}
           </ul>
+        )}
+        {model.history && (
+          <MrEnvironmentHistoryPopover
+            key={model.history.environment.id}
+            model={model}
+          />
         )}
         {(actionError || error) && (
           <p className="mr-pipeline-environment-error" role="alert">

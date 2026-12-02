@@ -38,7 +38,7 @@ import { MergeRequestPipelines } from './pipelines/merge-request-pipelines';
 
 export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   readonly pipelines = new MergeRequestPipelines({
-    globals: this.globals,
+    globals: this.parentViewModel.globals,
     abortSignal: this.unmountSignal,
     projectPath: () => this.markdownScope.projectPath,
     target: () => {

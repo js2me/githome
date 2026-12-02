@@ -9,6 +9,9 @@ import { CopyControl } from '@/widgets/request-review/header/copy-control';
 import { RepositoryPageVM } from '../model/page-vm';
 import { RecentActivity } from './overview/recent-activity';
 import { AnalyticsPage } from './routes/analytics-page';
+import { EnvironmentPage } from './routes/environments/environment-page';
+import { EnvironmentsPage } from './routes/environments/environments-page';
+import { ProjectResourcePage } from './routes/environments/project-resource-page';
 import { FilesPage } from './routes/files-page';
 import { IssuePage, IssuesPage } from './routes/issues-pages';
 import { MergeRequestPage } from './routes/merge-request-page';
@@ -36,6 +39,18 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
       <RouteView route={model.globals.routes.issue} view={IssuePage} />
       <RouteView route={model.globals.routes.team} view={TeamPage} />
       <RouteView route={model.globals.routes.pipelines} view={PipelinesPage} />
+      <RouteView
+        route={model.globals.routes.environments}
+        view={EnvironmentsPage}
+      />
+      <RouteView
+        route={model.globals.routes.environment}
+        view={EnvironmentPage}
+      />
+      <RouteView
+        route={model.globals.routes.projectResource}
+        view={ProjectResourcePage}
+      />
       <RouteView route={model.globals.routes.analytics} view={AnalyticsPage} />
       <section>
         {model.isLoading && !project && (

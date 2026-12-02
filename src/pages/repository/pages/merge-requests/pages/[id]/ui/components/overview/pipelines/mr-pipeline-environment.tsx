@@ -20,12 +20,20 @@ export const MrPipelineEnvironment = observer(
     const deployed = status === 'success' || (!status && !!deployedAt);
     const manual = Boolean(deploy) || status === 'manual';
 
-    const link = href ? (
+    const internalHref = model.environmentHref(environment);
+    const environmentHref = internalHref ?? href;
+    const link = environmentHref ? (
       <a
         className="text-fg-link hover:underline"
-        href={href}
-        target="_blank"
-        rel="noreferrer"
+        href={environmentHref}
+        aria-haspopup="dialog"
+        aria-expanded={model.history?.environment.id === environment.id}
+        onClick={(event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+            return;
+          event.preventDefault();
+          void model.openEnvironment(environment, event.currentTarget);
+        }}
       >
         {name}
       </a>

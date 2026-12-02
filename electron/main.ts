@@ -213,7 +213,7 @@ if (gotSingleInstanceLock) {
               continue;
             }
 
-            if (explicit || await router.shouldOpenMergeRequest(url)) {
+            if (explicit || await router.shouldOpenGitlabLink(url)) {
               enqueue(url);
               await ensureWindow();
               openedNormally = true;

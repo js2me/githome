@@ -7,7 +7,9 @@
  * Usage:  node scripts/browser-check.mjs
  * Env:    BASE=http://localhost:1420  CHROME_PATH=/usr/bin/google-chrome
  *         GITHOME_SCREENSHOTS=/existing/folder captures the workspace with mock data
+ *         GITHOME_PIPELINE_ENVIRONMENTS=1 runs only the MR environments and deployment history check
  *         GITHOME_PIPELINE_PARITY=1 runs only the GitLab pipeline parity check
+ *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
  *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
  *         GITHOME_HOME_KEYBOARD=1 runs only the dashboard keyboard checks
@@ -66,7 +68,9 @@ const BASE = process.env.BASE ?? 'http://localhost:1420';
 const screenshotDir = process.env.GITHOME_SCREENSHOTS;
 const environmentFixture = createEnvironmentFixture();
 const reviewPerf = process.env.GITHOME_REVIEW_PERF === '1';
+const pipelineEnvironmentsOnly = process.env.GITHOME_PIPELINE_ENVIRONMENTS === '1';
 const pipelineParityOnly = process.env.GITHOME_PIPELINE_PARITY === '1';
+const jobTraceOnly = process.env.GITHOME_JOB_TRACE === '1';
 const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
 const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
 const homeKeyboardOnly = process.env.GITHOME_HOME_KEYBOARD === '1';
@@ -569,6 +573,7 @@ const route = (url, postData, token, method) => {
     return { ...projects[0], permissions: { project_access: { access_level: 30 } } };
   }
   if (p === '/api/v4/projects/group%2Falpha') return projects[0];
+  if (p === '/api/v4/projects/group%2Fplatform%2Fbeta') return projects[1];
   if (p === '/api/v4/projects/1/pipelines/4819') return linkedPipeline;
   if (p === '/api/v4/projects/1/pipelines/4819/jobs') {
     return searchParams.get('page') === '2' ? [] : [{
@@ -944,7 +949,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !pipelineParityOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly) {
+if (!reviewPerf && !jobTraceOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1059,12 +1064,12 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
     if (requestUrl.pathname.startsWith('/git-proxy/gitlab.mock/')) {
       const path = requestUrl.pathname.slice('/git-proxy/gitlab.mock'.length);
       const graphql = path === '/api/graphql' ? JSON.parse(req.postData() ?? '{}') : {};
-      const environmentReply = environmentFixture.reply(path, req.method(), graphql.query, graphql.variables);
+      const environmentReply = environmentFixture.reply(path, req.method(), graphql.query, graphql.variables, requestUrl.searchParams);
       if (environmentReply) {
         req.respond({
           status: environmentReply.status ?? 200,
           contentType: 'application/json',
-          headers: environmentReply.status === 302 ? { Location: '/users/sign_in' } : {},
+          headers: environmentReply.status === 302 ? { Location: '/users/sign_in' } : environmentReply.headers ?? {},
           body: JSON.stringify(environmentReply.data ?? null),
         });
         return;
@@ -1152,7 +1157,10 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
     const traceJobId = requestUrl.pathname.match(/\/projects\/1\/jobs\/(\d+)\/trace$/)?.[1];
     if (traceJobId) {
       const body = traceJobId === '700'
-        ? `\x1b[0Ksection_start:123:script\r\x1b[0KRunning script\r\nLog update ${++pipelineTraceRequests}\n`
+        ? `\x1b[0Ksection_start:123:script\r\x1b[0KRunning script\r\n` +
+          `\x1b[32mLog update ${++pipelineTraceRequests}\x1b[0m https://example.org/deploy\n` +
+          'Build output\n'.repeat(32) +
+          '\x1b[0Ksection_end:125:script\r\x1b[0K\nJob succeeded\n'
         : 'Tests passed\n';
       req.respond({ status: 200, contentType: 'text/plain', body });
       return;
@@ -1346,6 +1354,30 @@ if (homeKeyboardOnly || groupTreeOnly) {
     }
     if (groupTreeOnly) await checkGroupTreeKeyboard({ page, base: BASE, check });
     check('keyboard navigation has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
+
+if (pipelineEnvironmentsOnly) {
+  try {
+    await checkPipelineEnvironments({ page, base: BASE, check, fixture: environmentFixture, screenshotDir });
+    check('pipeline environments have no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } catch (error) {
+    check('pipeline environments and deployment history', false, String(error));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
+
+if (jobTraceOnly) {
+  try {
+    await checkPipelineJobTrace();
+    check('job trace has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } catch (error) {
+    check('pipeline dialog and job trace', false, String(error));
   } finally {
     await browser.close();
   }
@@ -4244,7 +4276,7 @@ try {
   testReadmeImages = false;
 }
 
-try {
+async function checkPipelineJobTrace() {
   for (const { path, trigger, width } of [
     { path: '/repository/1/merge-requests/156', trigger: '.mr-files-filters .mr-pipeline-label', width: 1280 },
     { path: '/repository/1/pipelines', trigger: 'button[aria-label="Открыть пайплайн #4821"]', width: 320 },
@@ -4294,23 +4326,51 @@ try {
         (innerWidth > 640 || graph.scrollWidth > graph.clientWidth);
     });
     const unloaded = pipelineTraceRequests;
+    const traceSelector = 'dialog[open] .job-trace';
+    const sectionToggle = `${traceSelector} button[aria-label="Running script"]`;
     await page.click(jobSelector);
     await page.waitForFunction(count =>
-      document.querySelector('dialog[open] pre')?.textContent === `Running script\nLog update ${count + 1}\n`,
+      document.querySelector('dialog[open] .job-trace')?.textContent.includes(`Log update ${count + 1}`),
     { timeout: 5000 }, unloaded);
-    const jobDetails = await page.$eval('dialog[open] pre', pre =>
-      pre.closest('section').innerText.includes('Docker runner') &&
-      !pre.closest('section').querySelector('a[href$="/jobs/700"]') &&
-      !!pre.closest('section').querySelector('button[aria-label="Скопировать ссылку на задачу"]') &&
-      !!pre.closest('section').querySelector('button[aria-label="Скопировать лог"]'));
+    const jobDetails = await page.$eval(traceSelector, log =>
+      log.closest('section').innerText.includes('Docker runner') &&
+      !log.closest('section').querySelector('a[href$="/jobs/700"]') &&
+      !!log.closest('section').querySelector('button[aria-label="Скопировать ссылку на задачу"]') &&
+      !!log.closest('section').querySelector('button[aria-label="Скопировать лог"]'));
+    check(`job trace renders ANSI colors, links and timed sections at ${width}px`, await page.$eval(traceSelector, log => {
+      const link = log.querySelector('a[href="https://example.org/deploy"]');
+      const ansi = log.querySelector('.job-trace-text span[style]');
+      return link?.target === '_blank' && link.rel.includes('noopener') &&
+        ansi && getComputedStyle(ansi).color === 'rgb(86, 233, 87)' &&
+        log.querySelector('.job-trace-duration')?.textContent === '00:02' &&
+        log.querySelectorAll('.job-trace-number')[1]?.textContent === '2' &&
+        log.scrollWidth === log.clientWidth;
+    }));
+    await page.click('dialog[open] button[aria-label="К началу лога"]');
+    await page.waitForFunction(() => document.querySelector('dialog[open] .job-trace')?.scrollTop === 0);
+    await page.click('dialog[open] button[aria-label="К концу лога"]');
+    await page.waitForFunction(() => {
+      const log = document.querySelector('dialog[open] .job-trace');
+      return log.scrollTop > 0 && log.scrollHeight - log.scrollTop - log.clientHeight < 2;
+    });
     if (width <= 640) await page.click('dialog[open] button[aria-label="Обновить лог"]');
     await page.waitForFunction(count => {
-      const output = document.querySelector('dialog[open] pre')?.textContent;
+      const output = document.querySelector('dialog[open] .job-trace')?.textContent;
       return Number(output?.match(/Log update (\d+)/)?.[1]) > count + 1;
     }, { timeout: width > 640 ? 12_000 : 5000 }, unloaded);
+    await page.click('dialog[open] button[aria-label="К началу лога"]');
+    await page.click(sectionToggle);
+    await page.waitForFunction(() => {
+      const log = document.querySelector('dialog[open] .job-trace');
+      return log.querySelector('button[aria-expanded="false"]') && !log.textContent.includes('Log update');
+    });
     const logFilter = 'dialog[open] input[aria-label="Фильтр строк лога"]';
-    await page.type(logFilter, 'running');
-    await page.waitForFunction(() => document.querySelector('dialog[open] pre')?.textContent === 'Running script');
+    await page.type(logFilter, 'log update');
+    await page.waitForFunction(() => {
+      const log = document.querySelector('dialog[open] .job-trace');
+      return log.querySelector('mark')?.textContent === 'Log update' &&
+        log.querySelectorAll('.job-trace-row').length === 2;
+    });
     await page.evaluate(() => {
       Object.defineProperty(navigator.clipboard, 'writeText', {
         configurable: true,
@@ -4318,16 +4378,16 @@ try {
       });
     });
     await page.click('dialog[open] button[aria-label="Скопировать лог"]');
-    await page.waitForFunction(() => /^Running script\nLog update \d+\n$/.test(window.copiedText),
+    await page.waitForFunction(() => /^Running script\nLog update \d+ https:\/\/example\.org\/deploy\n(?:Build output\n){32}\nJob succeeded\n$/.test(window.copiedText),
       { timeout: 3000 });
     await page.click('dialog[open] button[aria-label="Скопировать ссылку на задачу"]');
     await page.waitForFunction(url => window.copiedText === url, { timeout: 3000 },
       pipelineJobs.find(job => job.id === 700).web_url);
     check(`job actions copy the full unfiltered log and GitLab job URL at ${width}px`, true);
     await page.click('dialog[open] button[aria-label="Лог задания test-1"]');
-    await page.waitForFunction(() => document.querySelector('dialog[open] pre')?.textContent === 'Tests passed\n');
+    await page.waitForFunction(() => document.querySelector('dialog[open] .job-trace-text')?.textContent === 'Tests passed');
     await page.click('dialog[open] button[aria-label="Лог задания test-1"]');
-    await page.waitForSelector('dialog[open] pre', { hidden: true, timeout: 3000 });
+    await page.waitForSelector(traceSelector, { hidden: true, timeout: 3000 });
     check(`stage graph and in-app job logs on ${path}`, fits && jobDetails);
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog[open]', { hidden: true, timeout: 3000 });
@@ -4335,6 +4395,10 @@ try {
     check(`pipeline details scroll inside a dialog and return focus on ${path}`, fits &&
       await button.evaluate(el => el === document.activeElement) && before.height === after.height);
   }
+}
+
+try {
+  await checkPipelineJobTrace();
   await page.goto(BASE + '/repository/1/merge-requests/156', { waitUntil: 'domcontentloaded' });
   const managerTrigger = 'section[aria-label="Пайплайн MR"] button[aria-haspopup="dialog"]';
   await page.waitForSelector(managerTrigger, { visible: true, timeout: 5000 });

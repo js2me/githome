@@ -1,11 +1,11 @@
 import { actionBound, computed, observable } from 'mobx';
+import type { Workspace } from '@/features/workspace-navigation';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
 import { pipelineProjectPath } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
 import {
   createBranchPipelinesQuery,
   createMergeRequestPipelinesQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
-import type { Globals } from '@/shared/model/globals';
 import { MergeRequestEnvironments } from './merge-request-environments';
 import { createPipelineStageStatusesQuery } from './pipeline-stage-statuses';
 import {
@@ -17,7 +17,7 @@ import {
 } from './select-pipelines';
 
 interface Options {
-  globals: Globals;
+  globals: Workspace;
   abortSignal: AbortSignal;
   projectPath: () => string;
   target: () => { projectId: number; mr: GitLabMergeRequestDC } | null;

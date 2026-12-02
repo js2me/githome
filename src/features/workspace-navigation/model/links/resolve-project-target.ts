@@ -1,7 +1,7 @@
-import type { Workspace } from '@/features/workspace-navigation';
 import { gitlabApi } from '@/shared/api/gitlab';
 import { resolveGitlabProjectLink } from '@/shared/lib/gitlab/connection/resolve-project-link';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import type { Workspace } from '../workspace';
 
 export async function resolveProjectTarget(
   { stores: { settings } }: Workspace,

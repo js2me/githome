@@ -9,6 +9,8 @@ import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { Globals } from '@/shared/model/globals';
 import { formatJobTrace } from './format-job-trace';
+import { parseJobTrace, type TraceSection } from './job-trace/parse';
+import { selectTraceLines, traceSearch } from './job-trace/select-lines';
 
 const isAccessError = (error: unknown) =>
   (error instanceof GitLabApiError || error instanceof CloudRequestError) &&
@@ -29,8 +31,10 @@ interface JobLogProps {
 
 export class JobLogVM extends VM<JobLogProps> {
   readonly trace;
-  private observer?: MutationObserver;
+  private readonly collapsed = observable.map<string, boolean>();
   private follow?: boolean;
+  private output?: HTMLElement;
+  private observer?: MutationObserver;
   @observable accessor filter = '';
 
   @actionBound
@@ -39,37 +43,75 @@ export class JobLogVM extends VM<JobLogProps> {
   }
 
   @computed
-  get visibleText() {
-    const needle = this.filter.trim().toLowerCase();
-    if (!needle) return this.text;
-    return this.text
-      .split('\n')
-      .filter((line) => line.toLowerCase().includes(needle))
-      .join('\n');
+  get lines() {
+    return parseJobTrace(this.trace.data ?? '');
+  }
+
+  @computed
+  get search() {
+    return traceSearch(this.filter);
+  }
+
+  @computed
+  get visibleLines() {
+    return selectTraceLines(this.lines, this.search, this.isCollapsed);
+  }
+
+  isCollapsed = (section: TraceSection) =>
+    this.collapsed.get(section.id) ?? section.collapsed;
+
+  @actionBound
+  toggleSection(section: TraceSection) {
+    this.collapsed.set(section.id, !this.isCollapsed(section));
   }
 
   @actionBound
-  attachOutput(element: HTMLPreElement | null) {
+  attachOutput(element: HTMLDivElement | null) {
     this.observer?.disconnect();
     this.observer = undefined;
+    this.output = element ?? undefined;
     if (!element) return;
 
-    const scroll = () => {
-      if (this.follow ?? this.isLive) element.scrollTop = element.scrollHeight;
-    };
-    scroll();
-    this.observer = new MutationObserver(scroll);
+    let lastLines = this.lines;
+    let wasFiltering = !!this.search;
+    if (!wasFiltering) this.followOutput(element);
+    this.observer = new MutationObserver(() => {
+      const filtering = !!this.search;
+      const lines = this.lines;
+      if (!filtering && (lastLines !== lines || wasFiltering)) {
+        this.followOutput(element);
+      }
+      lastLines = lines;
+      wasFiltering = filtering;
+    });
     this.observer.observe(element, {
       childList: true,
-      characterData: true,
       subtree: true,
+      characterData: true,
     });
   }
 
-  @actionBound
-  trackScroll(element: HTMLPreElement) {
-    this.follow =
-      element.scrollHeight - element.scrollTop - element.clientHeight < 16;
+  private followOutput(element: HTMLElement) {
+    const shouldFollow = this.follow ?? this.isLive;
+    // Keep following through the final refetch when the job finishes.
+    if (shouldFollow) {
+      this.follow = true;
+      element.scrollTop = element.scrollHeight;
+    }
+  }
+
+  trackScroll(element: HTMLElement) {
+    if (!this.search) {
+      this.follow =
+        element.scrollHeight - element.scrollTop - element.clientHeight < 16;
+    }
+  }
+
+  jumpTo(end: boolean) {
+    const element = this.output;
+    if (!element) return;
+    if (!this.search) this.follow = end;
+    element.scrollTop = end ? element.scrollHeight : 0;
   }
 
   @actionBound

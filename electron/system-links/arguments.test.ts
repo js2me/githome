@@ -43,6 +43,13 @@ describe("githome://", () => {
     expect(readGitHomeLink(`githome://open-pipeline?raw=${url}`)).toBe("");
   });
 
+  it("preserves environment history links from Chrome", () => {
+    const environment = "https://gitlab.example.com/team/tools/project/-/environments/462497?tab=deployment-history";
+    expect(readGitHomeLink(`githome://open-environment?raw=${environment}`)).toBe(environment);
+    expect(readGitHomeLink(`githome://open-environment?url=${encodeURIComponent(environment)}`)).toBe(environment);
+    expect(readGitHomeLink(`githome://open-environment?raw=${url}`)).toBe("");
+  });
+
   it("opens a nested project homepage without confusing it with a merge request or pipeline", () => {
     const project = "https://gitlab.example.com/platform/tools/example-sdk/?view=overview#readme";
     const incoming = `githome://open-project?url=${encodeURIComponent(project)}`;

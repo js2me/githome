@@ -523,14 +523,15 @@ export const buildMergeRequestWebPath = (
   resource: string,
 ) => `/${projectPath}/-/merge_requests/${mergeRequestIid}/${resource}`;
 
-export const fetchGitlabWebJson = async <T>(
+export const fetchGitlabWebResponse = async (
   connection: GitLabConnection,
   path: string,
   options?: {
     query?: Record<string, string | number | boolean | null | undefined>;
     signal?: AbortSignal;
+    method?: 'POST';
   },
-): Promise<T> => {
+): Promise<Response> => {
   const response = await fetch(
     resolveGitlabRequestUrl(
       connection.gitlabUrl,
@@ -545,6 +546,7 @@ export const fetchGitlabWebJson = async <T>(
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
       }),
+      method: options?.method,
       redirect: 'manual',
       signal: options?.signal,
     },
@@ -576,5 +578,9 @@ export const fetchGitlabWebJson = async <T>(
     );
   }
 
-  return (await response.json()) as T;
+  return response;
 };
+
+export const fetchGitlabWebJson = async <T>(
+  ...args: Parameters<typeof fetchGitlabWebResponse>
+): Promise<T> => (await fetchGitlabWebResponse(...args)).json();

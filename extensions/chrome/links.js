@@ -1,10 +1,12 @@
 const mrPath = '/(?:[^/?#]+/){2,}-/merge_requests/[1-9][0-9]*(?:/[^?#]*)?';
 const pipelinePath = '/(?:[^/?#]+/){2,}-/pipelines/[1-9][0-9]*/?';
 const blobPath = '/(?:[^/?#]+/){2,}-/blob/[^/?#]+(?:/[^/?#]+)+';
+const environmentPath = '/(?:[^/?#]+/){2,}-/environments(?:/[1-9][0-9]*|/folders/[^/?#]+)?/?';
 const linkKinds = [
   { id: 1, action: 'open-mr', path: mrPath },
   { id: 2, action: 'open-pipeline', path: pipelinePath },
   { id: 3, action: 'open-file', path: blobPath },
+  { id: 4, action: 'open-environment', path: environmentPath },
 ].map((kind) => ({ ...kind, pattern: new RegExp(`^${kind.path}$`) }));
 
 export const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

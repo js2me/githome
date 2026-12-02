@@ -1,15 +1,22 @@
 import { resolveMergeRequestLink } from '@/features/merge-requests';
-import type { Workspace } from '@/features/workspace-navigation';
+import {
+  resolveProjectTarget,
+  type Workspace,
+} from '@/features/workspace-navigation';
 import { gitlabApi } from '@/shared/api/gitlab';
 import { GitLabApiError } from '@/shared/api/gitlab/client';
 import { seedMergeRequestDetail } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { parseBlobLocation } from '@/shared/lib/gitlab/links/blob';
+import {
+  parseEnvironmentLocation,
+  parseEnvironmentsLocation,
+} from '@/shared/lib/gitlab/links/environments/environment';
 import { parseIssueLocation } from '@/shared/lib/gitlab/links/issue';
 import { parsePipelineLocation } from '@/shared/lib/gitlab/links/pipeline';
 import { parseProjectLocation } from '@/shared/lib/gitlab/links/project';
+import type { MessageKey } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
-import { resolveProjectTarget } from './open-project';
 import { resolveBlobTarget } from './resolve-blob-target';
 
 const fileLineQuery = (blob: ReturnType<typeof parseBlobLocation>) =>
@@ -22,14 +29,22 @@ export async function openGitLabLink(
   beforeNavigate?: () => void,
 ) {
   const pipeline = parsePipelineLocation(link);
+  const environment = parseEnvironmentLocation(link);
+  const environments = parseEnvironmentsLocation(link);
   const issue = parseIssueLocation(link);
   const blob = parseBlobLocation(link);
-  const project = issue ?? pipeline ?? blob ?? parseProjectLocation(link);
-  const projectError = pipeline
-    ? 'pipelines.couldNotLoadThePipeline'
-    : blob
-      ? 'files.couldNotLoadTheFileContents'
-      : 'repository.couldNotLoadTheRepository';
+  const project =
+    issue ??
+    pipeline ??
+    environment ??
+    environments ??
+    blob ??
+    parseProjectLocation(link);
+  const projectError = getProjectLinkError(
+    Boolean(pipeline),
+    Boolean(blob),
+    Boolean(environment || environments),
+  );
   const { settings, repository } = workspace.stores;
   try {
     if (project) {
@@ -64,6 +79,17 @@ export async function openGitLabLink(
           undefined,
           connectionId,
         );
+      } else if (environment) {
+        await workspace.routes.environment.open(
+          { ...params, environmentId: String(environment.id) },
+          { mergeQuery: false, query: accountQuery(connectionId) },
+        );
+      } else if (environments) {
+        const { scope, search, folder, page } = environments;
+        await workspace.routes.environments.open(params, {
+          mergeQuery: false,
+          query: { ...accountQuery(connectionId), scope, search, folder, page },
+        });
       } else if (pipeline) {
         await workspace.routes.pipelines.open(params, {
           mergeQuery: false,
@@ -108,22 +134,37 @@ export async function openGitLabLink(
     );
   } catch (error) {
     if (signal.aborted) return;
-    if (
-      project &&
-      (error instanceof GitLabApiError || error instanceof TypeError)
-    ) {
-      throw new LocalizedError(projectError);
-    }
-    if (error instanceof GitLabApiError) {
-      throw new LocalizedError('navigation.couldNotOpenTheMergeRequestHttp', {
-        v1: error.status,
-      });
-    }
-    if (error instanceof TypeError) {
-      throw new LocalizedError(
-        'navigation.couldNotReachGitlabCheckYourConnection',
-      );
-    }
-    throw error;
+    throw localizeLinkError(error, project ? projectError : undefined);
   }
+}
+
+function localizeLinkError(error: unknown, projectError?: MessageKey) {
+  if (
+    projectError &&
+    (error instanceof GitLabApiError || error instanceof TypeError)
+  ) {
+    return new LocalizedError(projectError);
+  }
+  if (error instanceof GitLabApiError) {
+    return new LocalizedError('navigation.couldNotOpenTheMergeRequestHttp', {
+      v1: error.status,
+    });
+  }
+  if (error instanceof TypeError) {
+    return new LocalizedError(
+      'navigation.couldNotReachGitlabCheckYourConnection',
+    );
+  }
+  return error;
+}
+
+function getProjectLinkError(
+  pipeline: boolean,
+  blob: boolean,
+  environment: boolean,
+): MessageKey {
+  if (pipeline) return 'pipelines.couldNotLoadThePipeline';
+  if (blob) return 'files.couldNotLoadTheFileContents';
+  if (environment) return 'environments.loadError';
+  return 'repository.couldNotLoadTheRepository';
 }

@@ -1,4 +1,5 @@
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { parseEnvironmentLocation } from '@/shared/lib/gitlab/links/environments/environment';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import {
   buildMergeRequestWebPath,
@@ -51,29 +52,35 @@ export const getMergeRequestEnvironments = async (
     if (Array.isArray(items)) {
       const environments = items
         .filter((item) => item?.id && item.name)
-        .map((item) => ({
-          id: item.id,
-          name: item.name,
-          status: item.status,
-          deployedAt: item.deployed_at,
-          href: localGitlabPath(base, item.url)
-            ? httpLink(item.url, base)
-            : undefined,
-          appUrl:
-            item.environment_available === false
-              ? undefined
-              : httpLink(item.external_url, base),
-          deploy: environmentActionTarget(
-            base,
-            item.details?.playable_build?.play_path ??
-              item.details?.playable_job?.play_path,
-            'play',
-          ),
-          stop:
-            item.environment_available === false
-              ? undefined
-              : environmentActionTarget(base, item.stop_url, 'stop'),
-        }));
+        .map((item) => {
+          const url =
+            localGitlabPath(base, item.url) && httpLink(item.url, base);
+          const href =
+            url && parseEnvironmentLocation(url)?.id === item.id
+              ? url
+              : `${base}/${encodedPath}/-/environments/${item.id}`;
+          return {
+            id: item.id,
+            name: item.name,
+            status: item.status,
+            deployedAt: item.deployed_at,
+            href,
+            appUrl:
+              item.environment_available === false
+                ? undefined
+                : httpLink(item.external_url, base),
+            deploy: environmentActionTarget(
+              base,
+              item.details?.playable_build?.play_path ??
+                item.details?.playable_job?.play_path,
+              'play',
+            ),
+            stop:
+              item.environment_available === false
+                ? undefined
+                : environmentActionTarget(base, item.stop_url, 'stop'),
+          };
+        });
       if (environments.length) return environments;
     }
   } catch {

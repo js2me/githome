@@ -208,6 +208,13 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
           run: layout.openPipelines,
         },
         {
+          id: 'environments',
+          kind: 'pipelines',
+          title: t('environments.title'),
+          detail: repo,
+          run: layout.openEnvironments,
+        },
+        {
           id: 'team',
           kind: 'team',
           title: t('team.title'),

@@ -23,6 +23,13 @@ const defineRoutes = () => {
   const issue = issues.extend('/:issueIid', { exact: true });
   const team = repository.extend('/team', { exact: true });
   const pipelines = repository.extend('/pipelines', { exact: true });
+  const environments = repository.extend('/environments', { exact: true });
+  const environment = environments.extend('/:environmentId', {
+    exact: true,
+  });
+  const projectResource = repository.extend('/details/:resource/:value', {
+    exact: true,
+  });
   const analytics = repository.extend('/analytics', { exact: true });
 
   const forgeRepository = createRoute('/forge/:connectionId/:owner/:repo', {
@@ -45,6 +52,9 @@ const defineRoutes = () => {
     issue,
     team,
     pipelines,
+    environments,
+    environment,
+    projectResource,
     analytics,
     notFound: createVirtualRoute(),
   };

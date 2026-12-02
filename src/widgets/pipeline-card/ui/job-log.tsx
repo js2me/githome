@@ -1,14 +1,25 @@
-import { ArrowsRotateRight } from '@gravity-ui/icons';
+import { ArrowDown, ArrowsRotateRight, ArrowUp } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
+import type { CSSProperties } from 'react';
 import { t } from '@/shared/lib/i18n';
 import { JobLogVM } from '../model/job-log';
 import { PipelineCopyButton } from './copy-button';
+import { TraceRow } from './job-trace/trace-row';
+import './job-trace/job-trace.css';
 
 const control =
   'glass-control inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 font-semibold text-xs disabled:opacity-50';
 
 export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
-  const { text, visibleText, isAutoRefreshing, errorMessage, trace } = model;
+  const {
+    text,
+    lines,
+    visibleLines,
+    search,
+    isAutoRefreshing,
+    errorMessage,
+    trace,
+  } = model;
   const { name } = model.payload;
 
   return (
@@ -36,6 +47,28 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
             label={t('pipelines.copyJobLog')}
           />
         )}
+        {visibleLines.length > 0 && (
+          <div className="ml-auto flex gap-2">
+            {([false, true] as const).map((end) => {
+              const label = t(
+                end ? 'pipelines.logJumpToEnd' : 'pipelines.logJumpToStart',
+              );
+              const Icon = end ? ArrowDown : ArrowUp;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  className={control}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => model.jumpTo(end)}
+                >
+                  <Icon className="size-3.5" aria-hidden />
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
       {text && (
         <input
@@ -55,17 +88,33 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
           {errorMessage}
         </p>
       )}
-      {visibleText ? (
-        <pre
+      {visibleLines.length ? (
+        <div
           ref={model.attachOutput}
+          role="region"
           tabIndex={0}
           aria-label={t('pipelines.logForJob', { v1: name })}
           dir="ltr"
-          className="m-0 max-h-[min(24rem,45dvh)] overflow-auto overscroll-contain whitespace-pre-wrap rounded-lg bg-slate-950 p-3 font-mono text-slate-100 text-xs leading-relaxed [overflow-wrap:anywhere]"
+          className="job-trace max-h-[min(32rem,55dvh)] overflow-auto overscroll-contain rounded-lg font-mono text-xs leading-[1.55]"
+          style={
+            {
+              '--trace-gutter': `calc(1.65rem + ${String(lines.length).length}ch + 0.85em)`,
+            } as CSSProperties
+          }
           onScroll={({ currentTarget }) => model.trackScroll(currentTarget)}
         >
-          {visibleText}
-        </pre>
+          {visibleLines.map((line) => (
+            <TraceRow
+              key={line.number}
+              line={line}
+              search={search}
+              collapsed={
+                !search && !!line.section && model.isCollapsed(line.section)
+              }
+              onToggle={model.toggleSection}
+            />
+          ))}
+        </div>
       ) : text ? (
         <p role="status" className="text-fg-muted text-xs">
           {t('pipelines.noMatchingLogLines')}

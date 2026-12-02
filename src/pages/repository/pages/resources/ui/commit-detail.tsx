@@ -1,0 +1,72 @@
+import { observer } from 'mobx-react-lite';
+import { Link } from 'mobx-route/react';
+import { t } from '@/shared/lib/i18n';
+import { GitDiff } from '@/shared/ui/git-diff';
+import { StatusMessage } from '@/shared/ui/status-message';
+import { Timestamp } from '@/widgets/request-review/header/timestamp';
+import type { ProjectResourcePageVM } from '../model/page';
+
+export const CommitDetail = observer(
+  ({ model }: { model: ProjectResourcePageVM }) => {
+    const { commit, diff, projectId, connection } = model;
+    if (!commit || !projectId || !connection) return null;
+    const changes = diff.data?.pages.flatMap(({ items }) => items) ?? [];
+    const filesHref = (file?: string) =>
+      model.globals.routes.files.createUrl(
+        { projectId },
+        { account: connection.id, commit: commit.id, file },
+        { mergeQuery: false },
+      );
+    return (
+      <>
+        <header className="space-y-2">
+          <h2 className="break-words font-semibold text-2xl">{commit.title}</h2>
+          <p className="flex flex-wrap items-center gap-2 text-fg-muted text-sm">
+            <code>{commit.short_id ?? commit.id.slice(0, 8)}</code>
+            {commit.author_name}
+            {commit.committed_date && (
+              <Timestamp value={commit.committed_date} />
+            )}
+            <Link className="text-fg-link hover:underline" href={filesHref()}>
+              {t('common.files')}
+            </Link>
+          </p>
+          {commit.message && commit.message.trim() !== commit.title && (
+            <p className="whitespace-pre-wrap break-words text-sm">
+              {commit.message}
+            </p>
+          )}
+        </header>
+        {diff.isLoading && <StatusMessage>{t('common.loading')}</StatusMessage>}
+        {diff.error && (
+          <StatusMessage error>{t('resources.diffError')}</StatusMessage>
+        )}
+        {changes.length > 0 && (
+          <GitDiff
+            changes={changes}
+            discussions={[]}
+            canComment={false}
+            isSubmittingComment={false}
+            submitCommentError={null}
+            onAddComment={async () => false}
+            onClearSubmitError={() => undefined}
+            headRef={commit.id}
+            openFileHref={(change) =>
+              filesHref(change.deleted_file ? change.old_path : change.new_path)
+            }
+          />
+        )}
+        {diff.hasNextPage && (
+          <button
+            className="glass-control rounded-md px-3 py-2 text-sm"
+            type="button"
+            disabled={diff.isFetching}
+            onClick={() => void diff.fetchNextPage()}
+          >
+            {t('environments.loadMore')}
+          </button>
+        )}
+      </>
+    );
+  },
+);

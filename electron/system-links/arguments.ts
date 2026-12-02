@@ -1,4 +1,5 @@
 import { parseBlobLocation } from "../../src/shared/lib/gitlab/links/blob";
+import { parseEnvironmentLocation, parseEnvironmentsLocation } from "../../src/shared/lib/gitlab/links/environments/environment";
 import { parseMergeRequestLocation } from "../../src/shared/lib/gitlab/links/merge-request";
 import { parsePipelineLocation } from "../../src/shared/lib/gitlab/links/pipeline";
 import { parseProjectLocation } from "../../src/shared/lib/gitlab/links/project";
@@ -8,6 +9,7 @@ const actions = {
   "open-pipeline": parsePipelineLocation,
   "open-project": parseProjectLocation,
   "open-file": parseBlobLocation,
+  "open-environment": (url: string) => parseEnvironmentLocation(url) ?? parseEnvironmentsLocation(url),
 };
 
 export const isSupportedGitlabLink = (input: string) =>

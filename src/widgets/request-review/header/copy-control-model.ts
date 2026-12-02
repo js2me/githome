@@ -6,6 +6,7 @@ export class CopyControlVM extends VM<{
   value: string;
   label: string;
   showLabel?: boolean;
+  iconOnly?: boolean;
   branch?: 'source' | 'target';
 }> {
   readonly clipboard = new ClipboardFeedback(this.unmountSignal);

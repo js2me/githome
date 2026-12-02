@@ -15,7 +15,7 @@ export function createEnvironmentFixture() {
       deployed = false;
     },
     actions,
-    reply(path, method, query, variables) {
+    reply(path, method, query, variables, search) {
       if (path === `${projectPath}/merge_requests/156/ci_environments_status`) {
         if (mode === 'fallback') return { status: 302 };
         return { data: mode === 'native' ? [
@@ -31,7 +31,7 @@ export function createEnvironmentFixture() {
             stop_url: `${projectPath}/environments/72/stop`,
           },
           {
-            id: 73, name: 'stage', url: `${projectPath}/environments/73`, status: 'created',
+            id: 73, name: 'stage', url: '/group/platform/beta/-/environments/73?tab=deployment-history', status: 'created',
             details: { playable_build: { play_path: `${projectPath}/jobs/9124/play` } },
           },
         ] : [] };
@@ -47,6 +47,26 @@ export function createEnvironmentFixture() {
           actions.add('stop');
           return { data: { id: 72, state: 'stopped' } };
         }
+      }
+      if (path === '/api/v4/projects/2/environments/73') {
+        return { data: { id: 73, name: 'stage', state: 'available' } };
+      }
+      if (path === '/api/v4/projects/2/deployments' && search.get('environment') === 'stage') {
+        return { data: [] };
+      }
+      if (path === '/api/v4/projects/1/environments/72') {
+        return { data: { id: 72, name: 'feature/mr-156', external_url: previewApp, state: stopped ? 'stopped' : 'available' } };
+      }
+      if (path === '/api/v4/projects/1/deployments' && search.get('environment') === 'feature/mr-156') {
+        const page = search.get('page');
+        return {
+          headers: { 'X-Next-Page': page === '1' ? '2' : '' },
+          data: page === '1' ? [
+            { id: 202, environment: { id: 72 }, status: 'success', ref: 'feature/mr-156', sha: 'e1a5e9c0a1',
+              deployable: { pipeline: { id: 4821, project_id: 1 }, finished_at: '2026-07-27T10:00:00Z' } },
+            { id: 201, environment: { id: 999 }, status: 'success', ref: 'unrelated' },
+          ] : [{ id: 200, environment: { id: 72 }, status: 'failed', ref: 'feature/mr-156' }],
+        };
       }
       if (path === '/api/v4/projects/1/deployments') {
         return { data: mode === 'fallback' ? [
@@ -127,6 +147,50 @@ export async function checkPipelineEnvironments({ page, base, check, fixture, sc
       fixture.actions.has('deploy') && fixture.actions.has('stop') &&
       !await page.$(`${card} a[href="${previewApp}"]`) &&
       !await page.$('dialog[open]'));
+
+    const historyPath = '/repository/1/environments/72';
+    const panel = '.mr-environment-history-popover:popover-open';
+    const history = 'table[aria-label="История деплоев"]';
+    const trigger = `${rows} a[href^="${historyPath}"]`;
+    const waitForHistory = () => page.waitForSelector(history, { visible: true, timeout: 5000 });
+    await page.click(trigger);
+    await page.waitForSelector(`${panel} ${history}`, { visible: true, timeout: 5000 });
+    check('an environment opens a deployment popover without leaving the MR',
+      new URL(page.url()).pathname === '/repository/1/merge-requests/156' &&
+      await page.$eval(history, table => Boolean(table.querySelector('[aria-label="Деплой #202"]')) &&
+        table.textContent.includes('e1a5e9c0') && !table.textContent.includes('unrelated') &&
+        Boolean(table.querySelector('a[href*="pipeline=4821"]'))));
+    await page.click(`${panel} button[aria-label="Следующая страница"]`);
+    await page.waitForSelector(`${panel} [aria-label="Деплой #200"]`, { timeout: 5000 });
+    check('popover history switches pages',
+      (await page.$$(`${history} tbody tr`)).length === 1);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(panel, { hidden: true, timeout: 5000 });
+    await page.waitForFunction((selector) => document.querySelector(selector)?.getAttribute('aria-expanded') === 'false',
+      { timeout: 5000 }, trigger);
+    check('Escape dismisses the popover', true);
+
+    const dialog = 'dialog[open][aria-labelledby="command-palette-title"]';
+    await page.click('.workbench-command');
+    await page.waitForSelector(dialog);
+    await page.keyboard.type('https://gitlab.mock/group/alpha/-/environments/72?tab=deployment-history');
+    await page.keyboard.press('Enter');
+    await waitForHistory();
+    check('the command palette opens the original GitLab deployment history URL',
+      new URL(page.url()).pathname === historyPath && !await page.$(dialog));
+
+    await open();
+    const foreign = `${rows}:nth-child(3) a[href*="/group/platform/beta/"]`;
+    await page.waitForSelector(foreign, { visible: true, timeout: 5000 });
+    await page.click(foreign);
+    await page.waitForFunction((selector) =>
+      document.querySelector(selector)?.textContent.includes('Деплоев пока нет') &&
+      location.pathname === '/repository/1/merge-requests/156', { timeout: 5000 }, panel);
+    await page.click(`${panel} a[href^="/repository/2/environments/73"]`);
+    await page.waitForFunction(() => location.pathname === '/repository/2/environments/73' &&
+      document.querySelector('#environment-heading')?.textContent === 'stage',
+      { timeout: 5000 });
+    check('a cross-project popover can open the environment page', true);
 
     fixture.setMode('fallback');
     await page.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });

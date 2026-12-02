@@ -768,13 +768,13 @@ try {
       await page.locator('main button[aria-haspopup="dialog"][aria-label*="#902"]').click();
       await page.waitForSelector('dialog.pipeline-manager[open] .pipeline-manager-history [data-pipeline-id="902"][aria-current="true"]');
       await page.locator('dialog[open] button[aria-label*="Build job"]').click();
-      await byText('//dialog//pre', 'Build job log output').wait();
+      await byText('//dialog//span[@class="job-trace-text"]', 'Build job log output').wait();
       await page.locator('dialog[open] button[aria-label="Rerun workflow"]').click();
       await page.waitForSelector('dialog[open] button[aria-label="Rerun workflow"]:not([disabled])');
       await page.locator('dialog[open] .pipeline-manager-history button[data-pipeline-id="903"]').click();
       await page.waitForSelector('dialog[open] .pipeline-manager-history [data-pipeline-id="903"][aria-current="true"]');
       await page.waitForSelector('dialog[open] button[aria-label*="Test job"]');
-      assert.equal(await page.$('dialog[open] pre'), null);
+      assert.equal(await page.$('dialog[open] .job-trace'), null);
       await page.locator('dialog[open] button[aria-label="Cancel workflow"]').click();
       await page.waitForSelector('dialog[open] button[aria-label="Cancel workflow"]:not([disabled])');
       assert.deepEqual(ciWrites, [['POST', '902/rerun'], ['POST', '903/cancel']]);

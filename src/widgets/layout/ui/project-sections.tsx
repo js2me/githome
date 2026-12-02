@@ -4,6 +4,7 @@ import {
   CircleExclamation,
   Code,
   CodePullRequest,
+  Layers,
   Persons,
   Timeline,
 } from '@gravity-ui/icons';
@@ -50,6 +51,12 @@ export const ProjectSections = observer(() => {
       icon: Timeline,
       current: routes.pipelines.isOpened,
       open: model.openPipelines,
+    },
+    {
+      label: t('environments.title'),
+      icon: Layers,
+      current: routes.environments.isOpened || routes.environment.isOpened,
+      open: model.openEnvironments,
     },
     {
       label: t('team.title'),

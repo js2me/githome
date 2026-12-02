@@ -39,7 +39,7 @@ async function change(origin, auto) {
   saved = { origin, auto };
   render();
   if (old && old !== current) await chrome.permissions.remove({ origins: [old] }).catch(() => false);
-  status.textContent = origin ? 'Готово. Откройте ссылку на проект, файл, MR или пайплайн.' : 'Расширение отключено.';
+  status.textContent = origin ? 'Готово. Откройте ссылку на проект, файл, MR, пайплайн или окружение.' : 'Расширение отключено.';
 }
 
 async function update(origin, auto) {
