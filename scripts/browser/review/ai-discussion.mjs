@@ -83,10 +83,9 @@ try {
   await page.goto(`${base}/repository/${projectId}/merge-requests/${iid}`, { waitUntil: 'domcontentloaded' });
   await page.click('button[aria-label="Settings"]');
   await page.locator('dialog button::-p-text(Integrations)').click();
-  const promptField = page.locator('dialog textarea[aria-describedby="settings-codex-system-prompt-description"]');
   const systemPromptSelector = 'dialog textarea[aria-describedby="settings-codex-system-prompt-description"]';
   assert.equal(await page.$eval(systemPromptSelector, field => field.value), 'Answer more simply and concisely');
-  await promptField.fill(systemPrompt);
+  await page.locator(systemPromptSelector).fill(systemPrompt);
   await page.waitForSelector('dialog fieldset select option[value="review-model"]');
   const [reviewModel, reviewEffort, searchModel, searchEffort] = await page.$$('dialog fieldset select');
   await reviewModel.select('review-model');

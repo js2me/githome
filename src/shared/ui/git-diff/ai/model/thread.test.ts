@@ -133,9 +133,15 @@ describe('private AI discussions', () => {
       emit = listener;
       return unsubscribe;
     });
+    const { promise: started, resolve: markStarted } =
+      Promise.withResolvers<void>();
+    const { promise: finished, resolve: finish } =
+      Promise.withResolvers<void>();
     const run = vi.fn<GitHomeAiApi['run']>(async ({ requestId }) => {
       emit?.({ type: 'running', requestId });
       emit?.({ type: 'delta', requestId, delta: 'It is used in client.ts.' });
+      markStarted();
+      await finished;
       return {
         status: 'ok',
         threadId: 'thread-123',
@@ -147,7 +153,9 @@ describe('private AI discussions', () => {
     const original = new AiDiscussionThread(makeRecord(), api, save);
     original.setDraft('Why is this needed?');
     const first = original.submit(() => initialTarget);
-    await vi.waitFor(() => expect(original.answer).toBe('It is used in client.ts.'));
+    await started;
+    expect(original.answer).toBe('It is used in client.ts.');
+    finish();
     await first;
     expect(original.pending).toBeNull();
     expect(run.mock.calls[0][0]).toMatchObject({
