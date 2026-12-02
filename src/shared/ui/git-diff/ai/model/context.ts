@@ -39,6 +39,7 @@ export interface AiThreadTarget {
   status?: AiThreadStatus;
   note?: string;
   scope?: 'mergeRequest';
+  readPipeline?: AiLatestReview['readPipeline'];
 }
 
 const CONTEXT_LIMIT = 96_000;
@@ -100,7 +101,11 @@ export function createMergeRequestAiTarget({
   context,
   changes,
   complete,
-}: Pick<AiLatestReview, 'context' | 'changes' | 'complete'>): AiThreadTarget {
+  readPipeline,
+}: Pick<
+  AiLatestReview,
+  'context' | 'changes' | 'complete' | 'readPipeline'
+>): AiThreadTarget {
   const files = changes
     .map(({ old_path, new_path }) =>
       old_path === new_path ? new_path : `${old_path} → ${new_path}`,
@@ -118,6 +123,7 @@ export function createMergeRequestAiTarget({
   return {
     context,
     scope: 'mergeRequest',
+    readPipeline,
     snapshot: {
       revision: context.workspace.revision,
       baseRevision: context.baseRevision,

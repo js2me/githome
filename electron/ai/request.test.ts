@@ -41,4 +41,13 @@ describe("Codex local Git access from GitHome", () => {
     expect(() => readAiTurnRequest({ ...editable, workspace: { ...turn.workspace, push: undefined } }))
       .toThrow("Invalid Codex turn");
   });
+
+  it("directs CI questions to the diagnostics tool without granting writes", () => {
+    const parsed = readAiTurnRequest({ ...turn, canReadPipeline: true });
+    const instructions = getDeveloperInstructions(parsed);
+    expect(instructions).toContain("read_review_pipeline");
+    expect(instructions).toContain("read-only");
+    expect(instructions).not.toContain(token);
+    expect(() => readAiTurnRequest({ ...parsed, threadId: "old-thread" })).toThrow("Invalid Codex turn");
+  });
 });

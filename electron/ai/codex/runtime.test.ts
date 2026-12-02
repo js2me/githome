@@ -410,6 +410,35 @@ describe("CodexRuntime", () => {
       .rejects.toThrow("must start a new Codex thread");
   });
 
+  it("reads pipeline diagnostics through a scoped tool without enabling network or Git writes", async () => {
+    const readPipeline = vi.fn(async () => ({ success: true, message: "tests failed: bad lockfile" }));
+    mock.onTurn = (request) => {
+      for (const id of ["wrong-turn", "ci-read", "ci-replay"]) {
+        requestComment(mock, request, id, {
+          tool: "read_review_pipeline",
+          arguments: {},
+          ...(id === "wrong-turn" ? { turnId: "another-turn" } : {}),
+        });
+      }
+      mock.respond(request.id, { turn: { id: `turn-${request.id}` } });
+      void mock.clientResponse("ci-replay").then(() => complete(mock, request, "Found the failure.", true));
+    };
+    await expect(runtime.runTurn({ ...options, readPipeline })).resolves.toMatchObject({ text: "Found the failure." });
+    expect(readPipeline).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
+    expect(mock.requests.find((r) => r.method === "thread/start")?.params).toMatchObject({
+      ephemeral: true,
+      sandbox: "read-only",
+      dynamicTools: [{ name: "read_review_pipeline" }],
+    });
+    expect(mock.requests.find((r) => r.method === "turn/start")?.params).toMatchObject({
+      sandboxPolicy: { type: "readOnly", networkAccess: false },
+    });
+    await expect(mock.clientResponse("wrong-turn")).resolves.toMatchObject({ result: { success: false } });
+    await expect(mock.clientResponse("ci-read")).resolves.toMatchObject({
+      result: { success: true, contentItems: [{ type: "inputText", text: "tests failed: bad lockfile" }] },
+    });
+  });
+
   it("cancels in-flight Git writes and does not silently enable comment publication", async () => {
     const controller = new AbortController();
     const input = { paths: [], push: true };

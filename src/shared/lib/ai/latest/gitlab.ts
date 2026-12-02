@@ -16,6 +16,7 @@ import {
   readCoherentReview,
   requireAiReviewContext,
 } from '../review-snapshot';
+import { readGitlabPipelineReport } from './gitlab-pipeline';
 
 const fileCount = (count: string | undefined) =>
   count && /^\d+$/.test(count) ? Number(count) : undefined;
@@ -116,6 +117,13 @@ export async function loadLatestGitlabAiReview(
       fileCount(head.changes_count),
       diff.reachedEnd,
     ),
+    readPipeline: (turnSignal) =>
+      readGitlabPipelineReport(
+        connection,
+        project.id,
+        head.head_pipeline,
+        turnSignal,
+      ),
     loadHeadFile: (file) =>
       probeReviewHeadFile(
         async () =>

@@ -55,7 +55,7 @@ export class CodexRuntime {
 
   async runTurn(options: CodexTurnOptions): Promise<{ threadId: string; text: string }> {
     const {
-      prompt, executable, signal, onThread, onDelta, publishReviewComment, commitReviewChanges,
+      prompt, executable, signal, onThread, onDelta, publishReviewComment, commitReviewChanges, readPipeline,
     } = options;
     const dynamicTools = listHostTools(options);
     const writable = Boolean(commitReviewChanges);
@@ -143,6 +143,7 @@ export class CodexRuntime {
         signal,
         publishReviewComment,
         commitReviewChanges,
+        readPipeline,
         onStarted: () => onThread(threadId),
         onDelta,
       });

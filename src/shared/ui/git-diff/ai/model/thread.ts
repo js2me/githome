@@ -11,6 +11,7 @@ import {
 } from '@/shared/lib/ai/preferences';
 import {
   type AiReviewCommentResult,
+  type AiTask,
   type GitHomeAiApi,
   isAiReviewCommentBody,
 } from '@/shared/lib/ai/types';
@@ -36,6 +37,7 @@ export type AiCommentPublisher = (
 ) => Promise<AiReviewCommentResult>;
 
 interface AiSubmitOptions {
+  task?: AiTask;
   resolvePublisher?: (target: AiThreadTarget) => AiCommentPublisher | undefined;
   authorizeEdit?: (target: AiThreadTarget) => boolean;
   mutationSignal?: AbortSignal;
@@ -165,13 +167,18 @@ export class AiDiscussionThread {
 
   @actionBound async submit(
     resolveTarget: AiTargetResolver,
-    { resolvePublisher, authorizeEdit, mutationSignal }: AiSubmitOptions = {},
+    {
+      task: taskOverride,
+      resolvePublisher,
+      authorizeEdit,
+      mutationSignal,
+    }: AiSubmitOptions = {},
   ) {
     if ((!this.draft.trim() && !this.media.length) || this.pending) return;
     const requestId = crypto.randomUUID();
     const question = this.draft.trim() || t('ai.mediaQuestion');
     const media = this.media;
-    const task = inferAiTask(question);
+    const task = taskOverride ?? inferAiTask(question);
     const selection = getCodexSelection(task);
     const systemPrompt = getCodexSystemPrompt().trim();
     const language = getLanguage();
@@ -222,6 +229,8 @@ export class AiDiscussionThread {
           authorizeEdit?.(target),
       );
       const finishReviewComment = this.api.finishReviewComment;
+      const finishPipelineRead = this.api.finishPipelineRead;
+      const readPipeline = finishPipelineRead && target.readPipeline;
       const publish =
         !mutationSignal?.aborted &&
         finishReviewComment &&
@@ -229,7 +238,7 @@ export class AiDiscussionThread {
       if (canEdit || publish)
         mutationSignal?.addEventListener('abort', this.cancel, { once: true });
       const { original, latest, history } = this.record;
-      const isolated = Boolean(publish || canEdit);
+      const isolated = Boolean(publish || canEdit || readPipeline);
       // Codex cannot replace instructions or add tools in a live native thread.
       const threadId =
         !isolated &&
@@ -263,11 +272,28 @@ export class AiDiscussionThread {
         }
         await finishReviewComment.call(this.api, requestId, callId, result);
       };
+      let pipelineCall: string | undefined;
+      const finishPipeline = async (callId: string) => {
+        if (!finishPipelineRead || !readPipeline || pipelineCall !== undefined)
+          return;
+        pipelineCall = callId;
+        const signal = AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(30_000),
+        ]);
+        const report = await readPipeline(signal).catch(() => null);
+        if (!controller.signal.aborted)
+          await finishPipelineRead.call(this.api, requestId, callId, report);
+      };
       unsubscribe = this.api.subscribe((event) => {
         if (event.requestId !== requestId || this.requestId !== requestId)
           return;
         if (event.type === 'publish-review-comment') {
           void finishPublication(event.callId, event.body).catch(() => {});
+          return;
+        }
+        if (event.type === 'read-pipeline') {
+          void finishPipeline(event.callId).catch(() => {});
           return;
         }
         runInAction(() => {
@@ -284,6 +310,7 @@ export class AiDiscussionThread {
         threadId,
         ...(publish && { canPublishComment: true }),
         ...(canEdit && { canEdit: true }),
+        ...(readPipeline && { canReadPipeline: true }),
         workspace: target.context.workspace,
         systemPrompt,
         language,

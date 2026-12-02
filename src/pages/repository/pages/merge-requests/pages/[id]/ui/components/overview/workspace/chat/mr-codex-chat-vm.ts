@@ -16,6 +16,7 @@ interface MrCodexChatProps {
   api: GitHomeAiApi;
   active: boolean;
   onBusyChange: (busy: boolean) => void;
+  onPushed: () => void;
   context: AiReviewContext;
   loadLatest: LoadLatestAiReview;
 }
@@ -45,10 +46,18 @@ export class MrCodexChatVM extends VM<MrCodexChatProps> {
     );
   }
 
-  readonly submit = () => {
-    void this.thread.submit(async (signal) =>
-      createMergeRequestAiTarget(await this.payload.loadLatest(signal)),
+  readonly submit = async () => {
+    const { context, loadLatest, onPushed } = this.payload;
+    const scope = aiReviewScope(context);
+    const pushed = await this.thread.submit(
+      async (signal) => createMergeRequestAiTarget(await loadLatest(signal)),
+      {
+        task: 'discuss',
+        authorizeEdit: (target) => aiReviewScope(target.context) === scope,
+        mutationSignal: this.unmountSignal,
+      },
     );
+    if (pushed) onPushed();
   };
 
   willMount() {

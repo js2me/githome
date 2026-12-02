@@ -14,6 +14,8 @@ const tabIcon = '.mr-overview-segments button:last-child [data-ai-agent-icon]';
 const starAnimation = (icon) => getComputedStyle(icon.querySelector('.ai-agent-icon-star')).animationName;
 const fixture = createFixture();
 let head = 'a'.repeat(40);
+let state = 'opened';
+let traceReads = 0;
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
   headless: true,
@@ -24,16 +26,31 @@ try {
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
   await page.setViewport({ width: 1366, height: 920 });
-  await mockProxy(page, `*/git-proxy/${host}/*`, (request) =>
-    fixture.handle({
+  await mockProxy(page, `*/git-proxy/${host}/*`, (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.endsWith(`/projects/${projectId}/pipelines/1234/jobs`)) {
+      return request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify([
+        { id: 5678, name: 'tests', stage: 'test', status: 'failed', failure_reason: 'script_failure' },
+      ]) });
+    }
+    if (pathname.endsWith(`/projects/${projectId}/jobs/5678/trace`)) {
+      traceReads++;
+      return request.respond({ status: 200, contentType: 'text/plain', body: 'x'.repeat(9_000) + '\nError: lockfile is out of date' });
+    }
+    return fixture.handle({
       ...request,
-      respond: (response) =>
-        request.respond({
-          ...response,
-          body: response.body.replaceAll('current-head', head).replaceAll('older-head', 'c'.repeat(40)),
-        }),
-    }),
-  );
+      respond: (response) => {
+        let body = response.body.replaceAll('current-head', head).replaceAll('older-head', 'c'.repeat(40));
+        if (response.status === 200 && pathname.endsWith(`/merge_requests/${iid}`)) {
+          body = JSON.stringify({
+            ...JSON.parse(body), state, source_project_id: projectId,
+            head_pipeline: { id: 1234, project_id: projectId, status: 'failed', sha: head },
+          });
+        }
+        return request.respond({ ...response, body });
+      },
+    });
+  });
   await page.evaluateOnNewDocument((host) => {
     localStorage.setItem('githome.language', 'en');
     localStorage.setItem('githome:codex-enabled', 'true');
@@ -42,6 +59,7 @@ try {
       activeId: 'review',
     }));
     window.aiRequests = [];
+    window.pipelineReports = [];
     const listeners = new Set();
     window.githomeAi = {
       status: async () => ({ installed: true, loggedIn: true }),
@@ -50,6 +68,7 @@ try {
         return () => listeners.delete(listener);
       },
       cancel: async () => window.finishChat({ status: 'cancelled' }),
+      finishPipelineRead: async (...args) => window.pipelineReports.push(args),
       run: async (request) => {
         window.aiRequests.push(request);
         for (const listener of listeners) {
@@ -59,15 +78,18 @@ try {
         return new Promise((resolve) => { window.finishChat = resolve; });
       },
     };
+    window.readPipeline = () => listeners.forEach((listener) => listener({
+      requestId: window.aiRequests.at(-1).requestId, type: 'read-pipeline', callId: 'read-ci',
+    }));
   }, host);
 
   const select = (tab) => page.locator(`.mr-overview-segments button::-p-text(${tab})`).click();
   const send = async (text) => {
     await page.locator(question).fill(text);
     await page.locator(`${chat} button[type=submit]`).click();
-    await page.waitForFunction(() => window.aiRequests.length === 1);
+    await page.waitForFunction((text) => window.aiRequests.at(-1)?.question === text, {}, text);
     return page.evaluate(() => {
-      const { attachments, ...request } = window.aiRequests[0];
+      const { attachments, ...request } = window.aiRequests.at(-1);
       return {
         ...request,
         attachments: attachments?.map(({ name, type, bytes, frames }) => ({
@@ -140,7 +162,9 @@ try {
   ]);
   assert.ok(first.attachments.every(({ size }) => size > 0));
   assert.ok(first.attachments[1].frames?.every(({ size }) => size > 0) && first.attachments[1].frames.length > 0);
-  assert.equal(first.canEdit, undefined);
+  assert.equal(first.canEdit, true);
+  assert.equal(first.canReadPipeline, true);
+  assert.equal(traceReads, 0, 'ordinary replies do not automatically load logs');
   assert.equal(first.canPublishComment, undefined);
 
   await select('Discussion');
@@ -158,16 +182,41 @@ try {
   await page.waitForFunction((chat) => document.querySelector(chat)?.textContent.includes('Review-wide summary'), {}, chat);
   assert.match(await page.$eval(chat, (panel) => panel.textContent), /screenshot.png.*comment-video.webm/);
   head = 'b'.repeat(40);
-  const followup = await send('What changed in the new revision?');
+  const followup = await send('Find the failed job and fix it.');
   assert.equal(followup.workspace.revision, head);
+  assert.deepEqual(followup.workspace.push, {
+    repositoryUrl: `https://${host}/team/session.git`,
+    branch: 'feature',
+  });
+  assert.equal(followup.canEdit, true);
+  assert.equal(followup.canReadPipeline, true);
   assert.equal(followup.threadId, undefined);
   assert.deepEqual(JSON.parse(followup.context).conversationHistory, [
     { question: 'Summarize the merge request.', answer: 'Review-wide summary' },
   ]);
+  await page.evaluate(() => {
+    window.readPipeline();
+    window.readPipeline();
+  });
+  await page.waitForFunction(() => window.pipelineReports.length === 1);
+  const [requestId, callId, report] = await page.evaluate(() => window.pipelineReports[0]);
+  assert.equal(requestId, followup.requestId);
+  assert.equal(callId, 'read-ci');
+  assert.match(report, /\[Earlier output omitted\]/);
+  assert.match(report, /Error: lockfile is out of date/);
+  assert.ok(report.length < 9_000);
+  assert.equal(traceReads, 1);
   await answer('Updated review summary');
+  await page.waitForFunction((chat) => document.querySelector(chat)?.textContent.includes('Updated review summary'), {}, chat);
+  state = 'closed';
+  const closed = await send('Fix it in this closed merge request');
+  assert.equal(closed.canEdit, undefined);
+  assert.equal(closed.workspace.push, undefined);
+  assert.equal(closed.canReadPipeline, true);
+  await answer('Closed review summary');
   await page.waitForSelector(question);
   assert.deepEqual(fixture.writes, []);
-  console.log('✓ MR chat uses the latest diff, survives tab changes and reload, and retains history across revisions');
+  console.log('✓ MR chat uses latest diff, scopes edits to open reviews, reads CI logs on demand, and retains history across revisions');
 } finally {
   await browser.close();
 }

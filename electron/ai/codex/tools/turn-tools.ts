@@ -1,5 +1,6 @@
 import { type CodexRpc, toolResult } from "../rpc";
 import { commitReviewChangesTool, type ReviewCommitter } from "./commit-review-changes";
+import { type PipelineRead, readPipelineTool } from "./read-pipeline";
 import {
   publishReviewCommentTool,
   readReviewCommentBody,
@@ -9,12 +10,14 @@ import {
 export interface CodexHostTools {
   publishReviewComment?: ReviewCommentPublisher;
   commitReviewChanges?: ReviewCommitter;
+  readPipeline?: PipelineRead["read"];
 }
 
-export function listHostTools({ publishReviewComment, commitReviewChanges }: CodexHostTools) {
+export function listHostTools({ publishReviewComment, commitReviewChanges, readPipeline }: CodexHostTools) {
   return [
     ...(publishReviewComment ? [publishReviewCommentTool] : []),
     ...(commitReviewChanges ? [commitReviewChangesTool] : []),
+    ...(readPipeline ? [readPipelineTool] : []),
   ];
 }
 
@@ -35,8 +38,8 @@ function readToolCall(params: unknown, threadId: string) {
 }
 
 export function bindTurnTools(rpc: CodexRpc, threadId: string, tools: CodexHostTools) {
-  const { publishReviewComment, commitReviewChanges } = tools;
-  if (!publishReviewComment && !commitReviewChanges) return;
+  const { publishReviewComment, commitReviewChanges, readPipeline } = tools;
+  if (!publishReviewComment && !commitReviewChanges && !readPipeline) return;
 
   const abort = new AbortController();
   let turnId: string | undefined;
@@ -44,6 +47,7 @@ export function bindTurnTools(rpc: CodexRpc, threadId: string, tools: CodexHostT
   const turnReady = new Promise<void>((resolve) => { notifyTurnReady = resolve; });
   let submission: { callId: string; result: Promise<ToolResult> } | undefined;
   const commitCalls = new Map<string, Promise<ToolResult>>();
+  let pipelineResult: Promise<ToolResult> | undefined;
 
   const execute = (call: ExecuteTool, failure: string) =>
     Promise.resolve().then(async () => {
@@ -55,6 +59,14 @@ export function bindTurnTools(rpc: CodexRpc, threadId: string, tools: CodexHostT
   const unsubscribe = rpc.subscribeToolCalls((params) => {
     const call = readToolCall(params, threadId);
     if (!call) return;
+
+    if (call.tool === readPipelineTool.name && readPipeline) {
+      return turnReady.then(() => {
+        if (abort.signal.aborted || call.turnId !== turnId)
+          return toolResult(false, "Pipeline data is unavailable for this turn.");
+        return pipelineResult ??= execute(readPipeline, "GitHome could not read the pipeline.");
+      });
+    }
 
     if (call.tool === publishReviewCommentTool.name && publishReviewComment) {
       return turnReady.then(() => {

@@ -1,4 +1,5 @@
 import { observer } from 'mobx-react-lite';
+import { updateMergeRequestDetailCache } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { loadLatestGitlabAiReview } from '@/shared/lib/ai/latest/gitlab';
 import { codexEnabledKey } from '@/shared/lib/ai/preferences';
 import { createAiReviewContext } from '@/shared/lib/ai/review-context';
@@ -47,6 +48,15 @@ export const MrChatPanel = observer(
         api={api}
         active={model.overviewPanel === 'chat'}
         onBusyChange={model.setChatBusy}
+        onPushed={() =>
+          updateMergeRequestDetailCache(
+            connection,
+            project.id,
+            mr.iid,
+            {},
+            true,
+          )
+        }
         context={context}
         loadLatest={(signal) =>
           loadLatestGitlabAiReview(connection, project, mr.iid, signal)

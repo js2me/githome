@@ -2,6 +2,7 @@ import { ipcMain, powerMonitor, type BrowserWindow, type IpcMainInvokeEvent } fr
 import type { AiTurnEvent, AiTurnResult } from "../../src/shared/lib/ai/types";
 import { CodexRuntime } from "./codex";
 import { createReviewCommitter } from "./codex/tools/commit-review-changes";
+import { PipelineRead } from "./codex/tools/read-pipeline";
 import { storeAiMedia } from "./media/store";
 import { getDeveloperInstructions, getPrompt } from "./prompt";
 import { isAiId, readAiTurnRequest } from "./request";
@@ -32,7 +33,11 @@ export function setupAi(
   );
   const resumeCleanup = () => cleanup.refresh();
   powerMonitor.on("resume", resumeCleanup);
-  const active = new Map<string, { controller: AbortController; comment?: ReviewCommentPublication }>();
+  const active = new Map<string, {
+    controller: AbortController;
+    comment?: ReviewCommentPublication;
+    pipeline?: PipelineRead;
+  }>();
 
   const isLocal = (url: string) => {
     if (!URL.canParse(url)) return false;
@@ -86,6 +91,11 @@ export function setupAi(
       active.get(`${contents.id}:${requestId}`)?.comment?.finish(callId, result);
     }
   });
+  ipcMain.handle("ai:pipeline:finish", (event, requestId: unknown, callId: unknown, report: unknown) => {
+    const contents = authorize(event);
+    if (isAiId(requestId) && isAiId(callId))
+      active.get(`${contents.id}:${requestId}`)?.pipeline?.finish(callId, report);
+  });
   ipcMain.handle("ai:run", async (event, input: unknown): Promise<AiTurnResult> => {
     const contents = authorize(event);
     const request = readAiTurnRequest(input);
@@ -104,7 +114,10 @@ export function setupAi(
           (callId, body) => send({ requestId, type: "publish-review-comment", callId, body }),
         )
       : undefined;
-    active.set(key, { controller, comment });
+    const pipeline = request.canReadPipeline
+      ? new PipelineRead((callId) => send({ requestId, type: "read-pipeline", callId }))
+      : undefined;
+    active.set(key, { controller, comment, pipeline });
     const abort = () => controller.abort();
     contents.once("destroyed", abort);
 
@@ -130,6 +143,7 @@ export function setupAi(
           effort: request.effort,
           signal: controller.signal,
           publishReviewComment: comment?.publish,
+          readPipeline: pipeline?.read,
           commitReviewChanges: createReviewCommitter(cwd, workspace, () => { pushed = true; }),
           onThread: () => {},
           onDelta: (delta) => send({ requestId, type: "delta", delta }),

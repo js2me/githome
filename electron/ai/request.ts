@@ -25,8 +25,9 @@ export function readAiTurnRequest(value: unknown): AiTurnRequest {
     (request.threadId !== undefined && !isAiId(request.threadId)) ||
     (request.canPublishComment !== undefined && typeof request.canPublishComment !== "boolean") ||
     (request.canEdit !== undefined && typeof request.canEdit !== "boolean") ||
+    (request.canReadPipeline !== undefined && typeof request.canReadPipeline !== "boolean") ||
     (request.canEdit && (request.task !== "discuss" || !push)) ||
-    ((request.canPublishComment || request.canEdit) && request.threadId !== undefined) ||
+    ((request.canPublishComment || request.canEdit || request.canReadPipeline) && request.threadId !== undefined) ||
     !isCodexSystemPrompt(request.systemPrompt) ||
     !isLanguage(request.language) ||
     !isText(request.question, 8000) ||
