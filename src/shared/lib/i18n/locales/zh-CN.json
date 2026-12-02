@@ -839,6 +839,8 @@
   "review.awaitingReview": "等待审查",
   "review.cannotPostACommentWithoutDiffRefs": "缺少差异引用，无法发表评论",
   "review.changes": "改动",
+  "review.diffFiles_other": "{{fileCount}} 个文件",
+  "review.diffStatsPartial": "GitLab 未返回完整的差异",
   "review.changesRequested": "已请求修改",
   "review.changesRequested2": "已请求修改",
   "review.checkingMerge": "正在检查是否可合并",

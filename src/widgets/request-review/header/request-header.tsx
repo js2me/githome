@@ -69,6 +69,7 @@ export const RequestHeader = observer(function RequestHeader({
   projectPath,
   actions,
   reactions,
+  diffStats,
 }: {
   mergeRequest: RequestHeaderData;
   provider: 'GitHub' | 'GitLab';
@@ -76,6 +77,7 @@ export const RequestHeader = observer(function RequestHeader({
   projectPath?: ReactNode;
   actions?: ReactNode;
   reactions?: ReactNode;
+  diffStats?: ReactNode;
 }) {
   const mr = mergeRequest;
   const openLabel = t(
@@ -310,6 +312,7 @@ export const RequestHeader = observer(function RequestHeader({
               {t('common.updated')} <Timestamp value={mr.updated_at} />
             </span>
           )}
+          {diffStats}
         </div>
       </div>
     </header>

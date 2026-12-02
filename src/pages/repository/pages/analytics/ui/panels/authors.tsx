@@ -1,5 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
 import type { AnalyticsPageVM } from '../../model';
 import { formatFiles, formatNumber } from '../../model/format';
 
@@ -54,12 +55,21 @@ export const AnalyticsAuthors = observer(
                     )
                   }
                 >
-                  <span
-                    className="analytics-rank-name"
-                    title={author.username ? `@${author.username}` : undefined}
-                  >
-                    {author.name || t('analytics.unnamed')}
-                    {author.username && <small>@{author.username}</small>}
+                  <span className="analytics-rank-author">
+                    <span className="grid shrink-0" aria-hidden="true">
+                      <GitlabAvatar
+                        avatarUrl={author.avatarUrl}
+                        name={author.name || t('analytics.unnamed')}
+                        className="size-7 rounded-full object-cover"
+                      />
+                    </span>
+                    <span
+                      className="analytics-rank-name"
+                      title={author.username ? `@${author.username}` : undefined}
+                    >
+                      {author.name || t('analytics.unnamed')}
+                      {author.username && <small>@{author.username}</small>}
+                    </span>
                   </span>
                   <span className="analytics-track">
                     <i style={{ width: `${(author[metric] / max) * 100}%` }} />

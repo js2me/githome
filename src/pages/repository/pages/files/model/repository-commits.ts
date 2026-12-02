@@ -1,14 +1,13 @@
 import { actionBound, computed, observable, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
-import type { GitLabCommitDC } from '@/shared/api/gitlab';
-import { createRepositoryCommitsQuery } from '@/shared/api/gitlab/queries/repository';
 import { t } from '@/shared/lib/i18n';
-import type { Globals } from '@/shared/model/globals';
+import type { RepositoryCommit } from './sources/contracts';
+import {
+  createFilesCommitsQuery,
+  type FilesQueryOptions,
+} from './sources/queries';
 
-export interface RepositoryCommitsParams {
-  globals: Globals;
-  abortSignal: AbortSignal;
-  projectId: () => number | null;
+export interface RepositoryCommitsParams extends FilesQueryOptions {
   branchRef: () => string | null;
 }
 
@@ -20,20 +19,7 @@ export class RepositoryCommitsModel {
   @observable accessor selectedCommitSha: string | null = null;
 
   constructor(private readonly params: RepositoryCommitsParams) {
-    this.commitsQuery = createRepositoryCommitsQuery({
-      globals: params.globals,
-      abortSignal: params.abortSignal,
-      params: () => {
-        const projectId = params.projectId();
-        const refName = params.branchRef();
-
-        if (projectId === null || !refName) {
-          return false;
-        }
-
-        return { projectId, refName };
-      },
-    });
+    this.commitsQuery = createFilesCommitsQuery(params, params.branchRef);
     reaction(
       () =>
         this.listContainer.current &&
@@ -115,7 +101,7 @@ export class RepositoryCommitsModel {
     return commit.short_id;
   }
 
-  isCommitSelected(commit: GitLabCommitDC) {
+  isCommitSelected(commit: RepositoryCommit) {
     if (this.selectedCommitSha) {
       return commit.id === this.selectedCommitSha;
     }
@@ -124,7 +110,7 @@ export class RepositoryCommitsModel {
   }
 
   @actionBound
-  selectCommit(commit: GitLabCommitDC) {
+  selectCommit(commit: RepositoryCommit) {
     if (!this.selectedCommitSha && this.commits[0]?.id === commit.id) {
       this.selectedCommitSha = null;
       return;

@@ -3,10 +3,7 @@ import type { ViewModelParams } from 'mobx-view-model';
 import { createRef } from 'yummies/mobx';
 import type { Workspace } from '@/features/workspace-navigation';
 import { WorkspaceVM } from '@/features/workspace-navigation';
-import {
-  createProjectBranchesQuery,
-  createRepositoryFileContentQuery,
-} from '@/shared/api/gitlab/queries/repository';
+import type { ForgeSession } from '@/shared/api/forge/adapter';
 import { parseBlobLineRange } from '@/shared/lib/gitlab/links/blob';
 import { t } from '@/shared/lib/i18n';
 import { isImagePath } from '@/shared/lib/image-path';
@@ -20,15 +17,26 @@ import { RepositoryCommitsModel } from './repository-commits';
 import { RepositoryFilesSearchModel } from './repository-files-search';
 import { RepositoryTreeModel } from './repository-tree';
 import { MrSourceComments } from './review/mr-source-comments';
+import { githubFilesSource } from './sources/github';
+import { gitlabFilesSource } from './sources/gitlab';
+import { createFilesQuery } from './sources/queries';
 
-export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
+interface FilesPagePayload {
+  github?: { session: ForgeSession; repository: string };
+}
+
+export class FilesPageVM extends WorkspaceVM<
+  FilesPagePayload,
+  RepositoryPageVM
+> {
   treeModel;
   commitsModel;
   searchModel;
   fileContentQuery;
   branchesQuery;
   querySync;
-  readonly mrComments: MrSourceComments;
+  readonly mrComments?: MrSourceComments;
+  readonly defaultBranchQuery;
 
   @observable accessor selectedBranch: string | null = null;
   @observable accessor isBranchPickerOpen = false;
@@ -52,67 +60,67 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
     });
   };
 
-  private lastProjectId: number | null = null;
-
   constructor(
     globals: Workspace,
-    params: ViewModelParams<{}, RepositoryPageVM>,
+    params: ViewModelParams<FilesPagePayload, RepositoryPageVM>,
   ) {
     super(globals, params);
 
-    this.commitsModel = new RepositoryCommitsModel({
-      globals,
+    const options = {
+      source: () => this.source,
       abortSignal: this.unmountSignal,
-      projectId: () => this.projectId,
+    };
+    this.defaultBranchQuery = createFilesQuery(
+      options,
+      'default-branch',
+      () => (this.source?.loadDefaultBranch ? [] : null),
+      (source, _args, signal) =>
+        source.loadDefaultBranch?.(signal) ?? Promise.resolve(null),
+    );
+    this.commitsModel = new RepositoryCommitsModel({
+      ...options,
       branchRef: () => this.branchRef,
     });
 
     this.treeModel = new RepositoryTreeModel({
-      globals,
-      abortSignal: this.unmountSignal,
-      projectId: () => this.projectId,
+      ...options,
       ref: () => this.ref,
     });
 
     this.searchModel = new RepositoryFilesSearchModel({
-      globals,
-      abortSignal: this.unmountSignal,
-      projectId: () => this.projectId,
-      ref: () => this.ref,
+      ...options,
+      ref: (mode) =>
+        mode === 'content' && this.source?.contentSearchUsesDefaultBranch
+          ? this.defaultBranch
+          : this.ref,
       getLoadedFiles: () => this.treeModel.loadedBlobItems,
       onSelectFile: this.treeModel.selectFile,
-    });
-
-    this.branchesQuery = createProjectBranchesQuery({
-      globals,
-      abortSignal: this.unmountSignal,
-      params: () => {
-        const projectId = this.projectId;
-        if (projectId === null) {
-          return false;
+      onSelectContent: () => {
+        if (this.source?.contentSearchUsesDefaultBranch && this.defaultBranch) {
+          this.selectBranch(this.defaultBranch);
         }
-
-        return { projectId };
       },
     });
 
-    this.fileContentQuery = createRepositoryFileContentQuery({
-      globals,
-      abortSignal: this.unmountSignal,
-      params: () => {
-        const projectId = this.projectId;
+    this.branchesQuery = createFilesQuery(
+      options,
+      'branches',
+      () => [],
+      (source, _args, signal) => source.loadBranches(signal),
+    );
+
+    this.fileContentQuery = createFilesQuery(
+      options,
+      'file',
+      () => {
         const ref = this.ref;
-        const filePath = this.treeModel.selectedFilePath;
-
-        if (projectId === null || !ref || !filePath) {
-          return false;
-        }
-
-        return { projectId, ref, filePath };
+        const path = this.selectedFilePath;
+        return ref && path ? [ref, path] : null;
       },
-    });
+      (source, [ref, path], signal) => source.loadFile(ref, path, signal),
+    );
 
-    this.mrComments = new MrSourceComments(this);
+    if (!this.payload.github) this.mrComments = new MrSourceComments(this);
 
     this.querySync = new FilesPageQuerySync(
       globals,
@@ -122,16 +130,18 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
         file: this.treeModel.selectedFilePath,
       }),
       (data) => this.applyQueryState(data),
+      () =>
+        this.payload.github
+          ? globals.routes.forgeRepository.isOpened &&
+            globals.query.data.view === 'files'
+          : globals.routes.files.isOpened,
+      Boolean(this.payload.github),
+      this.unmountSignal,
     );
 
     reaction(
-      () => this.projectId,
-      (projectId) => {
-        if (projectId === this.lastProjectId) {
-          return;
-        }
-
-        this.lastProjectId = projectId;
+      () => this.source,
+      () => {
         this.isBranchPickerOpen = false;
         this.isCommitPickerOpen = false;
         this.searchModel.close();
@@ -161,11 +171,7 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   applyQueryState(data: FilesQueryData) {
     const branch = data.branch || this.defaultBranch;
 
-    if (branch && branch !== this.selectedBranch) {
-      this.selectedBranch = branch;
-    } else if (!this.selectedBranch && branch) {
-      this.selectedBranch = branch;
-    }
+    this.selectedBranch = branch;
 
     if (data.commit !== this.commitsModel.selectedCommitSha) {
       this.commitsModel.selectedCommitSha = data.commit;
@@ -185,7 +191,7 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   @computed
   get projectId() {
-    return this.parentViewModel.projectId;
+    return this.payload.github ? null : this.parentViewModel.projectId;
   }
 
   @computed
@@ -209,12 +215,17 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   @computed
   get project() {
-    return this.parentViewModel.project;
+    return this.payload.github ? null : this.parentViewModel.project;
   }
 
   @computed
   get defaultBranch() {
-    return this.project?.default_branch?.trim() ?? null;
+    return (
+      (this.payload.github
+        ? this.defaultBranchQuery.data
+        : this.project?.default_branch
+      )?.trim() || null
+    );
   }
 
   @computed
@@ -229,12 +240,31 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   @computed
   get connection() {
-    return this.globals.stores.settings.activeConnection;
+    return this.payload.github
+      ? null
+      : this.globals.stores.settings.activeConnection;
   }
 
   @computed
   get projectPath() {
-    return this.project?.path_with_namespace ?? '';
+    return (
+      this.payload.github?.repository ?? this.project?.path_with_namespace ?? ''
+    );
+  }
+
+  @computed
+  get source() {
+    const { github } = this.payload;
+    if (github) return githubFilesSource(github.session, github.repository);
+    const { connection, projectId } = this;
+    return connection && projectId !== null
+      ? gitlabFilesSource(connection, projectId)
+      : null;
+  }
+
+  @computed
+  get repositoryErrorMessage() {
+    return this.defaultBranchQuery.error?.message ?? null;
   }
 
   @computed
@@ -274,9 +304,13 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   @computed
   get branchOptions() {
-    const branches = this.branchesQuery.data ?? [];
+    const branches =
+      this.branchesQuery.data?.map((branch) => ({
+        ...branch,
+        default: branch.default ?? branch.name === this.defaultBranch,
+      })) ?? [];
 
-    return [...branches].sort((left, right) => {
+    return branches.sort((left, right) => {
       if (left.default !== right.default) {
         return left.default ? -1 : 1;
       }
@@ -304,14 +338,12 @@ export class FilesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   @computed
   get fileContent() {
-    const content = this.fileContentQuery.data;
-    return typeof content === 'string' ? content : (content?.content ?? null);
+    return this.fileContentQuery.data?.content ?? null;
   }
 
   @computed
   get fileImage() {
-    const content = this.fileContentQuery.data;
-    return typeof content === 'string' ? null : (content?.blob ?? null);
+    return this.fileContentQuery.data?.blob ?? null;
   }
 
   @computed

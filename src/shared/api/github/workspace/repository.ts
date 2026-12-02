@@ -1,4 +1,5 @@
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { getImageMimeType } from '@/shared/lib/image-path';
 import { type CloudRequest, CloudRequestError } from '../../forge/cloud-client';
 import { repositoryPath } from '../paths';
 import { githubList } from './list';
@@ -14,38 +15,46 @@ interface TreeEntry {
   mode: string;
   size?: number;
 }
-interface Blob {
+interface GithubBlob {
   encoding: string;
   content: string;
   size: number;
 }
 
 const maxPreviewBytes = 2 * 1024 * 1024;
-const rasterType = (path: string) =>
-  /\.(png|jpe?g|gif|webp|bmp|ico)$/i.exec(path)?.[1].toLowerCase();
-
-function decodeBlob(blob: Blob, path: string) {
+function decodeBytes(blob: GithubBlob) {
   if (blob.encoding !== 'base64' || blob.size > maxPreviewBytes) {
     throw new LocalizedError('forge.previewUnavailable');
   }
-  const base64 = blob.content.replace(/\s/g, '');
-  const image = rasterType(path);
-  if (image) {
-    const type = /^jpe?g$/.test(image)
-      ? 'jpeg'
-      : image === 'ico'
-        ? 'x-icon'
-        : image;
-    return { image: `data:image/${type};base64,${base64}`, text: null };
-  }
   try {
-    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    if (text.includes('\0')) throw new Error('Binary file');
-    return { image: null, text };
+    return Uint8Array.from(atob(blob.content.replace(/\s/g, '')), (char) =>
+      char.charCodeAt(0),
+    );
   } catch {
     throw new LocalizedError('forge.previewUnavailable');
   }
+}
+
+function decodeText(bytes: Uint8Array) {
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    if (!text.includes('\0')) return text;
+  } catch {
+    // Non-UTF-8 blobs cannot be previewed as text.
+  }
+  throw new LocalizedError('forge.previewUnavailable');
+}
+
+function decodeBlob(blob: GithubBlob, path: string) {
+  const bytes = decodeBytes(blob);
+  const type =
+    /\.(png|jpe?g|gif|webp|bmp|ico)$/i.test(path) && getImageMimeType(path);
+  return type
+    ? {
+        image: `data:${type};base64,${blob.content.replace(/\s/g, '')}`,
+        text: null,
+      }
+    : { image: null, text: decodeText(bytes) };
 }
 
 const blobPath = (repository: string, sha: string) =>
@@ -113,10 +122,13 @@ export const createGithubRepositoryApi = (request: CloudRequest) => ({
     if (entry.size != null && entry.size > maxPreviewBytes) {
       throw new LocalizedError('forge.previewUnavailable');
     }
-    return decodeBlob(
-      (await request<Blob>(blobPath(id, entry.sha), signal)).data,
-      entry.mode === '120000' ? '' : entry.path,
-    );
+    const { data } = await request<GithubBlob>(blobPath(id, entry.sha), signal);
+    const bytes = decodeBytes(data);
+    const type =
+      entry.mode === '120000' ? undefined : getImageMimeType(entry.path);
+    return type
+      ? { blob: new Blob([bytes], { type }) }
+      : { content: decodeText(bytes) };
   },
   getCommitFile: async (
     id: string,
@@ -125,10 +137,10 @@ export const createGithubRepositoryApi = (request: CloudRequest) => ({
     signal: AbortSignal,
   ) => {
     const url = contentsPath(id, path, sha);
-    const { data } = await request<Blob & { sha?: string }>(url, signal);
+    const { data } = await request<GithubBlob & { sha?: string }>(url, signal);
     // The Contents API omits the body of files over 1 MB even when a blob preview fits our limit.
     if (data.encoding === 'none' && data.sha && data.size <= maxPreviewBytes) {
-      const blob = await request<Blob>(blobPath(id, data.sha), signal);
+      const blob = await request<GithubBlob>(blobPath(id, data.sha), signal);
       return decodeBlob(blob.data, path);
     }
     return decodeBlob(data, path);

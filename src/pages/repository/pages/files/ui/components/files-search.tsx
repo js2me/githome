@@ -52,6 +52,11 @@ export const FilesSearch = observer(({ model }: { model: FilesPageVM }) => {
         </div>
 
         <div className="max-h-80 overflow-y-auto p-1">
+          {searchModel.searchHint && (
+            <p className="px-3 py-2 text-slate-500 text-xs">
+              {searchModel.searchHint}
+            </p>
+          )}
           {searchModel.isQueryTooShort && (
             <p className="px-3 py-2 text-slate-500 text-sm">
               {t('files.enterAtLeast2Characters')}
@@ -123,13 +128,17 @@ export const FilesSearch = observer(({ model }: { model: FilesPageVM }) => {
                   <span className="min-w-0 truncate font-medium">
                     {result.path}
                   </span>
-                  <span className="shrink-0 text-slate-400 text-xs">
-                    :{result.startline}
+                  {result.startline !== undefined && (
+                    <span className="shrink-0 text-slate-400 text-xs">
+                      :{result.startline}
+                    </span>
+                  )}
+                </span>
+                {result.data.trim() && (
+                  <span className="line-clamp-2 pl-6 font-mono text-slate-500 text-xs dark:text-slate-400">
+                    {result.data.trim()}
                   </span>
-                </span>
-                <span className="line-clamp-2 pl-6 font-mono text-slate-500 text-xs dark:text-slate-400">
-                  {result.data.trim()}
-                </span>
+                )}
               </button>
             ))}
         </div>

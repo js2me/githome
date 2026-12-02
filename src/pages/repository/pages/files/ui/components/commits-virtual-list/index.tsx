@@ -1,8 +1,8 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { observer } from 'mobx-react-lite';
-import type { GitLabCommitDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import type { RepositoryCommitsModel } from '../../../model/repository-commits';
+import type { RepositoryCommit } from '../../../model/sources/contracts';
 import { CommitRow } from './commit-row';
 
 const COMMIT_ROW_HEIGHT = 56;
@@ -13,7 +13,7 @@ const CommitsVirtualList = observer(
     onSelect,
   }: {
     commitsModel: RepositoryCommitsModel;
-    onSelect: (commit: GitLabCommitDC) => void;
+    onSelect: (commit: RepositoryCommit) => void;
   }) => {
     const parentRef = commitsModel.listContainer;
     const commits = commitsModel.commits;

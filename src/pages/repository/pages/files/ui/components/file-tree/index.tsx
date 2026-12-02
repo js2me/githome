@@ -5,13 +5,15 @@ import type { RepositoryTreeModel } from '../../../model/repository-tree';
 import { TreeNode } from './tree-node';
 import './file-tree.css';
 
+const emptyStatuses = new Map<string, ChangeFileStatus>();
+
 export const FileTree = observer(
   ({
     treeModel,
-    fileStatuses,
+    fileStatuses = emptyStatuses,
   }: {
     treeModel: RepositoryTreeModel;
-    fileStatuses: ReadonlyMap<string, ChangeFileStatus>;
+    fileStatuses?: ReadonlyMap<string, ChangeFileStatus>;
   }) => {
     return (
       <aside

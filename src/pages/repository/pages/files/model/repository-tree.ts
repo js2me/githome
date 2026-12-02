@@ -7,25 +7,21 @@ import {
   reaction,
   runInAction,
 } from 'mobx';
-import type { GitLabRepositoryTreeItemDC } from '@/shared/api/gitlab';
-import { gitlabApi } from '@/shared/api/gitlab';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import type { Globals } from '@/shared/model/globals';
 import type { FileSearchTarget } from '../lib/file-find';
 import { sortRepositoryTreeItems } from '../lib/repository-tree-utils';
 import { trackFileTreePanel } from '../lib/track-file-tree-panel';
+import type { RepositoryEntry } from './sources/contracts';
+import type { FilesQueryOptions } from './sources/queries';
 
-export interface RepositoryTreeParams {
-  globals: Globals;
-  abortSignal: AbortSignal;
-  projectId: () => number | null;
+export interface RepositoryTreeParams extends FilesQueryOptions {
   ref: () => string | null | undefined;
 }
 
 export class RepositoryTreeModel {
   @observableShallow accessor folderContents = new Map<
     string,
-    GitLabRepositoryTreeItemDC[]
+    RepositoryEntry[]
   >();
   @observableShallow accessor expandedPaths = new Set<string>();
   @observableShallow accessor loadingFolders = new Set<string>();
@@ -45,23 +41,19 @@ export class RepositoryTreeModel {
   constructor(private readonly params: RepositoryTreeParams) {
     reaction(
       () => ({
-        projectId: params.projectId(),
+        source: params.source(),
         ref: params.ref()?.trim(),
-        connection: params.globals.stores.settings.activeConnection,
         filePath: this.selectedFilePath,
       }),
-      ({ projectId, ref, connection, filePath }, previous) => {
+      ({ source, ref, filePath }, previous) => {
         const repositoryChanged =
-          !previous ||
-          previous.projectId !== projectId ||
-          previous.ref !== ref ||
-          previous.connection !== connection;
+          !previous || previous.source !== source || previous.ref !== ref;
 
         if (repositoryChanged) {
           this.reset();
         }
 
-        if (projectId === null || !ref || !connection) {
+        if (!source || !ref) {
           return;
         }
 
@@ -94,7 +86,7 @@ export class RepositoryTreeModel {
 
   @computed
   get loadedBlobItems() {
-    const blobs: GitLabRepositoryTreeItemDC[] = [];
+    const blobs: RepositoryEntry[] = [];
 
     for (const items of this.folderContents.values()) {
       for (const item of items) {
@@ -180,11 +172,10 @@ export class RepositoryTreeModel {
       return;
     }
 
-    const projectId = this.params.projectId();
+    const source = this.params.source();
     const ref = this.params.ref()?.trim();
-    const connection = this.params.globals.stores.settings.activeConnection;
 
-    if (projectId === null || !ref || !connection) {
+    if (!source || !ref) {
       return;
     }
 
@@ -193,13 +184,8 @@ export class RepositoryTreeModel {
     this.folderErrors.delete(path);
 
     try {
-      const items = await gitlabApi.getRepositoryTree(
-        connection,
-        projectId,
-        ref,
-        path || undefined,
-        this.params.abortSignal,
-      );
+      const items = await source.loadFolder(ref, path, this.params.abortSignal);
+      if (this.params.abortSignal.aborted) return;
 
       runInAction(() => {
         if (revision === this.revision) {
@@ -208,7 +194,8 @@ export class RepositoryTreeModel {
       });
     } catch (error) {
       runInAction(() => {
-        if (revision !== this.revision) return;
+        if (revision !== this.revision || this.params.abortSignal.aborted)
+          return;
 
         this.folderErrors.set(
           path,

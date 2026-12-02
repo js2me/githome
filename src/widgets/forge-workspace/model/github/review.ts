@@ -259,13 +259,11 @@ export class GithubReviewModel extends GithubWorkspacePart {
       .split('/')
       .map(encodeURIComponent)
       .join('/');
-    const parts = change.new_path.split('/');
     const query = new URLSearchParams({
       view: 'files',
       commit,
-      file: parts.pop() ?? '',
+      file: change.new_path,
     });
-    if (parts.length) query.set('dir', parts.join('/'));
     const sourceBranch = this.parent.pullRequest.data?.sourceBranch;
     if (sourceBranch) query.set('branch', sourceBranch);
     return `/forge/${encodeURIComponent(scope.session.id)}/${repo}?${query}`;

@@ -142,7 +142,8 @@ try {
     }
     else if (github && path === '/search/code') {
       assert.match(url.searchParams.get('q'), /repo:octo\/demo in:file/);
-      response = { items: [{ path: 'src/demo.js' }] };
+      assert.equal(request.headers().accept, 'application/vnd.github.text-match+json');
+      response = { items: [{ path: 'src/demo.js', text_matches: [{ fragment: 'export const value = 1;' }] }] };
     }
     else if (github && path === `${pullsPath}/8`) {
       response = { ...pull, number: 8, title: 'Second review', html_url: link.replace(/7$/, '8'), head: { ref: 'second' } };
@@ -223,7 +224,10 @@ try {
       if (github && !second) headers.link = `<${next}>; rel="next"`;
       response = github ? [repo] : { values: [repo], next: second ? undefined : next };
     } else if (github && path === '/repos/octo/demo') response = { default_branch: 'main', permissions: { push: true }, allow_merge_commit: true };
-    else if (github && (path === '/repos/octo/demo/commits' || path === `${pullsPath}/7/commits`)) response = [commit];
+    else if (github && path === '/repos/octo/demo/commits') response = [
+      { ...commit, sha: 'c'.repeat(40), commit: { ...commit.commit, message: 'Branch HEAD' } }, commit,
+    ];
+    else if (github && path === `${pullsPath}/7/commits`) response = [commit];
     else if (github && path === `/repos/octo/demo/commits/${sha}`) response = {
       ...commit, files: [{ filename: 'historical.js', status: 'modified', additions: 1, deletions: 1, patch: '@@ -1 +1 @@\n-old\n+historical' }],
     };
@@ -259,7 +263,9 @@ try {
       response = { tree: { sha: path.endsWith('basesha') ? 'base-tree' : 'head-tree' } };
     } else if (github && path.startsWith('/repos/octo/demo/git/trees/')) {
       response = { tree: url.searchParams.has('recursive') ? [
-        { path: 'feature.js', sha: 'feature-blob', type: 'blob', mode: '100644', size: 25 },
+        path.endsWith('base-tree')
+          ? { path: 'src/demo.js', sha: 'text-blob', type: 'blob', mode: '100644', size: 23 }
+          : { path: 'feature.js', sha: 'feature-blob', type: 'blob', mode: '100644', size: 25 },
       ] : path.endsWith('src-tree') ? [
         { path: 'demo.js', sha: 'text-blob', type: 'blob', mode: '100644', size: 23 },
       ] : path.endsWith('base-tree') ? [
@@ -458,30 +464,58 @@ try {
       await byText('//main//button', `${slug}/demo`).click();
     }
     if (provider === 'github') {
+      const filesTree = 'main .repository-files-tree';
+      const fileSearch = () => page.locator('main input[aria-label="Search files and contents"]');
       await byText('//nav[contains(@class,"workbench-sections")]//button', 'Files').click();
+      await page.waitForSelector(filesTree);
       await byText('//main//button', 'src').click();
       await byText('//main//button', 'demo.js').click();
       await byText('//main//pre', 'export const value = 1;').wait();
-      await byText('//main//button', 'Load more branches').click();
-      await page.waitForSelector('main option[value="feature/preview"]');
-      await page.select('main select[aria-label="Branches"]', 'feature/preview');
+      assert.equal(new URL(page.url()).searchParams.get('file'), 'src/demo.js');
+      assert.equal(await page.$eval(`${filesTree} button[aria-current="true"]`, (button) => button.textContent.trim()), 'demo.js');
+
+      // URLs created by the former GitHub-only page used a separate directory parameter.
+      const legacyUrl = new URL(page.url());
+      legacyUrl.searchParams.set('dir', 'src');
+      legacyUrl.searchParams.set('file', 'demo.js');
+      await page.goto(legacyUrl.href);
+      await byText('//main//pre', 'export const value = 1;').wait();
+      await byText('//main//button', 'main').click();
+      await page.locator('button[role="option"]::-p-text(feature/preview)').click();
       await byText('//main//button', 'feature.js').click();
       await byText('//main//pre', 'export const feature = 2;').wait();
+      assert.equal(new URL(page.url()).searchParams.has('dir'), false);
+
       await page.reload();
       await byText('//main//pre', 'export const feature = 2;').wait();
-      await page.locator('main input[aria-label="Search file paths"]').fill('feature');
-      await page.keyboard.press('Enter');
-      await page.locator('main button.font-mono::-p-text(feature.js)').click();
+      await fileSearch().fill('feature');
+      await page.locator('[aria-label="Search the repository"] button::-p-text(feature.js)').click();
       await byText('//main//pre', 'export const feature = 2;').wait();
-      await page.waitForSelector(`main select[aria-label="Commits"] option[value="${sha}"]`);
-      await page.select('main select[aria-label="Commits"]', sha);
+
+      await byText('//main//button', 'cccccccc').click();
+      await page.locator('button[role="option"]::-p-text(Historical commit)').click();
       await page.waitForFunction((selected) => new URLSearchParams(location.search).get('commit') === selected, {}, sha);
-      await page.select('main select[aria-label="Search the repository"]', 'content');
-      await page.locator('main input[aria-label="Search content on default branch"]').fill('value');
-      await page.keyboard.press('Enter');
-      await page.locator('main button.font-mono::-p-text(src/demo.js)').click();
+
+      await fileSearch().fill('value');
+      await byText('//main//button', 'Contents').click();
+      await page.locator('[aria-label="Search the repository"] button::-p-text(src/demo.js)').click();
       await byText('//main//pre', 'export const value = 1;').wait();
       assert.equal(new URL(page.url()).searchParams.has('commit'), false);
+      assert.equal(new URL(page.url()).searchParams.get('branch'), 'main');
+      const pathsUrl = new URL(page.url());
+      pathsUrl.searchParams.delete('file');
+      await page.goto(pathsUrl.href);
+      await page.waitForSelector(`${filesTree} button[aria-expanded="false"]`);
+      await fileSearch().fill('demo');
+      await page.locator('[aria-label="Search the repository"] button::-p-text(src/demo.js)').click();
+      await byText('//main//pre', 'export const value = 1;').wait();
+      await page.waitForSelector(`${filesTree} button[aria-expanded="true"]`);
+
+      pathsUrl.searchParams.set('file', 'src/demo.js');
+      pathsUrl.searchParams.set('lines', 'L1');
+      await page.goto(pathsUrl.href);
+      await page.waitForSelector('main [data-source-linked-line="true"]', { visible: true });
+      console.log('✓ GitHub Files: shared tree, branch and commit pickers, remote search and deep links');
       await byText('//nav[contains(@class,"workbench-sections")]//button', 'Pull requests').click();
       const search = page.locator('main input[name="q"]');
       await search.fill('Common review');

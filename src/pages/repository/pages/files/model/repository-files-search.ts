@@ -1,15 +1,11 @@
 import { actionBound, computed, observable, reaction, runInAction } from 'mobx';
-import type {
-  GitLabRepositoryTreeItemDC,
-  GitLabSearchBlobDC,
-} from '@/shared/api/gitlab';
-import {
-  createProjectBlobSearchQuery,
-  createProjectFileSearchQuery,
-} from '@/shared/api/gitlab/queries/repository';
 import { t } from '@/shared/lib/i18n';
-import type { Globals } from '@/shared/model/globals';
 import type { FileSearchTarget } from '../lib/file-find';
+import type {
+  RepositoryContentMatch,
+  RepositoryEntry,
+} from './sources/contracts';
+import { createFilesQuery, type FilesQueryOptions } from './sources/queries';
 
 const SEARCH_DEBOUNCE_MS = 250;
 const queryOptions = { staleTime: 30_000, retry: false };
@@ -23,12 +19,10 @@ export interface FileSearchResult {
   name: string;
 }
 
-export interface RepositoryFilesSearchParams {
-  globals: Globals;
-  abortSignal: AbortSignal;
-  projectId: () => number | null;
-  ref: () => string | null | undefined;
-  getLoadedFiles: () => GitLabRepositoryTreeItemDC[];
+export interface RepositoryFilesSearchParams extends FilesQueryOptions {
+  ref: (mode: FilesSearchMode) => string | null | undefined;
+  getLoadedFiles: () => RepositoryEntry[];
+  onSelectContent: () => void;
   onSelectFile: (path: string, target?: FileSearchTarget) => void;
 }
 
@@ -44,53 +38,31 @@ export class RepositoryFilesSearchModel {
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly params: RepositoryFilesSearchParams) {
-    this.filesSearchQuery = createProjectFileSearchQuery({
-      globals: params.globals,
-      abortSignal: params.abortSignal,
+    const getArgs = (mode: FilesSearchMode) => {
+      const ref = params.ref(mode)?.trim();
+      const search = this.remoteQuery;
+      return ref &&
+        search.length >= MIN_QUERY_LENGTH &&
+        this.searchMode === mode
+        ? ([ref, search] as const)
+        : null;
+    };
+    this.filesSearchQuery = createFilesQuery(
+      params,
+      'search-paths',
+      () => getArgs('files'),
+      (source, [ref, search], signal) =>
+        source.searchPaths(ref, search, signal),
       queryOptions,
-      params: () => {
-        const projectId = params.projectId();
-        const ref = params.ref()?.trim();
-        const search = this.remoteQuery;
-
-        if (
-          projectId === null ||
-          !ref ||
-          search.length < MIN_QUERY_LENGTH ||
-          this.searchMode !== 'files'
-        ) {
-          return false;
-        }
-
-        return {
-          projectId,
-          ref,
-          search: `filename:*${search}*`,
-        };
-      },
-    });
-
-    this.contentSearchQuery = createProjectBlobSearchQuery({
-      globals: params.globals,
-      abortSignal: params.abortSignal,
+    );
+    this.contentSearchQuery = createFilesQuery(
+      params,
+      'search-contents',
+      () => getArgs('content'),
+      (source, [ref, search], signal) =>
+        source.searchContents(ref, search, signal),
       queryOptions,
-      params: () => {
-        const projectId = params.projectId();
-        const ref = params.ref()?.trim();
-        const search = this.remoteQuery;
-
-        if (
-          projectId === null ||
-          !ref ||
-          search.length < MIN_QUERY_LENGTH ||
-          this.searchMode !== 'content'
-        ) {
-          return false;
-        }
-
-        return { projectId, ref, search };
-      },
-    });
+    );
 
     reaction(
       () => this.searchQuery.trim(),
@@ -208,7 +180,10 @@ export class RepositoryFilesSearchModel {
     }
 
     if (error instanceof Error) {
-      if (error.message.includes('403') || error.message.includes('404')) {
+      if (
+        !this.params.source()?.contentSearchUsesDefaultBranch &&
+        (error.message.includes('403') || error.message.includes('404'))
+      ) {
         return t('files.fileSearchIsUnavailableOnThisGitlab');
       }
 
@@ -226,7 +201,10 @@ export class RepositoryFilesSearchModel {
     }
 
     if (error instanceof Error) {
-      if (error.message.includes('403') || error.message.includes('404')) {
+      if (
+        !this.params.source()?.contentSearchUsesDefaultBranch &&
+        (error.message.includes('403') || error.message.includes('404'))
+      ) {
         return t('files.contentSearchIsUnavailableOnThisGitlab');
       }
 
@@ -241,6 +219,14 @@ export class RepositoryFilesSearchModel {
     return this.searchMode === 'files'
       ? this.filesErrorMessage
       : this.contentErrorMessage;
+  }
+
+  @computed
+  get searchHint() {
+    return this.searchMode === 'content' &&
+      this.params.source()?.contentSearchUsesDefaultBranch
+      ? t('forge.defaultBranchContentSearch')
+      : null;
   }
 
   @computed
@@ -286,10 +272,11 @@ export class RepositoryFilesSearchModel {
   }
 
   @actionBound
-  selectContentResult(result: GitLabSearchBlobDC) {
+  selectContentResult(result: RepositoryContentMatch) {
+    this.params.onSelectContent();
     this.selectFile(result.path, {
       query: this.remoteQuery,
-      startLine: result.startline,
+      startLine: result.startline ?? 1,
     });
   }
 }

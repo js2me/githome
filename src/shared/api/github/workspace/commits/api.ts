@@ -6,7 +6,11 @@ import { githubList, nextGithubPage } from '../list';
 
 export interface GithubCommit {
   sha: string;
-  commit: { message: string; author: { name: string; date: string } | null };
+  commit: {
+    message: string;
+    author: { name: string; date: string } | null;
+    committer?: { date: string } | null;
+  };
   parents: { sha: string }[];
 }
 

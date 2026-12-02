@@ -1,6 +1,6 @@
 import { ArrowLeft } from '@gravity-ui/icons';
 import { Link } from 'mobx-route/react';
-import { withViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -11,7 +11,7 @@ import { FileTree } from './components/file-tree';
 import { FileViewer } from './components/file-viewer';
 import { FilesSearch } from './components/files-search';
 
-export const FilesPage = withViewModel(FilesPageVM, ({ model }) => {
+export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
   const { mergeRequestHref } = model;
 
   return (
@@ -42,15 +42,16 @@ export const FilesPage = withViewModel(FilesPageVM, ({ model }) => {
         <div className="flex min-w-0 flex-col gap-4 lg:flex-row">
           <FileTree
             treeModel={model.treeModel}
-            fileStatuses={model.mrComments.fileStatuses}
+            fileStatuses={model.mrComments?.fileStatuses}
           />
           <FileViewer model={model} />
         </div>
       ) : (
-        <StatusMessage>
-          {model.project
-            ? t('files.loadingBranch')
-            : t('files.loadingRepository')}
+        <StatusMessage error={Boolean(model.repositoryErrorMessage)}>
+          {model.repositoryErrorMessage ??
+            (model.project || model.projectPath
+              ? t('files.loadingBranch')
+              : t('files.loadingRepository'))}
         </StatusMessage>
       )}
     </section>

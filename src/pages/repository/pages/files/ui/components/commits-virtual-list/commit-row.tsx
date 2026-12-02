@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
-import type { GitLabCommitDC } from '@/shared/api/gitlab';
 import { cn } from '@/shared/lib/cn';
 import { getLocale } from '@/shared/lib/i18n';
+import type { RepositoryCommit } from '../../../model/sources/contracts';
 
 const formatCommitDate = (value: string) => {
   const date = new Date(value);
@@ -25,7 +25,7 @@ export const CommitRow = observer(
     isHead,
     onSelect,
   }: {
-    commit: GitLabCommitDC;
+    commit: RepositoryCommit;
     isSelected: boolean;
     isHead: boolean;
     onSelect: () => void;

@@ -1,6 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import type { ReactNode } from 'react';
 import { AccountSwitcher } from '@/features/workspace-navigation/ui/account-switcher/account-switcher';
+import { FilesPage } from '@/pages/repository/ui/routes/files-page';
 import type { ForgeSession } from '@/shared/api/forge/adapter';
 import { t } from '@/shared/lib/i18n';
 import { ForgeWorkspaceVM } from './model/workspace';
@@ -117,13 +118,21 @@ export const ForgeWorkspace = withPropsViewModel(
         </section>
       );
     if (!github) return render({ content: browse });
+    const files = model.githubRepository.isFiles
+      ? model.githubRepository.scope
+      : null;
     return render({
       command: <GithubPullNavigation model={model.githubNavigation} />,
       navigation: repository && !hasDetails && (
         <GithubRepositoryNavigation model={model.githubRepository} />
       ),
       onHome: model.githubNavigation.openHome,
-      content: hasDetails ? (
+      content: files ? (
+        <FilesPage
+          key={files.repository}
+          github={{ session: files.session, repository: files.repository }}
+        />
+      ) : hasDetails ? (
         <GithubReviewWorkspace key={`${repository}#${number}`} model={model} />
       ) : (
         browse

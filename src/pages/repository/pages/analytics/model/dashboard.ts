@@ -142,6 +142,7 @@ export function summarizeAuthors(rows: RequestRow[]) {
       key: string;
       name: string;
       username: string;
+      avatarUrl?: string;
       count: number;
       files: number;
       countedFiles: number;
@@ -153,11 +154,13 @@ export function summarizeAuthors(rows: RequestRow[]) {
       key: row.authorKey,
       name: row.name,
       username: row.username,
+      avatarUrl: undefined,
       count: 0,
       files: 0,
       countedFiles: 0,
       filesCapped: false,
     };
+    author.avatarUrl ||= row.request.author?.avatar_url?.trim() || undefined;
     author.count += 1;
     if (row.files !== null) {
       author.files += row.files;

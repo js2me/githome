@@ -3,6 +3,7 @@ import { nextGithubPage } from '../list';
 
 interface CodeMatch {
   path: string;
+  text_matches?: { fragment: string }[];
 }
 
 export const createGithubCodeSearchApi = (request: CloudRequest) => ({
@@ -18,6 +19,10 @@ export const createGithubCodeSearchApi = (request: CloudRequest) => ({
       cursor ??
         `/search/code?q=${encodeURIComponent(`repo:${repository} in:file "${term}"`)}&per_page=30`,
       signal,
+      undefined,
+      'GET',
+      'json',
+      'application/vnd.github.text-match+json',
     );
     return { items: data.items, nextCursor: nextGithubPage(headers) };
   },

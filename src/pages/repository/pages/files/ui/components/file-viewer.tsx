@@ -16,9 +16,9 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
     );
   }
 
-  const threads = model.mrComments.threads;
+  const threads = model.mrComments?.threads;
   const showSource =
-    model.mrComments.enabled ||
+    model.mrComments?.enabled ||
     model.linkedLineRange ||
     Boolean(threads?.byLine.size);
 
@@ -31,7 +31,7 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
         {!model.isImageFile && (
           <FileFind
             key={JSON.stringify([
-              model.projectId,
+              model.projectPath,
               model.ref,
               model.selectedFilePath,
             ])}

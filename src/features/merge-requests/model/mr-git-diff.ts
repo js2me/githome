@@ -13,6 +13,7 @@ import {
 import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { Globals } from '@/shared/model/globals';
+import { getMrDiffStats } from './mr-diff-stats';
 
 export type MergeRequestGitDiffContext = {
   project: GitLabProjectDC;
@@ -138,6 +139,18 @@ export class MergeRequestGitDiff {
   @computed
   get displayChanges(): GitLabMergeRequestChangeDC[] | null {
     return this.changesQuery.data?.changes ?? null;
+  }
+
+  @computed
+  get diffStats() {
+    const changes = this.changes;
+    if (!changes) return null;
+    return getMrDiffStats(
+      changes,
+      this.selectedVersion
+        ? undefined
+        : this.options.getMergeRequestDetail()?.changes_count,
+    );
   }
 
   @computed

@@ -32,6 +32,7 @@ export const createCloudClient = (
     body?: object,
     method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE' = body ? 'POST' : 'GET',
     format: 'json' | 'text' = 'json',
+    accept = format === 'text' ? 'text/plain' : 'application/json',
   ): Promise<{ data: T; headers: Headers }> => {
     const url = validateUrl(input);
     const path = url.pathname + url.search;
@@ -50,7 +51,7 @@ export const createCloudClient = (
         method,
         headers: {
           ...headers,
-          Accept: format === 'text' ? 'text/plain' : 'application/json',
+          Accept: accept,
           ...(body && { 'Content-Type': 'application/json' }),
         },
         body: body && JSON.stringify(body),

@@ -7,12 +7,13 @@ import { SourceThreads } from './source-threads';
 
 export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
   const { mrComments, selectedFilePath, fileContent, linkedLineRange } = model;
-  const { draft, mutation, threads } = mrComments;
+  const draft = mrComments?.draft;
+  const threads = mrComments?.threads;
   if (!selectedFilePath || fileContent === null) return null;
 
   return (
     <>
-      {mrComments.iid && (
+      {mrComments?.iid && (
         <p className="mb-3 text-fg-muted text-xs" role="status">
           {mrComments.posted
             ? t('files.mrLineCommentPosted', { iid: mrComments.iid })
@@ -38,12 +39,12 @@ export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
         linkedRange={linkedLineRange}
         linkedLineRef={model.focusLinkedLine}
         review={
-          mrComments.enabled
+          mrComments?.enabled
             ? {
                 canComment: mrComments.canComment,
                 onSelect: mrComments.select,
                 selection: draft,
-                disabled: mutation.isSubmitting,
+                disabled: mrComments.mutation.isSubmitting,
                 editor: draft && (
                   <DiffCommentFormRow
                     key={mrComments.draftKey}
@@ -61,8 +62,8 @@ export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
                     setBody={mrComments.setBody}
                     onCancel={mrComments.cancel}
                     onSubmit={mrComments.submit}
-                    errorMessage={mutation.submitError}
-                    isSubmitting={mutation.isSubmitting}
+                    errorMessage={mrComments.mutation.submitError}
+                    isSubmitting={mrComments.mutation.isSubmitting}
                   />
                 ),
               }

@@ -1523,6 +1523,8 @@ const checkProgressiveDiffs = async () => {
     check('the first 100 files and diffs are usable while GitLab is still sending the rest',
       await page.$eval(`${tree} .changes-file-tree__header .changes-file-tree__count`, el => el.textContent.trim()) === '100' &&
       await page.$$eval('.git-diff > article', files => files.length) === 100);
+    check('MR header does not show partial totals as final',
+      !await page.$('.mr-header-diff-stats'));
 
     const firstDiff = '.mr-overview-changes .git-diff > article:first-of-type';
     await page.$eval(firstDiff, article => article.scrollIntoView({ block: 'start' }));
@@ -1579,6 +1581,10 @@ const checkProgressiveDiffs = async () => {
         document.querySelectorAll('.git-diff > article').length === 255 &&
         document.querySelector('.changes-file-tree__header .changes-file-tree__count')?.textContent.trim() === '255');
       check('later diff pages extend the file tree without replacing the first page', true);
+      check('MR diff totals appear next to the updated timestamp',
+        await page.$eval('.mr-header-diff-stats', el =>
+          el.previousElementSibling?.textContent.includes('Обновлён') &&
+          [...el.querySelectorAll('span')].map(span => span.textContent).join(' ') === '255 файлов +256 −255'));
       await waitForDiffFindStatus('2 / 508');
       const { before, after, statuses } = await tracker.evaluate(tracker => {
         tracker.observer.disconnect();

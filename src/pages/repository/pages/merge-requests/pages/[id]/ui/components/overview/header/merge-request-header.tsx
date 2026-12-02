@@ -3,6 +3,7 @@ import { RequestHeader } from '@/widgets/request-review/header/request-header';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrProjectPath } from '../../navigation/mr-project-path';
 import { MrLifecycleActions } from '../lifecycle/mr-lifecycle-actions';
+import { MergeRequestDiffStats } from './merge-request-diff-stats';
 import { MergeRequestReactions } from './merge-request-reactions';
 
 export const MergeRequestHeader = observer(
@@ -19,6 +20,7 @@ export const MergeRequestHeader = observer(
         jira={page.jiraSummary}
         projectPath={<MrProjectPath model={model} trailingSeparator />}
         reactions={<MergeRequestReactions model={info.reactions} />}
+        diffStats={<MergeRequestDiffStats diff={info.gitDiff} />}
         actions={
           <MrLifecycleActions
             key={`lifecycle-${mergeRequest.web_url}`}

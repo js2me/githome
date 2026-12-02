@@ -22,12 +22,15 @@ export class FilesPageQuerySync {
 
   constructor(
     private readonly globals: Workspace,
-    private readonly getState: () => FilesQueryState,
-    private readonly applyState: (data: FilesQueryData) => void,
+    getState: () => FilesQueryState,
+    applyState: (data: FilesQueryData) => void,
+    isOpen: () => boolean,
+    private readonly legacyDirectory: boolean,
+    signal: AbortSignal,
   ) {
     reaction(
       () => ({
-        isOpen: globals.routes.files.isOpened,
+        isOpen: isOpen(),
         query: this.readQuery(),
       }),
       ({ isOpen, query }) => {
@@ -37,18 +40,18 @@ export class FilesPageQuerySync {
 
         this.syncingFromQuery = true;
         try {
-          this.applyState(query);
+          applyState(query);
         } finally {
           this.syncingFromQuery = false;
         }
       },
-      { fireImmediately: true },
+      { fireImmediately: true, signal },
     );
 
     reaction(
       () => ({
-        isOpen: globals.routes.files.isOpened,
-        state: this.getState(),
+        isOpen: isOpen(),
+        state: getState(),
       }),
       ({ isOpen, state }) => {
         if (!isOpen || this.syncingFromQuery) {
@@ -57,16 +60,19 @@ export class FilesPageQuerySync {
 
         this.writeQuery(state);
       },
+      { signal },
     );
   }
 
   readQuery(): FilesQueryData {
     const data = this.globals.query.data;
 
+    const file = data[FILES_QUERY_KEYS.file]?.trim() || null;
+    const directory = this.legacyDirectory ? data.dir?.trim() : undefined;
     return {
       branch: data[FILES_QUERY_KEYS.branch]?.trim() || null,
       commit: data[FILES_QUERY_KEYS.commit]?.trim() || null,
-      file: data[FILES_QUERY_KEYS.file]?.trim() || null,
+      file: file && directory ? `${directory}/${file}` : file,
       lines: data[FILES_QUERY_KEYS.lines] ?? null,
     };
   }
@@ -77,13 +83,15 @@ export class FilesPageQuerySync {
     if (
       current.branch === state.branch &&
       current.commit === state.commit &&
-      current.file === state.file
+      current.file === state.file &&
+      !(this.legacyDirectory && this.globals.query.data.dir)
     ) {
       return;
     }
 
     this.globals.query.update(
       {
+        ...(this.legacyDirectory && { dir: null }),
         [FILES_QUERY_KEYS.branch]: state.branch,
         [FILES_QUERY_KEYS.commit]: state.commit,
         [FILES_QUERY_KEYS.file]: state.file,

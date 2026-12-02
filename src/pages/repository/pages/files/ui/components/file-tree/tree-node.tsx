@@ -1,10 +1,10 @@
 import { observer } from 'mobx-react-lite';
-import type { GitLabRepositoryTreeItemDC } from '@/shared/api/gitlab';
 import { cn } from '@/shared/lib/cn';
 import type { ChangeFileStatus } from '@/shared/lib/file-tree/build-changes-tree';
 import { FileStatusIcon } from '@/shared/ui/changes-file-tree/nodes/file-status-icon';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon';
 import type { RepositoryTreeModel } from '../../../model/repository-tree';
+import type { RepositoryEntry } from '../../../model/sources/contracts';
 
 export const TreeNode = observer(
   ({
@@ -13,7 +13,7 @@ export const TreeNode = observer(
     treeModel,
     fileStatuses,
   }: {
-    item: GitLabRepositoryTreeItemDC;
+    item: RepositoryEntry;
     depth: number;
     treeModel: RepositoryTreeModel;
     fileStatuses: ReadonlyMap<string, ChangeFileStatus>;

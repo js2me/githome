@@ -1,8 +1,8 @@
-import type { GitLabRepositoryTreeItemDC } from '@/shared/api/gitlab';
+import type { RepositoryEntry } from '../model/sources/contracts';
 
 export const sortRepositoryTreeItems = (
-  items: GitLabRepositoryTreeItemDC[],
-): GitLabRepositoryTreeItemDC[] =>
+  items: RepositoryEntry[],
+): RepositoryEntry[] =>
   [...items].sort((left, right) => {
     if (left.type !== right.type) {
       return left.type === 'tree' ? -1 : 1;

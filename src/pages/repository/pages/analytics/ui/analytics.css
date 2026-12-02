@@ -148,9 +148,10 @@
 }
 .analytics-jira-legend button:not(:disabled):hover, .analytics-rank button:hover { background: var(--glass-hover); }
 .analytics-rank, .analytics-histogram { display: grid; gap: 3px; list-style: none; margin: 0; padding: 0; }
-.analytics-rank button, .analytics-histogram li { display: grid; grid-template-columns: minmax(76px, 1fr) minmax(30px, 2fr) minmax(28px, auto); align-items: center; gap: 10px; }
+.analytics-rank button, .analytics-histogram li { display: grid; grid-template-columns: minmax(108px, 1fr) minmax(30px, 2fr) minmax(28px, auto); align-items: center; gap: 10px; }
 .analytics-rank strong, .analytics-histogram strong { text-align: end; font-variant-numeric: tabular-nums; }
-.analytics-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.analytics-rank-author { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.analytics-rank-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .analytics-rank-name small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 10px; color: var(--a-muted); }
 .analytics-track { display: block; background: var(--a-track); border-radius: 4px; height: 7px; }
 .analytics-track i { display: block; height: 100%; border-radius: inherit; background: var(--a-mint); }
