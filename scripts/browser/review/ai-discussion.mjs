@@ -11,6 +11,21 @@ const lineAction = `${file} .git-diff-ai-button`;
 const thread = '[data-ai-diff-thread]';
 const question = `${thread} textarea`;
 const send = `${thread} button[type="submit"]`;
+const markdownAnswer = [
+  '## Answer from mock Codex',
+  '',
+  'Try `clearSessionOnSignOut` or see the [docs](https://example.com/docs).',
+  '',
+  '- [x] Check the session',
+  '',
+  '| Function | Status |',
+  '| --- | --- |',
+  '| clearSessionOnSignOut | ~~pending~~ |',
+  '',
+  '```ts',
+  'clearSessionOnSignOut();',
+  '```',
+].join('\n');
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
   headless: true,
@@ -29,7 +44,7 @@ try {
       body: response.body.replaceAll('current-head', head),
     }),
   }));
-  await page.evaluateOnNewDocument(host => {
+  await page.evaluateOnNewDocument((host, markdownAnswer) => {
     localStorage.setItem('githome.language', 'en');
     localStorage.setItem('githome:codex-enabled', 'true');
     localStorage.setItem('githome:connections', JSON.stringify({
@@ -56,13 +71,13 @@ try {
       run: async request => {
         window.aiRequests.push(request);
         for (const notify of listeners) notify({ requestId: request.requestId, type: 'running' });
-        for (const notify of listeners) notify({ requestId: request.requestId, type: 'delta', delta: 'Reading the selected change' });
+        for (const notify of listeners) notify({ requestId: request.requestId, type: 'delta', delta: 'Reading the `selected change`' });
         const status = await new Promise(resolve => { window.finishAiTurn = resolve; });
         if (status === 'cancelled') return { status };
-        return { status: 'ok', threadId: request.threadId ?? 'test-thread', text: 'Answer from mock Codex' };
+        return { status: 'ok', threadId: request.threadId ?? 'test-thread', text: markdownAnswer };
       },
     };
-  }, host);
+  }, host, markdownAnswer);
 
   await page.goto(`${base}/repository/${projectId}/merge-requests/${iid}`, { waitUntil: 'domcontentloaded' });
   await page.click('button[aria-label="Settings"]');
@@ -80,7 +95,7 @@ try {
   await page.waitForSelector(question);
   assert.equal(await page.$eval(question, field => field.value), 'Why was this change needed?');
   await page.$eval(send, button => button.click());
-  await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Reading the selected change'), {}, thread);
+  await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'selected change', {}, `${thread} p > code`);
   const request = await page.evaluate(() => window.aiRequests[0]);
   assert.deepEqual(
     [request.task, request.model, request.effort],
@@ -90,16 +105,27 @@ try {
   assert.equal(request.workspace.repositoryUrl, `https://${host}/team/session.git`);
   assert.match(JSON.parse(request.context).diff, /clearSessionOnSignOut/);
   await page.evaluate(() => window.finishAiTurn());
-  await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Answer from mock Codex'), {}, thread);
+  await page.waitForSelector(`${thread} h2`);
+  await page.waitForSelector(`${thread} pre[data-shiki-enhanced="true"]`);
+  assert.equal(await page.$eval(`${thread} h2`, heading => heading.textContent), 'Answer from mock Codex');
+  assert.equal(await page.$eval(`${thread} p > code`, code => code.textContent), 'clearSessionOnSignOut');
+  assert.equal(await page.$eval(`${thread} a`, link => link.href), 'https://example.com/docs');
+  assert.ok(await page.$(`${thread} input[type="checkbox"]:checked:disabled`));
+  assert.equal(await page.$eval(`${thread} table del`, del => del.textContent), 'pending');
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector(fileAction);
   await page.$eval(fileAction, button => button.click());
-  await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Answer from mock Codex'), {}, thread);
+  await page.waitForSelector(`${thread} table`);
   assert.equal(await page.$(`${thread} select`), null);
-  await page.type(question, 'Where is clearSessionOnSignOut called?');
+  await page.type(question, 'Where is `clearSessionOnSignOut` called?');
   await page.$eval(send, button => button.click());
   await page.waitForFunction(() => window.aiRequests.length === 1);
+  await page.waitForFunction(selector => {
+    return [...document.querySelectorAll(selector)].some(
+      paragraph => paragraph.textContent === 'Where is clearSessionOnSignOut called?',
+    );
+  }, {}, `${thread} p:has(> code)`);
   assert.deepEqual(
     await page.evaluate(() => {
       const { threadId, task, model, effort } = window.aiRequests[0];
@@ -151,7 +177,7 @@ try {
   assert.deepEqual(range.selectedLines, ['+201', '+202']);
   assert.match(range.diff, /useCurrentSession[\s\S]*clearSessionOnSignOut/);
   assert.deepEqual(fixture.writes, []);
-  console.log('✓ AI threads stream, reopen, cancel, and choose the task profile from the question');
+  console.log('✓ AI threads render Markdown, stream, reopen, cancel, and choose the task profile from the question');
 } finally {
   await browser.close();
 }

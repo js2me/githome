@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import type { AiAnchor, AiThreadStatus } from '../model/context';
 import type { AiDiscussionThread } from '../model/thread';
+import { DiffAiThreadMessage } from './thread-message';
 
 const buttonClass =
   'glass-control cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60';
@@ -67,27 +68,17 @@ export const DiffAiThread = observer(
         )}
         {history.messages.map(({ id, question, answer }) => (
           <div className="my-2 space-y-2" key={id}>
-            <p className="wrap-break-word whitespace-pre-wrap">
-              <strong>{t('ai.you')}</strong> {question}
-            </p>
-            <p className="wrap-break-word whitespace-pre-wrap">
-              <strong>Codex</strong> {answer}
-            </p>
+            <DiffAiThreadMessage author={t('ai.you')} text={question} />
+            <DiffAiThreadMessage author="Codex" text={answer} />
           </div>
         ))}
         {pending && (
           <div className="my-2 space-y-2">
-            <p className="wrap-break-word whitespace-pre-wrap">
-              <strong>{t('ai.you')}</strong> {pending.question}
-            </p>
+            <DiffAiThreadMessage author={t('ai.you')} text={pending.question} />
             <p role="status" className="text-fg-muted">
               {t(pending.phase === 'preparing' ? 'ai.preparing' : 'ai.running')}
             </p>
-            {answer && (
-              <p className="wrap-break-word whitespace-pre-wrap">
-                <strong>Codex</strong> {answer}
-              </p>
-            )}
+            {answer && <DiffAiThreadMessage author="Codex" text={answer} />}
             <button
               className={buttonClass}
               type="button"
