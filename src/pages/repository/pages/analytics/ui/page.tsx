@@ -88,8 +88,14 @@ export const AnalyticsPage = withViewModel(AnalyticsPageVM, ({ model }) => {
             <AnalyticsActivity model={model} />
             <AnalyticsJira model={model} />
           </div>
-          <div className="analytics-grid analytics-grid-details">
-            <AnalyticsAuthors model={model} />
+          <div
+            className={
+              model.author
+                ? 'analytics-grid-details'
+                : 'analytics-grid analytics-grid-details'
+            }
+          >
+            {!model.author && <AnalyticsAuthors model={model} />}
             <AnalyticsMergeTime model={model} />
           </div>
           <AnalyticsRequests model={model} />

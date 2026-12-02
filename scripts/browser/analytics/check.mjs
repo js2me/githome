@@ -93,7 +93,11 @@ try {
   await rowCount(4);
   await page.locator('.analytics-rank button').filter((element) => element.textContent.includes('Alice')).click();
   await rowCount(2);
+  await page.waitForSelector('.analytics-rank', { hidden: true });
+  assert.equal(await page.$eval('.analytics-grid-details', (element) =>
+    Math.abs(element.firstElementChild.getBoundingClientRect().width - element.getBoundingClientRect().width) < 1), true);
   await click('Reset filters');
+  await page.waitForSelector('.analytics-rank');
   await page.locator('.analytics-search input').fill('!1');
   await rowCount(1);
   await firstRequest(1);

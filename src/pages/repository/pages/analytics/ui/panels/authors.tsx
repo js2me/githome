@@ -48,12 +48,7 @@ export const AnalyticsAuthors = observer(
               <li key={author.key}>
                 <button
                   type="button"
-                  aria-pressed={model.author === author.key}
-                  onClick={() =>
-                    model.setAuthor(
-                      model.author === author.key ? '' : author.key,
-                    )
-                  }
+                  onClick={() => model.setAuthor(author.key)}
                 >
                   <span className="analytics-rank-author">
                     <span className="grid shrink-0" aria-hidden="true">
