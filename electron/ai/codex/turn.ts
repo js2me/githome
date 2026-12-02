@@ -1,5 +1,6 @@
 import type { CodexModelSelection } from "../../../src/shared/lib/ai/types";
 import type { CodexRpc } from "./rpc";
+import { type ApprovalPrompt, bindApproval } from "./tools/approve";
 import { bindTurnTools, type CodexHostTools } from "./tools/turn-tools";
 
 interface AssistantItem {
@@ -30,6 +31,7 @@ interface TurnOptions extends CodexModelSelection, CodexHostTools {
   prompt: string;
   localImages?: string[];
   signal?: AbortSignal;
+  approve?: ApprovalPrompt;
   onStarted: () => void;
   onDelta: (text: string) => void;
 }
@@ -52,10 +54,19 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
     let timer: NodeJS.Timeout;
     let interrupting = false;
     const turnTools = bindTurnTools(rpc, threadId, options);
+    const approvalAbort = new AbortController();
+    let resolveTurn: (id?: string) => void = () => {};
+    const turnReady = new Promise<string | undefined>((resolve) => { resolveTurn = resolve; });
+    const unsubscribeApprovals = options.approve && rpc.subscribeApprovals(
+      bindApproval(threadId, cwd, turnReady, approvalAbort.signal, options.approve),
+    );
 
     const finish = (result: string | Error) => {
       if (settled) return;
       settled = true;
+      approvalAbort.abort();
+      resolveTurn();
+      unsubscribeApprovals?.();
       unsubscribe?.();
       clearTimeout(timer);
       signal?.removeEventListener("abort", interrupt);
@@ -66,6 +77,7 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
     };
     const interrupt = () => {
       turnTools?.abort();
+      approvalAbort.abort();
       if (!turnId || settled || interrupting) return;
       interrupting = true;
       // Don't release this thread for another turn until we receive its terminal event.
@@ -148,16 +160,6 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
         ],
         ...(model ? { model } : {}),
         ...(effort ? { effort } : {}),
-        approvalPolicy: "never",
-        sandboxPolicy: options.commitReviewChanges
-          ? {
-              type: "workspaceWrite",
-              writableRoots: [],
-              networkAccess: false,
-              excludeTmpdirEnvVar: true,
-              excludeSlashTmp: true,
-            }
-          : { type: "readOnly", networkAccess: false },
       })
       .then((response) => {
         if (settled) return;
@@ -167,6 +169,7 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
           rpc.close(error);
           return;
         }
+        resolveTurn(turnId);
         onStarted();
         if (signal?.aborted) interrupt();
         turnTools?.start(turnId);

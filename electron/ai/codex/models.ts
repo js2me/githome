@@ -6,7 +6,6 @@ import {
 import type { CodexRpc } from "./rpc";
 
 export interface CodexConfig {
-  mcp_servers?: Record<string, unknown>;
   model?: string | null;
   model_provider?: string | null;
   model_reasoning_effort?: string | null;

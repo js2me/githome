@@ -32,6 +32,7 @@ export const toolResult = (success: boolean, text: string): DynamicToolResult =>
 });
 
 type ToolCallListener = (params: unknown) => Promise<DynamicToolResult> | undefined;
+type ApprovalListener = (method: string, params: unknown) => Promise<unknown> | undefined;
 
 export class CodexRpc {
   private readonly child: ChildProcessWithoutNullStreams;
@@ -40,31 +41,14 @@ export class CodexRpc {
   private readonly notifications = new Set<NotificationListener>();
   private readonly closeListeners = new Set<CloseListener>();
   private readonly toolCalls = new Set<ToolCallListener>();
+  private readonly approvals = new Set<ApprovalListener>();
   private nextId = 1;
   private endError?: Error;
 
   constructor(command: string) {
     this.child = spawn(
       command,
-      [
-        "--disable",
-        "apps",
-        "--disable",
-        "hooks",
-        "--disable",
-        "plugins",
-        "--disable",
-        "skill_mcp_dependency_install",
-        "-c",
-        'web_search="disabled"',
-        "-c",
-        "allow_login_shell=false",
-        "-c",
-        "project_doc_max_bytes=0",
-        "-c",
-        'shell_environment_policy.include_only=["PATH","LANG","LC_*","SystemRoot","ComSpec","PATHEXT"]',
-        "app-server",
-      ],
+      ["app-server"],
       {
         cwd: homedir(),
         shell: false,
@@ -129,6 +113,11 @@ export class CodexRpc {
     return () => this.toolCalls.delete(listener);
   }
 
+  subscribeApprovals(listener: ApprovalListener): () => void {
+    if (!this.endError) this.approvals.add(listener);
+    return () => this.approvals.delete(listener);
+  }
+
   close(error = new Error("Codex App Server connection closed.")): void {
     if (this.endError) return;
     this.endError = error;
@@ -141,6 +130,7 @@ export class CodexRpc {
     this.requests.clear();
     this.notifications.clear();
     this.toolCalls.clear();
+    this.approvals.clear();
     for (const listener of this.closeListeners) listener(error);
     this.closeListeners.clear();
   }
@@ -163,7 +153,7 @@ export class CodexRpc {
       if (typeof message.id === "string" || typeof message.id === "number") {
         if (message.method === "item/tool/call") {
           void this.handleToolCall(message.id, message.params);
-        } else this.denyServerRequest(message.id, message.method);
+        } else void this.handleServerRequest(message.id, message.method, message.params);
       } else {
         for (const listener of this.notifications)
           listener(message.method, message.params);
@@ -203,16 +193,33 @@ export class CodexRpc {
     }
   }
 
-  private denyServerRequest(id: number | string, method: string): void {
-    if (
-      method === "item/commandExecution/requestApproval" ||
-      method === "item/fileChange/requestApproval" ||
-      method === "applyPatchApproval" ||
-      method === "execCommandApproval"
-    ) {
-      this.write({ id, result: { decision: "decline" } });
-      return;
+  private async handleServerRequest(id: number | string, method: string, params: unknown) {
+    try {
+      for (const listener of this.approvals) {
+        const response = listener(method, params);
+        if (!response) continue;
+        const result = await response;
+        if (!this.endError) this.write({ id, result });
+        return;
+      }
+    } catch {
+      // If the prompt fails, fall through to the protocol's rejection response.
     }
-    this.write({ id, error: { code: -32601, message: "Not supported by GitHome." } });
+    if (this.endError) return;
+    switch (method) {
+      case "item/commandExecution/requestApproval":
+      case "item/fileChange/requestApproval":
+        this.write({ id, result: { decision: "decline" } });
+        break;
+      case "item/permissions/requestApproval":
+        this.write({ id, result: { permissions: {}, scope: "turn" } });
+        break;
+      case "applyPatchApproval":
+      case "execCommandApproval":
+        this.write({ id, result: { decision: "abort" } });
+        break;
+      default:
+        this.write({ id, error: { code: -32601, message: "Not supported by GitHome." } });
+    }
   }
 }

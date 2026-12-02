@@ -9,6 +9,7 @@ import {
   type SavedModelOptions,
 } from "./models";
 import { CodexRpc } from "./rpc";
+import type { ApprovalPrompt } from "./tools/approve";
 import { type CodexHostTools, listHostTools } from "./tools/turn-tools";
 import { codexAbortError, runCodexTurn } from "./turn";
 
@@ -21,6 +22,7 @@ export interface CodexTurnOptions extends CodexModelSelection, CodexHostTools {
   prompt: string;
   localImages?: string[];
   developerInstructions?: string;
+  approve?: ApprovalPrompt;
   signal?: AbortSignal;
   onThread: (threadId: string) => void;
   onDelta: (delta: string) => void;
@@ -29,8 +31,6 @@ export interface CodexTurnOptions extends CodexModelSelection, CodexHostTools {
 interface CodexThread {
   thread?: SavedModelOptions & { id?: string; cwd?: string };
   cwd?: string;
-  approvalPolicy?: string;
-  sandbox?: { type?: string; networkAccess?: boolean };
 }
 
 interface Connection {
@@ -58,7 +58,6 @@ export class CodexRuntime {
       prompt, executable, signal, onThread, onDelta, publishReviewComment, commitReviewChanges, readPipeline,
     } = options;
     const dynamicTools = listHostTools(options);
-    const writable = Boolean(commitReviewChanges);
     if (options.threadId && dynamicTools.length)
       throw new Error("A turn with GitHome tools must start a new Codex thread.");
     if (!isAbsolute(options.cwd))
@@ -93,17 +92,6 @@ export class CodexRuntime {
       if (signal?.aborted) throw codexAbortError();
       const modelOptions = await resolveTurnModel(rpc, config, options, previousSettings);
       if (signal?.aborted) throw codexAbortError();
-      const turnConfig = {
-        ...(writable ? { sandbox_workspace_write: { network_access: false, writable_roots: [] } } : {}),
-        ...(modelOptions.effort ? { model_reasoning_effort: modelOptions.effort } : {}),
-        // An empty map would merge with the user's configured servers. Disable each by name.
-        mcp_servers: Object.fromEntries(
-          Object.keys(config.mcp_servers ?? {}).map((name) => [
-            name,
-            { enabled: false },
-          ]),
-        ),
-      };
       const opened = await rpc.request<CodexThread>(
         previousThreadId ? "thread/resume" : "thread/start",
         {
@@ -111,9 +99,9 @@ export class CodexRuntime {
           cwd,
           developerInstructions: options.developerInstructions,
           ...(modelOptions.model ? { model: modelOptions.model } : {}),
-          sandbox: writable ? "workspace-write" : "read-only",
-          approvalPolicy: "never",
-          config: turnConfig,
+          ...(modelOptions.effort
+            ? { config: { model_reasoning_effort: modelOptions.effort } }
+            : {}),
           ...(dynamicTools.length ? { ephemeral: true, dynamicTools } : {}),
         },
       );
@@ -121,17 +109,8 @@ export class CodexRuntime {
       if (!threadId || (previousThreadId && previousThreadId !== threadId)) {
         throw new Error("Codex App Server did not return the expected thread.");
       }
-      if (
-        !opened.cwd ||
-        relative(cwd, opened.cwd) ||
-        opened.approvalPolicy !== "never" ||
-        opened.sandbox?.type !== (writable ? "workspaceWrite" : "readOnly") ||
-        opened.sandbox.networkAccess !== false
-      ) {
-        throw new Error(
-          "Codex did not apply the requested policy in the expected workspace.",
-        );
-      }
+      if (!opened.cwd || relative(cwd, opened.cwd))
+        throw new Error("Codex opened the thread in an unexpected workspace.");
       openedThreadId = threadId;
       this.activeThreads.add(threadId);
       const text = await runCodexTurn(rpc, {
@@ -141,6 +120,7 @@ export class CodexRuntime {
         prompt,
         localImages: options.localImages,
         signal,
+        approve: options.approve,
         publishReviewComment,
         commitReviewChanges,
         readPipeline,

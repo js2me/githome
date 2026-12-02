@@ -27,7 +27,8 @@ class MockCodex extends EventEmitter {
   readonly kill = vi.fn();
   readonly requests: Request[] = [];
   mcpServers = { example: { enabled: true } };
-  policy = { type: "readOnly", networkAccess: false };
+  policy = { type: "dangerFullAccess", networkAccess: true };
+  openedCwd?: string;
   onTurn?: (request: Request) => void;
   threadCwd?: unknown;
   threadModel?: unknown;
@@ -84,8 +85,8 @@ class MockCodex extends EventEmitter {
       this.threadCwd = params?.cwd;
       this.respond(id, {
         thread: { id: params?.threadId ?? "thread-1" },
-        cwd: params?.cwd,
-        approvalPolicy: "never",
+        cwd: this.openedCwd ?? params?.cwd,
+        approvalPolicy: "on-request",
         sandbox: this.policy,
       });
     } else if (method === "turn/start") {
@@ -205,7 +206,7 @@ describe("CodexRuntime", () => {
 
   afterEach(() => runtime.dispose());
 
-  it("streams one scoped conversation, denies approval and resumes with the same process", async () => {
+  it("inherits local settings, streams a scoped conversation and resumes with the same process", async () => {
     mock.onTurn = (request) => {
       mock.send({ id: "permission", method: "item/commandExecution/requestApproval" });
       requestComment(mock, request, "unavailable");
@@ -220,6 +221,7 @@ describe("CodexRuntime", () => {
     expect(developerInstructions).toContain("Answer more simply and concisely");
     expect(developerInstructions).toContain("Answer in Russian");
     const reply = await runtime.runTurn({ ...options, developerInstructions });
+    expect(mockSpawn).toHaveBeenCalledWith(expect.any(String), ["app-server"], expect.any(Object));
     expect(reply).toEqual({
       threadId: "thread-1",
       text: "Because the boundary changed.",
@@ -242,16 +244,11 @@ describe("CodexRuntime", () => {
     expect(mock.requests.find((r) => r.method === "thread/start")?.params).toEqual({
       cwd: options.cwd,
       developerInstructions,
-      sandbox: "read-only",
-      approvalPolicy: "never",
-      config: { mcp_servers: { example: { enabled: false } } },
     });
     expect(mock.requests.find((r) => r.method === "turn/start")?.params).toEqual({
       cwd: options.cwd,
       threadId: "thread-1",
       input: [{ type: "text", text: options.prompt, text_elements: [] }],
-      approvalPolicy: "never",
-      sandboxPolicy: { type: "readOnly", networkAccess: false },
     });
     await runtime.runTurn({ ...options, threadId: reply.threadId, developerInstructions });
     expect(mockSpawn).toHaveBeenCalledTimes(1);
@@ -265,7 +262,7 @@ describe("CodexRuntime", () => {
     );
   });
 
-  it("passes app-owned images to a read-only turn as native image inputs", async () => {
+  it("passes app-owned images as native image inputs", async () => {
     mock.onTurn = (request) => complete(mock, request, "I see the screenshot.");
     const path = join(options.cwd, "attachment.png");
     await runtime.runTurn({ ...options, localImages: [path] });
@@ -274,7 +271,64 @@ describe("CodexRuntime", () => {
         { type: "text", text: options.prompt, text_elements: [] },
         { type: "localImage", path },
       ],
-      sandboxPolicy: { type: "readOnly", networkAccess: false },
+    });
+  });
+
+  it("routes local Codex approvals to the user only for the active turn", async () => {
+    const approve = vi.fn(async (kind: string) => kind !== "file");
+    const permissions = { network: { enabled: true }, fileSystem: null };
+    mock.onTurn = (request) => {
+      const turnId = `turn-${request.id}`;
+      const scope = { threadId: request.params?.threadId, turnId };
+      mock.send({
+        id: "stale", method: "item/commandExecution/requestApproval",
+        params: { ...scope, turnId: "old-turn", command: "wrong command" },
+      });
+      mock.send({
+        id: "command", method: "item/commandExecution/requestApproval",
+        params: { ...scope, command: "glab mr view 826", availableDecisions: ["accept", "decline"] },
+      });
+      mock.send({ id: "files", method: "item/fileChange/requestApproval", params: scope });
+      mock.send({
+        id: "network", method: "item/permissions/requestApproval",
+        params: { ...scope, permissions },
+      });
+      mock.respond(request.id, { turn: { id: turnId } });
+      void mock.clientResponse("network").then(() => complete(mock, request, "Found comments.", true));
+    };
+
+    await expect(runtime.runTurn({ ...options, approve })).resolves.toMatchObject({ text: "Found comments." });
+    expect(approve.mock.calls.map(([kind]) => kind)).toEqual(["command", "file", "permissions"]);
+    expect(approve).toHaveBeenCalledWith("command", expect.stringContaining("glab mr view 826"), expect.any(AbortSignal));
+    for (const id of ["stale", "files"]) {
+      await expect(mock.clientResponse(id)).resolves.toMatchObject({ result: { decision: "decline" } });
+    }
+    await expect(mock.clientResponse("command")).resolves.toMatchObject({ result: { decision: "accept" } });
+    await expect(mock.clientResponse("network")).resolves.toEqual({
+      id: "network", result: { permissions: { network: permissions.network }, scope: "turn" },
+    });
+  });
+
+  it("does not grant a pending approval after cancellation", async () => {
+    const controller = new AbortController();
+    const approve = vi.fn(async () => {
+      controller.abort();
+      return true;
+    });
+    mock.onTurn = (request) => {
+      const turnId = `turn-${request.id}`;
+      mock.respond(request.id, { turn: { id: turnId } });
+      mock.send({
+        id: "cancelled-approval", method: "item/commandExecution/requestApproval",
+        params: { threadId: request.params?.threadId, turnId, command: "git status" },
+      });
+    };
+
+    await expect(runtime.runTurn({ ...options, approve, signal: controller.signal }))
+      .rejects.toMatchObject({ name: "AbortError" });
+    expect(approve).toHaveBeenCalledOnce();
+    await expect(mock.clientResponse("cancelled-approval")).resolves.toMatchObject({
+      result: { decision: "decline" },
     });
   });
 
@@ -304,7 +358,6 @@ describe("CodexRuntime", () => {
     expect(publishReviewComment).toHaveBeenCalledExactlyOnceWith("Why expose this constant?", expect.any(AbortSignal));
     expect(mock.requests.find((r) => r.method === "thread/start")?.params).toMatchObject({
       ephemeral: true,
-      sandbox: "read-only",
       dynamicTools: [{
         type: "function",
         name: "publish_review_comment",
@@ -385,19 +438,13 @@ describe("CodexRuntime", () => {
     );
     expect(mock.requests.find((r) => r.method === "thread/start")?.params).toMatchObject({
       ephemeral: true,
-      sandbox: "workspace-write",
-      config: {
-        mcp_servers: { example: { enabled: false } },
-        sandbox_workspace_write: { network_access: false, writable_roots: [] },
-      },
       dynamicTools: [
         { name: "publish_review_comment" },
         { name: "commit_review_changes", inputSchema: { required: ["paths"] } },
       ],
     });
-    expect(mock.requests.find((r) => r.method === "turn/start")?.params).toMatchObject({
-      sandboxPolicy: { type: "workspaceWrite", networkAccess: false, writableRoots: [] },
-    });
+    expect(mock.requests.find((r) => r.method === "turn/start")?.params)
+      .not.toHaveProperty("sandboxPolicy");
     for (const id of ["git-write", "replay-write"]) {
       await expect(mock.clientResponse(id)).resolves.toMatchObject({
         result: { success: true, contentItems: [{ type: "inputText", text: "Pushed." }] },
@@ -410,7 +457,7 @@ describe("CodexRuntime", () => {
       .rejects.toThrow("must start a new Codex thread");
   });
 
-  it("reads pipeline diagnostics through a scoped tool without enabling network or Git writes", async () => {
+  it("reads pipeline diagnostics through a scoped tool without registering a Git write tool", async () => {
     const readPipeline = vi.fn(async () => ({ success: true, message: "tests failed: bad lockfile" }));
     mock.onTurn = (request) => {
       for (const id of ["wrong-turn", "ci-read", "ci-replay"]) {
@@ -427,11 +474,7 @@ describe("CodexRuntime", () => {
     expect(readPipeline).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
     expect(mock.requests.find((r) => r.method === "thread/start")?.params).toMatchObject({
       ephemeral: true,
-      sandbox: "read-only",
       dynamicTools: [{ name: "read_review_pipeline" }],
-    });
-    expect(mock.requests.find((r) => r.method === "turn/start")?.params).toMatchObject({
-      sandboxPolicy: { type: "readOnly", networkAccess: false },
     });
     await expect(mock.clientResponse("wrong-turn")).resolves.toMatchObject({ result: { success: false } });
     await expect(mock.clientResponse("ci-read")).resolves.toMatchObject({
@@ -569,9 +612,9 @@ describe("CodexRuntime", () => {
     expect(mock.kill).not.toHaveBeenCalled();
   });
 
-  it("rejects a thread if the server does not enforce read-only without network", async () => {
-    mock.policy.networkAccess = true;
-    await expect(runtime.runTurn(options)).rejects.toThrow("requested policy");
+  it("rejects a thread if the server opens it in the wrong workspace", async () => {
+    mock.openedCwd = dirname(options.cwd);
+    await expect(runtime.runTurn(options)).rejects.toThrow("unexpected workspace");
     expect(mock.requests.some((r) => r.method === "turn/start")).toBe(false);
   });
 

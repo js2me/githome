@@ -1,4 +1,4 @@
-import { ipcMain, powerMonitor, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { dialog, ipcMain, powerMonitor, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import type { AiTurnEvent, AiTurnResult } from "../../src/shared/lib/ai/types";
 import { CodexRuntime } from "./codex";
 import { createReviewCommitter } from "./codex/tools/commit-review-changes";
@@ -139,6 +139,27 @@ export function setupAi(
           prompt: getPrompt(request, media?.files),
           localImages: media?.images,
           developerInstructions: getDeveloperInstructions(request),
+          approve: async (kind, detail, signal) => {
+            const window = getWindow();
+            if (signal.aborted || !window || window.isDestroyed() ||
+              window.webContents !== contents || !isLocal(contents.getURL())) return false;
+            const russian = request.language === "ru";
+            const message = russian
+              ? { command: "Разрешить команду Codex?", file: "Разрешить изменение файлов Codex?", permissions: "Выдать Codex дополнительные разрешения?" }[kind]
+              : { command: "Allow this Codex command?", file: "Allow this Codex file change?", permissions: "Grant Codex additional permissions?" }[kind];
+            const result = await dialog.showMessageBox(window, {
+              title: "GitHome · Codex",
+              type: "question",
+              message,
+              detail: detail.replace(/\0/g, "\\0"),
+              buttons: russian ? ["Отклонить", "Разрешить"] : ["Decline", "Allow"],
+              defaultId: 0,
+              cancelId: 0,
+              noLink: true,
+              signal,
+            });
+            return result.response === 1 && !contents.isDestroyed() && isLocal(contents.getURL());
+          },
           model: request.model,
           effort: request.effort,
           signal: controller.signal,
