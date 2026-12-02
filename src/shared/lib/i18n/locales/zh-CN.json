@@ -630,6 +630,7 @@
   "pipelines.waitingForResources": "等待资源",
   "pipelines.webIde": "Web IDE",
   "pipelines.working": "正在处理…",
+  "repository.copyProjectLink": "复制仓库链接",
   "repository.couldNotLoadTheReadme": "无法加载 README",
   "repository.couldNotLoadTheRepository": "无法加载仓库",
   "repository.loadingReadme": "正在加载 README…",

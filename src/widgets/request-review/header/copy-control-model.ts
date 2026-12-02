@@ -5,6 +5,7 @@ import { VM } from '@/shared/lib/view-models/vm';
 export class CopyControlVM extends VM<{
   value: string;
   label: string;
+  showLabel?: boolean;
   branch?: 'source' | 'target';
 }> {
   readonly clipboard = new ClipboardFeedback(this.unmountSignal);

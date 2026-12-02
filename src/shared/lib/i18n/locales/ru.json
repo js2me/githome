@@ -642,6 +642,7 @@
   "pipelines.waitingForResources": "Ожидание ресурса",
   "pipelines.webIde": "Веб-редактор",
   "pipelines.working": "Выполняем…",
+  "repository.copyProjectLink": "Скопировать ссылку на репозиторий",
   "repository.couldNotLoadTheReadme": "Не удалось загрузить README",
   "repository.couldNotLoadTheRepository": "Не удалось загрузить репозиторий",
   "repository.loadingReadme": "Загружаем README...",

@@ -286,6 +286,26 @@ try {
   await page.locator('dialog[open] input').fill('https://beta.gitlab.test/team/demo');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => location.pathname === '/repository/77');
+  stage = 'copy the repository GitLab link from the mobile overview';
+  const repositoryViewport = page.viewport();
+  try {
+    await page.setViewport({ ...repositoryViewport, width: 390 });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: async (text) => { window.copiedRepositoryLink = text; },
+      });
+    });
+    const copyProjectLink = 'main header button[aria-label="Copy repository link"]';
+    await page.waitForSelector(copyProjectLink, { visible: true });
+    assert.match(await page.$eval(copyProjectLink, button => button.innerText), /Link/);
+    await page.locator(copyProjectLink).click();
+    await page.waitForFunction(() => window.copiedRepositoryLink === 'https://beta.gitlab.test/team/demo');
+    assert.equal(page.url(), url('/repository/77', 'beta'));
+  } finally {
+    await page.setViewport(repositoryViewport);
+  }
+  stage = 'restore separate pipeline filters';
   await page.locator('.workbench-sections ::-p-aria([name="Pipelines"][role="button"])').click();
   await page.locator(status).wait();
   assert.equal(page.url(), url(pipelinesPath, 'beta'));

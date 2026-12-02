@@ -634,6 +634,7 @@
   "pipelines.waitingForResources": "Waiting for resources",
   "pipelines.webIde": "Web IDE",
   "pipelines.working": "Working…",
+  "repository.copyProjectLink": "Copy repository link",
   "repository.couldNotLoadTheReadme": "Could not load the README",
   "repository.couldNotLoadTheRepository": "Could not load the repository",
   "repository.loadingReadme": "Loading README…",

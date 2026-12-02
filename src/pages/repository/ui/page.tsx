@@ -5,6 +5,7 @@ import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
 import { ProjectAvatar } from '@/shared/ui/project-avatar';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { CopyControl } from '@/widgets/request-review/header/copy-control';
 import { RepositoryPageVM } from '../model/page-vm';
 import { AnalyticsPage } from './routes/analytics-page';
 import { FilesPage } from './routes/files-page';
@@ -44,7 +45,7 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
 
         {project && (
           <>
-            <header className="mb-4 flex min-w-0 items-center gap-4 border-border-default border-b px-1 pb-4">
+            <header className="mb-4 flex min-w-0 items-center justify-between gap-4 border-border-default border-b px-1 pb-4">
               <div className="flex min-w-0 items-center gap-4">
                 <ProjectAvatar
                   className="size-9 shrink-0 rounded-md object-cover"
@@ -64,6 +65,14 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                   </p>
                 </div>
               </div>
+              {project.web_url && (
+                <CopyControl
+                  key={project.web_url}
+                  value={project.web_url}
+                  label={t('repository.copyProjectLink')}
+                  showLabel
+                />
+              )}
             </header>
 
             {model.isReadmeLoading && (

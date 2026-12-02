@@ -6,7 +6,7 @@ import { actionClass } from './action-classes';
 import { CopyControlVM } from './copy-control-model';
 
 export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
-  const { value, label, branch } = model.payload;
+  const { value, label, branch, showLabel } = model.payload;
   const copyStatus = model.clipboard.status;
   const actionLabel = branch ? `${label} ${value}` : label;
   const feedback =
@@ -28,6 +28,7 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
       type="button"
       className={cn(
         actionClass,
+        showLabel && 'shrink-0',
         branch && 'min-w-0 font-mono',
         branch === 'target' && 'max-w-[45%] shrink-0',
       )}
@@ -47,7 +48,7 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
         )}
       />
       {!branch && (
-        <span className="sr-only @md:not-sr-only">
+        <span className={showLabel ? undefined : 'sr-only @md:not-sr-only'}>
           {feedback || t('review.link')}
         </span>
       )}
