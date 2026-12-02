@@ -26,7 +26,8 @@
     "preview": "vite preview",
     "lint:check": "biome check src",
     "lint:fix": "biome check --write src",
-    "test": "vitest run",
+    "test": "vitest run --maxWorkers=4 && node --test scripts/agent-proxy/mcp.node-test.mjs",
+    "check:desktop:agent-proxy": "node scripts/agent-proxy/desktop-check.mjs",
     "check:browser": "node scripts/browser-check.mjs",
     "check:browser:review-perf": "cross-env GITHOME_REVIEW_PERF=1 node scripts/browser-check.mjs",
     "check:browser:workspace": "node scripts/browser/workspace-accounts.mjs",
@@ -122,6 +123,13 @@
       "dist/**/*",
       "dist-electron/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "scripts/agent-proxy",
+        "to": "agent-proxy",
+        "filter": ["mcp.mjs", "proxy-client.mjs"]
+      }
     ],
     "linux": {
       "desktop": {

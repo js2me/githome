@@ -8,20 +8,19 @@ import {
   resolveTurnModel,
   type SavedModelOptions,
 } from "./models";
-import { publishReviewCommentTool, type ReviewCommentPublisher } from "./review-comment";
 import { CodexRpc } from "./rpc";
+import { type CodexHostTools, listHostTools } from "./tools/turn-tools";
 import { codexAbortError, runCodexTurn } from "./turn";
 
 export type { CodexStatus } from "./executable";
 
-export interface CodexTurnOptions extends CodexModelSelection {
+export interface CodexTurnOptions extends CodexModelSelection, CodexHostTools {
   executable?: string;
   cwd: string;
   threadId?: string;
   prompt: string;
   developerInstructions?: string;
   signal?: AbortSignal;
-  publishReviewComment?: ReviewCommentPublisher;
   onThread: (threadId: string) => void;
   onDelta: (delta: string) => void;
 }
@@ -54,9 +53,12 @@ export class CodexRuntime {
   }
 
   async runTurn(options: CodexTurnOptions): Promise<{ threadId: string; text: string }> {
-    const { prompt, executable, signal, onThread, onDelta, publishReviewComment } = options;
-    if (options.threadId && publishReviewComment)
-      throw new Error("A publishing turn must start a new Codex thread.");
+    const {
+      prompt, executable, signal, onThread, onDelta, publishReviewComment, forgeRequest,
+    } = options;
+    const dynamicTools = listHostTools(options);
+    if (options.threadId && dynamicTools.length)
+      throw new Error("A turn with GitHome tools must start a new Codex thread.");
     if (!isAbsolute(options.cwd))
       throw new Error("The Codex workspace path must be absolute.");
     const cwd = await realpath(options.cwd);
@@ -109,9 +111,7 @@ export class CodexRuntime {
           sandbox: "read-only",
           approvalPolicy: "never",
           config: readOnlyConfig,
-          ...(publishReviewComment
-            ? { ephemeral: true, dynamicTools: [publishReviewCommentTool] }
-            : {}),
+          ...(dynamicTools.length ? { ephemeral: true, dynamicTools } : {}),
         },
       );
       const threadId = opened.thread?.id;
@@ -138,6 +138,7 @@ export class CodexRuntime {
         prompt,
         signal,
         publishReviewComment,
+        forgeRequest,
         onStarted: () => onThread(threadId),
         onDelta,
       });

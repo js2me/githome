@@ -1,6 +1,7 @@
 import '@/app/bootstrap/base';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app';
+import { connectAgentProxyConnections } from '@/app/bootstrap/agent-proxy-connections';
 import { connectAndroidBack } from '@/app/model/android-back';
 import { AppWorkspace } from '@/app/model/app-workspace';
 import '@/app/styles.css';
@@ -11,6 +12,10 @@ import { syntaxHighlighter } from '@/shared/lib/syntax-highlight/syntax-highligh
 syntaxHighlighter.preload();
 
 const workspace = new AppWorkspace();
+const disconnectAgentProxy = connectAgentProxyConnections(
+  workspace.stores.settings,
+  window.githomeAgentProxy,
+);
 const disconnectAndroidBack = connectAndroidBack(workspace);
 const navigateHistory = (direction: -1 | 1) => {
   workspace.navigation.mergeRequests.rememberReviewPosition();
@@ -29,6 +34,7 @@ const disconnectHistoryGestures = window.githomeDesktop
     })
   : undefined;
 import.meta.hot?.dispose(() => {
+  disconnectAgentProxy?.();
   disconnectHistoryShortcuts();
   disconnectHistoryGestures?.();
   disconnectAndroidBack?.();

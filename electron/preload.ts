@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+import type { GitHomeAgentProxyApi } from "../src/shared/lib/agent-proxy/types";
 import type { AiTurnEvent, GitHomeAiApi } from "../src/shared/lib/ai/types";
 import type { AppUpdateState } from "../src/shared/lib/app-update/types";
 
@@ -43,3 +44,10 @@ contextBridge.exposeInMainWorld("githomeAi", {
     return () => ipcRenderer.removeListener("ai:event", handler);
   },
 } satisfies GitHomeAiApi);
+
+contextBridge.exposeInMainWorld("githomeAgentProxy", {
+  list: () => ipcRenderer.invoke("agent-proxy:list"),
+  create: (connection, mode) => ipcRenderer.invoke("agent-proxy:create", connection, mode),
+  revoke: (id) => ipcRenderer.invoke("agent-proxy:revoke", id),
+  syncConnections: (connections) => ipcRenderer.invoke("agent-proxy:sync-connections", connections),
+} satisfies GitHomeAgentProxyApi);

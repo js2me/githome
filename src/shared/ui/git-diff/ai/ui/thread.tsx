@@ -32,17 +32,22 @@ export const DiffAiThread = observer(
     detached,
     onClose,
     onSubmit,
-    onPublishComment,
   }: {
     thread: AiDiscussionThread;
     anchor?: AiAnchor;
     detached?: boolean;
     onClose: () => void;
     onSubmit: () => void;
-    onPublishComment?: () => void;
   }) => {
-    const { history, pending, draft, answer, error, status, publicationResult } =
-      thread;
+    const {
+      history,
+      pending,
+      draft,
+      answer,
+      error,
+      status,
+      publicationResult,
+    } = thread;
     const statusKey =
       (status ? statusKeys[status] : undefined) ??
       (detached ? 'ai.fragmentUnattached' : undefined);
@@ -145,26 +150,13 @@ export const DiffAiThread = observer(
                 if (!event.repeat) onSubmit();
               }}
             />
-            <div className="flex flex-wrap gap-2">
-              <button
-                className={buttonClass}
-                type="submit"
-                disabled={!draft.trim()}
-              >
-                {t('ai.send')}
-              </button>
-              {onPublishComment && (
-                <button
-                  className={buttonClass}
-                  type="button"
-                  disabled={!draft.trim()}
-                  data-ai-publish-comment
-                  onClick={onPublishComment}
-                >
-                  {t('ai.publishComment')}
-                </button>
-              )}
-            </div>
+            <button
+              className={buttonClass}
+              type="submit"
+              disabled={!draft.trim()}
+            >
+              {t('ai.send')}
+            </button>
           </form>
         )}
       </section>

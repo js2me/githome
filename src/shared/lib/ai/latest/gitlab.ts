@@ -74,6 +74,7 @@ export async function loadLatestGitlabAiReview(
     createAiReviewContext({
       connection,
       repository: project.path_with_namespace,
+      projectId: project.id,
       number: iid,
       revision: head.diff_refs?.head_sha,
       baseRevision: head.diff_refs?.base_sha || head.diff_refs?.start_sha,

@@ -43,12 +43,14 @@ export const getGitlabReviewProps = (
     project && connection && detail.selectedDiffVersionId === null
       ? async (signal: AbortSignal) => {
           const isCurrent = () => {
-            const currentConnection = model.globals.stores.settings.activeConnection;
+            const currentConnection =
+              model.globals.stores.settings.activeConnection;
             const currentMr = info.mergeRequestDetail;
             return (
               !signal.aborted &&
               currentConnection?.id === connection.id &&
-              currentConnection.credentialsRevision === connection.credentialsRevision &&
+              currentConnection.credentialsRevision ===
+                connection.credentialsRevision &&
               page.project?.id === project.id &&
               info.selectedDiffVersionId === null &&
               currentMr?.iid === mergeRequest.iid &&
@@ -111,6 +113,7 @@ export const getGitlabReviewProps = (
                 createAiReviewContext({
                   connection,
                   repository: project.path_with_namespace,
+                  projectId: project.id,
                   number: mergeRequest.iid,
                   revision: headRef,
                   baseRevision: baseRef,

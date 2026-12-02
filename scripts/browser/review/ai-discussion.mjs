@@ -11,7 +11,6 @@ const lineAction = `${file} .git-diff-ai-button`;
 const thread = '[data-ai-diff-thread]';
 const question = `${thread} textarea`;
 const send = `${thread} button[type="submit"]`;
-const publish = `${thread} button[data-ai-publish-comment]`;
 const systemPrompt = 'Use one paragraph and mention the relevant path.';
 const markdownAnswer = [
   '## Answer from mock Codex',
@@ -137,7 +136,7 @@ try {
   await page.$eval(fileAction, button => button.click());
   await page.waitForSelector(question);
   assert.equal(await page.$eval(question, field => field.value), 'Why was this change needed?');
-  assert.equal(await page.$(publish), null, 'a file-level question has no publication action');
+  assert.equal((await page.$$(`${thread} form button`)).length, 1, 'the composer has one send action');
   await page.$eval(send, button => button.click());
   await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'selected change', {}, `${thread} p > code`);
   const request = await page.evaluate(() => window.aiRequests[0]);
@@ -149,6 +148,11 @@ try {
   assert.equal(request.systemPrompt, systemPrompt);
   assert.equal(request.language, 'en');
   assert.equal(request.workspace.repositoryUrl, `https://${host}/team/session.git`);
+  assert.deepEqual([request.forge.mode, request.forge.projectId, request.forge.reviewNumber], ['write', projectId, iid]);
+  assert.equal(request.forge.repository, 'team/session');
+  assert.equal(request.canPublishComment, undefined, 'file-level prompts have no exact line anchor');
+  await page.evaluate(() => window.callAiCommentTool(0, 'not-authorized', 'This must not be posted.'));
+  assert.doesNotMatch(request.context, /"gitToken"|"credentials"/);
   assert.match(JSON.parse(request.context).diff, /clearSessionOnSignOut/);
   await page.evaluate(() => window.finishAiTurn());
   await page.waitForSelector(`${thread} h2`);
@@ -175,11 +179,12 @@ try {
   }, {}, `${thread} p:has(> code)`);
   assert.deepEqual(
     await page.evaluate(() => {
-      const { threadId, task, model, effort } = window.aiRequests[0];
-      return [threadId, task, model, effort];
+      const { threadId, task, model, effort, forge } = window.aiRequests[0];
+      return [threadId, task, model, effort, forge.mode];
     }),
-    ['test-thread', 'search', 'search-model', 'low'],
+    [null, 'search', 'search-model', 'low', 'write'],
   );
+  assert.equal(await page.evaluate(() => JSON.parse(window.aiRequests[0].context).conversationHistory.length), 1);
   await page.evaluate(() => window.finishAiTurn());
   await page.waitForSelector(question);
   await page.$eval(fileAction, button => button.click());
@@ -194,8 +199,7 @@ try {
   assert.match(await page.$eval(thread, panel => panel.textContent), /Line \+201/);
   await page.$eval(send, button => button.click());
   await page.waitForFunction(() => window.aiRequests.length === 2);
-  await page.evaluate(() => window.callAiCommentTool(1, 'not-authorized', 'This must not be posted.'));
-  assert.equal(await page.evaluate(() => Boolean(window.aiRequests[1].canPublishComment)), false);
+  assert.equal(await page.evaluate(() => Boolean(window.aiRequests[1].canPublishComment)), true);
   const inline = await page.evaluate(() => JSON.parse(window.aiRequests[1].context));
   assert.deepEqual(inline.selectedLines, ['+201', '+201']);
   assert.match(inline.diff, /useCurrentSession/);
@@ -241,22 +245,25 @@ try {
   await reopenLineThread('clearSessionOnSignOut');
   await page.waitForSelector(`${thread} table`);
   assert.match(await page.$eval(`${thread} header`, header => header.textContent), /\+201.*\+202/);
+  assert.equal((await page.$$(`${thread} form button`)).length, 1, 'inline prompts also use one send action');
   assert.equal(await page.evaluate(() => window.aiRequests.length), 0);
   assert.deepEqual(fixture.writes, []);
   assert.deepEqual(published, []);
 
   const comment = 'Why are both changes needed?';
   await page.locator(question).fill('Post a comment asking why both changes are needed.');
-  await page.locator(publish).click();
+  await page.locator(send).click();
   await page.waitForFunction(() => window.aiRequests.length === 1);
   const publication = await page.evaluate(() => window.aiRequests[0]);
   assert.equal(publication.canPublishComment, true);
+  assert.equal(publication.forge.mode, 'write');
   assert.equal(publication.threadId, undefined, 'publishing uses an isolated native turn');
   await page.evaluate((body) => {
     window.callAiCommentTool(0, 'publish', body);
     window.callAiCommentTool(0, 'duplicate', 'This must not be posted twice.');
   }, comment);
   await page.waitForFunction(() => window.aiCommentResults.some(({ callId, result }) => callId === 'publish' && result === 'published'));
+  await page.waitForSelector(`${thread} [data-ai-publication-result="published"]`);
   assert.equal(published.length, 1);
   assert.equal(published[0].body, comment);
   assert.deepEqual({ ...published[0].position, line_range: undefined }, {
@@ -268,15 +275,27 @@ try {
   await page.evaluate(() => window.finishAiTurn());
   await page.waitForSelector(question);
 
-  await page.locator(question).fill('Post a comment on this range after examining the code.');
-  await page.locator(publish).click();
+  await page.locator(question).fill('Start a pipeline for the current repository.');
+  await page.locator(send).click();
   await page.waitForFunction(() => window.aiRequests.length === 2);
+  const write = await page.evaluate(() => window.aiRequests[1]);
+  assert.equal(write.forge.mode, 'write');
+  assert.equal(write.forge.projectId, projectId);
+  assert.equal(write.canPublishComment, true, 'Codex can choose either API tool from the same composer');
+  assert.equal(write.threadId, undefined);
+  await page.evaluate(() => window.finishAiTurn());
+  await page.waitForSelector(question);
+
+  await page.locator(question).fill('Post a comment on this range after examining the code.');
+  await page.locator(send).click();
+  await page.waitForFunction(() => window.aiRequests.length === 3);
   fixtureHead = 'b'.repeat(40);
-  await page.evaluate(() => window.callAiCommentTool(1, 'stale-head', 'This range has changed.'));
+  await page.evaluate(() => window.callAiCommentTool(2, 'stale-head', 'This range has changed.'));
   await page.waitForFunction(() => window.aiCommentResults.some(({ callId, result }) => callId === 'stale-head' && result === 'unavailable'));
+  await page.waitForSelector(`${thread} [data-ai-publication-result="unavailable"]`);
   assert.equal(published.length, 1, 'a changed MR head cannot receive a comment from the previous diff');
   await page.evaluate(() => window.finishAiTurn());
-  console.log('✓ AI threads stream and persist, and publish exactly once on the authorized GitLab diff');
+  console.log('✓ One send action lets Codex choose the repository API or an exact GitLab comment');
 } finally {
   await browser.close();
 }

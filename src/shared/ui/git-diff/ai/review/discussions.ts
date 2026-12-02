@@ -7,6 +7,8 @@ import {
 } from 'mobx';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import { codexEnabledKey } from '@/shared/lib/ai/preferences';
+import type { AiLatestReview } from '@/shared/lib/ai/review-snapshot';
+import type { AiReviewContext } from '@/shared/lib/ai/types';
 import {
   getDiffFileHeaderRowId,
   getDiffFileKey,
@@ -14,8 +16,12 @@ import {
 import { revealDiffFile } from '@/shared/lib/diff/navigation/scroll-to-diff-file';
 import { getLineCommentInput } from '../../model/file-git-diff/interaction/line-comment-input';
 import type { GitDiffVM } from '../../model/git-diff-vm';
-import { type AiAnchor, aiReviewKey } from '../model/context';
-import type { AiCommentPublisher, AiDiscussionThread } from '../model/thread';
+import {
+  type AiAnchor,
+  type AiThreadTarget,
+  aiReviewKey,
+} from '../model/context';
+import type { AiDiscussionThread } from '../model/thread';
 import {
   type AiReviewThreads,
   getAiReviewThreads,
@@ -32,6 +38,22 @@ const sameAnchor = (left?: AiAnchor, right?: AiAnchor) =>
 
 const sameFile = (a: ReviewFileChange, b: ReviewFileChange) =>
   a.old_path === b.old_path && a.new_path === b.new_path;
+
+const sameForgeReview = (pinned: AiReviewContext, current: AiReviewContext) => {
+  const a = pinned.forge;
+  const b = current.forge;
+  return Boolean(
+    a &&
+      b &&
+      aiReviewKey(pinned) === aiReviewKey(current) &&
+      a.connection.id === b.connection.id &&
+      a.connection.provider === b.connection.provider &&
+      a.connection.credentialsRevision === b.connection.credentialsRevision &&
+      a.repository === b.repository &&
+      a.projectId === b.projectId &&
+      a.reviewNumber === b.reviewNumber,
+  );
+};
 
 export class ReviewAiDiscussions {
   constructor(private readonly diff: GitDiffVM) {}
@@ -129,23 +151,22 @@ export class ReviewAiDiscussions {
   }
 
   @computed private get publishPlacement() {
-    const { canComment, validateAiComment, aiReview } = this.diff.payload;
+    const { canComment, validateAiComment } = this.diff.payload;
     const placement = this.placement;
     if (
       !canComment ||
       !validateAiComment ||
-      !aiReview ||
       !placement?.anchor ||
       !globalThis.window?.githomeAi?.finishReviewComment
     )
       return undefined;
     const { file, anchor } = placement;
     if (!file.rows.orderedLineKeys.includes(anchor.startKey)) return undefined;
-    return { ...placement, anchor, reviewKey: aiReviewKey(aiReview), validateAiComment };
-  }
-
-  @computed get canPublishLineComment() {
-    return Boolean(this.publishPlacement);
+    return {
+      ...placement,
+      anchor,
+      validateAiComment,
+    };
   }
 
   @actionBound close() {
@@ -196,32 +217,59 @@ export class ReviewAiDiscussions {
     this.selection?.set(this.activeThread === thread ? undefined : thread.id);
   }
 
-  async submit(thread: AiDiscussionThread, publishComment = false) {
+  async submit(thread: AiDiscussionThread) {
     const {
       loadLatestAiReview,
       aiReview: context,
       changes,
     } = this.diff.payload;
+    const activeAtSubmit = this.activeThread === thread;
+    let verifiedLatest = false;
     const resolveTarget = async (signal: AbortSignal) => {
-      const snapshot = loadLatestAiReview
-        ? await loadLatestAiReview(signal)
-        : context
-          ? { context, changes, complete: false }
-          : undefined;
+      let snapshot: AiLatestReview | undefined;
+      if (loadLatestAiReview) {
+        try {
+          snapshot = await loadLatestAiReview(signal);
+          verifiedLatest = true;
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!context) throw error;
+        }
+      }
+      snapshot ??= context && { context, changes, complete: false };
       if (!snapshot) throw new Error('The current review is unavailable');
       signal.throwIfAborted();
       return resolveLatestAiTarget(thread.record, snapshot);
     };
-    if (!publishComment) return thread.submit(resolveTarget);
 
-    const pinned = this.activeThread === thread ? this.publishPlacement : undefined;
+    const isCurrent = () => {
+      const { aiReview, mergeRequestVersionId } = this.diff.payload;
+      return Boolean(
+        context &&
+          aiReview &&
+          mergeRequestVersionId == null &&
+          aiReviewKey(context) === aiReviewKey(aiReview) &&
+          (!context.forge || sameForgeReview(context, aiReview)),
+      );
+    };
+    const canMutate = (target: AiThreadTarget) =>
+      Boolean(
+        activeAtSubmit &&
+          verifiedLatest &&
+          context &&
+          isCurrent() &&
+          aiReviewKey(context) === aiReviewKey(target.context) &&
+          (!context.forge || sameForgeReview(context, target.context)),
+      );
+
+    const pinned = activeAtSubmit ? this.publishPlacement : undefined;
     const currentPlacement = () => {
       const placement = this.publishPlacement;
       if (
         pinned &&
         placement &&
         this.activeThread === thread &&
-        placement.reviewKey === pinned.reviewKey &&
+        isCurrent() &&
         sameFile(placement.change, pinned.change) &&
         sameAnchor(placement.anchor, pinned.anchor)
       )
@@ -229,53 +277,62 @@ export class ReviewAiDiscussions {
       return undefined;
     };
     const controller = new AbortController();
+    const mutationSignal = AbortSignal.any([
+      controller.signal,
+      this.diff.unmountSignal,
+    ]);
     const stopWatching = reaction(
-      () => Boolean(currentPlacement()),
+      isCurrent,
       (current) => {
         if (!current) controller.abort();
       },
-      { signal: this.diff.unmountSignal },
+      { signal: mutationSignal },
     );
     try {
-      await thread.submit(resolveTarget, (target): AiCommentPublisher | undefined => {
-        if (
-          !pinned ||
-          !currentPlacement() ||
-          controller.signal.aborted ||
-          this.diff.unmountSignal.aborted ||
-          aiReviewKey(target.context) !== pinned.reviewKey ||
-          target.snapshot.oldPath !== pinned.change.old_path ||
-          target.snapshot.newPath !== pinned.change.new_path ||
-          !sameAnchor(target.snapshot.anchor, pinned.anchor)
-        )
-          return undefined;
-
-        return async (body, turnSignal) => {
-          const signal = AbortSignal.any([
-            turnSignal,
-            controller.signal,
-            this.diff.unmountSignal,
-          ]);
+      await thread.submit(resolveTarget, {
+        mutationSignal,
+        authorizeForgeWrite: (target) =>
+          Boolean(context?.forge && canMutate(target)),
+        resolvePublisher: (target) => {
           if (
-            signal.aborted ||
+            !pinned ||
             !currentPlacement() ||
-            !(await pinned.validateAiComment(signal))
+            !canMutate(target) ||
+            target.snapshot.oldPath !== pinned.change.old_path ||
+            target.snapshot.newPath !== pinned.change.new_path ||
+            !sameAnchor(target.snapshot.anchor, pinned.anchor)
           )
-            return 'unavailable';
-          const placement = currentPlacement();
-          if (signal.aborted || !placement) return 'unavailable';
-          const { file, anchor, change } = placement;
-          const input = getLineCommentInput(
-            change,
-            file.rows.baseVirtualRows,
-            file.rows.orderedLineKeys,
-            anchor,
-            body,
-          );
-          if (!input) return 'unavailable';
-          const posted = await file.comments.addComment(input, signal);
-          return posted ? 'published' : signal.aborted ? 'unavailable' : 'failed';
-        };
+            return undefined;
+
+          return async (body, turnSignal) => {
+            const signal = AbortSignal.any([turnSignal, mutationSignal]);
+            if (signal.aborted || !currentPlacement()) return 'unavailable';
+            try {
+              if (!(await pinned.validateAiComment(signal)))
+                return 'unavailable';
+            } catch {
+              return signal.aborted ? 'unavailable' : 'failed';
+            }
+            const placement = currentPlacement();
+            if (signal.aborted || !placement) return 'unavailable';
+            const { file, anchor, change } = placement;
+            const input = getLineCommentInput(
+              change,
+              file.rows.baseVirtualRows,
+              file.rows.orderedLineKeys,
+              anchor,
+              body,
+            );
+            if (!input) return 'unavailable';
+            try {
+              return (await file.comments.addComment(input, signal))
+                ? 'published'
+                : 'failed';
+            } catch {
+              return 'failed';
+            }
+          };
+        },
       });
     } finally {
       stopWatching();

@@ -1,7 +1,7 @@
 import {
   AI_REVIEW_COMMENT_LIMIT,
   isAiReviewCommentBody,
-} from "../../../src/shared/lib/ai/types";
+} from "../../../../src/shared/lib/ai/types";
 
 export type ReviewCommentPublisher = (
   body: string,
@@ -25,25 +25,10 @@ export const publishReviewCommentTool = {
   },
 } as const;
 
-export function readReviewCommentCall(params: unknown, threadId: string) {
-  if (!params || typeof params !== "object") return;
-  const call = params as Record<string, unknown>;
-  if (
-    call.threadId !== threadId ||
-    call.tool !== TOOL_NAME ||
-    call.namespace != null ||
-    typeof call.turnId !== "string" ||
-    typeof call.callId !== "string" ||
-    !call.callId
-  ) return;
-  const args = call.arguments;
+export function readReviewCommentBody(args: unknown) {
   const body = args && typeof args === "object" && !Array.isArray(args) &&
     Object.keys(args).length === 1 && "body" in args && typeof args.body === "string"
     ? args.body.trim()
     : "";
-  return {
-    turnId: call.turnId,
-    callId: call.callId,
-    body: isAiReviewCommentBody(body) ? body : undefined,
-  };
+  return isAiReviewCommentBody(body) ? body : undefined;
 }

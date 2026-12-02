@@ -22,6 +22,7 @@ import type { SystemLinksState } from '@/shared/lib/system-links/types';
 import type { ThemePreference } from '@/shared/lib/theme/theme-manager';
 import type { Globals } from '@/shared/model/globals';
 import { AppUpdates } from './app-updates';
+import { AgentProxySettings } from './integrations/agent-proxy-settings';
 import { CodexCliSettings } from './integrations/codex-cli-settings';
 
 export type SettingsSection =
@@ -38,10 +39,13 @@ export class AppSettings {
 
   @actionBound
   setSection(section: SettingsSection) {
+    if (this.section === 'integrations' && section !== this.section)
+      this.agentProxy.close();
     this.section = section;
     if (section === 'integrations') {
       void this.codex.check();
       void this.codex.workspaceCleanup.load();
+      void this.agentProxy.load();
     }
   }
 
@@ -119,6 +123,7 @@ export class AppSettings {
 
   readonly updates = new AppUpdates();
   readonly codex = new CodexCliSettings();
+  readonly agentProxy: AgentProxySettings;
   readonly themeOptions: {
     id: ThemePreference;
     labelKey: MessageKey;
@@ -129,7 +134,9 @@ export class AppSettings {
     { id: 'dark', labelKey: 'settings.dark', Icon: Moon },
   ];
 
-  constructor(private readonly globals: Globals) {}
+  constructor(private readonly globals: Globals) {
+    this.agentProxy = new AgentProxySettings(globals.stores.settings);
+  }
 
   @computed
   get activeTheme() {

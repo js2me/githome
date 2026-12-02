@@ -66,8 +66,11 @@ try {
     if (!url.pathname.startsWith(`${prefix}/`)) return json(request, {}, 403);
     const path = url.pathname.slice(prefix.length);
     const sha = heads[revision];
+    const isReviewStatusNote = (path === `${mrApiPath}/notes` && request.method() === 'POST' ||
+      path === `${mrApiPath}/notes/1000` && request.method() === 'PUT') &&
+      JSON.parse(request.postData() || '{}').body?.startsWith('👀\n\n<!-- githome-reviewed-files:v1\n');
     if (!['GET', 'HEAD'].includes(request.method()) &&
-        !['/api/graphql', '/api/v4/markdown'].includes(path)) {
+        !['/api/graphql', '/api/v4/markdown'].includes(path) && !isReviewStatusNote) {
       writes.push([request.method(), path]);
       return json(request, {}, 403);
     }
@@ -165,6 +168,7 @@ try {
   await openLineThread();
   const initial = await ask(firstQuestion, heads[0]);
   assert.equal(initial.workspace.revision, heads[0]);
+  assert.equal(initial.forge.mode, 'write');
   assert.deepEqual(JSON.parse(initial.context).selectedLines, ['+201', '+201']);
 
   // Simulate a push without touching the page or selecting a diff version.
@@ -172,6 +176,7 @@ try {
   assert.equal(await page.evaluate(() => window.aiRequests.length), 1);
   const fresh = await ask('Is it still needed after the push?', heads[1]);
   assert.equal(fresh.workspace.revision, heads[1]);
+  assert.equal(fresh.forge.mode, 'read', 'a stale review can still ask questions without permitting writes');
   assert.equal(fresh.threadId, undefined, 'Codex sessions cannot be resumed in another Git workspace');
   const updated = JSON.parse(fresh.context);
   assert.deepEqual(updated.selectedLines, ['+241', '+241']);
@@ -194,6 +199,7 @@ try {
   assert.equal(await page.$(lineAction), null);
   await openListedThread();
   const unchanged = await ask('Was the code removed?', heads[2]);
+  assert.equal(unchanged.forge.mode, 'write', 'a detached thread still has the current repository API');
   const outside = JSON.parse(unchanged.context);
   assert.equal(outside.fragmentStatus, 'outsideDiff');
   assert.equal(outside.originalReviewContext.checkedOutCommit, heads[0]);

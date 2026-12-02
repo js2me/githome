@@ -19,6 +19,7 @@ import { GlassDialog } from '@/shared/ui/glass-dialog';
 import type { LayoutVM } from '../model/layout-vm';
 import { AppUpdatePanel } from './app-update-panel';
 import { AccountsSettings } from './settings/accounts-settings';
+import { AgentProxySetting } from './settings/agent-proxy/agent-proxy-setting';
 import { CodexCliSetting } from './settings/codex-cli-setting';
 import { ReviewSettings } from './settings/review-settings';
 import { SystemLinksSetting } from './settings/system-links-setting';
@@ -88,6 +89,7 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
 
       <GlassDialog
         ref={dialog}
+        onClose={appSettings.agentProxy.close}
         aria-labelledby="settings-title"
         className="h-[35rem] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[50rem] overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
       >
@@ -117,7 +119,9 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
               {sections
                 .filter(
                   ({ id }) =>
-                    id !== 'integrations' || appSettings.codex.available,
+                    id !== 'integrations' ||
+                    appSettings.codex.available ||
+                    appSettings.agentProxy.available,
                 )
                 .map(({ id, labelKey, Icon }) => (
                   <button
@@ -279,6 +283,11 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
               {section === 'integrations' && appSettings.codex.available && (
                 <CodexCliSetting model={appSettings.codex} />
               )}
+
+              {section === 'integrations' &&
+                appSettings.agentProxy.available && (
+                  <AgentProxySetting model={appSettings.agentProxy} />
+                )}
 
               {section === 'updates' && (
                 <AppUpdatePanel model={appSettings.updates} />

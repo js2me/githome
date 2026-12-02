@@ -39,11 +39,6 @@ export const DiffRowFrame = observer(
               anchor={anchor}
               onClose={ai.closeLine}
               onSubmit={() => void discussions.submit(thread)}
-              onPublishComment={
-                discussions.canPublishLineComment
-                  ? () => void discussions.submit(thread, true)
-                  : undefined
-              }
             />
           </div>
         )}

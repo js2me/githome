@@ -5,6 +5,7 @@ import type { AiReviewContext } from './types';
 interface ReviewInput {
   connection: ForgeConnection | null;
   repository: string;
+  projectId?: number;
   number: number;
   revision?: string | null;
   baseRevision?: string | null;
@@ -49,12 +50,13 @@ export function createAiReviewContext(
 
   const { provider, gitlabUrl, gitToken } = connection;
   // Bitbucket Cloud exposes the source repository and branch for fork PRs.
+  const target = repositoryPath(input.repository);
   const repo = repositoryPath(
     provider === 'bitbucket'
       ? (input.sourceRepository ?? input.repository)
       : input.repository,
   );
-  if (!repo) return undefined;
+  if (!target || !repo) return undefined;
   let url: URL;
   try {
     const root = gitlabUrl
@@ -104,5 +106,13 @@ export function createAiReviewContext(
     title: input.title,
     description: input.description ?? undefined,
     baseRevision: input.baseRevision ?? undefined,
+    ...(gitToken.trim() && {
+      forge: {
+        connection: { ...connection },
+        repository: input.repository,
+        projectId: input.projectId,
+        reviewNumber: number,
+      },
+    }),
   };
 }

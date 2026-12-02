@@ -15,6 +15,7 @@ describe('AI review workspace', () => {
     expect(
       createAiReviewContext({
         ...common,
+        projectId: 42,
         baseRevision: 'b'.repeat(40),
         connection: {
           id: 'one',
@@ -32,6 +33,7 @@ describe('AI review workspace', () => {
         credentials: { username: 'oauth2', token: 'forge-token' },
       },
       baseRevision: 'b'.repeat(40),
+      forge: { repository: 'team/project', projectId: 42, reviewNumber: 7 },
     });
   });
 
@@ -46,23 +48,26 @@ describe('AI review workspace', () => {
       repositoryUrl: 'https://github.com/team/project.git',
       fetchRef: 'refs/pull/7/head',
     });
-    expect(
-      createAiReviewContext({
-        ...common,
-        sourceRepository: 'fork/project',
-        sourceBranch: 'feature/new',
-        connection: {
-          id: 'bitbucket',
-          provider: 'bitbucket',
-          gitToken: 'test',
-          email: 'test@example.com',
-          workspace: 'team',
-        },
-      })?.workspace,
-    ).toMatchObject({
+    const bitbucket = createAiReviewContext({
+      ...common,
+      sourceRepository: 'fork/project',
+      sourceBranch: 'feature/new',
+      connection: {
+        id: 'bitbucket',
+        provider: 'bitbucket',
+        gitToken: 'test',
+        email: 'test@example.com',
+        workspace: 'team',
+      },
+    });
+    expect(bitbucket?.workspace).toMatchObject({
       repositoryUrl: 'https://bitbucket.org/fork/project.git',
       fetchRef: 'refs/heads/feature/new',
       credentials: { username: 'x-bitbucket-api-token-auth' },
+    });
+    expect(bitbucket?.forge).toMatchObject({
+      repository: 'team/project',
+      reviewNumber: 7,
     });
   });
 

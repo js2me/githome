@@ -1,3 +1,5 @@
+import type { ForgeConnection } from '../../api/forge/connection';
+import type { AgentProxyMode } from '../agent-proxy/types';
 import type { Language } from '../i18n/language';
 
 export type AiTask = 'discuss' | 'search';
@@ -49,12 +51,22 @@ export interface AiReviewWorkspace {
   credentials?: { username: string; token: string };
 }
 
+export interface AiForgeAccess {
+  connection: ForgeConnection;
+  repository: string;
+  projectId?: number;
+  reviewNumber?: number;
+  mode: AgentProxyMode;
+}
+
 export interface AiReviewContext {
   workspace: AiReviewWorkspace;
   reviewUrl: string;
   title: string;
   description?: string;
   baseRevision?: string;
+  /** Host-only capability. Never serialize the connection into the model prompt. */
+  forge?: Omit<AiForgeAccess, 'mode'>;
 }
 
 export interface AiTurnRequest extends CodexModelSelection {
@@ -62,6 +74,7 @@ export interface AiTurnRequest extends CodexModelSelection {
   requestId: string;
   threadId?: string;
   canPublishComment?: boolean;
+  forge?: AiForgeAccess;
   workspace: AiReviewWorkspace;
   systemPrompt: string;
   language: Language;

@@ -159,6 +159,16 @@ function requestComment(
   });
 }
 
+function requestForge(
+  mock: MockCodex,
+  request: Request,
+  id: string,
+  args: unknown,
+  overrides: Record<string, unknown> = {},
+) {
+  requestComment(mock, request, id, { tool: "forge_request", arguments: args, ...overrides });
+}
+
 describe("CodexRuntime", () => {
   let runtime: CodexRuntime;
   let mock: MockCodex;
@@ -189,6 +199,7 @@ describe("CodexRuntime", () => {
     mock.onTurn = (request) => {
       mock.send({ id: "permission", method: "item/commandExecution/requestApproval" });
       requestComment(mock, request, "unavailable");
+      requestForge(mock, request, "forge-unavailable", { method: "GET", path: "/api/v4/projects" });
       complete(mock, request, "Because the boundary changed.");
     };
 
@@ -213,6 +224,9 @@ describe("CodexRuntime", () => {
       capabilities: { experimentalApi: true },
     });
     await expect(mock.clientResponse("unavailable")).resolves.toMatchObject({
+      result: { success: false },
+    });
+    await expect(mock.clientResponse("forge-unavailable")).resolves.toMatchObject({
       result: { success: false },
     });
     expect(mock.requests.find((r) => r.method === "thread/start")?.params).toEqual({
@@ -314,6 +328,104 @@ describe("CodexRuntime", () => {
     requestComment(mock, turnRequest as Request, "late-call");
     await expect(mock.clientResponse("late-call")).resolves.toMatchObject({ result: { success: false } });
     expect(publishReviewComment).toHaveBeenCalledTimes(1);
+  });
+
+  it("registers both tools and handles several scoped forge calls without replaying a request", async () => {
+    const listing = { method: "GET", path: "/api/v4/projects?page=2" };
+    const write = {
+      method: "POST",
+      path: "/api/v4/projects/1/issues",
+      body: { title: "Example" },
+      accept: "application/json",
+    };
+    const forgeRequest = vi.fn(async () => ({ success: true, message: "HTTP 200" }));
+    const publishReviewComment = vi.fn(async () => ({ success: true, message: "Published." }));
+    mock.onTurn = (request) => {
+      requestForge(mock, request, "wrong-forge-thread", write, { threadId: "other-thread" });
+      requestForge(mock, request, "wrong-forge-turn", write, { turnId: "other-turn" });
+      requestForge(mock, request, "wrong-forge-namespace", write, { namespace: "external" });
+      requestForge(mock, request, "fetch-list", listing);
+      requestForge(mock, request, "write-issue", write);
+      requestForge(mock, request, "replay-write", write, { callId: "write-issue" });
+      requestComment(mock, request, "one-comment");
+      mock.respond(request.id, { turn: { id: `turn-${request.id}` } });
+      void Promise.all([
+        mock.clientResponse("fetch-list"), mock.clientResponse("write-issue"),
+        mock.clientResponse("replay-write"), mock.clientResponse("one-comment"),
+      ]).then(() => complete(mock, request, "Done.", true));
+    };
+
+    await expect(runtime.runTurn({ ...options, forgeRequest, publishReviewComment })).resolves.toMatchObject({
+      text: "Done.",
+    });
+    expect(forgeRequest.mock.calls).toEqual([
+      [listing, expect.any(AbortSignal)], [write, expect.any(AbortSignal)],
+    ]);
+    expect(publishReviewComment).toHaveBeenCalledExactlyOnceWith(
+      "Why expose this constant?", expect.any(AbortSignal),
+    );
+    expect(mock.requests.find((r) => r.method === "thread/start")?.params).toMatchObject({
+      ephemeral: true,
+      sandbox: "read-only",
+      config: { mcp_servers: { example: { enabled: false } } },
+      dynamicTools: [
+        { name: "publish_review_comment" },
+        {
+          type: "function",
+          name: "forge_request",
+          inputSchema: {
+            required: ["method", "path"], additionalProperties: false,
+            properties: {
+              method: { enum: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] },
+              accept: { type: "string" },
+              body: { anyOf: [{ type: "object" }, { type: "array" }] },
+            },
+          },
+        },
+      ],
+    });
+    for (const id of ["fetch-list", "write-issue", "replay-write"]) {
+      await expect(mock.clientResponse(id)).resolves.toMatchObject({
+        result: { success: true, contentItems: [{ type: "inputText", text: "HTTP 200" }] },
+      });
+    }
+    for (const id of ["wrong-forge-thread", "wrong-forge-turn", "wrong-forge-namespace"]) {
+      await expect(mock.clientResponse(id)).resolves.toMatchObject({ result: { success: false } });
+    }
+    await expect(runtime.runTurn({ ...options, threadId: "thread-1", forgeRequest }))
+      .rejects.toThrow("must start a new Codex thread");
+  });
+
+  it("cancels in-flight forge calls and does not silently enable comment publication", async () => {
+    const controller = new AbortController();
+    const input = { method: "GET", path: "/api/v4/user" };
+    let turnRequest: Request | undefined;
+    mock.onTurn = (request) => {
+      turnRequest = request;
+      mock.respond(request.id, { turn: { id: `turn-${request.id}` } });
+      requestComment(mock, request, "unexpected-comment");
+      requestForge(mock, request, "forge-in-flight", input);
+    };
+    let markStarted: (signal: AbortSignal) => void = () => {};
+    const started = new Promise<AbortSignal>((resolve) => { markStarted = resolve; });
+    const forgeRequest = vi.fn((_input: unknown, signal: AbortSignal) => {
+      markStarted(signal);
+      return new Promise<{ success: boolean; message: string }>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    });
+    const run = runtime.runTurn({ ...options, signal: controller.signal, forgeRequest });
+    const toolSignal = await started;
+    controller.abort();
+    expect(toolSignal.aborted).toBe(true);
+    await expect(run).rejects.toMatchObject({ name: "AbortError" });
+    requestForge(mock, turnRequest as Request, "late-forge", input);
+    for (const id of ["unexpected-comment", "forge-in-flight", "late-forge"]) {
+      await expect(mock.clientResponse(id)).resolves.toMatchObject({ result: { success: false } });
+    }
+    expect(forgeRequest).toHaveBeenCalledExactlyOnceWith(input, expect.any(AbortSignal));
+    expect(mock.requests.find((r) => r.method === "thread/start")?.params?.dynamicTools)
+      .toEqual([expect.objectContaining({ name: "forge_request" })]);
   });
 
   it("uses the configured provider and lists only supported public model metadata", async () => {
