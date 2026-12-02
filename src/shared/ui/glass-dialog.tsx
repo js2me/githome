@@ -3,8 +3,11 @@ import { cn } from '@/shared/lib/cn';
 
 export const GlassDialog = forwardRef<
   HTMLDialogElement,
-  DialogHTMLAttributes<HTMLDialogElement>
->(function GlassDialog({ className, children, ...props }, ref) {
+  DialogHTMLAttributes<HTMLDialogElement> & { closeOnBackdrop?: boolean }
+>(function GlassDialog(
+  { className, children, closeOnBackdrop = true, ...props },
+  ref,
+) {
   return (
     <dialog
       {...props}
@@ -14,7 +17,7 @@ export const GlassDialog = forwardRef<
         className,
       )}
       onClick={(event) => {
-        if (event.target !== event.currentTarget) return;
+        if (!closeOnBackdrop || event.target !== event.currentTarget) return;
         const rect = event.currentTarget.getBoundingClientRect();
         if (
           event.clientX < rect.left ||

@@ -8,6 +8,7 @@ import {
   House,
   Link,
   Magnifier,
+  Persons,
   Timeline,
   Xmark,
 } from '@gravity-ui/icons';
@@ -24,6 +25,7 @@ const icons = {
   home: House,
   files: Code,
   pipelines: Timeline,
+  team: Persons,
   analytics: ChartLine,
 };
 

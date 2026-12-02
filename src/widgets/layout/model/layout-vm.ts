@@ -158,6 +158,8 @@ export class LayoutVM extends WorkspaceVM {
       return { label: t('common.files'), open: this.openFiles };
     if (routes.pipelines.isOpened)
       return { label: t('pipelines.pipelines'), open: this.openPipelines };
+    if (routes.team.isOpened)
+      return { label: t('team.title'), open: this.openTeam };
     if (routes.analytics.isOpened)
       return { label: t('analytics.analytics'), open: this.openAnalytics };
     return null;
@@ -369,6 +371,14 @@ export class LayoutVM extends WorkspaceVM {
 
     this.globals.navigation.mergeRequests.rememberReviewPosition();
     void this.globals.routes.pipelines.open({ projectId });
+  }
+
+  @actionBound
+  openTeam() {
+    const projectId = this.projectIdParam;
+    if (!projectId) return;
+    this.globals.navigation.mergeRequests.rememberReviewPosition();
+    void this.globals.routes.team.open({ projectId }, { mergeQuery: false });
   }
 
   @actionBound

@@ -23,6 +23,7 @@ type OptionKind =
   | 'home'
   | 'files'
   | 'pipelines'
+  | 'team'
   | 'analytics';
 
 type Option = {
@@ -205,6 +206,13 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
           title: t('pipelines.pipelines'),
           detail: repo,
           run: layout.openPipelines,
+        },
+        {
+          id: 'team',
+          kind: 'team',
+          title: t('team.title'),
+          detail: repo,
+          run: layout.openTeam,
         },
         {
           id: 'analytics',

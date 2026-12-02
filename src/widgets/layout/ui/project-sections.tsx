@@ -4,6 +4,7 @@ import {
   CircleExclamation,
   Code,
   CodePullRequest,
+  Persons,
   Timeline,
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
@@ -49,6 +50,12 @@ export const ProjectSections = observer(() => {
       icon: Timeline,
       current: routes.pipelines.isOpened,
       open: model.openPipelines,
+    },
+    {
+      label: t('team.title'),
+      icon: Persons,
+      current: routes.team.isOpened,
+      open: model.openTeam,
     },
     {
       label: t('analytics.analytics'),
