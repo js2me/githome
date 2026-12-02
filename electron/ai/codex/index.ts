@@ -18,6 +18,7 @@ export interface CodexTurnOptions extends CodexModelSelection {
   cwd: string;
   threadId?: string;
   prompt: string;
+  developerInstructions?: string;
   signal?: AbortSignal;
   onThread: (threadId: string) => void;
   onDelta: (delta: string) => void;
@@ -99,6 +100,7 @@ export class CodexRuntime {
         {
           ...(previousThreadId ? { threadId: previousThreadId, excludeTurns: true } : {}),
           cwd,
+          developerInstructions: options.developerInstructions,
           ...(modelOptions.model ? { model: modelOptions.model } : {}),
           sandbox: "read-only",
           approvalPolicy: "never",

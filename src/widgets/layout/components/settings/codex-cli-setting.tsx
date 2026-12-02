@@ -1,4 +1,5 @@
 import { observer } from 'mobx-react-lite';
+import { CODEX_SYSTEM_PROMPT_LIMIT } from '@/shared/lib/ai/types';
 import { t } from '@/shared/lib/i18n';
 import type { CodexCliSettings } from '../../model/integrations/codex-cli-settings';
 import { AiWorkspaceCleanupSetting } from './ai-workspace-cleanup-setting';
@@ -60,6 +61,25 @@ export const CodexCliSetting = observer(
               )}
             </p>
           </div>
+          <label className="grid gap-1 px-4 py-4">
+            <span className="font-semibold text-sm">
+              {t('settings.codexSystemPrompt')}
+            </span>
+            <textarea
+              className="glass-input mt-1 min-w-0 resize-y rounded-lg px-3 py-2 text-sm"
+              aria-describedby="settings-codex-system-prompt-description"
+              rows={3}
+              maxLength={CODEX_SYSTEM_PROMPT_LIMIT}
+              value={model.systemPrompt}
+              onChange={(event) => model.setSystemPrompt(event.target.value)}
+            />
+            <span
+              id="settings-codex-system-prompt-description"
+              className="text-fg-muted text-xs"
+            >
+              {t('settings.codexSystemPromptDescription')}
+            </span>
+          </label>
           <div className="grid gap-3 px-4 py-4">
             <div>
               <h4 className="font-semibold text-sm">

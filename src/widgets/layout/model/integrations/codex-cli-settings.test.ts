@@ -38,6 +38,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Codex CLI settings', () => {
+  it('defaults, saves, and allows clearing the system prompt', () => {
+    const model = new CodexCliSettings();
+    expect(model.systemPrompt).toBe('Answer more simply and concisely');
+    model.setSystemPrompt('Use one paragraph.\nInclude the file path.');
+    expect(new CodexCliSettings().systemPrompt).toBe(
+      'Use one paragraph.\nInclude the file path.',
+    );
+    model.setSystemPrompt('');
+    expect(new CodexCliSettings().systemPrompt).toBe('');
+  });
+
   it('stores the opt-in preference and detects the installed CLI', async () => {
     const result = {
       installed: true,

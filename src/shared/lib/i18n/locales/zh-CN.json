@@ -869,6 +869,8 @@
   "settings.integrations": "集成",
   "settings.codexDescription": "在 GitHome 私聊中讨论代码更改。检出待审查的提交需要 Git。Codex 所配置的服务提供商会处理审查上下文和 Codex 读取的代码。",
   "settings.codexEnable": "启用 Codex CLI",
+  "settings.codexSystemPrompt": "系统提示词",
+  "settings.codexSystemPromptDescription": "适用于所有 Codex 任务。回复使用所选的界面语言。",
   "settings.codexModels": "按任务选择模型",
   "settings.codexModelsDescription": "可以为每项任务分别选择模型和推理强度。保留默认值可使用 Codex 的设置。",
   "settings.codexModel": "模型",

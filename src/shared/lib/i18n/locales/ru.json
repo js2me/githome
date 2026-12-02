@@ -884,6 +884,8 @@
   "settings.integrations": "Интеграции",
   "settings.codexDescription": "Обсуждайте изменения в личном треде GitHome. Чтобы подготовить рабочую копию на нужном коммите, требуется Git. Контекст ревью и код, который читает Codex, обрабатывает настроенный в нём провайдер.",
   "settings.codexEnable": "Включить Codex CLI",
+  "settings.codexSystemPrompt": "Системный промпт",
+  "settings.codexSystemPromptDescription": "Применяется ко всем задачам Codex. Codex отвечает на выбранном языке интерфейса.",
   "settings.codexModels": "Модели по задачам",
   "settings.codexModelsDescription": "Выберите модель и усилие рассуждения для каждой задачи. По умолчанию GitHome использует настройки Codex.",
   "settings.codexModel": "Модель",

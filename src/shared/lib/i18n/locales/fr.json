@@ -874,6 +874,8 @@
   "settings.integrations": "Intégrations",
   "settings.codexDescription": "Discutez des modifications dans une discussion privée GitHome. Git est requis pour extraire le commit examiné. Le fournisseur configuré dans Codex traite le contexte de la revue et le code que Codex lit.",
   "settings.codexEnable": "Activer Codex CLI",
+  "settings.codexSystemPrompt": "Prompt système",
+  "settings.codexSystemPromptDescription": "S’applique à toutes les tâches Codex. Les réponses utilisent la langue de l’interface.",
   "settings.codexModels": "Modèles par tâche",
   "settings.codexModelsDescription": "Choisissez le modèle et l’effort de raisonnement séparément pour chaque tâche. Les valeurs par défaut suivent les réglages de Codex.",
   "settings.codexModel": "Modèle",

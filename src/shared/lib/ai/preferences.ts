@@ -1,7 +1,29 @@
 import { appStorage } from '@/shared/lib/storage';
-import { type AiTask, type CodexModelSelection, isCodexOption } from './types';
+import {
+  type AiTask,
+  CODEX_SYSTEM_PROMPT_DEFAULT,
+  CODEX_SYSTEM_PROMPT_LIMIT,
+  type CodexModelSelection,
+  isCodexOption,
+  isCodexSystemPrompt,
+} from './types';
 
 export const codexEnabledKey = appStorage.key('codex-enabled', false);
+const codexSystemPromptKey = appStorage.key<string>(
+  'codex-system-prompt',
+  CODEX_SYSTEM_PROMPT_DEFAULT,
+);
+
+export function getCodexSystemPrompt() {
+  const value = codexSystemPromptKey.value;
+  return isCodexSystemPrompt(value) ? value : CODEX_SYSTEM_PROMPT_DEFAULT;
+}
+
+export function setCodexSystemPrompt(value: string) {
+  codexSystemPromptKey.value = value
+    .replaceAll('\0', '')
+    .slice(0, CODEX_SYSTEM_PROMPT_LIMIT);
+}
 
 const codexSelections = appStorage.key<
   Partial<Record<AiTask, CodexModelSelection>>

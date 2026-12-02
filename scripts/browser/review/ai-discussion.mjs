@@ -11,6 +11,7 @@ const lineAction = `${file} .git-diff-ai-button`;
 const thread = '[data-ai-diff-thread]';
 const question = `${thread} textarea`;
 const send = `${thread} button[type="submit"]`;
+const systemPrompt = 'Use one paragraph and mention the relevant path.';
 const markdownAnswer = [
   '## Answer from mock Codex',
   '',
@@ -82,6 +83,10 @@ try {
   await page.goto(`${base}/repository/${projectId}/merge-requests/${iid}`, { waitUntil: 'domcontentloaded' });
   await page.click('button[aria-label="Settings"]');
   await page.locator('dialog button::-p-text(Integrations)').click();
+  const promptField = page.locator('dialog textarea[aria-describedby="settings-codex-system-prompt-description"]');
+  const systemPromptSelector = 'dialog textarea[aria-describedby="settings-codex-system-prompt-description"]';
+  assert.equal(await page.$eval(systemPromptSelector, field => field.value), 'Answer more simply and concisely');
+  await promptField.fill(systemPrompt);
   await page.waitForSelector('dialog fieldset select option[value="review-model"]');
   const [reviewModel, reviewEffort, searchModel, searchEffort] = await page.$$('dialog fieldset select');
   await reviewModel.select('review-model');
@@ -102,6 +107,8 @@ try {
     ['discuss', 'review-model', 'high'],
   );
   assert.equal(request.workspace.revision, head);
+  assert.equal(request.systemPrompt, systemPrompt);
+  assert.equal(request.language, 'en');
   assert.equal(request.workspace.repositoryUrl, `https://${host}/team/session.git`);
   assert.match(JSON.parse(request.context).diff, /clearSessionOnSignOut/);
   await page.evaluate(() => window.finishAiTurn());
@@ -121,6 +128,7 @@ try {
   await page.type(question, 'Where is `clearSessionOnSignOut` called?');
   await page.$eval(send, button => button.click());
   await page.waitForFunction(() => window.aiRequests.length === 1);
+  assert.equal(await page.evaluate(() => window.aiRequests[0].systemPrompt), systemPrompt);
   await page.waitForFunction(selector => {
     return [...document.querySelectorAll(selector)].some(
       paragraph => paragraph.textContent === 'Where is clearSessionOnSignOut called?',

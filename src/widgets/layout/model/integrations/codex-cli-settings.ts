@@ -2,7 +2,9 @@ import { actionBound, observable, observableRef, runInAction } from 'mobx';
 import {
   codexEnabledKey,
   getCodexSelection,
+  getCodexSystemPrompt,
   setCodexSelection,
+  setCodexSystemPrompt,
 } from '@/shared/lib/ai/preferences';
 import type {
   AiTask,
@@ -40,6 +42,15 @@ export class CodexCliSettings {
   @actionBound
   setEnabled(enabled: boolean) {
     codexEnabledKey.value = enabled;
+  }
+
+  get systemPrompt() {
+    return getCodexSystemPrompt();
+  }
+
+  @actionBound
+  setSystemPrompt(value: string) {
+    setCodexSystemPrompt(value);
   }
 
   getSelection(task: AiTask) {

@@ -1,4 +1,17 @@
+import type { Language } from '../i18n/language';
+
 export type AiTask = 'discuss' | 'search';
+
+export const CODEX_SYSTEM_PROMPT_DEFAULT = 'Answer more simply and concisely';
+export const CODEX_SYSTEM_PROMPT_LIMIT = 8000;
+
+export function isCodexSystemPrompt(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= CODEX_SYSTEM_PROMPT_LIMIT &&
+    !value.includes('\0')
+  );
+}
 
 // The App Server catalog can advertise model-specific reasoning levels.
 export type CodexReasoningEffort = string;
@@ -49,6 +62,8 @@ export interface AiTurnRequest extends CodexModelSelection {
   requestId: string;
   threadId?: string;
   workspace: AiReviewWorkspace;
+  systemPrompt: string;
+  language: Language;
   question: string;
   context: string;
 }

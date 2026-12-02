@@ -4,6 +4,7 @@ import { realpath } from "node:fs/promises";
 import { dirname } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { getDeveloperInstructions } from "../prompt";
 import { CodexRuntime } from "./index";
 
 vi.mock("node:child_process", async (importOriginal) => ({
@@ -155,7 +156,13 @@ describe("CodexRuntime", () => {
       complete(mock, request, "Because the boundary changed.");
     };
 
-    const reply = await runtime.runTurn(options);
+    const developerInstructions = getDeveloperInstructions({
+      language: "ru",
+      systemPrompt: "Answer more simply and concisely",
+    });
+    expect(developerInstructions).toContain("Answer more simply and concisely");
+    expect(developerInstructions).toContain("Answer in Russian");
+    const reply = await runtime.runTurn({ ...options, developerInstructions });
     expect(reply).toEqual({
       threadId: "thread-1",
       text: "Because the boundary changed.",
@@ -168,6 +175,7 @@ describe("CodexRuntime", () => {
     });
     expect(mock.requests.find((r) => r.method === "thread/start")?.params).toEqual({
       cwd: options.cwd,
+      developerInstructions,
       sandbox: "read-only",
       approvalPolicy: "never",
       config: { mcp_servers: { example: { enabled: false } } },
@@ -179,12 +187,13 @@ describe("CodexRuntime", () => {
       approvalPolicy: "never",
       sandboxPolicy: { type: "readOnly", networkAccess: false },
     });
-    await runtime.runTurn({ ...options, threadId: reply.threadId });
+    await runtime.runTurn({ ...options, threadId: reply.threadId, developerInstructions });
     expect(mockSpawn).toHaveBeenCalledTimes(1);
     expect(mock.requests.find((r) => r.method === "thread/resume")?.params).toMatchObject(
       {
         threadId: "thread-1",
         cwd: options.cwd,
+        developerInstructions,
         excludeTurns: true,
       },
     );

@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
-import { getCodexSelection } from '@/shared/lib/ai/preferences';
+import {
+  getCodexSelection,
+  getCodexSystemPrompt,
+} from '@/shared/lib/ai/preferences';
 import type {
   AiReviewContext,
   AiTurnEvent,
   GitHomeAiApi,
 } from '@/shared/lib/ai/types';
+import { setLanguage } from '@/shared/lib/i18n';
 import {
   type AiAnchor,
   type AiThreadTarget,
@@ -19,6 +23,7 @@ import { AiDiscussionThread } from './thread';
 
 vi.mock('@/shared/lib/ai/preferences', () => ({
   getCodexSelection: vi.fn(() => ({})),
+  getCodexSystemPrompt: vi.fn(() => 'Answer more simply and concisely'),
 }));
 
 const review: AiReviewContext = {
@@ -142,8 +147,7 @@ describe('private AI discussions', () => {
     const original = new AiDiscussionThread(makeRecord(), api, save);
     original.setDraft('Why is this needed?');
     const first = original.submit(() => initialTarget);
-    await Promise.resolve();
-    expect(original.answer).toBe('It is used in client.ts.');
+    await vi.waitFor(() => expect(original.answer).toBe('It is used in client.ts.'));
     await first;
     expect(original.pending).toBeNull();
     expect(run.mock.calls[0][0]).toMatchObject({
@@ -175,6 +179,46 @@ describe('private AI discussions', () => {
       model: 'review-model',
       effort: 'high',
     });
+  });
+
+  it('applies changed instructions or language without losing the discussion', async () => {
+    const api = makeApi(
+      vi.fn<GitHomeAiApi['run']>().mockResolvedValue({
+        status: 'ok',
+        text: 'Because clients need scopes.',
+        threadId: 'native-thread',
+      }),
+    );
+    const thread = new AiDiscussionThread(makeRecord(), api, vi.fn());
+    try {
+      setLanguage('ru');
+      thread.setDraft('Why is this needed?');
+      await thread.submit(() => initialTarget);
+      expect(api.run.mock.calls[0][0]).toMatchObject({
+        language: 'ru',
+        systemPrompt: 'Answer more simply and concisely',
+      });
+
+      vi.mocked(getCodexSystemPrompt).mockReturnValueOnce('Use one paragraph.');
+      thread.setDraft('Can you explain more?');
+      await thread.submit(() => initialTarget);
+      const second = api.run.mock.calls[1][0];
+      expect(second.threadId).toBeUndefined();
+      expect(second.systemPrompt).toBe('Use one paragraph.');
+      expect(JSON.parse(second.context).conversationHistory).toHaveLength(1);
+
+      setLanguage('fr');
+      vi.mocked(getCodexSystemPrompt).mockReturnValueOnce('Use one paragraph.');
+      thread.setDraft('What about tests?');
+      await thread.submit(() => initialTarget);
+      const third = api.run.mock.calls[2][0];
+      expect(third.threadId).toBeUndefined();
+      expect(third.language).toBe('fr');
+      expect(JSON.parse(third.context).conversationHistory).toHaveLength(2);
+      expect(thread.history.messages).toHaveLength(3);
+    } finally {
+      setLanguage('en');
+    }
   });
 
   it('uses a new native session and carries both revisions and UI history across changes', async () => {

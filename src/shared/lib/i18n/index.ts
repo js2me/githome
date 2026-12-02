@@ -1,18 +1,12 @@
 import { createInstance } from 'i18next';
 import { observable, runInAction } from 'mobx';
+import { isLanguage, type Language, languages } from './language';
 import en from './locales/en.json';
 import fr from './locales/fr.json';
 import ru from './locales/ru.json';
 import zhCN from './locales/zh-CN.json';
 
-export const languages = {
-  en: 'English',
-  ru: 'Русский',
-  fr: 'Français',
-  'zh-CN': '简体中文',
-} as const;
-
-export type Language = keyof typeof languages;
+export { type Language, languages } from './language';
 export type MessageKey = keyof typeof en;
 type PluralKey<S> = S extends `${infer Key}_other` ? Key : never;
 
@@ -24,10 +18,6 @@ const intlLocales: Record<Language, string> = {
   fr: 'fr-FR',
   'zh-CN': 'zh-CN',
 };
-
-function isLanguage(value: unknown): value is Language {
-  return typeof value === 'string' && Object.hasOwn(languages, value);
-}
 
 export function readLanguage(storage?: Pick<Storage, 'getItem'>): Language {
   try {

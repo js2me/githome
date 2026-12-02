@@ -8,6 +8,7 @@ export interface AiMessage {
 
 export interface AiHistory {
   threadId?: string;
+  instructionsKey?: string;
   messages: AiMessage[];
 }
 
@@ -31,6 +32,10 @@ export function parseAiHistory(value: unknown): AiHistory {
     return {
       threadId:
         typeof history.threadId === 'string' ? history.threadId : undefined,
+      ...(typeof history.instructionsKey === 'string' &&
+        /^[a-f0-9]{64}$/.test(history.instructionsKey) && {
+          instructionsKey: history.instructionsKey,
+        }),
       messages: history.messages.flatMap((message) =>
         typeof message?.id === 'string' &&
         typeof message.question === 'string' &&

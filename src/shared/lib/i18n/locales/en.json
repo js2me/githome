@@ -874,6 +874,8 @@
   "settings.integrations": "Integrations",
   "settings.codexDescription": "Discuss changes in a private GitHome thread. Git is needed to check out the reviewed commit. The provider configured in Codex processes the review context and the code Codex reads.",
   "settings.codexEnable": "Enable Codex CLI",
+  "settings.codexSystemPrompt": "System prompt",
+  "settings.codexSystemPromptDescription": "Applies to all Codex tasks. Replies use the selected interface language.",
   "settings.codexModels": "Models by task",
   "settings.codexModelsDescription": "Choose a model and reasoning effort separately for each task. Keep the defaults to follow Codex settings.",
   "settings.codexModel": "Model",

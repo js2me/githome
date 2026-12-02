@@ -1,7 +1,10 @@
 import { actionBound, observable, observableRef, runInAction } from 'mobx';
-import { getCodexSelection } from '@/shared/lib/ai/preferences';
+import {
+  getCodexSelection,
+  getCodexSystemPrompt,
+} from '@/shared/lib/ai/preferences';
 import type { GitHomeAiApi } from '@/shared/lib/ai/types';
-import { t } from '@/shared/lib/i18n';
+import { getLanguage, t } from '@/shared/lib/i18n';
 import {
   type AiThreadStatus,
   type AiThreadTarget,
@@ -15,6 +18,16 @@ import { inferAiTask } from './infer-task';
 export type AiTargetResolver = (
   signal: AbortSignal,
 ) => AiThreadTarget | Promise<AiThreadTarget>;
+
+async function getInstructionsKey(systemPrompt: string, language: string) {
+  const encoded = new TextEncoder().encode(
+    JSON.stringify([language, systemPrompt]),
+  );
+  const hash = await crypto.subtle.digest('SHA-256', encoded);
+  return Array.from(new Uint8Array(hash), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
 
 export class AiDiscussionThread {
   @observable accessor draft: string;
@@ -68,6 +81,8 @@ export class AiDiscussionThread {
     const question = this.draft.trim();
     const task = inferAiTask(question);
     const selection = getCodexSelection(task);
+    const systemPrompt = getCodexSystemPrompt().trim();
+    const language = getLanguage();
     this.requestId = requestId;
     this.requestStarted = false;
     const controller = new AbortController();
@@ -77,7 +92,10 @@ export class AiDiscussionThread {
     this.error = null;
     let unsubscribe: (() => void) | undefined;
     try {
-      const resolved = await resolveTarget(controller.signal);
+      const [resolved, instructionsKey] = await Promise.all([
+        resolveTarget(controller.signal),
+        getInstructionsKey(systemPrompt, language),
+      ]);
       if (this.requestId !== requestId) return;
       if (resolved.snapshot.revision !== resolved.context.workspace.revision) {
         throw new Error('The latest diff does not match the review checkout');
@@ -94,9 +112,12 @@ export class AiDiscussionThread {
         this.status = target.status;
       });
       const { original, latest, history } = this.record;
-      const threadId = isSameAiRevision(latest, target.snapshot)
-        ? history.threadId
-        : undefined;
+      // Codex cannot replace developer instructions in a live native thread.
+      const threadId =
+        isSameAiRevision(latest, target.snapshot) &&
+        history.instructionsKey === instructionsKey
+          ? history.threadId
+          : undefined;
       const serialized = serializeAiTarget(
         target,
         latest,
@@ -119,6 +140,8 @@ export class AiDiscussionThread {
         ...selection,
         threadId,
         workspace: target.context.workspace,
+        systemPrompt,
+        language,
         question,
         context: serialized,
       });
@@ -142,6 +165,7 @@ export class AiDiscussionThread {
               : (this.record.lastAttached ?? original),
           history: {
             threadId: result.threadId,
+            instructionsKey,
             messages: [
               ...this.history.messages,
               { id: requestId, question, answer: result.text },
