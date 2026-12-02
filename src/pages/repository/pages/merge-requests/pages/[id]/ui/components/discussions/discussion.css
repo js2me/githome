@@ -26,6 +26,10 @@
   gap: var(--discussion-gap);
 }
 
+.mr-discussion-timeline :is([data-mr-note-id], [data-mr-discussion-id], [data-mr-discussion-stack]) {
+  scroll-margin-top: calc(var(--diff-sticky-top) + 8px);
+}
+
 .mr-discussion-entry + .mr-discussion-entry {
   margin-block-start: 0.875rem;
 }

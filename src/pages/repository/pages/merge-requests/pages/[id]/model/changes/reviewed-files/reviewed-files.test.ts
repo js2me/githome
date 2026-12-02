@@ -10,7 +10,12 @@ import {
 import {
   formatReviewedFiles,
   readReviewedFiles,
+  readReviewNote,
 } from '@/shared/lib/reviewed-files/note';
+import {
+  getDiscussionCursor,
+  getDiscussionScrollTarget,
+} from './discussion-cursor';
 import { findReviewedFilesNote } from './reviewed-files-note';
 
 const file = {
@@ -59,6 +64,67 @@ describe('review note', () => {
     expect(findReviewedFilesNote(notes, 2)?.id).toBe(6);
     expect(findReviewedFilesNote(notes, null)).toBeUndefined();
     expect(readReviewedFiles(body.replace('[{', '[null,{'))).toBeNull();
+  });
+
+  it('keeps reading legacy file notes and round-trips compact review activity', () => {
+    const openedAt = '2026-12-02T15:00:00.000Z';
+    const seen = [Date.parse(openedAt), 42] as const;
+    const next = formatReviewedFiles([file], { openedAt, seen });
+    expect(readReviewNote(body)?.activity).toEqual({});
+    expect(readReviewNote(next)).toEqual({
+      files: [file],
+      activity: { openedAt, seen },
+    });
+    expect(findReviewedFilesNote([discussion(42, 1, next)], 1)?.body).toBe(
+      next,
+    );
+  });
+});
+
+describe('discussion cursor', () => {
+  it('tracks replies and edits, not own comments or eyes notes', () => {
+    const created_at = '2026-12-01T15:00:00Z';
+    const updated_at = '2026-12-02T15:00:00Z';
+    const later = '2026-12-03T15:00:00Z';
+    const entry = discussion(3, 2, 'Thread', false);
+    const first = { ...entry.notes[0], created_at, updated_at: created_at };
+    entry.notes = [
+      first,
+      { ...first, id: 5, updated_at },
+      { ...first, id: 6, created_at: updated_at },
+      { ...first, id: 7, updated_at: later, body },
+      { ...first, id: 8, updated_at: later, author: { id: 1 } },
+    ];
+    expect(getDiscussionCursor([entry], 1)).toEqual([
+      Date.parse(updated_at),
+      6,
+    ]);
+    entry.notes[0] = { ...first, updated_at: later };
+    expect(getDiscussionCursor([entry], 1)).toEqual([Date.parse(later), 3]);
+  });
+
+  it('jumps to the first unread update, or the latest when there is no unread boundary', () => {
+    const date = '2026-12-02T15:00:00Z';
+    const time = Date.parse(date);
+    const entry = discussion(3, 2, 'Thread', false);
+    const first = { ...entry.notes[0], created_at: date, updated_at: date };
+    entry.notes = [
+      first,
+      { ...first, id: 4, author: { id: 1 } },
+      { ...first, id: 5 },
+      { ...first, id: 6 },
+      { ...first, id: 7, body },
+    ];
+    expect(getDiscussionScrollTarget([entry], 1, [time, 3])).toEqual({
+      discussionId: entry.id,
+      noteId: 5,
+    });
+    for (const seen of [undefined, [time, 6] as const]) {
+      expect(getDiscussionScrollTarget([entry], 1, seen)).toEqual({
+        discussionId: entry.id,
+        noteId: 6,
+      });
+    }
   });
 });
 

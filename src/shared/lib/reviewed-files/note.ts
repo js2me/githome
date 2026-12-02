@@ -9,16 +9,45 @@ export interface ReviewedFile {
   fingerprint: string;
 }
 
-export const readReviewedFiles = (body: string): ReviewedFile[] | null => {
+export type DiscussionCursor = readonly [time: number, noteId: number];
+
+export interface ReviewActivity {
+  openedAt?: string;
+  seen?: DiscussionCursor;
+}
+
+export const compareDiscussionCursors = (
+  left: DiscussionCursor,
+  right?: DiscussionCursor,
+) => (right ? left[0] - right[0] || left[1] - right[1] : 1);
+
+export const mergeReviewActivity = (
+  current: ReviewActivity = {},
+  added: ReviewActivity = {},
+): ReviewActivity => ({
+  openedAt:
+    added.openedAt && (!current.openedAt || added.openedAt > current.openedAt)
+      ? added.openedAt
+      : current.openedAt,
+  seen:
+    added.seen && compareDiscussionCursors(added.seen, current.seen) > 0
+      ? added.seen
+      : current.seen,
+});
+
+export const readReviewNote = (body: string) => {
   const value = body.trim();
   if (!value.startsWith(PREFIX) || !value.endsWith(SUFFIX)) {
     return null;
   }
 
   try {
-    const files: unknown = JSON.parse(
-      value.slice(PREFIX.length, -SUFFIX.length),
-    );
+    const payload = JSON.parse(value.slice(PREFIX.length, -SUFFIX.length)) as {
+      f?: unknown;
+      o?: unknown;
+      s?: unknown;
+    } | null;
+    const files = Array.isArray(payload) ? payload : payload?.f;
     if (
       !Array.isArray(files) ||
       !files.every(
@@ -35,14 +64,41 @@ export const readReviewedFiles = (body: string): ReviewedFile[] | null => {
       return null;
     }
 
-    return files;
+    const openedAt = payload?.o;
+    const seen = payload?.s;
+    const activity: ReviewActivity = {
+      openedAt:
+        typeof openedAt === 'string' &&
+        Number.isFinite(Date.parse(openedAt)) &&
+        new Date(openedAt).toISOString() === openedAt
+          ? openedAt
+          : undefined,
+      seen:
+        Array.isArray(seen) &&
+        seen.length === 2 &&
+        seen.every((value) => Number.isSafeInteger(value) && value > 0)
+          ? [seen[0], seen[1]]
+          : undefined,
+    };
+    return { files: files as ReviewedFile[], activity };
   } catch {
     return null;
   }
 };
 
-export const formatReviewedFiles = (files: Iterable<ReviewedFile>) => {
-  const json = JSON.stringify([...files])
+export const readReviewedFiles = (body: string) =>
+  readReviewNote(body)?.files ?? null;
+
+export const formatReviewedFiles = (
+  files: Iterable<ReviewedFile>,
+  activity?: ReviewActivity,
+) => {
+  const list = [...files];
+  const json = JSON.stringify(
+    activity?.openedAt || activity?.seen
+      ? { f: list, o: activity.openedAt, s: activity.seen }
+      : list,
+  )
     .replaceAll('<', '\\u003c')
     .replaceAll('>', '\\u003e');
   return `${PREFIX}${json}${SUFFIX}`;

@@ -17,7 +17,10 @@ export const DiscussionSystemEventStack = withPropsViewModel(
     const count = notes.length;
 
     return (
-      <li className="mr-discussion-entry">
+      <li
+        className="mr-discussion-entry"
+        data-mr-discussion-stack={notes.map(({ id }) => id).join(' ')}
+      >
         <details
           className="mr-discussion-stack-details"
           data-discussion-event-stack=""

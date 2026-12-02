@@ -403,6 +403,12 @@ let filePanePath;
 let reviewNote;
 const sourceReviewDiscussions = [];
 const reviewWrites = [];
+const readReviewPayload = body =>
+  JSON.parse(body?.match(/<!-- githome-reviewed-files:v1\n(.+)\n-->/)?.[1] ?? 'null');
+const reviewedFileRecords = body => {
+  const payload = readReviewPayload(body);
+  return (Array.isArray(payload) ? payload : payload?.f) ?? [];
+};
 const mergeRuns = new Map([
   ['173', { ...mr(173, 'Ready to merge', AUTHORS[0]), draft: false }],
   ['174', { ...mr(174, 'Runs on a train', AUTHORS[0]), draft: false }],
@@ -643,7 +649,9 @@ const route = (url, postData, token, method) => {
   if (p === reviewNotesPath && method === 'POST' || p === reviewNotesPath + '/901' && method === 'PUT') {
     const { body } = JSON.parse(postData);
     const now = new Date().toISOString();
-    reviewWrites.push(method);
+    if (JSON.stringify(reviewedFileRecords(reviewNote?.body)) !== JSON.stringify(reviewedFileRecords(body))) {
+      reviewWrites.push(method);
+    }
     reviewNote = { id: 901, body, author: accountProfiles.get(token), created_at: reviewNote?.created_at ?? now, updated_at: now };
     return reviewNote;
   }
@@ -3254,8 +3262,8 @@ try {
     await hasReviewedAccent(1) && await hasReviewedAccent(2));
   await waitForSavedReview(1, true);
   await waitForSavedReview(2, true);
-  const payload = JSON.parse(reviewNote.body.match(/<!-- githome-reviewed-files:v1\n(.+)\n-->/)?.[1] ?? 'null');
-  check('reviewing two files quickly saves them together in one request', reviewWrites.join(',') === 'POST' &&
+  const payload = reviewedFileRecords(reviewNote.body);
+  check('reviewing two files quickly saves them together in one request', reviewWrites.length === 1 &&
     reviewNote.body.startsWith('👀\n\n') && payload?.length === 2 &&
     payload[0].path === tsxChange.new_path && payload[1].path === generatedChange.new_path &&
     payload.every(file => file.commit === reviewHead && /^[0-9a-f]{64}$/.test(file.fingerprint)));
@@ -3293,7 +3301,7 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReview(2, false);
   check('manually clearing a mark updates the same note and persists after reload',
-    reviewWrites.join(',') === 'POST,PUT' && !reviewNote.body.includes(generatedChange.new_path));
+    reviewWrites.length === 2 && reviewWrites[1] === 'PUT' && !reviewNote.body.includes(generatedChange.new_path));
 } catch (error) {
   check('reviewed file marks are synchronized with GitLab', false, error.stack ?? String(error));
 } finally {

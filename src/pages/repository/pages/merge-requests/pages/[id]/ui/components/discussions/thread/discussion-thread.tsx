@@ -20,6 +20,7 @@ export const DiscussionThread = withPropsViewModel(
   ({ model }) => {
     const {
       discussion,
+      scrollTarget: _scrollTarget,
       mergeRequestUrl,
       getNoteVersionHint,
       getDiffContext,
@@ -164,7 +165,11 @@ export const DiscussionThread = withPropsViewModel(
                   {replies.map((note) => {
                     const hint = position && getNoteVersionHint(note, position);
                     return hint ? (
-                      <div className="mr-discussion-version-note" key={note.id}>
+                      <div
+                        className="mr-discussion-version-note"
+                        data-mr-note-id={note.id}
+                        key={note.id}
+                      >
                         <DiffThreadVersionHint {...hint} />
                       </div>
                     ) : note.system ? (

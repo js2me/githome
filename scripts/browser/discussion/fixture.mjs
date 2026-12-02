@@ -152,10 +152,24 @@ export const createFixture = () => {
   const historyReads = [];
   let nextReplyId = 110;
   let rejectNextReply = false;
+  let reviewNote;
+  let latestReplyTime = 0;
 
   return {
     writes,
     historyReads,
+    get reviewNote() { return reviewNote; },
+    addUnreadReply(discussionId) {
+      latestReplyTime = Math.max(latestReplyTime, Date.now(), Date.parse(lineChange.date),
+        Date.parse(systemTimeline.at(-1).date)) + 1;
+      const now = new Date(latestReplyTime).toISOString();
+      const reply = {
+        id: nextReplyId++, body: 'New reply in an existing thread.',
+        author: lineChange.author, created_at: now, updated_at: now,
+      };
+      discussions.find(({ id }) => id === discussionId).notes.push(reply);
+      return reply;
+    },
     rejectNextReply() {
       rejectNextReply = true;
     },
@@ -187,7 +201,17 @@ export const createFixture = () => {
           : text;
         result = { html: `<p>${html}</p>` };
       }
-      else if (path === discussionPath) result = discussions;
+      else if (path === discussionPath) result = reviewNote
+        ? [...discussions, { id: 'eyes', individual_note: true, notes: [reviewNote] }]
+        : discussions;
+      else if ((path === `${mrApiPath}/notes` && method === 'POST') ||
+               (path === `${mrApiPath}/notes/1000` && method === 'PUT')) {
+        const { body } = JSON.parse(request.postData());
+        const now = new Date().toISOString();
+        result = reviewNote = {
+          id: 1000, body, author, created_at: reviewNote?.created_at ?? now, updated_at: now,
+        };
+      }
       else if (path === `${discussionPath}/91/notes` && method === 'POST') {
         const payload = JSON.parse(request.postData());
         writes.push({ method, path, payload });

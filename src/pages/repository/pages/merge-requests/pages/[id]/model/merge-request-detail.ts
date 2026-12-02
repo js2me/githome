@@ -1,4 +1,11 @@
-import { actionBound, compareShallow, computed, reaction } from 'mobx';
+import {
+  actionBound,
+  compareShallow,
+  computed,
+  observable,
+  observableRef,
+  reaction,
+} from 'mobx';
 import { createRef } from 'yummies/mobx';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import type { GitLabNoteDC, GitLabNotePositionDC } from '@/shared/api/gitlab';
@@ -21,6 +28,7 @@ import { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
 import { MobileFilesPane } from '@/shared/ui/review-workspace/model/mobile-files-pane';
 import { AutoReviewMode } from '@/widgets/code-review';
 import { MrCommits } from './changes/mr-commits';
+import type { DiscussionScrollTarget } from './changes/reviewed-files/discussion-cursor';
 import { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs';
 import type { MergeRequestPageVM } from './index';
 import { MrMerge } from './merge/mr-merge';
@@ -71,6 +79,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   readonly closeMrDialog = createRef<HTMLDialogElement>();
   readonly commitPicker = createRef<HTMLDetailsElement>();
   readonly commitsPanel = createRef<HTMLDivElement>();
+  readonly discussionPanel = createRef<HTMLDivElement>();
   readonly reviewSession =
     this.parentViewModel.globals.navigation.mergeRequests.reviewSession(
       this.parentViewModel.globals.navigation.mergeRequests.activeItemId,
@@ -110,6 +119,10 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   readonly filesPane = new MrFilesPane(this.reviewSession);
   readonly autoReview = new AutoReviewMode(this.reviewSession.autoReview);
   private scrollFrame = 0;
+  private discussionScrollPending = false;
+  @observableRef accessor discussionScrollTarget:
+    | DiscussionScrollTarget
+    | undefined = undefined;
 
   @actionBound
   async replyToDiscussion(discussionId: string, body: string) {
@@ -298,7 +311,49 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   @actionBound
   setOverviewPanel(panel: MergeRequestDetailVM['overviewPanel']) {
     this.reviewSession.overviewPanel = panel;
+    this.discussionScrollPending = panel === 'discussion';
+    if (this.discussionScrollPending) {
+      this.scrollToDiscussionUpdate();
+    } else {
+      this.discussionScrollTarget = undefined;
+    }
     if (panel === 'commits') this.commits.load();
+  }
+
+  @computed
+  private get canScrollToDiscussion() {
+    const info = this.parentViewModel.mrInfo;
+    const query = info.mergeRequestDiscussionsQuery;
+    return (
+      !query.isPending &&
+      !query.isFetching &&
+      (!query.hasNextPage || Boolean(query.error)) &&
+      !info.currentUserQuery.isPending
+    );
+  }
+
+  private scrollToDiscussionUpdate() {
+    if (!this.discussionScrollPending || !this.canScrollToDiscussion) return;
+    this.discussionScrollPending = false;
+    const target =
+      this.parentViewModel.mrInfo.reviewedFiles.getDiscussionScrollTarget();
+    this.discussionScrollTarget = target;
+    if (target) {
+      this.scheduleScroll(() => {
+        if (this.discussionScrollTarget !== target) return;
+        const root = this.discussionPanel.current;
+        if (!root) return;
+
+        const { noteId, discussionId } = target;
+        const note = root.querySelector(`[data-mr-note-id="${noteId}"]`);
+        const anchor = note?.getClientRects().length
+          ? note
+          : root.querySelector(
+              `[data-mr-discussion-id="${CSS.escape(discussionId)}"], [data-mr-discussion-stack~="${noteId}"]`,
+            );
+        anchor?.scrollIntoView({ block: 'start', inline: 'nearest' });
+      });
+    }
   }
 
   @actionBound
@@ -357,6 +412,36 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
 
   willMount() {
     const info = this.parentViewModel.mrInfo;
+    const openedAt = new Date().toISOString();
+    const visible = observable.box(!document.hidden);
+    document.addEventListener(
+      'visibilitychange',
+      () => visible.set(!document.hidden),
+      { signal: this.unmountSignal },
+    );
+    reaction(
+      () =>
+        [
+          info.reviewedFiles.isReady &&
+            !info.mergeRequestDiscussionsQuery.isFetching,
+          this.canScrollToDiscussion,
+          this.overviewPanel === 'discussion' &&
+          !this.mobileFiles.isOpen &&
+          visible.get()
+            ? info.reviewedFiles.discussionCursor
+            : undefined,
+        ] as const,
+      ([ready, , seen]) => {
+        // Pick the unread target before saving the new read position.
+        this.scrollToDiscussionUpdate();
+        if (ready) info.reviewedFiles.saveActivity({ openedAt, seen });
+      },
+      {
+        fireImmediately: true,
+        signal: this.unmountSignal,
+        equals: compareShallow,
+      },
+    );
     reaction(
       () => {
         const { file } = this.parentViewModel.globals.query.data;

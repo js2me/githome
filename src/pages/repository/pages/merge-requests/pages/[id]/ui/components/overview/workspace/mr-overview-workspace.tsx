@@ -16,7 +16,8 @@ import { MrCommitList } from './mr-commit-list';
 
 export const MrOverviewWorkspace = observer(
   ({ model }: { model: MergeRequestDetailVM }) => {
-    const detail = model.parentViewModel.mrInfo.detailView;
+    const { mrInfo } = model.parentViewModel;
+    const detail = mrInfo.detailView;
     if (!detail) return null;
     const { mergeRequest } = detail;
     const { commits } = model;
@@ -68,6 +69,7 @@ export const MrOverviewWorkspace = observer(
         panel={model.overviewPanel}
         onSelectPanel={model.setOverviewPanel}
         discussionCount={mergeRequest.user_notes_count || null}
+        hasUnreadDiscussion={mrInfo.reviewedFiles.hasUnreadDiscussion}
         commitCount={model.metadata.metadata.data?.commitCount ?? commits.count}
         description={
           description ? (

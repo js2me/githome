@@ -9,10 +9,20 @@ import {
   getFileReviewFingerprint,
   getReviewedFilePath,
 } from '@/shared/lib/reviewed-files/fingerprint';
-import { readReviewedFiles } from '@/shared/lib/reviewed-files/note';
+import {
+  compareDiscussionCursors,
+  mergeReviewActivity,
+  type ReviewActivity,
+  readReviewedFiles,
+  readReviewNote,
+} from '@/shared/lib/reviewed-files/note';
 import { ReviewSaveBatch } from '@/shared/lib/reviewed-files/save-batch';
 import type { Globals } from '@/shared/model/globals';
 import type { MrInfoModel, MrInfoModelParams } from '../../mr-info';
+import {
+  getDiscussionCursor,
+  getDiscussionScrollTarget,
+} from './discussion-cursor';
 import { findReviewedFilesNote } from './reviewed-files-note';
 
 const createBatches = () =>
@@ -104,6 +114,49 @@ export class ReviewedFiles {
     );
   }
 
+  @computed
+  get discussionCursor() {
+    const userId = this.info.currentUserId;
+    return userId === null
+      ? undefined
+      : getDiscussionCursor(this.info.mergeRequestDiscussions ?? [], userId);
+  }
+
+  @computed
+  private get activity() {
+    const saved = this.note && readReviewNote(this.note.body)?.activity;
+    return mergeReviewActivity(saved, this.batch?.pendingActivity);
+  }
+
+  @computed
+  get hasUnreadDiscussion() {
+    const cursor = this.discussionCursor;
+    return Boolean(
+      this.isReady &&
+        cursor &&
+        compareDiscussionCursors(cursor, this.activity.seen) > 0,
+    );
+  }
+
+  getDiscussionScrollTarget() {
+    return getDiscussionScrollTarget(
+      this.info.mergeRequestDiscussions ?? [],
+      this.info.currentUserId,
+      this.activity.seen,
+    );
+  }
+
+  @actionBound
+  saveActivity(activity: ReviewActivity) {
+    const current = this.activity;
+    const merged = mergeReviewActivity(current, activity);
+    if (merged.openedAt === current.openedAt && merged.seen === current.seen)
+      return;
+
+    const writer = this.getWriter();
+    if (writer) writer.batch.enqueueActivity(activity, writer.context);
+  }
+
   pendingStatus(path: string, head: string, base: string | null) {
     const change = this.batch?.pending.get(path);
     return change?.head === head && change.base === base
@@ -153,15 +206,11 @@ export class ReviewedFiles {
     reviewed: boolean,
     knownFingerprint?: string,
   ) {
-    const connection = this.options.globals.stores.settings.activeConnection;
-    const mr = this.options.params();
-    const scope = this.scope;
-    if (!connection || !mr || !head || !this.isReady) return;
+    if (!head) return;
+    const writer = this.getWriter();
+    if (!writer) return;
 
     const path = getReviewedFilePath(change);
-    const batch = this.batch ?? new ReviewSaveBatch<GitLabNoteDC>();
-    this.batches.set(scope, batch);
-    const initialNote = this.note;
     // Accepted clicks should still save when the MR page is closed.
     const file = reviewed
       ? Promise.resolve(
@@ -169,7 +218,7 @@ export class ReviewedFiles {
             this.fingerprint(change, head, base, new AbortController().signal),
         ).then((fingerprint) => ({ path, commit: head, fingerprint }))
       : Promise.resolve(null);
-    batch.enqueue(
+    writer.batch.enqueue(
       path,
       {
         reviewed,
@@ -180,10 +229,25 @@ export class ReviewedFiles {
           (reason: unknown) => ({ status: 'rejected', reason }),
         ),
       },
-      {
+      writer.context,
+    );
+  }
+
+  private getWriter() {
+    const connection = this.options.globals.stores.settings.activeConnection;
+    const mr = this.options.params();
+    const scope = this.scope;
+    if (!connection || !mr || !this.isReady) return;
+
+    const batch = this.batch ?? new ReviewSaveBatch<GitLabNoteDC>();
+    if (!this.batch) this.batches.set(scope, batch);
+    const initialNote = this.note;
+    return {
+      batch,
+      context: {
         readNote: () =>
           this.scope === scope ? this.note : (batch.note ?? initialNote),
-        saveNote: (body, id) =>
+        saveNote: (body: string, id?: number) =>
           gitlabApi.saveMergeRequestNote(
             connection,
             mr.project.id,
@@ -199,6 +263,6 @@ export class ReviewedFiles {
           }
         },
       },
-    );
+    };
   }
 }

@@ -10,7 +10,7 @@ export const MrDiscussionPanel = observer(
     const info = model.parentViewModel.mrInfo;
     const { markdownScope } = model;
     return (
-      <div className="grid min-w-0 gap-4">
+      <div ref={model.discussionPanel} className="grid min-w-0 gap-4">
         {info.mergeRequestDiscussions === null ? (
           <StatusMessage>{t('common.loading')}</StatusMessage>
         ) : model.activityDiscussions.length ? (
@@ -19,6 +19,7 @@ export const MrDiscussionPanel = observer(
             mergeRequestUrl={info.mergeRequestDetail?.web_url}
             getNoteVersionHint={model.getNoteVersionHint}
             discussions={model.activityDiscussions}
+            scrollTarget={model.discussionScrollTarget}
             getDiffContext={(position) =>
               model.discussionDiffs.forPosition(position)
             }

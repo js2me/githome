@@ -17,7 +17,7 @@ export const DiscussionSystemEvent = observer(
     const { name, username } = note.author ?? {};
     const author = name || username || t('review.unknown');
     return (
-      <div className="mr-discussion-system-event">
+      <div className="mr-discussion-system-event" data-mr-note-id={note.id}>
         <span
           className="mr-discussion-event-author"
           title={name && username ? `${name} (@${username})` : author}

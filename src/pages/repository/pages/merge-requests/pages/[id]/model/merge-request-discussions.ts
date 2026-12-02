@@ -10,6 +10,7 @@ import { getLocale } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { DiffThreadVersionHintInfo } from '@/shared/ui/git-diff/model/discussion-rows';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
+import type { DiscussionScrollTarget } from './changes/reviewed-files/discussion-cursor';
 import type { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs';
 
 export const getDiscussionPosition = (discussion: GitLabDiscussionDC) =>
@@ -81,7 +82,10 @@ export interface DiscussionsProps extends NoteActions {
 }
 
 export class DiscussionThreadVM extends VM<
-  DiscussionsProps & { discussion: GitLabDiscussionDC }
+  DiscussionsProps & {
+    discussion: GitLabDiscussionDC;
+    scrollTarget?: DiscussionScrollTarget;
+  }
 > {
   @observable private accessor expansionOverride: boolean | undefined =
     undefined;
@@ -103,6 +107,13 @@ export class DiscussionThreadVM extends VM<
         this.expansionOverride = undefined;
       },
       { signal: this.unmountSignal },
+    );
+    reaction(
+      () => this.payload.scrollTarget,
+      (target) => {
+        if (target) this.expansionOverride = true;
+      },
+      { signal: this.unmountSignal, fireImmediately: true },
     );
   }
 

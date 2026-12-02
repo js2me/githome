@@ -2,8 +2,10 @@ import { actionBound, observable, observableRef, runInAction } from 'mobx';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import {
   formatReviewedFiles,
+  mergeReviewActivity,
+  type ReviewActivity,
   type ReviewedFile,
-  readReviewedFiles,
+  readReviewNote,
 } from './note';
 
 const BATCH_WINDOW_MS = 300;
@@ -29,8 +31,10 @@ export class ReviewSaveBatch<Note extends ReviewNote> {
   });
   @observableRef accessor note: Note | undefined = undefined;
   @observableRef accessor failure: { path: string; error: Error } | null = null;
+  @observableRef accessor pendingActivity: ReviewActivity | undefined;
 
   private queued = new Map<string, ReviewChange>();
+  private queuedActivity?: ReviewActivity;
   private context?: SaveContext<Note>;
   private timer?: ReturnType<typeof setTimeout>;
   private writing = false;
@@ -39,8 +43,19 @@ export class ReviewSaveBatch<Note extends ReviewNote> {
   enqueue(path: string, change: ReviewChange, context: SaveContext<Note>) {
     this.pending.set(path, change);
     this.queued.set(path, change);
-    this.context = context;
     this.failure = null;
+    this.schedule(context);
+  }
+
+  @actionBound
+  enqueueActivity(activity: ReviewActivity, context: SaveContext<Note>) {
+    this.queuedActivity = mergeReviewActivity(this.queuedActivity, activity);
+    this.pendingActivity = mergeReviewActivity(this.pendingActivity, activity);
+    this.schedule(context);
+  }
+
+  private schedule(context: SaveContext<Note>) {
+    this.context = context;
     if (this.timer === undefined && !this.writing) {
       this.timer = setTimeout(this.flush, BATCH_WINDOW_MS);
     }
@@ -50,12 +65,12 @@ export class ReviewSaveBatch<Note extends ReviewNote> {
   async flush() {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
-    if (this.writing || !this.context || !this.queued.size) return;
+    if (this.writing || !this.context) return;
 
-    const context = this.context;
-    const changes = this.queued;
+    const { context, queued: changes, queuedActivity } = this;
     this.context = undefined;
     this.queued = new Map();
+    this.queuedActivity = undefined;
     this.writing = true;
 
     const complete = new Map<string, ReviewChange>();
@@ -68,7 +83,8 @@ export class ReviewSaveBatch<Note extends ReviewNote> {
         })),
       );
       const note = context.readNote();
-      const savedFiles = (note && readReviewedFiles(note.body)) || [];
+      const previous = note ? readReviewNote(note.body) : null;
+      const savedFiles = previous?.files ?? [];
       const files = new Map(savedFiles.map((file) => [file.path, file]));
       for (const { path, change, result } of prepared) {
         if (this.pending.get(path) !== change) continue;
@@ -84,11 +100,15 @@ export class ReviewSaveBatch<Note extends ReviewNote> {
         }
       }
 
-      const body = formatReviewedFiles(files.values());
+      const activity = mergeReviewActivity(previous?.activity, queuedActivity);
+      const body = formatReviewedFiles(files.values(), activity);
       const saved =
-        body !== formatReviewedFiles(savedFiles)
+        body !== formatReviewedFiles(savedFiles, previous?.activity)
           ? await context.saveNote(body, note?.id)
           : undefined;
+      if (saved && (!Number.isSafeInteger(saved.id) || saved.body !== body)) {
+        throw new LocalizedError('review.couldNotSaveTheViewedStatus');
+      }
       runInAction(() => {
         if (saved) this.note = saved;
         for (const [path, change] of complete) this.finish(path, change);
@@ -100,7 +120,10 @@ export class ReviewSaveBatch<Note extends ReviewNote> {
       });
     } finally {
       this.writing = false;
-      if (this.queued.size) void this.flush();
+      runInAction(() => {
+        this.pendingActivity = this.queuedActivity;
+      });
+      if (this.context) void this.flush();
     }
   }
 

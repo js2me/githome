@@ -785,6 +785,7 @@
   "review.mergeRequestComment": "Merge request comment",
   "review.mergeRequestFilters": "Merge request filters",
   "review.mergeRequestSections": "Merge request sections",
+  "review.unreadDiscussion": "Unread discussion activity",
   "review.mergeRequestSummary": "Merge request summary",
   "review.merged": "Merged",
   "review.merged2": "Merged",

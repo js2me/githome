@@ -28,6 +28,7 @@ interface RequestReviewProps {
   panel: ReviewPanel;
   onSelectPanel: (panel: ReviewPanel) => void;
   discussionCount?: number | null;
+  hasUnreadDiscussion?: boolean;
   commitCount: number | null;
   description?: ReactNode;
   discussion: ReactNode;
@@ -49,6 +50,7 @@ export const RequestReview = observer(
     panel,
     onSelectPanel,
     discussionCount = null,
+    hasUnreadDiscussion = false,
     commitCount,
     description,
     discussion,
@@ -88,6 +90,7 @@ export const RequestReview = observer(
                   id: 'discussion',
                   label: t('workbench.discussion'),
                   count: discussionCount,
+                  unread: hasUnreadDiscussion,
                 },
                 {
                   id: 'commits',

@@ -785,6 +785,7 @@
   "review.mergeRequestComment": "Commentaire sur la demande de fusion",
   "review.mergeRequestFilters": "Filtres des demandes de fusion",
   "review.mergeRequestSections": "Rubriques de la demande de fusion",
+  "review.unreadDiscussion": "Activité de discussion non lue",
   "review.mergeRequestSummary": "Résumé de la demande de fusion",
   "review.merged": "Fusionnée",
   "review.merged2": "Fusionnées",

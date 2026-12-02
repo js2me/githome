@@ -11,6 +11,7 @@ export function ReviewSegments({
     id: ReviewPanel;
     label: string;
     count: number | null;
+    unread?: boolean;
   }>;
   current: ReviewPanel;
   onSelect: (id: ReviewPanel) => void;
@@ -21,7 +22,7 @@ export function ReviewSegments({
       role="group"
       aria-label={t('review.mergeRequestSections')}
     >
-      {panels.map(({ id, label, count }) => (
+      {panels.map(({ id, label, count, unread }) => (
         <button
           key={id}
           type="button"
@@ -30,6 +31,11 @@ export function ReviewSegments({
         >
           {label}
           {count != null && <span className="text-fg-muted">{count}</span>}
+          {unread && (
+            <span className="mr-segment-unread">
+              <span className="sr-only">{t('review.unreadDiscussion')}</span>
+            </span>
+          )}
         </button>
       ))}
     </div>

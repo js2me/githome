@@ -45,7 +45,7 @@ export const DiscussionNote = withPropsViewModel(
     const noteDeleteError =
       deleteNoteErrorKey === noteKey ? deleteNoteError : null;
     return (
-      <div className="mr-discussion-note">
+      <div className="mr-discussion-note" data-mr-note-id={note.id}>
         {showAvatar && <AuthorAvatar note={note} />}
 
         <div className="flex min-w-0 flex-1 flex-col gap-2">

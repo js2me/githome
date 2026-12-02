@@ -795,6 +795,7 @@
   "review.mergeRequestComment": "Комментарий к merge request",
   "review.mergeRequestFilters": "Фильтры merge requests",
   "review.mergeRequestSections": "Разделы merge request",
+  "review.unreadDiscussion": "Есть непрочитанное в обсуждении",
   "review.mergeRequestSummary": "Сводка merge request",
   "review.merged": "Влит",
   "review.merged2": "Слитые",

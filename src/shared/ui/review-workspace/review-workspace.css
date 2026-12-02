@@ -93,6 +93,14 @@
   color: var(--color-fg-default);
 }
 
+.mr-segment-unread {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-accent-blue);
+}
+
 .mr-commit-row {
   display: flex;
   width: 100%;

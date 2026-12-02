@@ -780,6 +780,7 @@
   "review.mergeRequestComment": "合并请求评论",
   "review.mergeRequestFilters": "合并请求筛选条件",
   "review.mergeRequestSections": "合并请求栏目",
+  "review.unreadDiscussion": "有未读讨论动态",
   "review.mergeRequestSummary": "合并请求摘要",
   "review.merged": "已合并",
   "review.merged2": "已合并",

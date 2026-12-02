@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { mockProxy } from '../mock-proxy.mjs';
-import { body, createFixture, discussionPath, filePath, host, iid, lineChange, oldFilePath, projectId, systemActivity, systemTimeline } from './fixture.mjs';
+import { body, createFixture, discussionPath, filePath, host, iid, lineChange, mrApiPath, oldFilePath, projectId, systemActivity, systemTimeline } from './fixture.mjs';
 
 const diffRow = '[data-discussion-diff-line]';
 const selectedRow = `${diffRow}[data-selected="true"]`;
@@ -41,10 +41,19 @@ export async function checkDiscussion({ browser, base, check }) {
         activeId: 'discussion',
       }));
     }, host);
+    const notePayload = () => JSON.parse(fixture.reviewNote.body.split('\n')[3]);
+    const waitForNoteWrite = (method) => page.waitForResponse(res =>
+      new URL(res.url()).pathname.includes(`${mrApiPath}/notes`) && res.request().method() === method);
+    const openNote = waitForNoteWrite('POST');
     await page.goto(`${base}/repository/${projectId}/merge-requests/${iid}`, { waitUntil: 'domcontentloaded' });
+    const unread = '.mr-overview-segments .mr-segment-unread';
     const openDiscussion = () => page.locator('.mr-overview-segments button::-p-text(Discussion)').click();
     const pipelines = '[data-request-pipelines]';
     await page.waitForSelector(pipelines);
+    await page.waitForSelector(unread, { visible: true });
+    await openNote;
+    assert.match(notePayload().o, /^\d{4}-\d\d-\d\dT.+Z$/);
+    assert.equal(notePayload().s, undefined, 'opening the MR does not read the discussion');
 
     step = 'keep review, labels and pipelines above the description and discussion on mobile';
     await page.setViewport({ width: 390, height: 844 });
@@ -61,8 +70,12 @@ export async function checkDiscussion({ browser, base, check }) {
         rect?.height > 0 && (index === 0 || blocks[index - 1]?.bottom <= rect.top));
     }, pipelines);
     assert.ok(await mobileOrder());
+    const markRead = waitForNoteWrite('PUT');
     await openDiscussion();
     await page.waitForSelector('.mr-overview-content .mr-discussion-thread');
+    await page.waitForSelector(unread, { hidden: true });
+    await markRead;
+    assert.ok(notePayload().s);
     assert.ok(await mobileOrder());
     check('Mobile MR shows review, labels and pipelines before the description and discussion', true);
 
@@ -367,6 +380,45 @@ export async function checkDiscussion({ browser, base, check }) {
       return query.get('version') === String(version) && query.get('file') === file;
     }, {}, filePath, lineChange.versionId);
     await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('useCurrentSession'));
+    step = 'restore unread state and detect a reply in an existing thread';
+    const openDescription = () => page.locator('.mr-overview-segments button::-p-text(Description)').click();
+    await openDescription();
+    const reopenNote = waitForNoteWrite('PUT');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reopenNote;
+    await page.waitForSelector('.mr-overview-segments', { visible: true });
+    assert.equal(await page.$(unread), null);
+    const reply = fixture.addUnreadReply('93');
+    const newestReply = fixture.addUnreadReply('91');
+    const openWithReply = waitForNoteWrite('PUT');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(unread, { visible: true });
+    await openWithReply;
+    const markReplyRead = waitForNoteWrite('PUT');
+    await openDiscussion();
+    const waitForScrolledNote = id => page.waitForFunction(noteId => {
+      const note = document.querySelector(`.mr-overview-content [data-mr-note-id="${noteId}"]`);
+      const headerBottom = document.querySelector('.workbench-header').getBoundingClientRect().bottom;
+      const top = note?.getBoundingClientRect().top;
+      return top >= headerBottom && top < innerHeight / 2;
+    }, {}, id).catch(async error => {
+      const state = await page.evaluate(noteId => ({
+        note: document.querySelector(`[data-mr-note-id="${noteId}"]`)?.getBoundingClientRect().top,
+        header: document.querySelector('.workbench-header')?.getBoundingClientRect().bottom,
+        scroll: window.scrollY,
+      }), id);
+      throw new Error(`Scroll did not reach note ${id}: ${JSON.stringify(state)}`, { cause: error });
+    });
+    await waitForScrolledNote(reply.id);
+    check('Discussion opens a collapsed thread and scrolls to its first unread reply', true);
+    await page.waitForSelector(unread, { hidden: true });
+    await markReplyRead;
+    assert.deepEqual(notePayload().s, [Date.parse(newestReply.updated_at), newestReply.id]);
+    assert.equal(fixture.reviewNote.id, 1000);
+    check('Discussion unread indicator and opening time persist in the same eyes note', true);
+    await openDiscussion();
+    await waitForScrolledNote(newestReply.id);
+    check('Discussion scrolls to the latest update when no unread activity remains', true);
     assert.deepEqual(errors, []);
     check('Discussion groups repeated system events, shows the original diff and supports thread actions', true);
   } catch (error) {
