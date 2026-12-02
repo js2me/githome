@@ -2441,13 +2441,22 @@ try {
     await page.$eval(editor, textarea => textarea.value === '') && sourceReviewDiscussions.length === 0);
   await page.type(editor, 'Reviewing a range directly from Files');
   await page.keyboard.press('Enter');
-  await page.type(editor, 'Second line');
+  const commentBody = 'Reviewing a range directly from Files\n![image](/uploads/example/image.png) Second line';
+  await page.type(editor, '![image](/uploads/example/image.png) Second line');
+  await page.goBack();
+  await page.waitForFunction(path => location.pathname === path, {}, mrPath);
+  await page.goForward();
+  await page.waitForSelector(editor, { visible: true });
+  check('Back and forward restore the Files line range and its full Markdown draft',
+    await page.$eval(editor, textarea => textarea.value) === commentBody &&
+    await page.$eval(draft, form => form.textContent.includes('2–3')));
+  await page.focus(editor);
   const request = page.waitForRequest(req => req.method() === 'POST' &&
     req.url().endsWith('/merge_requests/157/discussions'), { timeout: 5000 });
   await shortcut();
   const { body, position } = JSON.parse((await request).postData());
   check('Enter adds a newline and Ctrl+Enter submits the line comment',
-    body === 'Reviewing a range directly from Files\nSecond line');
+    body === commentBody);
   check('Files posts a range to the originating MR with exact paths, refs and line positions',
     position.position_type === 'text' && position.head_sha === 'head-sha' &&
     position.base_sha === 'base-sha' && position.start_sha === 'start-sha' &&
@@ -2459,6 +2468,21 @@ try {
   await page.waitForFunction(() =>
     document.querySelector('main article')?.textContent.includes('Reviewing a range directly from Files'));
   check('the new thread appears in Files immediately after posting', true);
+  await page.goBack();
+  await page.waitForFunction(path => location.pathname === path, {}, mrPath);
+  await page.goForward();
+  await page.waitForSelector(lineButton(2), { visible: true });
+  check('Back and forward do not restore a submitted Files draft', !(await page.$(editor)));
+
+  await page.click(lineButton(2));
+  await page.type(editor, 'Discard this draft');
+  await page.click(`${draft} button::-p-text(Отмена)`);
+  await page.waitForSelector(editor, { hidden: true });
+  await page.goBack();
+  await page.waitForFunction(path => location.pathname === path, {}, mrPath);
+  await page.goForward();
+  await page.waitForSelector(lineButton(2), { visible: true });
+  check('Back and forward do not restore a canceled Files draft', !(await page.$(editor)));
 
   await page.keyboard.down('Control');
   await page.keyboard.press('f');

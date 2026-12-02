@@ -1,8 +1,16 @@
-import { actionBound, computed, observable, reaction, runInAction } from 'mobx';
+import {
+  actionBound,
+  computed,
+  type ObservableMap,
+  observable,
+  reaction,
+  runInAction,
+} from 'mobx';
 import {
   CreateMrComment,
   MergeRequestGitDiff,
 } from '@/features/merge-requests';
+import type { Workspace } from '@/features/workspace-navigation';
 import { cacheMergeRequestDiscussion } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import {
   createMergeRequestDetailQuery,
@@ -30,16 +38,29 @@ interface Draft {
   body: string;
 }
 
+// Files page models are recreated when navigating away and back.
+const workspaceDrafts = new WeakMap<Workspace, ObservableMap<string, Draft>>();
+
+function getWorkspaceDrafts(workspace: Workspace) {
+  const existing = workspaceDrafts.get(workspace);
+  if (existing) return existing;
+
+  const drafts = observable.map<string, Draft>(undefined, { deep: false });
+  workspaceDrafts.set(workspace, drafts);
+  return drafts;
+}
+
 export class MrSourceComments {
   private readonly detailQuery;
   private readonly discussionsQuery;
   private readonly diff;
   readonly mutation;
-  private readonly drafts = observable.map<string, Draft>();
+  private readonly drafts;
   @observable private accessor postedKey: string | null = null;
 
   constructor(private readonly page: FilesPageVM) {
     const { globals, unmountSignal } = page;
+    this.drafts = getWorkspaceDrafts(globals);
     const params = () => {
       const { projectId } = page;
       const iid = this.iid;
@@ -189,12 +210,9 @@ export class MrSourceComments {
     if (!match) return undefined;
     const position = sourceLinePositions(match.change, match.side);
     if (!position) return undefined;
-    const key = JSON.stringify([
-      this.diff.revision,
-      connection.credentialsRevision,
-      match.side,
-      selectedFilePath,
-    ]);
+    const revision = this.diff.revision;
+    if (!revision) return undefined;
+    const key = JSON.stringify([revision, match.side, selectedFilePath]);
     return { key, position, change: match.change };
   }
 
@@ -248,8 +266,10 @@ export class MrSourceComments {
   }
 
   @actionBound setBody(body: string) {
-    const draft = this.draft;
-    if (draft) draft.body = body;
+    const { context, draft } = this;
+    if (context && draft && draft.body !== body) {
+      this.drafts.set(context.key, { ...draft, body });
+    }
   }
 
   @actionBound cancel() {
@@ -274,7 +294,9 @@ export class MrSourceComments {
     });
     if (!success) return;
     runInAction(() => {
-      this.drafts.delete(context.key);
+      if (this.drafts.get(context.key) === draft) {
+        this.drafts.delete(context.key);
+      }
       this.postedKey = context.key;
     });
   }
