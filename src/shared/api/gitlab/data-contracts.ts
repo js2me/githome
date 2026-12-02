@@ -6,12 +6,16 @@ import type {
   ReviewNotePosition,
 } from '../forge/review-contracts';
 
+export type GitLabVisibility = 'private' | 'internal' | 'public';
+
 export interface GitLabProjectDC {
   id: number;
   name: string;
   path_with_namespace: string;
   web_url: string;
   avatar_url?: string | null;
+  description?: string | null;
+  visibility?: GitLabVisibility;
   last_activity_at?: string | null;
   default_branch?: string | null;
   namespace?: { kind: 'group' | 'user' };
@@ -26,6 +30,7 @@ export interface GitLabGroupDC {
   name: string;
   full_path: string;
   description?: string | null;
+  visibility?: GitLabVisibility;
 }
 
 export interface GitLabMergeRequestDC {

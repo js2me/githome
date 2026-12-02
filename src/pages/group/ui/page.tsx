@@ -57,7 +57,10 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
       )}
       {data &&
         (hasContents ? (
-          <section aria-labelledby="group-tree-title">
+          <section
+            className="group-tree-section"
+            aria-labelledby="group-tree-title"
+          >
             <header className="group-tree-toolbar">
               <h2 id="group-tree-title">{t('group.tree')}</h2>
               {data.subgroups.length > 0 && (
@@ -74,7 +77,19 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
             </header>
             <div className="group-tree-columns" aria-hidden="true">
               <span>{t('group.name')}</span>
-              <span>{t('group.path')}</span>
+              <span className="group-tree-path-heading">{t('group.path')}</span>
+              <span className="group-tree-description">
+                {t('group.description')}
+              </span>
+              <span className="group-tree-default-branch">
+                {t('analytics.defaultBranch')}
+              </span>
+              <span className="group-tree-last-activity">
+                {t('group.lastActivity')}
+              </span>
+              <span className="group-tree-visibility">
+                {t('group.visibility')}
+              </span>
             </div>
             <GroupTree contents={data} tree={model} />
           </section>

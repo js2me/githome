@@ -4,6 +4,7 @@ import type { GroupContents } from '@/shared/api/gitlab/endpoints/groups/get-gro
 import { ProjectAvatar } from '@/shared/ui/project-avatar';
 import type { GroupPageVM } from '../model/page-vm';
 import { GroupTreeBranch } from './group-tree-branch';
+import { GroupTreeDetails } from './group-tree-details';
 
 export function GroupTree({
   contents,
@@ -44,12 +45,12 @@ export function GroupTree({
                 avatarUrl={project.avatar_url}
                 name={project.name}
               />
-              <span className="truncate">{project.name}</span>
+              <span className="truncate" title={project.name}>
+                {project.name}
+              </span>
             </Link>
           </div>
-          <span className="group-tree-path" title={project.path_with_namespace}>
-            {project.path_with_namespace}
-          </span>
+          <GroupTreeDetails item={project} />
         </li>
       ))}
     </ul>

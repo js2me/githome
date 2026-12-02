@@ -5,6 +5,7 @@ import { useId } from 'react';
 import { t } from '@/shared/lib/i18n';
 import { GroupBranchVM } from '../model/group-branch';
 import { GroupTree } from './group-tree';
+import { GroupTreeDetails } from './group-tree-details';
 
 export const GroupTreeBranch = withPropsViewModel(
   GroupBranchVM,
@@ -42,12 +43,12 @@ export const GroupTreeBranch = withPropsViewModel(
               title={group.full_path}
             >
               <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
-              <span className="truncate">{group.name}</span>
+              <span className="truncate" title={group.name}>
+                {group.name}
+              </span>
             </Link>
           </div>
-          <span className="group-tree-path" title={group.full_path}>
-            {group.full_path}
-          </span>
+          <GroupTreeDetails item={group} />
         </div>
         <div id={id} className="group-tree-branch" hidden={!expanded}>
           {expanded &&

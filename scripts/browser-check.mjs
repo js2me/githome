@@ -13,7 +13,7 @@
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
  *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
  *         GITHOME_HOME_KEYBOARD=1 runs only the dashboard keyboard checks
- *         GITHOME_GROUP_TREE=1 runs only the group tree keyboard checks
+ *         GITHOME_GROUP_TREE=1 runs only the group tree checks
  *         GITHOME_REPOSITORY_OVERVIEW=1 runs only the repository overview checks
  *         GITHOME_MR_LIST_REACTIONS=1 runs only the merge request list reaction checks
  *
@@ -54,6 +54,7 @@
  */
 import puppeteer from 'puppeteer-core';
 import { checkDiscussion } from './browser/discussion/check.mjs';
+import { checkGroupTreeColumns } from './browser/group/check-tree-columns.mjs';
 import { checkGroupTreeKeyboard } from './browser/group/check-tree-keyboard.mjs';
 import { checkHistoryGestures } from './browser/history-gestures.mjs';
 import { checkHomeKeyboard } from './browser/home/check-keyboard.mjs';
@@ -169,7 +170,13 @@ const projects = [
   project(3, 'gamma'),
 ];
 const oneui = { id: 401, name: 'oneui', full_path: 'oneui' };
-const frontend = { id: 402, name: 'frontend', full_path: 'oneui/frontend' };
+const frontend = {
+  id: 402,
+  name: 'frontend',
+  full_path: 'oneui/frontend',
+  description: 'Frontend projects',
+  visibility: 'internal',
+};
 const delivery = { id: 404, name: 'Delivery', full_path: 'oneui/frontend/delivery' };
 const nova = {
   ...project(4, 'nova'),
@@ -1352,8 +1359,11 @@ if (homeKeyboardOnly || groupTreeOnly) {
       await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
       await checkHomeKeyboard({ page, check });
     }
-    if (groupTreeOnly) await checkGroupTreeKeyboard({ page, base: BASE, check });
-    check('keyboard navigation has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+    if (groupTreeOnly) {
+      await checkGroupTreeColumns({ page, base: BASE, check });
+      await checkGroupTreeKeyboard({ page, base: BASE, check });
+    }
+    check('dashboard or group tree has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } finally {
     await browser.close();
   }
@@ -4858,6 +4868,7 @@ try {
   check('expandable group explorer', false, String(error));
 }
 
+await checkGroupTreeColumns({ page, base: BASE, check });
 await checkGroupTreeKeyboard({ page, base: BASE, check });
 
 try {

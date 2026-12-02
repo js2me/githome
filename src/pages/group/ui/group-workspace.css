@@ -4,8 +4,7 @@
 
 .group-workspace {
   --group-gutter: clamp(12px, 1.6vw, 26px);
-  --group-indent: 16px;
-  --group-columns: minmax(0, 1fr) minmax(12rem, 37%);
+  --group-indent: 13px;
   width: 100%;
   min-width: 0;
 }
@@ -41,13 +40,13 @@
 .group-workspace-path,
 .group-tree-path {
   overflow-wrap: anywhere;
-  color: var(--color-fg-muted);
   font-family: var(--font-mono);
   font-size: 12px;
 }
 
 .group-workspace-path {
   margin-top: 4px;
+  color: var(--color-fg-muted);
 }
 
 .group-workspace-description {
@@ -56,6 +55,10 @@
   color: var(--color-fg-muted);
   font-size: 13px;
   white-space: pre-wrap;
+}
+
+.group-tree-section {
+  container-type: inline-size;
 }
 
 .group-tree-toolbar {
@@ -95,7 +98,9 @@
 .group-tree-row {
   display: grid;
   min-width: 0;
-  grid-template-columns: var(--group-columns);
+  grid-template-columns:
+    clamp(12rem, 23cqi, 20rem) minmax(0, 1fr) minmax(0, 1.25fr)
+    clamp(7.5rem, 12cqi, 12rem) clamp(8.5rem, 12cqi, 11rem) 7rem;
   align-items: center;
   gap: 12px;
   border-bottom: 1px solid var(--color-border-subtle);
@@ -173,11 +178,17 @@
   font-weight: 600;
 }
 
-.group-tree-path {
+.group-tree-detail {
   min-width: 0;
   overflow: hidden;
+  color: var(--color-fg-muted);
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.group-tree-default-branch.group-tree-detail {
+  font-family: var(--font-mono);
 }
 
 .group-tree-branch {
@@ -204,13 +215,37 @@
   color: var(--color-danger-fg);
 }
 
-@media (max-width: 639px) {
-  .group-workspace {
-    --group-indent: 13px;
-    --group-columns: minmax(0, 1fr);
+@container (width < 960px) {
+  .group-tree-columns,
+  .group-tree-row {
+    grid-template-columns: clamp(11rem, 30cqi, 18rem) minmax(0, 1fr) 7.5rem 8.5rem 7rem;
   }
 
-  .group-tree-columns span:last-child,
+  .group-tree-description {
+    display: none;
+  }
+}
+
+@container (width < 720px) {
+  .group-tree-columns,
+  .group-tree-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .group-tree-default-branch,
+  .group-tree-last-activity,
+  .group-tree-visibility {
+    display: none;
+  }
+}
+
+@container (width < 560px) {
+  .group-tree-columns,
+  .group-tree-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .group-tree-path-heading,
   .group-tree-path {
     display: none;
   }
