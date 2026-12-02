@@ -60,7 +60,7 @@ export class MergeRequestNavAdapter {
     if (!id) return new ReviewTabSession();
     let session = this.reviewSessions.get(id);
     if (!session) {
-      session = new ReviewTabSession(id);
+      session = new ReviewTabSession();
       this.reviewSessions.set(id, session);
     }
     return session;

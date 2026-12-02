@@ -22,7 +22,7 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
     const forge = this.globals.navigation.forge;
     const target = forge.target;
     return target?.connectionId === this.payload.session.id
-      ? forge.reviewFor(target, (id) => new ReviewTabSession(id))
+      ? forge.reviewFor(target, () => new ReviewTabSession())
       : null;
   }
 

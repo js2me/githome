@@ -1,13 +1,14 @@
-import { actionBound, type ObservableSet, observable } from 'mobx';
+import { action, observable } from 'mobx';
 import {
   type ChangeFileCategory,
   changeFileCategories,
 } from '@/shared/lib/file-tree/change-file-category';
 
-const loadHiddenCategories = (key: string | undefined) => {
+const visibilityStorageKey = 'githome:changes-file-tree:hidden-categories';
+
+const parseHiddenCategories = (value: string | null | undefined) => {
   try {
-    if (!key) return [];
-    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    const saved: unknown = JSON.parse(value ?? '[]');
     return Array.isArray(saved)
       ? changeFileCategories.filter((category) => saved.includes(category))
       : [];
@@ -16,40 +17,42 @@ const loadHiddenCategories = (key: string | undefined) => {
   }
 };
 
+const hiddenCategories = observable.set<ChangeFileCategory>();
+const syncHiddenCategories = action(() => {
+  try {
+    const value = globalThis.localStorage?.getItem(visibilityStorageKey);
+    if (value !== undefined)
+      hiddenCategories.replace(parseHiddenCategories(value));
+  } catch {
+    // Keep the in-memory preference when storage is unavailable.
+  }
+});
+
+syncHiddenCategories();
+
+globalThis.addEventListener?.('storage', (event) => {
+  if (event.key === visibilityStorageKey || event.key === null)
+    syncHiddenCategories();
+});
+
+const toggleCategory = action((category: ChangeFileCategory) => {
+  if (!hiddenCategories.delete(category)) hiddenCategories.add(category);
+  try {
+    globalThis.localStorage?.setItem(
+      visibilityStorageKey,
+      JSON.stringify([...hiddenCategories]),
+    );
+  } catch {
+    // The selection still works in memory when storage is unavailable.
+  }
+});
+
 export class ReviewFileTreeState {
   readonly collapsedPaths = observable.set<string>();
-  private readonly hidden: ObservableSet<ChangeFileCategory>;
-  private readonly visibilityStorageKey?: string;
+  readonly hiddenCategories: ReadonlySet<ChangeFileCategory> = hiddenCategories;
+  readonly toggleCategory = toggleCategory;
   @observable accessor searchQuery = '';
   restoringScroll = false;
-
-  constructor(reviewId?: string) {
-    this.visibilityStorageKey = reviewId
-      ? `githome:changes-file-tree:hidden-categories:${reviewId}`
-      : undefined;
-    this.hidden = observable.set(
-      loadHiddenCategories(this.visibilityStorageKey),
-    );
-  }
-
-  get hiddenCategories(): ReadonlySet<ChangeFileCategory> {
-    return this.hidden;
-  }
-
-  @actionBound toggleCategory(category: ChangeFileCategory) {
-    const categories = this.hidden;
-    if (!categories.delete(category)) categories.add(category);
-
-    const key = this.visibilityStorageKey;
-    if (!key) return;
-    try {
-      if (categories.size)
-        localStorage.setItem(key, JSON.stringify([...categories]));
-      else localStorage.removeItem(key);
-    } catch {
-      // The selection still works in memory when storage is unavailable.
-    }
-  }
 
   setRestoringScroll = (restoring: boolean) => {
     this.restoringScroll = restoring;
