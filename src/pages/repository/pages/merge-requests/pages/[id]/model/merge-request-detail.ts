@@ -115,6 +115,13 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   get overviewPanel() {
     return this.reviewSession.overviewPanel;
   }
+
+  @observable accessor chatBusy = false;
+
+  @actionBound setChatBusy(busy: boolean) {
+    this.chatBusy = busy;
+  }
+
   readonly mobileFiles = new MobileFilesPane();
   readonly filesPane = new MrFilesPane(this.reviewSession);
   readonly autoReview = new AutoReviewMode(this.reviewSession.autoReview);

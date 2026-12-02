@@ -1,9 +1,4 @@
-import {
-  ArrowUpRightFromSquare,
-  Check,
-  Comment,
-  Sparkles,
-} from '@gravity-ui/icons';
+import { ArrowUpRightFromSquare, Check, Comment } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { Link } from 'mobx-route/react';
 import { cva } from 'yummies/css';
@@ -11,6 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { getDiffFileHeaderRowId } from '@/shared/lib/diff/diff-search';
 import { t } from '@/shared/lib/i18n';
 import { ACCOUNT_QUERY } from '@/shared/lib/navigation/account-location';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon';
 import { ReviewFileButton } from '@/shared/ui/review-file-button';
 import { DiffAiThread } from '../../ai/ui/thread';
 import type { FileGitDiff } from '../../model/file-git-diff';
@@ -253,7 +249,7 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
               aria-expanded={Boolean(aiThread)}
               onClick={ai.toggleFile}
             >
-              <Sparkles className="size-4" aria-hidden />
+              <AiAgentIcon className="size-4" active={ai.isFileThreadBusy} />
               <span className="max-sm:sr-only">{t('ai.discuss')}</span>
             </button>
           )}

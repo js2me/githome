@@ -1,4 +1,5 @@
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
+import type { AiLatestReview } from '@/shared/lib/ai/review-snapshot';
 import type { AiReviewContext } from '@/shared/lib/ai/types';
 
 export interface AiAnchor {
@@ -37,6 +38,7 @@ export interface AiThreadTarget {
   snapshot: AiThreadSnapshot;
   status?: AiThreadStatus;
   note?: string;
+  scope?: 'mergeRequest';
 }
 
 const CONTEXT_LIMIT = 96_000;
@@ -94,6 +96,44 @@ export function snapshotAiThread(
   };
 }
 
+export function createMergeRequestAiTarget({
+  context,
+  changes,
+  complete,
+}: Pick<AiLatestReview, 'context' | 'changes' | 'complete'>): AiThreadTarget {
+  const files = changes
+    .map(({ old_path, new_path }) =>
+      old_path === new_path ? new_path : `${old_path} → ${new_path}`,
+    )
+    .map((path) => JSON.stringify(path))
+    .join('\n');
+  const patches = changes
+    .filter(({ diff }) => diff)
+    .map(
+      ({ new_path, diff }) =>
+        `${JSON.stringify(new_path)}\n${diff.slice(0, 2000)}`,
+    )
+    .join('\n\n');
+  const diff = `Changed files:\n${files.slice(0, 4000)}\n\nPatch excerpts:\n${patches}`;
+  return {
+    context,
+    scope: 'mergeRequest',
+    snapshot: {
+      revision: context.workspace.revision,
+      baseRevision: context.baseRevision,
+      repositoryUrl: context.workspace.repositoryUrl,
+      oldPath: '',
+      newPath: '',
+      diff: diff.slice(0, SNAPSHOT_DIFF_LIMIT),
+      diffTruncated:
+        !complete ||
+        files.length > 4000 ||
+        diff.length > SNAPSHOT_DIFF_LIMIT ||
+        changes.some(({ diff }) => diff.length > 2000),
+    },
+  };
+}
+
 export const isSameAiRevision = (a: AiThreadSnapshot, b: AiThreadSnapshot) =>
   a.revision === b.revision &&
   a.baseRevision === b.baseRevision &&
@@ -111,18 +151,20 @@ type ContextMessage = { question: string; answer: string };
 function selectSnapshot(
   snapshot: AiThreadSnapshot,
   budget: number,
-  limit = SNAPSHOT_DIFF_LIMIT,
+  mergeRequest: boolean,
 ) {
   const selectedLines = snapshot.anchor
     ? [snapshot.anchor.start.slice(0, 200), snapshot.anchor.end.slice(0, 200)]
     : undefined;
-  const diffBudget = Math.min(budget, limit);
+  const diffBudget = Math.min(budget, SNAPSHOT_DIFF_LIMIT);
   return {
     checkedOutCommit: snapshot.revision.slice(0, 128),
     baseCommit: snapshot.baseRevision?.slice(0, 128),
-    oldPath: snapshot.oldPath.slice(0, budget),
-    newPath: snapshot.newPath.slice(0, budget),
-    selectedLines,
+    ...(!mergeRequest && {
+      oldPath: snapshot.oldPath.slice(0, budget),
+      newPath: snapshot.newPath.slice(0, budget),
+      selectedLines,
+    }),
     diff: snapshot.diff.slice(0, diffBudget),
     diffTruncated: Boolean(
       snapshot.diffTruncated || snapshot.diff.length > diffBudget,
@@ -132,7 +174,7 @@ function selectSnapshot(
 }
 
 export function serializeAiTarget(
-  { context, snapshot, status, note }: AiThreadTarget,
+  { context, snapshot, status, note, scope }: AiThreadTarget,
   previous?: AiThreadSnapshot,
   origin?: AiThreadSnapshot,
   messages: readonly ContextMessage[] = [],
@@ -147,17 +189,27 @@ export function serializeAiTarget(
   );
 
   let budget = SNAPSHOT_DIFF_LIMIT;
+  const mergeRequest = scope === 'mergeRequest';
   while (true) {
     const result = JSON.stringify({
       review: context.reviewUrl.slice(0, Math.min(budget, 2000)),
       title: context.title.slice(0, Math.min(budget, 2000)),
       description: context.description?.slice(0, Math.min(budget, 4000)),
-      ...selectSnapshot(snapshot, budget),
+      scope,
+      ...selectSnapshot(snapshot, budget, mergeRequest),
       ...(previous && changedRevision
-        ? { previousReviewContext: selectSnapshot(previous, budget) }
+        ? {
+            previousReviewContext: selectSnapshot(
+              previous,
+              budget,
+              mergeRequest,
+            ),
+          }
         : {}),
       ...(origin && hasDistinctOrigin
-        ? { originalReviewContext: selectSnapshot(origin, budget) }
+        ? {
+            originalReviewContext: selectSnapshot(origin, budget, mergeRequest),
+          }
         : {}),
       ...(status ? { fragmentStatus: status } : {}),
       ...(note ? { fragmentNote: note.slice(0, Math.min(budget, 800)) } : {}),

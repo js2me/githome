@@ -1,13 +1,12 @@
-import { Sparkles, Xmark } from '@gravity-ui/icons';
+import { Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { AiReviewCommentResult } from '@/shared/lib/ai/types';
 import { type MessageKey, t } from '@/shared/lib/i18n';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon';
 import type { AiAnchor, AiThreadStatus } from '../model/context';
 import type { AiDiscussionThread } from '../model/thread';
+import { AiThreadCompose, aiThreadButton } from './thread-compose';
 import { DiffAiThreadMessage } from './thread-message';
-
-const buttonClass =
-  'glass-control cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60';
 
 const statusKeys: Partial<Record<AiThreadStatus, MessageKey>> = {
   moved: 'ai.fragmentMoved',
@@ -30,19 +29,23 @@ export const DiffAiThread = observer(
     thread,
     anchor = thread.anchor,
     detached,
+    mergeRequest,
+    focus,
     onClose,
     onSubmit,
   }: {
     thread: AiDiscussionThread;
     anchor?: AiAnchor;
     detached?: boolean;
-    onClose: () => void;
+    mergeRequest?: boolean;
+    focus?: boolean;
+    onClose?: () => void;
     onSubmit: () => void;
   }) => {
     const {
       history,
       pending,
-      draft,
+      media,
       answer,
       error,
       status,
@@ -51,51 +54,68 @@ export const DiffAiThread = observer(
     const statusKey =
       (status ? statusKeys[status] : undefined) ??
       (detached ? 'ai.fragmentUnattached' : undefined);
-    const label = !anchor
-      ? t('ai.fileAnchor')
-      : anchor.startKey === anchor.endKey
-        ? t('ai.lineAnchor', { line: anchor.start })
-        : t('ai.lineRange', { start: anchor.start, end: anchor.end });
+    const title = t(mergeRequest ? 'ai.chatTitle' : 'ai.privateThread');
+    const label = mergeRequest
+      ? t('ai.chatLocal')
+      : !anchor
+        ? t('ai.fileAnchor')
+        : anchor.startKey === anchor.endKey
+          ? t('ai.lineAnchor', { line: anchor.start })
+          : t('ai.lineRange', { start: anchor.start, end: anchor.end });
 
     return (
       <section
-        className="git-diff-discussion w-full min-w-0 max-w-full border-info-border border-t bg-info-surface px-3.5 py-3 text-sm"
-        aria-label={t('ai.privateThread')}
-        data-ai-diff-thread
+        className={`w-full min-w-0 max-w-full border-info-border bg-info-surface px-3.5 py-3 text-sm ${mergeRequest ? 'rounded-lg border' : 'git-diff-discussion border-t'}`}
+        aria-label={title}
+        data-ai-diff-thread={mergeRequest ? undefined : ''}
+        data-ai-mr-chat={mergeRequest ? '' : undefined}
       >
         <header className="mb-2 flex items-center gap-2">
-          <Sparkles className="size-4 shrink-0 text-accent-blue" aria-hidden />
-          <strong>{t('ai.privateThread')}</strong>
+          <AiAgentIcon
+            className="size-4 shrink-0 text-accent-blue"
+            active={Boolean(pending)}
+          />
+          <strong>{title}</strong>
           <span className="text-fg-muted text-xs">{label}</span>
-          <button
-            className="glass-control ms-auto inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded"
-            type="button"
-            aria-label={t('ai.close')}
-            onClick={onClose}
-          >
-            <Xmark className="size-4" aria-hidden />
-          </button>
+          {onClose && (
+            <button
+              className="glass-control ms-auto inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded"
+              type="button"
+              aria-label={t('ai.close')}
+              onClick={onClose}
+            >
+              <Xmark className="size-4" aria-hidden />
+            </button>
+          )}
         </header>
         {statusKey && (
           <p className="mb-2 text-fg-muted text-xs" role="status">
             {t(statusKey)}
           </p>
         )}
-        {history.messages.map(({ id, question, answer }) => (
+        {history.messages.map(({ id, question, answer, attachments }) => (
           <div className="my-2 space-y-2" key={id}>
-            <DiffAiThreadMessage author={t('ai.you')} text={question} />
+            <DiffAiThreadMessage
+              author={t('ai.you')}
+              text={question}
+              attachments={attachments}
+            />
             <DiffAiThreadMessage author="Codex" text={answer} />
           </div>
         ))}
         {pending && (
           <div className="my-2 space-y-2">
-            <DiffAiThreadMessage author={t('ai.you')} text={pending.question} />
+            <DiffAiThreadMessage
+              author={t('ai.you')}
+              text={pending.question}
+              attachments={media.map(({ file }) => file.name)}
+            />
             <p role="status" className="text-fg-muted">
               {t(pending.phase === 'preparing' ? 'ai.preparing' : 'ai.running')}
             </p>
             {answer && <DiffAiThreadMessage author="Codex" text={answer} />}
             <button
-              className={buttonClass}
+              className={aiThreadButton}
               type="button"
               onClick={thread.cancel}
             >
@@ -124,40 +144,7 @@ export const DiffAiThread = observer(
           </p>
         )}
         {!pending && (
-          <form
-            className="flex flex-col items-start gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              onSubmit();
-            }}
-          >
-            <textarea
-              className="w-full rounded-md border border-info-border bg-[var(--diff-canvas)] px-2.5 py-2"
-              aria-label={t('ai.question')}
-              placeholder={t('ai.question')}
-              rows={2}
-              maxLength={8000}
-              value={draft}
-              onChange={(event) => thread.setDraft(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (
-                  event.key !== 'Enter' ||
-                  (!event.ctrlKey && !event.metaKey) ||
-                  event.nativeEvent.isComposing
-                )
-                  return;
-                event.preventDefault();
-                if (!event.repeat) onSubmit();
-              }}
-            />
-            <button
-              className={buttonClass}
-              type="submit"
-              disabled={!draft.trim()}
-            >
-              {t('ai.send')}
-            </button>
-          </form>
+          <AiThreadCompose thread={thread} focus={focus} onSubmit={onSubmit} />
         )}
       </section>
     );

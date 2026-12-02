@@ -136,7 +136,7 @@ try {
   await page.$eval(fileAction, button => button.click());
   await page.waitForSelector(question);
   assert.equal(await page.$eval(question, field => field.value), 'Why was this change needed?');
-  assert.equal((await page.$$(`${thread} form button`)).length, 1, 'the composer has one send action');
+  assert.equal((await page.$$(`${thread} form button[type="submit"]`)).length, 1, 'the composer has one send action');
   await page.$eval(send, button => button.click());
   await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'selected change', {}, `${thread} p > code`);
   const request = await page.evaluate(() => window.aiRequests[0]);
@@ -245,7 +245,7 @@ try {
   await reopenLineThread('clearSessionOnSignOut');
   await page.waitForSelector(`${thread} table`);
   assert.match(await page.$eval(`${thread} header`, header => header.textContent), /\+201.*\+202/);
-  assert.equal((await page.$$(`${thread} form button`)).length, 1, 'inline prompts also use one send action');
+  assert.equal((await page.$$(`${thread} form button[type="submit"]`)).length, 1, 'inline prompts also use one send action');
   assert.equal(await page.evaluate(() => window.aiRequests.length), 0);
   assert.deepEqual(fixture.writes, []);
   assert.deepEqual(published, []);

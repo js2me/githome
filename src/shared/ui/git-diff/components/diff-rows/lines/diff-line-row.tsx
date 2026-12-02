@@ -1,10 +1,10 @@
-import { Sparkles } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { MouseEvent } from 'react';
 import { cn } from '@/shared/lib/cn';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon';
 import { CollapsedThreadAvatar } from '../discussions/collapsed-thread-avatar';
 import { diffGridClassName } from '../grid-class';
 import { DiffLineContent } from './diff-line-content';
@@ -60,6 +60,7 @@ export const DiffLineRow = observer(
     onCommentClick,
     onDiscussClick,
     hasAiThread,
+    aiBusy,
     isDiscussionOpen,
     onLineMouseDown,
     onLineMouseEnter,
@@ -80,6 +81,7 @@ export const DiffLineRow = observer(
     onCommentClick: (shiftKey: boolean) => void;
     onDiscussClick?: () => void;
     hasAiThread?: boolean;
+    aiBusy?: boolean;
     isDiscussionOpen?: boolean;
     onLineMouseDown?: () => void;
     onLineMouseEnter?: () => void;
@@ -176,7 +178,7 @@ export const DiffLineRow = observer(
                   onDiscussClick();
                 }}
               >
-                <Sparkles className="size-3.5" aria-hidden />
+                <AiAgentIcon className="size-3.5" active={aiBusy} />
               </button>
             )}
             {isCommentable && (

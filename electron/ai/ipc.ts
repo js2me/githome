@@ -2,6 +2,7 @@ import { ipcMain, powerMonitor, type BrowserWindow, type IpcMainInvokeEvent } fr
 import type { AiTurnEvent, AiTurnResult } from "../../src/shared/lib/ai/types";
 import { CodexRuntime } from "./codex";
 import { createReviewCommitter } from "./codex/tools/commit-review-changes";
+import { storeAiMedia } from "./media/store";
 import { getDeveloperInstructions, getPrompt } from "./prompt";
 import { isAiId, readAiTurnRequest } from "./request";
 import { ReviewCommentPublication } from "./review-comment";
@@ -108,16 +109,22 @@ export function setupAi(
     contents.once("destroyed", abort);
 
     let pushed = false;
+    let keepMedia = false;
+    let media: Awaited<ReturnType<typeof storeAiMedia>> | undefined;
     let stage: "workspace" | "codex" = "workspace";
     try {
       const workspace = { ...request.workspace, push: request.canEdit ? request.workspace.push : undefined };
-      const result = await cache.useCheckout(workspace, controller.signal, (cwd) => {
+      const result = await cache.useCheckout(workspace, controller.signal, async (cwd) => {
+        if (request.attachments?.length) {
+          media = await storeAiMedia(cacheDirectory, request.attachments, controller.signal);
+        }
         stage = "codex";
         send({ requestId, type: "running" });
         return runtime.runTurn({
           cwd,
           threadId: request.threadId,
-          prompt: getPrompt(request),
+          prompt: getPrompt(request, media?.files),
+          localImages: media?.images,
           developerInstructions: getDeveloperInstructions(request),
           model: request.model,
           effort: request.effort,
@@ -128,9 +135,8 @@ export function setupAi(
           onDelta: (delta) => send({ requestId, type: "delta", delta }),
         });
       });
-      return controller.signal.aborted
-        ? { status: "cancelled" }
-        : { status: "ok", ...result, pushed };
+      keepMedia = !controller.signal.aborted;
+      return keepMedia ? { status: "ok", ...result, pushed } : { status: "cancelled" };
     } catch {
       return controller.signal.aborted
         ? { status: "cancelled" }
@@ -139,6 +145,7 @@ export function setupAi(
       comment?.close();
       active.delete(key);
       contents.removeListener("destroyed", abort);
+      if (!keepMedia) await media?.discard();
     }
   });
 

@@ -1,5 +1,11 @@
 import { actionBound, observable, observableRef, runInAction } from 'mobx';
 import {
+  AI_MEDIA_COUNT,
+  AI_MEDIA_TOTAL_BYTES,
+  type AiMediaType,
+  aiMediaSizeLimit,
+} from '@/shared/lib/ai/media';
+import {
   getCodexSelection,
   getCodexSystemPrompt,
 } from '@/shared/lib/ai/preferences';
@@ -18,6 +24,7 @@ import {
 } from './context';
 import type { AiThreadRecord } from './history';
 import { inferAiTask } from './infer-task';
+import { aiFileType, readAiMedia } from './media';
 
 export type AiTargetResolver = (
   signal: AbortSignal,
@@ -46,6 +53,13 @@ async function getInstructionsKey(systemPrompt: string, language: string) {
 
 export class AiDiscussionThread {
   @observable accessor draft: string;
+  @observableRef accessor media: {
+    file: File;
+    type: AiMediaType;
+    id: string;
+    previewUrl?: string;
+  }[] = [];
+  @observable accessor mediaError: 'format' | 'limit' | 'read' | null = null;
   @observable accessor pending: {
     phase: 'preparing' | 'running';
     question: string;
@@ -64,10 +78,11 @@ export class AiDiscussionThread {
     record: AiThreadRecord,
     private readonly api: GitHomeAiApi,
     private readonly save: (record: AiThreadRecord) => void,
+    initialDraft = t('ai.suggestedQuestion'),
   ) {
     this.record = record;
     this.status = record.lastStatus;
-    this.draft = this.history.messages.length ? '' : t('ai.suggestedQuestion');
+    this.draft = this.history.messages.length ? '' : initialDraft;
   }
 
   get id() {
@@ -86,6 +101,63 @@ export class AiDiscussionThread {
     this.draft = draft;
   }
 
+  @actionBound addMedia(files: Iterable<File>) {
+    const next = [...this.media];
+    let total = next.reduce((size, item) => size + item.file.size, 0);
+    this.mediaError = null;
+    for (const file of files) {
+      const type = aiFileType(file);
+      if (!type || !file.size) {
+        this.mediaError = 'format';
+        continue;
+      }
+      if (
+        next.length >= AI_MEDIA_COUNT ||
+        file.size > aiMediaSizeLimit(type) ||
+        total + file.size > AI_MEDIA_TOTAL_BYTES
+      ) {
+        this.mediaError = 'limit';
+        continue;
+      }
+      next.push({
+        file,
+        type,
+        id: crypto.randomUUID(),
+        ...(type.startsWith('image/') && {
+          previewUrl: URL.createObjectURL(file),
+        }),
+      });
+      total += file.size;
+    }
+    this.media = next;
+  }
+
+  @actionBound removeMedia(id: string) {
+    const previewUrl = this.media.find((item) => item.id === id)?.previewUrl;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    this.media = this.media.filter((item) => item.id !== id);
+    this.mediaError = null;
+  }
+
+  @actionBound private clearMedia() {
+    for (const { previewUrl } of this.media) {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    }
+    this.media = [];
+  }
+
+  private focusFrame = 0;
+
+  readonly focusQuestion = (element: HTMLTextAreaElement | null) => {
+    if (this.focusFrame) cancelAnimationFrame(this.focusFrame);
+    this.focusFrame = element
+      ? requestAnimationFrame(() => {
+          this.focusFrame = 0;
+          if (!element.closest('[hidden]')) element.focus();
+        })
+      : 0;
+  };
+
   @actionBound updateRecord(record: AiThreadRecord) {
     this.record = record;
     this.save(record);
@@ -95,9 +167,10 @@ export class AiDiscussionThread {
     resolveTarget: AiTargetResolver,
     { resolvePublisher, authorizeEdit, mutationSignal }: AiSubmitOptions = {},
   ) {
-    if (!this.draft.trim() || this.pending) return;
+    if ((!this.draft.trim() && !this.media.length) || this.pending) return;
     const requestId = crypto.randomUUID();
-    const question = this.draft.trim();
+    const question = this.draft.trim() || t('ai.mediaQuestion');
+    const media = this.media;
     const task = inferAiTask(question);
     const selection = getCodexSelection(task);
     const systemPrompt = getCodexSystemPrompt().trim();
@@ -109,12 +182,23 @@ export class AiDiscussionThread {
     this.pending = { phase: 'preparing', question };
     this.answer = '';
     this.error = null;
+    this.mediaError = null;
     this.publicationResult = null;
     let unsubscribe: (() => void) | undefined;
     try {
-      const [resolved, instructionsKey] = await Promise.all([
+      const [resolved, instructionsKey, attachments] = await Promise.all([
         resolveTarget(controller.signal),
         getInstructionsKey(systemPrompt, language),
+        Promise.all(
+          media.map(({ file, type }) =>
+            readAiMedia(file, type, controller.signal),
+          ),
+        ).catch((error) => {
+          runInAction(() => {
+            if (this.requestId === requestId) this.mediaError = 'read';
+          });
+          throw error;
+        }),
       ]);
       if (this.requestId !== requestId) return;
       if (resolved.snapshot.revision !== resolved.context.workspace.revision) {
@@ -205,6 +289,7 @@ export class AiDiscussionThread {
         language,
         question,
         context: serialized,
+        ...(attachments.length ? { attachments } : {}),
       });
       runInAction(() => {
         if (this.requestId !== requestId) return;
@@ -213,7 +298,8 @@ export class AiDiscussionThread {
         this.updateRecord({
           ...this.record,
           original:
-            original.legacy && isSameAiAttachment(original, target.snapshot)
+            (target.scope === 'mergeRequest' && !history.messages.length) ||
+            (original.legacy && isSameAiAttachment(original, target.snapshot))
               ? target.snapshot
               : original,
           latest: target.snapshot,
@@ -229,17 +315,25 @@ export class AiDiscussionThread {
             instructionsKey,
             messages: [
               ...this.history.messages,
-              { id: requestId, question, answer: result.text },
+              {
+                id: requestId,
+                question,
+                answer: result.text,
+                ...(attachments.length
+                  ? { attachments: attachments.map(({ name }) => name) }
+                  : {}),
+              },
             ],
           },
           updatedAt: Date.now(),
         });
         this.draft = '';
+        this.clearMedia();
       });
       return result.status === 'ok' && result.pushed;
     } catch {
       runInAction(() => {
-        if (this.requestId === requestId)
+        if (this.requestId === requestId && !this.mediaError)
           this.error = this.requestStarted ? 'codex' : 'revision';
       });
     } finally {
@@ -270,5 +364,6 @@ export class AiDiscussionThread {
 
   dispose() {
     this.cancel();
+    this.clearMedia();
   }
 }

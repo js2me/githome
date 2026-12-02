@@ -19,6 +19,7 @@ export interface CodexTurnOptions extends CodexModelSelection, CodexHostTools {
   cwd: string;
   threadId?: string;
   prompt: string;
+  localImages?: string[];
   developerInstructions?: string;
   signal?: AbortSignal;
   onThread: (threadId: string) => void;
@@ -138,6 +139,7 @@ export class CodexRuntime {
         threadId,
         cwd,
         prompt,
+        localImages: options.localImages,
         signal,
         publishReviewComment,
         commitReviewChanges,

@@ -1,9 +1,11 @@
+import { AI_MEDIA_COUNT, AI_MEDIA_NAME_LIMIT } from '@/shared/lib/ai/media';
 import type { AiThreadSnapshot, AiThreadStatus } from './context';
 
 export interface AiMessage {
   id: string;
   question: string;
   answer: string;
+  attachments?: string[];
 }
 
 export interface AiHistory {
@@ -45,6 +47,12 @@ export function parseAiHistory(value: unknown): AiHistory {
                 id: message.id,
                 question: message.question,
                 answer: message.answer,
+                ...(Array.isArray(message.attachments) && {
+                  attachments: message.attachments
+                    .filter((name) => typeof name === 'string')
+                    .slice(0, AI_MEDIA_COUNT)
+                    .map((name) => name.slice(0, AI_MEDIA_NAME_LIMIT)),
+                }),
               },
             ]
           : [],

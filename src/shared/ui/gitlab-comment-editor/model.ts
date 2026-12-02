@@ -3,6 +3,8 @@ import type {
   ChangeEvent,
   ClipboardEvent,
   ComponentPropsWithoutRef,
+  ReactNode,
+  RefCallback,
 } from 'react';
 import { createRef } from 'yummies/mobx';
 import { gitlabApi } from '@/shared/api/gitlab';
@@ -25,12 +27,19 @@ type TextareaProps = Omit<
 
 interface EditorOptions {
   inputRef?: { readonly current: HTMLTextAreaElement | null };
+  onTextareaRef?: RefCallback<HTMLTextAreaElement>;
   onChange?: (value: string) => void;
   onInput?: () => void;
   onPaste?: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
   projectId?: number | null;
   wrapperClassName?: string;
   editorClassName?: string;
+  localAttachments?: {
+    label: string;
+    accept: string;
+    onSelect: (files: File[]) => void;
+  };
+  footer?: ReactNode;
 }
 
 export type GitlabCommentEditorProps = TextareaProps & EditorOptions;
@@ -113,25 +122,44 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
 
   @actionBound
   openFilePicker() {
-    if (this.canUploadImage) this.fileInput.current?.click();
+    if (
+      this.payload.localAttachments
+        ? !this.toolbarDisabled
+        : this.canUploadImage
+    )
+      this.fileInput.current?.click();
   }
 
   @actionBound
-  selectImage(event: ChangeEvent<HTMLInputElement>) {
-    const image = event.currentTarget.files?.[0];
+  selectAttachment(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = '';
-    if (image && this.canUploadImage) void this.uploadImage(image, 'picker');
+    if (!files.length) return;
+    const { localAttachments } = this.payload;
+    if (localAttachments) localAttachments.onSelect(files);
+    else if (this.canUploadImage) void this.uploadImage(files[0], 'picker');
   }
 
   @actionBound
   paste(event: ClipboardEvent<HTMLTextAreaElement>) {
     this.payload.onPaste?.(event);
-    if (
-      event.defaultPrevented ||
-      !this.payload.connection ||
-      !this.payload.projectId
-    )
+    if (event.defaultPrevented) return;
+    const { localAttachments } = this.payload;
+    if (localAttachments) {
+      const files = Array.from(event.clipboardData.files);
+      if (!files.length) {
+        for (const item of event.clipboardData.items) {
+          const file = item.kind === 'file' && item.getAsFile();
+          if (file) files.push(file);
+        }
+      }
+      if (files.length) {
+        event.preventDefault();
+        localAttachments.onSelect(files);
+      }
       return;
+    }
+    if (!this.payload.connection || !this.payload.projectId) return;
     for (const item of Array.from(event.clipboardData?.items ?? [])) {
       const image = item.type.startsWith('image/') && item.getAsFile();
       if (image) {

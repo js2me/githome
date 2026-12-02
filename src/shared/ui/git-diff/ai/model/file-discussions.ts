@@ -23,6 +23,10 @@ export class FileAiDiscussions {
     return location && !location.anchor ? this.review.activeThread : undefined;
   }
 
+  @computed get isFileThreadBusy() {
+    return this.review.busyFileThreads.has(this.file.fileKey);
+  }
+
   @computed get lineAnchor() {
     return this.placement?.anchor;
   }

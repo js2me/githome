@@ -111,6 +111,16 @@ export class ReviewAiDiscussions {
     return locations;
   }
 
+  @computed get busyFileThreads() {
+    return new Set(
+      [...this.locations].flatMap(([thread, { anchor, change }]) =>
+        !anchor && thread.pending
+          ? [getDiffFileKey(change.old_path, change.new_path)]
+          : [],
+      ),
+    );
+  }
+
   @computed get lineThreadsByFile() {
     const files = new Map<string, Map<string, AiDiscussionThread>>();
     for (const [thread, { anchor, change }] of this.locations) {

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { realpath } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { getDeveloperInstructions } from "../prompt";
@@ -263,6 +263,19 @@ describe("CodexRuntime", () => {
         excludeTurns: true,
       },
     );
+  });
+
+  it("passes app-owned images to a read-only turn as native image inputs", async () => {
+    mock.onTurn = (request) => complete(mock, request, "I see the screenshot.");
+    const path = join(options.cwd, "attachment.png");
+    await runtime.runTurn({ ...options, localImages: [path] });
+    expect(mock.requests.find((r) => r.method === "turn/start")?.params).toMatchObject({
+      input: [
+        { type: "text", text: options.prompt, text_elements: [] },
+        { type: "localImage", path },
+      ],
+      sandboxPolicy: { type: "readOnly", networkAccess: false },
+    });
   });
 
   it("provides one scoped publishing attempt even for calls before turn/start returns", async () => {

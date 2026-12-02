@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon';
 import { ReviewChangesPane } from '@/shared/ui/review-workspace/changes-pane';
 import { ReviewFilesSidebar } from '@/shared/ui/review-workspace/files-sidebar';
 import { ReviewWorkspaceFrame } from '@/shared/ui/review-workspace/frame';
@@ -33,6 +34,8 @@ interface RequestReviewProps {
   description?: ReactNode;
   discussion: ReactNode;
   commits: ReactNode;
+  chat?: ReactNode;
+  chatBusy?: boolean;
   review: ReactNode;
   context: ReactNode;
 }
@@ -55,6 +58,8 @@ export const RequestReview = observer(
     description,
     discussion,
     commits,
+    chat,
+    chatBusy,
     review,
     context,
   }: RequestReviewProps) => (
@@ -97,21 +102,41 @@ export const RequestReview = observer(
                   label: t('workbench.commits'),
                   count: commitCount,
                 },
+                ...(chat
+                  ? [
+                      {
+                        id: 'chat' as const,
+                        label: t('ai.chat'),
+                        count: null,
+                        icon: (
+                          <AiAgentIcon
+                            className="size-3.5 shrink-0 text-accent-blue"
+                            active={chatBusy}
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
               ]}
               current={panel}
               onSelect={onSelectPanel}
             />
           }
           overview={
-            panel === 'discussion' ? (
-              discussion
-            ) : panel === 'commits' ? (
-              commits
-            ) : description ? (
-              <RequestDescription>{description}</RequestDescription>
-            ) : (
-              <p className="mr-pane-message">{t('workbench.noDescription')}</p>
-            )
+            <>
+              {panel === 'discussion' ? (
+                discussion
+              ) : panel === 'commits' ? (
+                commits
+              ) : panel === 'chat' && chat ? null : description ? (
+                <RequestDescription>{description}</RequestDescription>
+              ) : (
+                <p className="mr-pane-message">
+                  {t('workbench.noDescription')}
+                </p>
+              )}
+              {chat && <div hidden={panel !== 'chat'}>{chat}</div>}
+            </>
           }
           review={review}
           context={context}

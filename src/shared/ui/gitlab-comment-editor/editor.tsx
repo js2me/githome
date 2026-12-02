@@ -5,6 +5,7 @@ import {
   Link,
   ListOl,
   ListUl,
+  Paperclip,
   Picture,
   QuoteOpen,
   Strikethrough,
@@ -30,9 +31,19 @@ const buttonClassName =
 
 export const Editor = withPropsViewModel(
   GitlabCommentEditorVM,
-  ({ model, textareaProps, wrapperClassName, editorClassName }) => {
+  ({
+    model,
+    textareaProps,
+    wrapperClassName,
+    editorClassName,
+    localAttachments,
+    footer,
+    onTextareaRef,
+  }) => {
     const { value, defaultValue, disabled, className, ...attributes } =
       textareaProps;
+    const FileIcon = localAttachments ? Paperclip : Picture;
+    const fileLabel = localAttachments?.label ?? t('common.image');
     return (
       <div className={wrapperClassName}>
         <div
@@ -42,36 +53,43 @@ export const Editor = withPropsViewModel(
             editorClassName,
           )}
         >
-          <div className="flex flex-wrap items-center gap-0.5 border-[var(--glass-border)] border-b bg-[var(--glass-surface)] px-2 py-1.5">
-            {toolbarButtons.map(([command, titleKey, Icon]) => (
-              <button
-                key={command}
-                className={buttonClassName}
-                type="button"
-                title={t(titleKey)}
-                aria-label={t(titleKey)}
-                disabled={model.toolbarDisabled}
-                onClick={() => model.formatSelection(command)}
-              >
-                <Icon width={14} height={14} />
-              </button>
-            ))}
+          <div
+            className="flex flex-wrap items-center gap-0.5 border-[var(--glass-border)] border-b bg-[var(--glass-surface)] px-2 py-1.5"
+            data-comment-editor-toolbar
+          >
+            {!localAttachments &&
+              toolbarButtons.map(([command, titleKey, Icon]) => (
+                <button
+                  key={command}
+                  className={buttonClassName}
+                  type="button"
+                  title={t(titleKey)}
+                  aria-label={t(titleKey)}
+                  disabled={model.toolbarDisabled}
+                  onClick={() => model.formatSelection(command)}
+                >
+                  <Icon width={14} height={14} />
+                </button>
+              ))}
             <button
               className={buttonClassName}
               type="button"
-              title={t('common.image')}
-              aria-label={t('common.image')}
-              disabled={!model.canUploadImage}
+              title={fileLabel}
+              aria-label={fileLabel}
+              disabled={
+                localAttachments ? model.toolbarDisabled : !model.canUploadImage
+              }
               onClick={model.openFilePicker}
             >
-              <Picture width={14} height={14} />
+              <FileIcon width={14} height={14} />
             </button>
             <input
               ref={model.fileInput}
               type="file"
-              accept="image/*"
+              accept={localAttachments?.accept ?? 'image/*'}
+              multiple={Boolean(localAttachments)}
               className="hidden"
-              onChange={model.selectImage}
+              onChange={model.selectAttachment}
             />
           </div>
           {model.isUploadingImage && (
@@ -86,7 +104,7 @@ export const Editor = withPropsViewModel(
           )}
           <textarea
             {...attributes}
-            ref={model.textareaRef}
+            ref={onTextareaRef ?? model.textareaRef}
             className={cn(
               'min-h-[72px] w-full resize-y border-0 bg-transparent px-3 py-2.5 text-fg-default outline-none disabled:cursor-not-allowed',
               className,
@@ -99,6 +117,7 @@ export const Editor = withPropsViewModel(
             onChange={model.changeText}
             onPaste={model.paste}
           />
+          {footer}
         </div>
       </div>
     );

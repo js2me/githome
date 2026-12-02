@@ -12,6 +12,7 @@ import { MergeRequestHeader } from '../header/merge-request-header';
 import { MrContextPanel } from '../metadata/mr-context-panel';
 import { MrReviewActions } from '../mr-review-actions';
 import { MrPipelineLabel } from '../pipelines/mr-pipeline-label';
+import { MrChatPanel } from './chat/mr-chat-panel';
 import { MrCommitList } from './mr-commit-list';
 
 export const MrOverviewWorkspace = observer(
@@ -77,6 +78,8 @@ export const MrOverviewWorkspace = observer(
           ) : undefined
         }
         discussion={<MrDiscussionPanel model={model} />}
+        chat={<MrChatPanel model={model} />}
+        chatBusy={model.chatBusy}
         commits={
           <div
             ref={model.commitsPanel}

@@ -11,6 +11,7 @@ import {
 
 const reviewKey = (scope: string) =>
   `githome.ai.review-discussions.v2:${scope}`;
+const chatKey = (scope: string) => `githome.ai.merge-request-chat.v1:${scope}`;
 
 const revisionId = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 const isText = (value: unknown): value is string => typeof value === 'string';
@@ -94,6 +95,29 @@ const parseRecord = (input: unknown): AiThreadRecord | undefined => {
         : 0,
   };
 };
+
+export function loadAiMergeRequestChat(scope: string, storage?: Storage) {
+  try {
+    const store = storage ?? globalThis.localStorage;
+    return parseRecord(JSON.parse(store?.getItem(chatKey(scope)) ?? 'null'));
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveAiMergeRequestChat(
+  scope: string,
+  record: AiThreadRecord,
+  storage?: Storage,
+) {
+  try {
+    const store = storage ?? globalThis.localStorage;
+    const parsed = parseRecord(record);
+    if (parsed) store?.setItem(chatKey(scope), JSON.stringify(parsed));
+  } catch {
+    // Keep the current conversation usable when storage is unavailable.
+  }
+}
 
 function legacyLineLabel(key: string) {
   const side = /:(old|new):(\d+)$/.exec(key);

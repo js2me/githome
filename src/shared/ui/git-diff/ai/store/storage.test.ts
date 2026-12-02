@@ -5,11 +5,16 @@ import {
   type AiAnchor,
   aiReviewScope,
   aiThreadKey,
+  createMergeRequestAiTarget,
   snapshotAiThread,
 } from '../model/context';
 import { writeAiHistory } from '../model/history';
 import { AiReviewThreads } from './review-threads';
-import { loadAiReviewThreads } from './storage';
+import {
+  loadAiMergeRequestChat,
+  loadAiReviewThreads,
+  saveAiMergeRequestChat,
+} from './storage';
 
 const context: AiReviewContext = {
   workspace: {
@@ -68,6 +73,51 @@ function mockApi(): GitHomeAiApi {
 }
 
 describe('AI review thread storage', () => {
+  it('keeps the MR chat separate from diff threads, other reviews, and accounts', () => {
+    const storage = mockStorage();
+    const scope = aiReviewScope(context);
+    const { snapshot } = createMergeRequestAiTarget({
+      context,
+      changes: [change],
+      complete: true,
+    });
+    saveAiMergeRequestChat(
+      scope,
+      {
+        id: 'chat',
+        original: snapshot,
+        latest: snapshot,
+        history: {
+          messages: [
+            { id: 'message', question: 'Summary?', answer: 'Changes' },
+          ],
+        },
+        updatedAt: 1,
+      },
+      storage,
+    );
+    expect(
+      loadAiMergeRequestChat(scope, storage)?.history.messages,
+    ).toHaveLength(1);
+    expect(loadAiReviewThreads(scope, storage)).toEqual([]);
+    expect(
+      loadAiMergeRequestChat(
+        aiReviewScope({ ...context, reviewUrl: `${context.reviewUrl}0` }),
+        storage,
+      ),
+    ).toBeUndefined();
+    expect(
+      loadAiMergeRequestChat(
+        aiReviewScope({
+          ...context,
+          workspace: { ...context.workspace, cacheScope: 'other account' },
+        }),
+        storage,
+      ),
+    ).toBeUndefined();
+    expect(storage.getItem(storage.key(0)!)).not.toContain('never-persist-me');
+  });
+
   it('reopens the same thread record from a different revision of the review', async () => {
     const storage = mockStorage();
     const scope = aiReviewScope(context);

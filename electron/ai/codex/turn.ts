@@ -28,6 +28,7 @@ interface TurnOptions extends CodexModelSelection, CodexHostTools {
   threadId: string;
   cwd: string;
   prompt: string;
+  localImages?: string[];
   signal?: AbortSignal;
   onStarted: () => void;
   onDelta: (text: string) => void;
@@ -141,7 +142,10 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
       .request<{ turn?: Turn }>("turn/start", {
         threadId,
         cwd,
-        input: [{ type: "text", text: prompt, text_elements: [] }],
+        input: [
+          { type: "text", text: prompt, text_elements: [] },
+          ...(options.localImages ?? []).map((path) => ({ type: "localImage", path })),
+        ],
         ...(model ? { model } : {}),
         ...(effort ? { effort } : {}),
         approvalPolicy: "never",

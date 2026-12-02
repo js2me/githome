@@ -1,7 +1,10 @@
 import { observable, runInAction } from 'mobx';
+import type { ViewModelStore } from 'mobx-view-model';
+import { ViewModelsProvider } from 'mobx-view-model-react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { VMStore } from '@/app/model/vm-store';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import type {
   AiReviewContext,
@@ -10,6 +13,7 @@ import type {
   GitHomeAiApi,
 } from '@/shared/lib/ai/types';
 import type { VirtualDiffRow } from '@/shared/lib/diff/build-diff-virtual-rows';
+import type { Globals } from '@/shared/model/globals';
 import type { GitDiffProps, GitDiffVM } from '../../model/git-diff-vm';
 import type { AiAnchor } from '../model/context';
 import { DiffAiThread } from '../ui/thread';
@@ -366,12 +370,23 @@ describe('Codex review comment publication', () => {
 describe('Local Git access in a Codex review', () => {
   it('renders one submit button and no API or publication mode controls', () => {
     const { thread } = setup(activeReview);
+    const viewModels = new VMStore({
+      stores: {
+        get viewModels(): ViewModelStore {
+          return viewModels;
+        },
+      },
+    } as Globals);
     const html = renderToStaticMarkup(
-      createElement(DiffAiThread, {
-        thread,
-        onClose: vi.fn(),
-        onSubmit: vi.fn(),
-      }),
+      createElement(
+        ViewModelsProvider,
+        { value: viewModels },
+        createElement(DiffAiThread, {
+          thread,
+          onClose: vi.fn(),
+          onSubmit: vi.fn(),
+        }),
+      ),
     );
     expect(html.match(/type="submit"/g)).toHaveLength(1);
     expect(html).not.toMatch(/data-ai-(?:publish-comment|forge-write)/);

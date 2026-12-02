@@ -5,6 +5,8 @@ import {
 } from "../../src/shared/lib/ai/types";
 import { isLanguage } from "../../src/shared/lib/i18n/language";
 
+import { isAiMediaBatch } from "./media/validate";
+
 export const isAiId = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,128}$/.test(value);
 
@@ -29,6 +31,7 @@ export function readAiTurnRequest(value: unknown): AiTurnRequest {
     !isLanguage(request.language) ||
     !isText(request.question, 8000) ||
     !isText(request.context, 96_000) ||
+    (request.attachments !== undefined && !isAiMediaBatch(request.attachments)) ||
     !workspace ||
     !isText(workspace.repositoryUrl, 4096) ||
     !isText(workspace.revision, 64) ||

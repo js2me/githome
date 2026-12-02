@@ -1,5 +1,6 @@
 import type { ForgeConnection } from '../../api/forge/connection';
 import type { Language } from '../i18n/language';
+import type { AiMediaAttachment } from './media';
 
 export type AiTask = 'discuss' | 'search';
 
@@ -79,6 +80,7 @@ export interface AiTurnRequest extends CodexModelSelection {
   language: Language;
   question: string;
   context: string;
+  attachments?: AiMediaAttachment[];
 }
 
 export const AI_REVIEW_COMMENT_LIMIT = 10_000;

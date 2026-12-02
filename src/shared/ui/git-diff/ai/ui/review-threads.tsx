@@ -1,6 +1,6 @@
-import { Sparkles } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon';
 import type { ReviewAiDiscussions } from '../review/discussions';
 import { DiffAiThread } from './thread';
 
@@ -12,9 +12,9 @@ export const ReviewAiThreads = observer(
       <div className="mb-3 space-y-2" data-ai-review-threads>
         <details className="glass-panel rounded-lg px-3 py-2">
           <summary className="cursor-pointer text-fg-muted text-sm">
-            <Sparkles
+            <AiAgentIcon
               className="me-2 inline size-4 align-text-bottom"
-              aria-hidden
+              active={threads.some((thread) => Boolean(thread.pending))}
             />
             {t('ai.reviewThreads')}{' '}
             <span className="ms-1 text-xs">{threads.length}</span>
@@ -28,8 +28,14 @@ export const ReviewAiThreads = observer(
                   aria-pressed={thread === activeThread}
                   onClick={() => model.open(thread.id)}
                 >
-                  <span className="max-w-full truncate font-mono text-xs">
-                    {thread.record.original.newPath}
+                  <span className="flex min-w-0 max-w-full items-center gap-1.5 font-mono text-xs">
+                    <AiAgentIcon
+                      className="size-3.5 shrink-0"
+                      active={Boolean(thread.pending)}
+                    />
+                    <span className="truncate">
+                      {thread.record.original.newPath}
+                    </span>
                   </span>
                   <span className="max-w-full truncate text-fg-muted text-xs">
                     {thread.history.messages[0]?.question ??
