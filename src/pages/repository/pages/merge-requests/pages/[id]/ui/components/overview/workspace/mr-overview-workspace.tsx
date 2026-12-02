@@ -33,6 +33,7 @@ export const MrOverviewWorkspace = observer(
             ? getGitlabCommitProps(model)
             : getGitlabReviewProps(model)),
           fileTreeState: model.reviewSession.fileTree,
+          inlineSearchOnTouch: true,
         }}
         mobileFiles={model.mobileFiles}
         filesPane={model.filesPane}

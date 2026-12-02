@@ -49,6 +49,7 @@ export interface CodeReviewProps {
   treeFooter?: ReactNode;
   status?: ReactNode;
   footer?: ReactNode;
+  inlineSearchOnTouch?: boolean;
   fileReview?: FileReview;
   layout?: (regions: Regions) => ReactNode;
 }
@@ -64,6 +65,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
     treeFooter,
     status,
     footer,
+    inlineSearchOnTouch,
     fileReview,
     layout,
   } = model.payload;
@@ -123,7 +125,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
   );
 
   return (
-    <DiffSearchProvider>
+    <DiffSearchProvider inlineOnTouch={inlineSearchOnTouch}>
       {layout ? (
         layout({ tree, content })
       ) : (

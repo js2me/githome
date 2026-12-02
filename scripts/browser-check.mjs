@@ -1365,15 +1365,74 @@ const checkProgressiveDiffs = async () => {
   }
 };
 
+const checkTouchDiffSearch = async () => {
+  await page.setViewport({ width: 390, height: 780, isMobile: true, hasTouch: true });
+  await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.git-diff > article');
+  await page.waitForSelector(diffFindInput, { visible: true });
+  const position = () => page.$eval(diffFindBar, bar => ({
+    style: getComputedStyle(bar).position,
+    y: bar.getBoundingClientRect().top,
+    headerBottom: document.querySelector('.workbench-header').getBoundingClientRect().bottom,
+  }));
+  const scroll = (top) => page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), top);
+  const blur = () => page.$eval(diffFindInput, input => input.blur());
+  const atTop = await position();
+  await scroll(450);
+  const whileIdle = await position();
+  check('empty touch search starts directly under the header and scrolls away', atTop.style === 'static' &&
+    Math.abs(atTop.y - atTop.headerBottom) < 1 && whileIdle.y < whileIdle.headerBottom);
+
+  await scroll(0);
+  await page.tap(diffFindInput);
+  await scroll(450);
+  const whileFocused = await position();
+  check('the empty touch search sticks under the header only while focused', whileFocused.style === 'sticky' &&
+    Math.abs(whileFocused.y - whileFocused.headerBottom) < 1);
+  await blur();
+  check('blurring an empty search unpins it', (await position()).style === 'static');
+
+  await scroll(0);
+  await page.locator(diffFindInput).fill('virtualSearchTarget');
+  await blur();
+  await waitForDiffFindStatus('1 / 1');
+  await waitForDiffSearchLine('.diff-viewport [data-index="166"]');
+  const withQuery = await position();
+  check('touch search finds code and stays pinned after blur while the query is filled',
+    withQuery.style === 'sticky' && Math.abs(withQuery.y - withQuery.headerBottom) < 1);
+  await page.$eval(diffFindInput, input => {
+    input.focus({ preventScroll: true });
+    input.select();
+  });
+  await page.keyboard.press('Backspace');
+  await waitForDiffFindStatus('');
+  check('clearing the query leaves the focused search pinned', (await position()).style === 'sticky');
+  await blur();
+  check('clearing and blurring returns search to the normal page flow', (await position()).style === 'static');
+  await page.locator('.mr-overview-changes-head button').click();
+  check('the search button by the changed files focuses the same inline search',
+    await page.$eval(diffFindInput, input => document.activeElement === input) &&
+    await page.$$eval(diffFindBar, bars => bars.length === 1));
+  await page.keyboard.press('Escape');
+
+  await page.setViewport({ width: 1180, height: 800, isMobile: true, hasTouch: true });
+  await scroll(0);
+  await page.waitForSelector(diffFindInput, { visible: true });
+  check('a wide touch device also shows inline search without a shortcut', (await position()).style === 'static');
+};
+
 if (diffSearchOnly) {
   try {
     await page.setViewport({ width: 1280, height: 800 });
     await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.diff-viewport [data-index="0"]');
+    await page.waitForSelector(diffFindBar, { hidden: true });
     await checkLongDiffSearch();
     await checkProgressiveDiffs();
+    await checkTouchDiffSearch();
     check('diff search has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {
-    check('diff search', false, error.stack ?? String(error));
+    check('diff search', false, [error.stack ?? String(error), ...pageErrors, ...consoleErrors].join('\n'));
   } finally {
     await browser.close();
   }

@@ -7,8 +7,10 @@ export const DiffSearchProvider = withPropsViewModel(
   DiffSearchVM,
   ({ model }) => (
     <DiffSearchContext.Provider value={model}>
-      {model.isOpen && (
+      {(model.isOpen || model.payload.inlineOnTouch) && (
         <DiffSearchFindBar
+          open={model.isOpen || Boolean(model.query)}
+          inlineOnTouch={model.payload.inlineOnTouch}
           query={model.query}
           activeIndex={model.activeIndex}
           matchCount={model.matchCount}

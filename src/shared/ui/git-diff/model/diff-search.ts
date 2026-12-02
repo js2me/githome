@@ -17,6 +17,7 @@ type ScrollToMatch = (rowId: string, signal: AbortSignal) => void;
 
 export class DiffSearchVM extends VM<{
   children: ReactNode;
+  inlineOnTouch?: boolean;
 }> {
   @observable accessor query = '';
   @observable accessor activeIndex = 0;
@@ -56,7 +57,9 @@ export class DiffSearchVM extends VM<{
 
   private readonly handleKeyDown = (event: KeyboardEvent) => {
     if (
-      !this.isOpen ||
+      (!this.isOpen &&
+        !this.query &&
+        document.activeElement !== this.inputRef.current) ||
       (event.key !== 'Escape' && event.key !== 'F3') ||
       document.querySelector('dialog:modal')
     )
@@ -70,12 +73,16 @@ export class DiffSearchVM extends VM<{
   @actionBound open() {
     this.isOpen = true;
     cancelAnimationFrame(this.focusFrame);
-    this.focusFrame = requestAnimationFrame(() => {
-      const input = this.inputRef.current;
-      input?.focus({ preventScroll: true });
-      input?.select();
-    });
+    // Touch browsers can require focus within the original tap to show the keyboard.
+    if (this.inputRef.current?.getClientRects().length) this.focusInput();
+    else this.focusFrame = requestAnimationFrame(this.focusInput);
   }
+
+  private readonly focusInput = () => {
+    const input = this.inputRef.current;
+    input?.focus({ preventScroll: true });
+    input?.select();
+  };
 
   @actionBound onClose() {
     this.isOpen = false;
