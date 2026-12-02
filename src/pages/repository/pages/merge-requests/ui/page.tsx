@@ -136,6 +136,7 @@ export const MergeRequestsPage = withViewModel(
               {mrList.pages.map((page) => (
                 <MergeRequestListRows
                   key={page.page}
+                  projectId={model.projectId}
                   project={model.selectedProject}
                   mergeRequests={page.items}
                   selectedMergeRequestIid={mrList.selectedMergeRequestIid}

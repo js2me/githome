@@ -9,6 +9,7 @@ import {
 import { VM } from '@/shared/lib/view-models/vm';
 
 interface MrListPagePayload {
+  projectId: number | null;
   project: GitLabProjectDC | null;
   mergeRequests: GitLabMergeRequestDC[];
   selectedMergeRequestIid: number | null;

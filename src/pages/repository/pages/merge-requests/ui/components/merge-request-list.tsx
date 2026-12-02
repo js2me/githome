@@ -7,16 +7,13 @@ import {
 } from '@/entities/gitlab-merge-requests';
 import { t } from '@/shared/lib/i18n';
 import { MrListPageVM } from '../../model/mr-list-page';
-
-const reactionBadges = [
-  { field: 'upvotes', emoji: '👍', label: 'review.like' },
-  { field: 'downvotes', emoji: '👎', label: 'review.dislike' },
-] as const;
+import { MrListReactions } from './mr-list-reactions';
 
 export const MergeRequestListRows = withPropsViewModel(
   MrListPageVM,
   ({ model }) => {
-    const { mergeRequests, selectedMergeRequestIid, onSelect } = model.payload;
+    const { projectId, mergeRequests, selectedMergeRequestIid, onSelect } =
+      model.payload;
     const approvals = model.approvals.error ? undefined : model.approvals.data;
     const discussions = model.discussions.error
       ? undefined
@@ -48,22 +45,7 @@ export const MergeRequestListRows = withPropsViewModel(
                   approval={approvals?.[mr.iid]}
                   discussions={discussions?.[mr.iid]}
                 />
-                {reactionBadges.map(({ field, emoji, label }) => {
-                  const count = mr[field] ?? 0;
-                  if (count <= 0) return null;
-                  const description = `${t(label)}: ${count}`;
-                  return (
-                    <span
-                      key={field}
-                      className="inline-flex items-center gap-1 text-fg-muted text-xs tabular-nums"
-                      title={description}
-                    >
-                      <span className="sr-only">{description}</span>
-                      <span aria-hidden>{emoji}</span>
-                      <span aria-hidden>{count}</span>
-                    </span>
-                  );
-                })}
+                <MrListReactions projectId={projectId} mergeRequest={mr} />
                 {mr.user_notes_count != null && mr.user_notes_count > 0 && (
                   <span
                     className="inline-flex items-center gap-1 text-fg-muted text-xs tabular-nums"

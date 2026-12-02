@@ -13,6 +13,7 @@
  *         GITHOME_HOME_KEYBOARD=1 runs only the dashboard keyboard checks
  *         GITHOME_GROUP_TREE=1 runs only the group tree keyboard checks
  *         GITHOME_REPOSITORY_OVERVIEW=1 runs only the repository overview checks
+ *         GITHOME_MR_LIST_REACTIONS=1 runs only the merge request list reaction checks
  *
  * How it works: injects a fake connection into localStorage
  * (`githome:connections` -> gitlab.mock) and intercepts all
@@ -71,6 +72,7 @@ const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
 const homeKeyboardOnly = process.env.GITHOME_HOME_KEYBOARD === '1';
 const groupTreeOnly = process.env.GITHOME_GROUP_TREE === '1';
 const repositoryOverviewOnly = process.env.GITHOME_REPOSITORY_OVERVIEW === '1';
+const mrListReactionsOnly = process.env.GITHOME_MR_LIST_REACTIONS === '1';
 let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
@@ -172,8 +174,8 @@ const nova = {
 };
 const mrs = AUTHORS.map((name, i) => ({
   ...mr(i + 1, `Mock MR #${i + 1}`, name),
-  upvotes: i < 2 ? 3 - i : 0,
-  downvotes: i === 0 || i === 2 ? 1 : 0,
+  upvotes: i === 0 ? undefined : i === 3 ? 9 : 0,
+  downvotes: i === 2 ? undefined : 0,
 }));
 const longMrTitle = `Refactor the shared libraries for the microfrontend host and application ${'LongIdentifier'.repeat(12)}`;
 const currentUser = user(1, 'Test User');
@@ -917,7 +919,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !pipelineParityOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly) {
+if (!reviewPerf && !pipelineParityOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -986,7 +988,16 @@ const { identifier: connectionSetup } = await page.evaluateOnNewDocument(connect
 const openByLinkDetailRequests = [];
 const openByLinkSecondary = Promise.withResolvers();
 const mrAwards = [{ id: 1, name: 'thumbsup', user: secondUser }];
+const listAwards = [
+  [1, ['thumbsup', 'thumbsup', 'thumbsup', 'thumbsdown', 'heart']],
+  [2, ['thumbsup', 'thumbsup']],
+  [3, ['thumbsdown']],
+];
 let nextAwardId = 2;
+const awardsByIid = new Map(listAwards.map(([iid, names]) => [
+  iid, names.map((name, index) => ({ id: nextAwardId++, name, user: user(index + 200, `Voter ${index}`) })),
+]));
+awardsByIid.set(156, mrAwards);
 await mockProxy(page, '*/git-proxy/*', (req) => {
   const url = req.url();
   if (url.includes('/git-proxy/')) {
@@ -1071,16 +1082,16 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
       });
       return;
     }
-    const awardPath = requestUrl.pathname.match(/\/merge_requests\/(\d+)\/award_emoji(?:\/(\d+))?$/);
+    const awardPath = requestUrl.pathname.match(/\/projects\/(\d+)\/merge_requests\/(\d+)\/award_emoji(?:\/(\d+))?$/);
     if (awardPath) {
-      const awards = awardPath[1] === '156' ? mrAwards : [];
+      const awards = awardPath[1] === '1' ? awardsByIid.get(Number(awardPath[2])) ?? [] : [];
       if (req.method() === 'POST') {
         const { name } = JSON.parse(req.postData());
         const award = { id: nextAwardId++, name, user: accountProfiles.get(token) };
         awards.push(award);
         req.respond({ status: 201, contentType: 'application/json', body: JSON.stringify(award) });
       } else if (req.method() === 'DELETE') {
-        const index = awards.findIndex(award => award.id === Number(awardPath[2]) && award.user.id === accountProfiles.get(token)?.id);
+        const index = awards.findIndex(award => award.id === Number(awardPath[3]) && award.user.id === accountProfiles.get(token)?.id);
         if (index >= 0) awards.splice(index, 1);
         req.respond({ status: index >= 0 ? 204 : 404 });
       } else {
@@ -1191,6 +1202,43 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
     req.continue();
   }
 });
+
+const checkMrListReactions = async (width) => {
+  const expected = [
+    [['Лайк: 3', '👍3'], ['Дизлайк: 1', '👎1']],
+    [['Лайк: 2', '👍2']],
+    [['Дизлайк: 1', '👎1']],
+    [],
+  ];
+  await page.waitForFunction((expected) => {
+    const reactions = [1, 2, 3, 4].map(iid => {
+      const row = document.querySelector(`main button[aria-label^="Открыть !${iid} "]`);
+      const summary = document.getElementById(row?.getAttribute('aria-describedby') ?? '');
+      return summary && [...summary.querySelectorAll('[title]')]
+        .filter(badge => /^(Лайк|Дизлайк):/.test(badge.title))
+        .map(badge => [badge.title, [...badge.querySelectorAll('[aria-hidden]')]
+          .map(part => part.textContent).join('')]);
+    });
+    return JSON.stringify(reactions) === JSON.stringify(expected);
+  }, { timeout: 5000 }, expected);
+  check(`MR rows show actual nonzero reactions at ${width}px despite stale or missing list counters`, true);
+};
+
+if (mrListReactionsOnly) {
+  try {
+    await page.goto(`${BASE}/repository/1/merge-requests`, { waitUntil: 'domcontentloaded' });
+    for (const width of [1280, 320]) {
+      await page.setViewport({ width, height: 800 });
+      await checkMrListReactions(width);
+    }
+    check('MR list reaction check has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } catch (error) {
+    check('MR list reactions', false, [error.stack ?? String(error), ...pageErrors, ...consoleErrors].join('\n'));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
 
 if (repositoryOverviewOnly) {
   try {
@@ -1707,24 +1755,7 @@ try {
         bounds.left >= 0 && bounds.right <= window.innerWidth && row.scrollWidth <= row.clientWidth;
     }), { timeout: 5000 }, expectedStatuses);
     check(`MR rows show accurate review statuses within the ${width}px viewport`, true);
-    const reactions = await page.evaluate(() =>
-      [1, 2, 3, 4].map(iid => {
-        const row = document.querySelector(`main button[aria-label^="Открыть !${iid} "]`);
-        const summary = document.getElementById(row?.getAttribute('aria-describedby') ?? '');
-        return [...summary.querySelectorAll('[title]')]
-          .filter(badge => /^(Лайк|Дизлайк):/.test(badge.title))
-          .map(badge => [badge.title, [...badge.querySelectorAll('[aria-hidden]')]
-            .map(part => part.textContent).join('')]);
-      }),
-    );
-    check(`MR rows show only nonzero likes and dislikes at ${width}px`,
-      JSON.stringify(reactions) === JSON.stringify([
-        [['Лайк: 3', '👍3'], ['Дизлайк: 1', '👎1']],
-        [['Лайк: 2', '👍2']],
-        [['Дизлайк: 1', '👎1']],
-        [],
-      ]),
-      JSON.stringify(reactions));
+    await checkMrListReactions(width);
     check(`Long MR title wraps beside its number at ${width}px`, await page.$eval(
       'main button[aria-label^="Открыть !4 "]',
       (row, expectedTitle) => {
