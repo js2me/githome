@@ -5,6 +5,7 @@ import {
   observableRef,
   reaction,
   runInAction,
+  untracked,
 } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
@@ -115,7 +116,18 @@ export class InlineNoteVM extends VM<InlineNoteVMPayload> {
 export class DiffThreadVM extends VM<DiffThreadVMPayload> {
   @observable private accessor manuallyExpanded: boolean | null = null;
   @observable accessor isReplying = false;
-  @observable accessor replyBody = '';
+  @observable private accessor replyBody = '';
+
+  @computed get initialReplyBody() {
+    // Restore the draft on opening or expanding, without tracking keystrokes.
+    return this.isReplying && this.expanded
+      ? untracked(() => this.replyBody)
+      : '';
+  }
+
+  @computed get hasReplyBody() {
+    return Boolean(this.replyBody.trim());
+  }
 
   @computed get expanded() {
     return (

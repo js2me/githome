@@ -1,11 +1,11 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
 import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button';
 import { DiffThreadVM } from '../../../model/discussion-rows';
 import { CollapsedThreadAvatar } from './collapsed-thread-avatar';
 import { DiffThreadVersionHint } from './diff-thread-version-hint';
 import { InlineThreadNote } from './inline-thread-note';
+import { DiffThreadReply } from './reply/diff-thread-reply';
 
 export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
   const {
@@ -14,10 +14,6 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
     versionHint,
     onResolveThread,
     resolvingDiscussionId,
-    onReplyThread,
-    replyingDiscussionId,
-    replyErrorDiscussionId,
-    replyError,
     placement = 'inline',
     currentUserId,
     onUpdateNote,
@@ -32,7 +28,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
     onEditing,
   } = model.payload;
 
-  const { expanded, isReplying, replyBody, toggleExpanded } = model;
+  const { expanded, toggleExpanded } = model;
 
   if (!expanded) {
     if (placement === 'inline') {
@@ -55,10 +51,6 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
   if (!firstNote) {
     return null;
   }
-
-  const isSubmittingReply = replyingDiscussionId === thread.discussionId;
-  const threadReplyError =
-    replyErrorDiscussionId === thread.discussionId ? replyError : null;
 
   const resolvedBy = thread.resolved
     ? (firstNote.author?.name ?? t('review.unknown'))
@@ -114,56 +106,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
 
             {versionHint && <DiffThreadVersionHint {...versionHint} />}
 
-            {onReplyThread && (
-              <div className="mt-3 border-slate-200 border-t pt-3 dark:border-slate-700">
-                {isReplying ? (
-                  <div>
-                    <GitlabCommentEditor
-                      projectId={markdownScope?.projectId ?? null}
-                      className="text-sm"
-                      placeholder={t('diff.writeAReply')}
-                      value={replyBody}
-                      onChange={model.changeReply}
-                      rows={3}
-                      disabled={isSubmittingReply}
-                    />
-                    {threadReplyError && (
-                      <div className="mt-2 text-[13px] text-red-700 dark:text-red-300">
-                        {threadReplyError}
-                      </div>
-                    )}
-                    <div className="mt-2.5 flex flex-wrap gap-2">
-                      <button
-                        className="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
-                        type="button"
-                        disabled={isSubmittingReply || !replyBody.trim()}
-                        onClick={() => void model.submitReply()}
-                      >
-                        {isSubmittingReply
-                          ? t('review.posting')
-                          : t('diff.reply')}
-                      </button>
-                      <button
-                        className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 font-semibold text-[13px] text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-gray-900 dark:text-slate-200 dark:enabled:hover:bg-slate-800"
-                        type="button"
-                        disabled={isSubmittingReply}
-                        onClick={model.cancelReply}
-                      >
-                        {t('common.cancel')}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    className="cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 text-xs transition hover:bg-slate-50 dark:border-slate-600 dark:bg-canvas-default dark:text-slate-300 dark:hover:bg-slate-800"
-                    type="button"
-                    onClick={model.startReply}
-                  >
-                    {t('diff.reply')}
-                  </button>
-                )}
-              </div>
-            )}
+            <DiffThreadReply model={model} />
           </div>
 
           <div className="flex flex-wrap justify-end gap-2 border-slate-200 border-t px-3.5 py-2.5 dark:border-slate-700">

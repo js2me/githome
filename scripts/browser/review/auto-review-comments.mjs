@@ -48,7 +48,40 @@ export async function checkAutoReviewComments({
     const thread = `${card} ::-p-xpath(.//div[contains(@class,"git-diff-discussion")][.//p[normalize-space(.)="${message}"]])`;
     const editor = `${thread} textarea[placeholder="Напишите ответ в тред..."]`;
     await clickText(thread, 'Ответить');
-    await page.type(editor, answer);
+    const textarea = await page.waitForSelector(editor, { visible: true });
+    const domWrites = await textarea.evaluateHandle(element => {
+      const counter = { writes: 0, stop: () => {} };
+      const observer = new MutationObserver(records => { counter.writes += records.length; });
+      // A controlled textarea rewrites its default text on every keystroke.
+      // Native typing only changes the value and doesn't touch the text node.
+      observer.observe(element, { childList: true, characterData: true, subtree: true });
+      counter.stop = () => {
+        counter.writes += observer.takeRecords().length;
+        observer.disconnect();
+        return counter.writes;
+      };
+      return counter;
+    });
+    let writes;
+    try {
+      await textarea.type(' ');
+      const submit = await page.$(`${thread} ::-p-xpath(.//button[@disabled and normalize-space(.)="Ответить"])`);
+      check('whitespace alone cannot be submitted as a reply', Boolean(submit));
+      await submit?.dispose();
+      await textarea.press('Backspace');
+      await textarea.type(answer);
+    } finally {
+      writes = await domWrites.evaluate(counter => counter.stop());
+      await domWrites.dispose();
+    }
+    check(`typing a reply leaves the textarea's default text untouched (${message})`, writes === 0,
+      `${writes} DOM writes`);
+    if (message === fileComment) {
+      await clickText(thread, 'Свернуть тред');
+      await page.locator(`${card} .git-diff-thread-avatar-button[aria-label^="Развернуть тред"]`)
+        .setTimeout(5000).click();
+      check('collapsing a file thread keeps its reply draft', await page.$eval(editor, element => element.value) === answer);
+    }
     await clickText(thread, 'Ответить');
     await waitForText(answer);
   };
