@@ -2,6 +2,7 @@ import { Check, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
 
 const reviewerStates: Record<string, { labelKey: MessageKey; tone?: string }> =
   {
@@ -41,7 +42,12 @@ export const Reviewer = observer(
     removeDisabled,
   }: {
     reviewer: {
-      user: { name: string; avatar_url?: string | null };
+      user: {
+        id?: number;
+        username?: string;
+        name: string;
+        avatar_url?: string | null;
+      };
       state: string;
     };
     approved: boolean;
@@ -74,9 +80,12 @@ export const Reviewer = observer(
           )}
         </span>
         <span className="grid min-w-0 gap-0.5">
-          <span className="font-medium text-[13px] leading-tight [overflow-wrap:anywhere]">
+          <GitlabUserLink
+            className="font-medium text-[13px] leading-tight [overflow-wrap:anywhere]"
+            user={reviewer.user}
+          >
             {reviewer.user.name}
-          </span>
+          </GitlabUserLink>
           <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs leading-tight">
             <span
               className="mr-review-state inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]"

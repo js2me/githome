@@ -22,7 +22,7 @@ export function accountLocation({
 }
 
 export function isGitLabPath(pathname: string) {
-  return /^\/(repository|group)\//.test(pathname);
+  return /^\/(repository|group|users)\//.test(pathname);
 }
 
 export const accountQuery = (id: string) => ({ [ACCOUNT_QUERY]: id });

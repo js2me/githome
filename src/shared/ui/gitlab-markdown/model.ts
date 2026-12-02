@@ -5,6 +5,7 @@ import { gitlabApi } from '@/shared/api/gitlab';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { hydrateGitlabImages } from '@/shared/lib/gitlab/markdown/hydrate-gitlab-images';
 import { hydrateGitlabVideos } from '@/shared/lib/gitlab/markdown/hydrate-gitlab-videos';
+import { hydrateGitlabUserLinks } from '@/shared/lib/gitlab/markdown/links/user-links';
 import {
   getCachedGitLabMarkdown,
   getGitLabMarkdownCacheKey,
@@ -108,6 +109,7 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
           this.payload,
           t('common.openInGitLab'),
         );
+        hydrateGitlabUserLinks(fragment, connection);
         container.replaceChildren(fragment);
 
         let cancelled = false;

@@ -6,6 +6,7 @@ import { Layout } from '@/widgets/layout';
 import { GroupPage } from './routes/group-page';
 import { HomePage } from './routes/home-page';
 import { RepositoryPage } from './routes/repository-page';
+import { UserPage } from './routes/user-page';
 
 export const Routing = observer(({ globals }: { globals: Workspace }) => {
   const account = globals.stores.settings.activeConnection?.id;
@@ -13,6 +14,7 @@ export const Routing = observer(({ globals }: { globals: Workspace }) => {
     <RouteViewGroup layout={Layout}>
       <Suspense fallback={null}>
         <RouteView route={globals.routes.home} view={HomePage} />
+        <RouteView route={globals.routes.user} view={UserPage} />
         <RouteView route={globals.routes.forgeRepository} view={HomePage} />
         <RouteView route={globals.routes.forgePullRequest} view={HomePage} />
         <RouteView

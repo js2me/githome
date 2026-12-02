@@ -4,6 +4,7 @@ import { Link } from 'mobx-route/react';
 import { useViewModel } from 'mobx-view-model-react';
 import { Fragment } from 'react';
 import { t } from '@/shared/lib/i18n';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
 import { ProjectAvatar } from '@/shared/ui/project-avatar';
 import type { LayoutVM } from '../../model/layout-vm';
 
@@ -35,7 +36,15 @@ export const AppBreadcrumbs = observer(() => {
         return (
           <Fragment key={path}>
             {i > 0 && <span aria-hidden="true">/</span>}
-            {current || project?.namespace?.kind === 'user' ? (
+            {project?.namespace?.kind === 'user' ? (
+              <GitlabUserLink
+                className={linkClass}
+                user={{ username: name }}
+                title={path}
+              >
+                {name}
+              </GitlabUserLink>
+            ) : current ? (
               <span
                 aria-current={current ? 'page' : undefined}
                 className={crumbClass}

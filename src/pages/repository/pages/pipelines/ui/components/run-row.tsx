@@ -9,6 +9,7 @@ import { observer } from 'mobx-react-lite';
 import { durationLabel, PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
 import { RunAction } from './run-action';
@@ -74,9 +75,9 @@ export const RunRow = observer(({ model, run }: RunProps) => {
                 className="size-5 rounded-full object-cover"
               />
             </span>
-            <span className="truncate" title={author}>
+            <GitlabUserLink className="truncate" title={author} user={user}>
               {author}
-            </span>
+            </GitlabUserLink>
           </>
         )}
       </div>

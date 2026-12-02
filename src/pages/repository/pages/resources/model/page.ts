@@ -17,6 +17,7 @@ import type {
 import { createGitlabQuery } from '@/shared/api/gitlab/queries/core/create-query';
 import { createCommitDiffQuery } from '@/shared/api/gitlab/queries/repository';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
+import { userReference } from '@/shared/lib/navigation/user-profile';
 import type { RepositoryPageVM } from '../../../model/page-vm';
 
 type Job = GitLabJobDC & {
@@ -24,12 +25,6 @@ type Job = GitLabJobDC & {
   user?: EnvironmentActor;
   ref?: string;
   commit?: { id: string; title?: string };
-};
-type User = EnvironmentActor & {
-  bio?: string;
-  location?: string;
-  organization?: string;
-  public_email?: string;
 };
 const idResources = new Set<ProjectResource>(['job', 'deployment', 'pipeline']);
 
@@ -72,6 +67,7 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
       const path = this.globals.query.data.remote;
       return path &&
         this.target &&
+        this.target.resource !== 'user' &&
         path.split('/').length >= 2 &&
         path.split('/').every((part) => part && part !== '.' && part !== '..')
         ? { path: `/projects/${encodeURIComponent(path)}` }
@@ -107,18 +103,20 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   }
 
   readonly resource = createGitlabQuery<
-    Job | GitLabCommitDC | EnvironmentDeployment | User | User[]
+    Job | GitLabCommitDC | EnvironmentDeployment
   >({
     globals: this.globals,
     abortSignal: this.unmountSignal,
     params: () => {
       const { target, projectId } = this;
-      if (!target || !projectId || target.resource === 'pipeline') return false;
+      if (
+        !target ||
+        !projectId ||
+        target.resource === 'pipeline' ||
+        target.resource === 'user'
+      )
+        return false;
       const value = encodeURIComponent(target.value);
-      if (target.resource === 'user')
-        return /^[1-9]\d*$/.test(value)
-          ? { path: `/users/${value}` }
-          : { path: '/users', query: { username: target.value } };
       const collection =
         target.resource === 'commit'
           ? 'repository/commits'
@@ -157,17 +155,6 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
       ? (this.resource.data as EnvironmentDeployment | undefined)
       : undefined;
   }
-  get user() {
-    if (this.target?.resource !== 'user') return undefined;
-    const data = this.resource.data as User | User[] | undefined;
-    return Array.isArray(data)
-      ? data.find(
-          ({ username }) =>
-            username.toLowerCase() === this.target?.value.toLowerCase(),
-        )
-      : data;
-  }
-
   get environmentHref() {
     const environmentId =
       this.deployment?.environment?.id ??
@@ -183,6 +170,33 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   }
 
   protected willMount() {
+    reaction(
+      () => {
+        const { target, connection } = this;
+        if (target?.resource !== 'user') return null;
+        const userRef = /^[1-9]\d*$/.test(target.value)
+          ? (userReference({ id: Number(target.value) }) ??
+            userReference({ username: target.value }))
+          : userReference({ username: target.value });
+        const connectionId = this.globals.query.data.account ?? connection?.id;
+        return userRef ? { userRef, connectionId } : null;
+      },
+      (target) => {
+        if (target)
+          void this.globals.routes.user.open(
+            { userRef: target.userRef },
+            {
+              replace: true,
+              mergeQuery: false,
+              query: target.connectionId
+                ? accountQuery(target.connectionId)
+                : {},
+            },
+          );
+      },
+      { fireImmediately: true, signal: this.unmountSignal },
+    );
+
     reaction(
       () =>
         this.target?.resource === 'pipeline' &&

@@ -12,6 +12,8 @@ export const postProcessGitLabHtml = (
   }
 
   const baseUrl = normalizeGitlabBaseUrl(connection.gitlabUrl);
+  const base = new URL(baseUrl);
+  const prefix = base.pathname.replace(/\/$/, '');
   const document = new DOMParser().parseFromString(html, 'text/html');
 
   for (const link of document.querySelectorAll('a[href]')) {
@@ -20,8 +22,14 @@ export const postProcessGitLabHtml = (
       continue;
     }
 
-    if (href.startsWith('/')) {
-      link.setAttribute('href', `${baseUrl}${href}`);
+    if (href.startsWith('//') && URL.canParse(href, base)) {
+      link.setAttribute('href', new URL(href, base).href);
+    } else if (href.startsWith('/') && !href.startsWith('//')) {
+      const alreadyPrefixed = href === prefix || href.startsWith(`${prefix}/`);
+      link.setAttribute(
+        'href',
+        `${alreadyPrefixed ? base.origin : baseUrl}${href}`,
+      );
     }
 
     if (isExternalUrl(link.getAttribute('href') ?? '')) {

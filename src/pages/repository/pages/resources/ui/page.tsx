@@ -5,17 +5,12 @@ import { ProjectResourcePageVM } from '../model/page';
 import { CommitDetail } from './commit-detail';
 import { DeploymentDetail } from './deployment-detail';
 import { JobDetail } from './job-detail';
-import { UserDetail } from './user-detail';
 
 export const ProjectResourcePage = withViewModel(
   ProjectResourcePageVM,
   ({ model }) => {
     const { target, resource, remote } = model;
-    const error =
-      !target ||
-      remote.error ||
-      resource.error ||
-      (target.resource === 'user' && resource.isSuccess && !model.user);
+    const error = !target || remote.error || resource.error;
     if (error)
       return (
         <div className="flex flex-wrap items-center gap-2">
@@ -37,7 +32,6 @@ export const ProjectResourcePage = withViewModel(
       <section className="min-w-0 space-y-4">
         {target?.resource === 'job' && <JobDetail model={model} />}
         {target?.resource === 'commit' && <CommitDetail model={model} />}
-        {target?.resource === 'user' && <UserDetail model={model} />}
         {target?.resource === 'deployment' && (
           <DeploymentDetail model={model} />
         )}

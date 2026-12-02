@@ -56,6 +56,7 @@ try {
       } } } });
     }
     if (path === '/user') return send(readOnly ? inherited : admin);
+    if (path === '/users/4') return send({ ...secondPage, bio: 'Profile biography' });
     if (path === '/projects/77') return send({
       id: 77, name: 'Demo', path_with_namespace: 'group/demo',
       default_branch: 'main',
@@ -112,6 +113,13 @@ try {
   await button('Team').click();
   await page.waitForSelector(selector('Team', 'heading'));
   assert.match(page.url(), /\/repository\/77\/team\?account=team-test$/);
+  await row('Paginated User');
+  await page.locator(selector('Paginated User', 'link')).click();
+  await page.waitForFunction(() =>
+    location.pathname === '/users/4' &&
+    location.search === '?account=team-test' &&
+    document.querySelector('main article')?.textContent.includes('Profile biography'));
+  await page.goBack();
   await row('Paginated User');
   const search = page.locator('input[aria-label="Search members"]');
   await search.fill('@paginated');

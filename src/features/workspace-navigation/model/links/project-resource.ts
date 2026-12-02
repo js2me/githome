@@ -9,6 +9,7 @@ import {
 } from '@/shared/lib/gitlab/links/gitlab-url';
 import { matchGitlabProject } from '@/shared/lib/gitlab/links/project';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
+import { userProfileHref } from '@/shared/lib/navigation/user-profile';
 import type { Workspace } from '../workspace';
 
 export const isResourceId = (value: number | undefined): value is number =>
@@ -96,10 +97,7 @@ export function projectResourceLinks(workspace: Workspace, scope: Scope) {
         });
     },
     user(actor?: EnvironmentActor | null) {
-      if (isResourceId(actor?.id)) return resource('user', actor.id);
-      const username = actor?.username;
-      if (username && /^[\w.-]+$/.test(username))
-        return resource('user', username);
+      return userProfileHref(scope.connection.id, actor);
     },
     deployment(id: number, environmentId?: number) {
       if (isResourceId(id))

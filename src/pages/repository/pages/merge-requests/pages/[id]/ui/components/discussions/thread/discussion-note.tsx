@@ -11,6 +11,7 @@ import {
 } from '@/shared/lib/reviewed-files/note';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
 import {
   DiscussionNoteVM,
   formatDiscussionDate,
@@ -51,9 +52,13 @@ export const DiscussionNote = withPropsViewModel(
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <header className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <span className="font-semibold text-fg-default text-sm">
+              <GitlabUserLink
+                className="font-semibold text-fg-default text-sm"
+                user={note.author}
+                connectionId={markdownScope.connection?.id}
+              >
                 {authorName}
-              </span>
+              </GitlabUserLink>
               {authorUsername && (
                 <span className="break-all text-[13px] text-fg-muted">
                   @{authorUsername}

@@ -9,11 +9,12 @@ import {
   TriangleExclamation,
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { MergeRequestStateSource } from '@/entities/gitlab-merge-requests';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
 import { actionClass } from './action-classes';
 import { CopyControl } from './copy-control';
 import { MergeRequestTitle } from './request-title';
@@ -43,8 +44,13 @@ interface RequestHeaderData extends MergeRequestStateSource {
   web_url?: string;
   source_branch: string;
   target_branch: string;
-  author?: { name?: string; username?: string; avatar_url?: string | null };
-  assignees?: { name?: string }[];
+  author?: {
+    id?: number;
+    name?: string;
+    username?: string;
+    avatar_url?: string | null;
+  };
+  assignees?: { id?: number; username?: string; name?: string }[];
   merge_status?: string;
   has_conflicts?: boolean;
   created_at?: string;
@@ -83,10 +89,7 @@ export const RequestHeader = observer(function RequestHeader({
     provider === 'GitLab' ? 'common.openInGitLab' : 'forge.openOnProvider',
   );
   const author = mr.author?.name || mr.author?.username;
-  const assignees = mr.assignees
-    ?.map((user) => user.name)
-    .filter(Boolean)
-    .join(', ');
+  const assignees = mr.assignees?.filter((user) => user.name || user.username);
   const blocked = mr.has_conflicts || mr.merge_status === 'cannot_be_merged';
   const mergeLabel = mr.has_conflicts
     ? t('review.hasConflicts')
@@ -272,9 +275,12 @@ export const RequestHeader = observer(function RequestHeader({
             )}
             <div className="min-w-0">
               {author && (
-                <div className="font-medium text-fg-default [overflow-wrap:anywhere]">
+                <GitlabUserLink
+                  className="font-medium text-fg-default [overflow-wrap:anywhere]"
+                  user={mr.author}
+                >
                   {author}
-                </div>
+                </GitlabUserLink>
               )}
               {mr.created_at && (
                 <div>
@@ -283,7 +289,7 @@ export const RequestHeader = observer(function RequestHeader({
               )}
             </div>
           </div>
-          {assignees && (
+          {Boolean(assignees?.length) && (
             <div
               className="inline-flex max-w-full items-center gap-1.5"
               title={t('review.assignees')}
@@ -296,12 +302,19 @@ export const RequestHeader = observer(function RequestHeader({
               />
               <span className="min-w-0">
                 <span className="block">
-                  {mr.assignees?.length === 1
+                  {assignees?.length === 1
                     ? t('review.assignee')
                     : t('review.assignees')}
                 </span>
                 <span className="font-medium text-fg-default [overflow-wrap:anywhere]">
-                  {assignees}
+                  {assignees?.map((user, index) => (
+                    <Fragment key={user.id ?? user.username ?? index}>
+                      {index > 0 && ', '}
+                      <GitlabUserLink user={user}>
+                        {user.name || user.username}
+                      </GitlabUserLink>
+                    </Fragment>
+                  ))}
                 </span>
               </span>
             </div>

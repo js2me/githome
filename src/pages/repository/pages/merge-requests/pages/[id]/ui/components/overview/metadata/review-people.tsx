@@ -2,6 +2,7 @@ import { observer } from 'mobx-react-lite';
 import type { MergeRequestApprovalView } from '@/shared/lib/gitlab/merge-request-approval-view';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
 import { Reviewer } from '@/widgets/request-review/review/reviewer';
 import type { MrMetadataEditor } from '../../../../model/metadata/editor';
 import { ReviewerPicker } from './pickers/reviewer-picker';
@@ -86,9 +87,12 @@ export const ReviewPeople = observer(
                     name={user.name}
                     avatarUrl={user.avatar_url}
                   />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <GitlabUserLink
+                    className="min-w-0 [overflow-wrap:anywhere]"
+                    user={user}
+                  >
                     {user.name}
-                  </span>
+                  </GitlabUserLink>
                 </li>
               ))}
             </ul>

@@ -9,6 +9,7 @@ import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
 import { InlineNoteVM } from '../../../model/discussion-rows';
 import { formatRelativeTime } from './format-relative-time';
 
@@ -59,7 +60,13 @@ export const InlineThreadNote = withPropsViewModel(
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-start gap-2 text-[13px]">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere]">
-              <strong className="text-fg-default">{authorName}</strong>
+              <GitlabUserLink
+                className="font-bold text-fg-default"
+                user={note.author}
+                connectionId={markdownScope?.connection?.id}
+              >
+                {authorName}
+              </GitlabUserLink>
               {authorUsername && (
                 <span className="font-normal text-slate-500">
                   @{authorUsername}

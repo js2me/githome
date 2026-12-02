@@ -2,6 +2,7 @@ import { Pencil, TrashBin } from '@gravity-ui/icons';
 import { normalizeGitlabBaseUrl } from '@/shared/api/gitlab/client';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
 import {
   type EditableEntry,
   editableEntry,
@@ -68,14 +69,13 @@ export const TeamTable = ({
                   />
                   {member ? (
                     <div>
-                      <a
-                        className="font-semibold hover:underline"
-                        href={`${base}/${encodeURIComponent(member.username)}`}
-                        target="_blank"
-                        rel="noreferrer"
+                      <GitlabUserLink
+                        className="font-semibold"
+                        user={member}
+                        connectionId={scope.connection.id}
                       >
                         {name}
-                      </a>
+                      </GitlabUserLink>
                       <div className="text-fg-muted">@{member.username}</div>
                     </div>
                   ) : (
