@@ -11,6 +11,7 @@
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
  *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
  *         GITHOME_HOME_KEYBOARD=1 runs only the dashboard keyboard checks
+ *         GITHOME_GROUP_TREE=1 runs only the group tree keyboard checks
  *
  * How it works: injects a fake connection into localStorage
  * (`githome:connections` -> gitlab.mock) and intercepts all
@@ -21,6 +22,7 @@
  * - home -> project (lazy page under Suspense) -> Merge requests -> back -> forward
  * - move keyboard focus between dashboard merge requests and projects
  * - breadcrumbs open nested groups and link from an MR to its repository's MR list
+ * - move by visible group tree rows and expand or collapse subgroups using arrows
  * - exactly one visible avatar per author on every MR-list mount
  * - the «Мои» filter includes the user's open, merged and closed MRs and supports search
  * - review badges reflect approval and discussion states on desktop and mobile
@@ -48,6 +50,7 @@
  */
 import puppeteer from 'puppeteer-core';
 import { checkDiscussion } from './browser/discussion/check.mjs';
+import { checkGroupTreeKeyboard } from './browser/group/check-tree-keyboard.mjs';
 import { checkHistoryGestures } from './browser/history-gestures.mjs';
 import { checkHomeKeyboard } from './browser/home/check-keyboard.mjs';
 import { mockProxy } from './browser/mock-proxy.mjs';
@@ -65,6 +68,7 @@ const pipelineParityOnly = process.env.GITHOME_PIPELINE_PARITY === '1';
 const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
 const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
 const homeKeyboardOnly = process.env.GITHOME_HOME_KEYBOARD === '1';
+const groupTreeOnly = process.env.GITHOME_GROUP_TREE === '1';
 let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
@@ -901,7 +905,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !pipelineParityOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly) {
+if (!reviewPerf && !pipelineParityOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1176,11 +1180,14 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
   }
 });
 
-if (homeKeyboardOnly) {
+if (homeKeyboardOnly || groupTreeOnly) {
   try {
-    await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
-    await checkHomeKeyboard({ page, check });
-    check('dashboard keyboard navigation has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+    if (homeKeyboardOnly) {
+      await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+      await checkHomeKeyboard({ page, check });
+    }
+    if (groupTreeOnly) await checkGroupTreeKeyboard({ page, base: BASE, check });
+    check('keyboard navigation has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } finally {
     await browser.close();
   }
@@ -4562,6 +4569,8 @@ try {
 } catch (error) {
   check('expandable group explorer', false, String(error));
 }
+
+await checkGroupTreeKeyboard({ page, base: BASE, check });
 
 try {
   const header = 'header[aria-label="Сводка merge request"]';

@@ -7,15 +7,18 @@ import {
 } from 'mobx';
 import { WorkspaceVM } from '@/features/workspace-navigation';
 import { createGroupOverviewQuery } from '@/shared/api/gitlab/queries/groups';
+import { GroupTreeKeyboard } from './tree-keyboard';
 
 export class GroupPageVM extends WorkspaceVM {
   readonly expanded = observable.set<number>();
+  readonly keyboard = new GroupTreeKeyboard();
 
   @observableRef accessor overview:
     | ReturnType<GroupPageVM['createOverviewQuery']>
     | undefined;
 
   protected willMount() {
+    this.keyboard.connect(this.unmountSignal);
     this.overview = this.createOverviewQuery();
     reaction(
       () => {

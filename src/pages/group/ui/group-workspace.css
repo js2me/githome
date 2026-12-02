@@ -161,6 +161,7 @@
   border-radius: 4px;
   padding: 3px 5px;
   font-size: 13px;
+  scroll-margin-block: calc(var(--workbench-header-height) + 4px) 4px;
 }
 
 .group-tree-link:hover {

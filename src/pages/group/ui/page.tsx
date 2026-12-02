@@ -17,6 +17,7 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
 
   return (
     <section
+      ref={model.keyboard.root}
       className="group-workspace"
       aria-labelledby="group-workspace-title"
     >
