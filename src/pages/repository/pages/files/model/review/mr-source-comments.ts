@@ -123,9 +123,9 @@ export class MrSourceComments {
   @computed private get sourceSide() {
     const { ref } = this.page;
     const refs = this.refs;
-    if (!ref || !refs) return;
+    if (!ref || !refs) return undefined;
     if (ref === refs.head_sha) return 'new';
-    if (ref === refs.base_sha) return 'old';
+    return ref === refs.base_sha ? 'old' : undefined;
   }
 
   @computed get fileStatuses() {
@@ -148,9 +148,9 @@ export class MrSourceComments {
   }
 
   @computed get threads() {
-    const { selectedFilePath: path, ref, fileContent } = this.page;
+    const { selectedFilePath: path, ref, fileContent, isImageFile } = this.page;
     const side = this.sourceSide;
-    if (!path || !ref || !side || !this.refs) return;
+    if (!path || !ref || !side || !this.refs) return undefined;
     const paths = { old_path: path, new_path: path };
     const change = matchMrFileSide(
       this.diff.displayChanges ?? [],
@@ -159,12 +159,12 @@ export class MrSourceComments {
       this.refs,
     )?.change;
     const discussions = this.discussionIndex.forChange(change ?? paths);
-    if (!discussions.length) return;
+    if (!discussions.length) return undefined;
     return placeSourceThreads(discussions, {
       side,
       ref,
       path,
-      content: fileContent,
+      content: isImageFile ? null : fileContent,
     });
   }
 

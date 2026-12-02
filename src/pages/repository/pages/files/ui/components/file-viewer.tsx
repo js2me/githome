@@ -85,10 +85,12 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
           (!model.isMarkdownFile || showSource) && (
             <SourceReview model={model} />
           )}
-        {!model.isFileContentLoading && !!threads?.atFile.length && (
-          <SourceThreads model={model} threads={threads.atFile} />
-        )}
       </div>
+      {!model.isFileContentLoading && !!threads?.atFile.length && (
+        <div className="px-4 pb-4">
+          <SourceThreads model={model} threads={threads.atFile} />
+        </div>
+      )}
     </article>
   );
 });

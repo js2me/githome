@@ -7,7 +7,7 @@ import { SourceThreads } from './source-threads';
 
 export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
   const { mrComments, selectedFilePath, fileContent, linkedLineRange } = model;
-  const { draft, mutation } = mrComments;
+  const { draft, mutation, threads } = mrComments;
   if (!selectedFilePath || fileContent === null) return null;
 
   return (
@@ -25,11 +25,11 @@ export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
       )}
       <HighlightedSourceCode
         lineAnnotations={
-          mrComments.threads &&
+          threads &&
           new Map(
-            [...mrComments.threads.byLine].map(([line, threads]) => [
+            [...threads.byLine].map(([line, lineThreads]) => [
               line,
-              <SourceThreads model={model} threads={threads} />,
+              <SourceThreads key={line} model={model} threads={lineThreads} />,
             ]),
           )
         }

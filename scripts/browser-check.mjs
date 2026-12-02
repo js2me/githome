@@ -397,6 +397,7 @@ const reviewNotesPath = '/api/v4/projects/1/merge_requests/157/notes';
 let reviewHead = 'head-sha';
 let reviewPatch = tsxChange.diff;
 let reviewCommentsEnabled = false;
+let showSourceThreadFixtures = false;
 let reviewIncludeGenerated = true;
 let filePanePath;
 let reviewNote;
@@ -676,6 +677,22 @@ const route = (url, postData, token, method) => {
     }
     return [
       ...(reviewNote ? [{ id: 'review-note', individual_note: true, notes: [reviewNote] }] : []),
+      ...(showSourceThreadFixtures ? [false, true].map((resolved, index) => ({
+        id: `files-thread-${index}`,
+        individual_note: false,
+        notes: [{
+          id: 25001 + index,
+          body: resolved ? 'Resolved source thread' : 'Open source thread',
+          author: accountProfiles.get(token),
+          created_at: '2026-11-29T08:00:00Z',
+          resolvable: true,
+          resolved,
+          position: {
+            position_type: 'text', head_sha: 'head-sha', base_sha: 'base-sha', start_sha: 'start-sha',
+            new_path: tsxChange.new_path, old_path: tsxChange.old_path, new_line: resolved ? 3 : 2,
+          },
+        }],
+      })) : []),
       ...sourceReviewDiscussions,
     ];
   }
@@ -2353,6 +2370,7 @@ try {
 try {
   await page.setViewport({ width: 1280, height: 800 });
   reviewCommentsEnabled = true;
+  showSourceThreadFixtures = true;
   const mrPath = '/repository/1/merge-requests/157';
   const openFile = '.git-diff > article:first-child a[title="Открыть файл в Files"]';
   const lineButton = line => `[data-source-comment-line="${line}"]`;
@@ -2362,6 +2380,20 @@ try {
   await page.click(openFile);
 
   await page.waitForSelector(lineButton(2), { visible: true });
+  const statusIcon = 'main aside nav button[aria-current="true"] [role="img"][aria-label="Изменён"]';
+  await page.waitForSelector(statusIcon, { visible: true });
+  check('Files marks the changed file in the repository tree', true);
+
+  const openThread = '[data-source-line="2"] + .git-diff-discussion';
+  const resolvedThread = '[data-source-line="3"] + div:has(.git-diff-thread-avatar-button)';
+  await page.waitForFunction(selector =>
+    document.querySelector(selector)?.textContent.includes('Open source thread'), {}, openThread);
+  await page.waitForSelector(resolvedThread, { visible: true });
+  await page.click(`${resolvedThread} button[aria-expanded="false"]`);
+  await page.waitForFunction(() =>
+    document.querySelector('[data-source-line="3"] + .git-diff-discussion')?.textContent.includes('Resolved source thread'));
+  check('Files places open and resolved MR threads on their source lines', true);
+
   await page.click(lineButton(2));
   await page.keyboard.down('Shift');
   await page.click(lineButton(3));
@@ -2395,6 +2427,9 @@ try {
     position.line_range.start.new_line === 2 && position.line_range.start.old_line === undefined &&
     position.line_range.end.old_line === 3 && position.line_range.end.new_line === 3);
   await page.waitForFunction(() => document.body.textContent.includes('Комментарий отправлен в МР !157.'));
+  await page.waitForFunction(() =>
+    document.querySelector('main article')?.textContent.includes('Reviewing a range directly from Files'));
+  check('the new thread appears in Files immediately after posting', true);
 
   await page.keyboard.down('Control');
   await page.keyboard.press('f');
@@ -2443,6 +2478,7 @@ try {
 } finally {
   sourceReviewDiscussions.length = 0;
   reviewCommentsEnabled = false;
+  showSourceThreadFixtures = false;
 }
 
 try {
