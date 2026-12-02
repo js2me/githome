@@ -13,6 +13,7 @@ const accounts = ['alpha', 'beta'].map((id) => ({
   gitToken: `token-${id}`,
   gitlabUrl: `https://${id}.gitlab.test`,
 }));
+const newReviewTitle = 'New GitLab review notes';
 
 const page = await browser.newPage();
 page.setDefaultTimeout(8000);
@@ -99,7 +100,7 @@ try {
     else if (path.endsWith('/merge_requests/7')) body = mr;
     else if (path.endsWith('/merge_requests/8')) {
       body = {
-        ...mr, id: 102, iid: 8, title: 'New GitLab review',
+        ...mr, id: 102, iid: 8, title: newReviewTitle,
         web_url: mr.web_url.replace(/7$/, '8'),
         references: { short: '!8', full: 'team/demo!8' },
       };
@@ -121,6 +122,19 @@ try {
   const url = (path, account) => `${base}${path}?account=${account}`;
   const heading = (title) => page.locator(`::-p-aria([name=${JSON.stringify(title)}][role="heading"])`).setTimeout(8000).wait();
   const tab = (title) => `.workbench-tab-target[title$="${title}"]`;
+  const activeTabLayout = (label) => page.$eval(`${tab(label)}[aria-current="page"]`, (button) => {
+    const title = button.querySelector('.workbench-tab-title');
+    const address = button.querySelector('.workbench-tab-account');
+    const close = button.nextElementSibling;
+    return {
+      titleWidth: title.clientWidth,
+      titleTextWidth: title.scrollWidth,
+      addressWidth: address.clientWidth,
+      addressTextWidth: address.scrollWidth,
+      closeOverlaps: address.getBoundingClientRect().right > close.getBoundingClientRect().left,
+      tooltip: button.title,
+    };
+  });
   const clickTab = (title) => page.locator(tab(title)).click();
   const draft = '.mr-overview-content textarea';
   const selectDiscussion = () => page.locator('.mr-overview-segments button::-p-text(Discussion)').click();
@@ -150,6 +164,22 @@ try {
   await waitDraft(draft, '');
   await page.locator(draft).fill('Draft for beta');
   assert.equal(await page.$$('.workbench-item-tab').then((tabs) => tabs.length), 2);
+
+  stage = 'truncate the GitLab address before the tab title on mobile';
+  const desktopViewport = page.viewport();
+  try {
+    for (const width of [390, 320]) {
+      await page.setViewport({ ...desktopViewport, width, height: 760 });
+      const layout = await activeTabLayout('Review beta');
+      assert.ok(layout.titleWidth > 0 &&
+        (width === 390 ? layout.titleWidth >= layout.titleTextWidth : layout.addressWidth === 0) &&
+        layout.addressWidth < layout.addressTextWidth &&
+        !layout.closeOverlaps &&
+        layout.tooltip.startsWith('beta.gitlab.test'), `${width}px: ${JSON.stringify(layout)}`);
+    }
+  } finally {
+    await page.setViewport(desktopViewport);
+  }
 
   stage = 'select a workspace tab with Arrow Up, Arrow Down and Enter';
   const workspaceTrigger = '.workbench-picker .workbench-picker-button';
@@ -280,9 +310,14 @@ try {
     `https://${account}.gitlab.test/team/demo/-/merge_requests/${iid}`,
   );
   await deliverMr('beta', 8);
-  await heading('New GitLab review');
+  await heading(newReviewTitle);
   assert.equal(page.url(), url('/repository/77/merge-requests/8', 'beta'));
-  assert.ok(await page.$(tab('New GitLab review')));
+  stage = 'truncate the GitLab address before the tab title on desktop';
+  const desktopTab = await activeTabLayout(newReviewTitle);
+  assert.ok(desktopTab.titleWidth >= desktopTab.titleTextWidth &&
+    desktopTab.addressWidth < desktopTab.addressTextWidth &&
+    !desktopTab.closeOverlaps &&
+    desktopTab.tooltip.startsWith('beta.gitlab.test'), JSON.stringify(desktopTab));
   const githubTab = '.workbench-tab-target[title*="octo/demo#7"]';
   await page.locator(githubTab).click();
   await heading('GitHub review');
@@ -331,25 +366,37 @@ try {
   await page.locator('main button[aria-label="Open !7 Review alpha"]').click();
   await heading('Review alpha');
 
-  stage = 'pull down to refresh live MR data without navigating';
+  stage = 'open the mobile file tree with a short swipe past the Android Back area';
   const input = await page.createCDPSession();
-  const pull = async (dx, dy) => {
+  const drag = async (x, y, dx, dy, releaseDelay = 0) => {
     await input.send('Input.dispatchTouchEvent', {
-      type: 'touchStart', touchPoints: [{ x: 195, y: 230 }],
+      type: 'touchStart', touchPoints: [{ x, y }],
     });
     try {
       for (let step = 1; step <= 8; step++) {
         await new Promise(resolve => setTimeout(resolve, 20));
         await input.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
-          touchPoints: [{ x: 195 + dx * step / 8, y: 230 + dy * step / 8 }],
+          touchPoints: [{ x: x + dx * step / 8, y: y + dy * step / 8 }],
         });
       }
+      if (releaseDelay) await new Promise(resolve => setTimeout(resolve, releaseDelay));
     } finally {
       await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     }
     await new Promise(resolve => setTimeout(resolve, 100));
   };
+  const files = '#mr-files-pane';
+  await page.waitForSelector(files);
+  await drag(84, 190, 80, 12, 160);
+  await page.waitForSelector(`${files}[data-mobile-open="true"]`, { visible: true });
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(files, { hidden: true });
+  await drag(120, 190, 90, 12);
+  assert.equal(await page.$eval(files, pane => pane.dataset.mobileOpen), 'false');
+
+  stage = 'pull down to refresh live MR data without navigating';
+  const pull = (dx, dy) => drag(195, 230, dx, dy);
   const refreshing = page.locator('[role="status"]::-p-text(Refreshing data…)');
   const reviewReads = () => reads.filter(({ path }) => path.endsWith('/merge_requests/7')).length;
   const beforePull = reviewReads();

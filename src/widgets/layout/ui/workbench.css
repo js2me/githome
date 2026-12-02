@@ -168,6 +168,21 @@
   flex: none;
 }
 
+.workbench-tab-text {
+  display: contents;
+}
+
+.workbench-tab-text:has(.workbench-tab-account) {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.workbench-tab-account {
+  text-indent: 7px;
+}
+
 .workbench-tab-close {
   display: grid;
   width: 22px;

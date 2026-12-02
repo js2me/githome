@@ -21,7 +21,8 @@ export const MrMergeFields = observer(
     if (options.mergeOngoing)
       return <StatusMessage>{t('review.merging')}</StatusMessage>;
     if (!model.mode)
-      return (
+      return model.failedChecks.length &&
+        options.userPermissions.canMerge ? null : (
         <StatusMessage>
           {t(
             options.userPermissions.canMerge

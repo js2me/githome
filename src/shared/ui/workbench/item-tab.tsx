@@ -77,12 +77,14 @@ export function WorkbenchItemTab({
       >
         {icon}
         {avatar}
-        <span className="truncate">{title}</span>
-        {account && (
-          <span className="max-w-24 shrink-0 truncate text-fg-muted text-xs">
-            {account}
-          </span>
-        )}
+        <span className="workbench-tab-text">
+          <span className="workbench-tab-title truncate">{title}</span>
+          {account && (
+            <span className="workbench-tab-account max-w-24 truncate text-fg-muted text-xs">
+              {account}
+            </span>
+          )}
+        </span>
       </button>
       <button
         ref={closeRef}

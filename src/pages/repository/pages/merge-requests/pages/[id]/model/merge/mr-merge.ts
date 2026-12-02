@@ -1,12 +1,15 @@
 import {
   actionBound,
+  compareShallow,
   computed,
   observable,
   observableRef,
+  reaction,
   runInAction,
 } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import { gitlabApi } from '@/shared/api/gitlab';
+import { getFailedMergeChecks } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-checks';
 import type { GitLabMergeOptions } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-options';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { MrInfoModel } from '../mr-info';
@@ -22,6 +25,11 @@ export class MrMerge {
   @observable accessor squashMessage = '';
   @observable private accessor outcome: 'sent' | 'cancelled' | null = null;
   @observableRef private accessor loadError: Error | null = null;
+  @observableRef private accessor failedChecksResult: {
+    scope: string;
+    identifiers: readonly string[];
+  } | null = null;
+  private checksRequest?: AbortController;
   private optionsRequest?: AbortController;
   @observable private accessor scope = '';
 
@@ -29,9 +37,28 @@ export class MrMerge {
     private readonly info: MrInfoModel,
     signal: AbortSignal,
   ) {
-    signal.addEventListener('abort', () => this.optionsRequest?.abort(), {
-      once: true,
-    });
+    reaction(
+      () => [this.currentScope, this.info.mergeRequestDetail] as const,
+      () => {
+        this.checksRequest?.abort();
+        this.checksRequest = undefined;
+        if (
+          this.failedChecksResult?.scope !== this.currentScope ||
+          this.info.mergeRequestDetail?.state !== 'opened'
+        )
+          this.failedChecksResult = null;
+        void this.refreshChecks();
+      },
+      { fireImmediately: true, equals: compareShallow, signal },
+    );
+    signal.addEventListener(
+      'abort',
+      () => {
+        this.optionsRequest?.abort();
+        this.checksRequest?.abort();
+      },
+      { once: true },
+    );
   }
 
   private get currentScope() {
@@ -63,20 +90,65 @@ export class MrMerge {
   }
 
   @computed
-  get canOpen() {
+  get failedChecks(): readonly string[] {
+    const result = this.failedChecksResult;
+    return result && result.scope === this.currentScope
+      ? result.identifiers
+      : [];
+  }
+
+  @computed
+  private get canMerge() {
     const mr = this.info.mergeRequestDetail;
     return Boolean(
+      mr && !mr.draft && !mr.work_in_progress && mr.user?.can_merge !== false,
+    );
+  }
+
+  @computed
+  get canOpen() {
+    return Boolean(
       this.info.mergeContext &&
-        mr?.state === 'opened' &&
+        this.info.mergeRequestDetail?.state === 'opened' &&
         !this.busy &&
-        (this.scheduled ||
-          (!mr.draft && !mr.work_in_progress && mr.user?.can_merge !== false)),
+        (this.scheduled || this.canMerge || this.failedChecks.length),
     );
   }
 
   @computed
   get mode() {
-    return mergeMode(this.options);
+    return this.canMerge ? mergeMode(this.options) : null;
+  }
+
+  private async refreshChecks() {
+    const context = this.info.mergeContext;
+    if (
+      !context ||
+      this.checksRequest ||
+      this.info.mergeRequestDetail?.state !== 'opened'
+    )
+      return;
+
+    const request = new AbortController();
+    const scope = this.currentScope;
+    this.checksRequest = request;
+    try {
+      const identifiers = await getFailedMergeChecks(
+        context.connection,
+        context.project.path_with_namespace,
+        context.mergeRequestIid,
+        request.signal,
+      );
+      if (!request.signal.aborted && scope === this.currentScope)
+        runInAction(() => {
+          this.failedChecksResult = { scope, identifiers };
+        });
+    } catch {
+      // Older GitLab instances may not expose mergeabilityChecks.
+      // Keep merge options independent of this supplementary query.
+    } finally {
+      if (this.checksRequest === request) this.checksRequest = undefined;
+    }
   }
 
   @computed
@@ -107,6 +179,7 @@ export class MrMerge {
     const context = this.info.mergeContext;
     if (!context || this.busy) return;
 
+    void this.refreshChecks();
     this.optionsRequest?.abort();
     const request = new AbortController();
     this.optionsRequest = request;

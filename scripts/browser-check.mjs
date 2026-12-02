@@ -779,6 +779,20 @@ const route = (url, postData, token, method) => {
   if (p.includes('projects')) return projects;
   if (p === '/api/graphql') {
     const { query, variables } = JSON.parse(postData ?? '{}');
+    if (query?.includes('query GitHomeMergeChecks')) {
+      const failed = {
+        '174': [{ identifier: 'CI_MUST_PASS', status: 'FAILED' }],
+        '175': [
+          { identifier: 'JIRA_ASSOCIATION_MISSING', status: 'FAILED' },
+          { identifier: 'NOT_APPROVED', status: 'FAILED' },
+        ],
+      }[variables.iid] ?? [];
+      return { data: { project: { mergeRequest: { mergeabilityChecks: [
+        ...failed,
+        { identifier: 'CONFLICT', status: 'SUCCESS' },
+        { identifier: 'NEED_REBASE', status: 'CHECKING' },
+      ] } } } };
+    }
     if (query?.includes('query GitHomeMergeOptions')) {
       const run = mergeRuns.get(variables.iid);
       mergeOptionReads.push(variables.iid);
@@ -4546,11 +4560,23 @@ try {
     check(`Commits shows ${count} before opening the list or merge dialog`,
       !mergeOptionReads.includes(String(iid)) && !mergeCommitReads.some(([readIid]) => readIid === String(iid)) &&
       await page.$eval(commitTab(count), button => button.getAttribute('aria-pressed') === 'false'));
+    if (iid === 175) {
+      const warning = 'Слияние заблокировано: не пройдены 2 проверки';
+      const indicator = `${header} button[title="${warning}"] svg.text-orange-500`;
+      check('the Merge button warns about failed checks before opening the dialog', Boolean(await page.waitForSelector(indicator)));
+    }
     await page.locator(action('Смержить')).click();
     await page.waitForSelector(header + ' dialog[open]');
   };
   await openMerge(175, 0);
-  await page.waitForFunction(() => document.querySelector('dialog[open]')?.innerText.includes('GitLab пока не разрешает слияние'));
+  await page.waitForFunction(() => {
+    const checks = [...document.querySelectorAll('dialog[open] li')].map(row => row.textContent.trim());
+    return checks.length === 2 &&
+      checks[0] === 'В заголовке или описании должна быть ссылка на задачу Jira.' &&
+      checks[1] === 'Нужно получить все обязательные апрувы.';
+  });
+  check('the merge dialog shows every failed check and excludes passed or pending checks', true);
+  await page.waitForFunction(() => !document.querySelector('dialog[open] [role="status"]')?.innerText.includes('Проверка слияния'));
   check('blocked merge has no confirmation action', !await page.$(inDialog('Смержить')) && mergeInputs.length === 0);
   await page.keyboard.press('Escape');
 
@@ -4609,6 +4635,7 @@ try {
 
   await openMerge(174, 1);
   await page.locator(inDialog('1 коммит')).wait();
+  await page.waitForFunction(() => document.querySelector('dialog[open]')?.innerText.includes('Пайплайн должен завершиться успешно.'));
   check('merge confirmation uses the singular form for one commit', true);
   await page.locator(inDialog('Добавить в очередь слияния')).click();
   await waitForMergeResult('Запрос на слияние передан в GitLab.');

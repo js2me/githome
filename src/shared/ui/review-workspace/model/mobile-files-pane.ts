@@ -5,9 +5,10 @@ import { createRef } from 'yummies/mobx';
 const MOBILE_LAYOUT =
   '(max-width: 850px), (orientation: landscape) and (max-height: 480px) and (pointer: coarse)';
 // Leave room to start past Android's system Back gesture area.
-const EDGE_WIDTH = 64;
+const EDGE_WIDTH = 96;
 const GESTURE_SLOP = 6;
-const SETTLE_DISTANCE = 0.35;
+const SETTLE_FRACTION = 0.35;
+const MAX_OPEN_DISTANCE = 72;
 const FLICK_DISTANCE = 28;
 const FLICK_VELOCITY = 0.35; // CSS px/ms
 const FLICK_TIMEOUT = 100;
@@ -116,7 +117,8 @@ export class MobileFilesPane {
     if (!origin.drag) {
       const dy = Math.abs(touch.clientY - origin.y);
       if (Math.max(Math.abs(dx), dy) < GESTURE_SLOP) return;
-      if (origin.direction * dx <= 1.5 * dy) {
+      const directionBias = origin.direction === 1 ? 1.2 : 1.5;
+      if (origin.direction * dx <= directionBias * dy) {
         this.onTouchCancel();
         return;
       }
@@ -172,7 +174,12 @@ export class MobileFilesPane {
       origin.direction === 1
         ? drag.width + drag.initialOffset
         : -drag.initialOffset;
-    if (initialDistance + distance >= drag.width * SETTLE_DISTANCE || flick) {
+    const settleDistance = drag.width * SETTLE_FRACTION;
+    const threshold =
+      origin.direction === 1
+        ? Math.min(settleDistance, MAX_OPEN_DISTANCE)
+        : settleDistance;
+    if (initialDistance + distance >= threshold || flick) {
       if (origin.direction === 1) this.open();
       else this.dismiss();
     } else {

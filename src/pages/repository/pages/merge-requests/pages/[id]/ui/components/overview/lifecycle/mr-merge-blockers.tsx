@@ -1,0 +1,54 @@
+import { CircleMinusFill, TriangleExclamation } from '@gravity-ui/icons';
+import { type MessageKey, t } from '@/shared/lib/i18n';
+
+const reasons = new Map<string, MessageKey>([
+  ['commits_status', 'mergeChecks.commitsStatus'],
+  ['ci_must_pass', 'mergeChecks.ciMustPass'],
+  ['conflict', 'mergeChecks.conflict'],
+  ['discussions_not_resolved', 'mergeChecks.discussionsNotResolved'],
+  ['draft_status', 'mergeChecks.draftStatus'],
+  ['not_open', 'mergeChecks.notOpen'],
+  ['need_rebase', 'mergeChecks.needRebase'],
+  ['need_rebase_merge_train', 'mergeChecks.needRebaseMergeTrain'],
+  ['not_approved', 'mergeChecks.notApproved'],
+  ['merge_request_blocked', 'mergeChecks.mergeRequestBlocked'],
+  ['status_checks_must_pass', 'mergeChecks.statusChecksMustPass'],
+  ['jira_association_missing', 'mergeChecks.jiraAssociationMissing'],
+  ['requested_changes', 'mergeChecks.requestedChanges'],
+  ['approvals_syncing', 'mergeChecks.approvalsSyncing'],
+  ['locked_paths', 'mergeChecks.lockedPaths'],
+  ['locked_lfs_files', 'mergeChecks.lockedLfsFiles'],
+  ['security_policy_violations', 'mergeChecks.securityPolicyViolations'],
+  ['security_policy_pipeline_check', 'mergeChecks.securityPolicyPipelineCheck'],
+  ['merge_time', 'mergeChecks.mergeTime'],
+  ['title_regex', 'mergeChecks.titleRegex'],
+]);
+
+export function MrMergeBlockers({ checks }: { checks: readonly string[] }) {
+  return (
+    <div className="grid gap-2 rounded-lg border border-orange-500/40 p-3 text-sm">
+      <p className="flex items-center gap-2 font-semibold">
+        <TriangleExclamation
+          className="size-4 shrink-0 text-orange-500"
+          aria-hidden
+        />
+        {t('mergeChecks.blocked', { count: checks.length })}
+      </p>
+      <ul className="grid gap-1.5">
+        {checks.map((identifier) => (
+          <li key={identifier} className="flex items-start gap-2">
+            <CircleMinusFill
+              className="mt-0.5 size-4 shrink-0 text-orange-500"
+              aria-hidden
+            />
+            <span className="wrap-break-word min-w-0">
+              {t(reasons.get(identifier) ?? 'mergeChecks.unknown', {
+                identifier,
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

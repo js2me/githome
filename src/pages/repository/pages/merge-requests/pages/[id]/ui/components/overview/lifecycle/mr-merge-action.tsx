@@ -1,3 +1,4 @@
+import { TriangleExclamation } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { useId } from 'react';
 import { t } from '@/shared/lib/i18n';
@@ -5,6 +6,7 @@ import { GlassDialog } from '@/shared/ui/glass-dialog';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { actionClass } from '@/widgets/request-review/header/action-classes';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
+import { MrMergeBlockers } from './mr-merge-blockers';
 import { MrMergeFields } from './mr-merge-fields';
 
 const confirmClass =
@@ -18,6 +20,9 @@ export const MrMergeAction = observer(
     if (!mr) return null;
 
     const options = merge.options;
+    const checks = merge.failedChecks;
+    const blocked = checks.length > 0 && mr.state === 'opened';
+    const warningId = `${titleId}-warning`;
     const cancelling = options?.autoMergeEnabled === true;
     const isTrain =
       merge.mode === 'MERGE_TRAIN' ||
@@ -37,13 +42,30 @@ export const MrMergeAction = observer(
           type="button"
           className={actionClass}
           aria-haspopup="dialog"
+          aria-describedby={blocked ? warningId : undefined}
+          title={
+            blocked
+              ? t('mergeChecks.blocked', { count: checks.length })
+              : undefined
+          }
           disabled={!merge.canOpen}
           onClick={merge.open}
         >
+          {blocked && (
+            <TriangleExclamation
+              className="size-4 shrink-0 text-orange-500"
+              aria-hidden
+            />
+          )}
           {t(
             merge.scheduled ? 'review.autoMergeEnabled' : 'review.mergeAction',
           )}
         </button>
+        {blocked && (
+          <span id={warningId} className="sr-only">
+            {t('mergeChecks.blocked', { count: checks.length })}
+          </span>
+        )}
         <GlassDialog
           ref={merge.dialog}
           aria-labelledby={titleId}
@@ -60,6 +82,7 @@ export const MrMergeAction = observer(
             {mr.source_branch} → {mr.target_branch}
           </p>
           <div className="mt-4 grid gap-3">
+            {blocked && <MrMergeBlockers checks={checks} />}
             {merge.isLoading && (
               <StatusMessage>{t('review.checkingMerge')}</StatusMessage>
             )}

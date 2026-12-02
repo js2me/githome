@@ -43,7 +43,33 @@ export async function checkDiscussion({ browser, base, check }) {
     }, host);
     await page.goto(`${base}/repository/${projectId}/merge-requests/${iid}`, { waitUntil: 'domcontentloaded' });
     const openDiscussion = () => page.locator('.mr-overview-segments button::-p-text(Discussion)').click();
+    const pipelines = '[data-request-pipelines]';
+    await page.waitForSelector(pipelines);
+
+    step = 'keep review, labels and pipelines above the description and discussion on mobile';
+    await page.setViewport({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.querySelector('.mr-overview-content')?.textContent.includes('Review session changes'));
+    const mobileOrder = () => page.evaluate((pipelineSelector) => {
+      const blocks = [
+        '.mr-context-review',
+        '.mr-context-details > section:has(h3)',
+        pipelineSelector,
+        '.mr-overview-segments',
+        '.mr-overview-content',
+      ].map(selector => document.querySelector(selector)?.getBoundingClientRect());
+      return blocks.every((rect, index) =>
+        rect?.height > 0 && (index === 0 || blocks[index - 1]?.bottom <= rect.top));
+    }, pipelines);
+    assert.ok(await mobileOrder());
     await openDiscussion();
+    await page.waitForSelector('.mr-overview-content .mr-discussion-thread');
+    assert.ok(await mobileOrder());
+    check('Mobile MR shows review, labels and pipelines before the description and discussion', true);
+
+    step = 'keep metadata in the desktop sidebar';
+    await page.setViewport({ width: 1280, height: 800 });
+    assert.ok(await page.$eval(pipelines, section =>
+      section.getBoundingClientRect().left >= document.querySelector('.mr-overview-body').getBoundingClientRect().right));
 
     const inspect = (text, selector) => page.waitForFunction((text, selector) => {
       const item = [...document.querySelectorAll('.mr-discussion-thread')]

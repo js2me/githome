@@ -370,7 +370,7 @@
 
   .mr-overview-workspace[data-review-panel] {
     display: grid;
-    grid-template-areas: "files" "header" "review" "overview" "context" "changes";
+    grid-template-areas: "files" "header" "review" "context" "overview" "changes";
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
   }
