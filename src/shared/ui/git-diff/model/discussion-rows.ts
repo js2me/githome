@@ -206,10 +206,13 @@ export class DiffCommentFormVM extends VM<DiffCommentFormVMPayload> {
   });
 }
 
-export class ThreadAvatarVM extends VM<{
-  thread: InlineDiffThread;
+export interface ThreadAvatarProps {
+  thread: Pick<InlineDiffThread, 'notes' | 'resolved'>;
   onClick: () => void;
-}> {
+  expanded?: boolean;
+}
+
+export class ThreadAvatarVM extends VM<ThreadAvatarProps> {
   readonly anchor = createRef<HTMLDivElement>();
   @observableRef accessor position: { top: number; left: number } | null = null;
 

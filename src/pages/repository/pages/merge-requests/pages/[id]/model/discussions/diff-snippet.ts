@@ -4,12 +4,14 @@ import type {
   ParsedFileDiff,
 } from '@/shared/lib/diff/parse-unified-diff';
 import { VM } from '@/shared/lib/view-models/vm';
+import type { ThreadAvatarProps } from '@/shared/ui/git-diff/model/discussion-rows';
 import { FileDiffHighlighting } from '@/shared/ui/git-diff/model/file-git-diff/content/highlighting';
 import type { DiscussionDiffLine } from './diff-excerpt';
 
 interface Props {
   path: string;
   lines: readonly DiscussionDiffLine[];
+  avatar: ThreadAvatarProps;
   compact?: boolean;
 }
 
@@ -33,6 +35,10 @@ export class DiscussionDiffSnippetVM extends VM<Props> {
       previousId = id;
       return { line, id };
     });
+  }
+
+  @computed get avatarRowIndex() {
+    return this.rows.findIndex(({ line }) => line.selected);
   }
 
   @computed private get visibleLines() {

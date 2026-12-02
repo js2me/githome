@@ -6,6 +6,8 @@ import { body, createFixture, discussionPath, filePath, host, iid, lineChange, m
 
 const diffRow = '[data-discussion-diff-line]';
 const selectedRow = `${diffRow}[data-selected="true"]`;
+const lineAvatar = '.mr-discussion-diff-gutter button';
+const lineTooltip = '.git-diff-thread-tooltip';
 const fileLabel = '.mr-discussion-diff-path';
 const hintSelector = '[data-diff-thread-version-hint]';
 const systemEvent = '.mr-discussion-system-event';
@@ -140,8 +142,11 @@ export async function checkDiscussion({ browser, base, check }) {
     assert.match(currentRows[0].code, /useCurrentSession/);
     assert.match(currentRows[1].code, /clearSessionOnSignOut/);
     assert.match(await current.$eval(diffRow, row => row.textContent), /current context/);
+    assert.equal(await current.$$eval(lineAvatar, buttons => buttons.length), 1);
+    assert.ok(await current.$(`${selectedRow} ${lineAvatar}`));
     const wholeFile = await inspect(body.file, diffRow);
     assert.equal(await wholeFile.$(selectedRow), null);
+    assert.equal(await wholeFile.$(lineAvatar), null);
     assert.match(await wholeFile.evaluate(item => item.textContent), /useCurrentSession/);
 
     step = 'use the original diff and old-side line numbers on historical threads';
@@ -167,7 +172,34 @@ export async function checkDiscussion({ browser, base, check }) {
     assert.deepEqual(contextRow.numbers, ['19', '27']);
     assert.match(contextRow.code, /auditHistoricalSession/);
     assert.equal(fixture.historyReads.length, 1, 'threads on the same historical version share one diff fetch');
-    await clickButton(secondHistorical, 'Read more');
+    step = 'preview a resolved thread from the line avatar on hover and keyboard focus';
+    const avatar = await secondHistorical.waitForSelector(`${selectedRow} ${lineAvatar}[aria-expanded="false"]`, { visible: true });
+    await avatar.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const layout = await avatar.evaluate(button => {
+      const gutter = button.closest('.mr-discussion-diff-gutter');
+      const row = gutter.parentElement;
+      const number = row.querySelector('.mr-discussion-diff-number');
+      const marker = number.getBoundingClientRect();
+      const avatar = button.getBoundingClientRect();
+      const center = rect => rect.top + rect.height / 2;
+      return {
+        besideStripe: marker.left - avatar.right >= 0 && marker.left - avatar.right <= 4,
+        centeredOnLine: Math.abs(center(marker) - center(avatar)) <= 1,
+        stripeVisible: getComputedStyle(number).boxShadow.includes('inset'),
+        lineTinted: getComputedStyle(row).backgroundImage.startsWith('linear-gradient'),
+      };
+    });
+    assert.ok(Object.values(layout).every(Boolean), JSON.stringify(layout));
+    await avatar.hover();
+    const tooltip = await page.waitForSelector(lineTooltip, { visible: true });
+    assert.match(await tooltip.evaluate(node => node.textContent), /Keep the audit log on this path/);
+    assert.ok(await tooltip.$eval('strong', node => node.textContent.length > 0));
+    await page.mouse.move(0, 0);
+    await page.waitForSelector(lineTooltip, { hidden: true });
+    await avatar.focus();
+    await page.waitForSelector(lineTooltip, { visible: true });
+    await page.keyboard.press('Enter');
+    await secondHistorical.waitForSelector(`${lineAvatar}[aria-expanded="true"]`, { visible: true });
     await secondHistorical.waitForSelector(replyArea, { visible: true });
     assert.ok(await secondHistorical.evaluate((item, text) => item.innerText.includes(text), body.secondHistorical));
 

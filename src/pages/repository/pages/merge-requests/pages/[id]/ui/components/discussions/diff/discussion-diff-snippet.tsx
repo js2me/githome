@@ -1,6 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { Fragment } from 'react';
 import { t } from '@/shared/lib/i18n';
+import { CollapsedThreadAvatar } from '@/shared/ui/git-diff/components/diff-rows/discussions/collapsed-thread-avatar';
 import { DiffLineContent } from '@/shared/ui/git-diff/components/diff-rows/lines/diff-line-content';
 import { DiffSyntaxHighlightProvider } from '@/shared/ui/git-diff/components/diff-syntax-highlight';
 import { DiscussionDiffSnippetVM } from '../../../../model/discussions/diff-snippet';
@@ -16,7 +17,7 @@ export const DiscussionDiffSnippet = withPropsViewModel(
       dir="ltr"
     >
       <DiffSyntaxHighlightProvider highlighting={model.highlighting}>
-        {model.rows.map(({ line, id }) => (
+        {model.rows.map(({ line, id }, index) => (
           <Fragment key={id}>
             {line.gapBefore && (
               <div
@@ -32,6 +33,13 @@ export const DiscussionDiffSnippet = withPropsViewModel(
               data-selected={line.selected}
               data-type={line.type}
             >
+              {model.avatarRowIndex !== -1 && (
+                <div className="mr-discussion-diff-gutter">
+                  {index === model.avatarRowIndex && (
+                    <CollapsedThreadAvatar {...model.payload.avatar} />
+                  )}
+                </div>
+              )}
               <span className="mr-discussion-diff-number">{line.oldLine}</span>
               <span className="mr-discussion-diff-number">{line.newLine}</span>
               <span className="mr-discussion-diff-prefix">

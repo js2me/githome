@@ -130,6 +130,11 @@ export const DiscussionThread = withPropsViewModel(
           {position && (
             <DiscussionDiffCard
               position={position}
+              avatar={{
+                thread: { notes: discussion.notes, resolved },
+                expanded,
+                onClick: model.toggleFromLine,
+              }}
               threadUrl={
                 mergeRequestUrl
                   ? `${mergeRequestUrl.split('#')[0]}#note_${firstNote.id}`

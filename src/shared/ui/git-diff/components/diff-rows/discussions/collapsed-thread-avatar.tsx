@@ -24,7 +24,7 @@ export const CollapsedThreadAvatar = withPropsViewModel(
   ThreadAvatarVM,
   ({ model }) => {
     const {
-      payload: { thread, onClick },
+      payload: { thread, onClick, expanded = false },
       anchor,
       position,
     } = model;
@@ -48,11 +48,13 @@ export const CollapsedThreadAvatar = withPropsViewModel(
         <button
           className="git-diff-thread-avatar-button"
           type="button"
-          aria-expanded={false}
+          aria-expanded={expanded}
           aria-label={
-            thread.resolved
-              ? t('diff.resolvedComment', { v1: authorName })
-              : `${t('diff.expandThread')}: ${authorName}`
+            expanded
+              ? `${t('diff.collapseThread')}: ${authorName}`
+              : thread.resolved
+                ? t('diff.resolvedComment', { v1: authorName })
+                : `${t('diff.expandThread')}: ${authorName}`
           }
           onClick={(event) => {
             event.stopPropagation();

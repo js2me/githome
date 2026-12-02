@@ -377,43 +377,53 @@
 }
 
 .mr-discussion-diff-row {
+  --discussion-number-width: 3.5rem;
+  --discussion-prefix-width: 1.5rem;
   --discussion-row-bg: var(--diff-canvas);
-  --discussion-number-bg: var(--discussion-row-bg);
   --discussion-prefix-fg: var(--diff-line-num-text);
   display: grid;
   min-width: 0;
-  grid-template-columns: 3.5rem 3.5rem 1.5rem 1fr;
+  grid-template-columns: repeat(2, var(--discussion-number-width)) var(--discussion-prefix-width) 1fr;
   align-items: stretch;
   background: var(--discussion-row-bg);
 }
 
 .mr-discussion-diff-row[data-type="add"] {
   --discussion-row-bg: var(--diff-line-added);
-  --discussion-number-bg: var(--diff-line-num-new);
   --discussion-prefix-fg: var(--diff-prefix-added);
 }
 
 .mr-discussion-diff-row[data-type="delete"] {
   --discussion-row-bg: var(--diff-line-removed);
-  --discussion-number-bg: var(--diff-line-num-old);
   --discussion-prefix-fg: var(--diff-prefix-removed);
 }
 
 .mr-discussion-diff-row[data-selected="true"] {
-  background: color-mix(
-    in srgb,
-    var(--discussion-row-bg) 82%,
-    var(--color-brand-tint)
-  );
+  --discussion-line-tint: color-mix(in srgb, var(--color-brand) 12%, transparent);
+  background-image: linear-gradient(var(--discussion-line-tint), var(--discussion-line-tint));
 }
 
-.mr-discussion-diff-row[data-selected="true"] .mr-discussion-diff-number:first-child {
-  box-shadow: inset 3px 0 var(--color-brand);
+.mr-discussion-diff-row:has(.mr-discussion-diff-gutter) {
+  grid-template-columns: 1.75rem repeat(2, var(--discussion-number-width)) var(--discussion-prefix-width) 1fr;
+}
+
+.mr-discussion-diff-gutter {
+  position: relative;
+  background: var(--color-canvas-overlay);
+}
+
+.mr-discussion-diff-gutter > .git-diff-thread-avatar-wrap {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  z-index: 1;
+  transform: translate(-50%, -50%);
 }
 
 .mr-discussion-diff-number {
   border-inline-end: 1px solid var(--diff-border);
-  background: var(--discussion-number-bg);
+  background: var(--diff-canvas);
+  background-image: linear-gradient(var(--discussion-line-tint, transparent), var(--discussion-line-tint, transparent));
   padding-inline: 0.3rem;
   color: var(--diff-line-num-text);
   font-variant-numeric: tabular-nums;
@@ -421,9 +431,18 @@
   user-select: none;
 }
 
-.mr-discussion-diff-row[data-selected="true"] .mr-discussion-diff-number {
-  color: var(--color-fg-default);
-  font-weight: 700;
+.mr-discussion-diff-row[data-type="add"] .mr-discussion-diff-number:nth-of-type(2) {
+  background-color: var(--diff-line-num-new);
+  color: var(--diff-prefix-added);
+}
+
+.mr-discussion-diff-row[data-type="delete"] .mr-discussion-diff-number:first-of-type {
+  background-color: var(--diff-line-num-old);
+  color: var(--diff-prefix-removed);
+}
+
+.mr-discussion-diff-row[data-selected="true"] .mr-discussion-diff-number:first-of-type {
+  box-shadow: inset 3px 0 var(--color-brand);
 }
 
 .mr-discussion-diff-prefix {
@@ -500,6 +519,7 @@
   }
 
   .mr-discussion-diff-row {
-    grid-template-columns: 2.5rem 2.5rem 1.25rem 1fr;
+    --discussion-number-width: 2.5rem;
+    --discussion-prefix-width: 1.25rem;
   }
 }

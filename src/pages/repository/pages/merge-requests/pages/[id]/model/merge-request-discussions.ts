@@ -128,6 +128,11 @@ export class DiscussionThreadVM extends VM<
   toggle({ currentTarget }: { currentTarget: HTMLButtonElement }) {
     this.restoreToggleFocus =
       this.resolved && currentTarget === document.activeElement;
+    this.toggleFromLine();
+  }
+
+  @actionBound
+  toggleFromLine() {
     this.expansionOverride = !this.expanded;
   }
 }

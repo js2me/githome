@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import type { GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import { DiffFileCopyButton } from '@/shared/ui/git-diff/components/file/diff-file-copy-button';
+import type { ThreadAvatarProps } from '@/shared/ui/git-diff/model/discussion-rows';
 import { getDiscussionRawAnchor } from '../../../../model/discussions/diff-excerpt';
 import type { DiscussionsProps } from '../../../../model/merge-request-discussions';
 import { DiscussionDiffSnippet } from './discussion-diff-snippet';
@@ -11,12 +12,14 @@ import { DiscussionDiffSnippet } from './discussion-diff-snippet';
 export const DiscussionDiffCard = observer(
   ({
     position,
+    avatar,
     threadUrl,
     getDiffContext,
     onOpenFile,
     expandAction,
   }: Pick<DiscussionsProps, 'getDiffContext' | 'onOpenFile'> & {
     position: GitLabNotePositionDC;
+    avatar: ThreadAvatarProps;
     threadUrl?: string;
     expandAction?: ReactElement | null;
   }) => {
@@ -50,6 +53,7 @@ export const DiscussionDiffCard = observer(
       <DiscussionDiffSnippet
         path={path ?? ''}
         lines={lines}
+        avatar={avatar}
         compact={Boolean(expandAction)}
       />
     ) : (
