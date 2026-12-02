@@ -1,5 +1,5 @@
 import { observer } from 'mobx-react-lite';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import {
   PipelineStatus,
   pipelineStatusLabel,
@@ -48,7 +48,16 @@ export const PipelineJobRow = observer(
       >
         <PipelineStatus status={job.status} iconOnly />
         <span className="flex min-w-0 flex-col items-start gap-0.5">
-          <span className="max-w-full truncate">{job.name}</span>
+          <span className="pipeline-graph-job-label max-w-full truncate">
+            {[...job.name.matchAll(/[^:/]*[:/]|[^:/]+/g)].map(
+              (part, index, parts) => (
+                <Fragment key={part.index}>
+                  {part[0]}
+                  {index < parts.length - 1 && <wbr />}
+                </Fragment>
+              ),
+            )}
+          </span>
           {job.kind === 'trigger' && (
             <span className="rounded-full bg-info-surface px-1.5 text-fg-link text-xs">
               {t('pipelines.trigger')}

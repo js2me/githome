@@ -6,7 +6,6 @@ import { t } from '@/shared/lib/i18n';
 import { PipelineGraphVM } from '../model/graph/graph-view';
 import { PipelineDependencyLines } from './graph/pipeline-dependency-lines';
 import { PipelineJobItem } from './graph/pipeline-job-item';
-import { PipelineRelationCard } from './graph/pipeline-relation-card';
 import { PipelineJobAction } from './pipeline-job-action';
 import './stage-graph.css';
 
@@ -16,7 +15,7 @@ export const PipelineStageGraph = withPropsViewModel(
     const { details: model, detailsId } = graph.payload;
     const { dependencyView, highlighted } = graph;
     const controls = model.jobControls;
-    const { upstream, downstream, visibleJobIds: visible } = model;
+    const { visibleJobIds: visible } = model;
 
     return (
       <div className="min-w-0 space-y-2">
@@ -27,7 +26,6 @@ export const PipelineStageGraph = withPropsViewModel(
               aria-label={t('pipelines.groupJobs')}
               className="flex flex-wrap items-center gap-2"
             >
-              <span className="font-semibold">{t('pipelines.groupJobs')}</span>
               <div className="pipeline-graph-view-toggle">
                 <button
                   type="button"
@@ -111,17 +109,6 @@ export const PipelineStageGraph = withPropsViewModel(
                 : undefined
             }
           >
-            {upstream && (
-              <section className="pipeline-graph-relations">
-                <h3>{t('pipelines.upstream')}</h3>
-                <PipelineRelationCard
-                  details={model}
-                  pipeline={upstream}
-                  name={upstream.job_name}
-                  upstream
-                />
-              </section>
-            )}
             {dependencyView ? (
               <>
                 {model.dependencyLayout.columns.map((column, index) => {
@@ -198,19 +185,6 @@ export const PipelineStageGraph = withPropsViewModel(
                   </section>
                 );
               })
-            )}
-            {downstream.length > 0 && (
-              <section className="pipeline-graph-relations">
-                <h3>{t('pipelines.downstream')}</h3>
-                {downstream.map(({ name, pipeline }) => (
-                  <PipelineRelationCard
-                    key={`${name}/${pipeline.id}`}
-                    details={model}
-                    name={name}
-                    pipeline={pipeline}
-                  />
-                ))}
-              </section>
             )}
           </div>
         </div>

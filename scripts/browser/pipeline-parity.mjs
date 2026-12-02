@@ -166,6 +166,8 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
   const previousViewport = page.viewport();
   const manager = '.pipeline-manager[open]';
   const graph = `${manager} .pipeline-graph`;
+  const relations = `${manager} .pipeline-relations`;
+  const childButton = `${relations} button[aria-label^="Открыть пайплайн #${childId} ·"]`;
   const trigger = 'section[aria-label="Пайплайн MR"] button[aria-haspopup="dialog"]';
   const tab = (name) => `${manager} button[role="tab"][id$="-${name}"]`;
   const job = (id) => `[data-pipeline-job-id="${id}"]`;
@@ -181,17 +183,78 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
     await page.waitForFunction((selector, stages) => {
       const graph = document.querySelector(selector);
       return graph?.querySelectorAll('[data-pipeline-job-id]').length === 13 &&
-        [...graph.querySelectorAll('.pipeline-graph-stage h3')].map(el => el.textContent).join() === stages.join() &&
-        graph.querySelectorAll('.pipeline-graph-relation').length === 2;
+        [...graph.querySelectorAll('.pipeline-graph-stage h3')].map(el => el.textContent).join() === stages.join();
     }, { timeout: 7000 }, graph, stageNames);
+    await page.waitForSelector(childButton, { visible: true, timeout: 5000 });
+    await page.waitForFunction(selector =>
+      document.querySelectorAll(`${selector} .pipeline-relation`).length === 2,
+    { timeout: 5000 }, relations);
 
-    check('the full GitLab graph includes all 12 builds, the trigger stage and both pipeline relationships',
-      await page.$eval(graph, el => el.scrollLeft === 0 &&
-        [...el.querySelectorAll('.pipeline-graph-relation a')].map(a => a.pathname).join() ===
-        '/group/alpha/-/pipelines/4820,/group/alpha/-/pipelines/4823'));
+    check('the relationship bar places the parent left of the child, with inline pipeline links',
+      await page.$eval(relations, (el, graphSelector) => {
+        const graph = document.querySelector(graphSelector);
+        const [parent, child] = el.querySelectorAll('section');
+        const linksAreInline = [parent, child].every(section => {
+          const title = section.querySelector('.pipeline-relation-title').getBoundingClientRect();
+          const gitlab = section.querySelector('a').getBoundingClientRect();
+          return title.right <= gitlab.left && title.top < gitlab.bottom && gitlab.top < title.bottom;
+        });
+        return graph.scrollLeft === 0 &&
+          el.getBoundingClientRect().bottom <= graph.getBoundingClientRect().top &&
+          parent.getBoundingClientRect().right <= child.getBoundingClientRect().left &&
+          linksAreInline &&
+          [...el.querySelectorAll('a')].map(a => a.pathname).join() ===
+          '/group/alpha/-/pipelines/4820,/group/alpha/-/pipelines/4823';
+      }, graph));
+    check('all six stages fit in the desktop graph with readable task rows',
+      await page.$eval(graph, el => {
+        const row = el.querySelector('.pipeline-graph-job-name');
+        return el.scrollWidth <= el.clientWidth &&
+          el.querySelectorAll('.pipeline-graph-stage').length === 6 &&
+          row.offsetHeight >= 36 && parseFloat(getComputedStyle(row).fontSize) >= 14;
+      }));
+    check('the manual status uses two equal pause bars centered inside the circle',
+      await page.$eval(`${graph} ${job(protectedId)} [role="img"]`, icon => {
+        const circle = icon.getBoundingClientRect();
+        const [left, right] = [...icon.querySelectorAll('rect')].map(bar => bar.getBoundingClientRect());
+        return left && right && left.width === right.width && left.height === right.height &&
+          left.top === right.top &&
+          Math.abs(left.left + right.right - circle.left - circle.right) < 0.1 &&
+          Math.abs(left.top + left.bottom - circle.top - circle.bottom) < 0.1;
+      }));
+    await page.setViewport({ width: 1920, height: 1080 });
+    check('a long trigger name wraps at the colon without splitting its last word',
+      await page.$eval(`${graph} ${job(triggerId)} .pipeline-graph-job-label`, (el, name) => {
+        const lines = [...el.childNodes].filter(node => node.nodeType === Node.TEXT_NODE)
+          .map(node => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return range.getClientRects().length;
+          });
+        return el.textContent === name && lines.length === 2 && lines.every(count => count === 1);
+      }, triggerName));
+    check('the status and action icons align with the first line of a wrapped job',
+      await page.$eval(`${graph} ${job(triggerId)}`, row => {
+        const status = row.querySelector('[role="img"]').getBoundingClientRect();
+        const action = row.querySelector('.pipeline-graph-action').getBoundingClientRect();
+        const label = row.querySelector('.pipeline-graph-job-label');
+        const range = document.createRange();
+        range.selectNodeContents(label.firstChild);
+        const line = range.getBoundingClientRect();
+        return status.top === action.top &&
+          Math.abs((status.top + status.bottom - line.top - line.bottom) / 2) <= 2;
+      }));
+    check('the pipeline manager is centered and capped at 1600px in a wide window',
+      await page.$eval(manager, el => {
+        const bounds = el.getBoundingClientRect();
+        return bounds.width === 1600 && bounds.left === window.innerWidth - bounds.right;
+      }));
+    await page.setViewport({ width: 1024, height: 800 });
+    await page.waitForSelector(graphRight, { visible: true, timeout: 5000 });
     await page.click(graphRight);
     await page.waitForFunction(selector => document.querySelector(selector)?.scrollLeft > 0, { timeout: 3000 }, graph);
-    check('the graph can scroll right to stages outside its viewport', true);
+    check('the compact graph can still scroll to hidden stages in a narrower window', true);
+    await page.setViewport({ width: 1280, height: 800 });
 
     await page.click(`${graphControls} [role="group"] button[aria-pressed="false"]`);
     await page.click(`${graphControls} input[type="checkbox"]`);
@@ -263,7 +326,7 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
 
     await page.click(tab('pipeline'));
     for (const [action, label] of [['cancel', 'Остановить'], ['retry', 'Повторить']]) {
-      const selector = `${graph} .pipeline-graph-relation button[aria-label="${label} пайплайн #${childId}"]`;
+      const selector = `${relations} button[aria-label="${label} пайплайн #${childId}"]`;
       await page.waitForSelector(selector, { timeout: 5000 });
       const [response] = await Promise.all([
         page.waitForResponse(response =>
@@ -273,15 +336,32 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
       ]);
       check(`the downstream card can ${action} the child pipeline using its own ID`, response.ok());
     }
-    const childButton = `${graph} .pipeline-graph-relation button[aria-label="Открыть пайплайн #${childId}"]`;
-    await page.waitForSelector(childButton, { timeout: 5000 });
+    await page.setViewport({ width: 390, height: 800 });
+    await page.waitForSelector(childButton, { visible: true, timeout: 5000 });
+    check('the relationship bar stacks on narrow screens without horizontal overflow',
+      await page.$eval(relations, el => {
+        const [parent, child] = el.querySelectorAll('section');
+        return parent.getBoundingClientRect().bottom <= child.getBoundingClientRect().top &&
+          el.scrollWidth <= el.clientWidth;
+      }));
+    check('the child pipeline button fits within the narrow dialog outside the graph',
+      await page.$eval(childButton, (button, managerSelector, graphSelector) => {
+        const bounds = button.getBoundingClientRect();
+        const dialog = document.querySelector(managerSelector).getBoundingClientRect();
+        return bounds.left >= dialog.left && bounds.right <= dialog.right &&
+          !button.closest(graphSelector);
+      }, manager, graph));
     await page.click(childButton);
     await page.waitForSelector(`${graph} ${job(childBuild.id)}`, { timeout: 5000 });
     check('the downstream card opens the child pipeline and its jobs in the same manager',
       await page.$eval(manager, el => el.textContent.includes('Пайплайн #4823')));
+    await page.locator(`${manager} button::-p-text(Назад к пайплайну)`).click();
+    await page.waitForSelector(childButton, { visible: true, timeout: 5000 });
+    check('returning to the original pipeline keeps the child pipeline shortcut accessible',
+      await page.$eval(manager, el => el.textContent.includes('Пайплайн #4821')));
     await page.keyboard.press('Escape');
   } catch (error) {
-    check('complete pipeline, job and test views match GitLab', false, String(error));
+    check('complete pipeline, job and test views match GitLab', false, error.stack ?? String(error));
   } finally {
     fixture.setEnabled(false);
     await page.setViewport(previousViewport);

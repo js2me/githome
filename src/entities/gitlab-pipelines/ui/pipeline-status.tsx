@@ -7,7 +7,6 @@ import {
   CircleXmarkFill,
   Clock,
   Minus,
-  PauseFill,
   Xmark,
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
@@ -87,8 +86,6 @@ const statuses: Record<string, StatusAppearance> = {
 const outlinedStatusIcons: Record<string, typeof Clock> = {
   success: Check,
   failed: Xmark,
-  manual: PauseFill,
-  blocked: PauseFill,
   canceled: Minus,
   skipped: Minus,
 };
@@ -124,6 +121,7 @@ export const PipelineStatus = observer(
 
     if (iconOnly) {
       const StatusIcon = outlinedStatusIcons[status] ?? Icon;
+      const paused = status === 'manual' || status === 'blocked';
       return (
         <span
           role="img"
@@ -133,6 +131,16 @@ export const PipelineStatus = observer(
         >
           {spinning ? (
             spinner
+          ) : paused ? (
+            <svg
+              viewBox="0 0 12 12"
+              className={compact ? 'size-2' : 'size-3'}
+              fill="currentColor"
+              aria-hidden
+            >
+              <rect x="1" width="4" height="12" rx="1.5" />
+              <rect x="7" width="4" height="12" rx="1.5" />
+            </svg>
           ) : (
             <StatusIcon
               className={compact ? 'size-2' : 'size-3.5'}

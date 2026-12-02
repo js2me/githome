@@ -4,7 +4,10 @@ import {
   ChevronRight,
 } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
-import { PipelineStatus } from '@/entities/gitlab-pipelines';
+import {
+  PipelineStatus,
+  pipelineStatusLabel,
+} from '@/entities/gitlab-pipelines';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
 import { PipelineRelationCardVM } from '../../model/pipeline-relation-card';
@@ -28,67 +31,85 @@ export const PipelineRelationCard = withPropsViewModel(
       !upstream &&
       (pipeline.source === 'parent_pipeline' ||
         (pipeline.source == null && sameProject));
+    const title = (
+      <>
+        <PipelineStatus status={pipeline.status} iconOnly compact />
+        <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
+          {heading}
+        </span>
+      </>
+    );
+
     return (
-      <div className="pipeline-graph-relation">
-        <div className="min-w-0 grow">
-          <div className="flex items-center gap-2">
-            <PipelineStatus status={pipeline.status} iconOnly />
-            <span className="min-w-0 truncate font-semibold" title={heading}>
-              {heading}
-            </span>
-          </div>
-          {href ? (
-            <a
-              className="inline-flex items-center gap-1 text-fg-link hover:underline"
-              href={href}
-              target="_blank"
-              rel="noreferrer"
+      <li className="pipeline-relation">
+        <div className="pipeline-relation-row">
+          {canOpen ? (
+            <button
+              type="button"
+              className="pipeline-relation-title pipeline-relation-link"
+              aria-label={`${t('pipelines.openPipeline', { v1: pipeline.id })} · ${heading} · ${pipelineStatusLabel(pipeline.status)}`}
+              onClick={() => details.openRelated(pipeline)}
             >
-              #{pipeline.id}
-              <ArrowUpRightFromSquare className="size-3" aria-hidden />
-            </a>
+              {upstream && (
+                <Chevron
+                  className="size-4 shrink-0 text-fg-muted"
+                  aria-hidden
+                />
+              )}
+              {title}
+              {!upstream && (
+                <Chevron
+                  className="size-4 shrink-0 text-fg-muted"
+                  aria-hidden
+                />
+              )}
+            </button>
           ) : (
-            <span>#{pipeline.id}</span>
+            <div className="pipeline-relation-title">{title}</div>
           )}
-          {!!name && name !== heading && (
-            <p className="truncate text-fg-muted" title={name}>
-              {name}
-            </p>
-          )}
-          {child && (
-            <span className="pipeline-graph-relation-kind">
-              {t('pipelines.childPipeline')}
-            </span>
-          )}
-          {model.error && (
-            <p
-              role="alert"
-              className="text-[var(--color-danger-fg)] text-xs [overflow-wrap:anywhere]"
-            >
-              {model.error}
-            </p>
-          )}
+          <div className="pipeline-relation-meta">
+            {href ? (
+              <a
+                aria-label={t('pipelines.openPipelineInGitlab', {
+                  v1: pipeline.id,
+                })}
+                className="inline-flex min-h-7 items-center gap-1 rounded-sm text-fg-link hover:underline"
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+              >
+                #{pipeline.id}
+                <ArrowUpRightFromSquare className="size-3" aria-hidden />
+              </a>
+            ) : (
+              <span>#{pipeline.id}</span>
+            )}
+            {child && <span>{t('pipelines.childPipeline')}</span>}
+            {action && (
+              <PipelineJobAction
+                action={action}
+                target={{ pipeline: pipeline.id }}
+                busy={Boolean(model.pending)}
+                disabled={Boolean(model.pending)}
+                onRun={() => void model.runAction()}
+              />
+            )}
+          </div>
         </div>
-        {action && (
-          <PipelineJobAction
-            action={action}
-            target={{ pipeline: pipeline.id }}
-            busy={Boolean(model.pending)}
-            disabled={Boolean(model.pending)}
-            onRun={() => void model.runAction()}
-          />
+        {!!name && name !== heading && (
+          <p className="truncate text-fg-muted text-xs" title={name}>
+            {name}
+          </p>
         )}
-        {canOpen && (
-          <button
-            type="button"
-            className="glass-control grid min-h-9 w-8 shrink-0 place-items-center rounded-md"
-            aria-label={t('pipelines.openPipeline', { v1: pipeline.id })}
-            onClick={() => details.openRelated(pipeline)}
+        {model.error && (
+          <p
+            role="alert"
+            className="text-[var(--color-danger-fg)] text-xs [overflow-wrap:anywhere]"
           >
-            <Chevron className="size-4" aria-hidden />
-          </button>
+            {model.error}
+          </p>
         )}
-      </div>
+      </li>
     );
   },
 );

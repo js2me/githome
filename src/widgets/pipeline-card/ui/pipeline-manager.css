@@ -27,7 +27,7 @@ body:has(.pipeline-manager[open]) .workbench-main {
   position: absolute;
   right: var(--app-safe-right);
   left: var(--app-safe-left);
-  width: min(88rem, calc(100% - var(--app-safe-left) - var(--app-safe-right) - 2 * var(--pipeline-manager-gutter)));
+  width: min(100rem, calc(100% - var(--app-safe-left) - var(--app-safe-right) - 2 * var(--pipeline-manager-gutter)));
   height: min(54rem, calc(100% - 48px));
 }
 

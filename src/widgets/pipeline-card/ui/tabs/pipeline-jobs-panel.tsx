@@ -3,6 +3,7 @@ import { pipelineStatusLabel } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
 import type { PipelineDetailsDialogVM } from '../../model/details-dialog';
 import { PipelineJobItem } from '../graph/pipeline-job-item';
+import { PipelineRelations } from '../graph/pipeline-relations';
 import { PipelineJobAttempts } from '../jobs/pipeline-job-attempts';
 import { PipelineJobDetails } from '../pipeline-job-details';
 import { PipelineStageGraph } from '../pipeline-stage-graph';
@@ -48,6 +49,9 @@ export const PipelineJobsPanel = observer(
           >
             {error}
           </p>
+        )}
+        {!showList && (
+          <PipelineRelations key={`relations/${model.runKey}`} model={model} />
         )}
         {!loading &&
           !jobHistoryLoading &&
@@ -97,16 +101,13 @@ export const PipelineJobsPanel = observer(
               {t('pipelines.noMatchingJobs')}
             </p>
           )}
-        {!showList &&
-          (model.visibleJobs.length > 0 ||
-            model.upstream ||
-            model.downstream.length > 0) && (
-            <PipelineStageGraph
-              key={model.runKey}
-              details={model}
-              detailsId={detailsId}
-            />
-          )}
+        {!showList && model.visibleJobs.length > 0 && (
+          <PipelineStageGraph
+            key={model.runKey}
+            details={model}
+            detailsId={detailsId}
+          />
+        )}
         {showList && model.visibleJobs.length > 0 && (
           <ul className="pipeline-jobs-list">
             {model.visibleJobs.map((job) => (
