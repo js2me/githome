@@ -146,7 +146,7 @@ export const createFixture = () => {
     system: true,
     author: lineChange.author,
     created_at: lineChange.date,
-    body: `changed this line in [version ${lineChange.versionNumber} of the diff](/team/session/-/merge_requests/${iid}/diffs?diff_id=${lineChange.versionId}#${'a'.repeat(40)}_18_26)`,
+    body: `changed this line in [version ${lineChange.versionNumber} of the diff](/team/session/-/merge_requests/${iid}/diffs?diff_id=${lineChange.versionId}&start_sha=${refs.historical.head_sha}#${'a'.repeat(40)}_18_26)`,
   });
   const writes = [];
   const historyReads = [];

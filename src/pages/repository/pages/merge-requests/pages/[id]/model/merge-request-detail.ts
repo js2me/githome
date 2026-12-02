@@ -267,22 +267,15 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
       changedAt,
       target,
     };
-    const mrUrl = this.parentViewModel.mrInfo.mergeRequestDetail?.web_url;
-    const originalUrl =
-      mrUrl && versionPath ? new URL(versionPath, mrUrl) : null;
     if (!versionId) return hint;
-    // An explicit start SHA describes a comparison GitHome's version picker
-    // cannot represent. Keep GitLab's exact link for that case.
-    if (
-      originalUrl?.searchParams.has('start_sha') ||
-      !projectId ||
-      !mergeRequestIid
-    ) {
-      return originalUrl
-        ? { ...hint, href: originalUrl.href, external: true }
+    if (!projectId || !mergeRequestIid) {
+      const mrUrl = this.parentViewModel.mrInfo.mergeRequestDetail?.web_url;
+      return mrUrl && versionPath
+        ? { ...hint, href: new URL(versionPath, mrUrl).href, external: true }
         : hint;
     }
 
+    // Select the linked version even if GitLab also specifies a comparison base.
     const query = new URLSearchParams({ version: String(versionId) });
     if (connection) query.set(ACCOUNT_QUERY, connection.id);
     if (file) query.set('file', file);

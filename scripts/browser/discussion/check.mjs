@@ -386,6 +386,17 @@ export async function checkDiscussion({ browser, base, check }) {
       ...failedAttemptWrites, postReply(body.reopeningReply), updateResolution(false),
     ]);
 
+    const openLinkedVersion = async link => {
+      await link.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await link.click();
+      await page.waitForFunction((mrPath, file, version) => {
+        const query = new URLSearchParams(location.search);
+        return location.pathname === mrPath && query.get('version') === String(version) &&
+          query.get('file') === file;
+      }, {}, `/repository/${projectId}/merge-requests/${iid}`, filePath, lineChange.versionId);
+      await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('useCurrentSession'));
+    };
+
     step = 'open the historical file in Changes without changing the current thread context';
     await clickButton(historical, 'View in Changes');
     await page.waitForFunction(file => {
@@ -405,13 +416,13 @@ export async function checkDiscussion({ browser, base, check }) {
     assert.equal(await hint.$eval('time', node => node.textContent), '3 hours ago');
     const versionLink = await hint.$('a');
     assert.equal(await versionLink.evaluate(node => node.textContent), `version ${lineChange.versionNumber} of the diff`);
-    await versionLink.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await versionLink.click();
-    await page.waitForFunction((file, version) => {
-      const query = new URLSearchParams(location.search);
-      return query.get('version') === String(version) && query.get('file') === file;
-    }, {}, filePath, lineChange.versionId);
-    await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('useCurrentSession'));
+    await openLinkedVersion(versionLink);
+
+    step = 'switch versions inside the same merge request from its Discussion panel';
+    await clickButton(historical, 'View in Changes');
+    await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('skipLegacySessionChecks'));
+    await openLinkedVersion(await historical.waitForSelector(`${hintSelector} a`));
+
     step = 'restore unread state and detect a reply in an existing thread';
     const openDescription = () => page.locator('.mr-overview-segments button::-p-text(Description)').click();
     await openDescription();
