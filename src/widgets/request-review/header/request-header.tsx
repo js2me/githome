@@ -48,7 +48,6 @@ interface RequestHeaderData extends MergeRequestStateSource {
   merge_status?: string;
   has_conflicts?: boolean;
   created_at?: string;
-  updated_at?: string;
 }
 
 interface JiraLinks {
@@ -306,11 +305,6 @@ export const RequestHeader = observer(function RequestHeader({
                 </span>
               </span>
             </div>
-          )}
-          {mr.updated_at && (
-            <span>
-              {t('common.updated')} <Timestamp value={mr.updated_at} />
-            </span>
           )}
           {diffStats}
         </div>

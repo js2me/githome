@@ -1581,9 +1581,9 @@ const checkProgressiveDiffs = async () => {
         document.querySelectorAll('.git-diff > article').length === 255 &&
         document.querySelector('.changes-file-tree__header .changes-file-tree__count')?.textContent.trim() === '255');
       check('later diff pages extend the file tree without replacing the first page', true);
-      check('MR diff totals appear next to the updated timestamp',
+      check('MR header shows diff totals without an updated timestamp',
         await page.$eval('.mr-header-diff-stats', el =>
-          el.previousElementSibling?.textContent.includes('Обновлён') &&
+          !el.closest('header')?.textContent.includes('Обновлён') &&
           [...el.querySelectorAll('span')].map(span => span.textContent).join(' ') === '255 файлов +256 −255'));
       await waitForDiffFindStatus('2 / 508');
       const { before, after, statuses } = await tracker.evaluate(tracker => {

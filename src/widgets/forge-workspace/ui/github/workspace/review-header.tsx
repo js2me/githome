@@ -25,7 +25,6 @@ export const GithubReviewHeader = observer(
         source_branch: request.sourceBranch,
         target_branch: request.targetBranch,
         created_at: request.createdAt,
-        updated_at: request.updatedAt,
         assignees: request.assignees,
         has_conflicts: request.mergeable === false,
         merge_status: request.mergeable === true ? 'can_be_merged' : undefined,
