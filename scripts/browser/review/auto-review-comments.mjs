@@ -1,3 +1,31 @@
+async function typeWithoutRewritingDefault(page, selector, text, assertState) {
+  const textarea = await page.waitForSelector(selector, { visible: true, timeout: 5000 });
+  const mutations = await textarea.evaluateHandle(element => {
+    // Native typing changes the textarea's value without touching its text node.
+    let writes = 0;
+    const observer = new MutationObserver(records => { writes += records.length; });
+    observer.observe(element, { childList: true, characterData: true, subtree: true });
+    return () => {
+      writes += observer.takeRecords().length;
+      observer.disconnect();
+      return writes;
+    };
+  });
+  let writes;
+  try {
+    await textarea.type(' ');
+    await assertState(true);
+    await textarea.press('Backspace');
+    await textarea.type(text);
+    await assertState(false);
+  } finally {
+    writes = await mutations.evaluate(stop => stop());
+    await mutations.dispose();
+    await textarea.dispose();
+  }
+  return writes;
+}
+
 export async function checkAutoReviewComments({
   page, check, mrUrl, change, otherChange, getReviewBody,
 }) {
@@ -44,38 +72,22 @@ export async function checkAutoReviewComments({
   };
   const fileComment = 'Auto-review file comment';
   const lineComment = 'Auto-review line comment';
+  const typeComment = async (label, container, textarea, buttonLabel, text) => {
+    const submit = `${container} ::-p-xpath(.//button[normalize-space(.)="${buttonLabel}"])`;
+    const writes = await typeWithoutRewritingDefault(page, textarea, text, async disabled => {
+      const button = await page.$(submit);
+      const actual = await button?.evaluate(element => element.disabled);
+      await button?.dispose();
+      check(`submit button state while typing (${label}, disabled=${disabled})`, actual === disabled);
+    });
+    check(`typing leaves the textarea's default text untouched (${label})`, writes === 0,
+      `${writes} DOM writes`);
+  };
   const reply = async (message, answer) => {
     const thread = `${card} ::-p-xpath(.//div[contains(@class,"git-diff-discussion")][.//p[normalize-space(.)="${message}"]])`;
     const editor = `${thread} textarea[placeholder="Напишите ответ в тред..."]`;
     await clickText(thread, 'Ответить');
-    const textarea = await page.waitForSelector(editor, { visible: true });
-    const domWrites = await textarea.evaluateHandle(element => {
-      const counter = { writes: 0, stop: () => {} };
-      const observer = new MutationObserver(records => { counter.writes += records.length; });
-      // A controlled textarea rewrites its default text on every keystroke.
-      // Native typing only changes the value and doesn't touch the text node.
-      observer.observe(element, { childList: true, characterData: true, subtree: true });
-      counter.stop = () => {
-        counter.writes += observer.takeRecords().length;
-        observer.disconnect();
-        return counter.writes;
-      };
-      return counter;
-    });
-    let writes;
-    try {
-      await textarea.type(' ');
-      const submit = await page.$(`${thread} ::-p-xpath(.//button[@disabled and normalize-space(.)="Ответить"])`);
-      check('whitespace alone cannot be submitted as a reply', Boolean(submit));
-      await submit?.dispose();
-      await textarea.press('Backspace');
-      await textarea.type(answer);
-    } finally {
-      writes = await domWrites.evaluate(counter => counter.stop());
-      await domWrites.dispose();
-    }
-    check(`typing a reply leaves the textarea's default text untouched (${message})`, writes === 0,
-      `${writes} DOM writes`);
+    await typeComment(`reply to ${message}`, thread, editor, 'Ответить', answer);
     if (message === fileComment) {
       await clickText(thread, 'Свернуть тред');
       await page.locator(`${card} .git-diff-thread-avatar-button[aria-label^="Развернуть тред"]`)
@@ -100,8 +112,9 @@ export async function checkAutoReviewComments({
   await openReviewedFile();
 
   await clickText(`${card} header`, 'Комментарий к файлу');
-  await page.type(`${card} [data-review-draft="file"] textarea`, fileComment);
-  await clickText(`${card} [data-review-draft="file"]`, 'Отправить');
+  const fileForm = `${card} [data-review-draft="file"]`;
+  await typeComment('file comment', fileForm, `${fileForm} textarea`, 'Отправить', fileComment);
+  await clickText(fileForm, 'Отправить');
   await waitForText(fileComment);
   await expectUnviewed('posting a file comment removes only that file from the viewed stack and saved note');
   await page.evaluate(() =>
@@ -128,10 +141,23 @@ export async function checkAutoReviewComments({
   await expectUnviewed('a successful reply to a file-level thread clears the viewed mark');
 
   await markAndReload();
-  await page.$eval(`${card} button[title="Оставить комментарий"]`, element => element.click());
+  const lineButton = `${card} button[title="Оставить комментарий"]`;
+  await page.$eval(lineButton, element => element.click());
   const lineForm = `${card} [data-review-draft="line"]`;
-  await page.type(`${lineForm} textarea`, lineComment);
-  await clickText(lineForm, 'Комментировать');
+  const lineEditor = `${lineForm} textarea`;
+  await page.type(lineEditor, 'Discard this draft');
+  await page.$eval(lineButton, element =>
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })));
+  await page.waitForFunction(selector => document.querySelector(selector)?.value === '',
+    { timeout: 5000 }, lineEditor);
+  check('reselecting the same line resets its editor', true);
+  await typeComment('line comment', lineForm, lineEditor, 'Комментировать', lineComment);
+  await page.keyboard.down('Control');
+  try {
+    await page.keyboard.press('Enter');
+  } finally {
+    await page.keyboard.up('Control');
+  }
   await waitForText(lineComment);
   await expectUnviewed('posting an inline comment clears the viewed mark');
 

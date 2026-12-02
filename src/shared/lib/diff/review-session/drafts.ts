@@ -1,11 +1,19 @@
-import { observable, observableRef } from 'mobx';
+import { computed, observable, observableRef } from 'mobx';
 import type { DiffLineSelection } from '../diff-line-selection';
+
+export class CommentDraft {
+  @observable accessor body = '';
+
+  @computed get hasBody() {
+    return Boolean(this.body.trim());
+  }
+}
 
 export class FileReviewDraft {
   @observable accessor fileOpen = false;
-  @observable accessor fileBody = '';
-  @observable accessor lineBody = '';
   @observableRef accessor lineSelection: DiffLineSelection | null = null;
+  readonly fileComment = new CommentDraft();
+  readonly lineComment = new CommentDraft();
 }
 
 export class ReviewDiffDrafts {

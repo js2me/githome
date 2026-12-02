@@ -1,4 +1,4 @@
-import { actionBound, computed } from 'mobx';
+import { actionBound, computed, untracked } from 'mobx';
 import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
 import type { FileGitDiff } from '..';
 
@@ -7,8 +7,10 @@ export class FileGitDiffComments {
     return this.file.draft.fileOpen;
   }
 
-  get fileCommentBody() {
-    return this.file.draft.fileBody;
+  @computed get initialFileCommentBody() {
+    return this.isFileCommentOpen
+      ? untracked(() => this.file.draft.fileComment.body)
+      : '';
   }
 
   @computed get isEditingComment() {
@@ -16,7 +18,7 @@ export class FileGitDiffComments {
   }
 
   @actionBound setFileCommentBody(body: string) {
-    this.file.draft.fileBody = body;
+    this.file.draft.fileComment.body = body;
   }
 
   constructor(private readonly file: FileGitDiff) {}
@@ -57,7 +59,7 @@ export class FileGitDiffComments {
 
   @actionBound
   toggleFileCommentOpen() {
-    this.file.draft.fileBody = '';
+    this.file.draft.fileComment.body = '';
     this.file.draft.fileOpen = !this.isFileCommentOpen;
     this.file.selection.clearSelection();
   }
@@ -65,7 +67,7 @@ export class FileGitDiffComments {
   @actionBound
   cancelFileComment() {
     this.file.draft.fileOpen = false;
-    this.file.draft.fileBody = '';
+    this.file.draft.fileComment.body = '';
     if (!this.file.parent.unmountSignal.aborted)
       this.file.parent.payload.onClearSubmitError();
   }
@@ -86,7 +88,7 @@ export class FileGitDiffComments {
       newLine: null,
     });
 
-    if (success && this.fileCommentBody === body) {
+    if (success && this.file.draft.fileComment.body === body) {
       this.cancelFileComment();
     }
   }

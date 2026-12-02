@@ -11,16 +11,16 @@ export const DiffCommentFormRow = withPropsViewModel(
       errorMessage,
       isSubmitting,
       rangeLabel,
-      body,
+      draft,
       setBody,
       onCancel,
       onSubmit,
     } = model.payload;
 
-    const { textareaRef } = model;
-    const canSubmit = !isSubmitting && Boolean(body.trim());
+    const { textareaRef, initialBody } = model;
+    const canSubmit = !isSubmitting && draft.hasBody;
     const submit = () => {
-      if (canSubmit) onSubmit(body);
+      if (!isSubmitting && draft.hasBody) onSubmit(draft.body);
     };
     return (
       <div
@@ -38,7 +38,7 @@ export const DiffCommentFormRow = withPropsViewModel(
             projectId={markdownScope?.projectId ?? null}
             editorClassName="border-info-border"
             placeholder={t('diff.writeAComment')}
-            value={body}
+            defaultValue={initialBody}
             onChange={setBody}
             onKeyDown={(event) => {
               if (

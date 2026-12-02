@@ -13,9 +13,8 @@ export const FileCommentForm = observer(
     isSubmitting: boolean;
     submitError: string | null;
   }) => {
-    const { comments, parent } = model;
+    const { comments, draft, parent } = model;
     const { markdownScope } = parent.payload;
-    const { fileCommentBody: body, setFileCommentBody: setBody } = comments;
 
     return (
       <div
@@ -29,8 +28,8 @@ export const FileCommentForm = observer(
           projectId={markdownScope?.projectId ?? null}
           editorClassName="border-info-border"
           placeholder={t('diff.writeACommentOnThisFile')}
-          value={body}
-          onChange={setBody}
+          defaultValue={comments.initialFileCommentBody}
+          onChange={comments.setFileCommentBody}
           disabled={isSubmitting}
         />
         {submitError && (
@@ -53,9 +52,9 @@ export const FileCommentForm = observer(
           <button
             className="rounded-md bg-brand px-3 py-1.5 font-semibold text-brand-on text-xs transition enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
             type="button"
-            disabled={isSubmitting || !body.trim()}
+            disabled={isSubmitting || !draft.fileComment.hasBody}
             onClick={() => {
-              void comments.submitFileComment(body);
+              void comments.submitFileComment(draft.fileComment.body);
             }}
           >
             {isSubmitting ? t('review.posting') : t('diff.post')}

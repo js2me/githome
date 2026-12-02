@@ -16,6 +16,7 @@ import {
   createMergeRequestDetailQuery,
   createMergeRequestDiscussionsQuery,
 } from '@/shared/api/gitlab/queries/merge-requests/detail';
+import { CommentDraft } from '@/shared/lib/diff/review-session/drafts';
 import {
   type ChangeFileStatus,
   getChangeFileStatus,
@@ -35,7 +36,7 @@ interface Draft {
   anchor: number;
   start: number;
   end: number;
-  body: string;
+  comment: CommentDraft;
 }
 
 // Files page models are recreated when navigating away and back.
@@ -240,8 +241,12 @@ export class MrSourceComments {
   }
 
   get draft() {
-    const context = this.context;
-    return context && this.drafts.get(context.key);
+    const key = this.draftKey;
+    return key ? this.drafts.get(key) : undefined;
+  }
+
+  get draftKey() {
+    return this.context?.key;
   }
 
   canComment = (line: number) => Boolean(this.context?.position(line));
@@ -259,17 +264,15 @@ export class MrSourceComments {
       anchor,
       start: Math.min(anchor, line),
       end: Math.max(anchor, line),
-      body: draft?.body ?? '',
+      comment: draft?.comment ?? new CommentDraft(),
     });
     this.postedKey = null;
     this.mutation.clearSubmitError();
   }
 
   @actionBound setBody(body: string) {
-    const { context, draft } = this;
-    if (context && draft && draft.body !== body) {
-      this.drafts.set(context.key, { ...draft, body });
-    }
+    const { draft } = this;
+    if (draft) draft.comment.body = body;
   }
 
   @actionBound cancel() {
@@ -294,7 +297,10 @@ export class MrSourceComments {
     });
     if (!success) return;
     runInAction(() => {
-      if (this.drafts.get(context.key) === draft) {
+      if (
+        this.drafts.get(context.key) === draft &&
+        draft.comment.body === body
+      ) {
         this.drafts.delete(context.key);
       }
       this.postedKey = context.key;

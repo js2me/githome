@@ -17,14 +17,24 @@ export class FileGitDiffLineSelection extends DisposableModel {
   }
 
   @actionBound setBody(body: string) {
-    this.file.draft.lineBody = body;
+    this.file.draft.lineComment.body = body;
   }
   @observable accessor selectionAnchorKey: string | null = null;
   @observable accessor isDraggingSelection = false;
+  @observable private accessor formRevision = 0;
 
   @computed get formKey() {
     const selection = this.lineSelection;
-    return selection ? `${selection.startKey}\0${selection.endKey}` : undefined;
+    return selection
+      ? `${selection.startKey}\0${selection.endKey}\0${this.formRevision}`
+      : undefined;
+  }
+
+  private resetBody() {
+    if (!this.file.draft.lineComment.body) return;
+    this.file.draft.lineComment.body = '';
+    // An uncontrolled editor must remount even if the selected range is unchanged.
+    this.formRevision++;
   }
 
   @computed get selectedKeys() {
@@ -47,7 +57,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
   @actionBound
   clearSelection() {
     this.lineSelection = null;
-    this.file.draft.lineBody = '';
+    this.resetBody();
     this.selectionAnchorKey = null;
     if (!this.file.parent.unmountSignal.aborted)
       this.file.parent.payload.onClearSubmitError();
@@ -77,7 +87,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
       orderedLineKeys,
     );
 
-    this.file.draft.lineBody = '';
+    this.resetBody();
     this.lineSelection = nextSelection;
     this.selectionAnchorKey = anchorKey;
     this.file.parent.payload.onClearSubmitError();
@@ -103,7 +113,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
     this.isDraggingSelection = true;
     window.addEventListener('mouseup', this.finishDrag, { once: true });
     this.selectionAnchorKey = lineKey;
-    this.file.draft.lineBody = '';
+    this.resetBody();
     this.lineSelection = { startKey: lineKey, endKey: lineKey };
     this.file.parent.payload.onClearSubmitError();
   }
@@ -144,7 +154,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
     if (
       success &&
       this.formKey === formKey &&
-      this.file.draft.lineBody === body
+      this.file.draft.lineComment.body === body
     ) {
       this.clearSelection();
     }

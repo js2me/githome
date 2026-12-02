@@ -59,7 +59,7 @@ const makeFixture = (autoReviewEnabled = true, pendingMark?: boolean) => {
   const onReplyThread = vi
     .fn<(discussionId: string, body: string) => Promise<boolean>>()
     .mockResolvedValue(true);
-  const draft = { fileBody: '  File comment  ', fileOpen: true };
+  const draft = { fileComment: { body: '  File comment  ' }, fileOpen: true };
   const comments = new FileGitDiffComments({
     change,
     draft,
@@ -91,7 +91,7 @@ it('sends a file-level comment and requests auto-review suppression even for an 
   const { comments, draft, onAddComment, onReviewedChange, setReviewed } =
     makeFixture();
 
-  await comments.submitFileComment(draft.fileBody);
+  await comments.submitFileComment(draft.fileComment.body);
 
   expect(onAddComment).toHaveBeenCalledExactlyOnceWith({
     ...lineComment,
@@ -105,7 +105,7 @@ it('sends a file-level comment and requests auto-review suppression even for an 
     false,
   );
   expect(onReviewedChange).toHaveBeenLastCalledWith(false, true);
-  expect(draft).toEqual({ fileBody: '', fileOpen: false });
+  expect(draft).toEqual({ fileComment: { body: '' }, fileOpen: false });
 });
 
 it.each(['line comment', 'thread reply'] as const)(

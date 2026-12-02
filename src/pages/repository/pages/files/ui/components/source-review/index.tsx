@@ -46,6 +46,7 @@ export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
                 disabled: mutation.isSubmitting,
                 editor: draft && (
                   <DiffCommentFormRow
+                    key={mrComments.draftKey}
                     markdownScope={{
                       projectId: model.projectId ?? 0,
                       projectPath: model.projectPath,
@@ -56,7 +57,7 @@ export const SourceReview = observer(({ model }: { model: FilesPageVM }) => {
                         ? String(draft.start)
                         : `${draft.start}–${draft.end}`
                     }
-                    body={draft.body}
+                    draft={draft.comment}
                     setBody={mrComments.setBody}
                     onCancel={mrComments.cancel}
                     onSubmit={mrComments.submit}

@@ -9,6 +9,7 @@ import {
 } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
+import type { CommentDraft } from '@/shared/lib/diff/review-session/drafts';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { DiscussionNoteEditor } from '@/shared/lib/gitlab/discussions/discussion-note-editor';
 import { VM } from '@/shared/lib/view-models/vm';
@@ -83,7 +84,7 @@ interface DiffCommentFormVMPayload {
   errorMessage: string | null;
   isSubmitting: boolean;
   rangeLabel?: string | null;
-  body: string;
+  draft: CommentDraft;
   setBody: (body: string) => void;
   onCancel: () => void;
   onSubmit: (body: string) => void;
@@ -211,9 +212,15 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
 }
 
 export class DiffCommentFormVM extends VM<DiffCommentFormVMPayload> {
+  initialBody = '';
+
+  willMount() {
+    this.initialBody = untracked(() => this.payload.draft.body);
+  }
+
   readonly textareaRef = createRef<HTMLTextAreaElement>({
     onSet: (element) => {
-      if (!this.payload.body) element.focus({ preventScroll: true });
+      if (!this.initialBody) element.focus({ preventScroll: true });
     },
   });
 }
