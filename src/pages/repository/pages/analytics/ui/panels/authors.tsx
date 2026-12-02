@@ -65,7 +65,9 @@ export const AnalyticsAuthors = observer(
                     </span>
                     <span
                       className="analytics-rank-name"
-                      title={author.username ? `@${author.username}` : undefined}
+                      title={
+                        author.username ? `@${author.username}` : undefined
+                      }
                     >
                       {author.name || t('analytics.unnamed')}
                       {author.username && <small>@{author.username}</small>}
