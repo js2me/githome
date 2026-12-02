@@ -58,6 +58,7 @@ export const VirtualDiffRowView = observer(
           onDiscussClick={
             ai && lineKey ? () => ai.toggleLine(lineKey) : undefined
           }
+          hasAiThread={Boolean(lineKey && ai?.getLineThread(lineKey))}
           isDiscussionOpen={Boolean(
             lineKey && ai?.lineAnchor?.endKey === lineKey,
           )}

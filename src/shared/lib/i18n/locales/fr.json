@@ -7,6 +7,7 @@
   "ai.lineAnchor": "Ligne {{line}}",
   "ai.lineRange": "Lignes {{start}}–{{end}}",
   "ai.preparing": "Préparation de la copie de travail…",
+  "ai.openThread": "Ouvrir le fil IA",
   "ai.privateThread": "Discussion Codex · non publiée sur Git",
   "ai.question": "Question à Codex",
   "ai.running": "Codex examine le code…",

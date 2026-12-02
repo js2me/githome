@@ -59,6 +59,7 @@ export const DiffLineRow = observer(
     pairedLine,
     onCommentClick,
     onDiscussClick,
+    hasAiThread,
     isDiscussionOpen,
     onLineMouseDown,
     onLineMouseEnter,
@@ -78,12 +79,20 @@ export const DiffLineRow = observer(
     pairedLine: DiffDisplayLine | null;
     onCommentClick: (shiftKey: boolean) => void;
     onDiscussClick?: () => void;
+    hasAiThread?: boolean;
     isDiscussionOpen?: boolean;
     onLineMouseDown?: () => void;
     onLineMouseEnter?: () => void;
   }) => {
     const surface = getLineSurfaceClasses(line.type);
     const isCommentable = canComment && lineKey;
+    const aiAction = t(
+      isDiscussionOpen
+        ? 'ai.close'
+        : hasAiThread
+          ? 'ai.openThread'
+          : 'ai.discuss',
+    );
     const collapsedThreads = threads.filter(
       (thread) => !(isThreadExpanded?.(thread) ?? !thread.resolved),
     );
@@ -154,11 +163,12 @@ export const DiffLineRow = observer(
               <button
                 className={cn(
                   'git-diff-comment-button git-diff-ai-button',
-                  isDiscussionOpen && 'git-diff-comment-button--visible',
+                  (hasAiThread || isDiscussionOpen) &&
+                    'git-diff-comment-button--visible',
                 )}
                 type="button"
-                title={t('ai.discuss')}
-                aria-label={t('ai.discuss')}
+                title={aiAction}
+                aria-label={aiAction}
                 aria-expanded={isDiscussionOpen}
                 onMouseDown={(event) => event.stopPropagation()}
                 onClick={(event) => {

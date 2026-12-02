@@ -7,6 +7,7 @@
   "ai.lineAnchor": "第 {{line}} 行",
   "ai.lineRange": "第 {{start}}–{{end}} 行",
   "ai.preparing": "正在准备工作副本…",
+  "ai.openThread": "打开 AI 对话",
   "ai.privateThread": "Codex 会话 · 不会发布到 Git",
   "ai.question": "向 Codex 提问",
   "ai.running": "Codex 正在阅读代码…",

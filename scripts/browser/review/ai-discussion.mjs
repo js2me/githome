@@ -36,7 +36,22 @@ const browser = await puppeteer.launch({
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
+  page.setDefaultNavigationTimeout(60_000);
   await page.setViewport({ width: 1366, height: 920 });
+  const reopenLineThread = async (code) => {
+    await page.waitForFunction((selector, code) => {
+      const button = [...document.querySelectorAll(selector)].find(item =>
+        item.closest('.group')?.querySelector('code')?.textContent.includes(code),
+      );
+      return button?.getAttribute('aria-expanded') === 'false' &&
+        button.getAttribute('aria-label') === 'Open AI thread' &&
+        getComputedStyle(button).opacity === '1' &&
+        !button.closest('.group').matches(':hover');
+    }, {}, lineAction, code);
+    await page.$$eval(lineAction, (buttons, code) => {
+      buttons.find(item => item.closest('.group')?.querySelector('code')?.textContent.includes(code)).click();
+    }, code);
+  };
   const fixture = createFixture();
   await mockProxy(page, `*/git-proxy/${host}/*`, request => fixture.handle({
     ...request,
@@ -158,6 +173,12 @@ try {
   assert.deepEqual(inline.selectedLines, ['+201', '+201']);
   assert.match(inline.diff, /useCurrentSession/);
   assert.doesNotMatch(inline.diff, /clearSessionOnSignOut/);
+  await page.$eval(`${thread} header button`, button => button.click());
+  await page.waitForSelector(thread, { hidden: true });
+  await reopenLineThread('useCurrentSession');
+  await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'selected change', {}, `${thread} p > code`);
+  assert.equal(await page.evaluate(() => window.aiRequests.length), 2);
+  assert.deepEqual(await page.evaluate(() => window.aiCancelled), []);
   await page.$eval(`${thread} button:not([aria-label])`, button => button.click());
   await page.waitForSelector(question);
   assert.equal(await page.evaluate(() => window.aiCancelled[0]), await page.evaluate(() => window.aiRequests[1].requestId));
@@ -183,6 +204,17 @@ try {
   const range = await page.evaluate(() => JSON.parse(window.aiRequests[2].context));
   assert.deepEqual(range.selectedLines, ['+201', '+202']);
   assert.match(range.diff, /useCurrentSession[\s\S]*clearSessionOnSignOut/);
+  await page.evaluate(() => window.finishAiTurn());
+  await page.waitForSelector(`${thread} table`);
+  await page.$eval(`${thread} header button`, button => button.click());
+  await page.waitForSelector(thread, { hidden: true });
+
+  // Reload drops the selection. The marker must reopen the saved range, not a new single-line thread.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await reopenLineThread('clearSessionOnSignOut');
+  await page.waitForSelector(`${thread} table`);
+  assert.match(await page.$eval(`${thread} header`, header => header.textContent), /\+201.*\+202/);
+  assert.equal(await page.evaluate(() => window.aiRequests.length), 0);
   assert.deepEqual(fixture.writes, []);
   console.log('✓ AI threads render Markdown, stream, reopen, cancel, and choose the task profile from the question');
 } finally {

@@ -31,11 +31,28 @@ export class FileAiDiscussions {
     return this.lineAnchor ? this.review.activeThread : undefined;
   }
 
+  @computed private get lineThreads() {
+    return this.review.lineThreadsByFile.get(this.file.fileKey);
+  }
+
+  getLineThread(lineKey: string) {
+    return this.lineThreads?.get(lineKey);
+  }
+
   @actionBound toggleFile() {
     this.review.toggle(this.file.change);
   }
 
   @actionBound toggleLine(lineKey: string) {
+    const existing =
+      this.lineAnchor?.endKey === lineKey
+        ? this.lineThread
+        : this.getLineThread(lineKey);
+    if (existing) {
+      this.review.toggleThread(existing);
+      return;
+    }
+
     const { lineSelection, selectedKeys } = this.file.selection;
     const selected =
       lineSelection && selectedKeys.has(lineKey) ? lineSelection : undefined;

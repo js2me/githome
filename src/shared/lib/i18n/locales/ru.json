@@ -7,6 +7,7 @@
   "ai.lineAnchor": "Строка {{line}}",
   "ai.lineRange": "Строки {{start}}–{{end}}",
   "ai.preparing": "Подготовка рабочей копии…",
+  "ai.openThread": "Открыть тред с ИИ",
   "ai.privateThread": "Тред Codex · не публикуется в Git",
   "ai.question": "Вопрос к Codex",
   "ai.running": "Codex изучает код…",

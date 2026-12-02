@@ -1,7 +1,10 @@
 import { actionBound, computed, type IObservableValue, observable } from 'mobx';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import { codexEnabledKey } from '@/shared/lib/ai/preferences';
-import { getDiffFileHeaderRowId } from '@/shared/lib/diff/diff-search';
+import {
+  getDiffFileHeaderRowId,
+  getDiffFileKey,
+} from '@/shared/lib/diff/diff-search';
 import { revealDiffFile } from '@/shared/lib/diff/navigation/scroll-to-diff-file';
 import type { GitDiffVM } from '../../model/git-diff-vm';
 import type { AiAnchor } from '../model/context';
@@ -54,16 +57,53 @@ export class ReviewAiDiscussions {
     return [...(this.store?.threads.values() ?? [])]
       .filter(
         (thread) =>
-          thread === this.activeThread || thread.history.messages.length,
+          thread === this.activeThread ||
+          thread.pending ||
+          thread.history.messages.length,
       )
       .sort((a, b) => b.record.updatedAt - a.record.updatedAt);
   }
 
+  @computed private get locations() {
+    const { aiReview: context, changes } = this.diff.payload;
+    const locations = new Map<
+      AiDiscussionThread,
+      NonNullable<ReturnType<typeof locateReviewThread>>
+    >();
+    if (context) {
+      for (const thread of this.store?.threads.values() ?? []) {
+        const location = locateReviewThread(thread.record, {
+          context,
+          changes,
+        });
+        if (location) locations.set(thread, location);
+      }
+    }
+    return locations;
+  }
+
+  @computed get lineThreadsByFile() {
+    const files = new Map<string, Map<string, AiDiscussionThread>>();
+    for (const [thread, { anchor, change }] of this.locations) {
+      if (!anchor) continue;
+      const key = getDiffFileKey(change.old_path, change.new_path);
+      let lines = files.get(key);
+      if (!lines) {
+        lines = new Map();
+        files.set(key, lines);
+      }
+      const existing = lines.get(anchor.endKey);
+      if (!existing || thread.record.updatedAt >= existing.record.updatedAt) {
+        lines.set(anchor.endKey, thread);
+      }
+    }
+    return files;
+  }
+
   @computed get placement() {
-    const { aiReview: context, changes, hiddenFileKeys } = this.diff.payload;
+    const { hiddenFileKeys } = this.diff.payload;
     const thread = this.activeThread;
-    if (!context || !thread) return undefined;
-    const location = locateReviewThread(thread.record, { context, changes });
+    const location = thread && this.locations.get(thread);
     if (!location) return undefined;
     const file = this.diff.filesGitDiffs.find((file) =>
       sameFile(file.change, location.change),
@@ -111,9 +151,8 @@ export class ReviewAiDiscussions {
     const context = this.diff.payload.aiReview;
     const store = this.store;
     if (!context || !store) return;
-    const changes = this.diff.payload.changes;
     const existing = this.threads.find((thread) => {
-      const location = locateReviewThread(thread.record, { context, changes });
+      const location = this.locations.get(thread);
       return (
         location &&
         sameFile(location.change, change) &&
@@ -123,9 +162,11 @@ export class ReviewAiDiscussions {
     const thread = existing?.record.original.legacy
       ? store.ensure(context, change, anchor)
       : (existing ?? store.ensure(context, change, anchor));
-    this.selection?.set(
-      this.activeThread === thread ? undefined : thread.record.id,
-    );
+    this.toggleThread(thread);
+  }
+
+  @actionBound toggleThread(thread: AiDiscussionThread) {
+    this.selection?.set(this.activeThread === thread ? undefined : thread.id);
   }
 
   submit(thread: AiDiscussionThread) {
