@@ -7,6 +7,7 @@ import { ProjectAvatar } from '@/shared/ui/project-avatar';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { CopyControl } from '@/widgets/request-review/header/copy-control';
 import { RepositoryPageVM } from '../model/page-vm';
+import { RecentActivity } from './overview/recent-activity';
 import { AnalyticsPage } from './routes/analytics-page';
 import { FilesPage } from './routes/files-page';
 import { IssuePage, IssuesPage } from './routes/issues-pages';
@@ -34,7 +35,7 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
       <RouteView route={model.globals.routes.issue} view={IssuePage} />
       <RouteView route={model.globals.routes.pipelines} view={PipelinesPage} />
       <RouteView route={model.globals.routes.analytics} view={AnalyticsPage} />
-      <section className="mx-auto max-w-page">
+      <section>
         {model.isLoading && !project && (
           <StatusMessage>{t('files.loadingRepository')}</StatusMessage>
         )}
@@ -75,37 +76,47 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
               )}
             </header>
 
-            {model.isReadmeLoading && (
-              <StatusMessage>{t('repository.loadingReadme')}</StatusMessage>
-            )}
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+              <div className="min-w-0">
+                {model.isReadmeLoading && (
+                  <StatusMessage>{t('repository.loadingReadme')}</StatusMessage>
+                )}
 
-            {model.readmeErrorMessage && !model.isReadmeLoading && (
-              <StatusMessage error>{model.readmeErrorMessage}</StatusMessage>
-            )}
+                {model.readmeErrorMessage && !model.isReadmeLoading && (
+                  <StatusMessage error>
+                    {model.readmeErrorMessage}
+                  </StatusMessage>
+                )}
 
-            {model.showReadmeMissing && (
-              <StatusMessage>{t('repository.readmeNotFound')}</StatusMessage>
-            )}
+                {model.showReadmeMissing && (
+                  <StatusMessage>
+                    {t('repository.readmeNotFound')}
+                  </StatusMessage>
+                )}
 
-            {model.readme && (
-              <article className="glass-panel mt-2 rounded-lg p-4 sm:p-5">
-                <h3 className="mb-4 flex items-center gap-2 border-[var(--glass-border)] border-b pb-3 font-medium text-fg-muted text-sm">
-                  <BookOpen className="size-4" aria-hidden />
-                  {model.readme.file_name}
-                </h3>
-                <GitLabMarkdown
-                  connection={connection}
-                  projectPath={projectPath}
-                  projectId={project.id}
-                  repositoryFile={{
-                    ref: project.default_branch || 'HEAD',
-                    filePath: model.readme.file_path || model.readme.file_name,
-                  }}
-                  text={model.readme.content}
-                  className="text-slate-800 text-sm leading-normal dark:text-slate-300"
-                />
-              </article>
-            )}
+                {model.readme && (
+                  <article className="glass-panel rounded-lg p-4 sm:p-5">
+                    <h3 className="mb-4 flex items-center gap-2 border-[var(--glass-border)] border-b pb-3 font-medium text-fg-muted text-sm">
+                      <BookOpen className="size-4" aria-hidden />
+                      {model.readme.file_name}
+                    </h3>
+                    <GitLabMarkdown
+                      connection={connection}
+                      projectPath={projectPath}
+                      projectId={project.id}
+                      repositoryFile={{
+                        ref: project.default_branch || 'HEAD',
+                        filePath:
+                          model.readme.file_path || model.readme.file_name,
+                      }}
+                      text={model.readme.content}
+                      className="text-slate-800 text-sm leading-normal dark:text-slate-300"
+                    />
+                  </article>
+                )}
+              </div>
+              <RecentActivity />
+            </div>
           </>
         )}
       </section>

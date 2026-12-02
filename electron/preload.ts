@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+import type { AiTurnEvent, GitHomeAiApi } from "../src/shared/lib/ai/types";
 import type { AppUpdateState } from "../src/shared/lib/app-update/types";
 
 contextBridge.exposeInMainWorld("githomeDesktop", {
@@ -26,3 +27,14 @@ contextBridge.exposeInMainWorld("githomeDesktop", {
     },
   },
 });
+
+contextBridge.exposeInMainWorld("githomeAi", {
+  status: () => ipcRenderer.invoke("ai:status"),
+  run: (request) => ipcRenderer.invoke("ai:run", request),
+  cancel: (requestId) => ipcRenderer.invoke("ai:cancel", requestId),
+  subscribe: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, update: AiTurnEvent) => listener(update);
+    ipcRenderer.on("ai:event", handler);
+    return () => ipcRenderer.removeListener("ai:event", handler);
+  },
+} satisfies GitHomeAiApi);

@@ -18,6 +18,7 @@ import type {
   GitLabProjectDC,
 } from '@/shared/api/gitlab';
 import { gitlabApi } from '@/shared/api/gitlab';
+import { getCurrentUserId } from '@/shared/api/gitlab/endpoints/get-current-user';
 import type { GitLabMergeInput } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-merge-request';
 import { createConnectionUserIdQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import { updateMergeRequestDetailCache } from '@/shared/api/gitlab/queries/merge-requests/cache';
@@ -38,6 +39,7 @@ import {
 } from '@/shared/lib/gitlab/merge-request-approval-view';
 import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
 import type { Globals } from '@/shared/model/globals';
 import { ReviewedFiles } from './changes/reviewed-files/reviewed-files';
 import { MergeRequestReactions } from './reactions/merge-request-reactions';
@@ -335,7 +337,7 @@ export class MrInfoModel {
 
     const discussionsById = new Map<string, GitLabDiscussionDC>();
 
-    for (const discussion of [...serverDiscussions, ...localDiscussions]) {
+    for (const discussion of [...localDiscussions, ...serverDiscussions]) {
       discussionsById.set(discussion.id, discussion);
     }
 
@@ -684,7 +686,9 @@ export class MrInfoModel {
 
   private async runMrAction(
     action: MrAction,
-    runner: () => Promise<void | Partial<GitLabMergeRequestDC>>,
+    runner: (
+      isCurrent: () => boolean,
+    ) => Promise<void | Partial<GitLabMergeRequestDC>>,
   ) {
     if (this.actionInProgress) return false;
 
@@ -713,7 +717,7 @@ export class MrInfoModel {
     this.actionErrorValue = null;
 
     try {
-      const updated = await runner();
+      const updated = await runner(isCurrent);
       if (updated) {
         updateMergeRequestDetailCache(
           connection,
@@ -821,16 +825,66 @@ export class MrInfoModel {
       return false;
     }
 
-    return this.runMrAction('approve', () =>
-      gitlabApi.approveMergeRequest(
+    const resolveOwnThreads = resolveOwnThreadsOnApprovalKey.value;
+    const currentUserId = resolveOwnThreads ? this.currentUserId : null;
+
+    return this.runMrAction('approve', async (isCurrent) => {
+      await gitlabApi.approveMergeRequest(
         connection,
         mr.project,
         mr.mergeRequestIid,
         {
           sha: headSha,
         },
-      ),
-    );
+      );
+
+      if (!resolveOwnThreads) return;
+
+      try {
+        const [userId, discussions] = await Promise.all([
+          currentUserId ?? getCurrentUserId(connection),
+          gitlabApi.getMergeRequestDiscussions(
+            connection,
+            mr.project,
+            mr.mergeRequestIid,
+          ),
+        ]);
+        if (userId == null) throw new Error('Missing GitLab user ID');
+
+        const ownOpenDiscussions = discussions.filter((discussion) => {
+          const firstNote = discussion.notes[0];
+          return (
+            !firstNote?.system &&
+            firstNote?.author?.id === userId &&
+            canToggleDiscussionResolution(discussion) &&
+            !isDiscussionResolved(discussion)
+          );
+        });
+        const results = await Promise.allSettled(
+          ownOpenDiscussions.map(({ id }) =>
+            gitlabApi.resolveMergeRequestDiscussion(
+              connection,
+              mr.project,
+              mr.mergeRequestIid,
+              id,
+              true,
+            ),
+          ),
+        );
+        if (results.some(({ status }) => status === 'rejected')) {
+          throw new Error('Some GitLab discussions could not be resolved');
+        }
+      } catch {
+        if (isCurrent()) {
+          runInAction(() => {
+            this.failedAction = 'approve';
+            this.actionErrorValue = new LocalizedError(
+              'review.approvedButCouldNotResolveOwnThreads',
+            );
+          });
+        }
+      }
+    });
   }
 
   @actionBound

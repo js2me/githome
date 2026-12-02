@@ -3,6 +3,7 @@ import {
   DIFF_COMMENT_FORM_HEIGHT,
   type VirtualDiffRow,
 } from '@/shared/lib/diff/build-diff-virtual-rows';
+import { DiffAiThread } from '../../ai/ui/thread';
 import type { FileGitDiff } from '../../model/file-git-diff';
 import { getDiffRowLayoutClassName } from './diff-row-layout';
 import { VirtualDiffRowView } from './virtual-diff-row-view';
@@ -18,6 +19,10 @@ export const DiffRowFrame = observer(
     file: FileGitDiff;
   }) => {
     const form = file.rows.commentForm;
+    const ai = row.type === 'line' ? file.ai : undefined;
+    const thread = ai?.lineThread;
+    const showAi =
+      row.type === 'line' && thread?.anchor?.endKey === row.lineKey;
     return (
       <>
         <div
@@ -26,6 +31,11 @@ export const DiffRowFrame = observer(
         >
           <VirtualDiffRowView row={row} file={file} />
         </div>
+        {showAi && thread && ai && (
+          <div className="w-full min-w-full">
+            <DiffAiThread thread={thread} onClose={ai.closeLine} />
+          </div>
+        )}
         {form?.index === index && (
           <div className="w-full min-w-full" data-diff-row-id={form.id}>
             <VirtualDiffRowView

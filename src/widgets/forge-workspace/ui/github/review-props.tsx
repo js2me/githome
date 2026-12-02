@@ -1,3 +1,4 @@
+import { createAiReviewContext } from '@/shared/lib/ai/review-context';
 import { t } from '@/shared/lib/i18n';
 import type { CodeReviewProps } from '@/widgets/code-review';
 import type { GithubReviewTab } from '../../model/github/navigation/review-tab';
@@ -11,7 +12,8 @@ export function getGithubReviewProps(
   const { changes, files, inline, revision, state, viewedFiles, noteActions } =
     model;
   const viewedError = viewedFiles.error;
-  const total = model.parent.pullRequest.data?.changedFiles ?? 0;
+  const request = model.parent.pullRequest.data;
+  const total = request?.changedFiles ?? 0;
   if (!revision)
     return { status: <p role="alert">{t('diff.couldNotLoadDiff2')}</p> };
   const diffRevision = JSON.stringify([
@@ -51,6 +53,20 @@ export function getGithubReviewProps(
     diff: changes.data
       ? {
           changes: files,
+          aiReview:
+            request && model.scope
+              ? createAiReviewContext({
+                  connection:
+                    model.parent.globals.stores.settings.activeForgeItem,
+                  repository: model.scope.resource.repositoryId,
+                  number: model.scope.resource.number,
+                  revision: revision.head,
+                  baseRevision: revision.base,
+                  title: request.title,
+                  description: request.description,
+                  reviewUrl: request.webUrl,
+                })
+              : undefined,
           drafts: tab.drafts(diffRevision),
           viewportLayout: tab.layout(diffRevision),
           discussions: model.discussions,

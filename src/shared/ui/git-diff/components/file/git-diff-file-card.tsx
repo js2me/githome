@@ -1,4 +1,9 @@
-import { ArrowUpRightFromSquare, Check, Comment } from '@gravity-ui/icons';
+import {
+  ArrowUpRightFromSquare,
+  Check,
+  Comment,
+  Sparkles,
+} from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { Link } from 'mobx-route/react';
 import { cva } from 'yummies/css';
@@ -7,6 +12,7 @@ import { getDiffFileHeaderRowId } from '@/shared/lib/diff/diff-search';
 import { t } from '@/shared/lib/i18n';
 import { ACCOUNT_QUERY } from '@/shared/lib/navigation/account-location';
 import { ReviewFileButton } from '@/shared/ui/review-file-button';
+import { DiffAiThread } from '../../ai/ui/thread';
 import type { FileGitDiff } from '../../model/file-git-diff';
 import { DiffThreadRow } from '../diff-rows';
 import { SearchHighlightedText, useRowSearchHighlight } from '../diff-search';
@@ -83,6 +89,8 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
   const toggleLabel = t(isExpanded ? 'diff.collapseFile' : 'diff.expandFile');
 
   const { isFileCommentOpen } = comments;
+  const ai = model.ai;
+  const aiThread = ai?.fileThread;
 
   const {
     canComment,
@@ -234,6 +242,22 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
 
           {reviewState && <ReviewFileButton model={reviewState} />}
 
+          {ai && !meta.isImage && (
+            <button
+              className={cn(
+                diffFileHeaderTextButtonVariants(),
+                'git-diff-file-action gap-1.5',
+              )}
+              type="button"
+              title={t('ai.discuss')}
+              aria-expanded={Boolean(aiThread)}
+              onClick={ai.toggleFile}
+            >
+              <Sparkles className="size-4" aria-hidden />
+              <span className="max-sm:sr-only">{t('ai.discuss')}</span>
+            </button>
+          )}
+
           {canComment && (
             <button
               className={cn(
@@ -255,6 +279,10 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
           )}
         </div>
       </header>
+
+      {aiThread && ai && (
+        <DiffAiThread thread={aiThread} onClose={ai.toggleFile} />
+      )}
 
       {isFileCommentOpen && (
         <FileCommentForm

@@ -20,6 +20,20 @@ export const createMergeRequestPaletteQuery = defineGitlabQuery<
   },
 }));
 
+export const createRecentOpenMergeRequestsQuery = defineGitlabQuery<
+  GitLabMergeRequestDC[],
+  { projectId: number }
+>(({ projectId }) => ({
+  path: `/projects/${projectId}/merge_requests`,
+  query: {
+    scope: 'all',
+    state: 'opened',
+    order_by: 'updated_at',
+    sort: 'desc',
+    per_page: 5,
+  },
+}));
+
 export const createProjectMergeRequestListQuery = defineInfiniteGitlabQuery<
   GitLabMergeRequestDC,
   {

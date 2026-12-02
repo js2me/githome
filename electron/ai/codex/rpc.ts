@@ -1,0 +1,171 @@
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { homedir } from "node:os";
+import { createInterface } from "node:readline";
+
+const REQUEST_TIMEOUT_MS = 25_000;
+
+interface PendingRequest {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+  timer: NodeJS.Timeout;
+}
+
+interface WireMessage {
+  id?: string | number;
+  method?: string;
+  params?: unknown;
+  result?: unknown;
+  error?: { code?: number; message?: string };
+}
+
+type NotificationListener = (method: string, params: unknown) => void;
+type CloseListener = (error: Error) => void;
+
+export class CodexRpc {
+  private readonly child: ChildProcessWithoutNullStreams;
+  private readonly lines: ReturnType<typeof createInterface>;
+  private readonly requests = new Map<number, PendingRequest>();
+  private readonly notifications = new Set<NotificationListener>();
+  private readonly closeListeners = new Set<CloseListener>();
+  private nextId = 1;
+  private endError?: Error;
+
+  constructor(command: string) {
+    this.child = spawn(
+      command,
+      [
+        "--disable",
+        "apps",
+        "--disable",
+        "hooks",
+        "--disable",
+        "plugins",
+        "--disable",
+        "skill_mcp_dependency_install",
+        "-c",
+        'web_search="disabled"',
+        "-c",
+        "allow_login_shell=false",
+        "-c",
+        "project_doc_max_bytes=0",
+        "-c",
+        'shell_environment_policy.include_only=["PATH","LANG","LC_*","SystemRoot","ComSpec","PATHEXT"]',
+        "app-server",
+      ],
+      {
+        cwd: homedir(),
+        shell: false,
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+      },
+    );
+    this.lines = createInterface({ input: this.child.stdout, crlfDelay: Infinity });
+    this.lines.on("line", (line) => this.handleLine(line));
+    this.child.stderr.resume();
+    this.child.once("error", () =>
+      this.close(new Error("Could not start Codex App Server.")),
+    );
+    this.child.once("exit", (code, signal) => {
+      this.close(new Error(`Codex App Server stopped (${code ?? signal ?? "unknown"}).`));
+    });
+    this.child.stdin.on("error", () => {
+      this.close(new Error("The connection to Codex App Server was lost."));
+    });
+  }
+
+  async initialize(): Promise<void> {
+    await this.request("initialize", {
+      clientInfo: { name: "githome", title: "GitHome", version: "0.1.0" },
+    });
+    this.write({ method: "initialized" });
+  }
+
+  request<T>(method: string, params: unknown): Promise<T> {
+    return new Promise((resolve, reject) => {
+      if (this.endError) return reject(this.endError);
+      const id = this.nextId++;
+      const timer = setTimeout(() => {
+        this.close(new Error(`Codex App Server did not respond to ${method}.`));
+      }, REQUEST_TIMEOUT_MS);
+      timer.unref();
+      this.requests.set(id, { resolve: (value) => resolve(value as T), reject, timer });
+      try {
+        this.write({ id, method, params });
+      } catch {
+        this.close(new Error("The connection to Codex App Server was lost."));
+      }
+    });
+  }
+
+  subscribe(listener: NotificationListener, onClose: CloseListener): () => void {
+    if (this.endError) {
+      onClose(this.endError);
+      return () => {};
+    }
+    this.notifications.add(listener);
+    this.closeListeners.add(onClose);
+    return () => {
+      this.notifications.delete(listener);
+      this.closeListeners.delete(onClose);
+    };
+  }
+
+  close(error = new Error("Codex App Server connection closed.")): void {
+    if (this.endError) return;
+    this.endError = error;
+    this.lines.close();
+    this.child.kill();
+    for (const request of this.requests.values()) {
+      clearTimeout(request.timer);
+      request.reject(error);
+    }
+    this.requests.clear();
+    this.notifications.clear();
+    for (const listener of this.closeListeners) listener(error);
+    this.closeListeners.clear();
+  }
+
+  private write(message: WireMessage): void {
+    if (this.endError) throw this.endError;
+    this.child.stdin.write(`${JSON.stringify(message)}\n`);
+  }
+
+  private handleLine(line: string): void {
+    let message: WireMessage;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      this.close(new Error("Codex App Server sent an invalid JSON message."));
+      return;
+    }
+    if (!message || typeof message !== "object") return;
+    if (typeof message.method === "string") {
+      if (message.id != null) this.denyServerRequest(message.id, message.method);
+      else
+        for (const listener of this.notifications)
+          listener(message.method, message.params);
+      return;
+    }
+    if (typeof message.id !== "number") return;
+    const pending = this.requests.get(message.id);
+    if (!pending) return;
+    this.requests.delete(message.id);
+    clearTimeout(pending.timer);
+    if (message.error)
+      pending.reject(new Error(message.error.message ?? "Codex App Server error."));
+    else pending.resolve(message.result);
+  }
+
+  private denyServerRequest(id: number | string, method: string): void {
+    if (
+      method === "item/commandExecution/requestApproval" ||
+      method === "item/fileChange/requestApproval" ||
+      method === "applyPatchApproval" ||
+      method === "execCommandApproval"
+    ) {
+      this.write({ id, result: { decision: "decline" } });
+      return;
+    }
+    this.write({ id, error: { code: -32601, message: "Not supported by GitHome." } });
+  }
+}

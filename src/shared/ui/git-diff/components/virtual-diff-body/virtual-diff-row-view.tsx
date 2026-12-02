@@ -32,6 +32,8 @@ export const VirtualDiffRowView = observer(
 
     if (row.type === 'line') {
       const selected = file.selection.lineSelection;
+      const ai = row.lineKey ? file.ai : undefined;
+      const lineKey = row.lineKey;
       return (
         <DiffLineRow
           line={row.line}
@@ -53,6 +55,12 @@ export const VirtualDiffRowView = observer(
             row.lineKey && selected?.endKey === row.lineKey,
           )}
           pairedLine={row.pairedLine}
+          onDiscussClick={
+            ai && lineKey ? () => ai.toggleLine(lineKey) : undefined
+          }
+          isDiscussionOpen={Boolean(
+            lineKey && ai?.lineThread?.anchor?.endKey === lineKey,
+          )}
           onCommentClick={(shiftKey) => {
             if (row.lineKey) {
               file.selection.handleLineClick(row.lineKey, shiftKey);

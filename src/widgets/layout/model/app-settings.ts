@@ -17,12 +17,20 @@ import {
   wrapSourceCodeKey,
 } from '@/shared/lib/code-view-preferences';
 import type { MessageKey } from '@/shared/lib/i18n';
+import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
 import type { SystemLinksState } from '@/shared/lib/system-links/types';
 import type { ThemePreference } from '@/shared/lib/theme/theme-manager';
 import type { Globals } from '@/shared/model/globals';
 import { AppUpdates } from './app-updates';
+import { CodexCliSettings } from './integrations/codex-cli-settings';
 
-export type SettingsSection = 'appearance' | 'code' | 'accounts' | 'updates';
+export type SettingsSection =
+  | 'appearance'
+  | 'code'
+  | 'review'
+  | 'accounts'
+  | 'integrations'
+  | 'updates';
 
 export class AppSettings {
   readonly dialog = createRef<HTMLDialogElement>();
@@ -31,6 +39,7 @@ export class AppSettings {
   @actionBound
   setSection(section: SettingsSection) {
     this.section = section;
+    if (section === 'integrations') void this.codex.check();
   }
 
   private readonly desktopLinks = window.githomeDesktop?.systemLinks;
@@ -106,6 +115,7 @@ export class AppSettings {
   }
 
   readonly updates = new AppUpdates();
+  readonly codex = new CodexCliSettings();
   readonly themeOptions: {
     id: ThemePreference;
     labelKey: MessageKey;
@@ -146,6 +156,16 @@ export class AppSettings {
   @actionBound
   setWrapSourceCode(wrap: boolean) {
     wrapSourceCodeKey.value = wrap;
+  }
+
+  @computed
+  get resolveOwnThreadsOnApproval() {
+    return resolveOwnThreadsOnApprovalKey.value;
+  }
+
+  @actionBound
+  setResolveOwnThreadsOnApproval(enabled: boolean) {
+    resolveOwnThreadsOnApprovalKey.value = enabled;
   }
 
   getCodeSyntaxTheme(mode: CodeColorMode) {

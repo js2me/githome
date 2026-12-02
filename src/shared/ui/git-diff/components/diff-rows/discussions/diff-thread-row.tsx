@@ -1,6 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
+import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button';
 import { DiffThreadVM } from '../../../model/discussion-rows';
 import { CollapsedThreadAvatar } from './collapsed-thread-avatar';
 import { DiffThreadVersionHint } from './diff-thread-version-hint';
@@ -177,22 +178,13 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, ({ model }) => {
             {thread.resolvable &&
               thread.canToggleResolution !== false &&
               onResolveThread && (
-                <button
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 text-xs transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50 dark:border-slate-600 dark:bg-canvas-default dark:text-slate-300 dark:hover:bg-slate-800"
-                  type="button"
-                  disabled={resolvingDiscussionId === thread.discussionId}
+                <ThreadResolutionButton
+                  resolved={thread.resolved}
+                  pending={resolvingDiscussionId === thread.discussionId}
                   onClick={() =>
                     onResolveThread(thread.discussionId, !thread.resolved)
                   }
-                >
-                  {resolvingDiscussionId === thread.discussionId
-                    ? thread.resolved
-                      ? t('review.reopening')
-                      : t('review.resolving')
-                    : thread.resolved
-                      ? t('review.reopenThread')
-                      : t('review.resolveThread')}
-                </button>
+                />
               )}
           </div>
         </div>

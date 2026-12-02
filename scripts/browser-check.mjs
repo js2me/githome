@@ -12,6 +12,7 @@
  *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
  *         GITHOME_HOME_KEYBOARD=1 runs only the dashboard keyboard checks
  *         GITHOME_GROUP_TREE=1 runs only the group tree keyboard checks
+ *         GITHOME_REPOSITORY_OVERVIEW=1 runs only the repository overview checks
  *
  * How it works: injects a fake connection into localStorage
  * (`githome:connections` -> gitlab.mock) and intercepts all
@@ -27,7 +28,7 @@
  * - the «Мои» filter includes the user's open, merged and closed MRs and supports search
  * - review badges reflect approval and discussion states on desktop and mobile
  * - long MR titles wrap beside their numbers without overflowing
- * - capped pages share the same maximum width without overflowing on mobile
+ * - full-width and capped pages resize without overflowing on mobile
  * - open multiple MR tabs across repositories, switch between them, and close one
  * - open another tab's repository and close other tabs using the context menu
  * - open the sticky workspace picker by pointer and keyboard without shifting the page
@@ -69,6 +70,7 @@ const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
 const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
 const homeKeyboardOnly = process.env.GITHOME_HOME_KEYBOARD === '1';
 const groupTreeOnly = process.env.GITHOME_GROUP_TREE === '1';
+const repositoryOverviewOnly = process.env.GITHOME_REPOSITORY_OVERVIEW === '1';
 let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
@@ -492,6 +494,10 @@ const route = (url, postData, token, method) => {
     return metadataLabels.filter(item => item.name.toLowerCase().includes(term));
   }
   if (p === '/api/v4/projects/1/pipelines') {
+    if (searchParams.get('per_page') === '3' &&
+        searchParams.get('order_by') === 'id' && searchParams.get('sort') === 'desc') {
+      return [pipeline, linkedPipeline, { ...pipeline, id: 4818, ref: 'main', status: 'failed' }];
+    }
     if (searchParams.has('sha')) {
       return !historyOnly && searchParams.get('sha') === 'head-sha' &&
         searchParams.get('scope') === 'branches' &&
@@ -587,12 +593,18 @@ const route = (url, postData, token, method) => {
     const state = searchParams.get('state');
     const iid = searchParams.get('iids[]');
     const search = searchParams.get('search')?.toLowerCase();
-    return projectMrs.filter(item =>
+    const matches = projectMrs.filter(item =>
       (!state || state === 'all' || item.state === state) &&
       (searchParams.get('scope') !== 'created_by_me' || item.author.id === accountProfiles.get(token)?.id) &&
       (!iid || String(item.iid) === iid) &&
       (!search || item.title.toLowerCase().includes(search)),
     );
+    if (searchParams.get('per_page') === '5' && state === 'opened' &&
+        searchParams.get('scope') === 'all' && searchParams.get('order_by') === 'updated_at' &&
+        searchParams.get('sort') === 'desc') {
+      return matches.toReversed().slice(0, 5);
+    }
+    return matches;
   }
   if (/^\/api\/v4\/projects\/\d+$/.test(p)) {
     const id = Number(p.split('/').pop());
@@ -905,7 +917,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !pipelineParityOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly) {
+if (!reviewPerf && !pipelineParityOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1179,6 +1191,79 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
     req.continue();
   }
 });
+
+if (repositoryOverviewOnly) {
+  try {
+    const overview = `${BASE}/repository/1`;
+    const mrs = 'main aside section:first-child';
+    const pipelines = 'main aside section:last-child';
+    await page.setViewport({ width: 1280, height: 800 });
+    await page.goto(overview, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(`${pipelines} li:nth-child(3)`);
+    await page.waitForSelector(`${mrs} li:nth-child(5)`);
+    const ids = selector => page.$$eval(`${selector} li button`, buttons =>
+      buttons.map(button => button.querySelector('span.shrink-0.font-mono')?.textContent));
+    check('overview shows the five freshest open MRs', String(await ids(mrs)) === '!11,!5,!4,!3,!2');
+    check('overview shows the three latest pipelines', String(await ids(pipelines)) === '#4821,#4819,#4818');
+    const firstMr = `${mrs} li:first-child .home-request-row`;
+    await page.waitForFunction(selector => {
+      const row = document.querySelector(selector);
+      const statuses = row?.querySelector('.home-request-statuses');
+      return row?.querySelector('.home-request-icon') && row.querySelector('time[datetime]') &&
+        row.textContent.includes('feature/11 → main') && statuses?.textContent.includes('Черновик') &&
+        statuses.textContent.includes('Не решено · 2');
+    }, { timeout: 5000 }, firstMr);
+    check('overview MR rows show the home layout, branch, date, draft and discussion status', true);
+
+    const boxes = () => page.evaluate(() => {
+      const readme = document.querySelector('main article').getBoundingClientRect();
+      const activity = document.querySelector('main aside').getBoundingClientRect();
+      return { x: activity.left - readme.right, y: activity.top - readme.bottom, right: activity.right };
+    });
+    await page.waitForSelector('main article');
+    check('overview activity is to the right of the README on desktop', (await boxes()).x > 0);
+    await page.setViewport({ width: 1920, height: 800 });
+    check('overview uses all available width on wide screens', await page.$eval('main > section', element => {
+      const main = element.parentElement;
+      const style = getComputedStyle(main);
+      const available = main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return available > 1440 && Math.abs(element.getBoundingClientRect().width - available) < 1;
+    }));
+    const rowGrid = () => page.$eval(firstMr, row => getComputedStyle(row).gridTemplateAreas);
+    check('overview puts MR badges beside the title in a wide column', await rowGrid() === '"icon content statuses chevron"');
+    await page.setViewport({ width: 360, height: 800 });
+    const narrow = await boxes();
+    check('overview activity stacks below README on mobile without overflowing', narrow.y > 0 && narrow.right <= 360);
+    check('overview moves MR badges below the title in a narrow column', (await rowGrid()).includes('. statuses statuses'));
+    await page.setViewport({ width: 1280, height: 800 });
+
+    await page.click(`${mrs} li:first-child button`);
+    await page.waitForFunction(() => location.pathname === '/repository/1/merge-requests/11');
+    await page.goto(overview, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(`${mrs} li:first-child button`);
+    await page.click(`${mrs} button[aria-describedby]`);
+    await page.waitForFunction(() => location.pathname === '/repository/1/merge-requests');
+    check('MR row opens details and More opens the MR list', true);
+
+    await page.goto(overview, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(`${pipelines} li:first-child button`);
+    await page.click(`${pipelines} li:first-child button`);
+    await page.waitForFunction(() => location.pathname === '/repository/1/pipelines' &&
+      new URLSearchParams(location.search).get('pipeline') === '4821');
+    await page.goto(overview, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(`${pipelines} li:first-child button`);
+    await page.click(`${pipelines} button[aria-describedby]`);
+    await page.waitForFunction(() => location.pathname === '/repository/1/pipelines' &&
+      !new URLSearchParams(location.search).has('pipeline'));
+    check('pipeline row opens details and More opens the pipeline list', true);
+  } catch (error) {
+    check('repository overview', false, String(error));
+  } finally {
+    check('repository overview has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
 
 if (homeKeyboardOnly || groupTreeOnly) {
   try {
@@ -4824,7 +4909,7 @@ try {
 try {
   for (const [path, selector, max, activeTab] of [
     ['/', '.home-dashboard', null],
-    ['/repository/1', 'main section.max-w-page', 1440, 'Обзор'],
+    ['/repository/1', 'main > section', null, 'Обзор'],
     ['/repository/1/merge-requests', 'section[aria-labelledby="mr-list-heading"]', null, 'Мерж-реквесты'],
     ['/repository/1/pipelines', 'section[aria-labelledby="pipelines-heading"]', null, 'Пайплайны'],
     ['/', '.home-welcome', 672],

@@ -1,11 +1,12 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
-import { MrStateBadge, ReviewStatuses } from '@/entities/gitlab-merge-requests';
 import { PipelineStatus } from '@/entities/gitlab-pipelines';
 import { HomeReviewRow } from '@/shared/ui/home-dashboard/review-row';
-import { InboxPageRowsVM } from '../model/inbox-page-rows';
+import { GitLabReviewRowsVM } from '../model/review-rows';
+import { MrStateBadge } from './mr-state-badge';
+import { ReviewStatuses } from './review-statuses';
 
-export const InboxPageRows = withPropsViewModel(
-  InboxPageRowsVM,
+export const GitLabReviewRows = withPropsViewModel(
+  GitLabReviewRowsVM,
   ({ model }) => {
     const { rows, onSelect } = model.payload;
     return rows.map((request) => (

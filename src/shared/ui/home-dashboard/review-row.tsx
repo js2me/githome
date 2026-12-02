@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from 'react';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import './review-row.css';
 
 const formatUpdatedAt = (value: string) => {
   const date = new Date(value);

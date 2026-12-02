@@ -285,6 +285,16 @@
   transform: translateY(-50%) scale(1);
 }
 
+.git-diff-ai-button {
+  right: 12px;
+}
+
+.git-diff-ai-button:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(-50%) scale(1);
+}
+
 .git-diff-comment-button:hover {
   border-color: var(--color-brand);
   background: var(--color-comment-btn-hover-bg);

@@ -1,4 +1,5 @@
 import { environmentManager, isServer } from '@tanstack/query-core';
+import { runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -9,6 +10,8 @@ import type {
 } from '@/shared/api/gitlab';
 import { gitlabApi } from '@/shared/api/gitlab';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
+import { t } from '@/shared/lib/i18n';
+import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
 import type { Globals } from '@/shared/model/globals';
 import { MrInfoModel } from './mr-info';
 
@@ -35,6 +38,27 @@ const makeDiff = (id: number) =>
     ],
   });
 
+const makeDiscussion = (
+  id: string,
+  authorId = 1,
+  overrides: Partial<GitLabDiscussionDC['notes'][number]> = {},
+): GitLabDiscussionDC => ({
+  id,
+  individual_note: false,
+  notes: [
+    {
+      id: 1,
+      body: id,
+      author: { id: authorId },
+      created_at: '2026-12-01T10:00:00Z',
+      updated_at: '2026-12-01T10:00:00Z',
+      resolvable: true,
+      resolved: false,
+      ...overrides,
+    },
+  ],
+});
+
 describe('merge request info', () => {
   let abortController: AbortController;
   let latestId: number;
@@ -47,7 +71,20 @@ describe('merge request info', () => {
   let approvalsResponse: Promise<Response> | undefined;
   let discussionsResponse: Promise<Response> | undefined;
   let discussions: GitLabDiscussionDC[];
+  let paginatedDiscussions: boolean;
   let fullProjectAvailable: boolean;
+
+  const getDiscussionsResponse = (url: URL) => {
+    if (!paginatedDiscussions) {
+      return discussionsResponse ?? Response.json(discussions);
+    }
+
+    return url.searchParams.get('page') === '2'
+      ? Response.json(discussions.slice(-1))
+      : Response.json(discussions.slice(0, -1), {
+          headers: { 'X-Next-Page': '2' },
+        });
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -63,7 +100,15 @@ describe('merge request info', () => {
     approvalsResponse = undefined;
     discussionsResponse = undefined;
     discussions = [];
+    paginatedDiscussions = false;
     fullProjectAvailable = true;
+    const storage = new Map<string, string>();
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    });
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string | URL | Request) => {
@@ -105,7 +150,7 @@ describe('merge request info', () => {
           case 'award_emoji':
             return Response.json([]);
           case 'discussions':
-            return discussionsResponse ?? Response.json(discussions);
+            return getDiscussionsResponse(url);
           case 'reviewers':
             return Response.json([]);
         }
@@ -135,6 +180,103 @@ describe('merge request info', () => {
     await vi.advanceTimersByTimeAsync(0);
     return model;
   };
+
+  it('resolves only open, resolvable threads started by the approving user', async () => {
+    resolveOwnThreadsOnApprovalKey.value = true;
+    paginatedDiscussions = true;
+    const others = makeDiscussion('others', 2);
+    others.notes.push({ ...others.notes[0], id: 2, author: { id: 1 } });
+    const mine = makeDiscussion('mine');
+    const remaining = makeDiscussion('later-page');
+    discussions = [
+      mine,
+      others,
+      makeDiscussion('already-resolved', 1, { resolved: true }),
+      makeDiscussion('not-resolvable', 1, { resolvable: false }),
+      makeDiscussion('no-permission', 1, { can_toggle_resolution: false }),
+      makeDiscussion('system-note', 1, { system: true }),
+      remaining,
+    ];
+    const model = await openMr();
+    runInAction(() => {
+      model.locallyCreatedDiscussionsKey = '42:13';
+      model.locallyCreatedDiscussions = [mine];
+    });
+    const approval = Promise.withResolvers<void>();
+    const approve = vi
+      .spyOn(gitlabApi, 'approveMergeRequest')
+      .mockReturnValue(approval.promise);
+    const fetchAll = vi.spyOn(gitlabApi, 'getMergeRequestDiscussions');
+    const resolve = vi
+      .spyOn(gitlabApi, 'resolveMergeRequestDiscussion')
+      .mockImplementation(async (_connection, _project, _iid, id) => {
+        const discussion = makeDiscussion(id, 1, { resolved: true });
+        discussions = discussions.map((item) =>
+          item.id === id ? discussion : item,
+        );
+        return discussion;
+      });
+
+    const action = model.approve();
+    expect(approve).toHaveBeenCalledExactlyOnceWith(connection, project, 13, {
+      sha: 'head-2',
+    });
+    expect(fetchAll).not.toHaveBeenCalled();
+    expect(resolve).not.toHaveBeenCalled();
+    approval.resolve();
+    await expect(action).resolves.toBe(true);
+
+    expect(fetchAll).toHaveBeenCalledExactlyOnceWith(connection, project, 13);
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(resolve).toHaveBeenCalledWith(connection, project, 13, 'mine', true);
+    expect(resolve).toHaveBeenCalledWith(
+      connection,
+      project,
+      13,
+      'later-page',
+      true,
+    );
+    expect(
+      model.mergeRequestDiscussions?.find(({ id }) => id === 'mine')?.notes[0]
+        .resolved,
+    ).toBe(true);
+    expect(model.reviewActionError).toBe('');
+  });
+
+  it.each([false, true])(
+    'does not load discussions if auto-resolve is disabled or approval fails (failure: %s)',
+    async (fails) => {
+      resolveOwnThreadsOnApprovalKey.value = fails;
+      const model = await openMr();
+      const approve = vi.spyOn(gitlabApi, 'approveMergeRequest');
+      if (fails) approve.mockRejectedValue(new Error('Could not approve'));
+      else approve.mockResolvedValue(undefined);
+      const fetchAll = vi.spyOn(gitlabApi, 'getMergeRequestDiscussions');
+      const resolve = vi.spyOn(gitlabApi, 'resolveMergeRequestDiscussion');
+
+      await expect(model.approve()).resolves.toBe(!fails);
+      expect(fetchAll).not.toHaveBeenCalled();
+      expect(resolve).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps approval and attempts the other threads when one resolution fails', async () => {
+    resolveOwnThreadsOnApprovalKey.value = true;
+    discussions = [makeDiscussion('first'), makeDiscussion('second')];
+    const model = await openMr();
+    vi.spyOn(gitlabApi, 'approveMergeRequest').mockResolvedValue(undefined);
+    const resolve = vi
+      .spyOn(gitlabApi, 'resolveMergeRequestDiscussion')
+      .mockRejectedValueOnce(new Error('Could not resolve'))
+      .mockResolvedValueOnce(makeDiscussion('second', 1, { resolved: true }));
+
+    await expect(model.approve()).resolves.toBe(true);
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(model.reviewActionError).toBe(
+      t('review.approvedButCouldNotResolveOwnThreads'),
+    );
+    expect(model.actionInProgress).toBeNull();
+  });
 
   it('uses the MR already fetched by URL without waiting for project metadata, approvals or discussions', async () => {
     const approvals = Promise.withResolvers<Response>();

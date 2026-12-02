@@ -1,9 +1,11 @@
 import {
   CircleArrowDown,
   Code,
+  CodePullRequestCheck,
   Gear,
   Palette,
   Persons,
+  PlugConnection,
   Xmark,
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
@@ -17,6 +19,8 @@ import { GlassDialog } from '@/shared/ui/glass-dialog';
 import type { LayoutVM } from '../model/layout-vm';
 import { AppUpdatePanel } from './app-update-panel';
 import { AccountsSettings } from './settings/accounts-settings';
+import { CodexCliSetting } from './settings/codex-cli-setting';
+import { ReviewSettings } from './settings/review-settings';
 import { SystemLinksSetting } from './settings/system-links-setting';
 
 const sections = [
@@ -31,9 +35,19 @@ const sections = [
     Icon: Code,
   },
   {
+    id: 'review',
+    labelKey: 'review.review',
+    Icon: CodePullRequestCheck,
+  },
+  {
     id: 'accounts',
     labelKey: 'settings.accounts',
     Icon: Persons,
+  },
+  {
+    id: 'integrations',
+    labelKey: 'settings.integrations',
+    Icon: PlugConnection,
   },
   {
     id: 'updates',
@@ -98,28 +112,33 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
           <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
             <nav
               aria-label={t('settings.settingsSections')}
-              className="grid shrink-0 grid-cols-2 gap-1 border-border-default border-b bg-[var(--glass-control)] p-2 sm:flex sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3 min-[430px]:grid-cols-4"
+              className="grid shrink-0 grid-cols-2 gap-1 border-border-default border-b bg-[var(--glass-control)] p-2 sm:flex sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3 min-[430px]:grid-cols-3"
             >
-              {sections.map(({ id, labelKey, Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-current={section === id ? 'true' : undefined}
-                  className={cn(
-                    'flex min-w-0 items-center justify-center gap-2 rounded-lg px-1 py-2 font-semibold text-xs transition sm:justify-start sm:px-3 sm:text-sm',
-                    section === id
-                      ? 'bg-[var(--glass-selected)] text-[var(--glass-accent)]'
-                      : 'text-fg-muted hover:bg-[var(--glass-hover)] hover:text-fg-default',
-                  )}
-                  onClick={() => model.setSettingsSection(id)}
-                >
-                  <Icon
-                    className="hidden size-4 shrink-0 min-[400px]:block"
-                    aria-hidden
-                  />
-                  {t(labelKey)}
-                </button>
-              ))}
+              {sections
+                .filter(
+                  ({ id }) =>
+                    id !== 'integrations' || appSettings.codex.available,
+                )
+                .map(({ id, labelKey, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-current={section === id ? 'true' : undefined}
+                    className={cn(
+                      'flex min-w-0 items-center justify-center gap-2 rounded-lg px-1 py-2 font-semibold text-xs transition sm:justify-start sm:px-3 sm:text-sm',
+                      section === id
+                        ? 'bg-[var(--glass-selected)] text-[var(--glass-accent)]'
+                        : 'text-fg-muted hover:bg-[var(--glass-hover)] hover:text-fg-default',
+                    )}
+                    onClick={() => model.setSettingsSection(id)}
+                  >
+                    <Icon
+                      className="hidden size-4 shrink-0 min-[400px]:block"
+                      aria-hidden
+                    />
+                    {t(labelKey)}
+                  </button>
+                ))}
             </nav>
 
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-7">
@@ -253,7 +272,13 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
                 </section>
               )}
 
+              {section === 'review' && <ReviewSettings model={appSettings} />}
+
               {section === 'accounts' && <AccountsSettings model={model} />}
+
+              {section === 'integrations' && appSettings.codex.available && (
+                <CodexCliSetting model={appSettings.codex} />
+              )}
 
               {section === 'updates' && (
                 <AppUpdatePanel model={appSettings.updates} />

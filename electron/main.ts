@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, dialog, shell } from "electron";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { setupAi } from "./ai/ipc";
 import { setupAppUpdater } from "./app-updater";
 import { startAppServer } from "./app-server";
 import {
@@ -28,6 +29,7 @@ let appServer: Awaited<ReturnType<typeof startAppServer>> | null = null;
 let appOrigin: string | undefined;
 let creatingWindow: Promise<void> | undefined;
 let linkRouter: SystemLinkRouter | undefined;
+let disposeAi: (() => void) | undefined;
 
 const explicitGitHomeLink = readExplicitGitHomeLink(process.argv.slice(1));
 const gotSingleInstanceLock = app.requestSingleInstanceLock(
@@ -179,6 +181,11 @@ if (gotSingleInstanceLock) {
       app.setAsDefaultProtocolClient("githome");
     }
     setupAppUpdater(() => appOrigin);
+    disposeAi = setupAi(
+      path.join(app.getPath("userData"), "ai-workspaces"),
+      () => mainWindow,
+      () => appOrigin,
+    );
     const router = new SystemLinkRouter(
       path.join(app.getPath("userData"), "system-links.json"),
       createLinkPlatform(app.isPackaged),
@@ -240,5 +247,6 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  disposeAi?.();
   void appServer?.close();
 });

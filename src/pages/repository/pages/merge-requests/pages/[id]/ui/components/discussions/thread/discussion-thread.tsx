@@ -3,13 +3,13 @@ import { withPropsViewModel } from 'mobx-view-model-react';
 import { canToggleDiscussionResolution } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
 import { DiffThreadVersionHint } from '@/shared/ui/git-diff/components/diff-rows/discussions/diff-thread-version-hint';
+import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button';
 import {
   DiscussionThreadVM,
   formatDiscussionDate,
   getDiscussionPosition,
 } from '../../../../model/merge-request-discussions';
 import { DiscussionDiffCard } from '../diff/discussion-diff-card';
-import { DiscussionResolveActions } from '../discussion-resolve-actions';
 import { AuthorAvatar } from './author-avatar';
 import { DiscussionNote } from './discussion-note';
 import { DiscussionReply } from './discussion-reply';
@@ -58,12 +58,12 @@ export const DiscussionThread = withPropsViewModel(
     const canReply =
       threaded && !discussion.individual_note && onReplyDiscussion;
     const resolveAction = canResolve ? (
-      <DiscussionResolveActions
-        discussionId={discussion.id}
+      <ThreadResolutionButton
+        className="ms-auto mr-discussion-footer-action"
         resolved={resolved}
-        isResolving={resolvingDiscussionId === discussion.id}
+        pending={resolvingDiscussionId === discussion.id}
         disabled={replyingDiscussionId === discussion.id}
-        onResolve={onResolveDiscussion}
+        onClick={() => onResolveDiscussion(discussion.id, !resolved)}
       />
     ) : null;
 

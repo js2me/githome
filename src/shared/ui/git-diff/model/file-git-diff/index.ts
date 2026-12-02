@@ -1,6 +1,8 @@
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
+import { codexEnabledKey } from '@/shared/lib/ai/preferences';
 import { FileReviewDraft } from '@/shared/lib/diff/review-session/drafts';
 import { FileReviewState } from '@/shared/ui/review-file-button/model';
+import { FileAiDiscussions } from '../../ai/model/file-discussions';
 import type { GitDiffVM } from '../git-diff-vm';
 import { FileGitDiffContent } from './content/content';
 import { FileGitDiffContextExpand } from './content/context-expand';
@@ -40,6 +42,19 @@ export class FileGitDiff {
   private selectionModel?: FileGitDiffLineSelection;
   private commentModel?: FileGitDiffComments;
   private fileDraft?: FileReviewDraft;
+  private aiDiscussions?: FileAiDiscussions;
+
+  get ai() {
+    if (
+      !this.parent.payload.aiReview ||
+      typeof window === 'undefined' ||
+      !window.githomeAi ||
+      !codexEnabledKey.value
+    )
+      return undefined;
+    this.aiDiscussions ??= new FileAiDiscussions(this);
+    return this.aiDiscussions;
+  }
 
   get highlighting() {
     this.highlightModel ??= new FileDiffHighlighting({
@@ -109,6 +124,7 @@ export class FileGitDiff {
 
   dispose() {
     this.parent.cancelCollapsedExpand(this.content);
+    this.aiDiscussions?.dispose();
     this.reviewState?.dispose();
     this.content.dispose();
     this.imageModel?.dispose();

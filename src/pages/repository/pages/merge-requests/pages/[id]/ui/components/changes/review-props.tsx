@@ -1,4 +1,5 @@
 import type { GitLabDiscussionDC } from '@/shared/api/gitlab';
+import { createAiReviewContext } from '@/shared/lib/ai/review-context';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message';
 import type { CodeReviewProps } from '@/widgets/code-review';
@@ -66,6 +67,19 @@ export const getGitlabReviewProps = (
       changes.length > 0 || (!preparing && !changesError && !projectLoadError)
         ? {
             ...treeData,
+            aiReview:
+              (page.project &&
+                createAiReviewContext({
+                  connection: model.globals.stores.settings.activeConnection,
+                  repository: page.project.path_with_namespace,
+                  number: mergeRequest.iid,
+                  revision: headRef,
+                  baseRevision: baseRef,
+                  title: mergeRequest.title,
+                  description: mergeRequest.description,
+                  reviewUrl: mergeRequest.web_url,
+                })) ||
+              undefined,
             drafts: model.reviewSession.drafts(diffRevision),
             viewportLayout: model.reviewSession.layout(diffRevision),
             markdownScope: model.markdownScope,

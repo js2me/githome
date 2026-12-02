@@ -13,6 +13,7 @@ import type {
   ReviewDiscussion,
   ReviewFileChange,
 } from '@/shared/api/forge/review-contracts';
+import type { AiReviewContext } from '@/shared/lib/ai/types';
 import {
   getDiffFileElementId,
   getDiffFileKey,
@@ -43,6 +44,7 @@ export type OnReviewedChange = (reviewed: boolean, byUser?: boolean) => void;
 export interface GitDiffProps {
   changes: ReviewFileChange[];
   hiddenFileKeys?: ReadonlySet<string>;
+  aiReview?: AiReviewContext;
   drafts?: ReviewDiffDrafts;
   viewportLayout?: ReviewDiffLayout;
   discussions: ReviewDiscussion[];

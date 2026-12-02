@@ -1,10 +1,10 @@
 import { CircleCheck } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
+import { GitLabReviewRows } from '@/entities/gitlab-merge-requests';
 import type { ReviewInbox as ReviewInboxModel } from '@/features/review-inbox';
 import { t } from '@/shared/lib/i18n';
 import { HomeReviewPanel } from '@/shared/ui/home-dashboard/review-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { InboxPageRows } from '../inbox-page-rows';
 
 export const ReviewInbox = observer(
   ({ reviewInbox }: { reviewInbox: ReviewInboxModel }) => (
@@ -35,7 +35,7 @@ export const ReviewInbox = observer(
       {reviewInbox.hasRequests && (
         <ul className="home-inbox-list">
           {reviewInbox.pages.map((page) => (
-            <InboxPageRows
+            <GitLabReviewRows
               key={page.page}
               rows={page.items}
               onSelect={reviewInbox.openRequest}

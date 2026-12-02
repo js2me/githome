@@ -11,6 +11,11 @@ export interface ConnectionsStorage {
 
 export const appStorage = createStorageData({ prefix: 'githome:' });
 
+export const resolveOwnThreadsOnApprovalKey = appStorage.key(
+  'resolve-own-threads-on-approval',
+  false,
+);
+
 export const connectionsKey = appStorage.key<ConnectionsStorage>(
   'connections',
   {

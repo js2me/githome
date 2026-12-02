@@ -1,3 +1,4 @@
+import { Sparkles } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { MouseEvent } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -57,6 +58,8 @@ export const DiffLineRow = observer(
     isSelectionEnd,
     pairedLine,
     onCommentClick,
+    onDiscussClick,
+    isDiscussionOpen,
     onLineMouseDown,
     onLineMouseEnter,
   }: {
@@ -74,6 +77,8 @@ export const DiffLineRow = observer(
     isSelectionEnd: boolean;
     pairedLine: DiffDisplayLine | null;
     onCommentClick: (shiftKey: boolean) => void;
+    onDiscussClick?: () => void;
+    isDiscussionOpen?: boolean;
     onLineMouseDown?: () => void;
     onLineMouseEnter?: () => void;
   }) => {
@@ -145,6 +150,25 @@ export const DiffLineRow = observer(
         >
           <div className="git-diff-line-num-inner">
             {line.oldLine ?? ''}
+            {onDiscussClick && (
+              <button
+                className={cn(
+                  'git-diff-comment-button git-diff-ai-button',
+                  isDiscussionOpen && 'git-diff-comment-button--visible',
+                )}
+                type="button"
+                title={t('ai.discuss')}
+                aria-label={t('ai.discuss')}
+                aria-expanded={isDiscussionOpen}
+                onMouseDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onDiscussClick();
+                }}
+              >
+                <Sparkles className="size-3.5" aria-hidden />
+              </button>
+            )}
             {isCommentable && (
               <button
                 className={cn(

@@ -1,9 +1,8 @@
 import { environmentManager, isServer } from '@tanstack/query-core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { InboxRow } from '@/features/review-inbox';
 import type { Workspace } from '@/features/workspace-navigation';
-import { InboxPageRowsVM } from './inbox-page-rows';
+import { type GitLabReviewRow, GitLabReviewRowsVM } from './review-rows';
 
 const connection = {
   id: 'work',
@@ -19,9 +18,9 @@ const row = (projectId: number, iid: number, detailed_merge_status?: string) =>
     iid,
     projectPath: `group/${projectId}`,
     detailed_merge_status,
-  }) as InboxRow;
+  }) as GitLabReviewRow;
 
-let model: InboxPageRowsVM;
+let model: GitLabReviewRowsVM;
 afterEach(() => {
   model?.unmount();
   queryClient.clear();
@@ -75,7 +74,7 @@ it('keeps approvals, change requests, and thread counts separate for equal IIDs 
   );
 
   const rows = [row(1, 3), row(2, 3), row(1, 4, 'requested_changes')];
-  model = new InboxPageRowsVM(globals, {
+  model = new GitLabReviewRowsVM(globals, {
     id: 'inbox-page',
     payload: { rows, onSelect: vi.fn() },
   });

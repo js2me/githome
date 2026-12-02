@@ -1,5 +1,5 @@
 import { computed } from 'mobx';
-import type { InboxRow } from '@/features/review-inbox';
+import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
 import {
   createInboxApprovalSummariesQuery,
   createInboxDiscussionSummariesQuery,
@@ -8,7 +8,12 @@ import {
 } from '@/shared/api/gitlab/queries/merge-requests/review/summaries';
 import { VM } from '@/shared/lib/view-models/vm';
 
-function groupInboxRows(rows: InboxRow[]): ProjectGroup[] {
+export type GitLabReviewRow = GitLabMergeRequestDC & {
+  project_id: number;
+  projectPath: string;
+};
+
+function groupReviewRows(rows: GitLabReviewRow[]): ProjectGroup[] {
   const projects = new Map<number, ProjectGroup>();
   for (const row of rows) {
     let group = projects.get(row.project_id);
@@ -23,18 +28,18 @@ function groupInboxRows(rows: InboxRow[]): ProjectGroup[] {
   return [...projects.values()];
 }
 
-export class InboxPageRowsVM extends VM<{
-  rows: InboxRow[];
-  onSelect: (row: InboxRow) => void;
+export class GitLabReviewRowsVM extends VM<{
+  rows: GitLabReviewRow[];
+  onSelect: (row: GitLabReviewRow) => void;
 }> {
   @computed
   private get groups() {
-    return groupInboxRows(this.payload.rows);
+    return groupReviewRows(this.payload.rows);
   }
 
   @computed
   private get reviewerGroups() {
-    return groupInboxRows(
+    return groupReviewRows(
       this.payload.rows.filter(
         (row) =>
           row.detailed_merge_status !== 'requested_changes' &&
@@ -59,7 +64,7 @@ export class InboxPageRowsVM extends VM<{
     () => this.reviewerGroups,
   );
 
-  statusesFor(row: InboxRow) {
+  statusesFor(row: GitLabReviewRow) {
     return {
       approval: this.approvals.data?.[row.project_id]?.[row.iid],
       discussions: this.discussions.data?.[row.project_id]?.[row.iid],

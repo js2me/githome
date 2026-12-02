@@ -182,8 +182,6 @@
 
 .home-project:hover,
 .home-project:focus-within,
-.home-request-row:hover,
-.home-request-row:focus-visible,
 .home-recent-row:hover {
   background: var(--glass-hover);
 }
@@ -277,73 +275,9 @@
   list-style: none;
 }
 
-.home-request-row {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  cursor: pointer;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 34%) auto;
-  grid-template-areas: "icon content statuses chevron";
-  align-items: center;
-  gap: 6px 10px;
-  padding: 10px 12px;
-  text-align: left;
-}
-
-.home-request-row:focus-visible,
 .home-recent-row:focus-visible,
 .home-project-row:focus-visible {
   outline-offset: -2px;
-}
-
-.home-request-icon {
-  grid-area: icon;
-  align-self: start;
-  background: var(--color-canvas-muted);
-  color: var(--color-brand);
-}
-
-.home-request-content {
-  min-width: 0;
-  grid-area: content;
-}
-
-.home-request-repository {
-  color: var(--color-fg-default);
-  color: color-mix(in srgb, var(--color-fg-muted) 68%, var(--color-fg-default));
-}
-
-.home-request-chevron {
-  grid-area: chevron;
-}
-
-.home-request-meta,
-.home-request-statuses {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  color: var(--color-fg-muted);
-  font-size: 12px;
-}
-
-.home-request-meta {
-  margin-top: 5px;
-}
-
-.home-request-statuses {
-  grid-area: statuses;
-  justify-content: flex-end;
-  overflow-wrap: anywhere;
-}
-
-.home-request-detail {
-  display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-  align-items: center;
-  gap: 4px;
 }
 
 .home-review-footer {
@@ -356,17 +290,6 @@
   color: var(--color-fg-muted);
   text-align: center;
   font-size: 13px;
-}
-
-@container (max-width: 680px) {
-  .home-request-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "icon content chevron" ". statuses statuses";
-  }
-
-  .home-request-statuses {
-    justify-content: flex-start;
-  }
 }
 
 @container (max-width: 350px) {
@@ -396,10 +319,5 @@
 @media (max-width: 540px) {
   .home-dashboard-sidebar {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-request-row {
-    padding: 8px;
-    column-gap: 6px;
   }
 }

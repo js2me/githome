@@ -151,6 +151,14 @@ export const createPipelineQuery = defineGitlabQuery<
   path: `/projects/${projectId}/pipelines/${pipelineId}`,
 }));
 
+export const createRecentProjectPipelinesQuery = defineGitlabQuery<
+  GitLabPipelineSummaryDC[],
+  { projectId: number }
+>(({ projectId }) => ({
+  path: `/projects/${projectId}/pipelines`,
+  query: { order_by: 'id', sort: 'desc', per_page: 3 },
+}));
+
 export const createProjectPipelinesQuery = defineInfiniteGitlabQuery<
   GitLabPipelineDC,
   {
