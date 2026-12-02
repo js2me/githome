@@ -183,6 +183,7 @@
 .home-project:hover,
 .home-project:focus-within,
 .home-request-row:hover,
+.home-request-row:focus-visible,
 .home-recent-row:hover {
   background: var(--glass-hover);
 }
