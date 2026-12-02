@@ -1,3 +1,5 @@
+import { measureDiffScroll } from './review/scroll-perf.mjs';
+
 const row = '.changes-file-tree__nav [data-changes-file-id]';
 const card = (path) => `diff-file-${encodeURIComponent(`${path}\0${path}`)}`;
 const patch = (pairs) =>
@@ -89,7 +91,7 @@ export const runReviewPerf = async ({ page, base, setFixture }) => {
     ['5000 files', fixture(5000), false],
     ['10000 changed lines in clicked file', fixture(2, 0, 2, 5000), true],
   ];
-  for (const [name, data, measureJump] of cases) {
+  for (const [name, data, measureJump] of process.env.GITHOME_REVIEW_PERF_SCROLL_ONLY === '1' ? [] : cases) {
     console.log(`Measuring ${name} (${runs} runs)`);
     setFixture(data);
     const samples = [];
@@ -120,14 +122,23 @@ export const runReviewPerf = async ({ page, base, setFixture }) => {
     console.log(JSON.stringify({ name, ...summary(samples) }));
   }
 
-  const scroll = fixture(20, 0, 20, 1000);
+  const scroll = fixture(20, 0, 20, 2000);
+  await page.setViewport({ width: 2546, height: 1440 });
+  await page.emulateCPUThrottling(Number(process.env.GITHOME_REVIEW_PERF_CPU ?? 4));
   setFixture(scroll);
-  await goto();
-  await page.waitForFunction(() => document.querySelectorAll('.git-diff > article').length === 20);
-  for (const { new_path } of scroll.files) {
-    await page.evaluate((id) => document.getElementById(id).scrollIntoView(), card(new_path));
-    await page.waitForFunction((id) => !!document.getElementById(id)?.querySelector('.git-diff-body-scroll'), {}, card(new_path));
+  const ids = scroll.files.map(({ new_path }) => card(new_path));
+  const scrollRuns = Number(process.env.GITHOME_REVIEW_PERF_SCROLL_RUNS ?? 3);
+  const samples = [];
+  for (let run = 0; run < scrollRuns; run++) {
+    await goto();
+    await page.waitForFunction((count) =>
+      document.querySelectorAll('.git-diff > article').length === count, {}, ids.length);
+    samples.push(await measureDiffScroll(page, ids));
   }
+  console.log(JSON.stringify({
+    name: 'fast diff scroll',
+    ...summary(samples),
+  }));
   await new Promise((resolve) => setTimeout(resolve, 800));
   console.log(JSON.stringify({
     name: 'scroll across 20 long files',

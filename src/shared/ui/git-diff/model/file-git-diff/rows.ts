@@ -1,3 +1,4 @@
+import { defaultRangeExtractor, type Range } from '@tanstack/react-virtual';
 import {
   actionBound,
   compareShallow,
@@ -69,6 +70,15 @@ export class FileGitDiffRows {
     }
     if (this.commentForm) result.add(this.commentForm.index);
     return result;
+  }
+
+  @computed get extractVirtualRange() {
+    const pinned = this.pinnedIndices;
+    if (!pinned.size) return defaultRangeExtractor;
+    return (range: Range) =>
+      [...new Set([...defaultRangeExtractor(range), ...pinned])].sort(
+        (a, b) => a - b,
+      );
   }
 
   isThreadExpanded = (thread: InlineDiffThread) =>

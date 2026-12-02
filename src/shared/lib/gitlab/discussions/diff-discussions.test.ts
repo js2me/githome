@@ -5,7 +5,9 @@ import type {
   ReviewNotePosition,
 } from '@/shared/api/forge/review-contracts';
 import {
+  collectThreadsForLine,
   createReviewDiscussionIndex,
+  getLineKeyFromDiffLine,
   getThreadsForChange,
 } from './diff-discussions';
 
@@ -26,6 +28,38 @@ const discussion = (
       system,
     },
   ],
+});
+
+it('keeps both sides of a context line available for discussions', () => {
+  const line = {
+    type: 'context',
+    text: 'same',
+    oldLine: 7,
+    newLine: 10,
+  } as const;
+  const thread = {
+    discussionId: 'id',
+    notes: [],
+    resolved: false,
+    resolvable: true,
+  };
+  const threads = new Map([
+    ['old.ts:old:7', [thread]],
+    ['new.ts:new:10', [thread]],
+  ]);
+
+  expect(getLineKeyFromDiffLine('old.ts', 'new.ts', line)).toBe(
+    'new.ts:new:10',
+  );
+  expect(
+    getLineKeyFromDiffLine('old.ts', 'new.ts', { ...line, newLine: null }),
+  ).toBe('old.ts:old:7');
+  expect(collectThreadsForLine('old.ts', 'new.ts', line, threads)).toEqual([
+    thread,
+  ]);
+  expect(collectThreadsForLine('old.ts', 'new.ts', line, new Map())).toEqual(
+    [],
+  );
 });
 
 it('matches both rename paths in input order without duplicates and keeps path collisions', () => {

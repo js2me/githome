@@ -154,34 +154,34 @@ export const getDiffLineKeysForChange = (
   return [...keys];
 };
 
+export const getLineKeyFromDiffLine = (
+  oldPath: string,
+  newPath: string,
+  line: DiffDisplayLine,
+): string | null => {
+  if ((line.type === 'add' || line.type === 'context') && line.newLine !== null)
+    return buildLineKey(newPath, 'new', line.newLine);
+  if (
+    (line.type === 'delete' || line.type === 'context') &&
+    line.oldLine !== null
+  )
+    return buildLineKey(oldPath, 'old', line.oldLine);
+  return null;
+};
+
 export const getLineKeysFromDiffLine = (
   oldPath: string,
   newPath: string,
   line: DiffDisplayLine,
 ): string[] => {
-  const keys = new Set<string>();
-
-  if (line.type === 'add' && line.newLine !== null) {
-    keys.add(buildLineKey(newPath, 'new', line.newLine));
-  } else if (line.type === 'delete' && line.oldLine !== null) {
-    keys.add(buildLineKey(oldPath, 'old', line.oldLine));
-  } else if (line.type === 'context') {
-    if (line.newLine !== null) {
-      keys.add(buildLineKey(newPath, 'new', line.newLine));
-    }
-    if (line.oldLine !== null) {
-      keys.add(buildLineKey(oldPath, 'old', line.oldLine));
-    }
-  }
-
-  return [...keys];
+  const key = getLineKeyFromDiffLine(oldPath, newPath, line);
+  if (key === null) return [];
+  return line.type === 'context' &&
+    line.newLine !== null &&
+    line.oldLine !== null
+    ? [key, buildLineKey(oldPath, 'old', line.oldLine)]
+    : [key];
 };
-
-export const getLineKeyFromDiffLine = (
-  oldPath: string,
-  newPath: string,
-  line: DiffDisplayLine,
-): string | null => getLineKeysFromDiffLine(oldPath, newPath, line)[0] ?? null;
 
 export const collectThreadsForLine = (
   oldPath: string,
@@ -189,6 +189,7 @@ export const collectThreadsForLine = (
   line: DiffDisplayLine,
   threadIndex: Map<string, InlineDiffThread[]>,
 ): InlineDiffThread[] => {
+  if (!threadIndex.size) return [];
   const keys = getLineKeysFromDiffLine(oldPath, newPath, line);
   const threads: InlineDiffThread[] = [];
   const seenDiscussionIds = new Set<string>();

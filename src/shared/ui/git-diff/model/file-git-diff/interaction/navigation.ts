@@ -13,7 +13,7 @@ import {
 import type { FileGitDiff } from '..';
 
 export class FileGitDiffNavigation {
-  @observable accessor scrollMargin = 0;
+  @observable accessor scrollMargin: number | undefined;
   private restoringRow?: string;
   private deferredRow?: string;
   private pendingSearchScroll?: { run: () => void; cancel: () => void };
@@ -84,6 +84,7 @@ export class FileGitDiffNavigation {
       ref = (element) => {
         this.virtualizer = element ? virtualizer : undefined;
         this.bodyRef(element);
+        if (!element) this.setMargin(undefined);
       };
       this.viewportRefs.set(virtualizer, ref);
     }
@@ -108,7 +109,7 @@ export class FileGitDiffNavigation {
         this.measureMargin();
         virtualizer.measure();
         for (const row of element.querySelectorAll<HTMLDivElement>(
-          ':scope > div > [data-index]',
+          ':scope > div > [data-diff-measure-row]',
         )) {
           virtualizer.measureElement(row);
         }
@@ -117,7 +118,6 @@ export class FileGitDiffNavigation {
     const stop = reaction(
       () => [codeFontSizeKey.value, wrapSourceCodeKey.value] as const,
       remeasure,
-      { fireImmediately: true },
     );
     // Mounted rows can change the intrinsic width without resizing the viewport.
     const scrollViewport = element.closest('.git-diff-body-scroll') ?? element;
@@ -137,7 +137,7 @@ export class FileGitDiffNavigation {
     };
   }
 
-  @actionBound private setMargin(top: number) {
+  @actionBound private setMargin(top: number | undefined) {
     this.scrollMargin = top;
   }
 
