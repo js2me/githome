@@ -41,6 +41,7 @@ export async function loadLatestBitbucketAiReview(
       reviewUrl: request.webUrl,
       sourceRepository: revision.headRepository,
       sourceBranch: request.sourceBranch,
+      canPush: request.state === 'open' && Boolean(revision.headRepository),
     }),
   );
   const changes = await bitbucket.listChanges(

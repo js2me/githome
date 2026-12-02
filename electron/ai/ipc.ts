@@ -1,10 +1,10 @@
 import { ipcMain, powerMonitor, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import type { AiTurnEvent, AiTurnResult } from "../../src/shared/lib/ai/types";
-import { createEmbeddedForgeCaller } from "../agent-proxy/embedded";
 import { CodexRuntime } from "./codex";
+import { createReviewCommitter } from "./codex/tools/commit-review-changes";
 import { getDeveloperInstructions, getPrompt } from "./prompt";
 import { isAiId, readAiTurnRequest } from "./request";
-import { createReviewCommentReservation, ReviewCommentPublication } from "./review-comment";
+import { ReviewCommentPublication } from "./review-comment";
 import { WorkspaceCleanupScheduler } from "./scheduler";
 import { runWorkspaceCleanup } from "./workspace/cleanup-process";
 import { ReviewWorkspaceCache } from "./workspace/workspace";
@@ -98,25 +98,20 @@ export function setupAi(
       contents.send("ai:event", update);
       return true;
     };
-    const reserveReviewComment = request.canPublishComment ? createReviewCommentReservation() : undefined;
     const comment = request.canPublishComment
       ? new ReviewCommentPublication(
           (callId, body) => send({ requestId, type: "publish-review-comment", callId, body }),
-          reserveReviewComment,
         )
       : undefined;
     active.set(key, { controller, comment });
     const abort = () => controller.abort();
     contents.once("destroyed", abort);
 
+    let pushed = false;
     let stage: "workspace" | "codex" = "workspace";
     try {
-      const forgeRequest = request.forge && createEmbeddedForgeCaller(request.forge, controller.signal, undefined, {
-        exactInlineReview: comment ? request.forge.reviewNumber : undefined,
-        reserveReviewComment,
-      });
-      if (!forgeRequest) request.forge = undefined;
-      const result = await cache.useCheckout(request.workspace, controller.signal, (cwd) => {
+      const workspace = { ...request.workspace, push: request.canEdit ? request.workspace.push : undefined };
+      const result = await cache.useCheckout(workspace, controller.signal, (cwd) => {
         stage = "codex";
         send({ requestId, type: "running" });
         return runtime.runTurn({
@@ -128,14 +123,14 @@ export function setupAi(
           effort: request.effort,
           signal: controller.signal,
           publishReviewComment: comment?.publish,
-          forgeRequest,
+          commitReviewChanges: createReviewCommitter(cwd, workspace, () => { pushed = true; }),
           onThread: () => {},
           onDelta: (delta) => send({ requestId, type: "delta", delta }),
         });
       });
       return controller.signal.aborted
         ? { status: "cancelled" }
-        : { status: "ok", ...result };
+        : { status: "ok", ...result, pushed };
     } catch {
       return controller.signal.aborted
         ? { status: "cancelled" }

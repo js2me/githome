@@ -8,14 +8,15 @@ export interface ReviewWorkspaceRequest {
   repositoryUrl: string;
   revision: string;
   fetchRef?: string;
+  push?: { repositoryUrl: string; branch: string };
   credentials?: GitCredentials;
   cacheScope?: string;
 }
 
-const normalizeRequest = (request: ReviewWorkspaceRequest): ReviewWorkspaceRequest => {
+const normalizeUrl = (url: string) => {
   let repository: URL;
   try {
-    repository = new URL(request.repositoryUrl);
+    repository = new URL(url);
   } catch {
     throw new Error('The review has no valid Git repository URL.');
   }
@@ -28,6 +29,15 @@ const normalizeRequest = (request: ReviewWorkspaceRequest): ReviewWorkspaceReque
     repository.pathname.split('/').filter(Boolean).length < 2
   ) {
     throw new Error('The review needs an HTTPS Git repository URL without credentials.');
+  }
+  return repository;
+};
+
+const normalizeRequest = (request: ReviewWorkspaceRequest): ReviewWorkspaceRequest => {
+  const repository = normalizeUrl(request.repositoryUrl);
+  const push = request.push && normalizeUrl(request.push.repositoryUrl);
+  if (push && push.origin !== repository.origin) {
+    throw new Error('The source branch must be on the same Git server.');
   }
   if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(request.revision)) {
     throw new Error('The review does not contain an exact Git commit SHA.');
@@ -54,7 +64,12 @@ const normalizeRequest = (request: ReviewWorkspaceRequest): ReviewWorkspaceReque
   ) {
     throw new Error('The Git repository credentials are not valid.');
   }
-  return { ...request, repositoryUrl: repository.href, revision: request.revision.toLowerCase() };
+  return {
+    ...request,
+    repositoryUrl: repository.href,
+    revision: request.revision.toLowerCase(),
+    ...(push && request.push && { push: { ...request.push, repositoryUrl: push.href } }),
+  };
 };
 
 const exists = async (file: string) => {
@@ -118,11 +133,17 @@ export class ReviewWorkspaceCache {
       .update(JSON.stringify([input.repositoryUrl, input.cacheScope, input.revision.length]))
       .digest('hex');
     const directory = join(this.cacheDirectory, key);
-    const path = join(directory, 'worktrees', input.revision);
+    const targetKey = input.push && createHash('sha256')
+      .update(JSON.stringify([input.push.repositoryUrl, input.push.branch])).digest('hex');
+    const name = targetKey ? `${input.revision}-edit-${targetKey}` : input.revision;
+    const path = join(directory, 'worktrees', name);
+    if (input.push && this.inUse.has(path)) {
+      throw new Error('Wait for the current Codex turn in this source branch.');
+    }
     this.inUse.set(path, (this.inUse.get(path) ?? 0) + 1);
     let checkout: string | undefined;
     try {
-      checkout = await this.prepareCheckout(key, directory, input, signal);
+      checkout = await this.prepareCheckout(key, directory, name, input, signal);
       signal?.throwIfAborted();
       return await use(checkout);
     } finally {
@@ -146,13 +167,14 @@ export class ReviewWorkspaceCache {
   private async prepareCheckout(
     key: string,
     directory: string,
+    name: string,
     input: ReviewWorkspaceRequest,
     signal?: AbortSignal,
   ) {
     const previous = this.pending.get(key);
     const operation = (previous ?? Promise.resolve())
       .catch(() => undefined)
-      .then(() => this.checkout(directory, input, signal));
+      .then(() => this.checkout(directory, name, input, signal));
     this.pending.set(key, operation);
     try {
       return await operation;
@@ -163,13 +185,15 @@ export class ReviewWorkspaceCache {
 
   private async checkout(
     directory: string,
-    { repositoryUrl, revision, fetchRef, credentials }: ReviewWorkspaceRequest,
+    name: string,
+    { repositoryUrl, revision, fetchRef, credentials, push }: ReviewWorkspaceRequest,
     signal?: AbortSignal,
   ) {
     signal?.throwIfAborted();
     const repository = join(directory, 'objects.git');
     const worktrees = join(directory, 'worktrees');
-    const checkout = join(worktrees, revision);
+    const checkout = join(worktrees, name);
+    if (push) await runGit(['check-ref-format', `refs/heads/${push.branch}`], { signal });
     const git = (args: string[]) => runGit([`--git-dir=${repository}`, ...args], { signal });
     await mkdir(worktrees, { recursive: true, mode: 0o700 });
     if (!(await exists(join(repository, 'HEAD')))) {
@@ -188,7 +212,11 @@ export class ReviewWorkspaceCache {
 
     if (await exists(join(checkout, '.git'))) {
       try {
-        if ((await runGit(['-C', checkout, 'rev-parse', '--verify', 'HEAD'], { signal })) === revision) {
+        const head = await runGit(['-C', checkout, 'rev-parse', '--verify', 'HEAD'], { signal });
+        if (head !== revision && push) {
+          await git(['merge-base', '--is-ancestor', revision, head]);
+        }
+        if (head === revision || push) {
           await touchCheckout(checkout);
           return checkout;
         }
@@ -231,6 +259,7 @@ export class ReviewWorkspaceCache {
     }
 
     if (await exists(checkout)) {
+      if (push) throw new Error('The editable checkout could not be opened. Its files were preserved.');
       await removeCheckout(repository, checkout, signal);
     }
     await git(['worktree', 'prune', '--expire=now']);

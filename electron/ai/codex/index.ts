@@ -54,9 +54,10 @@ export class CodexRuntime {
 
   async runTurn(options: CodexTurnOptions): Promise<{ threadId: string; text: string }> {
     const {
-      prompt, executable, signal, onThread, onDelta, publishReviewComment, forgeRequest,
+      prompt, executable, signal, onThread, onDelta, publishReviewComment, commitReviewChanges,
     } = options;
     const dynamicTools = listHostTools(options);
+    const writable = Boolean(commitReviewChanges);
     if (options.threadId && dynamicTools.length)
       throw new Error("A turn with GitHome tools must start a new Codex thread.");
     if (!isAbsolute(options.cwd))
@@ -91,7 +92,8 @@ export class CodexRuntime {
       if (signal?.aborted) throw codexAbortError();
       const modelOptions = await resolveTurnModel(rpc, config, options, previousSettings);
       if (signal?.aborted) throw codexAbortError();
-      const readOnlyConfig = {
+      const turnConfig = {
+        ...(writable ? { sandbox_workspace_write: { network_access: false, writable_roots: [] } } : {}),
         ...(modelOptions.effort ? { model_reasoning_effort: modelOptions.effort } : {}),
         // An empty map would merge with the user's configured servers. Disable each by name.
         mcp_servers: Object.fromEntries(
@@ -108,9 +110,9 @@ export class CodexRuntime {
           cwd,
           developerInstructions: options.developerInstructions,
           ...(modelOptions.model ? { model: modelOptions.model } : {}),
-          sandbox: "read-only",
+          sandbox: writable ? "workspace-write" : "read-only",
           approvalPolicy: "never",
-          config: readOnlyConfig,
+          config: turnConfig,
           ...(dynamicTools.length ? { ephemeral: true, dynamicTools } : {}),
         },
       );
@@ -122,11 +124,11 @@ export class CodexRuntime {
         !opened.cwd ||
         relative(cwd, opened.cwd) ||
         opened.approvalPolicy !== "never" ||
-        opened.sandbox?.type !== "readOnly" ||
+        opened.sandbox?.type !== (writable ? "workspaceWrite" : "readOnly") ||
         opened.sandbox.networkAccess !== false
       ) {
         throw new Error(
-          "Codex did not apply the read-only policy in the expected workspace.",
+          "Codex did not apply the requested policy in the expected workspace.",
         );
       }
       openedThreadId = threadId;
@@ -138,7 +140,7 @@ export class CodexRuntime {
         prompt,
         signal,
         publishReviewComment,
-        forgeRequest,
+        commitReviewChanges,
         onStarted: () => onThread(threadId),
         onDelta,
       });

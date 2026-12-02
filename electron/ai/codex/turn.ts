@@ -56,11 +56,12 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
       if (settled) return;
       settled = true;
       unsubscribe?.();
-      turnTools?.dispose();
       clearTimeout(timer);
       signal?.removeEventListener("abort", interrupt);
-      if (result instanceof Error) reject(result);
-      else resolve(result);
+      void Promise.resolve(turnTools?.dispose()).then(() => {
+        if (result instanceof Error) reject(result);
+        else resolve(result);
+      });
     };
     const interrupt = () => {
       turnTools?.abort();
@@ -144,7 +145,15 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
         ...(model ? { model } : {}),
         ...(effort ? { effort } : {}),
         approvalPolicy: "never",
-        sandboxPolicy: { type: "readOnly", networkAccess: false },
+        sandboxPolicy: options.commitReviewChanges
+          ? {
+              type: "workspaceWrite",
+              writableRoots: [],
+              networkAccess: false,
+              excludeTmpdirEnvVar: true,
+              excludeSlashTmp: true,
+            }
+          : { type: "readOnly", networkAccess: false },
       })
       .then((response) => {
         if (settled) return;

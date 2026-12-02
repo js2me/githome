@@ -289,10 +289,9 @@ export class ReviewAiDiscussions {
       { signal: mutationSignal },
     );
     try {
-      await thread.submit(resolveTarget, {
+      const pushed = await thread.submit(resolveTarget, {
         mutationSignal,
-        authorizeForgeWrite: (target) =>
-          Boolean(context?.forge && canMutate(target)),
+        authorizeEdit: canMutate,
         resolvePublisher: (target) => {
           if (
             !pinned ||
@@ -334,6 +333,9 @@ export class ReviewAiDiscussions {
           };
         },
       });
+      if (pushed && !mutationSignal.aborted) {
+        await loadLatestAiReview?.(mutationSignal).catch(() => undefined);
+      }
     } finally {
       stopWatching();
       controller.abort();

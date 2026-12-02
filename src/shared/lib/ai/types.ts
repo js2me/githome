@@ -1,5 +1,4 @@
 import type { ForgeConnection } from '../../api/forge/connection';
-import type { AgentProxyMode } from '../agent-proxy/types';
 import type { Language } from '../i18n/language';
 
 export type AiTask = 'discuss' | 'search';
@@ -47,16 +46,16 @@ export interface AiReviewWorkspace {
   repositoryUrl: string;
   revision: string;
   fetchRef?: string;
+  push?: { repositoryUrl: string; branch: string };
   cacheScope: string;
   credentials?: { username: string; token: string };
 }
 
-export interface AiForgeAccess {
+interface AiReviewIdentity {
   connection: ForgeConnection;
   repository: string;
   projectId?: number;
   reviewNumber?: number;
-  mode: AgentProxyMode;
 }
 
 export interface AiReviewContext {
@@ -65,8 +64,8 @@ export interface AiReviewContext {
   title: string;
   description?: string;
   baseRevision?: string;
-  /** Host-only capability. Never serialize the connection into the model prompt. */
-  forge?: Omit<AiForgeAccess, 'mode'>;
+  /** Review identity for checking the selected account and repository. */
+  forge?: AiReviewIdentity;
 }
 
 export interface AiTurnRequest extends CodexModelSelection {
@@ -74,7 +73,7 @@ export interface AiTurnRequest extends CodexModelSelection {
   requestId: string;
   threadId?: string;
   canPublishComment?: boolean;
-  forge?: AiForgeAccess;
+  canEdit?: boolean;
   workspace: AiReviewWorkspace;
   systemPrompt: string;
   language: Language;
@@ -105,7 +104,7 @@ export type AiTurnEvent =
     };
 
 export type AiTurnResult =
-  | { status: 'ok'; threadId: string; text: string }
+  | { status: 'ok'; threadId: string; text: string; pushed?: boolean }
   | { status: 'cancelled' }
   | { status: 'error'; stage: 'workspace' | 'codex' };
 

@@ -4,7 +4,6 @@ import {
   getCodexSystemPrompt,
 } from '@/shared/lib/ai/preferences';
 import {
-  type AiForgeAccess,
   type AiReviewCommentResult,
   type GitHomeAiApi,
   isAiReviewCommentBody,
@@ -31,13 +30,13 @@ export type AiCommentPublisher = (
 
 interface AiSubmitOptions {
   resolvePublisher?: (target: AiThreadTarget) => AiCommentPublisher | undefined;
-  authorizeForgeWrite?: (target: AiThreadTarget) => boolean;
+  authorizeEdit?: (target: AiThreadTarget) => boolean;
   mutationSignal?: AbortSignal;
 }
 
 async function getInstructionsKey(systemPrompt: string, language: string) {
   const encoded = new TextEncoder().encode(
-    JSON.stringify([language, systemPrompt]),
+    JSON.stringify(['local-git-v1', language, systemPrompt]),
   );
   const hash = await crypto.subtle.digest('SHA-256', encoded);
   return Array.from(new Uint8Array(hash), (byte) =>
@@ -94,11 +93,7 @@ export class AiDiscussionThread {
 
   @actionBound async submit(
     resolveTarget: AiTargetResolver,
-    {
-      resolvePublisher,
-      authorizeForgeWrite,
-      mutationSignal,
-    }: AiSubmitOptions = {},
+    { resolvePublisher, authorizeEdit, mutationSignal }: AiSubmitOptions = {},
   ) {
     if (!this.draft.trim() || this.pending) return;
     const requestId = crypto.randomUUID();
@@ -136,22 +131,21 @@ export class AiDiscussionThread {
       runInAction(() => {
         this.status = target.status;
       });
-      const forge = target.context.forge;
-      const write = !mutationSignal?.aborted && authorizeForgeWrite?.(target);
-      const forgeAccess: AiForgeAccess | undefined = forge && {
-        ...forge,
-        mode: write ? 'write' : 'read',
-      };
+      const canEdit = Boolean(
+        task === 'discuss' &&
+          target.context.workspace.push &&
+          !mutationSignal?.aborted &&
+          authorizeEdit?.(target),
+      );
       const finishReviewComment = this.api.finishReviewComment;
       const publish =
         !mutationSignal?.aborted &&
-        (!forgeAccess || forgeAccess.mode === 'write') &&
         finishReviewComment &&
         resolvePublisher?.(target);
-      if (forgeAccess?.mode === 'write' || publish)
+      if (canEdit || publish)
         mutationSignal?.addEventListener('abort', this.cancel, { once: true });
       const { original, latest, history } = this.record;
-      const isolated = Boolean(publish || forgeAccess);
+      const isolated = Boolean(publish || canEdit);
       // Codex cannot replace instructions or add tools in a live native thread.
       const threadId =
         !isolated &&
@@ -205,7 +199,7 @@ export class AiDiscussionThread {
         ...selection,
         threadId,
         ...(publish && { canPublishComment: true }),
-        ...(forgeAccess && { forge: forgeAccess }),
+        ...(canEdit && { canEdit: true }),
         workspace: target.context.workspace,
         systemPrompt,
         language,
@@ -242,6 +236,7 @@ export class AiDiscussionThread {
         });
         this.draft = '';
       });
+      return result.status === 'ok' && result.pushed;
     } catch {
       runInAction(() => {
         if (this.requestId === requestId)

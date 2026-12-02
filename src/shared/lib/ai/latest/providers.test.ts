@@ -50,10 +50,14 @@ describe('refresh AI thread context with forge data', () => {
           web_url: 'https://gitlab.test/team/project/-/merge_requests/7',
           diff_refs: { base_sha: base, start_sha: base, head_sha: head },
           source_project_id: 41,
+          source_branch: 'feature',
+          state: 'opened',
           changes_count: '1',
         });
       if (path.endsWith('/merge_requests/7/diffs'))
         return Response.json([patch]);
+      if (path.endsWith('/projects/41'))
+        return Response.json({ id: 41, path_with_namespace: 'fork/project' });
       if (path.endsWith(`/projects/41/repository/commits/${head}`))
         return Response.json({ id: head });
       return new Response(null, { status: 404 });
@@ -70,7 +74,11 @@ describe('refresh AI thread context with forge data', () => {
       7,
       signal,
     );
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(result.context.workspace.push).toEqual({
+      repositoryUrl: 'https://gitlab.test/fork/project.git',
+      branch: 'feature',
+    });
     expect(result.context.workspace.revision).toBe(head);
     expect(result.complete).toBe(true);
     await expect(result.loadHeadFile?.('src/demo.ts')).resolves.toEqual({
@@ -116,6 +124,10 @@ describe('refresh AI thread context with forge data', () => {
 
     expect(listChanges).toHaveBeenCalledTimes(2);
     expect(result.context.workspace.revision).toBe(next);
+    expect(result.context.workspace.push).toEqual({
+      repositoryUrl: 'https://github.com/fork/project.git',
+      branch: 'feature',
+    });
     expect(result.complete).toBe(true);
     await expect(result.loadHeadFile?.('src/demo.ts')).resolves.toEqual({
       status: 'unknown',

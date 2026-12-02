@@ -32,6 +32,10 @@ const context: AiReviewContext = {
 };
 const forgeReview: AiReviewContext = {
   ...context,
+  workspace: {
+    ...context.workspace,
+    push: { repositoryUrl: context.workspace.repositoryUrl, branch: 'feature' },
+  },
   forge: {
     connection: {
       id: 'connection',
@@ -114,6 +118,7 @@ const setup = (
       | 'hiddenFileKeys'
     >
   > = {},
+  pushed = false,
 ) => {
   const { promise: started, resolve: start } =
     Promise.withResolvers<AiTurnRequest>();
@@ -131,7 +136,12 @@ const setup = (
       start(request);
       await closed;
       if (cancelled) return { status: 'cancelled' };
-      return { status: 'ok', threadId: 'native-turn', text: 'Response' };
+      return {
+        status: 'ok',
+        threadId: 'native-turn',
+        text: 'Response',
+        pushed,
+      };
     }),
     cancel: vi.fn<GitHomeAiApi['cancel']>(async () => {
       cancelled = true;
@@ -222,7 +232,7 @@ describe('Codex review comment publication', () => {
     thread.updateRecord(old);
     const { request, call, finish } = await run();
     expect(request.canPublishComment).toBe(true);
-    expect(request.forge?.mode).toBe('write');
+    expect(request.canEdit).toBe(true);
     expect(api.run).toHaveBeenCalledOnce();
     expect(request.threadId).toBeUndefined();
     expect(JSON.parse(request.context).conversationHistory).toHaveLength(1);
@@ -353,7 +363,7 @@ describe('Codex review comment publication', () => {
   });
 });
 
-describe('GitHome Agent API in a Codex review', () => {
+describe('Local Git access in a Codex review', () => {
   it('renders one submit button and no API or publication mode controls', () => {
     const { thread } = setup(activeReview);
     const html = renderToStaticMarkup(
@@ -367,7 +377,7 @@ describe('GitHome Agent API in a Codex review', () => {
     expect(html).not.toMatch(/data-ai-(?:publish-comment|forge-write)/);
   });
 
-  it('gives ordinary detached questions read access without exposing the connection in the prompt', async () => {
+  it('reads detached questions without exposing the connection in the prompt', async () => {
     const { model, run, thread } = setup({
       aiReview: forgeReview,
       hiddenFileKeys: new Set([change.new_path]),
@@ -380,9 +390,9 @@ describe('GitHome Agent API in a Codex review', () => {
         messages: [{ id: 'old', question: 'Earlier?', answer: 'Context' }],
       },
     });
-    thread.setDraft('Merge this request');
+    thread.setDraft('Why was this file changed?');
     const { request, finish } = await run();
-    expect(request.forge).toEqual({ ...forgeReview.forge, mode: 'read' });
+    expect(request.canEdit).toBeUndefined();
     expect(request.canPublishComment).toBeUndefined();
     expect(request.threadId).toBeUndefined();
     expect(JSON.parse(request.context).conversationHistory).toHaveLength(1);
@@ -390,22 +400,37 @@ describe('GitHome Agent API in a Codex review', () => {
       forgeReview.forge?.connection.gitToken,
     );
     await finish();
-    expect(thread.history.threadId).toBeUndefined();
+    expect(thread.history.threadId).toBe('native-turn');
     expect(thread.history.messages).toHaveLength(2);
   });
 
-  it('offers write on a verified detached review without an inline tool', async () => {
+  it('offers local editing on a verified detached review without an inline comment tool', async () => {
     const { model, run, thread } = setup({
       ...activeReview,
       hiddenFileKeys: new Set([change.new_path]),
     });
     expect(model.detachedThread).toBe(thread);
     const { request, finish } = await run();
-    expect(request.forge).toEqual({ ...forgeReview.forge, mode: 'write' });
+    expect(request.canEdit).toBe(true);
     expect(request.canPublishComment).toBeUndefined();
     expect(request.threadId).toBeUndefined();
     await finish();
     expect(thread.history.threadId).toBeUndefined();
+  });
+
+  it('refreshes the review after Git confirms the push', async () => {
+    const loadLatestAiReview = vi.fn(latest(forgeReview));
+    const { run, thread } = setup(
+      { ...activeReview, loadLatestAiReview },
+      true,
+    );
+    thread.setDraft('Remove this setting');
+    const { request, finish } = await run();
+    expect(request.canEdit).toBe(true);
+    expect(loadLatestAiReview).toHaveBeenCalledTimes(1);
+    await finish();
+    expect(loadLatestAiReview).toHaveBeenCalledTimes(2);
+    expect(thread.history.messages).toHaveLength(1);
   });
 
   it('only gives read access from a historical diff', async () => {
@@ -414,7 +439,7 @@ describe('GitHome Agent API in a Codex review', () => {
       mergeRequestVersionId: 12,
     });
     const { request, finish } = await run();
-    expect(request.forge?.mode).toBe('read');
+    expect(request.canEdit).toBeUndefined();
     expect(request.canPublishComment).toBeUndefined();
     await finish();
     expect(thread.error).toBeNull();
@@ -430,7 +455,7 @@ describe('GitHome Agent API in a Codex review', () => {
       loadLatestAiReview: latest(newest),
     });
     const { request, finish } = await run();
-    expect(request.forge?.mode).toBe('read');
+    expect(request.canEdit).toBeUndefined();
     expect(request.workspace.revision).toBe(newest.workspace.revision);
     expect(request.canPublishComment).toBeUndefined();
     await finish();
@@ -445,7 +470,7 @@ describe('GitHome Agent API in a Codex review', () => {
       },
     });
     const { request, finish } = await run();
-    expect(request.forge?.mode).toBe('read');
+    expect(request.canEdit).toBeUndefined();
     expect(request.workspace.revision).toBe(forgeReview.workspace.revision);
     expect(request.canPublishComment).toBeUndefined();
     await finish();
@@ -456,7 +481,7 @@ describe('GitHome Agent API in a Codex review', () => {
   it('does not cancel or show a publication result when closing a running ordinary question', async () => {
     const { model, run, thread, api, addComment } = setup(activeReview);
     const { request, finish } = await run();
-    expect(request.forge?.mode).toBe('write');
+    expect(request.canEdit).toBe(true);
     expect(request.canPublishComment).toBe(true);
     model.close();
     expect(api.cancel).not.toHaveBeenCalled();

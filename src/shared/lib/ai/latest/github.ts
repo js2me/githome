@@ -43,6 +43,9 @@ export async function loadLatestGithubAiReview(
       title: head.title,
       description: head.description,
       reviewUrl: head.webUrl,
+      sourceRepository: head.revision?.headRepository,
+      sourceBranch: head.sourceBranch,
+      canPush: head.state === 'open' && Boolean(head.revision?.headRepository),
     }),
   );
   const repository = head.revision?.headRepository ?? resource.repositoryId;

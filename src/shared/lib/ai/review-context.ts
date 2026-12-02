@@ -14,6 +14,7 @@ interface ReviewInput {
   reviewUrl: string;
   sourceRepository?: string;
   sourceBranch?: string;
+  canPush?: boolean;
 }
 
 const commitId = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
@@ -76,7 +77,13 @@ export function createAiReviewContext(
     url.hash
   )
     return undefined;
-  url.pathname = `${url.pathname.replace(/\/+$/, '')}/${repo}.git`;
+  const rootPath = url.pathname.replace(/\/+$/, '');
+  url.pathname = `${rootPath}/${repo}.git`;
+  const source = input.sourceRepository
+    ? repositoryPath(input.sourceRepository)
+    : target;
+  const pushUrl = new URL(url);
+  if (source) pushUrl.pathname = `${rootPath}/${source}.git`;
 
   const fetchRef = gitlabUrl
     ? `refs/merge-requests/${number}/head`
@@ -96,6 +103,14 @@ export function createAiReviewContext(
       repositoryUrl: url.toString(),
       revision,
       ...(fetchRef ? { fetchRef } : {}),
+      ...(input.canPush &&
+        input.sourceBranch &&
+        source && {
+          push: {
+            repositoryUrl: pushUrl.toString(),
+            branch: input.sourceBranch,
+          },
+        }),
       cacheScope: JSON.stringify([
         connection.id,
         connection.credentialsRevision ?? null,

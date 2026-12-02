@@ -1,5 +1,6 @@
 import { lstat, readdir, rm, utimes } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
+import { editableCheckoutName, readPushed } from "./edit-state";
 import { GitError, runGit } from "./git";
 import type { WorkspaceCleanupRequest, WorkspaceCleanupResult } from "./maintenance/protocol";
 
@@ -26,7 +27,7 @@ function getProtectedRepositories(cacheDirectory: string, worktrees: readonly st
   const names = new Set<string>();
   for (const worktree of worktrees) {
     const [key, directory, revision, ...rest] = relative(cacheDirectory, resolve(worktree)).split(sep);
-    if (repositoryKey.test(key) && directory === "worktrees" && revisionId.test(revision) && !rest.length) {
+    if (repositoryKey.test(key) && directory === "worktrees" && (revisionId.test(revision) || editableCheckoutName.test(revision)) && !rest.length) {
       names.add(key);
     }
   }
@@ -67,14 +68,23 @@ export async function cleanupExpiredWorktrees({
 
     const entries = await readdir(worktrees, { withFileTypes: true });
     for (const entry of entries) {
-      if (!entry.isDirectory() || !revisionId.test(entry.name)) continue;
+      const editable = editableCheckoutName.exec(entry.name);
+      if (!entry.isDirectory() || (!editable && !revisionId.test(entry.name))) continue;
       const checkout = join(worktrees, entry.name);
       const info = await inspect(checkout);
       if (!info?.isDirectory() || info.mtimeMs >= expiresBefore) continue;
+      if (editable) {
+        if (!repositoryInfo || !await canRemoveEditable(checkout, editable[1])) continue;
+      }
       if (attempts >= cleanupLimit) return { ...result, hasMore: true };
       attempts += 1;
       try {
-        if (repositoryInfo) {
+        if (editable) {
+          // Git rechecks for local changes. Never force-remove a writable checkout.
+          await runGit([`--git-dir=${repository}`, "worktree", "remove", "--", checkout], {
+            signal: AbortSignal.timeout(gitRemovalTimeoutMs),
+          });
+        } else if (repositoryInfo) {
           await removeCheckout(repository, checkout, AbortSignal.timeout(gitRemovalTimeoutMs));
         }
         else await rm(checkout, { recursive: true, force: true });
@@ -85,4 +95,16 @@ export async function cleanupExpiredWorktrees({
     }
   }
   return result;
+}
+
+async function canRemoveEditable(checkout: string, revision: string) {
+  const signal = AbortSignal.timeout(gitRemovalTimeoutMs);
+  try {
+    const git = (args: string[]) => runGit(["-C", checkout, ...args], { signal });
+    if (await git(["status", "--porcelain", "--untracked-files=all", "--ignored=matching"])) return false;
+    const head = await git(["rev-parse", "--verify", "HEAD"]);
+    return head === revision || head === await readPushed(checkout, signal);
+  } catch {
+    return false;
+  }
 }

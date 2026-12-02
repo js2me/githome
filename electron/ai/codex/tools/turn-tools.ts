@@ -1,5 +1,5 @@
 import { type CodexRpc, toolResult } from "../rpc";
-import { forgeRequestTool, type ForgeRequester } from "./forge-request";
+import { commitReviewChangesTool, type ReviewCommitter } from "./commit-review-changes";
 import {
   publishReviewCommentTool,
   readReviewCommentBody,
@@ -8,18 +8,18 @@ import {
 
 export interface CodexHostTools {
   publishReviewComment?: ReviewCommentPublisher;
-  forgeRequest?: ForgeRequester;
+  commitReviewChanges?: ReviewCommitter;
 }
 
-export function listHostTools({ publishReviewComment, forgeRequest }: CodexHostTools) {
+export function listHostTools({ publishReviewComment, commitReviewChanges }: CodexHostTools) {
   return [
     ...(publishReviewComment ? [publishReviewCommentTool] : []),
-    ...(forgeRequest ? [forgeRequestTool] : []),
+    ...(commitReviewChanges ? [commitReviewChangesTool] : []),
   ];
 }
 
 type ToolResult = ReturnType<typeof toolResult>;
-type ExecuteTool = (signal: AbortSignal) => ReturnType<ForgeRequester>;
+type ExecuteTool = (signal: AbortSignal) => ReturnType<ReviewCommitter>;
 
 function readToolCall(params: unknown, threadId: string) {
   if (!params || typeof params !== "object") return;
@@ -35,15 +35,15 @@ function readToolCall(params: unknown, threadId: string) {
 }
 
 export function bindTurnTools(rpc: CodexRpc, threadId: string, tools: CodexHostTools) {
-  const { publishReviewComment, forgeRequest } = tools;
-  if (!publishReviewComment && !forgeRequest) return;
+  const { publishReviewComment, commitReviewChanges } = tools;
+  if (!publishReviewComment && !commitReviewChanges) return;
 
   const abort = new AbortController();
   let turnId: string | undefined;
   let notifyTurnReady: () => void = () => {};
   const turnReady = new Promise<void>((resolve) => { notifyTurnReady = resolve; });
   let submission: { callId: string; result: Promise<ToolResult> } | undefined;
-  const forgeCalls = new Map<string, Promise<ToolResult>>();
+  const commitCalls = new Map<string, Promise<ToolResult>>();
 
   const execute = (call: ExecuteTool, failure: string) =>
     Promise.resolve().then(async () => {
@@ -78,17 +78,19 @@ export function bindTurnTools(rpc: CodexRpc, threadId: string, tools: CodexHostT
       });
     }
 
-    if (call.tool === forgeRequestTool.name && forgeRequest) {
+    if (call.tool === commitReviewChangesTool.name && commitReviewChanges) {
       return turnReady.then(() => {
         if (abort.signal.aborted || call.turnId !== turnId)
-          return toolResult(false, "Forge requests are unavailable for this turn.");
-        const existing = forgeCalls.get(call.callId);
+          return toolResult(false, "Git writes are unavailable for this turn.");
+        const existing = commitCalls.get(call.callId);
         if (existing) return existing;
+        if (commitCalls.size)
+          return toolResult(false, "This turn has already attempted a Git write. Verify the outcome before retrying.");
         const result = execute(
-          (signal) => forgeRequest(call.args, signal),
-          "GitHome could not complete the forge request.",
+          (signal) => commitReviewChanges(call.args, signal),
+          "GitHome could not complete the Git operation.",
         );
-        forgeCalls.set(call.callId, result);
+        commitCalls.set(call.callId, result);
         return result;
       });
     }
@@ -103,10 +105,11 @@ export function bindTurnTools(rpc: CodexRpc, threadId: string, tools: CodexHostT
       abort.abort();
       notifyTurnReady();
     },
-    dispose() {
+    async dispose() {
       unsubscribe();
       abort.abort();
       notifyTurnReady();
+      await Promise.allSettled(commitCalls.values());
     },
   };
 }

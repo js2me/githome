@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createReviewCommentReservation, ReviewCommentPublication } from "./review-comment";
+import { ReviewCommentPublication } from "./review-comment";
 
 describe("AI review comment publication", () => {
   it("waits for the matching renderer reply and starts at most one publication", async () => {
@@ -24,23 +24,6 @@ describe("AI review comment publication", () => {
     });
     expect(await comment.publish("Please add a test.", new AbortController().signal))
       .toMatchObject({ success: true });
-  });
-
-  it("shares same-body deduplication with the generic Forge tool even after an unconfirmed write", async () => {
-    const reserve = createReviewCommentReservation();
-    const send = vi.fn((_id: string, _body: string) => true);
-    const comment = new ReviewCommentPublication(send, reserve);
-    const signal = new AbortController().signal;
-
-    expect(reserve("Please add coverage.\nSecond line.")).toBe(true);
-    expect(await comment.publish("  Please add coverage.\r\nSecond line. ", signal))
-      .toMatchObject({ success: false, message: expect.stringContaining("already been attempted") });
-    expect(send).not.toHaveBeenCalled();
-
-    const pending = comment.publish("A different request.", signal);
-    comment.finish(send.mock.calls[0][0], "failed");
-    expect(await pending).toMatchObject({ success: false });
-    expect(reserve(" A different request. ")).toBe(false);
   });
 
   it.each(["failed to validate\r\n\t/merge", "/close", "\0test", "x".repeat(10_001)])(

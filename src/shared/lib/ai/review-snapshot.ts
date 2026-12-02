@@ -24,8 +24,18 @@ export type LoadLatestAiReview = (
 export const MAX_REVIEW_DIFF_PAGES = 30;
 const MAX_FILE_CHARACTERS = 2 * 1024 * 1024;
 
-export const cloudReviewHeadKey = ({ revision }: ForgePullRequest) =>
-  JSON.stringify([revision?.head, revision?.base, revision?.headRepository]);
+export const cloudReviewHeadKey = ({
+  revision,
+  sourceBranch,
+  state,
+}: ForgePullRequest) =>
+  JSON.stringify([
+    revision?.head,
+    revision?.base,
+    revision?.headRepository,
+    sourceBranch,
+    state,
+  ]);
 
 export async function collectReviewDiff(
   load: (cursor?: string) => Promise<ForgePage<ReviewFileChange>>,

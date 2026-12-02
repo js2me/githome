@@ -9,6 +9,7 @@ export interface GitCredentials {
 export interface GitOptions {
   credentials?: GitCredentials;
   signal?: AbortSignal;
+  readUserConfig?: boolean;
 }
 
 export class GitError extends Error {
@@ -17,13 +18,13 @@ export class GitError extends Error {
   }
 }
 
-const gitEnvironment = ({ credentials }: GitOptions): NodeJS.ProcessEnv => {
+const gitEnvironment = ({ credentials, readUserConfig }: GitOptions): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = {};
   for (const [name, value] of Object.entries(process.env)) {
     if (!/^GIT_/i.test(name)) env[name] = value;
   }
   env.GIT_CONFIG_NOSYSTEM = '1';
-  env.GIT_CONFIG_GLOBAL = devNull;
+  if (!readUserConfig) env.GIT_CONFIG_GLOBAL = devNull;
   env.GIT_TERMINAL_PROMPT = '0';
   if (credentials) {
     const basic = Buffer.from(`${credentials.username}:${credentials.token}`).toString('base64');

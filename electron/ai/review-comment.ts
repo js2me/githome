@@ -3,7 +3,6 @@ import {
   type AiReviewCommentResult,
   isAiReviewCommentBody,
 } from "../../src/shared/lib/ai/types";
-import { normalizeReviewCommentBody } from "../agent-proxy/embedded";
 
 const outcomes = {
   published: { success: true, message: "GitHome published the comment on the selected diff." },
@@ -11,23 +10,12 @@ const outcomes = {
   failed: { success: false, message: "GitHome could not confirm publication in GitLab. Do not retry automatically." },
 } satisfies Record<AiReviewCommentResult, { success: boolean; message: string }>;
 
-export function createReviewCommentReservation() {
-  const attempted = new Set<string>();
-  return (body: string) => {
-    const key = normalizeReviewCommentBody(body);
-    if (attempted.has(key)) return false;
-    attempted.add(key);
-    return true;
-  };
-}
-
 export class ReviewCommentPublication {
   private started = false;
   private pending?: { id: string; finish: (result: AiReviewCommentResult) => void };
 
   constructor(
     private readonly send: (callId: string, body: string) => boolean,
-    private readonly reserve?: (body: string) => boolean,
   ) {}
 
   readonly publish = (body: string, signal: AbortSignal) => {
@@ -35,9 +23,6 @@ export class ReviewCommentPublication {
       return Promise.resolve({ success: false, message: "Provide a plain review comment without GitLab quick actions." });
     }
     if (signal.aborted || this.started) return Promise.resolve(outcomes.unavailable);
-    if (this.reserve && !this.reserve(body)) {
-      return Promise.resolve({ success: false, message: "This comment has already been attempted in this turn. Do not retry it." });
-    }
     this.started = true;
 
     return new Promise<{ success: boolean; message: string }>((resolve) => {

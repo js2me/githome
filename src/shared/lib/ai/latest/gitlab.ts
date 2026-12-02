@@ -23,12 +23,16 @@ const fileCount = (count: string | undefined) =>
 export const gitlabReviewHeadKey = ({
   diff_refs,
   source_project_id,
+  source_branch,
+  state,
 }: GitLabMergeRequestDC) =>
   JSON.stringify([
     diff_refs?.head_sha,
     diff_refs?.base_sha,
     diff_refs?.start_sha,
     source_project_id,
+    source_branch,
+    state,
   ]);
 
 export async function loadLatestGitlabAiReview(
@@ -70,6 +74,21 @@ export async function loadLatestGitlabAiReview(
   ) {
     throw new LocalizedError('review.preparingDiff');
   }
+  let sourceRepository: string | undefined;
+  if (head.state === 'opened' && head.source_project_id) {
+    if (head.source_project_id === project.id) {
+      sourceRepository = project.path_with_namespace;
+    } else {
+      // A fork MR must never be pushed to the target project's branch.
+      try {
+        sourceRepository = (
+          await gitlabApi.getProject(connection, head.source_project_id, signal)
+        ).path_with_namespace;
+      } catch {
+        signal.throwIfAborted();
+      }
+    }
+  }
   const context = requireAiReviewContext(
     createAiReviewContext({
       connection,
@@ -79,6 +98,9 @@ export async function loadLatestGitlabAiReview(
       revision: head.diff_refs?.head_sha,
       baseRevision: head.diff_refs?.base_sha || head.diff_refs?.start_sha,
       reviewUrl: head.web_url,
+      sourceRepository,
+      sourceBranch: head.source_branch,
+      canPush: Boolean(sourceRepository),
       title: head.title,
       description: head.description,
     }),
