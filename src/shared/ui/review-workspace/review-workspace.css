@@ -153,6 +153,15 @@
   min-width: 0;
 }
 
+@media (width > 1139px) and (not ((orientation: landscape) and (max-height: 480px) and (pointer: coarse))) {
+  .mr-context-panel {
+    position: sticky;
+    inset-block-start: var(--diff-sticky-top);
+    max-block-size: calc(100dvh - var(--diff-sticky-top) - var(--app-safe-bottom));
+    overflow: auto;
+  }
+}
+
 .mr-context-details {
   display: grid;
   align-content: start;

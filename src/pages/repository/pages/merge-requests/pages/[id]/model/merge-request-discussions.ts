@@ -1,4 +1,4 @@
-import { actionBound, computed, observable } from 'mobx';
+import { actionBound, computed, observable, reaction } from 'mobx';
 import type {
   GitLabDiscussionDC,
   GitLabNoteDC,
@@ -83,15 +83,40 @@ export interface DiscussionsProps extends NoteActions {
 export class DiscussionThreadVM extends VM<
   DiscussionsProps & { discussion: GitLabDiscussionDC }
 > {
-  @observable accessor expanded = true;
+  @observable private accessor expansionOverride: boolean | undefined =
+    undefined;
+  private restoreToggleFocus = false;
+
+  @computed get expanded() {
+    return this.expansionOverride ?? !this.resolved;
+  }
 
   @computed
   get resolved() {
     return isDiscussionResolved(this.payload.discussion);
   }
 
+  protected override willMount() {
+    reaction(
+      () => this.resolved,
+      () => {
+        this.expansionOverride = undefined;
+      },
+      { signal: this.unmountSignal },
+    );
+  }
+
+  readonly setToggleRef = (button: HTMLButtonElement | null) => {
+    if (button && this.restoreToggleFocus) {
+      this.restoreToggleFocus = false;
+      button.focus({ preventScroll: true });
+    }
+  };
+
   @actionBound
-  toggle() {
-    this.expanded = !this.expanded;
+  toggle({ currentTarget }: { currentTarget: HTMLButtonElement }) {
+    this.restoreToggleFocus =
+      this.resolved && currentTarget === document.activeElement;
+    this.expansionOverride = !this.expanded;
   }
 }

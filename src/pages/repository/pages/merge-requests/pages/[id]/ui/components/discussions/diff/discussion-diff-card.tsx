@@ -1,5 +1,6 @@
 import { Copy, FileCode } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
+import type { ReactElement } from 'react';
 import type { GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import { DiffFileCopyButton } from '@/shared/ui/git-diff/components/file/diff-file-copy-button';
@@ -13,9 +14,11 @@ export const DiscussionDiffCard = observer(
     threadUrl,
     getDiffContext,
     onOpenFile,
+    expandAction,
   }: Pick<DiscussionsProps, 'getDiffContext' | 'onOpenFile'> & {
     position: GitLabNotePositionDC;
     threadUrl?: string;
+    expandAction?: ReactElement | null;
   }) => {
     const { change, lines, loading, outdated, versionId } =
       getDiffContext(position);
@@ -42,6 +45,28 @@ export const DiscussionDiffCard = observer(
       (anchor.start === anchor.end
         ? t('discussion.line', { line: anchor.start })
         : t('discussion.lineRange', { start: anchor.start, end: anchor.end }));
+
+    const preview = lines.length ? (
+      <DiscussionDiffSnippet
+        path={path ?? ''}
+        lines={lines}
+        compact={Boolean(expandAction)}
+      />
+    ) : (
+      <div className="mr-discussion-diff-message">
+        <p>{t(loading ? 'diff.loadingDiff' : 'discussion.diffUnavailable')}</p>
+        {!loading && threadUrl && (
+          <a
+            className="mr-discussion-file-link"
+            href={threadUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('common.openInGitLab')}
+          </a>
+        )}
+      </div>
+    );
 
     return (
       <section className="mr-discussion-diff" aria-busy={loading}>
@@ -87,24 +112,16 @@ export const DiscussionDiffCard = observer(
           )}
         </div>
 
-        {lines.length ? (
-          <DiscussionDiffSnippet path={path ?? ''} lines={lines} />
-        ) : (
-          <div className="mr-discussion-diff-message">
-            <p>
-              {t(loading ? 'diff.loadingDiff' : 'discussion.diffUnavailable')}
-            </p>
-            {!loading && threadUrl && (
-              <a
-                className="mr-discussion-file-link"
-                href={threadUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t('common.openInGitLab')}
-              </a>
-            )}
-          </div>
+        <div
+          className={
+            expandAction && lines.length ? 'mr-discussion-preview' : undefined
+          }
+        >
+          {preview}
+          {lines.length > 0 && expandAction}
+        </div>
+        {!lines.length && expandAction && (
+          <div className="mr-discussion-preview">{expandAction}</div>
         )}
       </section>
     );

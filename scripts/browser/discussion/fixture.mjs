@@ -93,12 +93,15 @@ const patch = (oldPath, lines) => ({
   renamed_file: oldPath !== filePath, diff: lines.join('\n'),
 });
 const diffs = [patch(filePath, [
-  '@@ -180,3 +200,5 @@',
+  '@@ -178,6 +198,8 @@',
+  ' // earlier current context',
+  ' // setup',
   ' // current context',
   '+const useCurrentSession = true;',
   '+clearSessionOnSignOut(); // ' + 'longIdentifier'.repeat(30),
   ' return currentSession;',
   ' }',
+  ' // after current session',
 ])];
 const historicalDiffs = [patch(oldFilePath, [
   '@@ -17,4 +25,4 @@',

@@ -79,6 +79,29 @@ export async function checkDiscussion({ browser, base, check }) {
 
     step = 'show context and the selected lines for a current multiline review';
     const current = await inspect(body.current, selectedRow);
+    step = 'pin the desktop sidebar below the workbench header while discussion scrolls';
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const sidebarTop = await page.$eval('.mr-context-panel', panel => panel.getBoundingClientRect().top);
+    await page.evaluate(() => window.scrollBy({ top: 180, behavior: 'instant' }));
+    await page.waitForFunction(top => {
+      const panel = document.querySelector('.mr-context-panel').getBoundingClientRect();
+      const header = document.querySelector('.workbench-header').getBoundingClientRect();
+      return window.scrollY >= 170 && Math.abs(panel.top - top) <= 1 &&
+        Math.abs(panel.top - header.bottom) <= 1;
+    }, {}, sidebarTop);
+
+    step = 'keep the whole sidebar reachable in a short desktop window';
+    await page.setViewport({ width: 1280, height: 240 });
+    assert.ok(await page.$eval('.mr-context-panel', panel => {
+      const fits = panel.getBoundingClientRect().bottom <= innerHeight + 1;
+      panel.scrollTop = panel.scrollHeight;
+      const pipelines = panel.querySelector('[data-request-pipelines]').getBoundingClientRect();
+      return fits && panel.scrollTop > 0 && pipelines.bottom <= panel.getBoundingClientRect().bottom;
+    }));
+    await page.$eval('.mr-context-panel', panel => { panel.scrollTop = 0; });
+    await page.setViewport({ width: 1280, height: 800 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+
     const getReplyArea = () => current.waitForSelector(replyArea, { visible: true });
     const waitForEmptyReply = () => page.waitForFunction((item, input, submit) =>
       item.querySelector(input)?.value === '' && item.querySelector(submit)?.disabled === true,
@@ -118,15 +141,22 @@ export async function checkDiscussion({ browser, base, check }) {
     assert.deepEqual(historicalRows, [{ numbers: ['18', ''], code: 'skipLegacySessionChecks();' }]);
     await historical.waitForSelector(hintSelector);
 
-    step = 'show a previously resolved thread expanded by default';
-    const secondHistorical = await inspect(body.secondHistorical, selectedRow);
+    step = 'show a compact preview for a previously resolved thread';
+    const previewToggle = '.mr-discussion-preview-toggle[aria-expanded="false"]';
+    const secondHistorical = (await page.waitForFunction((toggle, row) =>
+      [...document.querySelectorAll('.mr-discussion-thread')]
+        .find(item => item.querySelector(toggle) && item.querySelector(row)),
+    {}, previewToggle, selectedRow)).asElement();
     assert.match(await secondHistorical.evaluate(item => item.innerText), /Thread resolved/);
-    assert.ok(await secondHistorical.$eval('.mr-discussion-toggle', toggle =>
-      toggle.getAttribute('aria-expanded') === 'true'));
+    assert.ok(await secondHistorical.evaluate((item, text) => !item.innerText.includes(text), body.secondHistorical));
+    assert.equal(await secondHistorical.$(replyArea), null);
     const [contextRow] = await snippet(secondHistorical);
     assert.deepEqual(contextRow.numbers, ['19', '27']);
     assert.match(contextRow.code, /auditHistoricalSession/);
     assert.equal(fixture.historyReads.length, 1, 'threads on the same historical version share one diff fetch');
+    await clickButton(secondHistorical, 'Read more');
+    await secondHistorical.waitForSelector(replyArea, { visible: true });
+    assert.ok(await secondHistorical.evaluate((item, text) => item.innerText.includes(text), body.secondHistorical));
 
     step = 'preserve unavailable and general notes';
     const unavailable = await inspect(body.unavailable, fileLabel);
@@ -260,17 +290,27 @@ export async function checkDiscussion({ browser, base, check }) {
     await page.waitForFunction((item, text) => item.innerText.includes(text), {}, current, body.reply);
     await waitForEmptyReply();
 
-    step = 'keep comments and replies visible when resolving and reopening a thread';
+    step = 'limit resolved threads to seven preview rows and restore the full thread on demand';
     const waitForThreadState = resolved => page.waitForFunction((item, resolved, text, reply) =>
       Boolean(item.querySelector('.mr-discussion-resolved')) === resolved &&
       item.querySelector('.mr-discussion-toggle')?.getAttribute('aria-expanded') === 'true' &&
       item.innerText.includes(text) && item.innerText.includes(reply),
     {}, current, resolved, body.current, body.reply);
     await clickButton(current, 'Resolve thread');
+    await current.waitForSelector(previewToggle, { visible: true });
+    assert.equal(await current.$(replyArea), null);
+    assert.equal(await current.$$eval(diffRow, rows => rows.length), 7);
+    assert.ok(await current.$eval('.mr-discussion-preview', preview =>
+      getComputedStyle(preview, '::after').backgroundImage.startsWith('linear-gradient')));
+    const expand = await current.waitForSelector(previewToggle, { visible: true });
+    await expand.focus();
+    await page.keyboard.press('Enter');
     await waitForThreadState(true);
+    assert.ok(await current.$eval('.mr-discussion-toggle', button => button === document.activeElement));
+    assert.equal(await current.$$eval(diffRow, rows => rows.length), 8);
     await clickButton(current, 'Collapse thread');
     await page.waitForFunction((item, text) => !item.innerText.includes(text), {}, current, body.current);
-    await clickButton(current, 'Expand thread');
+    await clickButton(current, 'Read more');
     await waitForThreadState(true);
     await clickButton(current, 'Reopen thread');
     await waitForThreadState(false);
@@ -281,6 +321,7 @@ export async function checkDiscussion({ browser, base, check }) {
 
     step = 'keep the thread resolved and preserve the draft after a rejected reply';
     await clickButton(current, 'Resolve thread');
+    await clickButton(current, 'Read more');
     await waitForThreadState(true);
     fixture.rejectNextReply();
     await (await getReplyArea()).type(body.reopeningReply);

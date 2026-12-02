@@ -242,8 +242,43 @@
   background: var(--color-canvas-emphasis);
 }
 
-.mr-discussion-toggle[aria-expanded="false"] svg {
+.mr-discussion-toggle:not(.mr-discussion-preview-toggle)[aria-expanded="false"] svg {
   transform: rotate(-90deg);
+}
+
+.mr-discussion-preview {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mr-discussion-preview > * {
+  grid-area: 1 / 1;
+}
+
+.mr-discussion-preview::after {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 100%;
+  max-height: 3rem;
+  background: linear-gradient(transparent, var(--color-canvas-overlay));
+  content: "";
+  pointer-events: none;
+}
+
+.mr-discussion-preview .mr-discussion-preview-toggle {
+  z-index: 1;
+  align-self: end;
+  justify-self: center;
+  margin-block: 0.25rem;
+  background: var(--color-canvas-overlay);
+  padding-inline: 0.625rem;
+}
+
+.mr-discussion-preview .mr-discussion-preview-toggle:hover {
+  background: var(--color-canvas-emphasis);
 }
 
 .mr-discussion-resolved,

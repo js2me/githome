@@ -54,6 +54,19 @@ export const DiscussionThread = withPropsViewModel(
     const position = getDiscussionPosition(discussion);
     const threaded =
       Boolean(position) || (!discussion.individual_note && !firstNote.system);
+    const compact = threaded && resolved && !expanded;
+    const expandAction = compact ? (
+      <button
+        ref={model.setToggleRef}
+        className="mr-discussion-preview-toggle mr-discussion-toggle"
+        type="button"
+        aria-expanded={false}
+        onClick={model.toggle}
+      >
+        <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+        {t('review.expandDescription')}
+      </button>
+    ) : null;
     const canResolve = canToggleDiscussionResolution(discussion);
     const canReply =
       threaded && !discussion.individual_note && onReplyDiscussion;
@@ -98,15 +111,18 @@ export const DiscussionThread = withPropsViewModel(
                   {t('review.threadResolved')}
                 </span>
               )}
-              <button
-                className="mr-discussion-toggle"
-                type="button"
-                aria-expanded={expanded}
-                onClick={model.toggle}
-              >
-                <ChevronDown className="size-3.5 shrink-0" aria-hidden />
-                {t(expanded ? 'diff.collapseThread' : 'diff.expandThread')}
-              </button>
+              {!compact && (
+                <button
+                  ref={model.setToggleRef}
+                  className="mr-discussion-toggle"
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={model.toggle}
+                >
+                  <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+                  {t(expanded ? 'diff.collapseThread' : 'diff.expandThread')}
+                </button>
+              )}
             </header>
           )}
 
@@ -120,7 +136,11 @@ export const DiscussionThread = withPropsViewModel(
               }
               getDiffContext={getDiffContext}
               onOpenFile={onOpenFile}
+              expandAction={expandAction}
             />
+          )}
+          {!position && expandAction && (
+            <div className="mr-discussion-preview">{expandAction}</div>
           )}
 
           {(!threaded || expanded) && (
