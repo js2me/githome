@@ -1528,6 +1528,12 @@ try {
       cards.some(text => text.includes('group/platform/beta') && text.includes('Запрошены правки') && !text.includes('Одобрено'));
   }, { timeout: 5000 }, rows);
   check('home review badges distinguish identical MR numbers in different projects', true);
+  check('home MR rows highlight only the repository name in a nested path',
+    await page.$eval(`${rows} [title="group/platform/beta"]`, path => {
+      const repo = path.querySelector('.home-request-repository');
+      return path.textContent === 'group/platform/beta' && repo?.textContent === 'beta' &&
+        getComputedStyle(repo).color !== getComputedStyle(path).color;
+    }));
   await page.click('button::-p-text(Мои MR)');
   await page.waitForFunction(selector => [...document.querySelectorAll(selector)].some(row =>
     row.innerText.includes('Refine navigation') && row.innerText.includes('Не решено')), { timeout: 5000 }, rows);
@@ -1566,7 +1572,7 @@ check('home: MR rows include branches and update times', await page.$$eval('.hom
   rows.length > 0 && rows.every(row => row.querySelector('time[datetime]') && row.innerText.includes('→'))));
 await page.type('.home-project-search input', 'alpha');
 check('the project panel filters loaded projects', await page.$$eval('.home-project-row', rows => rows.length === 1 && rows[0].textContent.includes('group/alpha')));
-check('click project row', await clickByText('alpha'));
+await page.click('.home-project-row');
 await sleep(4000);
 check('repository page opened', page.url().includes('/repository/1'));
 
@@ -1703,7 +1709,8 @@ try {
 const workspace = 'aside[aria-label="Рабочая область"]';
 const workspaceTrigger = `${workspace} button[aria-expanded]`;
 const workspaceTree = `${workspace} nav[aria-label="Навигационное дерево"]`;
-const workspaceOption = 'button[data-workbench-tab-option]';
+const workspaceOption = 'button[data-workbench-option]';
+const workspaceTabOption = 'button[data-workbench-option="tab"]';
 const waitForWorkspace = (expanded) => page.waitForSelector(
   `${workspace}[data-expanded="${expanded}"]`, { timeout: 3000 },
 );
@@ -1845,13 +1852,19 @@ try {
 await page.click(`${workspaceTree} button[aria-label="Свернуть platform"]`);
 check('workspace subgroups can be collapsed',
   !(await page.$(`${workspaceTree} button[title="group/platform/beta"]`)));
+await page.keyboard.press('ArrowUp');
+check('workspace arrows move from a group toggle to the previous visible row',
+  await page.$eval(workspaceTree, (nav, selector) => [...nav.querySelectorAll(selector)].at(-1) === document.activeElement, workspaceTabOption));
 await page.keyboard.press('ArrowDown');
-check('workspace arrows skip folders, close buttons and collapsed descendants',
-  await page.$eval(workspaceTree, (nav, selector) => nav.querySelector(selector) === document.activeElement, workspaceOption));
+await page.keyboard.press('ArrowDown');
+check('workspace arrows focus the group label and skip collapsed descendants',
+  await page.$eval(`${workspaceTree} button[title="group/platform"]`, button => button === document.activeElement));
 await page.click(`${workspaceTree} button[aria-label="Развернуть platform"]`);
-await page.click(`${workspaceTree} button[title="group/platform"]`);
+await page.keyboard.press('ArrowUp');
+await page.keyboard.press('ArrowDown');
+await page.keyboard.press('Enter');
 await page.waitForFunction(() => decodeURIComponent(location.pathname) === '/group/group/platform', { timeout: 5000 });
-check('clicking a subgroup opens its GitLab group page', true);
+check('pressing Enter on a focused subgroup opens its GitLab group page', true);
 await openWorkspace();
 
 await leaveWorkspace();
@@ -1862,7 +1875,7 @@ await page.focus(workspaceTrigger);
 await page.keyboard.press('Enter');
 await waitForWorkspace(true);
 check('opening the workspace picker with Enter focuses its first available tab',
-  await page.$eval(workspaceTree, (nav, selector) => nav.querySelector(selector) === document.activeElement, workspaceOption));
+  await page.$eval(workspaceTree, (nav, selector) => nav.querySelector(selector) === document.activeElement, workspaceTabOption));
 await page.focus(workspaceTrigger);
 const rowCount = await page.$eval(workspaceTree, (nav, selector) => {
   nav.style.maxHeight = '120px';
@@ -1875,7 +1888,7 @@ const workspaceFocus = () => page.$eval(workspaceTree, (nav, selector) => {
   const panel = nav.getBoundingClientRect();
   return {
     index: [...nav.querySelectorAll(selector)].indexOf(active),
-    primary: row?.firstElementChild === active,
+    primary: row?.querySelector(selector) === active,
     visible: bounds?.top >= panel.top - 1 && bounds?.bottom <= panel.bottom + 1,
     scrollTop: nav.scrollTop,
     pageScroll: window.scrollY,
@@ -1891,7 +1904,7 @@ await page.keyboard.press('ArrowDown');
 const bottomFocus = await workspaceFocus();
 await page.keyboard.press('ArrowUp');
 const previousFocus = await workspaceFocus();
-check('workspace arrows focus only tabs, clamp at the ends and scroll only the panel',
+check('workspace arrows focus group, project and tab labels, clamp at the ends and scroll only the panel',
   rowCount > 1 && visited.every((focus, index) =>
     focus.index === index && focus.primary && focus.visible && focus.pageScroll === pageBeforeArrows) &&
   bottomFocus.index === rowCount - 1 && bottomFocus.scrollTop > 0 &&
@@ -1920,7 +1933,7 @@ await page.focus('.workbench-brand');
 await toggleWorkspaceShortcut();
 await waitForWorkspace(true);
 check('workspace shortcut opens the panel and focuses the list',
-  await page.$eval(workspaceTree, (nav, selector) => nav.querySelector(selector) === document.activeElement, workspaceOption));
+  await page.$eval(workspaceTree, (nav, selector) => nav.querySelector(selector) === document.activeElement, workspaceTabOption));
 await toggleWorkspaceShortcut();
 await waitForWorkspace(false);
 check('pressing the workspace shortcut again closes it and focuses the trigger',

@@ -2,7 +2,7 @@ import { actionBound, observable, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 
 const rowSelector = '[data-workbench-row]';
-const tabSelector = 'button[data-workbench-tab-option]:not(:disabled)';
+const optionSelector = 'button[data-workbench-option]:not(:disabled)';
 
 export class WorkbenchPickerModel {
   readonly root = createRef<HTMLElement>();
@@ -64,8 +64,13 @@ export class WorkbenchPickerModel {
           return;
         }
         if (!this.expanded) return;
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          this.moveTabFocus(event, event.key === 'ArrowDown' ? 1 : -1);
+        if (
+          event.key === 'ArrowDown' ||
+          event.key === 'ArrowUp' ||
+          event.key === 'ArrowLeft' ||
+          event.key === 'ArrowRight'
+        ) {
+          this.moveFocus(event, event.key);
           return;
         }
         if (event.key !== 'Escape') return;
@@ -78,7 +83,10 @@ export class WorkbenchPickerModel {
     );
   }
 
-  private moveTabFocus(event: KeyboardEvent, direction: 1 | -1) {
+  private moveFocus(
+    event: KeyboardEvent,
+    key: 'ArrowDown' | 'ArrowUp' | 'ArrowLeft' | 'ArrowRight',
+  ) {
     const nav = this.navigation.current;
     const active = document.activeElement;
     if (
@@ -93,44 +101,84 @@ export class WorkbenchPickerModel {
     )
       return;
 
-    const tabs = this.visibleTabs(nav);
-    if (!tabs.length) return;
-    const focusedRow = active?.closest(rowSelector);
-    const focusedIndex = tabs.findIndex(
-      (tab) => tab.parentElement === focusedRow,
+    const row = active?.closest(rowSelector);
+    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      if (row && nav.contains(row)) this.moveBranchFocus(event, nav, row, key);
+      return;
+    }
+
+    const options = this.visibleOptions(nav);
+    if (!options.length) return;
+    const focusedIndex = options.findIndex(
+      (option) => option.parentElement === row,
     );
     const index =
       focusedIndex >= 0
         ? focusedIndex
-        : tabs.findIndex((tab) => tab.getAttribute('aria-current') === 'page');
-    const next =
-      index < 0
-        ? direction === 1
-          ? 0
-          : tabs.length - 1
-        : Math.min(tabs.length - 1, Math.max(0, index + direction));
+        : options.findIndex(
+            (option) => option.getAttribute('aria-current') === 'page',
+          );
+    const last = options.length - 1;
+    const down = key === 'ArrowDown';
+    const next = index < 0 ? (down ? 0 : last) : index + (down ? 1 : -1);
     event.preventDefault();
-    this.focusTab(nav, tabs[next]);
+    this.focusOption(nav, options[Math.max(0, Math.min(last, next))]);
   }
 
-  private visibleTabs(nav: HTMLElement) {
-    return [...nav.querySelectorAll<HTMLButtonElement>(tabSelector)].filter(
-      (tab) => tab.getClientRects().length > 0,
+  private moveBranchFocus(
+    event: KeyboardEvent,
+    nav: HTMLElement,
+    row: Element,
+    key: 'ArrowLeft' | 'ArrowRight',
+  ) {
+    const toggle = row.querySelector<HTMLButtonElement>(
+      'button[aria-expanded][aria-controls]',
+    );
+    const expanded = toggle?.getAttribute('aria-expanded') === 'true';
+    const right = key === 'ArrowRight';
+
+    if (toggle && expanded !== right) {
+      event.preventDefault();
+      this.focusOption(
+        nav,
+        row.querySelector<HTMLButtonElement>(optionSelector),
+      );
+      toggle.click();
+      return;
+    }
+
+    const destination = right
+      ? expanded
+        ? row.nextElementSibling
+        : null
+      : row.closest('li')?.parentElement?.previousElementSibling;
+    const next = destination?.querySelector<HTMLButtonElement>(optionSelector);
+    if (!next) return;
+    event.preventDefault();
+    this.focusOption(nav, next);
+  }
+
+  private visibleOptions(nav: HTMLElement) {
+    return [...nav.querySelectorAll<HTMLButtonElement>(optionSelector)].filter(
+      (option) => option.getClientRects().length > 0,
     );
   }
 
   private focusCurrentTab(nav: HTMLElement) {
-    const tabs = this.visibleTabs(nav);
-    this.focusTab(
+    const options = this.visibleOptions(nav);
+    this.focusOption(
       nav,
-      tabs.find((tab) => tab.getAttribute('aria-current') === 'page') ??
-        tabs[0],
+      options.find(
+        (option) => option.getAttribute('aria-current') === 'page',
+      ) ??
+        options.find((option) => option.dataset.workbenchOption === 'tab') ??
+        options[0],
     );
   }
 
-  private focusTab(nav: HTMLElement, tab?: HTMLButtonElement) {
-    (tab ?? nav).focus({ preventScroll: true });
-    const row = tab?.parentElement;
+  private focusOption(nav: HTMLElement, option?: HTMLButtonElement | null) {
+    (option ?? nav).focus({ preventScroll: true });
+    const row = option?.parentElement;
     if (!row) return;
 
     const { top, bottom } = row.getBoundingClientRect();

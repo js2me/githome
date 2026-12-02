@@ -308,6 +308,11 @@
   grid-area: content;
 }
 
+.home-request-repository {
+  color: var(--color-fg-default);
+  color: color-mix(in srgb, var(--color-fg-muted) 68%, var(--color-fg-default));
+}
+
 .home-request-chevron {
   grid-area: chevron;
 }

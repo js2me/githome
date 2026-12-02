@@ -50,7 +50,7 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
     >
       <button
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2"
-        data-workbench-tab-option
+        data-workbench-option="tab"
         type="button"
         title={account ? `${label} · ${account}` : label}
         aria-current={isActive ? 'page' : undefined}

@@ -214,10 +214,12 @@ try {
     await page.setViewport(desktopViewport);
   }
 
-  stage = 'select a workspace tab with Arrow Up, Arrow Down and Enter';
+  stage = 'navigate workspace groups, projects and tabs with the arrow keys';
   const workspaceTrigger = '.workbench-picker .workbench-picker-button';
   const workspacePopup = '.workbench-picker nav[aria-label="Navigation tree"]';
-  const option = (title) => `${workspacePopup} button[data-workbench-tab-option][title^="${title}"]`;
+  const option = (title) => `${workspacePopup} button[title^="${title}"]`;
+  const betaGroup = 'team · beta.gitlab.test';
+  const betaProject = 'team/demo · beta.gitlab.test';
   const waitFocus = (selector) => page.waitForFunction(
     (selector) => document.activeElement?.matches(selector), {}, selector,
   );
@@ -226,15 +228,18 @@ try {
   await page.waitForSelector(workspacePopup, { visible: true });
   await waitFocus(tab('Review beta'));
   for (const [key, title] of [
-    ['ArrowUp', 'Review alpha'], ['ArrowUp', 'Review alpha'],
-    ['ArrowDown', 'Review beta'], ['ArrowDown', 'Review beta'],
-    ['ArrowUp', 'Review alpha'],
+    ['ArrowUp', betaProject], ['ArrowUp', betaGroup], ['ArrowLeft', betaGroup],
+    ['ArrowDown', betaGroup], ['ArrowRight', betaGroup], ['ArrowRight', betaProject],
+    ['ArrowRight', 'Review beta'], ['ArrowLeft', betaProject],
+    ['ArrowUp', betaGroup], ['ArrowUp', 'Review alpha'],
   ]) {
     await page.keyboard.press(key);
-    await waitFocus(option(title));
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('title'));
+    assert.ok(focused?.startsWith(title), `${key}: expected ${title}, focused ${focused}`);
     assert.equal(page.url(), url(reviewPath, 'beta'));
-    assert.equal(await page.$eval(option('Review beta'), (button) => button.getAttribute('aria-current')), 'page');
+    if (key === 'ArrowLeft' && title === betaGroup) assert.equal(await page.$(option('Review beta')), null);
   }
+  assert.equal(await page.$eval(option('Review beta'), (button) => button.getAttribute('aria-current')), 'page');
   await page.keyboard.press('Enter');
   await page.waitForSelector(workspacePopup, { hidden: true });
   await heading('Review alpha');
@@ -246,7 +251,7 @@ try {
   await page.keyboard.press('Enter');
   await waitFocus(option('Review alpha'));
   await page.keyboard.press('ArrowDown');
-  await waitFocus(option('Review beta'));
+  await waitFocus(option(betaGroup));
   await page.keyboard.press('Escape');
   await page.waitForSelector(workspacePopup, { hidden: true });
   await waitFocus(workspaceTrigger);

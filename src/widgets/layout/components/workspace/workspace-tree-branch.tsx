@@ -64,7 +64,8 @@ export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
         </button>
         <button
           aria-label={t('navigation.open2', { v1: name || label })}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md py-1.5 pr-2 text-left font-semibold text-xs hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md py-1.5 pr-2 text-left font-semibold text-xs hover:text-brand focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2"
+          data-workbench-option="branch"
           title={name || label}
           type="button"
           onClick={() => {
