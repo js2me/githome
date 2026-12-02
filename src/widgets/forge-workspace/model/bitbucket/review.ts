@@ -1,8 +1,13 @@
 import { actionBound, computed, observable, runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { Comment } from '@/shared/api/bitbucket/comment';
+import {
+  isBitbucketFullCommitHash,
+  isBitbucketShortCommitHash,
+} from '@/shared/api/bitbucket/review/commit';
 import { bitbucketDiscussions } from '@/shared/api/bitbucket/review/discussions';
 import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
+import { codexEnabledKey } from '@/shared/lib/ai/preferences';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
@@ -41,6 +46,48 @@ export class BitbucketReviewModel extends BitbucketReviewScope {
     ({ bitbucket, resource, revision }, signal) =>
       bitbucket.listChanges(resource, revision, signal),
   );
+
+  @computed private get aiScope() {
+    return typeof window !== 'undefined' &&
+      window.githomeAi &&
+      codexEnabledKey.value
+      ? this.scope
+      : null;
+  }
+
+  private readonly fullReviewHead = createScopedQuery({
+    scope: () => {
+      const scope = this.aiScope;
+      return scope && isBitbucketShortCommitHash(scope.revision.head)
+        ? scope
+        : null;
+    },
+    disabledKey: ['bitbucket-review-head', null],
+    abortSignal: this.workspace.unmountSignal,
+    queryKey: (scope) =>
+      keyFor(
+        scope,
+        'resolved-head',
+        scope.revision.headRepository ?? scope.resource.repositoryId,
+        scope.revision.base,
+        scope.revision.head,
+      ),
+    queryFn: ({ bitbucket, resource, revision }, signal) =>
+      bitbucket.resolveCommitHash(
+        revision.headRepository ?? resource.repositoryId,
+        revision.head,
+        signal,
+      ),
+    queryOptions: { retry: false, staleTime: Infinity },
+  });
+
+  @computed get aiHeadRevision() {
+    const head = this.aiScope?.revision.head;
+    if (!head) return undefined;
+    return isBitbucketFullCommitHash(head)
+      ? head.toLowerCase()
+      : this.fullReviewHead.data;
+  }
 
   readonly comments = this.query(
     (scope) => keyFor(scope, 'inline-comments'),

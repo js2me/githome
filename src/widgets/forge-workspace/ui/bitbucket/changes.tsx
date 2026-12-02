@@ -10,6 +10,7 @@ export const BitbucketChanges = observer(
     const { scope, changes, comments, pending, error } = model;
     const request = model.workspace.pullRequest.data;
     if (!scope) return <p role="alert">{t('diff.couldNotLoadDiff2')}</p>;
+    const aiRevision = model.aiHeadRevision;
 
     return (
       <CodeReview
@@ -36,7 +37,7 @@ export const BitbucketChanges = observer(
                       model.workspace.globals.stores.settings.activeForgeItem,
                     repository: scope.resource.repositoryId,
                     number: scope.resource.number,
-                    revision: scope.revision.head,
+                    revision: aiRevision,
                     baseRevision: scope.revision.base,
                     title: request.title,
                     description: request.description,

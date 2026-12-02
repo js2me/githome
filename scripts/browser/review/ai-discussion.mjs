@@ -37,10 +37,14 @@ try {
       activeId: 'review',
     }));
     window.aiRequests = [];
+    window.aiCancelled = [];
     const listeners = new Set();
     window.githomeAi = {
       status: async () => ({ installed: true, loggedIn: true, version: '0.170.0' }),
-      cancel: async () => {},
+      cancel: async (requestId) => {
+        window.aiCancelled.push(requestId);
+        window.finishAiTurn('cancelled');
+      },
       subscribe: listener => {
         listeners.add(listener);
         return () => listeners.delete(listener);
@@ -49,7 +53,8 @@ try {
         window.aiRequests.push(request);
         for (const notify of listeners) notify({ requestId: request.requestId, type: 'running' });
         for (const notify of listeners) notify({ requestId: request.requestId, type: 'delta', delta: 'Reading the selected change' });
-        await new Promise(resolve => { window.finishAiTurn = resolve; });
+        const status = await new Promise(resolve => { window.finishAiTurn = resolve; });
+        if (status === 'cancelled') return { status };
         return { status: 'ok', threadId: request.threadId ?? 'test-thread', text: 'Answer from mock Codex' };
       },
     };
@@ -91,8 +96,25 @@ try {
   assert.deepEqual(inline.selectedLines, ['+201', '+201']);
   assert.match(inline.diff, /useCurrentSession/);
   assert.doesNotMatch(inline.diff, /clearSessionOnSignOut/);
+  await page.$eval(`${thread} button:not([aria-label])`, button => button.click());
+  await page.waitForSelector(question);
+  assert.equal(await page.evaluate(() => window.aiCancelled[0]), await page.evaluate(() => window.aiRequests[1].requestId));
+  assert.equal(await page.$eval(question, field => field.value), 'Why was this change needed?');
+  await page.$eval(`${thread} header button`, button => button.click());
+
+  await page.$$eval(`${file} .git-diff-comment-button:not(.git-diff-ai-button)`, buttons => {
+    buttons[1].click();
+    buttons[2].dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+  });
+  await page.$$eval(lineAction, buttons => buttons[2].click());
+  await page.waitForSelector(question);
+  await page.$eval(send, button => button.click());
+  await page.waitForFunction(() => window.aiRequests.length === 3);
+  const range = await page.evaluate(() => JSON.parse(window.aiRequests[2].context));
+  assert.deepEqual(range.selectedLines, ['+201', '+202']);
+  assert.match(range.diff, /useCurrentSession[\s\S]*clearSessionOnSignOut/);
   assert.deepEqual(fixture.writes, []);
-  console.log('✓ AI file and line threads stream, reopen, and never post to GitLab');
+  console.log('✓ AI file, line and range threads stream, reopen, cancel, and never post to GitLab');
 } finally {
   await browser.close();
 }
