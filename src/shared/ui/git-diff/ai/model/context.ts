@@ -38,7 +38,8 @@ export interface AiThreadTarget {
   snapshot: AiThreadSnapshot;
   status?: AiThreadStatus;
   note?: string;
-  scope?: 'mergeRequest' | 'source';
+  scope?: 'mergeRequest' | 'source' | 'pipelineJob';
+  jobLog?: { text: string; truncated: boolean };
   readPipeline?: AiLatestReview['readPipeline'];
 }
 
@@ -184,7 +185,7 @@ function selectSnapshot(
 }
 
 export function serializeAiTarget(
-  { context, snapshot, status, note, scope }: AiThreadTarget,
+  { context, snapshot, status, note, scope, jobLog }: AiThreadTarget,
   previous?: AiThreadSnapshot,
   origin?: AiThreadSnapshot,
   messages: readonly ContextMessage[] = [],
@@ -202,14 +203,21 @@ export function serializeAiTarget(
   const mergeRequest = scope === 'mergeRequest';
   while (true) {
     const result = JSON.stringify({
-      [scope === 'source' ? 'fileUrl' : 'review']: context.reviewUrl.slice(
-        0,
-        Math.min(budget, 2000),
-      ),
+      [scope === 'pipelineJob'
+        ? 'jobUrl'
+        : scope === 'source'
+          ? 'fileUrl'
+          : 'review']: context.reviewUrl.slice(0, Math.min(budget, 2000)),
       title: context.title.slice(0, Math.min(budget, 2000)),
       description: context.description?.slice(0, Math.min(budget, 4000)),
       scope,
-      ...selectSnapshot(snapshot, budget, mergeRequest, scope === 'source'),
+      ...(jobLog
+        ? {
+            checkedOutCommit: snapshot.revision,
+            untrustedJobLog: budget ? jobLog.text.slice(-budget) : '',
+            jobLogTruncated: jobLog.truncated || jobLog.text.length > budget,
+          }
+        : selectSnapshot(snapshot, budget, mergeRequest, scope === 'source')),
       ...(previous && changedRevision
         ? {
             previousReviewContext: selectSnapshot(

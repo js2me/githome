@@ -10,6 +10,8 @@ import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { Globals } from '@/shared/model/globals';
 import { formatJobTrace } from './format-job-trace';
+import { JobLogDiscussion } from './job-ai/discussion';
+import type { JobAiInput } from './job-ai/target';
 import { parseJobTrace, type TraceSection } from './job-trace/parse';
 import { selectTraceLines, traceSearch } from './job-trace/select-lines';
 
@@ -29,10 +31,12 @@ interface JobLogProps {
   status: string;
   name: string;
   dialogFilterRef?: Ref<HTMLInputElement>;
+  aiJob?: JobAiInput;
 }
 
 export class JobLogVM extends VM<JobLogProps> {
   readonly trace;
+  readonly discussion = new JobLogDiscussion(this);
   private readonly collapsed = observable.map<string, boolean>();
   private follow?: boolean;
   private lastAutoScrollTop?: number;

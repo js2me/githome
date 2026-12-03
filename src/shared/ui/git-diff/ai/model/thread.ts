@@ -238,7 +238,10 @@ export class AiDiscussionThread {
       if (canEdit || publish)
         mutationSignal?.addEventListener('abort', this.cancel, { once: true });
       const { original, latest, history } = this.record;
-      const isolated = Boolean(publish || canEdit || readPipeline);
+      // Job output can change between turns and must be included each time.
+      const isolated = Boolean(
+        publish || canEdit || readPipeline || target.jobLog,
+      );
       // Codex cannot replace instructions or add tools in a live native thread.
       const threadId =
         !isolated &&

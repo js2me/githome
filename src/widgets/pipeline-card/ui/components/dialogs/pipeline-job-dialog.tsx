@@ -163,6 +163,12 @@ export const PipelineJobDialog = observer(
                   jobId={job.id}
                   name={job.name}
                   status={job.status}
+                  aiJob={{
+                    job,
+                    projectPath: model.projectPath,
+                    pipelineId: model.pipelineId,
+                    pipeline: model.pipeline,
+                  }}
                 />
               )}
         </div>

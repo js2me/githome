@@ -30,6 +30,7 @@ export const DiffAiThread = observer(
     anchor = thread.anchor,
     detached,
     mergeRequest,
+    jobLog,
     focus,
     onClose,
     onSubmit,
@@ -38,6 +39,7 @@ export const DiffAiThread = observer(
     anchor?: AiAnchor;
     detached?: boolean;
     mergeRequest?: boolean;
+    jobLog?: boolean;
     focus?: boolean;
     onClose?: () => void;
     onSubmit: () => void;
@@ -54,8 +56,9 @@ export const DiffAiThread = observer(
     const statusKey =
       (status ? statusKeys[status] : undefined) ??
       (detached ? 'ai.fragmentUnattached' : undefined);
-    const title = t(mergeRequest ? 'ai.chatTitle' : 'ai.privateThread');
-    const label = mergeRequest
+    const standalone = mergeRequest || jobLog;
+    const title = t(standalone ? 'ai.chatTitle' : 'ai.privateThread');
+    const label = standalone
       ? t('ai.chatLocal')
       : !anchor
         ? t('ai.fileAnchor')
@@ -65,9 +68,9 @@ export const DiffAiThread = observer(
 
     return (
       <section
-        className={`w-full min-w-0 max-w-full border-info-border bg-info-surface px-3.5 py-3 text-sm ${mergeRequest ? 'rounded-lg border' : 'git-diff-discussion border-t'}`}
+        className={`w-full min-w-0 max-w-full border-info-border bg-info-surface px-3.5 py-3 text-sm ${standalone ? 'rounded-lg border' : 'git-diff-discussion border-t'}`}
         aria-label={title}
-        data-ai-diff-thread={mergeRequest ? undefined : ''}
+        data-ai-diff-thread={standalone ? undefined : ''}
         data-ai-mr-chat={mergeRequest ? '' : undefined}
       >
         <header className="mb-2 flex items-center gap-2">

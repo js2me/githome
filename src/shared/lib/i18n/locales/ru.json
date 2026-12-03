@@ -710,6 +710,7 @@
   "pipelines.clearFilters": "Сбросить фильтры",
   "pipelines.closePipelineDetails": "Закрыть детали пайплайна",
   "pipelines.copyJobLink": "Скопировать ссылку на задачу",
+  "pipelines.aiSuggestedQuestion": "Что произошло в этой задаче? Объясни результат по логу.",
   "pipelines.copyJobLog": "Скопировать лог",
   "pipelines.copyLink": "Скопировать ссылку",
   "pipelines.couldNotIdentifyCurrentUser": "Не удалось определить текущего пользователя GitLab",

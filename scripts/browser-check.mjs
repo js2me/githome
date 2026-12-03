@@ -10,6 +10,7 @@
  *         GITHOME_PIPELINE_ENVIRONMENTS=1 runs only the MR environments and deployment history check
  *         GITHOME_PIPELINE_PARITY=1 runs only the GitLab pipeline parity check
  *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
+ *         GITHOME_JOB_DISCUSSION=1 runs only the AI job log check
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
  *         GITHOME_REVIEW_CARD=1 runs only the responsive review card checks
  *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
@@ -77,6 +78,7 @@ const reviewPerf = process.env.GITHOME_REVIEW_PERF === '1';
 const pipelineEnvironmentsOnly = process.env.GITHOME_PIPELINE_ENVIRONMENTS === '1';
 const pipelineParityOnly = process.env.GITHOME_PIPELINE_PARITY === '1';
 const jobTraceOnly = process.env.GITHOME_JOB_TRACE === '1';
+const jobDiscussionOnly = process.env.GITHOME_JOB_DISCUSSION === '1';
 const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
 const reviewCardOnly = process.env.GITHOME_REVIEW_CARD === '1';
 const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
@@ -253,7 +255,7 @@ const betaRequest = {
 };
 const pipeline = {
   id: 4821, iid: 31, project_id: 1, status: 'success', ref: 'refs/merge-requests/156/head',
-  source: 'merge_request_event', sha: 'head-sha', duration: 82,
+  source: 'merge_request_event', sha: jobDiscussionOnly ? 'a'.repeat(40) : 'head-sha', duration: 82,
   web_url: 'https://gitlab.mock/group/alpha/-/pipelines/4821', created_at: '2026-07-27T08:00:00Z',
 };
 const pipelineParityFixture = createPipelineParityFixture(pipeline);
@@ -1005,7 +1007,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !jobTraceOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly) {
+if (!reviewPerf && !jobTraceOnly && !jobDiscussionOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1503,6 +1505,31 @@ if (pipelineEnvironmentsOnly) {
     check('pipeline environments have no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {
     check('pipeline environments and deployment history', false, String(error));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
+
+if (jobDiscussionOnly) {
+  try {
+    await page.evaluateOnNewDocument(() => {
+      localStorage.setItem('githome:codex-enabled', 'true');
+      window.githomeAi = {
+        status: async () => ({ installed: true, loggedIn: true }),
+        models: async () => [],
+        subscribe: () => () => {},
+        cancel: async () => {},
+        run: async (request) => {
+          window.jobDiscussionRequest = request;
+          return { status: 'ok', threadId: 'job-chat', text: 'Разбор лога готов' };
+        },
+      };
+    });
+    await checkJobDiscussion();
+    check('job discussion has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } catch (error) {
+    check('AI job log discussion', false, error.stack ?? String(error));
   } finally {
     await browser.close();
   }
@@ -4541,6 +4568,42 @@ try {
   check('private repository README images', false, String(error));
 } finally {
   testReadmeImages = false;
+}
+
+async function checkJobDiscussion() {
+  const jobDialog = 'dialog.pipeline-job-dialog[open]';
+  const logFilter = `${jobDialog} input[aria-label="Фильтр строк лога"]`;
+  for (const width of [1280, 320]) {
+    await page.setViewport({ width, height: 640, isMobile: width === 320, hasTouch: width === 320 });
+    await page.goto(BASE + '/repository/1/pipelines', { waitUntil: 'networkidle0' });
+    await page.locator('button[aria-label="Открыть пайплайн #4821"]').click();
+    await page.locator('dialog[open] button[aria-label="Лог задания test-1"]').click();
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Tests passed'),
+      { timeout: 5000 }, `${jobDialog} .job-trace`);
+    const discuss = `${jobDialog} button[aria-haspopup="dialog"]`;
+    const chat = 'dialog[aria-label="Чат с Codex · test-1"]';
+    await page.locator(logFilter).fill('no matching lines');
+    await page.click(discuss);
+    await page.waitForSelector(`${chat} textarea[aria-label="Вопрос к Codex"]`);
+    await page.click(`${chat} button[type="submit"]`);
+    await page.waitForFunction(selector =>
+      document.querySelector(selector)?.textContent.includes('Разбор лога готов'),
+    { timeout: 3000 }, chat);
+    check(`AI receives the selected job's unfiltered log at ${width}px`,
+      await page.evaluate(() => {
+        const request = window.jobDiscussionRequest;
+        const context = JSON.parse(request.context);
+        return context.scope === 'pipelineJob' && context.title === 'test-1' &&
+          context.untrustedJobLog.includes('Tests passed') &&
+          !request.canEdit && !request.canPublishComment;
+      }));
+    if (width === 320) await page.click(`${chat} button[aria-label="Закрыть"]`);
+    else await page.keyboard.press('Escape');
+    await page.waitForFunction(selector => !document.querySelector(selector),
+      { timeout: 3000 }, chat);
+    check(`closing the AI chat returns focus to the job log at ${width}px`,
+      await page.$eval(discuss, button => document.activeElement === button));
+  }
 }
 
 async function checkPipelineJobTrace() {

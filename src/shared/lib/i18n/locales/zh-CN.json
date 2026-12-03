@@ -695,6 +695,7 @@
   "pipelines.clearFilters": "清除筛选",
   "pipelines.closePipelineDetails": "关闭流水线详情",
   "pipelines.copyJobLink": "复制作业链接",
+  "pipelines.aiSuggestedQuestion": "这个任务中发生了什么？请根据日志解释结果。",
   "pipelines.copyJobLog": "复制日志",
   "pipelines.copyLink": "复制链接",
   "pipelines.couldNotIdentifyCurrentUser": "无法识别当前 GitLab 用户",

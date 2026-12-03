@@ -2,9 +2,11 @@ import { ArrowDown, ArrowsRotateRight, ArrowUp } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import type { CSSProperties } from 'react';
 import { t } from '@/shared/lib/i18n';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import { JobLogVM } from '../../../model/job-log';
 import { PipelineCopyButton } from '../copy-button';
 import { TraceRow } from '../job-trace/trace-row';
+import { JobLogDiscussionDialog } from './job-log-discussion';
 import '../job-trace/job-trace.css';
 
 const control =
@@ -19,6 +21,7 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
     isAutoRefreshing,
     errorMessage,
     trace,
+    discussion,
   } = model;
   const { name, dialogFilterRef } = model.payload;
 
@@ -46,6 +49,18 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
             value={text}
             label={t('pipelines.copyJobLog')}
           />
+        )}
+        {discussion.available && (
+          <button
+            className={control}
+            type="button"
+            aria-haspopup="dialog"
+            disabled={!text.trim()}
+            onClick={discussion.show}
+          >
+            <AiAgentIcon className="size-3.5" />
+            {t('ai.discuss')}
+          </button>
         )}
         {visibleLines.length > 0 && (
           <div className="ml-auto flex gap-2">
@@ -128,6 +143,7 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
             : t('pipelines.theLogIsEmpty')}
         </p>
       ) : null}
+      <JobLogDiscussionDialog discussion={discussion} name={name} />
     </div>
   );
 });
