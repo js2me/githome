@@ -1,4 +1,4 @@
-import { ChevronUp, Folders } from '@gravity-ui/icons';
+import { ArrowUpRightFromSquare, ChevronUp, Folders } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -26,7 +26,23 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
           <Folders className="size-5" />
         </span>
         <div className="min-w-0">
-          <h1 id="group-workspace-title">{groupName}</h1>
+          <div className="flex items-center gap-2">
+            <h1 id="group-workspace-title" className="min-w-0">
+              {groupName}
+            </h1>
+            {data?.group.web_url && (
+              <a
+                className="glass-control grid size-7 shrink-0 place-items-center rounded-md"
+                href={data.group.web_url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={t('common.openInGitLab')}
+                title={t('common.openInGitLab')}
+              >
+                <ArrowUpRightFromSquare className="size-3.5" aria-hidden />
+              </a>
+            )}
+          </div>
           <p className="group-workspace-path">{groupPath}</p>
           {data?.group.description && (
             <p className="group-workspace-description">

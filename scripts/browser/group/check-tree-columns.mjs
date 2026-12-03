@@ -53,6 +53,15 @@ export async function checkGroupTreeColumns({ page, base, check }) {
       if (columns > 1) assert.ok(layout.header[0][1] <= layout.width / 2);
     }
     check('group tree keeps the name column compact and aligns nested rows across viewport widths', true);
+
+    await page.goto(`${base}/group/oneui%2Ffrontend`, { waitUntil: 'domcontentloaded' });
+    const groupLink = '.group-workspace-summary a[aria-label="Открыть в GitLab"]';
+    await page.waitForSelector(groupLink, visible);
+    assert.deepEqual(await page.$eval(groupLink, link => [link.href, link.target]), [
+      'https://gitlab.mock/oneui/frontend',
+      '_blank',
+    ]);
+    check('group header links to the current GitLab group', true);
   } catch (error) {
     check('group tree columns', false, error.stack ?? String(error));
   } finally {

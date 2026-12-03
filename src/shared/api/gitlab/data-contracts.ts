@@ -29,6 +29,7 @@ export interface GitLabGroupDC {
   id: number;
   name: string;
   full_path: string;
+  web_url?: string;
   description?: string | null;
   visibility?: GitLabVisibility;
 }

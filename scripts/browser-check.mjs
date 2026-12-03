@@ -180,6 +180,7 @@ const frontend = {
   id: 402,
   name: 'frontend',
   full_path: 'oneui/frontend',
+  web_url: 'https://gitlab.mock/oneui/frontend',
   description: 'Frontend projects',
   visibility: 'internal',
 };
