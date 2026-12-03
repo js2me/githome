@@ -4,6 +4,7 @@ import { AccountSwitcher } from '@/features/workspace-navigation/ui';
 import { t } from '@/shared/lib/i18n';
 import { HomeDashboard } from '@/shared/ui/home-dashboard/ui';
 import { HomePageVM } from '../model/vm';
+import { ActivityHeatmap } from './components/activity-heatmap';
 import { InboxCommand } from './components/inbox-command';
 import { ProjectExplorer } from './components/project-explorer';
 import { RecentRequests } from './components/recent-requests';
@@ -42,10 +43,20 @@ export const HomePage = withViewModel(
 
     return (
       <HomeDashboard
-        connection={model.connectionLabel}
-        account={<AccountSwitcher />}
+        account={<AccountSwitcher showProfile />}
+        activity={
+          <ActivityHeatmap
+            key={model.connectionId}
+            calendar={model.activity.data}
+            panel={model.activityPanel}
+            eventHref={model.activityEventHref}
+            loading={
+              model.gitlabProjectsList.currentUserQuery.isLoading ||
+              model.activity.isLoading
+            }
+          />
+        }
         command={<InboxCommand model={model.command} />}
-        hint={t('workbench.inboxHint')}
         review={<ReviewInbox reviewInbox={model.reviewInbox} />}
         projects={<ProjectExplorer model={model} />}
         recent={<RecentRequests model={model} />}

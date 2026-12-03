@@ -1,4 +1,4 @@
-import { Magnifier } from '@gravity-ui/icons';
+import { ArrowRight, Magnifier } from '@gravity-ui/icons';
 import { useId } from 'react';
 import { t } from '@/shared/lib/i18n';
 
@@ -7,6 +7,7 @@ export const HomeCommand = ({
   value,
   busy,
   error,
+  compact = false,
   canSubmit,
   onChange,
   onSubmit,
@@ -15,14 +16,17 @@ export const HomeCommand = ({
   value: string;
   busy?: boolean;
   error?: string;
+  compact?: boolean;
   canSubmit: boolean;
   onChange: (value: string) => void;
   onSubmit: () => void;
 }) => {
   const errorId = useId();
+  const submitLabel = busy ? t('navigation.opening') : t('navigation.open');
   return (
     <form
       className="home-command"
+      data-compact={compact ? '' : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
@@ -36,19 +40,39 @@ export const HomeCommand = ({
           aria-describedby={error ? errorId : undefined}
           aria-invalid={Boolean(error)}
           placeholder={label}
+          enterKeyHint={compact ? 'go' : undefined}
           value={value}
           readOnly={busy}
           spellCheck={false}
           onChange={(event) => onChange(event.target.value)}
         />
       </label>
-      <button
-        className="glass-control rounded-md px-3 text-sm"
-        type="submit"
-        disabled={!canSubmit}
-      >
-        {busy ? t('navigation.opening') : t('navigation.open')}
-      </button>
+      {(!compact || canSubmit || busy) && (
+        <button
+          className={
+            compact
+              ? 'home-command-go'
+              : 'glass-control rounded-md px-3 text-sm'
+          }
+          type="submit"
+          disabled={!canSubmit}
+          aria-label={compact ? submitLabel : undefined}
+          title={compact ? submitLabel : undefined}
+        >
+          {compact ? (
+            busy ? (
+              <span
+                className="size-3.5 rounded-full border border-current border-t-transparent motion-safe:animate-spin"
+                aria-hidden
+              />
+            ) : (
+              <ArrowRight className="size-4" aria-hidden />
+            )
+          ) : (
+            submitLabel
+          )}
+        </button>
+      )}
       {error && (
         <p
           id={errorId}

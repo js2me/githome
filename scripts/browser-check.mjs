@@ -12,7 +12,7 @@
  *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
  *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
- *         GITHOME_HOME_KEYBOARD=1 runs only the dashboard keyboard checks
+ *         GITHOME_HOME_KEYBOARD=1 runs only the dashboard keyboard, merge-readiness and activity checks
  *         GITHOME_GROUP_TREE=1 runs only the group tree checks
  *         GITHOME_REPOSITORY_OVERVIEW=1 runs only the repository overview checks
  *         GITHOME_MR_LIST_REACTIONS=1 runs only the merge request list reaction checks
@@ -58,7 +58,9 @@ import { checkDiscussion } from './browser/discussion/check.mjs';
 import { checkGroupTreeColumns } from './browser/group/check-tree-columns.mjs';
 import { checkGroupTreeKeyboard } from './browser/group/check-tree-keyboard.mjs';
 import { checkHistoryGestures } from './browser/history-gestures.mjs';
+import { checkHomeActivity } from './browser/home/check-activity.mjs';
 import { checkHomeKeyboard } from './browser/home/check-keyboard.mjs';
+import { checkHomeMergeReadiness } from './browser/home/check-merge-readiness.mjs';
 import { mockProxy } from './browser/mock-proxy.mjs';
 import { checkPipelineEnvironments, createEnvironmentFixture } from './browser/pipeline-environments.mjs';
 import { checkPipelineParity, createPipelineParityFixture } from './browser/pipeline-parity.mjs';
@@ -209,6 +211,20 @@ const projectMrs = [
   { ...mr(13, 'Replace sidebar', currentUser.name), author: currentUser, state: 'closed' },
   { ...mr(14, 'Archive release notes', AUTHORS[1]), state: 'closed' },
 ];
+const authoredReadiness = [
+  [21, 'Проверить кеширование запросов', 'ci_must_pass'],
+  [22, 'Обновить конфигурацию проекта', 'not_approved'],
+  [23, 'Добавить фильтры в журнал событий', 'mergeable'],
+  [24, 'Перенести общие компоненты', 'draft_status'],
+  [25, 'Проверить сборку для десктопа', 'ci_still_running'],
+  [26, 'Упростить навигацию по проектам', 'conflict'],
+].map(([iid, title, detailed_merge_status]) => ({
+  ...mr(iid, title, currentUser.name),
+  author: currentUser,
+  detailed_merge_status,
+  draft: detailed_merge_status === 'draft_status',
+  has_conflicts: detailed_merge_status === 'conflict',
+}));
 
 const approver = { user: currentUser, approved_at: '2026-07-27T08:00:00Z' };
 const completeApproval = { approvals_required: 1, approvals_left: 0, approved: true, approved_by: [approver] };
@@ -1034,12 +1050,13 @@ page.on('console', async (msg) => {
   consoleErrors.push([msg.text(), ...parts].filter(Boolean).join(' '));
 });
 
-const { identifier: connectionSetup } = await page.evaluateOnNewDocument(connection => {
+const { identifier: connectionSetup } = await page.evaluateOnNewDocument((connection, other) => {
   localStorage.setItem('githome.language', 'ru');
   if (!localStorage.getItem('githome:connections')) {
-    localStorage.setItem('githome:connections', JSON.stringify({ items: [connection], activeId: connection.id }));
+    const items = other ? [connection, other] : [connection];
+    localStorage.setItem('githome:connections', JSON.stringify({ items, activeId: connection.id }));
   }
-}, primaryConnection);
+}, primaryConnection, homeKeyboardOnly ? secondConnection : null);
 
 const openByLinkDetailRequests = [];
 const openByLinkSecondary = Promise.withResolvers();
@@ -1078,6 +1095,44 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
       return;
     }
     const token = req.headers()['private-token'];
+    if (homeKeyboardOnly && requestUrl.pathname.endsWith('/api/v4/merge_requests') &&
+        requestUrl.searchParams.get('scope') === 'created_by_me') {
+      const params = requestUrl.searchParams;
+      const page = Number(params.get('page'));
+      const search = params.get('search')?.toLowerCase() ?? '';
+      const iid = params.get('iids[]');
+      const items = search || iid
+        ? authoredReadiness.filter(row => iid ? String(row.iid) === iid : row.title.toLowerCase().includes(search))
+        : authoredReadiness.slice((page - 1) * 4, page * 4);
+      req.respond({
+        status: params.get('with_merge_status_recheck') === 'true' ? 200 : 422,
+        contentType: 'application/json',
+        headers: { 'X-Next-Page': !search && !iid && page === 1 ? '2' : '' },
+        body: JSON.stringify(items),
+      });
+      return;
+    }
+    if (homeKeyboardOnly && /\/users\/\d+\/events$/.test(requestUrl.pathname)) {
+      const userId = accountProfiles.get(token)?.id;
+      const first = userId === currentUser.id;
+      const pageNumber = requestUrl.searchParams.get('page');
+      const ids = first ? (pageNumber === '1' ? [1, 2] : [3]) : [1];
+      const matches = requestUrl.pathname.endsWith(`/users/${userId}/events`);
+      const now = new Date();
+      const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+      const events = [
+        { id: 1, created_at: now, project_id: 1, push_data: { ref: 'main' } },
+        { id: 2, created_at: now, project_id: 1, action_name: 'merged', target_type: 'MergeRequest', target_iid: 1, target_title: 'Mock MR #1' },
+        { id: 3, created_at: yesterday, project_id: 1, action_name: 'commented on', target_type: 'Note', note: { noteable_type: 'Issue', noteable_iid: 42 } },
+      ];
+      req.respond({
+        status: matches ? 200 : 403,
+        contentType: 'application/json',
+        headers: { 'X-Next-Page': first && pageNumber === '1' ? '2' : '' },
+        body: JSON.stringify(ids.map(id => events[id - 1])),
+      });
+      return;
+    }
     if (requestUrl.pathname === videoAttachmentApiPath) {
       const allowed = accountProfiles.has(token);
       req.respond({
@@ -1404,6 +1459,8 @@ if (homeKeyboardOnly || groupTreeOnly) {
     if (homeKeyboardOnly) {
       await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
       await checkHomeKeyboard({ page, check });
+      await checkHomeMergeReadiness({ page, check, screenshotDir });
+      await checkHomeActivity({ page, check, currentUser, secondUser });
     }
     if (groupTreeOnly) {
       await checkGroupTreeColumns({ page, base: BASE, check });
@@ -4135,7 +4192,7 @@ try {
     const button = document.querySelector(selector);
     const image = button?.querySelector('img');
     const text = button?.innerText;
-    return text?.includes(name) && text.includes('gitlab.mock') && image?.naturalWidth === avatarWidth &&
+    return text?.includes(name) && button.title.includes('gitlab.mock') && image?.naturalWidth === avatarWidth &&
       image.getBoundingClientRect().width > 0;
   }, { timeout: 5000 }, selector, name, avatarWidth);
 
@@ -4159,10 +4216,10 @@ try {
   await page.keyboard.press('Escape');
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
   await waitForIdentity(trigger, currentUser.name, 4);
-  check('home account button beside GitHome shows the active GitLab name, host and private avatar',
+  check('home header starts with the active GitLab account and its private avatar',
     await page.$eval(trigger, button =>
-      button.closest('.home-dashboard-identity').querySelector('h1').getBoundingClientRect().right <=
-      button.getBoundingClientRect().left));
+      button.getBoundingClientRect().left -
+      button.closest('.home-dashboard-header').getBoundingClientRect().left <= 1));
 
   const inactiveRow = (number) => `${dialog} button[aria-label="gitlab.mock · ${number}"]`;
   const beforeOpen = accountProfileRequests.length;

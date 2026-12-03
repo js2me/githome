@@ -9,7 +9,11 @@ import {
   WorkspaceVM,
 } from '@/features/workspace-navigation';
 import { createFrequentProjectIdsQuery } from '@/shared/api/gitlab/queries/projects';
+import { accountQuery } from '@/shared/lib/navigation/account-location';
 import type { LayoutVM } from '@/widgets/layout/model/vm';
+import type { ActivityEntry } from './activity/calendar';
+import { ActivityPanelModel } from './activity/panel';
+import { createHomeActivityQuery } from './activity/query';
 import {
   GitlabProjectsList,
   type ProjectListTab,
@@ -21,6 +25,8 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
   private readonly frequentProjectIds;
   readonly reviewInbox: ReviewInbox;
   readonly command: InboxCommandModel;
+  readonly activity;
+  readonly activityPanel = new ActivityPanelModel();
   @observable accessor projectFilter = '';
 
   constructor(globals: Workspace, params: ViewModelParams<{}, LayoutVM>) {
@@ -29,6 +35,11 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
       globals,
       abortSignal: this.unmountSignal,
     });
+    this.activity = createHomeActivityQuery(
+      () => globals.stores.settings.activeConnection,
+      () => this.gitlabProjectsList.currentUserQuery.data,
+      this.unmountSignal,
+    );
     this.frequentProjectIds = createFrequentProjectIdsQuery(
       globals,
       this.unmountSignal,
@@ -58,6 +69,31 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
         (a, b) => (b.payload.lastOpenedAt ?? 0) - (a.payload.lastOpenedAt ?? 0),
       )
       .slice(0, 5);
+  }
+
+  @actionBound
+  activityEventHref({ target }: ActivityEntry) {
+    const connection = this.globals.stores.settings.activeConnection;
+    if (!target || !connection) return;
+    const { routes } = this.globals;
+    const { projectId } = target;
+    const query = accountQuery(connection.id);
+    const options = { mergeQuery: false };
+    if (target.type === 'MergeRequest') {
+      return routes.mergeRequest.createUrl(
+        { projectId, mergeRequestIid: target.iid },
+        query,
+        options,
+      );
+    }
+    if (target.type === 'Issue') {
+      return routes.issue.createUrl(
+        { projectId, issueIid: target.iid },
+        query,
+        options,
+      );
+    }
+    return routes.repository.createUrl({ projectId }, query, options);
   }
 
   @actionBound
@@ -97,6 +133,11 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
     return (
       this.globals.stores.settings.activeConnection?.gitlabUrl.trim() ?? ''
     );
+  }
+
+  @computed
+  get connectionId() {
+    return this.globals.stores.settings.activeId;
   }
 
   @computed

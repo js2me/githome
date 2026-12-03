@@ -1,10 +1,11 @@
 import { CircleCheck } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import { GitLabReviewRows } from '@/entities/gitlab-merge-requests';
+import { GitLabReviewRows } from '@/entities/gitlab-merge-requests/ui';
 import type { ReviewInbox as ReviewInboxModel } from '@/features/review-inbox';
 import { t } from '@/shared/lib/i18n';
 import { HomeReviewPanel } from '@/shared/ui/home-dashboard/ui/components/review-panel';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
+import { MergeReadinessSummary } from './merge-readiness-summary';
 
 export const ReviewInbox = observer(
   ({ reviewInbox }: { reviewInbox: ReviewInboxModel }) => (
@@ -27,6 +28,9 @@ export const ReviewInbox = observer(
           : undefined
       }
     >
+      {reviewInbox.scope === 'author' && (
+        <MergeReadinessSummary inbox={reviewInbox} />
+      )}
       {reviewInbox.isLoading && !reviewInbox.hasRequests && (
         <p className="home-empty-state" role="status">
           {t('home.loadingMergeRequests')}
@@ -63,11 +67,13 @@ export const ReviewInbox = observer(
               className="mx-auto mb-3 size-6 text-[var(--color-success-fg)]"
               aria-hidden
             />
-            {reviewInbox.filter.trim()
-              ? t('workbench.noMatchingRequests')
-              : reviewInbox.scope === 'reviewer'
-                ? t('home.noMergeRequestsAreAssignedToYou')
-                : t('home.youHaveNoOpenMergeRequestsYet')}
+            {reviewInbox.mergeStatusFilter
+              ? t('home.mergeSummary.noMatch')
+              : reviewInbox.filter.trim()
+                ? t('workbench.noMatchingRequests')
+                : reviewInbox.scope === 'reviewer'
+                  ? t('home.noMergeRequestsAreAssignedToYou')
+                  : t('home.youHaveNoOpenMergeRequestsYet')}
           </div>
         )}
     </HomeReviewPanel>

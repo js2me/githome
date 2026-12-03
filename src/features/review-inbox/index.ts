@@ -7,6 +7,11 @@ import {
   type InboxScope,
 } from '@/shared/api/gitlab/queries/merge-requests/review/inbox';
 import { appStorage } from '@/shared/lib/storage';
+import {
+  type MergeReadiness,
+  mergeReadinessOf,
+  summarizeMergeReadiness,
+} from './model/merge-readiness';
 
 export type InboxRow = InboxRequest & { projectPath: string };
 
@@ -19,6 +24,10 @@ const inboxScopeKey = appStorage.key<InboxScope>(
 export class ReviewInbox {
   @observable accessor filter = '';
   @observable private accessor remoteTerm = '';
+  @observable private accessor selectedMergeStatus: {
+    connectionId: string;
+    status: MergeReadiness;
+  } | null = null;
 
   readonly userQuery;
   readonly query;
@@ -71,7 +80,7 @@ export class ReviewInbox {
   }
 
   @computed
-  get pages() {
+  private get searchPages() {
     const filter = this.filter.trim().toLowerCase();
     const iid = numberFrom(filter);
     const seen = new Set<string>();
@@ -111,6 +120,34 @@ export class ReviewInbox {
   }
 
   @computed
+  get mergeStatusFilter(): MergeReadiness | null {
+    const selection = this.selectedMergeStatus;
+    return this.scope === 'author' &&
+      selection &&
+      selection.connectionId === this.globals.stores.settings.activeId
+      ? selection.status
+      : null;
+  }
+
+  @computed
+  get mergeSummary() {
+    return this.scope === 'author'
+      ? summarizeMergeReadiness(this.searchPages.flatMap(({ items }) => items))
+      : null;
+  }
+
+  @computed
+  get pages() {
+    const status = this.mergeStatusFilter;
+    return status
+      ? this.searchPages.map(({ page, items }) => ({
+          page,
+          items: items.filter((row) => mergeReadinessOf(row) === status),
+        }))
+      : this.searchPages;
+  }
+
+  @computed
   get hasRequests() {
     return this.pages.some((page) => page.items.length > 0);
   }
@@ -147,7 +184,20 @@ export class ReviewInbox {
 
   @actionBound
   setScope(scope: InboxScope) {
+    if (scope !== this.scope) this.selectedMergeStatus = null;
     inboxScopeKey.value = scope;
+  }
+
+  @actionBound
+  setMergeStatusFilter(status: MergeReadiness | null) {
+    const connectionId = this.globals.stores.settings.activeId;
+    this.selectedMergeStatus =
+      this.scope === 'author' &&
+      connectionId &&
+      status &&
+      status !== this.mergeStatusFilter
+        ? { connectionId, status }
+        : null;
   }
 
   @actionBound

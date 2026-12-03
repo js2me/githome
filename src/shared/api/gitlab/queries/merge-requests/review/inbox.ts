@@ -27,7 +27,7 @@ export const createInboxRequestsQuery = defineInfiniteGitlabQuery<
       per_page: term ? 20 : 10,
       ...(scope === 'reviewer'
         ? { scope: 'all', reviewer_id: reviewerId }
-        : { scope: 'created_by_me' }),
+        : { scope: 'created_by_me', with_merge_status_recheck: true }),
       ...(iid ? { 'iids[]': iid } : term ? { search: term, in: 'title' } : {}),
     },
   };

@@ -13,14 +13,15 @@
   padding: 4px 0 15px;
 }
 
-.home-dashboard-identity {
+.home-dashboard-identity,
+.home-dashboard-brand {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: 10px;
 }
 
-.home-dashboard-identity > img {
+.home-dashboard-brand > img {
   flex: none;
 }
 
@@ -28,6 +29,30 @@
   flex: 0 1 14rem;
   min-width: 0;
   margin-inline-start: clamp(0px, 1vw, 12px);
+}
+
+.home-dashboard-header[data-with-activity] {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  border: 0;
+  padding: 0;
+}
+
+.home-dashboard-header[data-with-activity] .home-dashboard-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 15.5rem);
+  align-items: stretch;
+  gap: 8px;
+}
+
+.home-dashboard-header[data-with-activity] .home-dashboard-account {
+  margin-inline-start: 0;
+}
+
+.home-dashboard-header[data-with-activity] .home-dashboard-search {
+  width: min(100%, 26rem);
+  justify-self: end;
 }
 
 .home-dashboard-identity h1 {
@@ -83,6 +108,48 @@
 .home-project-search input::placeholder {
   color: var(--color-fg-subtle);
   text-overflow: ellipsis;
+}
+
+.home-command[data-compact] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.home-command[data-compact] .home-command-field {
+  grid-area: 1 / 1;
+  border-color: transparent;
+  background: var(--color-canvas-muted);
+  padding-inline-end: 32px;
+}
+
+.home-command[data-compact] .home-command-field:focus-within {
+  border-color: var(--glass-accent);
+}
+
+.home-command[data-compact] input {
+  min-height: 30px;
+  font-size: 12px;
+}
+
+.home-command-go {
+  z-index: 1;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  grid-area: 1 / 1;
+  place-items: center;
+  place-self: center end;
+  margin-inline-end: 2px;
+  border-radius: 4px;
+  color: var(--color-brand-ink);
+}
+
+.home-command-go:not(:disabled) {
+  cursor: pointer;
+}
+
+.home-command-go:not(:disabled):hover {
+  background: var(--color-canvas-emphasis);
 }
 
 .home-dashboard-grid {
@@ -299,6 +366,14 @@
 }
 
 @media (max-width: 790px) {
+  .home-dashboard-header[data-with-activity] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-dashboard-header[data-with-activity] .home-dashboard-search {
+    width: 100%;
+  }
+
   .home-dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -317,6 +392,10 @@
 }
 
 @media (max-width: 540px) {
+  .home-dashboard-header[data-with-activity] .home-dashboard-identity {
+    grid-template-columns: minmax(0, 1fr) 9.5rem;
+  }
+
   .home-dashboard-sidebar {
     grid-template-columns: minmax(0, 1fr);
   }

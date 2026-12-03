@@ -6,6 +6,7 @@ import type { InboxCommandModel } from '../../model/inbox-command';
 export const InboxCommand = observer(
   ({ model }: { model: InboxCommandModel }) => (
     <HomeCommand
+      compact
       label={t('workbench.inboxSearch')}
       value={model.value}
       busy={model.busy}

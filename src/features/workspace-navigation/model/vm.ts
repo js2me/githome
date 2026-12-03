@@ -2,7 +2,7 @@ import { actionBound, observable } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import { WorkspaceVM } from './workspace';
 
-export class AccountSwitcherVM extends WorkspaceVM {
+export class AccountSwitcherVM extends WorkspaceVM<{ showProfile?: boolean }> {
   readonly dialog = createRef<HTMLDialogElement>();
   @observable accessor isOpen = false;
 

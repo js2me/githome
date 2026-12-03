@@ -7,16 +7,18 @@ import './dashboard.css';
 export const HomeDashboard = ({
   connection,
   account,
+  activity,
   command,
   hint,
   review,
   projects,
   recent,
 }: {
-  connection: string;
+  connection?: string;
   account: ReactNode;
+  activity?: ReactNode;
   command: ReactNode;
-  hint: string;
+  hint?: string;
   review: ReactNode;
   projects: ReactNode;
   recent: ReactNode;
@@ -25,20 +27,30 @@ export const HomeDashboard = ({
 
   return (
     <div ref={keyboard.root} className="home-dashboard">
-      <header className="home-dashboard-header">
+      <header
+        className="home-dashboard-header"
+        data-with-activity={activity ? '' : undefined}
+      >
         <div className="home-dashboard-identity">
-          <img src={logo} alt="" width={32} height={32} />
-          <div className="min-w-0">
-            <h1>GitHome</h1>
-            <p className="home-connection" title={connection}>
-              {connection}
-            </p>
-          </div>
+          {connection ? (
+            <div className="home-dashboard-brand">
+              <img src={logo} alt="" width={32} height={32} />
+              <div className="min-w-0">
+                <h1>GitHome</h1>
+                <p className="home-connection" title={connection}>
+                  {connection}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <h1 className="sr-only">GitHome</h1>
+          )}
           <div className="home-dashboard-account">{account}</div>
+          {activity}
         </div>
         <div className="home-dashboard-search">
           {command}
-          <p className="home-start-hint">{hint}</p>
+          {hint && <p className="home-start-hint">{hint}</p>}
         </div>
       </header>
       <div className="home-dashboard-grid">

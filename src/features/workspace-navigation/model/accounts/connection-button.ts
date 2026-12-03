@@ -8,6 +8,7 @@ interface ConnectionButtonPayload {
   session: ForgeSession | null;
   fallbackLabel?: string;
   placement: 'trigger' | 'list';
+  showProfile?: boolean;
   selected?: boolean;
   expanded?: boolean;
   controls?: string;
