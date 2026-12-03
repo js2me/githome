@@ -28,6 +28,15 @@ html[data-review-workspace] .workbench-main {
     line-height: 1.25;
   }
 
+  .git-diff-find-bar[data-inline-on-touch] input::placeholder {
+    font-family: var(--font-sans, sans-serif);
+  }
+
+  /* Keep the live region mounted without reserving space before a search. */
+  .git-diff-find-bar[data-inline-on-touch] .git-diff-find-status:empty {
+    position: absolute;
+  }
+
   .git-diff-find-bar[data-inline-on-touch]:is(:focus-within, [data-has-query]) + .mr-overview-workspace {
     --diff-sticky-top: calc(var(--workbench-header-height) + var(--mr-inline-search-height));
   }

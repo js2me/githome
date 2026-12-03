@@ -1734,6 +1734,19 @@ const checkTouchDiffSearch = async () => {
   await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.git-diff > article');
   await page.waitForSelector(diffFindInput, { visible: true });
+  for (const width of [390, 320]) {
+    await page.setViewport({ width, height: 780, isMobile: true, hasTouch: true });
+    check(`the full search placeholder fits at ${width}px`,
+      await page.$eval(diffFindInput, input => {
+        const context = document.createElement('canvas').getContext('2d');
+        const placeholder = getComputedStyle(input, '::placeholder');
+        context.font = `${placeholder.fontSize} ${placeholder.fontFamily}`;
+        const { paddingLeft, paddingRight } = getComputedStyle(input);
+        const available = input.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+        return context.measureText(input.placeholder).width <= available;
+      }));
+  }
+  await page.setViewport({ width: 390, height: 780, isMobile: true, hasTouch: true });
   const position = () => page.$eval(diffFindBar, bar => ({
     style: getComputedStyle(bar).position,
     y: bar.getBoundingClientRect().top,
