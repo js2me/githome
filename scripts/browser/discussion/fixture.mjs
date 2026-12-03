@@ -130,6 +130,10 @@ export const createFixture = () => {
   const discussions = [
     thread(92, body.historical, position('historical', { old_line: 18 })),
     thread(93, body.secondHistorical, position('historical', { old_line: 19, new_line: 27 }), {
+      author: {
+        ...author,
+        avatar_url: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2260%22%3E%3Crect width=%2240%22 height=%2260%22 fill=%22teal%22/%3E%3C/svg%3E',
+      },
       resolved: true,
     }),
     current,

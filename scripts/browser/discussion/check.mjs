@@ -174,6 +174,7 @@ export async function checkDiscussion({ browser, base, check }) {
     assert.equal(fixture.historyReads.length, 1, 'threads on the same historical version share one diff fetch');
     step = 'preview a resolved thread from the line avatar on hover and keyboard focus';
     const avatar = await secondHistorical.waitForSelector(`${selectedRow} ${lineAvatar}[aria-expanded="false"]`, { visible: true });
+    await page.waitForFunction(button => button.querySelector('img')?.naturalWidth > 0, {}, avatar);
     await avatar.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
     const layout = await avatar.evaluate(button => {
       const gutter = button.closest('.mr-discussion-diff-gutter');
@@ -181,8 +182,11 @@ export async function checkDiscussion({ browser, base, check }) {
       const number = row.querySelector('.mr-discussion-diff-number');
       const marker = number.getBoundingClientRect();
       const avatar = button.getBoundingClientRect();
+      const image = button.querySelector('img').getBoundingClientRect();
       const center = rect => rect.top + rect.height / 2;
       return {
+        roundButton: Math.abs(avatar.width - avatar.height) <= 1,
+        roundImage: Math.abs(image.width - image.height) <= 1,
         besideStripe: marker.left - avatar.right >= 0 && marker.left - avatar.right <= 4,
         centeredOnLine: Math.abs(center(marker) - center(avatar)) <= 1,
         stripeVisible: getComputedStyle(number).boxShadow.includes('inset'),

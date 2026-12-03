@@ -416,6 +416,7 @@
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: 50%;
+  inline-size: max-content;
   z-index: 1;
   transform: translate(-50%, -50%);
 }
