@@ -891,6 +891,7 @@
   "review.awaitingReview": "Awaiting review",
   "review.cannotPostACommentWithoutDiffRefs": "Cannot post a comment without diff refs",
   "review.changes": "Changes",
+  "review.backToTop": "Back to top",
   "review.diffFiles_one": "{{fileCount}} file",
   "review.diffFiles_other": "{{fileCount}} files",
   "review.diffStatsPartial": "GitLab did not return the full diff",

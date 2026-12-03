@@ -236,6 +236,24 @@ button.mr-commit-row:hover {
   font-weight: 600;
 }
 
+.mr-back-to-top {
+  position: fixed;
+  z-index: 10;
+  right: calc(16px + var(--app-safe-right));
+  bottom: calc(16px + var(--app-safe-bottom));
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--color-fg-muted);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+}
+
+.mr-back-to-top:hover {
+  color: var(--color-fg-default);
+}
+
 .mr-files-sidebar {
   position: relative;
   min-width: 0;

@@ -901,6 +901,7 @@
   "review.awaitingReview": "Ожидает ревью",
   "review.cannotPostACommentWithoutDiffRefs": "Нельзя оставить комментарий: нет diff refs",
   "review.changes": "Изменения",
+  "review.backToTop": "Наверх",
   "review.diffFiles_one": "{{fileCount}} файл",
   "review.diffFiles_few": "{{fileCount}} файла",
   "review.diffFiles_many": "{{fileCount}} файлов",

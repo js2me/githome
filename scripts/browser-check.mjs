@@ -1791,6 +1791,20 @@ if (diffSearchOnly) {
     await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.diff-viewport [data-index="0"]');
     await page.waitForSelector(diffFindBar, { hidden: true });
+    const backToTop = '.mr-back-to-top';
+    check('back to top is hidden at the start of the review', !(await page.$(backToTop)));
+    await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
+    await page.waitForSelector(backToTop, { visible: true });
+    check('back to top is fixed in the lower-right corner', await page.$eval(backToTop, button => {
+      const bounds = button.getBoundingClientRect();
+      return getComputedStyle(button).position === 'fixed' &&
+        Math.abs(innerWidth - bounds.right - 16) < 1 &&
+        Math.abs(innerHeight - bounds.bottom - 16) < 1;
+    }));
+    await page.click(backToTop);
+    await page.waitForFunction(() => window.scrollY === 0);
+    await page.waitForSelector(backToTop, { hidden: true });
+    check('back to top scrolls the review to the start and hides itself', true);
     await checkLongDiffSearch();
     await checkProgressiveDiffs();
     await checkTouchDiffSearch();

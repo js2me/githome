@@ -1,6 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
 import { ReviewWorkspaceFrameVM } from '../model/vm';
+import { ReviewBackToTop } from './components/back-to-top';
 import './review-workspace.css';
 
 export const ReviewWorkspaceFrame = withPropsViewModel(
@@ -48,6 +49,7 @@ export const ReviewWorkspaceFrame = withPropsViewModel(
         </div>
         {!review && contextPanel}
         {changes}
+        {model.showBackToTop && <ReviewBackToTop onClick={model.backToTop} />}
       </div>
     );
   },

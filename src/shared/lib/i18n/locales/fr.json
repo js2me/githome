@@ -891,6 +891,7 @@
   "review.awaitingReview": "En attente de revue",
   "review.cannotPostACommentWithoutDiffRefs": "Impossible de commenter sans les références du diff",
   "review.changes": "Modifications",
+  "review.backToTop": "Retour en haut",
   "review.diffFiles_one": "{{fileCount}} fichier",
   "review.diffFiles_many": "{{fileCount}} fichiers",
   "review.diffFiles_other": "{{fileCount}} fichiers",
