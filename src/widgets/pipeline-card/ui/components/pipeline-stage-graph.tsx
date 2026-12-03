@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
-import { pipelineJobAction } from '@/entities/gitlab-pipelines';
-import type { GitLabJobDC } from '@/shared/api/gitlab';
+import { pipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
+import type { GitLabJobDC } from '@/shared/api/gitlab/data-contracts';
 import { t } from '@/shared/lib/i18n';
 import { PipelineGraphVM } from '../../model/graph/graph-view';
 import { PipelineDependencyLines } from './graph/pipeline-dependency-lines';
@@ -12,7 +12,7 @@ import '../stage-graph.css';
 export const PipelineStageGraph = withPropsViewModel(
   PipelineGraphVM,
   ({ model: graph }) => {
-    const { details: model, detailsId } = graph.payload;
+    const { details: model } = graph.payload;
     const { dependencyView, highlighted } = graph;
     const controls = model.jobControls;
     const { visibleJobIds: visible } = model;
@@ -128,7 +128,6 @@ export const PipelineStageGraph = withPropsViewModel(
                               key={job.id}
                               model={model}
                               job={job}
-                              detailsId={detailsId}
                               highlighted={highlighted.has(job.id)}
                             />
                           ))}
@@ -174,12 +173,7 @@ export const PipelineStageGraph = withPropsViewModel(
                     </div>
                     <ul>
                       {jobs.map((job) => (
-                        <PipelineJobItem
-                          key={job.id}
-                          model={model}
-                          job={job}
-                          detailsId={detailsId}
-                        />
+                        <PipelineJobItem key={job.id} model={model} job={job} />
                       ))}
                     </ul>
                   </section>

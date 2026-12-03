@@ -165,6 +165,7 @@ export function createPipelineParityFixture(baseRun) {
 export async function checkPipelineParity({ page, base, check, fixture }) {
   const previousViewport = page.viewport();
   const manager = '.pipeline-manager[open]';
+  const jobDialog = 'dialog.pipeline-job-dialog[open]';
   const graph = `${manager} .pipeline-graph`;
   const relations = `${manager} .pipeline-relations`;
   const childButton = `${relations} button[aria-label^="Открыть пайплайн #${childId} ·"]`;
@@ -266,7 +267,7 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
     check('switching to job dependencies preserves jobs and renders dependency edges',
       await page.$eval(graph, el => el.querySelectorAll('[data-pipeline-job-id]').length === 13));
 
-    const attempts = `${manager} select[aria-label="Попытки запуска"]`;
+    const attempts = `${jobDialog} select[aria-label="Попытки запуска"]`;
     await page.click(`${graph} ${job(replayId)} button.pipeline-graph-job-name`);
     await page.waitForSelector(`${attempts} option[value="${previousAttemptId}"]`, { timeout: 5000 });
     const oldTrace = page.waitForResponse(response =>
@@ -275,13 +276,15 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
     await oldTrace;
     check('a job opened from the graph can switch to the status and log of an earlier attempt',
       await page.$eval(attempts, el => el.selectedOptions[0]?.textContent.includes('Предыдущая попытка')) &&
-      await page.$eval(`${manager} section:has(select[aria-label="Попытки запуска"]) > header`, el =>
+      await page.$eval(`${jobDialog} > header`, el =>
         el.textContent.includes('Ошибка')) &&
       await page.$eval(`${graph} ${job(replayId)} button.pipeline-graph-job-name`, el =>
-        el.getAttribute('aria-expanded') === 'true'));
+        el.dataset.selected === 'true'));
     await page.select(attempts, String(replayId));
     check('the same attempt picker returns to the current job',
       await page.$eval(attempts, el => el.selectedOptions[0]?.textContent.includes('Текущая попытка')));
+    await page.mouse.click(1, 1);
+    await page.waitForSelector(jobDialog, { hidden: true, timeout: 3000 });
 
     await page.click(tab('jobs'));
     await page.waitForSelector(`${manager} .pipeline-jobs-list ${job(previousAttemptId)}`, { timeout: 5000 });
@@ -292,6 +295,12 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
       !await page.$(action(previousAttemptId)) &&
       !await page.$(action(protectedId)) &&
       await page.$eval(action(replayId), el => el.getAttribute('aria-label').startsWith('Запустить')));
+    await page.click(`${manager} .pipeline-jobs-list ${job(previousAttemptId)} button.pipeline-graph-job-name`);
+    await page.waitForSelector(jobDialog, { visible: true, timeout: 5000 });
+    check('a historical job from the Jobs tab opens in the same modal on its own attempt',
+      await page.$eval(attempts, (el, id) => Number(el.value) === id, previousAttemptId));
+    await page.click(`${jobDialog} button[aria-label="Закрыть"]`);
+    await page.waitForSelector(jobDialog, { hidden: true, timeout: 3000 });
     await page.click(tab('pipeline'));
     await page.click(`${graphControls} [role="group"] button[aria-pressed="false"]`);
     const replayStage = `${graph} .pipeline-graph-stage-header button[aria-label="Запустить ручные задачи этапа build-server-image"]`;

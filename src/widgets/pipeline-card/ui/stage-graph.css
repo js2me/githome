@@ -167,7 +167,7 @@
   background: var(--glass-hover);
 }
 
-.pipeline-graph-job-name[aria-expanded="true"] {
+.pipeline-graph-job-name[data-selected="true"] {
   background: var(--glass-selected);
 }
 

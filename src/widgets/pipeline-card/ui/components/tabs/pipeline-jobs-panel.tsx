@@ -1,23 +1,15 @@
 import { observer } from 'mobx-react-lite';
-import { pipelineStatusLabel } from '@/entities/gitlab-pipelines';
+import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 import { PipelineJobItem } from '../graph/pipeline-job-item';
 import { PipelineRelations } from '../graph/pipeline-relations';
-import { PipelineJobAttempts } from '../jobs/pipeline-job-attempts';
-import { PipelineJobDetails } from '../jobs/pipeline-job-details';
 import { PipelineStageGraph } from '../pipeline-stage-graph';
 
 export const PipelineJobsPanel = observer(
-  ({
-    model,
-    detailsId,
-  }: {
-    model: PipelineDetailsDialogVM;
-    detailsId: string;
-  }) => {
-    const { manager, jobLogSource, moreJobs } = model.payload;
-    const { projectId, selectedJob, related } = model;
+  ({ model }: { model: PipelineDetailsDialogVM }) => {
+    const { manager, moreJobs } = model.payload;
+    const { related } = model;
     const isRelated = Boolean(related.target);
     const gitlab = model.payload.projectId != null;
     const showList = model.tab === 'jobs' || model.tab === 'failed';
@@ -102,11 +94,7 @@ export const PipelineJobsPanel = observer(
             </p>
           )}
         {!showList && model.visibleJobs.length > 0 && (
-          <PipelineStageGraph
-            key={model.runKey}
-            details={model}
-            detailsId={detailsId}
-          />
+          <PipelineStageGraph key={model.runKey} details={model} />
         )}
         {showList && model.visibleJobs.length > 0 && (
           <ul className="pipeline-jobs-list">
@@ -115,25 +103,12 @@ export const PipelineJobsPanel = observer(
                 key={job.id}
                 model={model}
                 job={job}
-                detailsId={detailsId}
                 showMetadata
               />
             ))}
           </ul>
         )}
         {!isRelated && moreJobs}
-        <div id={detailsId} hidden={!selectedJob}>
-          {selectedJob && (
-            <div key={model.openedJob?.id} ref={model.revealJobDetails}>
-              <PipelineJobDetails
-                projectId={projectId}
-                job={selectedJob}
-                logSource={jobLogSource}
-                attempts={<PipelineJobAttempts model={model} />}
-              />
-            </div>
-          )}
-        </div>
       </>
     );
   },

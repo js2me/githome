@@ -1248,7 +1248,9 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
           `\x1b[32mLog update ${++pipelineTraceRequests}\x1b[0m https://example.org/deploy\n` +
           'Build output\n'.repeat(32) +
           '\x1b[0Ksection_end:125:script\r\x1b[0K\nJob succeeded\n'
-        : 'Tests passed\n';
+        : traceJobId === '701'
+          ? 'Test output\n'.repeat(45) + 'Tests passed\n'
+          : 'Tests passed\n';
       req.respond({ status: 200, contentType: 'text/plain', body });
       return;
     }
@@ -1496,7 +1498,7 @@ if (jobTraceOnly) {
     await checkPipelineJobTrace();
     check('job trace has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {
-    check('pipeline dialog and job trace', false, String(error));
+    check('pipeline dialog and job trace', false, error.stack ?? String(error));
   } finally {
     await browser.close();
   }
@@ -4423,11 +4425,20 @@ try {
 }
 
 async function checkPipelineJobTrace() {
+  const pipelineDialog = 'dialog[open]:not(.pipeline-job-dialog)';
+  const jobDialog = 'dialog.pipeline-job-dialog[open]';
+  const traceSelector = `${jobDialog} .job-trace`;
+  const logFilter = `${jobDialog} input[aria-label="Фильтр строк лога"]`;
+  const atLogEnd = selector => {
+    const log = document.querySelector(selector);
+    return log?.scrollTop > 0 && log.scrollHeight - log.scrollTop - log.clientHeight < 2;
+  };
   for (const { path, trigger, width } of [
     { path: '/repository/1/merge-requests/156', trigger: '.mr-files-filters .mr-pipeline-label', width: 1280 },
     { path: '/repository/1/pipelines', trigger: 'button[aria-label="Открыть пайплайн #4821"]', width: 320 },
   ]) {
-    await page.setViewport({ width, height: 640 });
+    const mobile = width === 320;
+    await page.setViewport({ width, height: 640, isMobile: mobile, hasTouch: mobile });
     await page.goto(BASE + path, { waitUntil: 'networkidle0' });
     if (path.includes('/merge-requests/')) {
       const branch = 'section[aria-label="Пайплайн ветки"]';
@@ -4453,7 +4464,7 @@ async function checkPipelineJobTrace() {
     const before = await button.boundingBox();
     await button.focus();
     await page.keyboard.press('Enter');
-    const jobSelector = 'dialog[open] button[aria-label="Лог задания typecheck"]';
+    const jobSelector = `${pipelineDialog} button[aria-label="Лог задания typecheck"]`;
     await page.waitForSelector(jobSelector, { timeout: 5000 });
     await page.waitForFunction(() =>
       [...document.querySelectorAll('dialog[open] .pipeline-graph-stage h3')]
@@ -4472,17 +4483,47 @@ async function checkPipelineJobTrace() {
         (innerWidth > 640 || graph.scrollWidth > graph.clientWidth);
     });
     const unloaded = pipelineTraceRequests;
-    const traceSelector = 'dialog[open] .job-trace';
     const sectionToggle = `${traceSelector} button[aria-label="Running script"]`;
+    const graphOffsets = button => {
+      const graph = button.closest('.pipeline-graph');
+      return [graph.scrollTop, graph.scrollLeft, graph.closest('[role="tabpanel"]').parentElement.scrollTop];
+    };
+    await page.$eval(jobSelector, el => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    const beforeJob = await page.$eval(jobSelector, graphOffsets);
     await page.click(jobSelector);
-    await page.waitForFunction(count =>
-      document.querySelector('dialog[open] .job-trace')?.textContent.includes(`Log update ${count + 1}`),
-    { timeout: 5000 }, unloaded);
-    const jobDetails = await page.$eval(traceSelector, log =>
-      log.closest('section').innerText.includes('Docker runner') &&
-      !log.closest('section').querySelector('a[href$="/jobs/700"]') &&
-      !!log.closest('section').querySelector('button[aria-label="Скопировать ссылку на задачу"]') &&
-      !!log.closest('section').querySelector('button[aria-label="Скопировать лог"]'));
+    await page.waitForFunction((selector, count) =>
+      document.querySelector(selector)?.textContent.includes(`Log update ${count + 1}`),
+    { timeout: 5000 }, traceSelector, unloaded);
+    await page.waitForFunction(atLogEnd, { timeout: 5000 }, traceSelector);
+    check(`opening the job focuses the filter only on desktop at ${width}px`,
+      await page.$eval(logFilter, (input, mobile) => (document.activeElement === input) !== mobile, mobile));
+    await page.focus(`${jobDialog} button[aria-label="Закрыть"]`);
+    await page.keyboard.down('Control');
+    await page.keyboard.press('f');
+    await page.keyboard.up('Control');
+    await page.waitForFunction(selector => document.activeElement === document.querySelector(selector),
+      { timeout: 5000 }, logFilter);
+    check(`Ctrl+F focuses the job log filter at ${width}px`, true);
+    check(`the job opens in a large modal above the pipeline at ${width}px`, await page.$eval(jobDialog, (dialog, pipeline) => {
+      const bounds = dialog.getBoundingClientRect();
+      const trace = dialog.querySelector('.job-trace');
+      const content = trace.closest('.overflow-y-auto');
+      const contentBottom = content.getBoundingClientRect().bottom - parseFloat(getComputedStyle(content).paddingBottom);
+      return dialog.matches(':modal') &&
+        dialog.querySelector('h2').textContent === 'typecheck' &&
+        document.querySelector(pipeline)?.open &&
+        !document.querySelector(`${pipeline} .job-trace`) &&
+        bounds.left >= 0 && bounds.right <= innerWidth &&
+        bounds.height > innerHeight * 0.85 && trace.clientHeight >= 128 &&
+        Math.abs(trace.getBoundingClientRect().bottom - contentBottom) < 2 && trace.scrollHeight > trace.clientHeight &&
+        dialog.contains(document.activeElement);
+    }, pipelineDialog));
+    if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/pipeline-job-${width}.png` });
+    const jobDetails = await page.$eval(jobDialog, dialog =>
+      dialog.innerText.includes('Docker runner') &&
+      !dialog.querySelector('a[href$="/jobs/700"]') &&
+      !!dialog.querySelector('button[aria-label="Скопировать ссылку на задачу"]') &&
+      !!dialog.querySelector('button[aria-label="Скопировать лог"]'));
     check(`job trace renders ANSI colors, links and timed sections at ${width}px`, await page.$eval(traceSelector, log => {
       const link = log.querySelector('a[href="https://example.org/deploy"]');
       const ansi = log.querySelector('.job-trace-text span[style]');
@@ -4492,55 +4533,61 @@ async function checkPipelineJobTrace() {
         log.querySelectorAll('.job-trace-number')[1]?.textContent === '2' &&
         log.scrollWidth === log.clientWidth;
     }));
-    await page.click('dialog[open] button[aria-label="К началу лога"]');
-    await page.waitForFunction(() => document.querySelector('dialog[open] .job-trace')?.scrollTop === 0);
-    await page.click('dialog[open] button[aria-label="К концу лога"]');
-    await page.waitForFunction(() => {
-      const log = document.querySelector('dialog[open] .job-trace');
-      return log.scrollTop > 0 && log.scrollHeight - log.scrollTop - log.clientHeight < 2;
-    });
-    if (width <= 640) await page.click('dialog[open] button[aria-label="Обновить лог"]');
-    await page.waitForFunction(count => {
-      const output = document.querySelector('dialog[open] .job-trace')?.textContent;
+    await page.click(`${jobDialog} button[aria-label="К началу лога"]`);
+    await page.waitForFunction(selector => document.querySelector(selector)?.scrollTop === 0, {}, traceSelector);
+    await page.click(`${jobDialog} button[aria-label="К концу лога"]`);
+    await page.waitForFunction(atLogEnd, {}, traceSelector);
+    if (width <= 640) await page.click(`${jobDialog} button[aria-label="Обновить лог"]`);
+    await page.waitForFunction((selector, count) => {
+      const output = document.querySelector(selector)?.textContent;
       return Number(output?.match(/Log update (\d+)/)?.[1]) > count + 1;
-    }, { timeout: width > 640 ? 12_000 : 5000 }, unloaded);
-    await page.click('dialog[open] button[aria-label="К началу лога"]');
+    }, { timeout: width > 640 ? 12_000 : 5000 }, traceSelector, unloaded);
+    await page.click(`${jobDialog} button[aria-label="К началу лога"]`);
     await page.click(sectionToggle);
-    await page.waitForFunction(() => {
-      const log = document.querySelector('dialog[open] .job-trace');
+    await page.waitForFunction(selector => {
+      const log = document.querySelector(selector);
       return log.querySelector('button[aria-expanded="false"]') && !log.textContent.includes('Log update');
-    });
-    const logFilter = 'dialog[open] input[aria-label="Фильтр строк лога"]';
+    }, {}, traceSelector);
     await page.type(logFilter, 'log update');
-    await page.waitForFunction(() => {
-      const log = document.querySelector('dialog[open] .job-trace');
+    await page.waitForFunction(selector => {
+      const log = document.querySelector(selector);
       return log.querySelector('mark')?.textContent === 'Log update' &&
         log.querySelectorAll('.job-trace-row').length === 2;
-    });
+    }, {}, traceSelector);
     await page.evaluate(() => {
       Object.defineProperty(navigator.clipboard, 'writeText', {
         configurable: true,
         value: async text => { window.copiedText = text; },
       });
     });
-    await page.click('dialog[open] button[aria-label="Скопировать лог"]');
+    await page.click(`${jobDialog} button[aria-label="Скопировать лог"]`);
     await page.waitForFunction(() => /^Running script\nLog update \d+ https:\/\/example\.org\/deploy\n(?:Build output\n){32}\nJob succeeded\n$/.test(window.copiedText),
       { timeout: 3000 });
-    await page.click('dialog[open] button[aria-label="Скопировать ссылку на задачу"]');
+    await page.click(`${jobDialog} button[aria-label="Скопировать ссылку на задачу"]`);
     await page.waitForFunction(url => window.copiedText === url, { timeout: 3000 },
       pipelineJobs.find(job => job.id === 700).web_url);
     check(`job actions copy the full unfiltered log and GitLab job URL at ${width}px`, true);
-    await page.click('dialog[open] button[aria-label="Лог задания test-1"]');
-    await page.waitForFunction(() => document.querySelector('dialog[open] .job-trace-text')?.textContent === 'Tests passed');
-    await page.click('dialog[open] button[aria-label="Лог задания test-1"]');
-    await page.waitForSelector(traceSelector, { hidden: true, timeout: 3000 });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(jobDialog, { hidden: true, timeout: 3000 });
+    check(`Escape closes only the job and preserves the pipeline position at ${width}px`,
+      await page.$eval(jobSelector, el => el === document.activeElement) &&
+      String(await page.$eval(jobSelector, graphOffsets)) === String(beforeJob));
+    await page.click(`${pipelineDialog} button[aria-label="Лог задания test-1"]`);
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Tests passed'),
+      { timeout: 5000 }, traceSelector);
+    await page.waitForFunction(atLogEnd, { timeout: 5000 }, traceSelector);
+    check(`a completed job also opens at the end of its log at ${width}px`, true);
+    await page.click(`${jobDialog} button[aria-label="Закрыть"]`);
+    await page.waitForSelector(jobDialog, { hidden: true, timeout: 3000 });
     check(`stage graph and in-app job logs on ${path}`, fits && jobDetails);
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog[open]', { hidden: true, timeout: 3000 });
+    await page.waitForFunction(el => el === document.activeElement, { timeout: 3000 }, button);
     const after = await button.boundingBox();
     check(`pipeline details scroll inside a dialog and return focus on ${path}`, fits &&
       await button.evaluate(el => el === document.activeElement) && before.height === after.height);
   }
+  await page.setViewport({ width: 320, height: 640 });
 }
 
 try {

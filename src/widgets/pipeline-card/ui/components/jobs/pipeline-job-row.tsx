@@ -3,29 +3,27 @@ import { Fragment, type ReactNode } from 'react';
 import {
   PipelineStatus,
   pipelineStatusLabel,
-} from '@/entities/gitlab-pipelines';
-import type { GitLabJobDC } from '@/shared/api/gitlab';
+} from '@/entities/gitlab-pipelines/ui';
+import type { GitLabJobDC } from '@/shared/api/gitlab/data-contracts';
 import { t } from '@/shared/lib/i18n';
 
 interface PipelineJobRowProps {
   job: GitLabJobDC;
-  expanded: boolean;
-  detailsId: string;
+  selected: boolean;
   actions?: ReactNode;
   metadata?: ReactNode;
   highlighted?: boolean;
-  onToggle: () => void;
+  onOpen: (trigger: HTMLButtonElement) => void;
 }
 
 export const PipelineJobRow = observer(
   ({
     job,
-    expanded,
-    detailsId,
+    selected,
     actions,
     metadata,
     highlighted,
-    onToggle,
+    onOpen,
   }: PipelineJobRowProps) => (
     <li
       className="pipeline-graph-job"
@@ -40,9 +38,9 @@ export const PipelineJobRow = observer(
             : t('pipelines.logForJob', { v1: job.name })
         }
         aria-description={pipelineStatusLabel(job.status)}
-        aria-expanded={expanded}
-        aria-controls={detailsId}
-        onClick={onToggle}
+        aria-haspopup="dialog"
+        data-selected={selected || undefined}
+        onClick={(event) => onOpen(event.currentTarget)}
         className="pipeline-graph-job-name"
         title={job.name}
       >

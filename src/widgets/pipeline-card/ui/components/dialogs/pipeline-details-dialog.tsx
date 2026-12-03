@@ -2,7 +2,7 @@ import { Xmark } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { useId } from 'react';
 import { createPortal } from 'react-dom';
-import { PipelineStatus } from '@/entities/gitlab-pipelines';
+import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
@@ -10,14 +10,14 @@ import { PipelineDetailsTabs } from '../tabs/pipeline-details-tabs';
 import { PipelineDialogToolbar } from '../tabs/pipeline-dialog-toolbar';
 import { PipelineJobsPanel } from '../tabs/pipeline-jobs-panel';
 import { PipelineTests } from '../test-reports/pipeline-tests';
+import { PipelineJobDialog } from './pipeline-job-dialog';
 import '../../pipeline-manager.css';
 
 export const PipelineDetailsDialog = withPropsViewModel(
   PipelineDetailsDialogVM,
   ({ model }) => {
-    const { kindLabel, manager, onClose } = model.payload;
+    const { kindLabel, manager } = model.payload;
     const titleId = useId();
-    const detailsId = useId();
     const tabId = useId();
     const { pipeline, pipelineId, projectId, related } = model;
     const gitlab = model.payload.projectId != null;
@@ -28,9 +28,7 @@ export const PipelineDetailsDialog = withPropsViewModel(
         ref={model.dialog}
         aria-labelledby={titleId}
         {...(manager && { closedby: 'closerequest' })}
-        onClose={(event) => {
-          if (!event.currentTarget.open) onClose();
-        }}
+        onClose={model.handleClose}
         className={
           manager
             ? 'pipeline-manager max-w-none overflow-hidden p-0 open:flex open:flex-col'
@@ -89,12 +87,18 @@ export const PipelineDetailsDialog = withPropsViewModel(
                   />
                 )
               ) : (
-                <PipelineJobsPanel model={model} detailsId={detailsId} />
+                <PipelineJobsPanel model={model} />
               )}
             </div>
           </div>
         </div>
       </GlassDialog>
+    );
+    const dialogs = (
+      <>
+        {dialog}
+        <PipelineJobDialog model={model} />
+      </>
     );
 
     return manager
@@ -108,10 +112,10 @@ export const PipelineDetailsDialog = withPropsViewModel(
               onMouseDown={(event) => event.preventDefault()}
               onClick={model.close}
             />
-            {dialog}
+            {dialogs}
           </div>,
           document.body,
         )
-      : dialog;
+      : dialogs;
   },
 );

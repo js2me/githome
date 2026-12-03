@@ -802,7 +802,9 @@ try {
       await page.locator('main button[aria-haspopup="dialog"][aria-label*="#902"]').click();
       await page.waitForSelector('dialog.pipeline-manager[open] .pipeline-manager-history [data-pipeline-id="902"][aria-current="true"]');
       await page.locator('dialog[open] button[aria-label*="Build job"]').click();
-      await byText('//dialog//span[@class="job-trace-text"]', 'Build job log output').wait();
+      await byText('//dialog[contains(@class, "pipeline-job-dialog")]//span[@class="job-trace-text"]', 'Build job log output').wait();
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog.pipeline-job-dialog[open]', { hidden: true });
       await page.locator('dialog[open] button[aria-label="Rerun workflow"]').click();
       await page.waitForSelector('dialog[open] button[aria-label="Rerun workflow"]:not([disabled])');
       await page.locator('dialog[open] .pipeline-manager-history button[data-pipeline-id="903"]').click();

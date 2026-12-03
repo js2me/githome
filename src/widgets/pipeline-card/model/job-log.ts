@@ -1,6 +1,7 @@
 import { actionBound, computed, observable, reaction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
-import { isPipelineActive } from '@/entities/gitlab-pipelines';
+import type { Ref } from 'react';
+import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import { CloudRequestError } from '@/shared/api/forge/cloud-client';
 import { GitLabApiError } from '@/shared/api/gitlab/client';
 import { createPipelineJobTraceQuery } from '@/shared/api/gitlab/queries/pipelines';
@@ -27,14 +28,17 @@ interface JobLogProps {
   jobId: number;
   status: string;
   name: string;
+  dialogFilterRef?: Ref<HTMLInputElement>;
 }
 
 export class JobLogVM extends VM<JobLogProps> {
   readonly trace;
   private readonly collapsed = observable.map<string, boolean>();
   private follow?: boolean;
+  private lastAutoScrollTop?: number;
   private output?: HTMLElement;
   private observer?: MutationObserver;
+  private resizeObserver?: ResizeObserver;
   @observable accessor filter = '';
 
   @actionBound
@@ -69,12 +73,22 @@ export class JobLogVM extends VM<JobLogProps> {
   attachOutput(element: HTMLDivElement | null) {
     this.observer?.disconnect();
     this.observer = undefined;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+    this.lastAutoScrollTop = undefined;
     this.output = element ?? undefined;
     if (!element) return;
 
     let lastLines = this.lines;
     let wasFiltering = !!this.search;
     if (!wasFiltering) this.followOutput(element);
+    if (this.payload.dialogFilterRef) {
+      // Opening the dialog or wrapping its controls can resize the output.
+      this.resizeObserver = new ResizeObserver(() => {
+        if (!this.search) this.followOutput(element);
+      });
+      this.resizeObserver.observe(element);
+    }
     this.observer = new MutationObserver(() => {
       const filtering = !!this.search;
       const lines = this.lines;
@@ -92,15 +106,19 @@ export class JobLogVM extends VM<JobLogProps> {
   }
 
   private followOutput(element: HTMLElement) {
-    const shouldFollow = this.follow ?? this.isLive;
+    const shouldFollow =
+      this.follow ?? (Boolean(this.payload.dialogFilterRef) || this.isLive);
     // Keep following through the final refetch when the job finishes.
     if (shouldFollow) {
       this.follow = true;
       element.scrollTop = element.scrollHeight;
+      this.lastAutoScrollTop = element.scrollTop;
     }
   }
 
   trackScroll(element: HTMLElement) {
+    if (element.scrollTop === this.lastAutoScrollTop) return;
+    this.lastAutoScrollTop = undefined;
     if (!this.search) {
       this.follow =
         element.scrollHeight - element.scrollTop - element.clientHeight < 16;

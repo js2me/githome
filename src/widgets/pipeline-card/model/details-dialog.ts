@@ -2,14 +2,12 @@ import { actionBound, computed, observable, reaction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
-import {
-  isPipelineActive,
-  type PipelineJobAction,
-} from '@/entities/gitlab-pipelines';
+import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
+import type { PipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
 import type {
   GitLabJobDC,
   GitLabPipelineRelationDC,
-} from '@/shared/api/gitlab';
+} from '@/shared/api/gitlab/data-contracts';
 import {
   createPipelineTestReportSummaryQuery,
   refreshPipelineTestReport,
@@ -60,16 +58,38 @@ interface PipelineDetailsDialogProps {
 }
 
 export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
+  private managerTrigger?: HTMLElement;
   readonly dialog = createRef<HTMLDialogElement>({
     onChange: (dialog, previous) => {
       if (previous?.classList.contains('pipeline-manager'))
         delete previous.ownerDocument.body.dataset.pipelineManagerOpen;
-      if (dialog && this.payload.manager)
-        dialog.ownerDocument.body.dataset.pipelineManagerOpen = '';
+      if (dialog && this.payload.manager) {
+        const { activeElement, body } = dialog.ownerDocument;
+        if (activeElement instanceof HTMLElement)
+          this.managerTrigger = activeElement;
+        body.dataset.pipelineManagerOpen = '';
+      }
     },
   });
   readonly contents = createRef<HTMLDivElement>();
   readonly closeButton = createRef<HTMLButtonElement>();
+  readonly jobCloseButton = createRef<HTMLButtonElement>();
+  readonly jobLogFilter = createRef<HTMLInputElement>({
+    onSet: (input) => {
+      if (
+        this.jobDialog.current?.open &&
+        input.ownerDocument.activeElement === this.jobCloseButton.current
+      )
+        this.focusJobFilter(input);
+    },
+  });
+  readonly jobDialog = createRef<HTMLDialogElement>({
+    onSet: (dialog) => {
+      dialog.showModal();
+      if (!this.focusJobFilter(this.jobLogFilter.current))
+        this.jobCloseButton.current?.focus({ preventScroll: true });
+    },
+  });
   readonly clipboard = new ClipboardFeedback(this.unmountSignal);
   readonly stageOrder;
   readonly graphMetadata;
@@ -217,8 +237,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
 
   @actionBound
   selectTab(tab: PipelineDetailsTab) {
-    this.selectedJobId = null;
-    this.selectedAttemptId = null;
+    this.clearJobSelection();
     this.jobSearch = '';
     this.jobStatus = '';
     this.tab = tab;
@@ -315,7 +334,9 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
 
   @computed
   get openedJob() {
-    return this.visibleJobs.find(({ id }) => id === this.selectedJobId);
+    const selectedId = this.selectedJobId;
+    if (selectedId === null) return undefined;
+    return this.allJobs.find(({ id }) => id === selectedId);
   }
 
   @computed
@@ -350,13 +371,28 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   }
 
   @actionBound
-  toggleJob(id: number) {
+  openJob(id: number, trigger: HTMLButtonElement) {
+    trigger.focus({ preventScroll: true });
     this.selectedAttemptId = null;
-    this.selectedJobId = this.selectedJobId === id ? null : id;
+    this.selectedJobId = id;
   }
 
-  revealJobDetails(element: HTMLDivElement | null) {
-    element?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  @actionBound
+  clearJobSelection() {
+    this.selectedJobId = null;
+    this.selectedAttemptId = null;
+  }
+
+  closeJob = () => this.jobDialog.current?.close();
+
+  private focusJobFilter(input: HTMLInputElement | null) {
+    if (
+      !input ||
+      input.ownerDocument.defaultView?.matchMedia('(pointer: coarse)').matches
+    )
+      return false;
+    input.focus({ preventScroll: true });
+    return true;
   }
 
   @actionBound
@@ -392,6 +428,17 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   }
 
   close = () => this.dialog.current?.close();
+
+  handleClose = () => {
+    const dialog = this.dialog.current;
+    if (!dialog || dialog.open) return;
+    if (this.payload.manager) {
+      // Native focus restoration happens before the workbench stops being inert.
+      delete dialog.ownerDocument.body.dataset.pipelineManagerOpen;
+      this.managerTrigger?.focus({ preventScroll: true });
+    }
+    this.payload.onClose();
+  };
 
   @computed
   get stages() {

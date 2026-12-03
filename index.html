@@ -35,13 +35,22 @@
               return;
             }
 
-            if (!handler) {
+            var modal =
+              (event.target instanceof Element && event.target.closest("dialog:modal")) ||
+              Array.from(document.querySelectorAll("dialog:modal")).pop();
+            var input = modal && modal.querySelector("input[data-find-field]");
+            if (!input && !handler) {
               return;
             }
 
             event.preventDefault();
             event.stopImmediatePropagation();
-            handler();
+            if (input) {
+              input.focus();
+              input.select();
+            } else {
+              handler();
+            }
           },
           true,
         );

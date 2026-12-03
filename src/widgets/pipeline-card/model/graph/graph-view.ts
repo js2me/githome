@@ -14,7 +14,6 @@ type Path = PipelineDependency & { path: string };
 
 export class PipelineGraphVM extends VM<{
   details: PipelineDetailsDialogVM;
-  detailsId: string;
 }> {
   @observable accessor previous = false;
   @observable accessor next = false;

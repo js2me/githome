@@ -20,10 +20,10 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
     errorMessage,
     trace,
   } = model;
-  const { name } = model.payload;
+  const { name, dialogFilterRef } = model.payload;
 
   return (
-    <div className="min-w-0 space-y-2">
+    <div className="job-log min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         {isAutoRefreshing && (
           <span className="mr-auto text-fg-muted text-xs">
@@ -70,8 +70,10 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
           </div>
         )}
       </div>
-      {text && (
+      {(text || dialogFilterRef) && (
         <input
+          ref={dialogFilterRef}
+          data-find-field={dialogFilterRef ? '' : undefined}
           type="search"
           className="glass-input h-8 w-full rounded-md px-2 text-xs sm:max-w-sm"
           aria-label={t('pipelines.filterLogLines')}

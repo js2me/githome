@@ -1,0 +1,23 @@
+.pipeline-job-dialog {
+  --job-dialog-gutter: clamp(8px, 2vw, 24px);
+  inset: var(--app-safe-top) var(--app-safe-right) var(--app-safe-bottom) var(--app-safe-left);
+  width: min(100rem, calc(100% - var(--app-safe-left) - var(--app-safe-right) - 2 * var(--job-dialog-gutter)));
+  height: min(68rem, calc(100dvh - var(--app-safe-top) - var(--app-safe-bottom) - 2 * var(--job-dialog-gutter)));
+}
+
+.pipeline-job-dialog .job-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pipeline-job-dialog .job-log > :not(.job-trace) {
+  flex: none;
+}
+
+.pipeline-job-dialog .job-trace {
+  flex: 1;
+  min-height: min(8rem, 25dvh);
+  max-height: none;
+}

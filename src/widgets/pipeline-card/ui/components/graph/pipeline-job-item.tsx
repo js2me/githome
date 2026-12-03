@@ -1,10 +1,8 @@
 import { observer } from 'mobx-react-lite';
-import {
-  durationLabel,
-  pipelineJobAction,
-  pipelineStatusLabel,
-} from '@/entities/gitlab-pipelines';
-import type { GitLabJobDC } from '@/shared/api/gitlab';
+import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
+import { pipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
+import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
+import type { GitLabJobDC } from '@/shared/api/gitlab/data-contracts';
 import { t } from '@/shared/lib/i18n';
 import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 import { PipelineJobAction } from '../jobs/pipeline-job-action';
@@ -14,13 +12,11 @@ export const PipelineJobItem = observer(
   ({
     model,
     job,
-    detailsId,
     highlighted,
     showMetadata = false,
   }: {
     model: PipelineDetailsDialogVM;
     job: GitLabJobDC;
-    detailsId: string;
     showMetadata?: boolean;
     highlighted?: boolean;
   }) => {
@@ -31,10 +27,9 @@ export const PipelineJobItem = observer(
     return (
       <PipelineJobRow
         job={job}
-        expanded={model.openedJob?.id === job.id}
-        detailsId={detailsId}
+        selected={model.openedJob?.id === job.id}
         highlighted={highlighted}
-        onToggle={() => model.toggleJob(job.id)}
+        onOpen={(trigger) => model.openJob(job.id, trigger)}
         metadata={
           showMetadata && (
             <dl className="pipeline-jobs-metadata">
