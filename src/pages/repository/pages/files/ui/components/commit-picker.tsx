@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { Popup } from '@/shared/ui/popup';
+import { Popup } from '@/shared/ui/popup/ui';
 import type { FilesPageVM } from '../../model/vm';
 import { CommitsVirtualList } from './commits-virtual-list/commits-virtual-list';
 

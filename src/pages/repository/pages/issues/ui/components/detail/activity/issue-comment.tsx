@@ -4,7 +4,7 @@ import {
   editIssueComment,
 } from '@/shared/api/gitlab/endpoints/issues/activity';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { IssueCommentVM } from '../../../../model/detail/activity/issue-comment';
 import { IssuePerson } from '../../board/issue-person';
 import { IssueError } from '../../issue-error';

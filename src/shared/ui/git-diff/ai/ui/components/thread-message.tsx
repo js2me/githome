@@ -1,4 +1,4 @@
-import { Markdown } from '@/shared/ui/markdown';
+import { Markdown } from '@/shared/ui/markdown/ui';
 
 export const DiffAiThreadMessage = ({
   author,

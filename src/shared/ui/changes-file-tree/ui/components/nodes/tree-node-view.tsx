@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { getChangesTreeFileDataId } from '@/shared/lib/diff/diff-search';
 import type { ChangesTreeNode } from '@/shared/lib/file-tree/build-changes-tree';
 import { t } from '@/shared/lib/i18n';
-import { FileTypeIcon } from '@/shared/ui/file-type-icon';
+import { FileTypeIcon } from '@/shared/ui/file-type-icon/ui';
 import { FileStatusIcon } from './file-status-icon';
 
 export const TreeNodeView = observer(

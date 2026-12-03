@@ -3,7 +3,7 @@ import { Link } from 'mobx-route/react';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { FilesPageVM } from '../model/vm';
 import { BranchPicker } from './components/branch-picker';
 import { CommitPicker } from './components/commit-picker';

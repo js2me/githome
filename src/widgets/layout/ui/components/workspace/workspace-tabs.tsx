@@ -7,8 +7,8 @@ import {
   isPipelinesNavItem,
   selectWorkspaceTab,
 } from '@/features/workspace-navigation';
-import { ProjectAvatar } from '@/shared/ui/project-avatar';
-import { WorkbenchTabs } from '@/shared/ui/workbench';
+import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
+import { WorkbenchTabs } from '@/shared/ui/workbench/ui';
 import { WorkbenchItemTab } from '@/shared/ui/workbench/ui/components/item-tab';
 import { workspaceTabTitle } from '../../../model/workspace/workspace-tab-title';
 import { WorkspaceTabsVM } from '../../../model/workspace/workspace-tabs';

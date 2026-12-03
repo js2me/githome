@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 
 export const IssueError = observer(function IssueError({
   error,

@@ -1,6 +1,6 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button';
+import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button/ui';
 import { DiffThreadVM } from '../../../../model/discussion-rows';
 import { CollapsedThreadAvatar } from './collapsed-thread-avatar';
 import { DiffThreadVersionHint } from './diff-thread-version-hint';

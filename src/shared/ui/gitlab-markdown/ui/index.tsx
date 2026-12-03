@@ -1,6 +1,6 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { cn } from '@/shared/lib/cn';
-import { Markdown } from '@/shared/ui/markdown';
+import { Markdown } from '@/shared/ui/markdown/ui';
 import { GitlabMarkdownVM } from '../model/vm';
 import './styles.css';
 

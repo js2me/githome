@@ -1,5 +1,5 @@
 import { t } from '@/shared/lib/i18n';
-import type { CodeReviewProps } from '@/widgets/code-review';
+import type { CodeReviewProps } from '@/widgets/code-review/model/props';
 import type { GithubReviewCommits } from '../../../../model/github/commits/review-commits';
 import { ForgeQueryStatus } from '../../query-status';
 

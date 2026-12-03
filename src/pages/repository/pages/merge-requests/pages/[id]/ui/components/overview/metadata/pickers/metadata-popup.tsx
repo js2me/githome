@@ -2,7 +2,7 @@ import { Plus } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
-import { Popup } from '@/shared/ui/popup';
+import { Popup } from '@/shared/ui/popup/ui';
 import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
 import './metadata-popup.css';
 

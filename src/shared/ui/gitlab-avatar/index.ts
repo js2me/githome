@@ -1,1 +1,0 @@
-export { GitlabAvatar } from './ui';

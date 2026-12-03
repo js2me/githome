@@ -1,7 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
+import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { DiscussionReplyVM } from '../../../../model/discussions/discussion-reply';
 
 export const DiscussionReply = withPropsViewModel<

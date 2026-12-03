@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { DiffCommentFormRow } from '@/shared/ui/git-diff/ui/components/diff-rows';
-import { HighlightedSourceCode } from '@/shared/ui/highlighted-source-code';
+import { HighlightedSourceCode } from '@/shared/ui/highlighted-source-code/ui';
 import type { FilesPageVM } from '../../../model/vm';
 import { SourceThreads } from './source-threads';
 

@@ -2,7 +2,7 @@ import { Xmark } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { useId } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { GlassDialog } from '@/shared/ui/glass-dialog';
+import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { AccountSwitcherVM } from '../model/vm';
 import { ConnectionButton } from './components/accounts/connection-button';
 

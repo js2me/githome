@@ -3,7 +3,7 @@ import type { ReviewInbox } from '@/features/review-inbox';
 import type { Workspace } from '@/features/workspace-navigation';
 import { resolveGitlabQuickLink } from '@/shared/lib/gitlab/links/gitlab-url';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import { openGitLabLink } from '@/widgets/layout';
+import { openGitLabLink } from '@/widgets/layout/model/links/open-gitlab-link';
 
 export class InboxCommandModel {
   @observable accessor value = '';

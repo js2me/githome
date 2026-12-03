@@ -610,12 +610,20 @@ const route = (url, postData, token, method) => {
       : text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     return { html: `<p>${rendered}</p>` };
   }
+  if (p === '/api/v4/users') {
+    const search = searchParams.get('search')?.toLowerCase();
+    return [currentUser, ...mrs.map(item => item.author)].filter(user =>
+      !search || user.name.toLowerCase().includes(search) || user.username.includes(search),
+    );
+  }
   if (p === '/api/v4/projects/1/merge_requests') {
     const state = searchParams.get('state');
+    const author = searchParams.get('author_username');
     const iid = searchParams.get('iids[]');
     const search = searchParams.get('search')?.toLowerCase();
     const matches = projectMrs.filter(item =>
       (!state || state === 'all' || item.state === state) &&
+      (!author || item.author.username === author) &&
       (searchParams.get('scope') !== 'created_by_me' || item.author.id === accountProfiles.get(token)?.id) &&
       (!iid || String(item.iid) === iid) &&
       (!search || item.title.toLowerCase().includes(search)),
@@ -1912,6 +1920,27 @@ try {
   await page.click(clearSearch);
   await waitForRows([1, 2, 3, 4, 5, 11]);
   check('IID search stays scoped until switching back to Открытые', true);
+
+  const authorFilter = 'main button[aria-label^="Фильтр по автору"]';
+  const authorSearch = 'main input[aria-label="Поиск по имени или логину"]';
+  await page.click(authorFilter);
+  await page.type(authorSearch, 'Bob Jones');
+  const option = 'main ::-p-aria(Bob Jones @bob.jones[role="button"])';
+  await page.waitForSelector(option, { timeout: 5000 });
+  await page.click(option);
+  await waitForRows([2]);
+  await page.click('main ::-p-aria(Закрытые[role="button"])');
+  await waitForRows([14]);
+  await page.type(search, 'Replace sidebar');
+  await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('По вашему запросу ничего не найдено'), { timeout: 5000 });
+  await page.click(clearSearch);
+  await waitForRows([14]);
+  await page.click(authorFilter);
+  await page.click('main ::-p-aria(Все авторы[role="button"])');
+  await waitForRows([13, 14]);
+  await page.click('main ::-p-aria(Открытые[role="button"])');
+  await waitForRows([1, 2, 3, 4, 5, 11]);
+  check('MR list finds an author by name and combines the author with state and title', true);
 } catch (error) {
   check('authored MR filter and search', false, String(error));
 }

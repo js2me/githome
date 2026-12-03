@@ -2,7 +2,7 @@ import { ArrowsRotateRight, Check } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { GitLabUserDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
 
 export const ReviewerOption = observer(

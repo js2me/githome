@@ -8,8 +8,8 @@ import {
 import { observer } from 'mobx-react-lite';
 import { durationLabel, PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
 import { RunAction } from './run-action';

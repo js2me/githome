@@ -1,8 +1,8 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { ReviewCommitPicker } from '@/shared/ui/review-workspace/ui/components/commit-picker';
-import { RequestReview } from '@/widgets/request-review';
+import { RequestReview } from '@/widgets/request-review/ui';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { getGitlabCommitProps } from '../../changes/commit-review-props';
 import { DiffVersionPicker } from '../../changes/diff-version-picker';

@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { formatFiles, formatNumber } from '../../../model/format';
 import type { AnalyticsPageVM } from '../../../model/vm';
 

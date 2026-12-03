@@ -4,7 +4,7 @@ import {
   REVIEWED_FILES_EMOJI,
   readReviewedFiles,
 } from '@/shared/lib/reviewed-files/note';
-import { Markdown } from '@/shared/ui/markdown';
+import { Markdown } from '@/shared/ui/markdown/ui';
 import type { ForgeWorkspaceVM } from '../../model/vm';
 import { ForgeLoadMore } from './load-more';
 import { ForgeQueryStatus } from './query-status';

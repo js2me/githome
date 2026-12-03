@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { FilesPageVM } from '../../model/vm';
 import { FileFind } from './file-find';
 import { SourceReview } from './source-review/source-review';

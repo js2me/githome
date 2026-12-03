@@ -3,7 +3,7 @@ import { withPropsViewModel } from 'mobx-view-model-react';
 import { canToggleDiscussionResolution } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
 import { DiffThreadVersionHint } from '@/shared/ui/git-diff/ui/components/diff-rows/discussions/diff-thread-version-hint';
-import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button';
+import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button/ui';
 import {
   DiscussionThreadVM,
   formatDiscussionDate,

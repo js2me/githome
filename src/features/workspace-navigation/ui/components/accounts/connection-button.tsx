@@ -1,7 +1,7 @@
 import { Check, ChevronDown, LogoGitlab, Person } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { ConnectionButtonVM } from '../../../model/accounts/connection-button';
 
 export const ConnectionButton = withPropsViewModel(

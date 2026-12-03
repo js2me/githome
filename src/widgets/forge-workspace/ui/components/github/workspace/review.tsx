@@ -1,8 +1,9 @@
 import { observer } from 'mobx-react-lite';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
-import { Markdown, MarkdownBaseUrl } from '@/shared/ui/markdown';
+import { MarkdownBaseUrl } from '@/shared/ui/markdown/model/context';
+import { Markdown } from '@/shared/ui/markdown/ui';
 import { ReviewCommitPicker } from '@/shared/ui/review-workspace/ui/components/commit-picker';
-import { RequestReview } from '@/widgets/request-review';
+import { RequestReview } from '@/widgets/request-review/ui';
 import type { ForgeWorkspaceVM } from '../../../../model/vm';
 import { ForgeLoadMore } from '../../load-more';
 import { ForgeQueryStatus } from '../../query-status';

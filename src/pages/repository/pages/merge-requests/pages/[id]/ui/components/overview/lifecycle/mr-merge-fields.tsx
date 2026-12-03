@@ -2,7 +2,7 @@ import { observer } from 'mobx-react-lite';
 import { useId } from 'react';
 import type { GitLabMergeOptions } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-options';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { MrMerge } from '../../../../model/merge/mr-merge';
 
 export const MrMergeFields = observer(

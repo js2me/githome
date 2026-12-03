@@ -1,7 +1,7 @@
 import { Paperclip, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
+import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { AI_MEDIA_ACCEPT } from '../../model/media';
 import type { AiDiscussionThread } from '../../model/thread';
 

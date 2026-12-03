@@ -4,12 +4,12 @@ import {
   withViewModel,
 } from 'mobx-view-model-react';
 import { type ReactNode, Suspense } from 'react';
-import { GitLabConnectionProvider } from '@/shared/ui/gitlab-connection-provider';
+import { GitLabConnectionProvider } from '@/shared/ui/gitlab-connection-provider/ui';
 import { WorkbenchCommandTrigger } from '@/shared/ui/workbench/ui/components/command-trigger';
 import {
   ForgeWorkspace,
   type ForgeWorkspaceRegions,
-} from '@/widgets/forge-workspace';
+} from '@/widgets/forge-workspace/ui';
 import { CommandPaletteVM } from '../model/command-palette/command-palette';
 import { LayoutVM } from '../model/vm';
 import { AppBreadcrumbs } from './components/navigation/app-breadcrumbs';

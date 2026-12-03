@@ -1,8 +1,8 @@
 import { observer } from 'mobx-react-lite';
 import type { MergeRequestApprovalView } from '@/shared/lib/gitlab/merge-request-approval-view';
 import { t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import { Reviewer } from '@/widgets/request-review/ui/components/review/reviewer';
 import type { MrMetadataEditor } from '../../../../model/metadata/editor';
 import { ReviewerPicker } from './pickers/reviewer-picker';

@@ -1,7 +1,7 @@
 import { ArrowUpRightFromSquare } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { EnvironmentPageVM } from '../model/vm';
 import { DeploymentHistory } from './components/history/deployment-history';
 

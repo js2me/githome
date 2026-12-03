@@ -1,8 +1,8 @@
 import { ChevronDown, Folders, Magnifier } from '@gravity-ui/icons';
 import { type ReactNode, useId } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 
 export const HomeProjectExplorer = ({
   title,

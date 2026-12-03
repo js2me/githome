@@ -1,7 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
-import { ChangesFileTree } from '@/shared/ui/changes-file-tree';
+import { ChangesFileTree } from '@/shared/ui/changes-file-tree/ui';
 import { ChangesFileGroupingToggle } from '@/shared/ui/changes-file-tree/ui/components/grouping-toggle';
-import { GitDiff } from '@/shared/ui/git-diff';
+import { GitDiff } from '@/shared/ui/git-diff/ui';
 import { DiffSearchProvider } from '@/shared/ui/git-diff/ui/components/diff-search';
 import { CodeReviewVM } from '../model/vm';
 import { AutoReviewToggle } from './components/auto-review-toggle';

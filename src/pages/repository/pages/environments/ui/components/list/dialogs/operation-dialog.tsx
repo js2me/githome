@@ -1,8 +1,8 @@
 import { observer } from 'mobx-react-lite';
 import type { FormEvent } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { GlassDialog } from '@/shared/ui/glass-dialog';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
 import type {
   EnvironmentOperation,

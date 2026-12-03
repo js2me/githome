@@ -2,7 +2,7 @@ import { Link } from 'mobx-route/react';
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { userProfileHref } from '@/shared/lib/navigation/user-profile';
-import { useGitLabConnection } from '@/shared/ui/gitlab-connection-provider';
+import { useGitLabConnection } from '@/shared/ui/gitlab-connection-provider/ui';
 
 export function GitlabUserLink({
   user,

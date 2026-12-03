@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
+import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 
 export const FileCommentForm = observer(

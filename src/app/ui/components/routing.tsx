@@ -2,7 +2,7 @@ import { observer } from 'mobx-react-lite';
 import { RouteView, RouteViewGroup } from 'mobx-route/react';
 import { Suspense } from 'react';
 import type { Workspace } from '@/features/workspace-navigation';
-import { Layout } from '@/widgets/layout';
+import { Layout } from '@/widgets/layout/ui';
 import { GroupPage } from '../../routes/group-page';
 import { HomePage } from '../../routes/home-page';
 import { RepositoryPage } from '../../routes/repository-page';

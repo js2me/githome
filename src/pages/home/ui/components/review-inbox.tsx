@@ -4,7 +4,7 @@ import { GitLabReviewRows } from '@/entities/gitlab-merge-requests';
 import type { ReviewInbox as ReviewInboxModel } from '@/features/review-inbox';
 import { t } from '@/shared/lib/i18n';
 import { HomeReviewPanel } from '@/shared/ui/home-dashboard/ui/components/review-panel';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 
 export const ReviewInbox = observer(
   ({ reviewInbox }: { reviewInbox: ReviewInboxModel }) => (

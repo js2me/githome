@@ -5,7 +5,7 @@ import { createAiReviewContext } from '@/shared/lib/ai/review-context';
 import { cloudReviewHeadKey } from '@/shared/lib/ai/review-snapshot';
 import { forgePullRequestKey } from '@/shared/lib/forge/keys';
 import { t } from '@/shared/lib/i18n';
-import { CodeReview } from '@/widgets/code-review';
+import { CodeReview } from '@/widgets/code-review/ui';
 import type { BitbucketReviewModel } from '../../../model/bitbucket/review';
 import { ForgeQueryStatus } from '../query-status';
 

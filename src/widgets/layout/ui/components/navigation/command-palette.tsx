@@ -14,7 +14,7 @@ import {
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GlassDialog } from '@/shared/ui/glass-dialog';
+import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import type { CommandPaletteVM } from '../../../model/command-palette/command-palette';
 
 const icons = {

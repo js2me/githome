@@ -1,7 +1,7 @@
 import { Calendar, ChartLine } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { PERIODS } from '../model/dashboard';
 import { formatDate, formatNumber, PERIOD_KEYS } from '../model/format';
 import { AnalyticsPageVM } from '../model/vm';

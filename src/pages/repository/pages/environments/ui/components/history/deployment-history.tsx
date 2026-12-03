@@ -7,7 +7,7 @@ import {
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { DeploymentHistoryVM } from '../../../model/history/deployment-history';
 import { HistoryRow } from './history-row';
 import './styles.css';

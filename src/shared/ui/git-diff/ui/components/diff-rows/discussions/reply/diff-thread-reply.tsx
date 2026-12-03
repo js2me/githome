@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
+import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import type { DiffThreadVM } from '../../../../../model/discussion-rows';
 
 export const DiffThreadReply = observer(

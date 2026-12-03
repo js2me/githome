@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 import { MergeRequestCommentForm } from './merge-request-comment-form';
 import { MergeRequestDiscussions } from './merge-request-discussions';

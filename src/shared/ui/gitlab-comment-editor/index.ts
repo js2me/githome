@@ -1,1 +1,0 @@
-export { GitlabCommentEditor } from './ui';

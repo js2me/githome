@@ -2,7 +2,7 @@ import { ArrowUpRightFromSquare, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { Link } from 'mobx-route/react';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { DeploymentHistory } from '../../../../../../../environments/ui/components/history/deployment-history';
 import type { MergeRequestEnvironments } from '../../../../model/pipelines/merge-request-environments';
 import './mr-environment-history-popover.css';

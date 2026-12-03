@@ -1,8 +1,8 @@
 import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { FileTypeIcon } from '@/shared/ui/file-type-icon';
-import { Popup } from '@/shared/ui/popup';
+import { FileTypeIcon } from '@/shared/ui/file-type-icon/ui';
+import { Popup } from '@/shared/ui/popup/ui';
 import type { FilesSearchMode } from '../../model/repository-files-search';
 import type { FilesPageVM } from '../../model/vm';
 

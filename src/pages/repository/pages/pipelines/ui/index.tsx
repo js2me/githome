@@ -1,7 +1,7 @@
 import { ArrowsRotateRight, Play, Timeline } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { PipelinesPageVM } from '../model/vm';
 import './styles.css';
 import { PipelineFilters } from './components/pipeline-filters';

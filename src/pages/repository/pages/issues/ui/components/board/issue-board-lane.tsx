@@ -1,7 +1,7 @@
 import { CircleCheck, CircleExclamation, CirclePlay } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel';
+import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
 import { IssueBoardLaneVM } from '../../../model/list/issue-board-lane';
 import { IssueError } from '../issue-error';
 import { IssueBoardCard } from './issue-board-card';

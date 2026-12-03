@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { AiAgentIcon } from '@/shared/ui/ai-agent-icon';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import type { ReviewAiDiscussions } from '../model/review/discussions';
 import { DiffAiThread } from './components/thread';
 

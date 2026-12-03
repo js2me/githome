@@ -1,7 +1,7 @@
 import { PersonPlus } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { errorMessage, roleName } from '../../model/team';
 import { filterLabel, filters, TeamPanelVM } from '../../model/team-panel';
 import { MemberDialog } from './member-dialog';

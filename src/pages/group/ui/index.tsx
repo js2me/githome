@@ -1,7 +1,7 @@
 import { ChevronUp, Folders } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { GroupPageVM } from '../model/vm';
 import { GroupTree } from './components/group-tree';
 import './group-workspace.css';

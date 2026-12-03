@@ -1,4 +1,7 @@
-import type { GitLabMergeRequestDC } from '@/shared/api/gitlab/data-contracts';
+import type {
+  GitLabMergeRequestDC,
+  GitLabUserDC,
+} from '@/shared/api/gitlab/data-contracts';
 import {
   defineGitlabQuery,
   defineInfiniteGitlabQuery,
@@ -40,15 +43,18 @@ export const createProjectMergeRequestListQuery = defineInfiniteGitlabQuery<
     projectId: number;
     search: string;
     filter: 'opened' | 'mine' | 'closed' | 'merged';
+    authorUsername?: string;
   }
->(({ projectId, search, filter }) => {
+>(({ projectId, search, filter, authorUsername }) => {
   const iid = search.match(/^!?(\d+)$/)?.[1];
   const title = iid ? undefined : search || undefined;
 
   return {
     path: `/projects/${projectId}/merge_requests`,
     query: {
-      ...(filter === 'mine' ? { scope: 'created_by_me' } : { state: filter }),
+      ...(filter === 'mine'
+        ? { scope: 'created_by_me' }
+        : { state: filter, author_username: authorUsername }),
       'iids[]': iid,
       search: title,
       in: title ? 'title' : undefined,
@@ -58,3 +64,11 @@ export const createProjectMergeRequestListQuery = defineInfiniteGitlabQuery<
     },
   };
 });
+
+export const createMergeRequestAuthorSearchQuery = defineGitlabQuery<
+  GitLabUserDC[],
+  { search: string }
+>(({ search }) => ({
+  path: '/users',
+  query: { search, per_page: 20 },
+}));

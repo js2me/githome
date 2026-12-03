@@ -26,7 +26,7 @@ import { VM } from '@/shared/lib/view-models/vm';
 import type { DiffThreadVersionHintInfo } from '@/shared/ui/git-diff/model/discussion-rows';
 import { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
 import { MobileFilesPane } from '@/shared/ui/review-workspace/model/mobile-files-pane';
-import { AutoReviewMode } from '@/widgets/code-review';
+import { AutoReviewMode } from '@/widgets/code-review/model/auto-review-mode';
 import { MrCommits } from './changes/mr-commits';
 import type { DiscussionScrollTarget } from './changes/reviewed-files/discussion-cursor';
 import { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs';

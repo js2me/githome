@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { createPortal } from 'react-dom';
 import { PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
-import { GlassDialog } from '@/shared/ui/glass-dialog';
+import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 import { PipelineDetailsTabs } from '../tabs/pipeline-details-tabs';
 import { PipelineDialogToolbar } from '../tabs/pipeline-dialog-toolbar';

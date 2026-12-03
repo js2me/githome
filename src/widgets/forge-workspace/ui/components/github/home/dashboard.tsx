@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { AccountSwitcher } from '@/features/workspace-navigation/ui';
 import { t } from '@/shared/lib/i18n';
-import { HomeDashboard } from '@/shared/ui/home-dashboard';
+import { HomeDashboard } from '@/shared/ui/home-dashboard/ui';
 import { HomeCommand } from '@/shared/ui/home-dashboard/ui/components/command';
 import { HomeRecentRequests } from '@/shared/ui/home-dashboard/ui/components/recent-requests';
 import type { GithubNavigation } from '../../../../model/github/navigation/inbox';

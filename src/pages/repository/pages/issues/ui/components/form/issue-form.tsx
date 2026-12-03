@@ -2,7 +2,7 @@ import { withPropsViewModel } from 'mobx-view-model-react';
 import { useId } from 'react';
 import type { IssueType } from '@/shared/api/gitlab/endpoints/issues/contracts';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { IssueFormVM } from '../../../model/form/issue-form';
 import { IssueMarkdownEditor } from '../issue-markdown-editor';
 import { IssueMetadataFields } from './issue-metadata-fields';

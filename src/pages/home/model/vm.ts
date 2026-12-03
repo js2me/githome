@@ -9,7 +9,7 @@ import {
   WorkspaceVM,
 } from '@/features/workspace-navigation';
 import { createFrequentProjectIdsQuery } from '@/shared/api/gitlab/queries/projects';
-import type { LayoutVM } from '@/widgets/layout';
+import type { LayoutVM } from '@/widgets/layout/model/vm';
 import {
   GitlabProjectsList,
   type ProjectListTab,

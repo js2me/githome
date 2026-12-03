@@ -1,10 +1,14 @@
 import { actionBound, computed, observable } from 'mobx';
-import type { Workspace } from '@/features/workspace-navigation';
+import { createRef } from 'yummies/mobx';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import type {
   GitLabMergeRequestDC,
   GitLabProjectDC,
-} from '@/shared/api/gitlab';
-import { createProjectMergeRequestListQuery } from '@/shared/api/gitlab/queries/merge-requests/list';
+} from '@/shared/api/gitlab/data-contracts';
+import {
+  createMergeRequestAuthorSearchQuery,
+  createProjectMergeRequestListQuery,
+} from '@/shared/api/gitlab/queries/merge-requests/list';
 import { t } from '@/shared/lib/i18n';
 
 export const MR_FILTERS = [
@@ -41,15 +45,24 @@ export interface MrListParams {
 }
 
 export class MrList {
+  readonly authorFilterTrigger = createRef<HTMLButtonElement>();
   mergeRequestsQuery;
+  authorSearchQuery;
   @observable accessor searchText: string;
+  @observable accessor authorPickerOpen = false;
+  @observable accessor authorSearchText = '';
+  @observable accessor authorSearchTerm = '';
   private searchTimer?: ReturnType<typeof setTimeout>;
+  private authorSearchTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private params: MrListParams) {
     this.searchText = this.appliedSearch;
     params.unmountSignal.addEventListener(
       'abort',
-      () => clearTimeout(this.searchTimer),
+      () => {
+        clearTimeout(this.searchTimer);
+        clearTimeout(this.authorSearchTimer);
+      },
       { once: true },
     );
 
@@ -69,9 +82,35 @@ export class MrList {
           projectId,
           search: this.appliedSearch,
           filter: this.activeFilter.id,
+          authorUsername: this.appliedAuthor,
         };
       },
     });
+    this.authorSearchQuery = createMergeRequestAuthorSearchQuery({
+      globals: params.globals,
+      abortSignal: params.unmountSignal,
+      params: () =>
+        this.authorPickerOpen &&
+        params.globals.routes.mergeRequests.isOpened &&
+        this.activeFilter.id !== 'mine' &&
+        this.authorSearchTerm.length >= 2 &&
+        this.authorSearchTerm === this.authorInputTerm
+          ? { search: this.authorSearchTerm }
+          : false,
+    });
+  }
+
+  @computed
+  get appliedAuthor() {
+    const author = this.params.globals.query.data.author;
+    return this.activeFilter.id !== 'mine' && typeof author === 'string'
+      ? author.trim().replace(/^@/, '') || undefined
+      : undefined;
+  }
+
+  @computed
+  get authorInputTerm() {
+    return this.authorSearchText.trim().replace(/^@/, '');
   }
 
   @computed
@@ -180,6 +219,7 @@ export class MrList {
   setFilter(id: MrFilterId) {
     clearTimeout(this.searchTimer);
     if (!this.params.globals.routes.mergeRequests.isOpened) return;
+    if (id === 'mine') this.closeAuthorPicker();
     this.params.globals.query.update(
       {
         state: id === 'opened' ? null : id,
@@ -187,6 +227,49 @@ export class MrList {
       },
       true,
     );
+  }
+
+  @actionBound
+  toggleAuthorPicker() {
+    if (this.authorPickerOpen) this.closeAuthorPicker();
+    else this.authorPickerOpen = true;
+  }
+
+  @actionBound
+  closeAuthorPicker() {
+    this.authorPickerOpen = false;
+    this.authorSearchText = '';
+    this.authorSearchTerm = '';
+    clearTimeout(this.authorSearchTimer);
+  }
+
+  @actionBound
+  setAuthorSearchText(value: string) {
+    this.authorSearchText = value;
+    clearTimeout(this.authorSearchTimer);
+    this.authorSearchTimer = setTimeout(this.applyAuthorSearch, 250);
+  }
+
+  @actionBound
+  private applyAuthorSearch() {
+    this.authorSearchTerm = this.authorInputTerm;
+  }
+
+  focusAuthorSearch(input: HTMLInputElement | null) {
+    input?.focus();
+  }
+
+  @actionBound
+  selectAuthor(username?: string) {
+    this.setAuthor(username);
+    this.authorFilterTrigger.current?.focus();
+  }
+
+  @actionBound
+  setAuthor(username?: string) {
+    this.closeAuthorPicker();
+    if (!this.params.globals.routes.mergeRequests.isOpened) return;
+    this.params.globals.query.update({ author: username || null }, true);
   }
 
   @actionBound

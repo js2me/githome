@@ -1,7 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
-import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown';
+import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { IssueMarkdownEditorVM } from '../../model/form/issue-markdown-editor';
 
 export const IssueMarkdownEditor = withPropsViewModel(

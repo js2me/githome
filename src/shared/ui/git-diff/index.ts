@@ -1,1 +1,0 @@
-export { GitDiff } from './ui';

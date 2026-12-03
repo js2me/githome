@@ -1,7 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { useId } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { GlassDialog } from '@/shared/ui/glass-dialog';
+import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { MemberDialogVM } from '../../model/member-dialog';
 import { entryName, errorMessage, roleName } from '../../model/team';
 import { MemberPicker } from './member-picker';

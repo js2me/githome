@@ -1,7 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { createPortal } from 'react-dom';
 import { t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { ThreadAvatarVM } from '../../../../model/discussion-rows';
 import './collapsed-thread-avatar.css';
 

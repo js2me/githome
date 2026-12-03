@@ -1,8 +1,8 @@
 import { Check, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 
 const reviewerStates: Record<string, { labelKey: MessageKey; tone?: string }> =
   {

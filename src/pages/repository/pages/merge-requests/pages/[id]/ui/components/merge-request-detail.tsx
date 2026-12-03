@@ -1,6 +1,6 @@
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MergeRequestDetailVM } from '../../model/merge-request-detail';
 import { MrOverviewWorkspace } from './overview/workspace/mr-overview-workspace';
 

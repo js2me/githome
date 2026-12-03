@@ -1,6 +1,6 @@
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 
 export function IssuePerson({
   user,

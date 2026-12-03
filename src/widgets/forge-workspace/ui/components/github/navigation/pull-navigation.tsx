@@ -2,7 +2,7 @@ import { Magnifier, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { useId } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { GlassDialog } from '@/shared/ui/glass-dialog';
+import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { WorkbenchCommandTrigger } from '@/shared/ui/workbench/ui/components/command-trigger';
 import type { GithubNavigation } from '../../../../model/github/navigation/inbox';
 

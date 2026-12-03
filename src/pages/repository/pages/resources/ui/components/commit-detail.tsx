@@ -1,8 +1,8 @@
 import { observer } from 'mobx-react-lite';
 import { Link } from 'mobx-route/react';
 import { t } from '@/shared/lib/i18n';
-import { GitDiff } from '@/shared/ui/git-diff';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { GitDiff } from '@/shared/ui/git-diff/ui';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { Timestamp } from '@/widgets/request-review/ui/components/header/timestamp';
 import type { ProjectResourcePageVM } from '../../model/vm';
 

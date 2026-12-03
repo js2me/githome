@@ -1,7 +1,7 @@
 import { CodeCommits } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { MrCommits } from '../../../../model/changes/mr-commits';
 
 export const MrCommitList = observer(

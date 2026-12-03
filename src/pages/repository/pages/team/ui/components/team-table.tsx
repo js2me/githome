@@ -1,8 +1,8 @@
 import { Pencil, TrashBin } from '@gravity-ui/icons';
 import { normalizeGitlabBaseUrl } from '@/shared/api/gitlab/client';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import {
   type EditableEntry,
   editableEntry,

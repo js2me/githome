@@ -2,10 +2,11 @@ import { CodePullRequest, Magnifier, Xmark } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MR_FILTERS } from '../model/mr-list';
 import { MergeRequestsPageVM } from '../model/vm';
+import { AuthorFilter } from './components/author-filter';
 import { MergeRequestListRows } from './components/merge-request-list';
 
 export const MergeRequestsPage = withViewModel(
@@ -29,7 +30,7 @@ export const MergeRequestsPage = withViewModel(
           {t('common.mergeRequests')}
         </h2>
 
-        <div className="glass-panel overflow-hidden rounded-lg">
+        <div className="glass-panel rounded-lg">
           <div className="flex flex-wrap items-center justify-between gap-3 border-[var(--glass-border)] border-b p-3 sm:p-4">
             <div
               className="grid w-full grid-cols-2 gap-1 min-[440px]:flex min-[440px]:w-auto"
@@ -61,40 +62,45 @@ export const MergeRequestsPage = withViewModel(
                 );
               })}
             </div>
-            <form
-              role="search"
-              className="relative flex w-full items-center sm:w-72"
-              onSubmit={(event) => {
-                event.preventDefault();
-                mrList.applySearch();
-              }}
-            >
-              <Magnifier
-                width={16}
-                height={16}
-                className="pointer-events-none absolute left-3 text-fg-muted"
-                aria-hidden
-              />
-              <input
-                className="glass-input h-10 w-full rounded-md pr-10 pl-9 text-sm"
-                type="text"
-                inputMode="search"
-                aria-label={t('review.searchMergeRequestsByTitleOrNumber')}
-                placeholder={t('review.titleOrNumber')}
-                value={mrList.searchText}
-                onChange={(event) => mrList.setSearchText(event.target.value)}
-              />
-              {mrList.searchText && (
-                <button
-                  type="button"
-                  aria-label={t('review.clearSearch')}
-                  className="absolute right-1 grid size-8 cursor-pointer place-items-center rounded-lg text-fg-muted hover:bg-[var(--glass-hover)] hover:text-fg-default"
-                  onClick={() => mrList.setSearchText('')}
-                >
-                  <Xmark width={14} height={14} aria-hidden />
-                </button>
+            <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:flex-row">
+              <form
+                role="search"
+                className="relative flex w-full items-center sm:w-72"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  mrList.applySearch();
+                }}
+              >
+                <Magnifier
+                  width={16}
+                  height={16}
+                  className="pointer-events-none absolute left-3 text-fg-muted"
+                  aria-hidden
+                />
+                <input
+                  className="glass-input h-10 w-full rounded-md pr-10 pl-9 text-sm"
+                  type="text"
+                  inputMode="search"
+                  aria-label={t('review.searchMergeRequestsByTitleOrNumber')}
+                  placeholder={t('review.titleOrNumber')}
+                  value={mrList.searchText}
+                  onChange={(event) => mrList.setSearchText(event.target.value)}
+                />
+                {mrList.searchText && (
+                  <button
+                    type="button"
+                    aria-label={t('review.clearSearch')}
+                    className="absolute right-1 grid size-8 cursor-pointer place-items-center rounded-lg text-fg-muted hover:bg-[var(--glass-hover)] hover:text-fg-default"
+                    onClick={() => mrList.setSearchText('')}
+                  >
+                    <Xmark width={14} height={14} aria-hidden />
+                  </button>
+                )}
+              </form>
+              {mrList.activeFilter.id !== 'mine' && (
+                <AuthorFilter model={mrList} />
               )}
-            </form>
+            </div>
           </div>
 
           {mrList.isLoading && (
@@ -112,10 +118,14 @@ export const MergeRequestsPage = withViewModel(
                 className="grid size-11 place-items-center rounded-md bg-[var(--glass-control)] text-fg-muted"
                 aria-hidden
               >
-                {mrList.appliedSearch ? <Magnifier /> : <CodePullRequest />}
+                {mrList.appliedSearch || mrList.appliedAuthor ? (
+                  <Magnifier />
+                ) : (
+                  <CodePullRequest />
+                )}
               </span>
               <p className="font-semibold text-sm">
-                {mrList.appliedSearch
+                {mrList.appliedSearch || mrList.appliedAuthor
                   ? t('review.noResultsMatchYourSearch')
                   : t(mrList.activeFilter.emptyKey)}
               </p>
@@ -128,11 +138,20 @@ export const MergeRequestsPage = withViewModel(
                   {t('review.resetSearch')}
                 </button>
               )}
+              {mrList.appliedAuthor && (
+                <button
+                  className="glass-control rounded-lg px-3 py-1.5 text-sm"
+                  type="button"
+                  onClick={() => mrList.setAuthor()}
+                >
+                  {t('review.allAuthors')}
+                </button>
+              )}
             </div>
           )}
 
           {mrList.showList && (
-            <ul className="m-0 list-none divide-y divide-[var(--glass-border)] p-0">
+            <ul className="m-0 list-none divide-y divide-[var(--glass-border)] overflow-hidden rounded-b-lg p-0">
               {mrList.pages.map((page) => (
                 <MergeRequestListRows
                   key={page.page}

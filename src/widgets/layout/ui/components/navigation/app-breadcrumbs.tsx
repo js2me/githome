@@ -4,8 +4,8 @@ import { Link } from 'mobx-route/react';
 import { useViewModel } from 'mobx-view-model-react';
 import { Fragment } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
-import { ProjectAvatar } from '@/shared/ui/project-avatar';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import type { LayoutVM } from '../../../model/vm';
 
 const crumbClass = 'min-w-0 truncate rounded-md px-1.5 py-1';

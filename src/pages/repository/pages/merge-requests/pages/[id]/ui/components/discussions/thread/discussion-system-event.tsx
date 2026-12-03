@@ -1,9 +1,9 @@
 import { observer } from 'mobx-react-lite';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
-import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import { formatDiscussionDate } from '../../../../model/merge-request-discussions';
 import { formatSystemEventTime } from './format-system-event-time';
 

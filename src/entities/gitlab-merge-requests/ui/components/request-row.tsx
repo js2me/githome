@@ -3,7 +3,7 @@ import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 
 interface Props {
   label: string;

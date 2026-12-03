@@ -1,9 +1,9 @@
 import '@/app/bootstrap/base';
 import { createRoot } from 'react-dom/client';
-import { App } from '@/app';
 import { connectAgentProxyConnections } from '@/app/bootstrap/agent-proxy-connections';
 import { connectAndroidBack } from '@/app/model/android-back';
 import { AppWorkspace } from '@/app/model/app-workspace';
+import { App } from '@/app/ui';
 import '@/app/styles.css';
 import { connectHistoryGestures } from '@/shared/lib/navigation/history-gestures';
 import { connectHistoryShortcuts } from '@/shared/lib/navigation/history-shortcuts';

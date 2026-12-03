@@ -6,7 +6,7 @@ import {
 } from '@gravity-ui/icons';
 import type { ReactNode } from 'react';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import './review-row.css';
 
 const formatUpdatedAt = (value: string) => {

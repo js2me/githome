@@ -1,7 +1,7 @@
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { LoadingState } from '@/shared/ui/loading-state';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { LoadingState } from '@/shared/ui/loading-state/ui';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MergeRequestPageVM } from '../model/vm';
 import { MergeRequestDetail } from './components/merge-request-detail';
 

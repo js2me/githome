@@ -3,7 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { formatProjectCount } from '@/shared/lib/gitlab/format-project-count';
 import { t } from '@/shared/lib/i18n';
 import { HomeProjectExplorer } from '@/shared/ui/home-dashboard/ui/components/project-explorer';
-import { ProjectAvatar } from '@/shared/ui/project-avatar';
+import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import type { ProjectListTab } from '../../model/gitlab-projects-list';
 import type { HomePageVM } from '../../model/vm';
 

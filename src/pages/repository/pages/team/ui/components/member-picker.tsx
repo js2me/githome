@@ -1,6 +1,6 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { MemberPickerVM } from '../../model/member-picker';
 import { errorMessage } from '../../model/team';
 

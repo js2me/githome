@@ -4,7 +4,7 @@ import { createAiReviewContext } from '@/shared/lib/ai/review-context';
 import { cloudReviewHeadKey } from '@/shared/lib/ai/review-snapshot';
 import { forgePullRequestKey } from '@/shared/lib/forge/keys';
 import { t } from '@/shared/lib/i18n';
-import type { CodeReviewProps } from '@/widgets/code-review';
+import type { CodeReviewProps } from '@/widgets/code-review/model/props';
 import type { GithubReviewTab } from '../../../model/github/navigation/review-tab';
 import type { GithubReviewModel } from '../../../model/github/review';
 import { ForgeQueryStatus } from '../query-status';

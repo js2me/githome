@@ -1,17 +1,18 @@
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { AiAgentIcon } from '@/shared/ui/ai-agent-icon';
-import { ReviewWorkspaceFrame } from '@/shared/ui/review-workspace';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import type { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
 import type { MobileFilesPane } from '@/shared/ui/review-workspace/model/mobile-files-pane';
+import { ReviewWorkspaceFrame } from '@/shared/ui/review-workspace/ui';
 import { ReviewChangesPane } from '@/shared/ui/review-workspace/ui/components/changes-pane';
 import { ReviewFilesSidebar } from '@/shared/ui/review-workspace/ui/components/files-sidebar';
 import {
   type ReviewPanel,
   ReviewSegments,
 } from '@/shared/ui/review-workspace/ui/components/segments';
-import { CodeReview, type CodeReviewProps } from '@/widgets/code-review';
+import type { CodeReviewProps } from '@/widgets/code-review/model/props';
+import { CodeReview } from '@/widgets/code-review/ui';
 import { RequestDescription } from './components/description/request-description';
 
 interface RequestReviewProps {

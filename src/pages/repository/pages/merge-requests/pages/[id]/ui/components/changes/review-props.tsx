@@ -7,8 +7,8 @@ import {
 import { createAiReviewPublisher } from '@/shared/lib/ai/latest/publish';
 import { createAiReviewContext } from '@/shared/lib/ai/review-context';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
-import type { CodeReviewProps } from '@/widgets/code-review';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
+import type { CodeReviewProps } from '@/widgets/code-review/model/props';
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 
 const emptyDiscussions: GitLabDiscussionDC[] = [];

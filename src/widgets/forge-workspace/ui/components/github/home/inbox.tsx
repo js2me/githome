@@ -4,7 +4,7 @@ import { MrStateBadge, ReviewStatuses } from '@/entities/gitlab-merge-requests';
 import { t } from '@/shared/lib/i18n';
 import { HomeReviewPanel } from '@/shared/ui/home-dashboard/ui/components/review-panel';
 import { HomeReviewRow } from '@/shared/ui/home-dashboard/ui/components/review-row';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { GithubNavigation } from '../../../../model/github/navigation/inbox';
 
 export const GithubInbox = observer(

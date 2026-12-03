@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
-import { AiAgentIcon } from '@/shared/ui/ai-agent-icon';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import { CollapsedThreadAvatar } from '../discussions/collapsed-thread-avatar';
 import { diffGridClassName } from '../grid-class';
 import { DiffLineContent } from './diff-line-content';

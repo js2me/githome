@@ -1,5 +1,5 @@
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { ReviewAiThreads } from '../../ai/ui';
 import { GitDiffFile } from './file/git-diff-file';
 import { ReviewedDiffStack } from './file/reviewed-diff-stack';

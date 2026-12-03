@@ -3,7 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { useId } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { GlassDialog } from '@/shared/ui/glass-dialog';
+import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { actionClass } from '@/widgets/request-review/ui/components/header/action-classes';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrMergeAction } from './mr-merge-action';

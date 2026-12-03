@@ -9,9 +9,9 @@ import {
   REVIEWED_FILES_EMOJI,
   readReviewedFiles,
 } from '@/shared/lib/reviewed-files/note';
-import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
-import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
+import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import {
   DiscussionNoteVM,
   formatDiscussionDate,

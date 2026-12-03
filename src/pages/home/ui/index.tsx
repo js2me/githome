@@ -2,7 +2,7 @@ import { ArrowRight, LogoGitlab } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { AccountSwitcher } from '@/features/workspace-navigation/ui';
 import { t } from '@/shared/lib/i18n';
-import { HomeDashboard } from '@/shared/ui/home-dashboard';
+import { HomeDashboard } from '@/shared/ui/home-dashboard/ui';
 import { HomePageVM } from '../model/vm';
 import { InboxCommand } from './components/inbox-command';
 import { ProjectExplorer } from './components/project-explorer';

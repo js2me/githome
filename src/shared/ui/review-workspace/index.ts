@@ -1,1 +1,0 @@
-export { ReviewWorkspaceFrame } from './ui';

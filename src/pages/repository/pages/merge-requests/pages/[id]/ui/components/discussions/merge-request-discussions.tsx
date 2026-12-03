@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import type { GitLabDiscussionDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { DiscussionScrollTarget } from '../../../model/changes/reviewed-files/discussion-cursor';
 import { groupDiscussionEvents } from '../../../model/discussions/timeline/group-events';
 import type { DiscussionsProps } from '../../../model/merge-request-discussions';

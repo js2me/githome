@@ -1,6 +1,6 @@
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { UserPageVM } from '../model/vm';
 import { UserCard } from './components/user-card';
 

@@ -1,5 +1,5 @@
 import type { GitLabUserProfile } from '@/shared/api/gitlab/endpoints/get-user-profile';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 
 export function UserCard({ user }: { user: GitLabUserProfile }) {
   const details = [

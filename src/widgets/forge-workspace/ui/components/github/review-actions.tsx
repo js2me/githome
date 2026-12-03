@@ -2,7 +2,7 @@ import { Check, PencilToLine } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { GithubReviewEvent } from '@/shared/api/github/workspace/review';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { Markdown } from '@/shared/ui/markdown';
+import { Markdown } from '@/shared/ui/markdown/ui';
 import { ReviewPanel } from '@/widgets/request-review/ui/components/review/review-panel';
 import type { GithubReviewModel } from '../../../model/github/review';
 import { ForgeQueryStatus } from '../query-status';

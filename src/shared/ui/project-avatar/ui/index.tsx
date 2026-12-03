@@ -1,6 +1,6 @@
 import { makeIdentIconDataUrl } from 'gologen';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 
 export const ProjectAvatar = ({
   id,

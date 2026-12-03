@@ -2,7 +2,7 @@ import { Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { AiReviewCommentResult } from '@/shared/lib/ai/types';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { AiAgentIcon } from '@/shared/ui/ai-agent-icon';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import type { AiAnchor, AiThreadStatus } from '../../model/context';
 import type { AiDiscussionThread } from '../../model/thread';
 import { AiThreadCompose, aiThreadButton } from './thread-compose';

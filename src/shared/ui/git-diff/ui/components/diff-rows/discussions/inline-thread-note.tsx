@@ -6,10 +6,10 @@ import {
   getDiscussionNoteKey,
 } from '@/shared/lib/gitlab/discussions/note-permissions';
 import { t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
-import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
-import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
+import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import { InlineNoteVM } from '../../../../model/discussion-rows';
 import { formatRelativeTime } from './format-relative-time';
 

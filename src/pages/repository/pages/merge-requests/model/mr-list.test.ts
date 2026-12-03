@@ -1,11 +1,15 @@
 import { createMemoryHistory, createQueryParams } from 'mobx-location-history';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Workspace } from '@/features/workspace-navigation';
-import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
-import { createInfiniteGitlabQuery } from '@/shared/api/gitlab/queries/core/create-query';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
+import type { GitLabMergeRequestDC } from '@/shared/api/gitlab/data-contracts';
+import {
+  createGitlabQuery,
+  createInfiniteGitlabQuery,
+} from '@/shared/api/gitlab/queries/core/create-query';
 import { MrList } from './mr-list';
 
 vi.mock('@/shared/api/gitlab/queries/core/create-query', () => ({
+  createGitlabQuery: vi.fn(),
   createInfiniteGitlabQuery: vi.fn(),
 }));
 
@@ -128,5 +132,60 @@ describe('MrList pagination', () => {
     expect(list.canLoadMore).toBe(false);
     list.loadMore();
     expect(query.fetchNextPage).toHaveBeenCalledOnce();
+  });
+
+  it('combines the author with title and state without affecting Мои', () => {
+    const list = createList(
+      '/repository/1/merge-requests?state=closed&q=fix&author=%40alice',
+    );
+    const getParams = vi.mocked(createInfiniteGitlabQuery).mock.lastCall![0]
+      .params;
+
+    expect(list.appliedAuthor).toBe('alice');
+    expect(getParams()).toMatchObject({
+      query: { author_username: 'alice', state: 'closed', search: 'fix' },
+    });
+    list.setFilter('mine');
+    expect(list.appliedAuthor).toBeUndefined();
+    expect(getParams()).not.toHaveProperty('query.author_username');
+
+    list.setFilter('merged');
+    expect(getParams()).toMatchObject({
+      query: { author_username: 'alice', state: 'merged', search: 'fix' },
+    });
+    list.setAuthor('bob');
+    expect(getParams()).toMatchObject({
+      query: { author_username: 'bob', state: 'merged', search: 'fix' },
+    });
+    list.setAuthor();
+    expect(list.appliedAuthor).toBeUndefined();
+    expect(getParams()).toMatchObject({
+      query: { author_username: undefined, state: 'merged', search: 'fix' },
+    });
+  });
+
+  it('debounces account lookup and stops it when the picker closes', () => {
+    vi.useFakeTimers();
+    try {
+      const list = createList();
+      const getParams = vi.mocked(createGitlabQuery).mock.lastCall![0].params;
+      expect(getParams()).toBeNull();
+      list.toggleAuthorPicker();
+      list.setAuthorSearchText('@alice');
+      expect(getParams()).toBeNull();
+      vi.advanceTimersByTime(250);
+      expect(getParams()).toMatchObject({
+        path: '/users',
+        query: { search: 'alice' },
+      });
+      list.setAuthorSearchText('Alice Smith');
+      expect(getParams()).toBeNull();
+      vi.advanceTimersByTime(250);
+      expect(getParams()).toMatchObject({ query: { search: 'Alice Smith' } });
+      list.closeAuthorPicker();
+      expect(getParams()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,1 +1,0 @@
-export { FileTypeIcon } from './ui';

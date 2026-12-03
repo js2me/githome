@@ -1,9 +1,9 @@
 import { Code, CodePullRequest } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GitlabAvatar } from '@/shared/ui/gitlab-avatar';
+import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { HomeProjectExplorer } from '@/shared/ui/home-dashboard/ui/components/project-explorer';
-import { ProjectAvatar } from '@/shared/ui/project-avatar';
+import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import type { GithubNavigation } from '../../../../model/github/navigation/inbox';
 
 const avatarClass = 'size-6 shrink-0 rounded-md object-cover';

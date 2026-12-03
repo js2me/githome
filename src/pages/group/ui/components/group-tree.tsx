@@ -1,7 +1,7 @@
 import { Link } from 'mobx-route/react';
 import type { CSSProperties } from 'react';
 import type { GroupContents } from '@/shared/api/gitlab/endpoints/groups/get-group-overview';
-import { ProjectAvatar } from '@/shared/ui/project-avatar';
+import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import type { GroupPageVM } from '../../model/vm';
 import { GroupTreeBranch } from './group-tree-branch';
 import { GroupTreeDetails } from './group-tree-details';

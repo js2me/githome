@@ -1,7 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
+import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MergeRequestCommentFormVM } from '../../../model/merge-request-comment-form';
 
 export const MergeRequestCommentForm = withPropsViewModel(
