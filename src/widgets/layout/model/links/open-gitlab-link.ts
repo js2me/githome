@@ -45,7 +45,7 @@ export async function openGitLabLink(
     Boolean(blob),
     Boolean(environment || environments),
   );
-  const { settings, repository } = workspace.stores;
+  const { settings } = workspace.stores;
   try {
     if (project) {
       const target = await resolveProjectTarget(workspace, project, signal);
@@ -61,7 +61,6 @@ export async function openGitLabLink(
       beforeNavigate?.();
       workspace.navigation.mergeRequests.rememberReviewPosition();
       const connectionId = target.connection.id;
-      repository.setProject(target.project, connectionId);
       const params = { projectId: String(target.project.id) };
       if (file) {
         await workspace.routes.files.open(params, {

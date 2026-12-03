@@ -1,4 +1,4 @@
-import { actionBound, computed, reaction } from 'mobx';
+import { actionBound, computed } from 'mobx';
 import type { Workspace } from '@/features/workspace-navigation';
 import { WorkspaceVM } from '@/features/workspace-navigation';
 import type {
@@ -38,14 +38,9 @@ export class RepositoryPageVM extends WorkspaceVM {
       defaultBranch: () => this.projectQuery.data?.default_branch,
     });
 
-    reaction(
+    globals.stores.repository.bindProject(
       () => this.projectQuery.data,
-      (project) => {
-        if (project) {
-          globals.stores.repository.setProject(project);
-        }
-      },
-      { signal: this.unmountSignal, fireImmediately: true },
+      this.unmountSignal,
     );
   }
 

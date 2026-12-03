@@ -9,7 +9,7 @@ import {
   getProjectInvitations,
   getProjectMembers,
 } from '@/shared/api/gitlab/endpoints/members/members';
-import { getProject } from '@/shared/api/gitlab/endpoints/projects/get-project';
+import { fetchCachedProject } from '@/shared/api/gitlab/queries/projects/cache';
 import type { TeamScope } from './team';
 
 type Result<T> = { data: T; error?: never } | { data?: never; error: unknown };
@@ -40,7 +40,9 @@ export async function loadTeam(
   const effective = resultOf(
     getProjectMembers(connection, projectId, false, signal),
   );
-  const project = await resultOf(getProject(connection, projectId, signal));
+  const project = await resultOf(
+    fetchCachedProject(connection, projectId, signal),
+  );
   const permissions = project.data?.permissions;
   const access = Math.max(
     permissions?.project_access?.access_level ?? 0,

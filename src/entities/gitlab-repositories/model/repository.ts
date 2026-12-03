@@ -1,6 +1,13 @@
-import { action, computed } from 'mobx';
-import type { GitLabProjectDC } from '@/shared/api/gitlab';
+import {
+  action,
+  actionBound,
+  computed,
+  observableRef,
+  runInAction,
+} from 'mobx';
+import type { GitLabProjectDC } from '@/shared/api/gitlab/data-contracts';
 import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
+import { PROJECT_CACHE_TTL } from '@/shared/api/gitlab/queries/projects/cache';
 import type { SettingsStore } from '@/shared/lib/gitlab/connection/settings';
 import { appStorage } from '@/shared/lib/storage';
 import {
@@ -9,21 +16,22 @@ import {
   recordProjectVisit,
 } from './project-usage';
 
-type ProjectsByConnection = Record<string, GitLabProjectDC>;
-
 export class Repository {
-  private static readonly projectsByConnectionKey =
-    appStorage.key<ProjectsByConnection>('selected-projects', {});
   private static readonly projectUsageKey = appStorage.key<ProjectVisit[]>(
     'project-usage',
     [],
   );
 
-  constructor(private settings: SettingsStore) {}
+  @observableRef private accessor preview: {
+    account: string;
+    project: GitLabProjectDC;
+  } | null = null;
+  @observableRef private accessor readProject:
+    | (() => GitLabProjectDC | undefined)
+    | null = null;
+  private previewTimer?: ReturnType<typeof setTimeout>;
 
-  private get connectionId(): string | null {
-    return this.settings.activeId;
-  }
+  constructor(private settings: SettingsStore) {}
 
   @computed
   get usageAccount() {
@@ -48,38 +56,41 @@ export class Repository {
     );
   }
 
-  /** Cached GitLab project info for the active connection. */
   @computed
   get project(): GitLabProjectDC | null {
-    const connectionId = this.connectionId;
-    if (!connectionId) {
-      return null;
-    }
-
-    return Repository.projectsByConnectionKey.value[connectionId] ?? null;
+    const account = this.usageAccount;
+    if (!account) return null;
+    return (
+      this.readProject?.() ??
+      (this.preview?.account === account ? this.preview.project : null)
+    );
   }
 
   @action
-  setProject(project: GitLabProjectDC, connectionId = this.connectionId) {
-    if (!connectionId) {
-      return;
-    }
-
-    Repository.projectsByConnectionKey.value = {
-      ...Repository.projectsByConnectionKey.value,
-      [connectionId]: project,
-    };
+  setProject(project: GitLabProjectDC) {
+    const account = this.usageAccount;
+    if (!account) return;
+    this.preview = { account, project };
+    clearTimeout(this.previewTimer);
+    this.previewTimer = setTimeout(this.clearPreview, PROJECT_CACHE_TTL);
   }
 
   @action
-  clear() {
-    const connectionId = this.connectionId;
-    if (!connectionId) {
-      return;
-    }
+  bindProject(read: () => GitLabProjectDC | undefined, signal: AbortSignal) {
+    if (signal.aborted) return;
+    this.readProject = read;
+    signal.addEventListener(
+      'abort',
+      () =>
+        runInAction(() => {
+          if (this.readProject === read) this.readProject = null;
+        }),
+      { once: true },
+    );
+  }
 
-    const projects = { ...Repository.projectsByConnectionKey.value };
-    delete projects[connectionId];
-    Repository.projectsByConnectionKey.value = projects;
+  @actionBound
+  private clearPreview() {
+    this.preview = null;
   }
 }

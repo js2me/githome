@@ -13,10 +13,6 @@ import {
   type ProjectListTab,
 } from './project-list-tab';
 
-const PROJECT_LIST_QUERY_OPTIONS = {
-  staleTime: 60 * 60 * 1000,
-} as const;
-
 export interface GitlabProjectsListParams {
   globals: Globals;
   abortSignal: AbortSignal;
@@ -49,7 +45,6 @@ export class GitlabProjectsList {
             perPage: 1,
             userId: this.currentUserQuery.data,
           }),
-          queryOptions: PROJECT_LIST_QUERY_OPTIONS,
         }),
       ]),
     ) as GitlabProjectsList['countQueries'];
@@ -62,7 +57,6 @@ export class GitlabProjectsList {
         perPage: PROJECTS_PER_PAGE,
         userId: this.currentUserQuery.data,
       }),
-      queryOptions: PROJECT_LIST_QUERY_OPTIONS,
     });
   }
 

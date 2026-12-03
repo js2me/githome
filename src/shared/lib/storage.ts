@@ -11,6 +11,9 @@ export interface ConnectionsStorage {
 
 export const appStorage = createStorageData({ prefix: 'githome:' });
 
+// Project metadata is now cached in memory only.
+appStorage.key('selected-projects', null).reset();
+
 export const resolveOwnThreadsOnApprovalKey = appStorage.key(
   'resolve-own-threads-on-approval',
   false,

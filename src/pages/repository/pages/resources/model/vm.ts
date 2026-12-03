@@ -5,16 +5,13 @@ import {
   projectResourceLinks,
   WorkspaceVM,
 } from '@/features/workspace-navigation';
-import type {
-  GitLabCommitDC,
-  GitLabJobDC,
-  GitLabProjectDC,
-} from '@/shared/api/gitlab';
+import type { GitLabCommitDC, GitLabJobDC } from '@/shared/api/gitlab';
 import type {
   EnvironmentActor,
   EnvironmentDeployment,
 } from '@/shared/api/gitlab/endpoints/environments/types';
 import { createGitlabQuery } from '@/shared/api/gitlab/queries/core/create-query';
+import { createProjectQuery } from '@/shared/api/gitlab/queries/projects';
 import { createCommitDiffQuery } from '@/shared/api/gitlab/queries/repository';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { userReference } from '@/shared/lib/navigation/user-profile';
@@ -60,7 +57,7 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
     return null;
   }
 
-  readonly remote = createGitlabQuery<GitLabProjectDC>({
+  readonly remote = createProjectQuery({
     globals: this.globals,
     abortSignal: this.unmountSignal,
     params: () => {
@@ -70,7 +67,7 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
         this.target.resource !== 'user' &&
         path.split('/').length >= 2 &&
         path.split('/').every((part) => part && part !== '.' && part !== '..')
-        ? { path: `/projects/${encodeURIComponent(path)}` }
+        ? { projectId: path }
         : false;
     },
     queryOptions: { retry: false },

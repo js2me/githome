@@ -37,7 +37,6 @@ export class CommandPaletteSearch {
         if (term == null || parsePaletteIid(term)) return null;
         return { term };
       },
-      queryOptions: { retry: false, staleTime: 60_000 },
     });
     this.requestQuery = createMergeRequestPaletteQuery({
       globals: workspace,

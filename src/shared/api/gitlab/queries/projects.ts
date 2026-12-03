@@ -2,18 +2,47 @@ import type {
   GitLabProjectDC,
   GitLabProjectReadmeDC,
 } from '@/shared/api/gitlab/data-contracts';
-import type { FetchQueryParams } from '@/shared/lib/query/create-fetch-query';
+import type {
+  FetchQueryParams,
+  MaybeFalsy,
+} from '@/shared/lib/query/create-fetch-query';
 import { getFrequentProjectIds } from '../endpoints/projects/get-frequent-projects';
 import {
   createGitlabApiQuery,
   type GitlabQueryContext,
 } from './core/create-query';
 import {
+  defineGitlabApiQuery,
   defineGitlabListQuery,
   defineGitlabQuery,
   defineInfiniteGitlabQuery,
 } from './core/define-query';
 import { gitlabConnectionKey } from './core/keys';
+import {
+  gitlabProjectKey,
+  loadProjectDetails,
+  PROJECT_CACHE_OPTIONS,
+} from './projects/cache';
+
+type ProjectQueryOptions<TParams> = {
+  globals: GitlabQueryContext;
+  abortSignal: AbortSignal;
+  params: () => MaybeFalsy<TParams>;
+};
+
+type ProjectCacheOptions = typeof PROJECT_CACHE_OPTIONS & { retry?: boolean };
+
+const withProjectCache =
+  <TParams, TQuery>(
+    create: (
+      options: ProjectQueryOptions<TParams> & {
+        queryOptions: ProjectCacheOptions;
+      },
+    ) => TQuery,
+    queryOptions: ProjectCacheOptions = PROJECT_CACHE_OPTIONS,
+  ) =>
+  (options: ProjectQueryOptions<TParams>) =>
+    create({ ...options, queryOptions });
 
 export const createFrequentProjectIdsQuery = (
   globals: GitlabQueryContext,
@@ -30,7 +59,7 @@ export const createFrequentProjectIdsQuery = (
     queryFn: ({ connection, signal }) =>
       getFrequentProjectIds(connection, signal),
     // Older GitLab versions may not have this GraphQL field.
-    queryOptions: { staleTime: 10 * 60 * 1000, retry: false },
+    queryOptions: { ...PROJECT_CACHE_OPTIONS, retry: false },
   });
 
 export const createProjectRawReadmeQuery = defineGitlabQuery<
@@ -52,25 +81,31 @@ export const createProjectReadmeQuery = defineGitlabQuery<
   notFoundAsNull: true,
 }));
 
-export const createProjectQuery = defineGitlabQuery<
+export const createProjectQuery = defineGitlabApiQuery<
   GitLabProjectDC,
-  { projectId: number }
->(({ projectId }) => ({ path: `/projects/${projectId}` }));
+  { projectId: number | string }
+>({
+  queryKey: ({ connection, projectId }) =>
+    gitlabProjectKey(connection, projectId),
+  queryFn: ({ connection, projectId, signal }) =>
+    loadProjectDetails(connection, projectId, signal),
+  queryOptions: PROJECT_CACHE_OPTIONS,
+});
 
-export const createProjectPaletteQuery = defineGitlabQuery<
-  GitLabProjectDC[],
-  { term: string }
->(({ term }) => ({
-  path: '/projects',
-  query: {
-    per_page: 8,
-    simple: true,
-    order_by: 'last_activity_at',
-    ...(term
-      ? { search: term.split('/').filter(Boolean).at(-1) }
-      : { starred: true }),
-  },
-}));
+export const createProjectPaletteQuery = withProjectCache(
+  defineGitlabQuery<GitLabProjectDC[], { term: string }>(({ term }) => ({
+    path: '/projects',
+    query: {
+      per_page: 8,
+      simple: true,
+      order_by: 'last_activity_at',
+      ...(term
+        ? { search: term.split('/').filter(Boolean).at(-1) }
+        : { starred: true }),
+    },
+  })),
+  { ...PROJECT_CACHE_OPTIONS, retry: false },
+);
 
 type BuildProjectListParamsOptions = {
   tab: 'contributed' | 'starred' | 'personal' | 'member' | 'inactive';
@@ -126,12 +161,14 @@ const buildProjectListParams = ({
   }
 };
 
-export const createAccountProjectsQuery = defineInfiniteGitlabQuery<
-  GitLabProjectDC,
-  BuildProjectListParamsOptions
->(buildProjectListParams);
+export const createAccountProjectsQuery = withProjectCache(
+  defineInfiniteGitlabQuery<GitLabProjectDC, BuildProjectListParamsOptions>(
+    buildProjectListParams,
+  ),
+);
 
-export const createAccountProjectCountQuery = defineGitlabListQuery<
-  GitLabProjectDC,
-  BuildProjectListParamsOptions
->(buildProjectListParams);
+export const createAccountProjectCountQuery = withProjectCache(
+  defineGitlabListQuery<GitLabProjectDC, BuildProjectListParamsOptions>(
+    buildProjectListParams,
+  ),
+);

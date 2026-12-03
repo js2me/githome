@@ -1,4 +1,4 @@
-import { gitlabApi } from '@/shared/api/gitlab';
+import { fetchCachedProject } from '@/shared/api/gitlab/queries/projects/cache';
 import { resolveGitlabProjectLink } from '@/shared/lib/gitlab/connection/resolve-project-link';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { Workspace } from '../workspace';
@@ -13,7 +13,7 @@ export async function resolveProjectTarget(
     settings.connections,
     settings.activeId,
   );
-  const project = await gitlabApi.getProject(connection, projectPath, signal);
+  const project = await fetchCachedProject(connection, projectPath, signal);
   if (!Number.isSafeInteger(project.id) || project.id < 1) {
     throw new LocalizedError('repository.couldNotLoadTheRepository');
   }

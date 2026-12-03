@@ -74,7 +74,6 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
         this.payload.lookupProject && {
           projectId: this.payload.projectId,
         },
-      queryOptions: { staleTime: 60_000 },
     });
 
     this.pipelineQuery = createPipelineQuery({

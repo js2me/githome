@@ -94,7 +94,9 @@ try {
       author: user, state: 'opened', assignees: [], labels: [], user_notes_count: 0,
       created_at: date, updated_at: date, web_url: `https://${host}/team/demo/-/issues/7`,
     };
-    if (path.startsWith('/projects/')) reads.push({ id, token, path });
+    const projectMetadata = path === '/projects' ||
+      /^\/(?:projects\/[^/]+|users\/\d+\/contributed_projects)$/.test(path);
+    if (projectMetadata || path.startsWith('/projects/')) reads.push({ id, token, path });
     if (path.startsWith('/projects/77/repository/commits/')) {
       const revision = decodeURIComponent(path.split('/').at(-1));
       return request.respond({
@@ -145,9 +147,15 @@ try {
     else if (request.method() === 'POST' && /\/(notes|discussions)$/.test(path)) {
       const comment = JSON.parse(request.postData()).body;
       writes.push({ id, token, path, comment });
-      body = { id: 'thread-301', notes: [{ id: 301, body: comment, author: user, created_at: date }] };
+      const note = { id: 301, body: comment, author: user, created_at: date };
+      body = path.endsWith('/notes') ? note : { id: 'thread-301', notes: [note] };
     }
-    await request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    await request.respond({
+      status: 200,
+      contentType: 'application/json',
+      headers: projectMetadata ? { 'Cache-Control': 'no-store' } : undefined,
+      body: JSON.stringify(body),
+    });
   });
 
   const reviewPath = '/repository/77/merge-requests/7';
@@ -294,7 +302,9 @@ try {
   stage = 'send the original MR draft';
   await page.locator('.mr-overview-content button.glass-primary').click();
   await waitDraft(draft, '');
-  assert.deepEqual(writes.map(({ id, token, comment }) => ({ id, token, comment })), [
+  const draftWrites = writes.filter(({ path, comment }) =>
+    !(path.endsWith('/notes') && comment.startsWith('👀\n\n<!-- githome-reviewed-files:v1\n')));
+  assert.deepEqual(draftWrites.map(({ id, token, comment }) => ({ id, token, comment })), [
     { id: 'alpha', token: 'token-alpha', comment: 'Draft for alpha' },
   ]);
 
@@ -508,18 +518,26 @@ try {
   await waitProjectOrder([78, 80, 79]);
 
   stage = 'rank projects by local usage when GitLab lacks visit history';
+  const beforeHome = reads.length;
   await page.goto(url('/', 'beta'));
   await waitProjectOrder([80, 78, 79]);
   const visit = async id => {
     await page.locator(`.home-project-row[title="team/project-${id}"]`).click();
     await page.waitForFunction(path => location.pathname === path, {}, `/repository/${id}`);
+    await heading('README.md');
     await page.locator('header .workbench-brand').click();
     await page.waitForFunction(() => location.pathname === '/');
   };
+  stage = 'reuse project details and the home project list between visits';
   await visit(79);
   await visit(79);
   await visit(78);
   await waitProjectOrder([79, 78, 80]);
+  const betaProjectReads = reads.slice(beforeHome).filter(({ id }) => id === 'beta');
+  assert.equal(betaProjectReads.filter(({ path }) => path === '/projects/79').length, 1);
+  assert.equal(betaProjectReads.filter(({ path }) => path === '/projects/78').length, 1);
+  assert.equal(betaProjectReads.filter(({ path }) => path.endsWith('/contributed_projects')).length, 2);
+  stage = 'restore project ranking on reload';
   await page.reload();
   await waitProjectOrder([79, 78, 80]);
 
@@ -550,9 +568,10 @@ try {
   await page.waitForFunction(() => !new URLSearchParams(location.search).has('lines') &&
     !document.querySelector('[data-source-linked-line]') &&
     Boolean(document.querySelector('main article pre')));
+  assert.deepEqual(writes.filter(({ id, token }) => token !== `token-${id}`), []);
   assert.deepEqual(errors, []);
 
-  console.log('Cross-account workspace passed, including project ranking and GitLab file links with line ranges.');
+  console.log('Cross-account workspace passed, including project caching, ranking and GitLab file links.');
 } catch (error) {
   const content = await page.$eval('body', (body) => body.innerText.trim().slice(0, 1000));
   throw new Error(`Failed to ${stage} at ${page.url()}\n${content}\n${errors.join('\n')}`, { cause: error });
