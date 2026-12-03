@@ -292,7 +292,7 @@
 }
 
 @media (any-pointer: coarse) {
-  html:has(.workbench-main) {
+  html {
     overscroll-behavior-y: contain;
   }
 }

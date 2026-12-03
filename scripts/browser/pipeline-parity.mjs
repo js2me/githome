@@ -180,6 +180,9 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
     await page.goto(base + '/repository/1/merge-requests/156', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(trigger, { visible: true, timeout: 5000 });
     await page.click(trigger);
+    await page.waitForSelector(manager, { visible: true, timeout: 5000 });
+    check('opening the manager isolates the underlying workbench',
+      await page.$eval('.workbench-main', el => getComputedStyle(el).isolation === 'isolate'));
     await page.waitForFunction((selector, stages) => {
       const graph = document.querySelector(selector);
       return graph?.querySelectorAll('[data-pipeline-job-id]').length === 13 &&
@@ -360,6 +363,9 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
     check('returning to the original pipeline keeps the child pipeline shortcut accessible',
       await page.$eval(manager, el => el.textContent.includes('Пайплайн #4821')));
     await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.pipeline-manager-layer'), { timeout: 5000 });
+    check('closing the manager restores the workbench',
+      await page.$eval('.workbench-main', el => getComputedStyle(el).isolation === 'auto'));
   } catch (error) {
     check('complete pipeline, job and test views match GitLab', false, error.stack ?? String(error));
   } finally {

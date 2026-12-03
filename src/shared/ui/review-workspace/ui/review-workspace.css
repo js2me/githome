@@ -1,4 +1,5 @@
-.workbench-main:has(.mr-overview-workspace) {
+/* A relational selector on the workbench can restyle all diff files on input. */
+html[data-review-workspace] .workbench-main {
   --mr-inline-search-height: 44px;
   padding: 0;
 }
@@ -32,7 +33,7 @@
   }
 }
 
-.workbench:has(.mr-overview-workspace) > :is(.workbench-breadcrumbs, .workbench-sections) {
+html[data-review-workspace] .workbench > :is(.workbench-breadcrumbs, .workbench-sections) {
   display: none;
 }
 
@@ -275,7 +276,7 @@
   background: var(--color-accent-blue);
 }
 
-.mr-overview-workspace:has(.mr-files-resizer[data-resizing]) {
+.mr-overview-workspace:has(> .mr-files-sidebar > .mr-files-resizer[data-resizing]) {
   cursor: col-resize;
   user-select: none;
 }
@@ -405,7 +406,7 @@
 }
 
 @media (max-width: 850px), (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
-  html:has(.mr-overview-workspace) {
+  html[data-review-workspace] {
     overscroll-behavior-x: contain;
   }
 

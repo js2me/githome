@@ -1,0 +1,7 @@
+@supports (contain-intrinsic-block-size: 1lh) {
+  .gitlab-comment-editor-input {
+    /* Keep text edits local while preserving the row-based height and manual resizing. */
+    contain: size layout;
+    contain-intrinsic-block-size: calc(var(--comment-editor-rows) * 1lh);
+  }
+}

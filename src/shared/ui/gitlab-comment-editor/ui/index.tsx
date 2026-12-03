@@ -1,6 +1,7 @@
 import { useGitLabConnection } from '@/shared/ui/gitlab-connection-provider/ui';
 import type { GitlabCommentEditorProps } from '../model/vm';
 import { Editor } from './components/editor';
+import './editor.css';
 
 export const GitlabCommentEditor = ({
   inputRef,

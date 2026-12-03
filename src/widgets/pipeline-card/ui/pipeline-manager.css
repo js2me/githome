@@ -4,7 +4,7 @@
   inset: var(--workbench-header-height) 0 var(--app-safe-bottom);
 }
 
-.pipeline-manager-layer:not(:has(.pipeline-manager[open])) {
+.pipeline-manager-layer:not(:has(> .pipeline-manager[open])) {
   display: none;
 }
 
@@ -14,11 +14,12 @@
   background: rgb(17 23 37 / 0.5);
 }
 
-body:has(.pipeline-manager[open]) .workbench > :not(.workbench-header) {
+/* The dialog owns this state to avoid restyling the workbench on input. */
+body[data-pipeline-manager-open] .workbench > :not(.workbench-header) {
   interactivity: inert;
 }
 
-body:has(.pipeline-manager[open]) .workbench-main {
+body[data-pipeline-manager-open] .workbench-main {
   isolation: isolate;
 }
 

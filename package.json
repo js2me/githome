@@ -31,6 +31,7 @@
     "check:desktop:agent-proxy": "node scripts/agent-proxy/desktop-check.mjs",
     "check:browser": "node scripts/browser-check.mjs",
     "check:browser:review-perf": "cross-env GITHOME_REVIEW_PERF=1 node scripts/browser-check.mjs",
+    "check:browser:review-typing": "node scripts/browser/review/typing.mjs",
     "check:browser:workspace": "node scripts/browser/workspace-accounts.mjs",
     "check:browser:team": "node scripts/browser/team/check.mjs",
     "check:browser:issues": "node scripts/browser-issues-check.mjs",

@@ -11,6 +11,7 @@ import {
   Strikethrough,
 } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
+import type { CSSProperties } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { GitlabCommentEditorVM } from '../../model/vm';
@@ -40,8 +41,15 @@ export const Editor = withPropsViewModel(
     footer,
     onTextareaRef,
   }) => {
-    const { value, defaultValue, disabled, className, ...attributes } =
-      textareaProps;
+    const {
+      value,
+      defaultValue,
+      disabled,
+      className,
+      rows,
+      style,
+      ...attributes
+    } = textareaProps;
     const FileIcon = localAttachments ? Paperclip : Picture;
     const fileLabel = localAttachments?.label ?? t('common.image');
     return (
@@ -106,9 +114,13 @@ export const Editor = withPropsViewModel(
             {...attributes}
             ref={onTextareaRef ?? model.textareaRef}
             className={cn(
-              'min-h-[72px] w-full resize-y border-0 bg-transparent px-3 py-2.5 text-fg-default outline-none disabled:cursor-not-allowed',
+              'gitlab-comment-editor-input min-h-[72px] w-full resize-y border-0 bg-transparent px-3 py-2.5 text-fg-default outline-none disabled:cursor-not-allowed',
               className,
             )}
+            rows={rows}
+            style={
+              { ...style, '--comment-editor-rows': rows ?? 2 } as CSSProperties
+            }
             value={value}
             defaultValue={
               value === undefined ? (defaultValue ?? '') : undefined

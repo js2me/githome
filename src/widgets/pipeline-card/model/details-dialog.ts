@@ -60,7 +60,14 @@ interface PipelineDetailsDialogProps {
 }
 
 export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
-  readonly dialog = createRef<HTMLDialogElement>();
+  readonly dialog = createRef<HTMLDialogElement>({
+    onChange: (dialog, previous) => {
+      if (previous?.classList.contains('pipeline-manager'))
+        delete previous.ownerDocument.body.dataset.pipelineManagerOpen;
+      if (dialog && this.payload.manager)
+        dialog.ownerDocument.body.dataset.pipelineManagerOpen = '';
+    },
+  });
   readonly contents = createRef<HTMLDivElement>();
   readonly closeButton = createRef<HTMLButtonElement>();
   readonly clipboard = new ClipboardFeedback(this.unmountSignal);
