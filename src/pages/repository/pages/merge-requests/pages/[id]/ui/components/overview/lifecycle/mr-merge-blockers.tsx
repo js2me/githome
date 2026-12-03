@@ -24,7 +24,13 @@ const reasons = new Map<string, MessageKey>([
   ['title_regex', 'mergeChecks.titleRegex'],
 ]);
 
-export function MrMergeBlockers({ checks }: { checks: readonly string[] }) {
+export function MrMergeBlockers({
+  checks,
+  waiting,
+}: {
+  checks: readonly string[];
+  waiting: boolean;
+}) {
   return (
     <div className="grid gap-2 rounded-lg border border-orange-500/40 p-3 text-sm">
       <p className="flex items-center gap-2 font-semibold">
@@ -32,7 +38,9 @@ export function MrMergeBlockers({ checks }: { checks: readonly string[] }) {
           className="size-4 shrink-0 text-orange-500"
           aria-hidden
         />
-        {t('mergeChecks.blocked', { count: checks.length })}
+        {waiting
+          ? t('review.mergeWaitingForChecks')
+          : t('mergeChecks.blocked', { count: checks.length })}
       </p>
       <ul className="grid gap-1.5">
         {checks.map((identifier) => (

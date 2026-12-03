@@ -8,9 +8,11 @@ export const MrCommitList = observer(
   ({
     model,
     onSelect,
+    disabled = false,
   }: {
     model: MrCommits;
-    onSelect: (id: string) => void;
+    onSelect?: (id: string) => void;
+    disabled?: boolean;
   }) => (
     <div className="mr-commit-list">
       {model.query.isLoading && (
@@ -21,7 +23,8 @@ export const MrCommitList = observer(
           {model.query.error.message}{' '}
           <button
             type="button"
-            className="cursor-pointer underline"
+            className="cursor-pointer underline disabled:cursor-default disabled:opacity-50"
+            disabled={disabled}
             onClick={() => void model.query.refetch()}
           >
             {t('common.retry')}
@@ -33,16 +36,9 @@ export const MrCommitList = observer(
       )}
       {model.items.length > 0 && (
         <ul>
-          {model.items.map((commit) => (
-            <li key={commit.id}>
-              <button
-                className="mr-commit-row"
-                type="button"
-                aria-current={
-                  model.selectedId === commit.id ? 'true' : undefined
-                }
-                onClick={() => onSelect(commit.id)}
-              >
+          {model.items.map((commit) => {
+            const content = (
+              <>
                 <CodeCommits
                   className="size-4 shrink-0 text-fg-muted"
                   aria-hidden
@@ -63,9 +59,28 @@ export const MrCommitList = observer(
                     <code>{commit.short_id}</code>
                   </span>
                 </span>
-              </button>
-            </li>
-          ))}
+              </>
+            );
+            return (
+              <li key={commit.id}>
+                {onSelect ? (
+                  <button
+                    className="mr-commit-row"
+                    type="button"
+                    aria-current={
+                      model.selectedId === commit.id ? 'true' : undefined
+                    }
+                    disabled={disabled}
+                    onClick={() => onSelect(commit.id)}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div className="mr-commit-row">{content}</div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {model.query.hasNextPage && (
@@ -73,7 +88,7 @@ export const MrCommitList = observer(
           type="button"
           className="glass-control m-1 rounded-md px-2 py-1 text-xs"
           onClick={model.loadMore}
-          disabled={model.query.isFetching}
+          disabled={disabled || model.query.isFetching}
         >
           {t('home.showMore')}
         </button>

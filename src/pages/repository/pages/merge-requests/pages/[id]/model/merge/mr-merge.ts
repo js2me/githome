@@ -11,14 +11,31 @@ import { createRef } from 'yummies/mobx';
 import { gitlabApi } from '@/shared/api/gitlab';
 import { getFailedMergeChecks } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-checks';
 import type { GitLabMergeOptions } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-options';
+import type { MessageKey } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { MrInfoModel } from '../mr-info';
 import { mergeMode } from './strategy';
+
+type MergeDraft = {
+  scope: string;
+  head: string;
+  squash?: boolean;
+  removeSourceBranch?: boolean;
+  commitMessage?: string;
+  squashMessage?: string;
+};
+
+function removeBranchDefault(options: GitLabMergeOptions) {
+  return Boolean(
+    options.shouldRemoveSourceBranch || options.forceRemoveSourceBranch,
+  );
+}
 
 export class MrMerge {
   readonly dialog = createRef<HTMLDialogElement>();
   @observableRef accessor options: GitLabMergeOptions | null = null;
   @observable accessor isLoading = false;
+  @observable accessor commitsExpanded = false;
   @observable accessor squash = false;
   @observable accessor removeSourceBranch = false;
   @observable accessor commitMessage = '';
@@ -31,6 +48,7 @@ export class MrMerge {
   } | null = null;
   private checksRequest?: AbortController;
   private optionsRequest?: AbortController;
+  private savedDraft?: MergeDraft;
   @observable private accessor scope = '';
 
   constructor(
@@ -120,6 +138,16 @@ export class MrMerge {
     return this.canMerge ? mergeMode(this.options) : null;
   }
 
+  @computed
+  get unavailableReason(): MessageKey | null {
+    const { options } = this;
+    if (!options || this.mode || options.autoMergeEnabled) return null;
+    if (options.mergeOngoing) return 'review.merging';
+    if (!options.userPermissions.canMerge)
+      return 'review.mergePermissionRequired';
+    return this.failedChecks.length ? null : 'review.mergeChecksNotPassed';
+  }
+
   private async refreshChecks() {
     const context = this.info.mergeContext;
     if (
@@ -175,13 +203,20 @@ export class MrMerge {
   }
 
   @actionBound
-  async load() {
+  async refresh() {
+    if (this.busy) return;
+    this.rememberDraft();
+    await this.load();
+  }
+
+  private async load() {
     const context = this.info.mergeContext;
     if (!context || this.busy) return;
 
     void this.refreshChecks();
     this.optionsRequest?.abort();
     const request = new AbortController();
+    const draft = this.savedDraft;
     this.optionsRequest = request;
     this.scope = this.currentScope;
     this.options = null;
@@ -198,13 +233,24 @@ export class MrMerge {
       );
       if (request.signal.aborted || this.scope !== this.currentScope) return;
       runInAction(() => {
+        this.savedDraft = undefined;
+        // Only resume edits made against the same MR and source revision.
+        const saved =
+          draft?.scope === this.scope && draft.head === options.diffHeadSha
+            ? draft
+            : undefined;
         this.options = options;
-        this.squash = options.squashOnMerge;
-        this.removeSourceBranch = Boolean(
-          options.shouldRemoveSourceBranch || options.forceRemoveSourceBranch,
-        );
-        this.commitMessage = options.defaultMergeCommitMessage ?? '';
-        this.squashMessage = options.defaultSquashCommitMessage ?? '';
+        this.squash =
+          (options.squashReadOnly ? undefined : saved?.squash) ??
+          options.squashOnMerge;
+        this.removeSourceBranch =
+          (options.userPermissions.removeSourceBranch
+            ? saved?.removeSourceBranch
+            : undefined) ?? removeBranchDefault(options);
+        this.commitMessage =
+          saved?.commitMessage ?? options.defaultMergeCommitMessage ?? '';
+        this.squashMessage =
+          saved?.squashMessage ?? options.defaultSquashCommitMessage ?? '';
       });
     } catch (error) {
       if (request.signal.aborted) return;
@@ -224,7 +270,39 @@ export class MrMerge {
 
   @actionBound
   close() {
-    if (!this.busy) this.dialog.current?.close();
+    if (this.busy) return;
+    this.savedDraft = undefined;
+    this.dialog.current?.close();
+  }
+
+  @actionBound
+  closeForCommitReview() {
+    if (this.busy) return;
+    this.rememberDraft();
+    this.dialog.current?.close();
+  }
+
+  private rememberDraft() {
+    const { options } = this;
+    if (options?.diffHeadSha && this.scope === this.currentScope) {
+      this.savedDraft = {
+        scope: this.scope,
+        head: options.diffHeadSha,
+        squash: this.squash !== options.squashOnMerge ? this.squash : undefined,
+        removeSourceBranch:
+          this.removeSourceBranch !== removeBranchDefault(options)
+            ? this.removeSourceBranch
+            : undefined,
+        commitMessage:
+          this.commitMessage !== (options.defaultMergeCommitMessage ?? '')
+            ? this.commitMessage
+            : undefined,
+        squashMessage:
+          this.squashMessage !== (options.defaultSquashCommitMessage ?? '')
+            ? this.squashMessage
+            : undefined,
+      };
+    }
   }
 
   @actionBound
@@ -232,6 +310,7 @@ export class MrMerge {
     this.optionsRequest?.abort();
     this.optionsRequest = undefined;
     this.isLoading = false;
+    this.commitsExpanded = false;
   }
 
   @actionBound

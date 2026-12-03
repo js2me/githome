@@ -16,6 +16,7 @@
  *         GITHOME_GROUP_TREE=1 runs only the group tree checks
  *         GITHOME_REPOSITORY_OVERVIEW=1 runs only the repository overview checks
  *         GITHOME_MR_LIST_REACTIONS=1 runs only the merge request list reaction checks
+ *         GITHOME_MERGE_DIALOG=1 runs only the merge dialog checks
  *
  * How it works: injects a fake connection into localStorage
  * (`githome:connections` -> gitlab.mock) and intercepts all
@@ -47,7 +48,7 @@
  * - add and remove GitLab emoji reactions from the MR header
  * - follow Jira references from the MR overview with the keyboard and copy each branch
  * - send merge actions to native GitLab and close a draft only after confirming
- * - open the paginated commit list from the exact count in the merge dialog
+ * - preview paginated commits in the merge dialog without losing edits
  * - show the Commits tab total before loading the list and keep it across pages
  * - identify and switch between two GitLab users on the same host
  * - avatar titles map to the right authors, zero page/console errors
@@ -63,6 +64,7 @@ import { checkPipelineEnvironments, createEnvironmentFixture } from './browser/p
 import { checkPipelineParity, createPipelineParityFixture } from './browser/pipeline-parity.mjs';
 import { checkRequestDescription, descriptionFixture, descriptionFixtureHtml } from './browser/request-description.mjs';
 import { checkAutoReviewComments } from './browser/review/auto-review-comments.mjs';
+import { checkMergeDialog } from './browser/review/merge-dialog.mjs';
 import { checkVideoAttachment, videoAttachmentApiPath, videoAttachmentBody, videoAttachmentBytes, videoAttachmentHtml } from './browser/video-attachment.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:1420';
@@ -78,6 +80,7 @@ const homeKeyboardOnly = process.env.GITHOME_HOME_KEYBOARD === '1';
 const groupTreeOnly = process.env.GITHOME_GROUP_TREE === '1';
 const repositoryOverviewOnly = process.env.GITHOME_REPOSITORY_OVERVIEW === '1';
 const mrListReactionsOnly = process.env.GITHOME_MR_LIST_REACTIONS === '1';
+const mergeDialogOnly = process.env.GITHOME_MERGE_DIALOG === '1';
 let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
@@ -420,15 +423,19 @@ const reviewedFileRecords = body => {
   const payload = readReviewPayload(body);
   return (Array.isArray(payload) ? payload : payload?.f) ?? [];
 };
+const mergeTitle = 'Восстанавливать последний выбранный продукт на Главной';
+const mergeSource = 'fix-selected-product-persistence';
 const mergeRuns = new Map([
-  ['173', { ...mr(173, 'Ready to merge', AUTHORS[0]), draft: false }],
+  ['173', { ...mr(173, mergeTitle, AUTHORS[0]), source_branch: mergeSource, target_branch: 'master' }],
   ['174', { ...mr(174, 'Runs on a train', AUTHORS[0]), draft: false }],
   ['175', { ...mr(175, 'Checks have not passed', AUTHORS[0]), draft: false }],
+  ['176', { ...mr(176, 'Fast-forward merge only', AUTHORS[0]), draft: false }],
 ]);
 const mergeCommits = new Map([
   ['173', ['Prepare merge fixture', 'Update merge fixture', 'Finish merge fixture']],
   ['174', ['Build merge train fixture']],
   ['175', []],
+  ['176', ['Prepare fast-forward fixture']],
 ].map(([iid, titles]) => [iid, titles.map((title, index) => ({
   id: `${iid}${index}`.padEnd(40, '0'), short_id: `${iid}${index}0000`, title,
   author_name: 'Example developer', committed_date: '2026-11-24T12:00:00Z',
@@ -437,6 +444,7 @@ const mergeCommitReads = [];
 const mergeOptionReads = [];
 const mergeInputs = [];
 let mergeRejection = '';
+let mergeOptionRejection = '';
 const cancelMergeInputs = [];
 const closeWrites = [];
 
@@ -775,7 +783,7 @@ const route = (url, postData, token, method) => {
   if (/merge_requests\/\d+\/(versions|discussions|reviewers)$/.test(p)) return [];
   const approvals = p.match(/^\/api\/v4\/projects\/(\d+)\/merge_requests\/(\d+)\/approvals$/);
   if (approvals) return approvals[1] === '1' ? approvalsByIid.get(Number(approvals[2])) ?? {} : {};
-  const mergeRun = p.match(/^\/api\/v4\/projects\/1\/merge_requests\/(17[345])$/);
+  const mergeRun = p.match(/^\/api\/v4\/projects\/1\/merge_requests\/(17[3456])$/);
   if (mergeRun) return mergeRuns.get(mergeRun[1]);
   if (p === '/api/v4/projects/1/merge_requests/174/cancel_merge_when_pipeline_succeeds') {
     cancelMergeInputs.push({ method, token });
@@ -863,20 +871,23 @@ const route = (url, postData, token, method) => {
     if (query?.includes('query GitHomeMergeOptions')) {
       const run = mergeRuns.get(variables.iid);
       mergeOptionReads.push(variables.iid);
-      return { data: { project: { mergeRequestsFfOnlyEnabled: false, mergeRequest: {
-        mergeable: run.iid === 173,
+      if (mergeOptionRejection) return { errors: [{ message: mergeOptionRejection }] };
+      return { data: { project: { mergeRequestsFfOnlyEnabled: run.iid === 176, mergeRequest: {
+        mergeable: run.iid === 173 || run.iid === 176,
         mergeOngoing: false,
         autoMergeEnabled: run.merge_when_pipeline_succeeds ?? false,
         availableAutoMergeStrategies: run.iid === 174 ? ['merge_train'] : [],
         diffHeadSha: 'reviewed-head',
         shouldRemoveSourceBranch: false, forceRemoveSourceBranch: true,
         commitCount: mergeCommits.get(variables.iid)?.length ?? 0,
-        squashReadOnly: false, squashOnMerge: false,
-        defaultMergeCommitMessage: 'Default merge message',
+        squashReadOnly: run.iid !== 173, squashOnMerge: run.iid === 174,
+        defaultMergeCommitMessage: run.iid === 173
+          ? `Merge branch '${mergeSource}' into 'master'\n\n${mergeTitle}\n\nSee merge request group/alpha!173`
+          : 'Default merge message',
         defaultSquashCommitMessage: 'Default squash message',
         mergeError: null,
         headPipeline: { status: run.iid === 173 ? 'SUCCESS' : 'RUNNING' },
-        userPermissions: { canMerge: true, removeSourceBranch: true },
+        userPermissions: { canMerge: true, removeSourceBranch: run.iid !== 176 },
       } } } };
     }
     if (query?.includes('mutation GitHomeMergeRequest')) {
@@ -964,7 +975,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !jobTraceOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly) {
+if (!reviewPerf && !jobTraceOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1271,6 +1282,33 @@ const checkMrListReactions = async (width) => {
   }, { timeout: 5000 }, expected);
   check(`MR rows show actual nonzero reactions at ${width}px despite stale or missing list counters`, true);
 };
+
+const runMergeDialog = async () => {
+  try {
+    await checkMergeDialog({ page, browser, base: BASE, check, screenshotDir, mock: {
+      optionReads: mergeOptionReads,
+      commitReads: mergeCommitReads,
+      inputs: mergeInputs,
+      cancelInputs: cancelMergeInputs,
+      state: iid => mergeRuns.get(iid).state,
+      setMergeRejection: reason => { mergeRejection = reason; },
+      setOptionRejection: reason => { mergeOptionRejection = reason; },
+    } });
+  } catch (error) {
+    check('merging in GitHome', false, error.stack ?? String(error));
+  }
+};
+
+if (mergeDialogOnly) {
+  try {
+    await runMergeDialog();
+    check('merge dialog has no page or console errors', !pageErrors.length && !consoleErrors.length,
+      [...pageErrors, ...consoleErrors].join('\n'));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
 
 if (mrListReactionsOnly) {
   try {
@@ -4955,115 +4993,7 @@ try {
   check('merge request lifecycle actions', false, String(error));
 }
 
-try {
-  const header = 'header[aria-label="Сводка merge request"]';
-  const action = label => `${header} ::-p-aria([name="${label}"][role="button"])`;
-  const inDialog = label => `${header} dialog[open] ::-p-aria([name="${label}"][role="button"])`;
-  const commitTab = count => `.mr-overview-segments ::-p-aria([name="Коммиты ${count}"][role="button"])`;
-  const waitForMergeResult = async message => {
-    await page.waitForSelector(header + ' dialog[open]', { hidden: true });
-    await page.waitForFunction(text =>
-      [...document.querySelectorAll('[role="status"]')].some(el =>
-        !el.closest('dialog') && el.textContent === text),
-    { timeout: 5000 }, message);
-  };
-  const openMerge = async (iid, count) => {
-    await page.goto(BASE + '/repository/1/merge-requests/' + iid, {waitUntil:'domcontentloaded'});
-    await page.locator(commitTab(count)).wait();
-    check(`Commits shows ${count} before opening the list or merge dialog`,
-      !mergeOptionReads.includes(String(iid)) && !mergeCommitReads.some(([readIid]) => readIid === String(iid)) &&
-      await page.$eval(commitTab(count), button => button.getAttribute('aria-pressed') === 'false'));
-    if (iid === 175) {
-      const warning = 'Слияние заблокировано: не пройдены 2 проверки';
-      const indicator = `${header} button[title="${warning}"] svg.text-orange-500`;
-      check('the Merge button warns about failed checks before opening the dialog', Boolean(await page.waitForSelector(indicator)));
-    }
-    await page.locator(action('Смержить')).click();
-    await page.waitForSelector(header + ' dialog[open]');
-  };
-  await openMerge(175, 0);
-  await page.waitForFunction(() => {
-    const checks = [...document.querySelectorAll('dialog[open] li')].map(row => row.textContent.trim());
-    return checks.length === 2 &&
-      checks[0] === 'В заголовке или описании должна быть ссылка на задачу Jira.' &&
-      checks[1] === 'Нужно получить все обязательные апрувы.';
-  });
-  check('the merge dialog shows every failed check and excludes passed or pending checks', true);
-  await page.waitForFunction(() => !document.querySelector('dialog[open] [role="status"]')?.innerText.includes('Проверка слияния'));
-  check('blocked merge has no confirmation action', !await page.$(inDialog('Смержить')) && mergeInputs.length === 0);
-  await page.keyboard.press('Escape');
-
-  await openMerge(173, 3);
-  const openPages = (await browser.pages()).length;
-  const squash = 'dialog[open] ::-p-aria([name="Объединить коммиты (squash)"][role="checkbox"])';
-  await page.locator(inDialog('3 коммита')).wait();
-  check('merge confirmation shows all commits before the commit list is loaded',
-    !mergeCommitReads.some(([iid]) => iid === '173'));
-  const squashInput = await page.waitForSelector(squash);
-  await squashInput.evaluate(input => {
-    input.addEventListener('change', () => { input.dataset.changedByCount = 'true'; });
-  });
-  await page.locator(inDialog('3 коммита')).click();
-  await page.waitForSelector(header + ' dialog[open]', { hidden: true });
-  await page.waitForSelector('.mr-overview-segments button[aria-pressed="true"]::-p-text(Коммиты)');
-  const list = '.mr-overview-content .mr-commit-list';
-  const rows = `${list} .mr-commit-row`;
-  const commits = () => page.$$eval(`${rows} strong`, titles => titles.map(title => title.textContent));
-  await page.waitForFunction(selector => document.querySelectorAll(selector).length === 2, {}, rows);
-  check('the Commits tab keeps the total even when only the first page is loaded', Boolean(await page.$(commitTab(3))));
-  check('the count opens Commits without changing Squash or requesting a merge',
-    !await squashInput.evaluate(input => input.checked || input.dataset.changedByCount === 'true') &&
-    mergeInputs.length === 0 && (await browser.pages()).length === openPages &&
-    (await commits()).join(', ') === 'Prepare merge fixture, Update merge fixture');
-  await page.locator(`${list} button::-p-text(Показать ещё)`).click();
-  await page.waitForFunction(selector => document.querySelectorAll(selector).length === 3, {}, rows);
-  check('the linked list can load the remaining commits', (await commits()).at(-1) === 'Finish merge fixture');
-
-  await page.locator(action('Смержить')).click();
-  await page.locator(squash).click();
-  await page.locator('dialog[open] ::-p-aria([name="Удалить исходную ветку"][role="checkbox"])').click();
-  await page.locator('dialog[open] ::-p-aria([name="Сообщение squash-коммита"][role="textbox"])').fill('Squashed in GitHome');
-  await page.locator('dialog[open] ::-p-aria([name="Сообщение merge-коммита"][role="textbox"])').fill('Merged from GitHome');
-  mergeRejection = 'The merge-head is not at the anticipated SHA';
-  await page.locator(inDialog('Смержить')).click();
-  await page.waitForFunction(() => document.querySelector('dialog[open] [role="alert"]')?.innerText.includes('anticipated SHA'));
-  check('GitLab’s rejection is shown inside GitHome and leaves the MR open', mergeRuns.get('173').state === 'opened');
-  mergeRejection = '';
-  await page.locator(inDialog('Смержить')).click();
-  await page.waitForFunction(() => [...document.querySelectorAll('header span')].some(el => el.textContent === 'Влит'));
-  check('the title switches to the merged accent after merging',
-    await page.$eval(`${header} [data-mr-state="merged"]`, title => {
-      const style = getComputedStyle(title);
-      const activeIcon = document.querySelector('.workbench-tab-target[aria-current="page"] svg');
-      return style.borderInlineStartWidth === '3px' && style.borderInlineStartColor === style.color &&
-        activeIcon && getComputedStyle(activeIcon).color === style.color;
-    }));
-  await page.waitForSelector(header + ' dialog[open]', { hidden: true });
-  const sent = mergeInputs.at(-1);
-  check('merge stays in GitHome and sends reviewed SHA, squash, branch and commit options',
-    sent.iid === '173' && sent.projectPath === 'group/alpha' && sent.sha === 'reviewed-head' &&
-    sent.squash === true && sent.shouldRemoveSourceBranch === false &&
-    sent.squashCommitMessage === 'Squashed in GitHome' && sent.commitMessage === 'Merged from GitHome' &&
-    !sent.strategy && (await browser.pages()).length === openPages);
-
-  await openMerge(174, 1);
-  await page.locator(inDialog('1 коммит')).wait();
-  await page.waitForFunction(() => document.querySelector('dialog[open]')?.innerText.includes('Пайплайн должен завершиться успешно.'));
-  check('merge confirmation uses the singular form for one commit', true);
-  await page.locator(inDialog('Добавить в очередь слияния')).click();
-  await waitForMergeResult('Запрос на слияние передан в GitLab.');
-  check('GitLab merge train is respected and the dialog closes automatically', mergeInputs.at(-1).strategy === 'MERGE_TRAIN');
-  await page.locator(action('Автослияние включено')).click();
-  await page.locator(inDialog('Отменить автослияние')).click();
-  await waitForMergeResult('Автослияние отменено.');
-  check('auto-merge can be cancelled inside GitHome without an extra click',
-    cancelMergeInputs.length === 1 && cancelMergeInputs[0].method === 'POST' &&
-    await page.$(action('Смержить')) !== null);
-} catch (error) {
-  check('merging in GitHome', false, String(error));
-} finally {
-  mergeRejection = '';
-}
+await runMergeDialog();
 
 try {
   const viewport = page.viewport();

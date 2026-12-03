@@ -1,0 +1,426 @@
+.mr-merge-dialog {
+  --merge-gutter: clamp(0.85rem, 3.5vw, 1.5rem);
+  width: min(40rem, calc(100% - 1.5rem));
+  max-height: min(
+    50rem,
+    calc(100dvh - max(0.75rem, var(--app-safe-top)) - max(0.75rem, var(--app-safe-bottom)))
+  );
+  overflow: hidden;
+  padding: 0;
+}
+
+.mr-merge-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.mr-merge-dialog__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 1.1rem var(--merge-gutter) 1rem;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.mr-merge-dialog__header h2 {
+  margin-bottom: 0.2rem;
+  font-size: 1.2rem;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.mr-merge-dialog__emblem,
+.mr-merge-dialog__close {
+  display: grid;
+  place-items: center;
+  border-radius: 0.7rem;
+}
+
+.mr-merge-dialog__emblem {
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--color-brand-tint);
+  color: var(--color-brand-ink);
+}
+
+.mr-merge-dialog__close {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--color-fg-muted);
+  cursor: pointer;
+}
+
+.mr-merge-dialog__close:hover:not(:disabled) {
+  background: var(--glass-hover);
+  color: var(--color-fg-default);
+}
+
+.mr-merge-dialog__close:disabled,
+.mr-merge-commits__toggle:disabled,
+.mr-merge-message__reset:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.mr-merge-dialog__body {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem var(--merge-gutter);
+}
+
+.mr-merge-dialog__summary {
+  min-width: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 0.75rem;
+  background: var(--color-canvas-default);
+}
+
+.mr-merge-dialog__branches {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) auto minmax(0, 2fr);
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem;
+  color: var(--color-fg-muted);
+}
+
+.mr-merge-dialog__branch {
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  gap: 0.2rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.5rem;
+  background: var(--color-canvas-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.mr-merge-dialog__branch code {
+  color: var(--color-fg-default);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mr-merge-dialog__branch--target {
+  background: var(--color-brand-tint);
+  color: var(--color-brand-ink);
+}
+
+.mr-merge-dialog__branch--target code {
+  color: inherit;
+}
+
+.mr-merge-commits {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.mr-merge-commits__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0 0 0.7rem 0.7rem;
+  color: var(--color-fg-link);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.mr-merge-commits__toggle:hover:not(:disabled),
+.mr-merge-commits__toggle[aria-expanded="true"] {
+  background: var(--color-canvas-subtle);
+}
+
+.mr-merge-commits__toggle[aria-expanded="true"] {
+  border-radius: 0;
+}
+
+.mr-merge-commits__toggle[aria-expanded="true"] .mr-merge-commits__chevron {
+  rotate: 180deg;
+}
+
+.mr-merge-commits__panel {
+  padding: 0.2rem 0.55rem 0.4rem;
+  border-top: 1px solid var(--color-border-default);
+  overflow-wrap: anywhere;
+}
+
+.mr-merge-commits__panel .mr-commit-list > :is([role="status"], [role="alert"]) {
+  margin: 0.35rem 0;
+}
+
+.mr-merge-commits__panel li + li {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.mr-merge-settings {
+  min-width: 0;
+}
+
+.mr-merge-settings legend,
+.mr-merge-message__header label {
+  color: var(--color-fg-default);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.mr-merge-settings legend {
+  margin-bottom: 0.5rem;
+}
+
+.mr-merge-settings__rows {
+  border: 1px solid var(--color-border-default);
+  border-radius: 0.75rem;
+  background: var(--color-canvas-default);
+}
+
+.mr-merge-settings__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.7rem;
+}
+
+.mr-merge-settings__row + .mr-merge-settings__row {
+  border-top: 1px solid var(--color-border-default);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+label.mr-merge-settings__row {
+  cursor: pointer;
+}
+
+label.mr-merge-settings__row:has(input:enabled):hover {
+  background: var(--color-canvas-subtle);
+}
+
+label.mr-merge-settings__row:has(input:disabled) {
+  cursor: default;
+}
+
+.mr-merge-settings__row input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--color-brand);
+  cursor: inherit;
+}
+
+.mr-merge-settings__row :is(input, .mr-merge-settings__lock) {
+  margin-top: 0.17rem;
+}
+
+.mr-merge-settings__lock {
+  color: var(--color-fg-muted);
+}
+
+.mr-merge-settings__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mr-merge-settings__help {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+}
+
+.mr-merge-settings__badge {
+  border-radius: 20rem;
+  padding: 0.1rem 0.4rem;
+  background: var(--color-canvas-muted);
+  color: var(--color-fg-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.mr-merge-settings__badge[data-enabled="true"] {
+  background: var(--color-brand-tint);
+  color: var(--color-brand-ink);
+}
+
+.mr-merge-message {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
+}
+
+.mr-merge-message__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem 0.75rem;
+}
+
+.mr-merge-message__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.75rem;
+  border-radius: 0.3rem;
+  color: var(--color-fg-link);
+  font-size: 0.75rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.mr-merge-message__input {
+  display: block;
+  width: 100%;
+  min-height: 7.5rem;
+  field-sizing: content;
+  max-height: 20rem;
+  resize: vertical;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.65rem;
+  background: var(--color-canvas-default);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+.mr-merge-dialog__warning,
+.mr-merge-dialog__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  border: 1px solid currentColor;
+  border-radius: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.mr-merge-dialog__warning {
+  color: var(--color-mr-draft);
+}
+
+.mr-merge-dialog__error {
+  align-items: center;
+  flex-wrap: wrap;
+  border-color: var(--color-red-200);
+  background: var(--color-red-50);
+  color: var(--color-danger-fg);
+}
+
+.mr-merge-dialog__error p {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-height: min(6rem, 20dvh);
+  overflow: auto;
+}
+
+.mr-merge-dialog__footer {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem var(--merge-gutter);
+  border-top: 1px solid var(--color-border-default);
+  background: var(--color-canvas-subtle);
+}
+
+.mr-merge-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.mr-merge-dialog__state {
+  display: flex;
+  flex: 1 1 10rem;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.mr-merge-dialog__state[data-ready="true"] {
+  color: var(--color-brand-ink);
+}
+
+.mr-merge-dialog__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.55rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.mr-merge-dialog__cancel {
+  background: var(--color-canvas-default);
+}
+
+.mr-merge-dialog__cancel-auto {
+  border-color: var(--color-red-200);
+  color: var(--color-danger-fg);
+}
+
+@media (width <= 32rem) {
+  .mr-merge-dialog__header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+  }
+
+  .mr-merge-dialog__emblem {
+    display: none;
+  }
+
+  .mr-merge-dialog__body {
+    gap: 0.8rem;
+    padding-block: 0.75rem;
+  }
+
+  .mr-merge-dialog__branches {
+    grid-template-columns: 1rem minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+
+  .mr-merge-dialog__branch {
+    grid-column: 2;
+    padding-block: 0.35rem;
+  }
+
+  .mr-merge-dialog__direction {
+    grid-area: 2 / 1;
+    rotate: 90deg;
+  }
+
+  .mr-merge-dialog__state {
+    flex-basis: 100%;
+  }
+
+  .mr-merge-dialog__actions .glass-primary {
+    flex: 1;
+  }
+
+  .mr-merge-dialog__actions .glass-primary svg {
+    display: none;
+  }
+}

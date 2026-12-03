@@ -357,9 +357,16 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   }
 
   @actionBound
+  toggleMergeCommits() {
+    if (this.merge.busy) return;
+    this.merge.commitsExpanded = !this.merge.commitsExpanded;
+    if (this.merge.commitsExpanded) this.commits.load();
+  }
+
+  @actionBound
   showMergeCommits() {
     if (this.merge.busy) return;
-    this.merge.close();
+    this.merge.closeForCommitReview();
     this.mobileFiles.close();
     this.setOverviewPanel('commits');
     this.scheduleScroll(() => {

@@ -106,25 +106,24 @@ html[data-review-workspace] .workbench > :is(.workbench-breadcrumbs, .workbench-
   display: flex;
   width: 100%;
   min-width: 0;
-  cursor: pointer;
-  align-items: center;
+  align-items: start;
   gap: 8px;
+  padding: 8px 7px;
   border-radius: 5px;
   text-align: left;
   font-size: 13px;
 }
 
-.mr-commit-row:hover {
+button.mr-commit-row {
+  cursor: pointer;
+}
+
+button.mr-commit-row:hover {
   background: var(--color-canvas-muted);
 }
 
 .mr-commit-row[aria-current] {
   background: var(--color-brand-tint);
-}
-
-.mr-commit-row {
-  align-items: start;
-  padding: 8px 7px;
 }
 
 .mr-overview-body {
