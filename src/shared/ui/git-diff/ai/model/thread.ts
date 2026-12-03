@@ -248,8 +248,12 @@ export class AiDiscussionThread {
           : undefined;
       const serialized = serializeAiTarget(
         target,
-        latest,
-        original,
+        target.scope === 'source' && !history.messages.length
+          ? undefined
+          : latest,
+        target.scope === 'source' && !history.messages.length
+          ? undefined
+          : original,
         threadId ? [] : history.messages,
       );
       let attemptedCall: string | undefined;
@@ -325,7 +329,7 @@ export class AiDiscussionThread {
         this.updateRecord({
           ...this.record,
           original:
-            (target.scope === 'mergeRequest' && !history.messages.length) ||
+            (target.scope !== undefined && !history.messages.length) ||
             (original.legacy && isSameAiAttachment(original, target.snapshot))
               ? target.snapshot
               : original,

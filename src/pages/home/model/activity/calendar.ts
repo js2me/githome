@@ -72,15 +72,18 @@ export type ActivityEntry = ReturnType<typeof activityEntry>;
 
 export function buildActivityCalendar(
   { start, today }: ReturnType<typeof activityWindow>,
-  events: readonly GitLabActivityEvent[],
+  events: Iterable<GitLabActivityEvent>,
+  partial = false,
 ) {
   const byDay = new Map<number, ActivityEntry[]>();
   const weekStart = today - (daysPerWeek - 1) * dayMs;
   let weekTotal = 0;
+  let oldestDay = Infinity;
   for (const event of events) {
     const time = Date.parse(event.created_at);
     if (!Number.isFinite(time)) continue;
     const day = localDay(new Date(time));
+    oldestDay = Math.min(oldestDay, day);
     if (day < start || day > today) continue;
     let entries = byDay.get(day);
     if (!entries) {
@@ -96,13 +99,23 @@ export function buildActivityCalendar(
     const entries = byDay.get(timestamp)?.sort((a, b) => b.time - a.time) ?? [];
     const count = entries.length;
     const level = count >= 10 ? 4 : count >= 5 ? 3 : count >= 2 ? 2 : count;
-    return { timestamp, count, level, entries };
+    return {
+      timestamp,
+      count,
+      level,
+      entries,
+      // The last day of a descending page may continue on the next page.
+      complete: !partial || timestamp > oldestDay,
+    };
   });
   return {
     days,
     today,
     todayCount: byDay.get(today)?.length ?? 0,
+    todayComplete: !partial || today > oldestDay,
     weekTotal,
+    weekComplete: !partial || weekStart > oldestDay,
+    partial,
   };
 }
 

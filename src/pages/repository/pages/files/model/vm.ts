@@ -4,10 +4,12 @@ import { createRef } from 'yummies/mobx';
 import type { Workspace } from '@/features/workspace-navigation';
 import { WorkspaceVM } from '@/features/workspace-navigation';
 import type { ForgeSession } from '@/shared/api/forge/adapter';
+import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { parseBlobLineRange } from '@/shared/lib/gitlab/links/blob';
 import { t } from '@/shared/lib/i18n';
 import { isImagePath } from '@/shared/lib/image-path';
 import type { RepositoryPageVM } from '../../../model/vm';
+import { fileProviderUrl } from './files/file-link';
 import { isMarkdownPath } from './files/repository-tree-utils';
 import {
   FilesPageQuerySync,
@@ -17,6 +19,7 @@ import { RepositoryCommitsModel } from './repository-commits';
 import { RepositoryFilesSearchModel } from './repository-files-search';
 import { RepositoryTreeModel } from './repository-tree';
 import { MrSourceComments } from './review/mr-source-comments';
+import { FileSourceAi } from './review/source-ai';
 import { githubFilesSource } from './sources/github';
 import { gitlabFilesSource } from './sources/gitlab';
 import { createFilesQuery } from './sources/queries';
@@ -37,15 +40,24 @@ export class FilesPageVM extends WorkspaceVM<
   querySync;
   readonly mrComments?: MrSourceComments;
   readonly defaultBranchQuery;
+  readonly sourceAi: FileSourceAi;
+  readonly clipboard = new ClipboardFeedback(this.unmountSignal);
 
   @observable accessor selectedBranch: string | null = null;
   @observable accessor isBranchPickerOpen = false;
   @observable accessor isCommitPickerOpen = false;
+  @observable accessor showMarkdownSource = false;
 
   @observable accessor imageUrl: string | null = null;
 
   readonly fileViewerContent = createRef<HTMLDivElement>();
+  readonly fileActionsMenu = createRef<HTMLDetailsElement>();
+  readonly fileActionsTrigger = createRef<HTMLElement>();
   readonly getFileViewerContent = () => this.fileViewerContent.current;
+  readonly closeFileActions = () => {
+    this.fileActionsTrigger.current?.focus({ preventScroll: true });
+    if (this.fileActionsMenu.current) this.fileActionsMenu.current.open = false;
+  };
   private linkedLineFrame = 0;
   readonly focusLinkedLine = (line: HTMLDivElement | null) => {
     cancelAnimationFrame(this.linkedLineFrame);
@@ -121,6 +133,17 @@ export class FilesPageVM extends WorkspaceVM<
     );
 
     if (!this.payload.github) this.mrComments = new MrSourceComments(this);
+    this.sourceAi = new FileSourceAi(this);
+    reaction(
+      () => [this.source, this.ref, this.selectedFilePath],
+      () => {
+        this.clipboard.reset();
+        this.showMarkdownSource = false;
+        if (this.fileActionsMenu.current)
+          this.fileActionsMenu.current.open = false;
+      },
+      { signal: this.unmountSignal },
+    );
 
     this.querySync = new FilesPageQuerySync(
       globals,
@@ -250,6 +273,48 @@ export class FilesPageVM extends WorkspaceVM<
     return (
       this.payload.github?.repository ?? this.project?.path_with_namespace ?? ''
     );
+  }
+
+  @computed
+  get provider() {
+    return this.payload.github ? 'github' : 'gitlab';
+  }
+
+  @computed
+  get repositoryUrl() {
+    return this.payload.github
+      ? `https://github.com/${this.projectPath.split('/').map(encodeURIComponent).join('/')}`
+      : this.project?.web_url;
+  }
+
+  @computed
+  get sourceConnection() {
+    const session = this.payload.github?.session;
+    if (!session) return this.connection;
+    return this.globals.stores.settings.allConnections.find(
+      (item) =>
+        item.provider === 'github' &&
+        item.id === session.id &&
+        item.credentialsRevision === session.credentialsRevision,
+    );
+  }
+
+  fileUrl(line?: number, ref = this.ref) {
+    const { repositoryUrl, selectedFilePath } = this;
+    return repositoryUrl && ref && selectedFilePath
+      ? fileProviderUrl(
+          repositoryUrl,
+          this.provider,
+          ref,
+          selectedFilePath,
+          line,
+        )
+      : undefined;
+  }
+
+  @actionBound
+  toggleMarkdownSource() {
+    this.showMarkdownSource = !this.showMarkdownSource;
   }
 
   @computed

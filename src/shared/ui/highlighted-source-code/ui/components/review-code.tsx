@@ -24,12 +24,14 @@ export const ReviewSourceCode = observer(
     tokens,
     review,
     lineAnnotations,
+    renderLineActions,
     linkedRange,
     linkedLineRef,
   }: {
     lines: string[];
     tokens: SyntaxToken[][] | null;
     lineAnnotations?: ReadonlyMap<number, ReactNode>;
+    renderLineActions?: (line: number, text: string) => ReactNode;
     review?: SourceCodeReview;
     linkedRange?: { start: number; end: number };
     linkedLineRef?: RefCallback<HTMLDivElement>;
@@ -51,7 +53,10 @@ export const ReviewSourceCode = observer(
           <Fragment key={line}>
             <div
               className={cn(
-                'group grid min-h-[1.625em] grid-cols-[4rem_minmax(0,1fr)] font-mono text-slate-800 leading-relaxed dark:text-slate-300',
+                'group grid min-h-[1.625em] items-start font-mono text-slate-800 leading-relaxed dark:text-slate-300',
+                renderLineActions
+                  ? 'grid-cols-[4rem_auto_minmax(0,1fr)]'
+                  : 'grid-cols-[4rem_minmax(0,1fr)]',
                 (selected || linked) && 'bg-info-surface',
               )}
               data-source-line={line}
@@ -85,6 +90,7 @@ export const ReviewSourceCode = observer(
                   {line}
                 </span>
               )}
+              {renderLineActions?.(line, text)}
               <code
                 data-source-line-code={line}
                 className={cn(

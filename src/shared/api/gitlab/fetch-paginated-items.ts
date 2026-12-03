@@ -46,6 +46,7 @@ export const fetchPaginatedItems = async <T extends { id: string | number }>(
   path: string,
   query: Record<string, string | number | boolean>,
   signal?: AbortSignal,
+  onProgress?: (items: Iterable<T>) => void,
 ): Promise<T[]> => {
   const items = new Map<T['id'], T>();
 
@@ -74,5 +75,6 @@ export const fetchPaginatedItems = async <T extends { id: string | number }>(
       return [...items.values()];
     if (!batch.length)
       throw new LocalizedError('gitlab.gitlabReturnedAnEmptyIntermediatePage');
+    onProgress?.(items.values());
   }
 };

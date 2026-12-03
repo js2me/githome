@@ -49,6 +49,7 @@ export const HomePage = withViewModel(
             key={model.connectionId}
             calendar={model.activity.data}
             panel={model.activityPanel}
+            fetching={model.activity.isFetching}
             eventHref={model.activityEventHref}
             loading={
               model.gitlabProjectsList.currentUserQuery.isLoading ||

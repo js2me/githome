@@ -3,6 +3,7 @@ import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { FilesPageVM } from '../../model/vm';
+import { FileActions } from './file-actions';
 import { FileFind } from './file-find';
 import { SourceReview } from './source-review/source-review';
 import { SourceThreads } from './source-review/source-threads';
@@ -17,10 +18,11 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
   }
 
   const threads = model.mrComments?.threads;
-  const showSource =
+  const forceSource =
     model.mrComments?.enabled ||
     model.linkedLineRange ||
     Boolean(threads?.byLine.size);
+  const showSource = forceSource || model.showMarkdownSource;
 
   return (
     <article className="glass-panel flex min-h-[320px] min-w-0 flex-1 flex-col overflow-clip rounded-xl">
@@ -28,20 +30,26 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
         <h3 className="min-w-0 truncate font-semibold text-slate-700 text-sm dark:text-slate-300">
           {model.selectedFilePath}
         </h3>
-        {!model.isImageFile && (
-          <FileFind
-            key={JSON.stringify([
-              model.projectPath,
-              model.ref,
-              model.selectedFilePath,
-            ])}
-            content={model.getFileViewerContent}
-            ready={!model.isFileContentLoading && model.fileContent !== null}
-            target={model.treeModel.fileSearchTarget}
-            isMarkdown={model.isMarkdownFile && !showSource}
-            onOpen={model.searchModel.close}
+        <div className="ms-auto flex flex-wrap items-center gap-2">
+          {!model.isImageFile && (
+            <FileFind
+              key={JSON.stringify([
+                model.projectPath,
+                model.ref,
+                model.selectedFilePath,
+              ])}
+              content={model.getFileViewerContent}
+              ready={!model.isFileContentLoading && model.fileContent !== null}
+              target={model.treeModel.fileSearchTarget}
+              isMarkdown={model.isMarkdownFile && !showSource}
+              onOpen={model.searchModel.close}
+            />
+          )}
+          <FileActions
+            model={model}
+            canToggleSource={model.isMarkdownFile && !forceSource}
           />
-        )}
+        </div>
       </header>
 
       <div

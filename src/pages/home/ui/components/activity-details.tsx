@@ -14,11 +14,13 @@ export const ActivityDetails = observer(
     id,
     panel,
     calendar,
+    progress,
     eventHref,
   }: {
     id: string;
     panel: ActivityPanelModel;
     calendar: ActivityCalendar;
+    progress?: string;
     eventHref: (event: ActivityEntry) => string | undefined;
   }) => {
     const day =
@@ -52,6 +54,7 @@ export const ActivityDetails = observer(
           <div>
             <h2 id={`${id}-title`}>{t('home.activityTitle')}</h2>
             <p>{t('home.activityRange', { range })}</p>
+            {progress && <p role="status">{progress}</p>}
           </div>
           <button
             type="button"
@@ -68,7 +71,7 @@ export const ActivityDetails = observer(
           className="home-activity-grid home-activity-calendar"
           onKeyDown={panel.moveDayFocus}
         >
-          {calendar.days.map(({ timestamp, count, level }) => {
+          {calendar.days.map(({ timestamp, count, level, complete }) => {
             if (timestamp > calendar.today)
               return (
                 <span
@@ -79,13 +82,17 @@ export const ActivityDetails = observer(
                 />
               );
             const active = timestamp === day.timestamp;
-            const label = `${date.format(timestamp)} · ${t('home.activityEventCount', { count })}`;
+            const events =
+              complete || count
+                ? `${complete ? '' : '≥'}${t('home.activityEventCount', { count })}`
+                : progress;
+            const label = `${date.format(timestamp)} · ${events}`;
             return (
               <button
                 key={timestamp}
                 type="button"
                 className="home-activity-cell"
-                data-level={level}
+                data-level={!complete && !count ? 'pending' : level}
                 data-day={timestamp}
                 title={label}
                 aria-label={label}
@@ -100,7 +107,12 @@ export const ActivityDetails = observer(
         <section className="home-activity-day" aria-labelledby={`${id}-day`}>
           <h3 id={`${id}-day`} aria-live="polite">
             {isToday ? t('home.activityDayToday') : date.format(day.timestamp)}
-            <span>{t('home.activityEventCount', { count: day.count })}</span>
+            {(day.complete || day.count > 0) && (
+              <span>
+                {!day.complete && '≥'}
+                {t('home.activityEventCount', { count: day.count })}
+              </span>
+            )}
           </h3>
           {day.entries.length ? (
             <ul className="home-activity-events">
@@ -129,7 +141,9 @@ export const ActivityDetails = observer(
               })}
             </ul>
           ) : (
-            <p className="home-activity-empty">{t('home.activityEmptyDay')}</p>
+            <p className="home-activity-empty">
+              {day.complete ? t('home.activityEmptyDay') : progress}
+            </p>
           )}
         </section>
       </GlassDialog>

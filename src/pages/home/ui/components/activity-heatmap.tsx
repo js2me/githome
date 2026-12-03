@@ -13,11 +13,13 @@ export const ActivityHeatmap = observer(
   ({
     calendar,
     loading,
+    fetching,
     eventHref,
     panel,
   }: {
     calendar?: ActivityCalendar;
     loading: boolean;
+    fetching: boolean;
     eventHref: (event: ActivityEntry) => string | undefined;
     panel: ActivityPanelModel;
   }) => {
@@ -33,12 +35,21 @@ export const ActivityHeatmap = observer(
     }
 
     const number = new Intl.NumberFormat(getLocale());
+    const countLabel = (count: number, complete: boolean) =>
+      complete
+        ? number.format(count)
+        : count
+          ? `≥${number.format(count)}`
+          : '—';
+    const progress = calendar.partial
+      ? t(fetching ? 'home.activityLoadingHistory' : 'home.activityIncomplete')
+      : undefined;
     return (
       <>
         <button
           type="button"
           className="home-activity home-activity-trigger"
-          title={t('home.activityOpen')}
+          title={[t('home.activityOpen'), progress].filter(Boolean).join(' · ')}
           aria-haspopup="dialog"
           aria-controls={dialogId}
           onClick={panel.open}
@@ -48,13 +59,13 @@ export const ActivityHeatmap = observer(
             <span className="home-activity-totals">
               <span className="home-activity-total">
                 <strong data-activity-today>
-                  {number.format(calendar.todayCount)}
+                  {countLabel(calendar.todayCount, calendar.todayComplete)}
                 </strong>
                 {t('home.activityToday')}
               </span>
               <span className="home-activity-total">
                 <strong data-activity-week>
-                  {number.format(calendar.weekTotal)}
+                  {countLabel(calendar.weekTotal, calendar.weekComplete)}
                 </strong>
                 {t('home.activityWeek')}
               </span>
@@ -64,11 +75,17 @@ export const ActivityHeatmap = observer(
             className="home-activity-grid home-activity-preview"
             aria-hidden
           >
-            {calendar.days.map(({ timestamp, level }) => (
+            {calendar.days.map(({ timestamp, count, level, complete }) => (
               <span
                 key={timestamp}
                 className="home-activity-cell"
-                data-level={timestamp > calendar.today ? 'upcoming' : level}
+                data-level={
+                  timestamp > calendar.today
+                    ? 'upcoming'
+                    : !complete && !count
+                      ? 'pending'
+                      : level
+                }
               />
             ))}
           </span>
@@ -81,6 +98,7 @@ export const ActivityHeatmap = observer(
           id={dialogId}
           panel={panel}
           calendar={calendar}
+          progress={progress}
           eventHref={eventHref}
         />
       </>

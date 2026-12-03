@@ -36,28 +36,10 @@ const repositoryPath = (path: string) => {
   return parts.map(encodeURIComponent).join('/');
 };
 
-export function createAiReviewContext(
-  input: ReviewInput,
-): AiReviewContext | undefined {
-  const { connection, number, revision } = input;
-  if (
-    !connection ||
-    !revision ||
-    !commitId.test(revision) ||
-    !Number.isSafeInteger(number) ||
-    number < 1
-  )
-    return undefined;
-
-  const { provider, gitlabUrl, gitToken } = connection;
-  // Bitbucket Cloud exposes the source repository and branch for fork PRs.
-  const target = repositoryPath(input.repository);
-  const repo = repositoryPath(
-    provider === 'bitbucket'
-      ? (input.sourceRepository ?? input.repository)
-      : input.repository,
-  );
-  if (!target || !repo) return undefined;
+function repositoryCloneUrl(connection: ForgeConnection, repository: string) {
+  const { provider, gitlabUrl } = connection;
+  const repo = repositoryPath(repository);
+  if (!repo) return undefined;
   let url: URL;
   try {
     const root = gitlabUrl
@@ -77,13 +59,58 @@ export function createAiReviewContext(
     url.hash
   )
     return undefined;
-  const rootPath = url.pathname.replace(/\/+$/, '');
-  url.pathname = `${rootPath}/${repo}.git`;
-  const source = input.sourceRepository
-    ? repositoryPath(input.sourceRepository)
-    : target;
-  const pushUrl = new URL(url);
-  if (source) pushUrl.pathname = `${rootPath}/${source}.git`;
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/${repo}.git`;
+  return url.toString();
+}
+
+export const isAiCommitId = (ref: string) => commitId.test(ref);
+
+export function createAiRepositoryWorkspace(
+  connection: ForgeConnection,
+  repository: string,
+  revision: string,
+) {
+  const repositoryUrl = repositoryCloneUrl(connection, repository);
+  if (!repositoryUrl || !isAiCommitId(revision)) return undefined;
+  const { provider, gitlabUrl, gitToken } = connection;
+  const username = gitlabUrl
+    ? 'oauth2'
+    : provider === 'github'
+      ? 'x-access-token'
+      : 'x-bitbucket-api-token-auth';
+  return {
+    repositoryUrl,
+    revision,
+    cacheScope: JSON.stringify([
+      connection.id,
+      connection.credentialsRevision ?? null,
+    ]),
+    ...(gitToken ? { credentials: { username, token: gitToken } } : {}),
+  };
+}
+
+export function createAiReviewContext(
+  input: ReviewInput,
+): AiReviewContext | undefined {
+  const { connection, number, revision } = input;
+  if (!connection || !revision || !Number.isSafeInteger(number) || number < 1)
+    return undefined;
+
+  const { provider, gitlabUrl, gitToken } = connection;
+  if (!repositoryPath(input.repository)) return undefined;
+  // Bitbucket Cloud exposes the source repository and branch for fork PRs.
+  const workspace = createAiRepositoryWorkspace(
+    connection,
+    provider === 'bitbucket'
+      ? (input.sourceRepository ?? input.repository)
+      : input.repository,
+    revision,
+  );
+  if (!workspace) return undefined;
+  const pushUrl = repositoryCloneUrl(
+    connection,
+    input.sourceRepository ?? input.repository,
+  );
 
   const fetchRef = gitlabUrl
     ? `refs/merge-requests/${number}/head`
@@ -92,30 +119,18 @@ export function createAiReviewContext(
       : input.sourceBranch
         ? `refs/heads/${input.sourceBranch}`
         : undefined;
-  const username = gitlabUrl
-    ? 'oauth2'
-    : provider === 'github'
-      ? 'x-access-token'
-      : 'x-bitbucket-api-token-auth';
-
   return {
     workspace: {
-      repositoryUrl: url.toString(),
-      revision,
+      ...workspace,
       ...(fetchRef ? { fetchRef } : {}),
       ...(input.canPush &&
         input.sourceBranch &&
-        source && {
+        pushUrl && {
           push: {
-            repositoryUrl: pushUrl.toString(),
+            repositoryUrl: pushUrl,
             branch: input.sourceBranch,
           },
         }),
-      cacheScope: JSON.stringify([
-        connection.id,
-        connection.credentialsRevision ?? null,
-      ]),
-      ...(gitToken ? { credentials: { username, token: gitToken } } : {}),
     },
     reviewUrl: input.reviewUrl,
     title: input.title,

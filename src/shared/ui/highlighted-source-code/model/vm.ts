@@ -16,6 +16,7 @@ export interface HighlightedSourceCodePayload {
   filePath: string;
   content: string;
   lineAnnotations?: ReadonlyMap<number, ReactNode>;
+  renderLineActions?: (line: number, text: string) => ReactNode;
   review?: SourceCodeReview;
   linkedRange?: { start: number; end: number };
   linkedLineRef?: RefCallback<HTMLDivElement>;

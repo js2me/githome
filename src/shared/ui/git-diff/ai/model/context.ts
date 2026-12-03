@@ -38,7 +38,7 @@ export interface AiThreadTarget {
   snapshot: AiThreadSnapshot;
   status?: AiThreadStatus;
   note?: string;
-  scope?: 'mergeRequest';
+  scope?: 'mergeRequest' | 'source';
   readPipeline?: AiLatestReview['readPipeline'];
 }
 
@@ -76,7 +76,10 @@ export const aiThreadKey = (
 
 export function snapshotAiThread(
   context: AiReviewContext,
-  change: ReviewFileChange,
+  change: Pick<
+    ReviewFileChange,
+    'old_path' | 'new_path' | 'diff' | 'too_large' | 'collapsed'
+  >,
   anchor?: AiAnchor,
 ): AiThreadSnapshot {
   const diff = anchor?.snippet || change.diff;
@@ -158,6 +161,7 @@ function selectSnapshot(
   snapshot: AiThreadSnapshot,
   budget: number,
   mergeRequest: boolean,
+  source = false,
 ) {
   const selectedLines = snapshot.anchor
     ? [snapshot.anchor.start.slice(0, 200), snapshot.anchor.end.slice(0, 200)]
@@ -171,8 +175,8 @@ function selectSnapshot(
       newPath: snapshot.newPath.slice(0, budget),
       selectedLines,
     }),
-    diff: snapshot.diff.slice(0, diffBudget),
-    diffTruncated: Boolean(
+    [source ? 'sourceExcerpt' : 'diff']: snapshot.diff.slice(0, diffBudget),
+    [source ? 'sourceExcerptTruncated' : 'diffTruncated']: Boolean(
       snapshot.diffTruncated || snapshot.diff.length > diffBudget,
     ),
     ...(snapshot.legacy ? { originalDiffUnavailable: true } : {}),
@@ -198,23 +202,32 @@ export function serializeAiTarget(
   const mergeRequest = scope === 'mergeRequest';
   while (true) {
     const result = JSON.stringify({
-      review: context.reviewUrl.slice(0, Math.min(budget, 2000)),
+      [scope === 'source' ? 'fileUrl' : 'review']: context.reviewUrl.slice(
+        0,
+        Math.min(budget, 2000),
+      ),
       title: context.title.slice(0, Math.min(budget, 2000)),
       description: context.description?.slice(0, Math.min(budget, 4000)),
       scope,
-      ...selectSnapshot(snapshot, budget, mergeRequest),
+      ...selectSnapshot(snapshot, budget, mergeRequest, scope === 'source'),
       ...(previous && changedRevision
         ? {
             previousReviewContext: selectSnapshot(
               previous,
               budget,
               mergeRequest,
+              scope === 'source',
             ),
           }
         : {}),
       ...(origin && hasDistinctOrigin
         ? {
-            originalReviewContext: selectSnapshot(origin, budget, mergeRequest),
+            originalReviewContext: selectSnapshot(
+              origin,
+              budget,
+              mergeRequest,
+              scope === 'source',
+            ),
           }
         : {}),
       ...(status ? { fragmentStatus: status } : {}),

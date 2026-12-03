@@ -75,3 +75,23 @@ it('keeps recent actions first and uses the resource behind GitLab notes', () =>
     },
   ]);
 });
+
+it('marks only the days and counters covered by the pages so far as complete', () => {
+  const range = activityWindow(new Date(2026, 11, 3, 12));
+  const today = { id: 1, created_at: new Date(2026, 11, 3, 8).toISOString() };
+  const older = { id: 2, created_at: new Date(2026, 10, 26, 8).toISOString() };
+
+  expect(buildActivityCalendar(range, [today], true)).toMatchObject({
+    todayCount: 1,
+    todayComplete: false,
+    weekTotal: 1,
+    weekComplete: false,
+  });
+  const partial = buildActivityCalendar(range, [today, older], true);
+  expect(partial).toMatchObject({ todayComplete: true, weekComplete: true });
+  expect(partial.days[0]).toMatchObject({ count: 0, complete: false });
+  expect(buildActivityCalendar(range, [today, older]).days[0]).toMatchObject({
+    count: 0,
+    complete: true,
+  });
+});

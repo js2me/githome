@@ -143,6 +143,10 @@
   visibility: hidden;
 }
 
+.home-activity-cell[data-level="pending"] {
+  opacity: 0.4;
+}
+
 .home-activity-dialog {
   width: min(27rem, calc(100% - 24px));
   max-height: calc(100dvh - 24px);

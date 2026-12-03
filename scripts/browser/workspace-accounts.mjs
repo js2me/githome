@@ -16,6 +16,7 @@ const accounts = ['alpha', 'beta'].map((id) => ({
 const newReviewTitle = 'New GitLab review notes';
 const blobSha = 'cf5f6b59c0'.padEnd(40, 'a');
 const blobFile = 'src/app/content.tsx';
+const blobContent = Array.from({ length: 190 }, (_, index) => `export const line${index + 1} = ${index + 1};`).join('\n');
 
 const page = await browser.newPage();
 page.setDefaultTimeout(8000);
@@ -45,6 +46,19 @@ try {
       pending.push(...links);
       for (const listener of listeners) listener();
     };
+    if (location.pathname.endsWith('/files')) {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (text) => { window.copiedFileValue = text; } },
+      });
+      window.githomeAi = {
+        subscribe: () => () => {},
+        cancel: async () => {},
+        run: async (request) => {
+          window.lastSourceAiTurn = request;
+          return { status: 'ok', threadId: 'source-thread', text: 'This line exports a constant.' };
+        },
+      };
+    }
   }, [...accounts, { id: 'github', provider: 'github', gitToken: 'token-github' }]);
 
   const reads = [];
@@ -110,8 +124,11 @@ try {
       return request.respond({
         status: correctRef ? 200 : 404,
         contentType: 'text/plain',
-        body: Array.from({ length: 190 }, (_, index) => `export const line${index + 1} = ${index + 1};`).join('\n'),
+        body: blobContent,
       });
+    }
+    if (path === '/projects/77/repository/files/docs%2Fguide.md/raw') {
+      return request.respond({ status: 200, contentType: 'text/plain', body: '# Guide\n' });
     }
     const usageProjects = [80, 78, 79].map(projectId => ({
       ...project,
@@ -567,11 +584,62 @@ try {
   await page.evaluate(link => window.deliverDesktopLinks(link), blobLink);
   await page.waitForFunction(() => !new URLSearchParams(location.search).has('lines') &&
     !document.querySelector('[data-source-linked-line]') &&
-    Boolean(document.querySelector('main article pre')));
+    Boolean(document.querySelector('[data-source-line-code="190"]')));
+
+  stage = 'copy the file path, name, contents and links';
+  await page.setViewport({ width: 1440, height: 900 });
+  const permanentLink = `https://beta.gitlab.test/team/demo/-/blob/${blobSha}/${blobFile}`;
+  const fileAction = (label) => page.locator(`ul[aria-label="File actions"] button[aria-label="${label}"]`);
+  const mobileFileActions = 'summary[aria-label="File actions"]';
+  await page.waitForSelector(mobileFileActions, { hidden: true });
+  for (const [label, expected] of [
+    ['Copy path', blobFile],
+    ['Copy name', 'content.tsx'],
+    ['Copy contents', blobContent],
+    ['Copy link', permanentLink],
+  ]) {
+    await fileAction(label).click();
+    assert.equal(await page.evaluate(() => window.copiedFileValue), expected);
+  }
+  await page.locator('[aria-label="Copy link to line 3"]').click();
+  assert.equal(await page.evaluate(() => window.copiedFileValue), `${permanentLink}#L3`);
+
+  stage = 'discuss an exact source line with the local AI';
+  await page.locator('[data-source-ai-line="3"]').click();
+  const sourceThread = '[data-ai-diff-thread]';
+  await page.locator(`${sourceThread} button[type="submit"]`).click();
+  await page.locator(`${sourceThread} ::-p-text(This line exports a constant.)`).wait();
+  const request = await page.evaluate(() => window.lastSourceAiTurn);
+  assert.equal(request.workspace.revision, blobSha);
+  assert.equal(request.workspace.credentials.token, 'token-beta');
+  assert.equal(request.workspace.push, undefined);
+  assert.equal(request.canEdit, undefined);
+  assert.equal(request.canPublishComment, undefined);
+  const aiContext = JSON.parse(request.context);
+  assert.equal(aiContext.fileUrl, `${permanentLink}#L3`);
+  assert.equal(aiContext.sourceExcerpt, 'export const line3 = 3;');
+  assert.deepEqual(aiContext.selectedLines, ['3', '3']);
+
+  stage = 'toggle Markdown between source and preview';
+  await page.evaluate(link => window.deliverDesktopLinks(link),
+    `https://beta.gitlab.test/team/demo/-/blob/${blobSha.slice(0, 10)}/docs/guide.md`);
+  await page.waitForSelector('article h3::-p-text(docs/guide.md)');
+  await fileAction('Show Markdown source').click();
+  await page.waitForSelector('[data-source-line-code="1"]::-p-text(# Guide)');
+  await fileAction('Show Markdown preview').click();
+  assert.equal(await page.$('[data-source-line-code]'), null);
+
+  stage = 'move file actions into the overflow menu on mobile';
+  await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await page.waitForSelector('ul[aria-label="File actions"]', { hidden: true });
+  await page.locator(mobileFileActions).click();
+  await page.locator('details[open] button::-p-text(Copy path)').click();
+  assert.equal(await page.evaluate(() => window.copiedFileValue), 'docs/guide.md');
+  assert.equal(await page.$eval(mobileFileActions, el => el.parentElement.open), false);
   assert.deepEqual(writes.filter(({ id, token }) => token !== `token-${id}`), []);
   assert.deepEqual(errors, []);
 
-  console.log('Cross-account workspace passed, including project caching, ranking and GitLab file links.');
+  console.log('Cross-account workspace passed, including project caching, ranking, file actions and line AI.');
 } catch (error) {
   const content = await page.$eval('body', (body) => body.innerText.trim().slice(0, 1000));
   throw new Error(`Failed to ${stage} at ${page.url()}\n${content}\n${errors.join('\n')}`, { cause: error });

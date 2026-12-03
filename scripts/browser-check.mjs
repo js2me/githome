@@ -79,6 +79,7 @@ const jobTraceOnly = process.env.GITHOME_JOB_TRACE === '1';
 const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
 const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
 const homeKeyboardOnly = process.env.GITHOME_HOME_KEYBOARD === '1';
+const homeActivityHistory = Promise.withResolvers();
 const groupTreeOnly = process.env.GITHOME_GROUP_TREE === '1';
 const repositoryOverviewOnly = process.env.GITHOME_REPOSITORY_OVERVIEW === '1';
 const mrListReactionsOnly = process.env.GITHOME_MR_LIST_REACTIONS === '1';
@@ -1125,12 +1126,17 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
         { id: 2, created_at: now, project_id: 1, action_name: 'merged', target_type: 'MergeRequest', target_iid: 1, target_title: 'Mock MR #1' },
         { id: 3, created_at: yesterday, project_id: 1, action_name: 'commented on', target_type: 'Note', note: { noteable_type: 'Issue', noteable_iid: 42 } },
       ];
-      req.respond({
+      const send = () => req.respond({
         status: matches ? 200 : 403,
         contentType: 'application/json',
         headers: { 'X-Next-Page': first && pageNumber === '1' ? '2' : '' },
         body: JSON.stringify(ids.map(id => events[id - 1])),
       });
+      if (first && pageNumber === '2') {
+        void homeActivityHistory.promise.then(send).catch(() => {});
+      } else {
+        void send();
+      }
       return;
     }
     if (requestUrl.pathname === videoAttachmentApiPath) {
@@ -1460,7 +1466,7 @@ if (homeKeyboardOnly || groupTreeOnly) {
       await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
       await checkHomeKeyboard({ page, check });
       await checkHomeMergeReadiness({ page, check, screenshotDir });
-      await checkHomeActivity({ page, check, currentUser, secondUser });
+      await checkHomeActivity({ page, check, currentUser, secondUser, releaseHistory: homeActivityHistory.resolve });
     }
     if (groupTreeOnly) {
       await checkGroupTreeColumns({ page, base: BASE, check });

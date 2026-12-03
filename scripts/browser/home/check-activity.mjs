@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function checkHomeActivity({ page, check, currentUser, secondUser }) {
+export async function checkHomeActivity({ page, check, currentUser, secondUser, releaseHistory }) {
   const trigger = '.home-dashboard-account button[aria-haspopup="dialog"]';
   const activityTrigger = '.home-activity-trigger';
   const dialog = '.home-activity-dialog[open]';
@@ -19,6 +19,13 @@ export async function checkHomeActivity({ page, check, currentUser, secondUser }
 
   try {
     await page.setViewport({ width: 1440, height: 760 });
+    try {
+      await waitActivity(currentUser.username, '≥2', '≥2', 2);
+      assert.ok(await page.$('.home-activity-preview [data-level="pending"]'));
+      check('home activity shows recent events before the delayed history page arrives', true);
+    } finally {
+      releaseHistory();
+    }
     await waitActivity(currentUser.username, 2, 3, 2);
     assert.equal(await page.$('.home-dashboard-brand'), null);
     assert.equal(await page.$('.home-command button'), null);
