@@ -6,7 +6,7 @@ import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { actionClass } from '@/widgets/request-review/ui/components/header/action-classes';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
-import { MrMergeAction } from './mr-merge-action';
+import { MrMergeAction } from './merge-action/mr-merge-action';
 
 export const MrLifecycleActions = observer(
   ({ model }: { model: MergeRequestDetailVM }) => {

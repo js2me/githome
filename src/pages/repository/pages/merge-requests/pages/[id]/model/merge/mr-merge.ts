@@ -16,6 +16,15 @@ import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { MrInfoModel } from '../mr-info';
 import { mergeMode } from './strategy';
 
+export const mergingLabels = [
+  'review.mergingAction',
+  'review.mergeConjuring',
+  'review.mergeJuggling',
+  'review.mergeSplicing',
+  'review.mergeSoldering',
+  'review.mergeStitching',
+] as const satisfies readonly MessageKey[];
+
 type MergeDraft = {
   scope: string;
   head: string;
@@ -40,6 +49,8 @@ export class MrMerge {
   @observable accessor removeSourceBranch = false;
   @observable accessor commitMessage = '';
   @observable accessor squashMessage = '';
+  @observable private accessor immediateMerge = false;
+  @observable private accessor mergingLabelIndex = 0;
   @observable private accessor outcome: 'sent' | 'cancelled' | null = null;
   @observableRef private accessor loadError: Error | null = null;
   @observableRef private accessor failedChecksResult: {
@@ -61,6 +72,11 @@ export class MrMerge {
         this.checksRequest?.abort();
         this.checksRequest = undefined;
         if (
+          this.scope !== this.currentScope ||
+          this.info.mergeRequestDetail?.state !== 'opened'
+        )
+          this.immediateMerge = false;
+        if (
           this.failedChecksResult?.scope !== this.currentScope ||
           this.info.mergeRequestDetail?.state !== 'opened'
         )
@@ -69,9 +85,22 @@ export class MrMerge {
       },
       { fireImmediately: true, equals: compareShallow, signal },
     );
+    let labelTimer: ReturnType<typeof setInterval> | undefined;
+    reaction(
+      () => this.isMerging,
+      (isMerging) => {
+        clearInterval(labelTimer);
+        this.mergingLabelIndex = 0;
+        if (isMerging) {
+          labelTimer = setInterval(this.rotateMergingLabel, 2400);
+        }
+      },
+      { signal },
+    );
     signal.addEventListener(
       'abort',
       () => {
+        clearInterval(labelTimer);
         this.optionsRequest?.abort();
         this.checksRequest?.abort();
       },
@@ -103,6 +132,37 @@ export class MrMerge {
   }
 
   @computed
+  get isMerging() {
+    return (
+      this.immediateMerge &&
+      this.scope === this.currentScope &&
+      !this.scheduled &&
+      (this.outcome !== 'sent' || !this.completionError)
+    );
+  }
+
+  @computed
+  get mergingLabel() {
+    return mergingLabels[this.mergingLabelIndex];
+  }
+
+  @actionBound
+  private rotateMergingLabel() {
+    const next = Math.floor(Math.random() * (mergingLabels.length - 1));
+    this.mergingLabelIndex = next < this.mergingLabelIndex ? next : next + 1;
+  }
+
+  @computed
+  get completionError() {
+    const mr = this.info.mergeRequestDetail;
+    return this.immediateMerge &&
+      this.result === 'sent' &&
+      mr?.state === 'opened'
+      ? (mr.merge_error ?? '')
+      : '';
+  }
+
+  @computed
   get scheduled() {
     return this.info.mergeRequestDetail?.merge_when_pipeline_succeeds === true;
   }
@@ -129,6 +189,7 @@ export class MrMerge {
       this.info.mergeContext &&
         this.info.mergeRequestDetail?.state === 'opened' &&
         !this.busy &&
+        !this.isMerging &&
         (this.scheduled || this.canMerge || this.failedChecks.length),
     );
   }
@@ -221,6 +282,7 @@ export class MrMerge {
     this.scope = this.currentScope;
     this.options = null;
     this.outcome = null;
+    this.immediateMerge = false;
     this.loadError = null;
     this.info.clearMergeActionError();
     this.isLoading = true;
@@ -324,7 +386,7 @@ export class MrMerge {
     }
     if (!mode || !options.diffHeadSha) return;
     const squash = options.squashReadOnly ? options.squashOnMerge : this.squash;
-    const success = await this.info.merge({
+    const request = this.info.merge({
       sha: options.diffHeadSha,
       strategy: mode === 'immediate' ? undefined : mode,
       squash,
@@ -347,7 +409,19 @@ export class MrMerge {
             : undefined
           : undefined,
     });
-    if (success) this.complete(scope, 'sent');
+    if (mode === 'immediate') {
+      this.immediateMerge = true;
+      this.dialog.current?.close();
+    }
+    if (await request) {
+      this.complete(scope, 'sent');
+    } else if (mode === 'immediate' && scope === this.currentScope) {
+      runInAction(() => {
+        this.immediateMerge = false;
+        if (this.info.mergeRequestDetail?.state === 'opened')
+          this.dialog.current?.showModal();
+      });
+    }
   }
 
   @actionBound

@@ -1,6 +1,7 @@
 export async function checkMergeDialog({ page, browser, base, check, screenshotDir, mock }) {
   const header = 'header[aria-label="Сводка merge request"]';
   const dialog = '.mr-merge-dialog[open]';
+  const pending = `${header} button.mr-merge-action--pending`;
   const action = label => `${header} ::-p-aria([name="${label}"][role="button"])`;
   const control = (label, role = 'button') => `${dialog} ::-p-aria([name="${label}"][role="${role}"])`;
   const confirm = control('Слить изменения');
@@ -155,8 +156,47 @@ export async function checkMergeDialog({ page, browser, base, check, screenshotD
     await page.locator(confirm).wait();
     check('refreshing merge options for the same source revision keeps edits',
       await page.$eval(mergeMessage, field => field.value === 'Merged from GitHome'));
+    mock.deferMergeCompletion(true);
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
     await page.locator(confirm).click();
-    await page.waitForFunction(() => [...document.querySelectorAll('header span')].some(el => el.textContent === 'Влит'));
+    await waitClosed();
+    await page.waitForSelector(pending);
+    // Wait for the mutation and refresh to finish while GitLab still reports an open MR.
+    await page.waitForSelector(`${header} button[aria-haspopup="dialog"]:not(:disabled)`);
+    check('an accepted merge stays disabled and animated while GitLab finishes',
+      mock.state('173') === 'opened' &&
+      await page.$eval(pending, button =>
+        button.disabled && button.getAttribute('aria-label') === 'Мержим…' &&
+        !button.title && getComputedStyle(button).animationName === 'mr-merge-action-flow'));
+    if (screenshotDir) {
+      const summary = await page.waitForSelector(header);
+      await summary.screenshot({ path: `${screenshotDir}/merge-in-progress.png` });
+    }
+    const buttonWidth = await page.$eval(pending, button => button.offsetWidth);
+    const activeLabel = `${pending} .mr-merge-action__labels > [data-current="true"]`;
+    await page.waitForFunction(selector => {
+      const label = document.querySelector(selector);
+      return label && label.textContent !== 'Мержим…' && getComputedStyle(label).visibility === 'visible';
+    }, { timeout: 5000 }, activeLabel);
+    const firstVerb = await page.$eval(activeLabel, label => label.textContent);
+    await page.waitForFunction((selector, previous) =>
+      document.querySelector(selector)?.textContent !== previous, { timeout: 5000 }, activeLabel, firstVerb);
+    check('merge labels show playful verbs without repeating or resizing the button',
+      ['Колдуем…', 'Жонглируем…', 'Сращиваем…', 'Припаиваем…', 'Сшиваем…'].includes(firstVerb) &&
+      await page.$eval(pending, button => button.offsetWidth) === buttonWidth);
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.waitForFunction(selector => {
+      const button = document.querySelector(selector);
+      const labels = button?.querySelectorAll('.mr-merge-action__labels > span');
+      return button && getComputedStyle(button).animationName === 'none' &&
+        [...labels].filter(label => getComputedStyle(label).visibility === 'visible')
+          .map(label => label.textContent).join('') === 'Мержим…';
+    }, { timeout: 5000 }, pending);
+    check('reduced motion keeps the merging label static', true);
+    await page.emulateMediaFeatures([]);
+    mock.finishMerge('173');
+    mock.deferMergeCompletion(false);
+    await page.waitForFunction(() => [...document.querySelectorAll('header span')].some(el => el.textContent === 'Влит'), { timeout: 25_000 });
     await waitClosed();
     check('merging updates the title accent and the active tab icon',
       await page.$eval(`${header} [data-mr-state="merged"]`, title => {
@@ -205,6 +245,7 @@ export async function checkMergeDialog({ page, browser, base, check, screenshotD
     await waitClosed();
     check('Cancel does not request a merge', mock.inputs.length === 3);
   } finally {
+    mock.deferMergeCompletion(false);
     mock.setMergeRejection('');
     mock.setOptionRejection('');
     await page.emulateMediaFeatures([]);

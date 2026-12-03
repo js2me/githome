@@ -1,0 +1,50 @@
+.mr-merge-action--pending:disabled {
+  background-color: #6739df;
+  background-image: linear-gradient(
+    110deg,
+    #175cdc 0%,
+    #6739df 35%,
+    #a528ad 68%,
+    #753bdf 100%
+  );
+  background-position: 18% 50%;
+  background-size: 200% 100%;
+  border-color: rgb(255 255 255 / 0.16);
+  color: #fff;
+  cursor: progress;
+  opacity: 1;
+}
+
+.mr-merge-action__labels {
+  display: grid;
+  white-space: nowrap;
+}
+
+.mr-merge-action__labels > span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.mr-merge-action__labels > span:first-child {
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mr-merge-action--pending:disabled {
+    animation: mr-merge-action-flow 3s ease-in-out infinite alternate;
+  }
+
+  .mr-merge-action__labels > span[data-current='false'] {
+    visibility: hidden;
+  }
+
+  .mr-merge-action__labels > span[data-current='true'] {
+    visibility: visible;
+  }
+}
+
+@keyframes mr-merge-action-flow {
+  to {
+    background-position: 100% 50%;
+  }
+}

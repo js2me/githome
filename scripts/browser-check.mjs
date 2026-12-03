@@ -461,6 +461,7 @@ const mergeCommitReads = [];
 const mergeOptionReads = [];
 const mergeInputs = [];
 let mergeRejection = '';
+let deferMergeCompletion = false;
 let mergeOptionRejection = '';
 const cancelMergeInputs = [];
 const closeWrites = [];
@@ -915,7 +916,7 @@ const route = (url, postData, token, method) => {
         return { data: { mergeRequestAccept: { errors: [mergeRejection], mergeRequest: null } } };
       }
       if (input.strategy) run.merge_when_pipeline_succeeds = true;
-      else run.state = 'merged';
+      else if (!deferMergeCompletion) run.state = 'merged';
       return { data: { mergeRequestAccept: {
         errors: [], mergeRequest: { state: run.state, autoMergeEnabled: run.merge_when_pipeline_succeeds ?? false },
       } } };
@@ -1355,6 +1356,8 @@ const runMergeDialog = async () => {
       cancelInputs: cancelMergeInputs,
       state: iid => mergeRuns.get(iid).state,
       setMergeRejection: reason => { mergeRejection = reason; },
+      deferMergeCompletion: defer => { deferMergeCompletion = defer; },
+      finishMerge: iid => { mergeRuns.get(iid).state = 'merged'; },
       setOptionRejection: reason => { mergeOptionRejection = reason; },
     } });
   } catch (error) {

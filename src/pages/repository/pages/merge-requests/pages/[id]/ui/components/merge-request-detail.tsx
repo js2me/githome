@@ -8,19 +8,25 @@ export const MergeRequestDetail = withViewModel(
   MergeRequestDetailVM,
   ({ model }) => {
     const { mrInfo: info } = model.parentViewModel;
+    const { merge } = model;
 
     return (
       <>
         <MrOverviewWorkspace model={model} />
         <div className="px-3 text-fg-muted text-sm empty:hidden" role="status">
           {info.detailView?.mergeRequest.state === 'opened' &&
-            model.merge.result &&
+            !merge.isMerging &&
+            !merge.completionError &&
+            merge.result &&
             t(
-              model.merge.result === 'sent'
+              merge.result === 'sent'
                 ? 'review.mergeSentToGitLab'
                 : 'review.autoMergeCancelled',
             )}
         </div>
+        {merge.completionError && (
+          <StatusMessage error>{merge.completionError}</StatusMessage>
+        )}
         {info.lifecycleActionError && (
           <StatusMessage error>{info.lifecycleActionError}</StatusMessage>
         )}
