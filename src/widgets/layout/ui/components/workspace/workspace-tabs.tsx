@@ -69,7 +69,15 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
               title={title}
               account={account}
               current={current}
-              icon={<WorkspaceTabIcon item={item} />}
+              icon={
+                <WorkspaceTabIcon
+                  item={item}
+                  agentBusy={
+                    isMergeRequest &&
+                    model.globals.navigation.mergeRequests.isChatBusy(item.id)
+                  }
+                />
+              }
               targetRef={current ? activeTab : undefined}
               closeRef={current ? activeClose : undefined}
               closeKeyShortcuts={closeKeyShortcuts}

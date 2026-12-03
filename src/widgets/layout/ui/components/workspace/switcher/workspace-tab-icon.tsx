@@ -14,8 +14,17 @@ import {
   type WorkspaceTab,
 } from '@/features/workspace-navigation';
 import { cn } from '@/shared/lib/cn';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 
-export function WorkspaceTabIcon({ item }: { item: WorkspaceTab }) {
+export function WorkspaceTabIcon({
+  item,
+  agentBusy,
+}: {
+  item: WorkspaceTab;
+  agentBusy?: boolean;
+}) {
+  if (agentBusy)
+    return <AiAgentIcon className="size-4 shrink-0 text-accent-blue" active />;
   if (isPipelinesNavItem(item))
     return <Timeline className="size-4 text-brand" aria-hidden />;
   if (isIssueNavItem(item))

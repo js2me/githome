@@ -79,7 +79,7 @@ export const MrOverviewWorkspace = observer(
         }
         discussion={<MrDiscussionPanel model={model} />}
         chat={<MrChatPanel model={model} />}
-        chatBusy={model.chatBusy}
+        chatBusy={model.reviewSession.chatBusy}
         commits={
           <div
             ref={model.commitsPanel}

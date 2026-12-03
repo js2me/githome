@@ -11,6 +11,7 @@ const question = `${chat} textarea`;
 const toolbar = `${chat} [data-comment-editor-toolbar]`;
 const threadIcon = `${chat} header [data-ai-agent-icon]`;
 const tabIcon = '.mr-overview-segments button:last-child [data-ai-agent-icon]';
+const workspaceIcon = '.workbench-tab-target [data-ai-agent-icon]';
 const starAnimation = (icon) => getComputedStyle(icon.querySelector('.ai-agent-icon-star')).animationName;
 const fixture = createFixture();
 let head = 'a'.repeat(40);
@@ -59,6 +60,7 @@ try {
       activeId: 'review',
     }));
     window.aiRequests = [];
+    window.aiCancellations = [];
     window.pipelineReports = [];
     const listeners = new Set();
     window.githomeAi = {
@@ -67,7 +69,10 @@ try {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
-      cancel: async () => window.finishChat({ status: 'cancelled' }),
+      cancel: async (requestId) => {
+        window.aiCancellations.push(requestId);
+        window.finishChat({ status: 'cancelled' });
+      },
       finishPipelineRead: async (...args) => window.pipelineReports.push(args),
       run: async (request) => {
         window.aiRequests.push(request);
@@ -141,12 +146,16 @@ try {
   await page.waitForFunction((chat) => document.querySelector(chat)?.textContent.includes('comment-video.webm'), {}, chat);
 
   assert.equal(await page.$eval(threadIcon, starAnimation), 'none');
+  assert.equal(await page.$(workspaceIcon), null);
   const first = await send('Summarize the merge request.');
   await page.waitForSelector(`${threadIcon}[data-active="true"]`);
+  await page.waitForSelector(`${workspaceIcon}[data-active="true"]`);
   assert.equal(await page.$eval(threadIcon, starAnimation), 'ai-agent-shimmer');
   assert.equal(await page.$eval(tabIcon, starAnimation), 'ai-agent-shimmer');
+  assert.equal(await page.$eval(workspaceIcon, starAnimation), 'ai-agent-shimmer');
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   assert.equal(await page.$eval(threadIcon, starAnimation), 'none');
+  assert.equal(await page.$eval(workspaceIcon, starAnimation), 'none');
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   const context = JSON.parse(first.context);
   assert.equal(first.workspace.revision, head, 'chat ignores the selected historical diff');
@@ -170,8 +179,26 @@ try {
   await select('Discussion');
   await page.waitForSelector(chat, { hidden: true });
   assert.equal(await page.$eval(tabIcon, starAnimation), 'ai-agent-shimmer');
+  await page.$eval('.mr-overview-segments button:last-child', (button) => button.click());
+  await page.waitForSelector(chat, { visible: true });
+  const leaveReview = async () => {
+    await page.locator('.workbench-tab-home').click();
+    await page.waitForFunction((chat) => !document.querySelector(chat), {}, chat);
+  };
+  const returnToReview = () =>
+    page.locator('.workbench-tab-target::-p-text(Make sessions independent)').click();
+  await leaveReview();
+  assert.equal(await page.$eval(workspaceIcon, starAnimation), 'ai-agent-shimmer');
+  await returnToReview();
+  assert.deepEqual(await page.evaluate(() => window.aiCancellations), []);
+  await page.waitForSelector(chat, { visible: true });
+  await page.waitForSelector(`${threadIcon}[data-active="true"]`);
+  assert.match(await page.$eval(chat, (panel) => panel.textContent), /Reading the review/);
+  await leaveReview();
   await answer('Review-wide summary');
-  await select('Chat');
+  await page.waitForFunction((icon) => !document.querySelector(icon), {}, workspaceIcon);
+  await returnToReview();
+  await page.waitForSelector(chat, { visible: true });
   await page.waitForFunction((chat) => document.querySelector(chat)?.textContent.includes('Review-wide summary'), {}, chat);
 
   assert.equal(await page.$eval(threadIcon, starAnimation), 'none');
@@ -215,8 +242,12 @@ try {
   assert.equal(closed.canReadPipeline, true);
   await answer('Closed review summary');
   await page.waitForSelector(question);
+  const cancelled = await send('One more question');
+  await page.locator('.workbench-item-tab button[aria-label^="Close"]').click();
+  await page.waitForFunction(() => window.aiCancellations.length > 0);
+  assert.deepEqual(await page.evaluate(() => window.aiCancellations), [cancelled.requestId]);
   assert.deepEqual(fixture.writes, []);
-  console.log('✓ MR chat uses latest diff, scopes edits to open reviews, reads CI logs on demand, and retains history across revisions');
+  console.log('✓ MR chat animates its workspace tab, survives tab switches, cancels on tab close, and retains history across revisions');
 } finally {
   await browser.close();
 }

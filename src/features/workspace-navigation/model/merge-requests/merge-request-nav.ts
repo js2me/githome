@@ -1,4 +1,4 @@
-import { compareShallow, reaction } from 'mobx';
+import { compareShallow, observable, reaction } from 'mobx';
 import type { GitLabProjectDC } from '@/shared/api/gitlab';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import type {
@@ -10,7 +10,6 @@ import {
   repositoryGroupId,
   upsertRepositoryGroup,
 } from '../repository-nav-group';
-import { ReviewTabSession } from '../review-tab-session';
 import type { Workspace } from '../workspace';
 import {
   closeWorkspaceTab,
@@ -20,6 +19,7 @@ import {
   type MergeRequestNavPayload,
   type MergeRequestStatus,
 } from '../workspace-tab';
+import { MergeRequestTabSession } from './merge-request-tab-session';
 
 export const MERGE_REQUEST_TAB_LIFETIME = 2 * 60 * 60 * 1000;
 
@@ -54,13 +54,20 @@ export const createMergeRequestNavItemId = (
   `merge-request:${payload.connectionId}:${payload.projectId}:${payload.mergeRequestIid}`;
 
 export class MergeRequestNavAdapter {
-  private readonly reviewSessions = new Map<string, ReviewTabSession>();
+  private readonly reviewSessions = observable.map<
+    string,
+    MergeRequestTabSession
+  >(undefined, { deep: false });
+
+  isChatBusy(id: string) {
+    return this.reviewSessions.get(id)?.chatBusy ?? false;
+  }
 
   reviewSession(id: string | null) {
-    if (!id) return new ReviewTabSession();
+    if (!id) return new MergeRequestTabSession();
     let session = this.reviewSessions.get(id);
     if (!session) {
-      session = new ReviewTabSession();
+      session = new MergeRequestTabSession();
       this.reviewSessions.set(id, session);
     }
     return session;
@@ -135,8 +142,11 @@ export class MergeRequestNavAdapter {
       () => navTree.items.map(({ id }) => id),
       (ids) => {
         const open = new Set(ids);
-        for (const id of this.reviewSessions.keys())
-          if (!open.has(id)) this.reviewSessions.delete(id);
+        for (const [id, session] of this.reviewSessions) {
+          if (open.has(id)) continue;
+          session.disposeChat();
+          this.reviewSessions.delete(id);
+        }
       },
     );
     const stopExpiry = reaction(
@@ -150,6 +160,8 @@ export class MergeRequestNavAdapter {
       stopExpiry();
       stopSessions();
       clearTimeout(expiryTimer);
+      for (const session of this.reviewSessions.values()) session.disposeChat();
+      this.reviewSessions.clear();
     };
   }
 

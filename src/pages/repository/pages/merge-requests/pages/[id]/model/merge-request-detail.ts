@@ -29,6 +29,7 @@ import { MobileFilesPane } from '@/shared/ui/review-workspace/model/mobile-files
 import { AutoReviewMode } from '@/widgets/code-review/model/auto-review-mode';
 import { MrCommits } from './changes/mr-commits';
 import type { DiscussionScrollTarget } from './changes/reviewed-files/discussion-cursor';
+import { MrCodexChat } from './chat/mr-codex-chat';
 import { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs';
 import { MrMerge } from './merge/mr-merge';
 import { getDiscussionPosition } from './merge-request-discussions';
@@ -80,10 +81,13 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   readonly commitPicker = createRef<HTMLDetailsElement>();
   readonly commitsPanel = createRef<HTMLDivElement>();
   readonly discussionPanel = createRef<HTMLDivElement>();
+  private readonly reviewTabId =
+    this.parentViewModel.globals.navigation.mergeRequests.activeItemId;
   readonly reviewSession =
     this.parentViewModel.globals.navigation.mergeRequests.reviewSession(
-      this.parentViewModel.globals.navigation.mergeRequests.activeItemId,
+      this.reviewTabId,
     );
+  readonly chat = new MrCodexChat(this);
   readonly discussionDiffs = new MergeRequestDiscussionDiffs({
     gitDiff: this.parentViewModel.mrInfo.gitDiff,
     globals: this.globals,
@@ -114,12 +118,6 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
 
   get overviewPanel() {
     return this.reviewSession.overviewPanel;
-  }
-
-  @observable accessor chatBusy = false;
-
-  @actionBound setChatBusy(busy: boolean) {
-    this.chatBusy = busy;
   }
 
   readonly mobileFiles = new MobileFilesPane();
@@ -424,6 +422,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   }
 
   willMount() {
+    this.chat.start(this.unmountSignal);
     const info = this.parentViewModel.mrInfo;
     const openedAt = new Date().toISOString();
     const visible = observable.box(!document.hidden);
@@ -504,6 +503,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   didUnmount() {
     cancelAnimationFrame(this.scrollFrame);
     this.fileNavigation.dispose();
+    if (!this.reviewTabId) this.reviewSession.disposeChat();
   }
 
   @actionBound
