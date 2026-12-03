@@ -50,6 +50,12 @@ export async function checkDiscussion({ browser, base, check }) {
     await page.goto(`${base}/repository/${projectId}/merge-requests/${iid}`, { waitUntil: 'domcontentloaded' });
     const unread = '.mr-overview-segments .mr-segment-unread';
     const openDiscussion = () => page.locator('.mr-overview-segments button::-p-text(Discussion)').click();
+    const waitForFirstUnresolvedThread = () => page.waitForFunction(() => {
+      const thread = document.querySelector('.mr-overview-content [data-mr-discussion-id="92"]');
+      const headerBottom = document.querySelector('.workbench-header').getBoundingClientRect().bottom;
+      const top = thread?.getBoundingClientRect().top;
+      return top >= headerBottom && top <= headerBottom + 16;
+    });
     const pipelines = '[data-request-pipelines]';
     await page.waitForSelector(pipelines);
     await page.waitForSelector(unread, { visible: true });
@@ -75,6 +81,7 @@ export async function checkDiscussion({ browser, base, check }) {
     const markRead = waitForNoteWrite('PUT');
     await openDiscussion();
     await page.waitForSelector('.mr-overview-content .mr-discussion-thread');
+    await waitForFirstUnresolvedThread();
     await page.waitForSelector(unread, { hidden: true });
     await markRead;
     assert.ok(notePayload().s);
@@ -427,8 +434,23 @@ export async function checkDiscussion({ browser, base, check }) {
     await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('skipLegacySessionChecks'));
     await openLinkedVersion(await historical.waitForSelector(`${hintSelector} a`));
 
-    step = 'restore unread state and detect a reply in an existing thread';
+    step = 'prefer the first unresolved thread even when a later thread has an unread reply';
+    fixture.addUnreadReply('91');
     const openDescription = () => page.locator('.mr-overview-segments button::-p-text(Description)').click();
+    await openDescription();
+    const reopenWithUnread = waitForNoteWrite('PUT');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(unread, { visible: true });
+    await reopenWithUnread;
+    const markLaterReplyRead = waitForNoteWrite('PUT');
+    await openDiscussion();
+    await waitForFirstUnresolvedThread();
+    await page.waitForSelector(unread, { hidden: true });
+    await markLaterReplyRead;
+    check('Discussion scrolls to the first unresolved thread before later unread replies', true);
+
+    step = 'restore unread state and detect a reply when all threads are resolved';
+    fixture.resolveAllThreads();
     await openDescription();
     const reopenNote = waitForNoteWrite('PUT');
     await page.reload({ waitUntil: 'domcontentloaded' });

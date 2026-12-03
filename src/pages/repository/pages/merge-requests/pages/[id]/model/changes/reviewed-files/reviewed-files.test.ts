@@ -82,6 +82,38 @@ describe('review note', () => {
 });
 
 describe('discussion cursor', () => {
+  it('jumps to the first unresolved thread in timeline order even if already read', () => {
+    const plainNote = discussion(1, 2, 'Comment');
+    const resolved = discussion(2, 2, 'Resolved', false);
+    resolved.notes[0] = {
+      ...resolved.notes[0],
+      resolvable: true,
+      resolved: true,
+    };
+    const first = discussion(3, 1, 'First unresolved', false);
+    const seenAt = '2026-12-02T15:00:00Z';
+    first.notes[0] = {
+      ...first.notes[0],
+      created_at: seenAt,
+      updated_at: seenAt,
+      resolvable: true,
+      resolved: false,
+    };
+    const next = discussion(4, 2, 'Next unresolved', false);
+    next.notes[0] = {
+      ...next.notes[0],
+      resolvable: true,
+      resolved: false,
+      updated_at: '2026-12-03T15:00:00Z',
+    };
+    expect(
+      getDiscussionScrollTarget([plainNote, resolved, first, next], 1, [
+        Date.parse(seenAt),
+        first.notes[0].id,
+      ]),
+    ).toEqual({ discussionId: first.id });
+  });
+
   it('tracks replies and edits, not own comments or eyes notes', () => {
     const created_at = '2026-12-01T15:00:00Z';
     const updated_at = '2026-12-02T15:00:00Z';

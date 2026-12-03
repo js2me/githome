@@ -1,5 +1,9 @@
 import type { GitLabDiscussionDC } from '@/shared/api/gitlab';
 import {
+  isDiscussionResolvable,
+  isDiscussionResolved,
+} from '@/shared/lib/gitlab/discussions/diff-discussions';
+import {
   compareDiscussionCursors,
   type DiscussionCursor,
   readReviewedFiles,
@@ -7,10 +11,10 @@ import {
 
 export interface DiscussionScrollTarget {
   discussionId: string;
-  noteId: number;
+  noteId?: number;
 }
 
-interface DiscussionUpdate extends DiscussionScrollTarget {
+interface DiscussionUpdate extends Required<DiscussionScrollTarget> {
   cursor: DiscussionCursor;
   own: boolean;
 }
@@ -55,6 +59,12 @@ export function getDiscussionScrollTarget(
   userId: number | null,
   seen?: DiscussionCursor,
 ): DiscussionScrollTarget | undefined {
+  const unresolved = discussions.find(
+    (discussion) =>
+      isDiscussionResolvable(discussion) && !isDiscussionResolved(discussion),
+  );
+  if (unresolved) return { discussionId: unresolved.id };
+
   let firstUnread: DiscussionUpdate | undefined;
   let latest: DiscussionUpdate | undefined;
   for (const update of discussionUpdates(discussions, userId)) {

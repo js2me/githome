@@ -313,7 +313,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     this.reviewSession.overviewPanel = panel;
     this.discussionScrollPending = panel === 'discussion';
     if (this.discussionScrollPending) {
-      this.scrollToDiscussionUpdate();
+      this.scrollToDiscussionTarget();
     } else {
       this.discussionScrollTarget = undefined;
     }
@@ -332,7 +332,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     );
   }
 
-  private scrollToDiscussionUpdate() {
+  private scrollToDiscussionTarget() {
     if (!this.discussionScrollPending || !this.canScrollToDiscussion) return;
     this.discussionScrollPending = false;
     const target =
@@ -345,11 +345,17 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
         if (!root) return;
 
         const { noteId, discussionId } = target;
-        const note = root.querySelector(`[data-mr-note-id="${noteId}"]`);
+        const note =
+          noteId === undefined
+            ? null
+            : root.querySelector(`[data-mr-note-id="${noteId}"]`);
+        const threadSelector = `[data-mr-discussion-id="${CSS.escape(discussionId)}"]`;
         const anchor = note?.getClientRects().length
           ? note
           : root.querySelector(
-              `[data-mr-discussion-id="${CSS.escape(discussionId)}"], [data-mr-discussion-stack~="${noteId}"]`,
+              noteId === undefined
+                ? threadSelector
+                : `${threadSelector}, [data-mr-discussion-stack~="${noteId}"]`,
             );
         anchor?.scrollIntoView({ block: 'start', inline: 'nearest' });
       });
@@ -439,8 +445,8 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
             : undefined,
         ] as const,
       ([ready, , seen]) => {
-        // Pick the unread target before saving the new read position.
-        this.scrollToDiscussionUpdate();
+        // Pick the target before advancing the read position used by the fallback.
+        this.scrollToDiscussionTarget();
         if (ready) info.reviewedFiles.saveActivity({ openedAt, seen });
       },
       {

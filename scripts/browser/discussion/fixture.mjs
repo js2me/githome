@@ -163,6 +163,11 @@ export const createFixture = () => {
     writes,
     historyReads,
     get reviewNote() { return reviewNote; },
+    resolveAllThreads() {
+      for (const { notes } of discussions)
+        for (const note of notes)
+          if (note.resolvable) note.resolved = true;
+    },
     addUnreadReply(discussionId) {
       latestReplyTime = Math.max(latestReplyTime, Date.now(), Date.parse(lineChange.date),
         Date.parse(systemTimeline.at(-1).date)) + 1;
