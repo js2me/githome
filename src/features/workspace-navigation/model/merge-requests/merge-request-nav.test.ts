@@ -4,7 +4,6 @@ import type { NavTreeItem } from '@/shared/lib/navigation/nav-tree';
 import type { Workspace } from '../workspace';
 import {
   createMergeRequestNavItemId,
-  MERGE_REQUEST_TAB_LIFETIME,
   MergeRequestNavAdapter,
   pruneOrphanedMergeRequestItems,
 } from './merge-request-nav';
@@ -308,22 +307,20 @@ describe('NavTreeStore', () => {
     expect(store.items.map((item) => item.id)).toEqual(['mr:active', 'file:1']);
   });
 
-  it('expires only inactive MR tabs and does not extend their life on a metadata update', () => {
+  it('keeps inactive MR tabs open and does not change their recency on a metadata update', () => {
     const navigation = createMrNavigation(42);
     navigation.updateDetails('active-connection', 1, 41, { title: 'Other MR' });
+    const openedAt = Date.now();
     stopNavigation = navigation.start();
-    vi.advanceTimersByTime(MERGE_REQUEST_TAB_LIFETIME - 1);
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
     navigation.updateDetails('active-connection', 1, 41, {
       title: 'New title',
     });
     expect(store.items).toHaveLength(2);
-    vi.advanceTimersByTime(1);
-    expect(store.items.map(({ payload }) => payload)).toMatchObject([
-      { mergeRequestIid: 42 },
-    ]);
+    expect(store.items[0].payload).toMatchObject({ lastOpenedAt: openedAt });
   });
 
-  it('refreshes the expiry timestamp on select and on route navigation', () => {
+  it('refreshes the recency timestamp on select and on route navigation', () => {
     const open = vi.fn();
     const route = observable({
       isOpened: false,
@@ -345,34 +342,29 @@ describe('NavTreeStore', () => {
       title: 'Review API',
     });
     stopNavigation = navigation.start();
-    vi.advanceTimersByTime(MERGE_REQUEST_TAB_LIFETIME - 1);
+    vi.advanceTimersByTime(1000);
     navigation.select(store.items[0]);
     expect(open).toHaveBeenCalledWith(
       { projectId: '1', mergeRequestIid: '42' },
       { mergeQuery: false, query: { account: 'active-connection' } },
     );
-    vi.advanceTimersByTime(MERGE_REQUEST_TAB_LIFETIME - 1);
-    expect(store.items).toHaveLength(1);
+    expect(store.items[0].payload).toMatchObject({ lastOpenedAt: Date.now() });
+    vi.advanceTimersByTime(1000);
     runInAction(() => {
       route.isOpened = true;
     });
-    runInAction(() => {
-      route.isOpened = false;
-    });
-    vi.advanceTimersByTime(MERGE_REQUEST_TAB_LIFETIME - 1);
-    expect(store.items).toHaveLength(1);
-    vi.advanceTimersByTime(1);
-    expect(store.items).toHaveLength(0);
+    expect(store.items[0].payload).toMatchObject({ lastOpenedAt: Date.now() });
   });
 
-  it('drops expired persisted tabs and gives untimestamped tabs two hours after migration', () => {
+  it('keeps persisted tabs on startup regardless of their age', () => {
     const legacyTab = {
       connectionId: 'active-connection',
       projectId: 1,
       projectPath: 'group/repo',
     };
+    const yesterday = Date.now() - 24 * 60 * 60 * 1000;
     for (const [mergeRequestIid, lastOpenedAt] of [
-      [41, Date.now() - MERGE_REQUEST_TAB_LIFETIME],
+      [41, yesterday],
       [43, undefined],
     ] as const) {
       const payload = { ...legacyTab, mergeRequestIid, lastOpenedAt };
@@ -389,11 +381,8 @@ describe('NavTreeStore', () => {
     const navigation = createMrNavigation(42);
     stopNavigation = navigation.start();
     expect(store.items.map(({ payload }) => payload)).toMatchObject([
+      { mergeRequestIid: 41, lastOpenedAt: yesterday },
       { mergeRequestIid: 43, lastOpenedAt: Date.now() },
-      { mergeRequestIid: 42 },
-    ]);
-    vi.advanceTimersByTime(MERGE_REQUEST_TAB_LIFETIME);
-    expect(store.items.map(({ payload }) => payload)).toMatchObject([
       { mergeRequestIid: 42 },
     ]);
   });

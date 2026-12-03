@@ -21,8 +21,6 @@ import {
 } from '../workspace-tab';
 import { MergeRequestTabSession } from './merge-request-tab-session';
 
-export const MERGE_REQUEST_TAB_LIFETIME = 2 * 60 * 60 * 1000;
-
 export const pruneOrphanedMergeRequestItems = (
   navTree: Pick<NavTreeStore, 'items' | 'removeItem'>,
   connectionIds: readonly string[],
@@ -116,28 +114,6 @@ export class MergeRequestNavAdapter {
       }
     }
 
-    let expiryTimer: ReturnType<typeof setTimeout> | undefined;
-    const scheduleExpiry = () => {
-      clearTimeout(expiryTimer);
-      const now = Date.now();
-      const activeItemId = this.activeItemId;
-      const expired = new Set<string>();
-      let nextExpiry = Infinity;
-      for (const item of navTree.items) {
-        if (!isMergeRequestNavItem(item) || item.id === activeItemId) continue;
-        const expiresAt =
-          (item.payload.lastOpenedAt ?? now) + MERGE_REQUEST_TAB_LIFETIME;
-        if (expiresAt <= now) expired.add(item.id);
-        else nextExpiry = Math.min(nextExpiry, expiresAt);
-      }
-      if (Number.isFinite(nextExpiry)) {
-        expiryTimer = setTimeout(
-          scheduleExpiry,
-          Math.min(nextExpiry - now, MERGE_REQUEST_TAB_LIFETIME),
-        );
-      }
-      if (expired.size) navTree.removeItems(expired);
-    };
     const stopSessions = reaction(
       () => navTree.items.map(({ id }) => id),
       (ids) => {
@@ -149,17 +125,10 @@ export class MergeRequestNavAdapter {
         }
       },
     );
-    const stopExpiry = reaction(
-      () => [navTree.items, this.activeItemId],
-      scheduleExpiry,
-      { fireImmediately: true },
-    );
     return () => {
       stopRouteSync();
       stopConnectionSync();
-      stopExpiry();
       stopSessions();
-      clearTimeout(expiryTimer);
       for (const session of this.reviewSessions.values()) session.disposeChat();
       this.reviewSessions.clear();
     };

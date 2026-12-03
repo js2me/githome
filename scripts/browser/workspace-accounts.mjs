@@ -417,6 +417,7 @@ try {
 
   stage = 'navigate back from an MR through the Android bridge';
   await page.evaluateOnNewDocument(() => {
+    if (sessionStorage.getItem('test-android-only')) delete window.githomeDesktop;
     window.androidBridge = {};
     window.androidMinimized = false;
     window.Capacitor = {
@@ -525,6 +526,32 @@ try {
   await back(false, '/');
   await page.evaluate(() => window.sendAndroidBack(false));
   await page.waitForFunction(() => window.androidMinimized);
+
+  stage = 'restore the open tabs and selected account on a cold Android launch';
+  await page.evaluate(() => sessionStorage.setItem('test-android-only', '1'));
+  await page.goto(url(reviewPath, 'beta'));
+  await heading('Review beta');
+  const openTabLabels = () => page.$$eval('.workbench-tab-target', tabs =>
+    tabs.map(tab => tab.title));
+  const savedTabs = await openTabLabels();
+  assert.ok(savedTabs.length >= 3);
+  await page.goto(base + '/');
+  await heading('Review beta');
+  assert.equal(page.url(), url(reviewPath, 'beta'));
+  assert.deepEqual(await openTabLabels(), savedTabs);
+  assert.match(await page.$eval('.workbench-tab-target[aria-current]',
+    tab => tab.title), /Review beta/);
+
+  stage = 'keep explicit launch links and respect an intentional return to Home';
+  await page.goto(url(reviewPath, 'alpha'));
+  await heading('Review alpha');
+  await page.locator('.workbench-tab-home').click();
+  await page.waitForFunction(() => location.pathname === '/');
+  await page.goto(base + '/');
+  await page.waitForSelector('.workbench-tab-home[aria-current]');
+  assert.equal(new URL(page.url()).pathname, '/');
+  assert.deepEqual(await openTabLabels(), savedTabs);
+  await page.evaluate(() => sessionStorage.removeItem('test-android-only'));
 
   stage = 'rank projects from the GitLab visit history';
   const waitProjectOrder = order => page.waitForFunction(expected =>

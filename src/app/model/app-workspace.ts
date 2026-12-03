@@ -19,6 +19,7 @@ import { Router } from '@/shared/lib/navigation/router';
 import { ThemeManager } from '@/shared/lib/theme/theme-manager';
 import { HistoryGestureFeedback } from './history-gesture-feedback';
 import { VMStore } from './vm-store';
+import { resumeWorkspaceTab } from './workspace-resume';
 
 export class AppWorkspace extends Router implements Workspace {
   readonly stores: {
@@ -65,6 +66,7 @@ export class AppWorkspace extends Router implements Workspace {
     this.navigation.pipelines.start();
     this.navigation.forge.start();
     this.navigation.tabState.start();
+    resumeWorkspaceTab(this);
 
     const repository = this.stores.repository;
     reaction(
