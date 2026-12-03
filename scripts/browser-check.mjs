@@ -671,6 +671,9 @@ const route = (url, postData, token, method) => {
   if (perfFixture && p.endsWith('/155/discussions')) return perfFixture.discussions;
   if (perfFixture && p.endsWith('/155/diffs_batch.json')) return { diff_files: perfFixture.files };
   if (p.endsWith('/diffs_batch.json')) {
+    if (reviewCardOnly && p.includes('/4/')) {
+      return { diff_files: [{ ...longDiffChange, added_lines: 741, removed_lines: 71 }] };
+    }
     if (p.includes('/156/') && searchParams.get('diff_id') === '1') return { diff_files: [generatedChange] };
     if (inlineThreadLayout && p.includes('/157/')) return { diff_files: [withWideCodeLine(tsxChange)] };
     if (inlineThreadLayout && p.includes('/159/')) return { diff_files: [withWideCodeLine(longDiffChange)] };
@@ -769,6 +772,9 @@ const route = (url, postData, token, method) => {
   if (p.endsWith('/merge_requests/169')) return mr(169, 'MR opened by link', AUTHORS[0]);
   if (reviewCardOnly && p.endsWith('/merge_requests/11')) {
     return { ...projectMrs.find(({ iid }) => iid === 11), reviewers: [] };
+  }
+  if (reviewCardOnly && p.endsWith('/merge_requests/4')) {
+    return { ...mr(4, 'Active review', AUTHORS[0]), reviewers: [], changes_count: '39' };
   }
   if (p.endsWith('/merge_requests/159')) {
     return {
@@ -1593,7 +1599,7 @@ if (reviewCardOnly) {
         const inlineProgress = Math.abs(bar.top + bar.height / 2 - count.top - count.height / 2) < 1;
         return {
           overflows: card.scrollWidth > card.clientWidth,
-          empty: card.querySelector('.mr-review-people').textContent.includes('Нет ревьюверов'),
+          empty: card.querySelector('.mr-review-people').textContent.includes('Нет ревьюеров'),
           pickerHeight: opener.height,
           iconWidth: icon.width,
           inlineProgress,
@@ -1612,6 +1618,32 @@ if (reviewCardOnly) {
           return left >= 0 && right <= innerWidth;
         }));
       }
+    }
+    approvalsByIid.set(4, { approvals_required: 0, approved_by: [], user_can_approve: true });
+    for (const width of [320, 390]) {
+      await page.setViewport({ width, height: 780, isMobile: true, hasTouch: true });
+      await page.goto(`${BASE}/repository/1/merge-requests/4`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.mr-header-diff-stats');
+      check(`partial diff displays both counts without ellipses at ${width}px`,
+        await page.$eval('.mr-header-diff-stats', stats => {
+          const labels = [...stats.querySelectorAll(':scope > span')].map(span => span.textContent);
+          return labels.join(' | ') === '39 файлов | +741 | −71 | Неполный дифф' &&
+            stats.scrollWidth <= stats.clientWidth && stats.getBoundingClientRect().right <= innerWidth;
+        }));
+      await page.waitForSelector('.mr-review-people button', { visible: true });
+      await page.waitForSelector('.mr-review-actions button[data-primary]', { visible: true });
+      const layout = await page.$eval('.mr-review', card => {
+        const people = card.querySelector('.mr-review-people').getBoundingClientRect();
+        const buttons = [...card.querySelectorAll('.mr-review-actions button')].map(button => button.getBoundingClientRect());
+        return {
+          peopleHeight: people.height,
+          cardHeight: card.getBoundingClientRect().height,
+          touchTargets: buttons.length === 2 && buttons.every(button => button.height >= 40),
+          inlineActions: buttons.length === 2 && buttons[0].top === buttons[1].top,
+        };
+      });
+      const compact = layout.peopleHeight <= 46 && layout.cardHeight <= 155 && layout.touchTargets && layout.inlineActions;
+      check(`active review with no reviewers is compact at ${width}px`, compact, JSON.stringify(layout));
     }
     check('review card has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {

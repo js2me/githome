@@ -33,7 +33,10 @@ export const ReviewPeople = observer(
 
     return (
       <div className="mr-review-people">
-        <div className="min-w-0">
+        <div
+          className="mr-review-reviewers min-w-0"
+          data-empty={reviewers.size === 0 || undefined}
+        >
           <h3 className="mr-review-people-title mb-2 font-semibold text-fg-muted text-sm">
             {t('review.reviewers')}
           </h3>

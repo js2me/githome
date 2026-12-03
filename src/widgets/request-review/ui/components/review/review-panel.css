@@ -204,8 +204,8 @@
 
 @media (max-width: 850px), (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
   .mr-review-main {
-    gap: 10px 16px;
-    padding: 10px 12px;
+    gap: 6px 12px;
+    padding: 7px 10px;
   }
 
   .mr-review-heading {
@@ -214,7 +214,7 @@
   }
 
   .mr-review-summary {
-    gap: 4px;
+    gap: 2px;
   }
 
   .mr-review-icon {
@@ -234,12 +234,32 @@
     max-width: 6.5rem;
   }
 
+  .mr-review-main > .mr-review-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: 6px;
+  }
+
+  .mr-review-main > .mr-review-actions > .mr-review-button {
+    gap: 5px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  .mr-review-main > .mr-review-actions > .mr-review-button:only-child {
+    grid-column: 1 / -1;
+  }
+
   .mr-review-people {
     gap: 8px 16px;
-    padding: 8px 12px;
+    padding: 5px 10px;
   }
 
   .mr-review-people-title {
     margin-bottom: 4px;
+  }
+
+  .mr-review-reviewers[data-empty] > .mr-review-people-title {
+    @apply sr-only;
   }
 }

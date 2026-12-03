@@ -895,6 +895,7 @@
   "review.diffFiles_one": "{{fileCount}} fichier",
   "review.diffFiles_many": "{{fileCount}} fichiers",
   "review.diffFiles_other": "{{fileCount}} fichiers",
+  "review.diffStatsIncomplete": "Diff partiel",
   "review.diffStatsPartial": "GitLab n’a pas renvoyé le diff complet",
   "review.changesRequested": "Modifications demandées",
   "review.changesRequested2": "Modifications demandées",

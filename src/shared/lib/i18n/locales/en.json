@@ -894,6 +894,7 @@
   "review.backToTop": "Back to top",
   "review.diffFiles_one": "{{fileCount}} file",
   "review.diffFiles_other": "{{fileCount}} files",
+  "review.diffStatsIncomplete": "Partial diff",
   "review.diffStatsPartial": "GitLab did not return the full diff",
   "review.changesRequested": "Changes requested",
   "review.changesRequested2": "Changes requested",

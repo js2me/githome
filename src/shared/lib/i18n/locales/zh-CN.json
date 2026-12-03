@@ -888,6 +888,7 @@
   "review.changes": "改动",
   "review.backToTop": "返回顶部",
   "review.diffFiles_other": "{{fileCount}} 个文件",
+  "review.diffStatsIncomplete": "部分差异",
   "review.diffStatsPartial": "GitLab 未返回完整的差异",
   "review.changesRequested": "已请求修改",
   "review.changesRequested2": "已请求修改",

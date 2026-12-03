@@ -10,10 +10,7 @@ export const MergeRequestDiffStats = observer(
 
     const { files, filesCapped, additions, deletions, partial } = stats;
     return (
-      <span
-        className="mr-header-diff-stats inline-flex items-center gap-2 whitespace-nowrap font-semibold tabular-nums"
-        title={partial ? t('review.diffStatsPartial') : undefined}
-      >
+      <span className="mr-header-diff-stats inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap font-semibold tabular-nums">
         <FileCode className="size-4 shrink-0" aria-hidden />
         <span>
           {t('review.diffFiles', {
@@ -21,14 +18,16 @@ export const MergeRequestDiffStats = observer(
             fileCount: filesCapped ? `${files}+` : files,
           })}
         </span>
-        <span className="text-[var(--diff-stats-added)]">
-          +{additions}
-          {partial && '…'}
-        </span>
-        <span className="text-[var(--diff-stats-removed)]">
-          −{deletions}
-          {partial && '…'}
-        </span>
+        <span className="text-[var(--diff-stats-added)]">+{additions}</span>
+        <span className="text-[var(--diff-stats-removed)]">−{deletions}</span>
+        {partial && (
+          <span
+            className="rounded bg-canvas-muted px-1.5 py-0.5 font-medium"
+            title={t('review.diffStatsPartial')}
+          >
+            {t('review.diffStatsIncomplete')}
+          </span>
+        )}
       </span>
     );
   },
