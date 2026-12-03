@@ -363,7 +363,7 @@
   display: grid;
   max-width: 100%;
   overflow: auto;
-  grid-template-columns: minmax(100%, max-content);
+  grid-template-columns: minmax(max-content, 1fr);
   border-block-start: 1px solid var(--diff-border);
   background: var(--diff-canvas);
   font-family: var(--font-mono, monospace);

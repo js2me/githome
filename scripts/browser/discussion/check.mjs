@@ -151,6 +151,23 @@ export async function checkDiscussion({ browser, base, check }) {
     assert.match(await current.$eval(diffRow, row => row.textContent), /current context/);
     assert.equal(await current.$$eval(lineAvatar, buttons => buttons.length), 1);
     assert.ok(await current.$(`${selectedRow} ${lineAvatar}`));
+
+    step = 'keep diff row backgrounds under the code during horizontal scrolling';
+    await page.setViewport({ width: 390, height: 844 });
+    const diffBackground = await current.$eval('.mr-discussion-diff-scroll', (scroll, rowSelector) => {
+      scroll.scrollLeft = scroll.scrollWidth;
+      const rightEdge = scroll.getBoundingClientRect().left + scroll.clientWidth;
+      const result = {
+        scrolled: scroll.scrollLeft > 0,
+        rowsFillViewport: [...scroll.querySelectorAll(rowSelector)]
+          .every(row => row.getBoundingClientRect().right >= rightEdge - 1),
+      };
+      scroll.scrollLeft = 0;
+      return result;
+    }, diffRow);
+    assert.deepEqual(diffBackground, { scrolled: true, rowsFillViewport: true });
+    await page.setViewport({ width: 1280, height: 800 });
+
     const wholeFile = await inspect(body.file, diffRow);
     assert.equal(await wholeFile.$(selectedRow), null);
     assert.equal(await wholeFile.$(lineAvatar), null);
