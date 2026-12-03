@@ -165,9 +165,15 @@ export async function checkMergeDialog({ page, browser, base, check, screenshotD
     await page.waitForSelector(`${header} button[aria-haspopup="dialog"]:not(:disabled)`);
     check('an accepted merge stays disabled and animated while GitLab finishes',
       mock.state('173') === 'opened' &&
-      await page.$eval(pending, button =>
-        button.disabled && button.getAttribute('aria-label') === 'Мержим…' &&
-        !button.title && getComputedStyle(button).animationName === 'mr-merge-action-flow'));
+      await page.$eval(pending, button => {
+        const style = getComputedStyle(button);
+        const labels = button.querySelector('.mr-merge-action__labels');
+        return button.disabled && button.getAttribute('aria-label') === 'Мержим…' &&
+          !button.title && style.animationName === 'mr-merge-action-flow' &&
+          style.backgroundImage.includes('conic-gradient(') &&
+          style.backgroundClip === 'padding-box, border-box' &&
+          getComputedStyle(labels).animationName === 'mr-merge-action-bounce';
+      }));
     if (screenshotDir) {
       const summary = await page.waitForSelector(header);
       await summary.screenshot({ path: `${screenshotDir}/merge-in-progress.png` });
@@ -187,9 +193,10 @@ export async function checkMergeDialog({ page, browser, base, check, screenshotD
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.waitForFunction(selector => {
       const button = document.querySelector(selector);
-      const labels = button?.querySelectorAll('.mr-merge-action__labels > span');
-      return button && getComputedStyle(button).animationName === 'none' &&
-        [...labels].filter(label => getComputedStyle(label).visibility === 'visible')
+      const labels = button?.querySelector('.mr-merge-action__labels');
+      return button && labels && getComputedStyle(button).animationName === 'none' &&
+        getComputedStyle(labels).animationName === 'none' &&
+        [...labels.children].filter(label => getComputedStyle(label).visibility === 'visible')
           .map(label => label.textContent).join('') === 'Мержим…';
     }, { timeout: 5000 }, pending);
     check('reduced motion keeps the merging label static', true);

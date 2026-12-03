@@ -1,16 +1,21 @@
+@property --mr-merge-border-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
 .mr-merge-action--pending:disabled {
-  background-color: #6739df;
-  background-image: linear-gradient(
-    110deg,
-    #175cdc 0%,
-    #6739df 35%,
-    #a528ad 68%,
-    #753bdf 100%
-  );
-  background-position: 18% 50%;
-  background-size: 200% 100%;
-  border-color: rgb(255 255 255 / 0.16);
-  color: #fff;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--glass-control), var(--glass-control)) padding-box,
+    conic-gradient(
+      from var(--mr-merge-border-angle, 0deg),
+      #175cdc,
+      #783fea,
+      #dc41ad,
+      #3a94eb,
+      #175cdc
+    ) border-box;
   cursor: progress;
   opacity: 1;
 }
@@ -31,7 +36,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .mr-merge-action--pending:disabled {
-    animation: mr-merge-action-flow 3s ease-in-out infinite alternate;
+    animation: mr-merge-action-flow 3s linear infinite;
+  }
+
+  .mr-merge-action__labels {
+    animation: mr-merge-action-bounce 1.4s ease-in-out infinite;
   }
 
   .mr-merge-action__labels > span[data-current='false'] {
@@ -45,6 +54,18 @@
 
 @keyframes mr-merge-action-flow {
   to {
-    background-position: 100% 50%;
+    --mr-merge-border-angle: 360deg;
+  }
+}
+
+@keyframes mr-merge-action-bounce {
+  0%,
+  48%,
+  100% {
+    transform: translateY(0);
+  }
+
+  24% {
+    transform: translateY(-2px);
   }
 }
