@@ -3,7 +3,7 @@ import { ReviewDiffDrafts } from '@/shared/lib/diff/review-session/drafts';
 import { ReviewDiffLayout } from '@/shared/lib/diff/review-session/layout';
 import { ReviewTabScroll } from '@/shared/lib/diff/review-session/scroll';
 import { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';
-import type { ReviewPanel } from '@/shared/ui/review-workspace/segments';
+import type { ReviewPanel } from '@/shared/ui/review-workspace/ui/components/segments';
 
 export class ReviewTabSession {
   readonly fileTree = new ReviewFileTreeState();

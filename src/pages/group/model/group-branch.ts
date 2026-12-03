@@ -2,7 +2,7 @@ import { actionBound, computed } from 'mobx';
 import { WorkspaceVM } from '@/features/workspace-navigation';
 import type { GitLabGroupDC } from '@/shared/api/gitlab';
 import { createGroupContentsQuery } from '@/shared/api/gitlab/queries/groups';
-import type { GroupPageVM } from './page-vm';
+import type { GroupPageVM } from './vm';
 
 type GroupBranchProps = {
   tree: GroupPageVM;

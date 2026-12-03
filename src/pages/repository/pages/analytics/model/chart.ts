@@ -8,7 +8,7 @@ import { createRef } from 'yummies/mobx';
 import { t } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
 import { formatDate } from './format';
-import type { AnalyticsPageVM } from './index';
+import type { AnalyticsPageVM } from './vm';
 
 echarts.use([
   BarChart,

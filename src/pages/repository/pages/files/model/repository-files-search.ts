@@ -1,6 +1,6 @@
 import { actionBound, computed, observable, reaction, runInAction } from 'mobx';
 import { t } from '@/shared/lib/i18n';
-import type { FileSearchTarget } from '../lib/file-find';
+import type { FileSearchTarget } from './files/file-find';
 import type {
   RepositoryContentMatch,
   RepositoryEntry,

@@ -1,0 +1,40 @@
+import { observer } from 'mobx-react-lite';
+import type { ReactNode } from 'react';
+import { t } from '@/shared/lib/i18n';
+import logo from '../../../../../../resources/githome-mark.svg';
+import type { LayoutVM } from '../../../model/vm';
+import { SettingsDialog } from '../settings-dialog';
+
+export const AppNav = observer(
+  ({
+    model,
+    command,
+    tabs,
+    onHome,
+  }: {
+    model: LayoutVM;
+    command?: ReactNode;
+    tabs?: ReactNode;
+    onHome?: () => void;
+  }) => {
+    return (
+      <header className="workbench-header">
+        <div className="workbench-toolbar">
+          <button
+            className="workbench-brand"
+            type="button"
+            aria-label={t('navigation.githomeHome')}
+            onClick={onHome ?? model.openHome}
+          >
+            <img src={logo} alt="" className="size-5" />
+          </button>
+          {tabs}
+          <div className="workbench-tools">
+            {command}
+            <SettingsDialog model={model} />
+          </div>
+        </div>
+      </header>
+    );
+  },
+);

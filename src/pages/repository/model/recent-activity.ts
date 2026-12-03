@@ -4,7 +4,7 @@ import { WorkspaceVM } from '@/features/workspace-navigation';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
 import { createRecentOpenMergeRequestsQuery } from '@/shared/api/gitlab/queries/merge-requests/list';
 import { createRecentProjectPipelinesQuery } from '@/shared/api/gitlab/queries/pipelines';
-import type { RepositoryPageVM } from './page-vm';
+import type { RepositoryPageVM } from './vm';
 
 export class RecentActivityVM extends WorkspaceVM<{}, RepositoryPageVM> {
   private get queryParams() {

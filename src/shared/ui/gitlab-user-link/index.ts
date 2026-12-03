@@ -1,0 +1,1 @@
+export { GitlabUserLink } from './ui';

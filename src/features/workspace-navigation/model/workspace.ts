@@ -5,7 +5,7 @@ import type { Router } from '@/shared/lib/navigation/router';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { Globals } from '@/shared/model/globals';
 import type { IssueNavAdapter } from './issues/issue-nav';
-import type { MergeRequestNavAdapter } from './merge-request-nav';
+import type { MergeRequestNavAdapter } from './merge-requests/merge-request-nav';
 import type { PipelinesNavAdapter } from './pipelines/pipelines-nav';
 
 import type { ForgeNavAdapter } from './tabs/forge-nav';

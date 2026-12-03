@@ -1,5 +1,5 @@
 import { observer } from 'mobx-react-lite';
-import { RequestHeader } from '@/widgets/request-review/header/request-header';
+import { RequestHeader } from '@/widgets/request-review/ui/components/header/request-header';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrProjectPath } from '../../navigation/mr-project-path';
 import { MrLifecycleActions } from '../lifecycle/mr-lifecycle-actions';

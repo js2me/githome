@@ -3,7 +3,7 @@ import { createRef } from 'yummies/mobx';
 import { ReviewTabSession } from '@/features/workspace-navigation/model/review-tab-session';
 import { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
 import { MobileFilesPane } from '@/shared/ui/review-workspace/model/mobile-files-pane';
-import type { ReviewPanel } from '@/shared/ui/review-workspace/segments';
+import type { ReviewPanel } from '@/shared/ui/review-workspace/ui/components/segments';
 import { AutoReviewMode } from '@/widgets/code-review';
 
 export class GithubReviewTab extends ReviewTabSession {

@@ -1,5 +1,5 @@
 import { observer } from 'mobx-react-lite';
-import { RequestLabels } from '@/widgets/request-review/metadata/label-section';
+import { RequestLabels } from '@/widgets/request-review/ui/components/metadata/label-section';
 import type { MrMetadataEditor } from '../../../../model/metadata/editor';
 import { LabelPicker } from './pickers/label-picker';
 

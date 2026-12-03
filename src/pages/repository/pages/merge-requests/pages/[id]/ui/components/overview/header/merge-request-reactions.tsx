@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { RequestReactions } from '@/widgets/request-review/header/reactions';
+import { RequestReactions } from '@/widgets/request-review/ui/components/header/reactions';
 import type { MergeRequestReactions as ReactionsModel } from '../../../../model/reactions/merge-request-reactions';
 
 export const MergeRequestReactions = observer(

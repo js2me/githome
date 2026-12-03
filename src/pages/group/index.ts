@@ -1,1 +1,1 @@
-export { GroupPage } from './ui/page';
+export { GroupPage } from './ui';

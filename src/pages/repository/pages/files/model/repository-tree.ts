@@ -8,9 +8,9 @@ import {
   runInAction,
 } from 'mobx';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import type { FileSearchTarget } from '../lib/file-find';
-import { sortRepositoryTreeItems } from '../lib/repository-tree-utils';
-import { trackFileTreePanel } from '../lib/track-file-tree-panel';
+import type { FileSearchTarget } from './files/file-find';
+import { sortRepositoryTreeItems } from './files/repository-tree-utils';
+import { trackFileTreePanel } from './files/track-file-tree-panel';
 import type { RepositoryEntry } from './sources/contracts';
 import type { FilesQueryOptions } from './sources/queries';
 

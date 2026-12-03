@@ -3,7 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines';
 import type { PipelineEnvironment } from '@/shared/api/gitlab/endpoints/merge-requests/environments/types';
 import { t } from '@/shared/lib/i18n';
-import { Timestamp } from '@/widgets/request-review/header/timestamp';
+import { Timestamp } from '@/widgets/request-review/ui/components/header/timestamp';
 import type { MergeRequestEnvironments } from '../../../../model/pipelines/merge-request-environments';
 
 export const MrPipelineEnvironment = observer(

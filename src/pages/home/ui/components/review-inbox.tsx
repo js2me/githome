@@ -3,7 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { GitLabReviewRows } from '@/entities/gitlab-merge-requests';
 import type { ReviewInbox as ReviewInboxModel } from '@/features/review-inbox';
 import { t } from '@/shared/lib/i18n';
-import { HomeReviewPanel } from '@/shared/ui/home-dashboard/review-panel';
+import { HomeReviewPanel } from '@/shared/ui/home-dashboard/ui/components/review-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 export const ReviewInbox = observer(

@@ -1,9 +1,9 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { Fragment } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { CollapsedThreadAvatar } from '@/shared/ui/git-diff/components/diff-rows/discussions/collapsed-thread-avatar';
-import { DiffLineContent } from '@/shared/ui/git-diff/components/diff-rows/lines/diff-line-content';
-import { DiffSyntaxHighlightProvider } from '@/shared/ui/git-diff/components/diff-syntax-highlight';
+import { CollapsedThreadAvatar } from '@/shared/ui/git-diff/ui/components/diff-rows/discussions/collapsed-thread-avatar';
+import { DiffLineContent } from '@/shared/ui/git-diff/ui/components/diff-rows/lines/diff-line-content';
+import { DiffSyntaxHighlightProvider } from '@/shared/ui/git-diff/ui/components/diff-syntax-highlight';
 import { DiscussionDiffSnippetVM } from '../../../../model/discussions/diff-snippet';
 
 export const DiscussionDiffSnippet = withPropsViewModel(

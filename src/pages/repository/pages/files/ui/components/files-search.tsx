@@ -3,8 +3,8 @@ import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon';
 import { Popup } from '@/shared/ui/popup';
-import type { FilesPageVM } from '../../model';
 import type { FilesSearchMode } from '../../model/repository-files-search';
+import type { FilesPageVM } from '../../model/vm';
 
 import { FilesSearchInput } from './files-search-input';
 

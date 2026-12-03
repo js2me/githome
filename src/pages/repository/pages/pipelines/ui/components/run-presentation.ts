@@ -1,6 +1,6 @@
 import type { GitLabPipelineDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
-import type { PipelinesPageVM } from '../../model';
+import type { PipelinesPageVM } from '../../model/vm';
 
 export const errorText = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;

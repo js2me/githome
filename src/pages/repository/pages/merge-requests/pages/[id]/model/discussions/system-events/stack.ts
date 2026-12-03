@@ -3,7 +3,7 @@ import { actionBound, computed, observable } from 'mobx';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
-import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
+import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
 
 const getPlainAction = (body: string) => {
   const blocks = marked.lexer(body.trim());

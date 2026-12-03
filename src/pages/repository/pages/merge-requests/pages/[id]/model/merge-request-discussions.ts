@@ -9,7 +9,7 @@ import { DiscussionNoteEditor } from '@/shared/lib/gitlab/discussions/discussion
 import { getLocale } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { DiffThreadVersionHintInfo } from '@/shared/ui/git-diff/model/discussion-rows';
-import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
+import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
 import type { DiscussionScrollTarget } from './changes/reviewed-files/discussion-cursor';
 import type { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs';
 

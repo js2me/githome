@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 
 export const UserPage = lazy(() =>
-  import('@/pages/user/ui/user-page').then((module) => ({
+  import('@/pages/user/ui').then((module) => ({
     default: module.UserPage,
   })),
 );

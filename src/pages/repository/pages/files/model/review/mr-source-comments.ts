@@ -22,7 +22,7 @@ import {
   getChangeFileStatus,
 } from '@/shared/lib/file-tree/build-changes-tree';
 import { createReviewDiscussionIndex } from '@/shared/lib/gitlab/discussions/diff-discussions';
-import type { FilesPageVM } from '..';
+import type { FilesPageVM } from '../vm';
 import { matchMrFileSide, sourceLinePositions } from './line-positions';
 import { placeSourceThreads } from './source-threads';
 

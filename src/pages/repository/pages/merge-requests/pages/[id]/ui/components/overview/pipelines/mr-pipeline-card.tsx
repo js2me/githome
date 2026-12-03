@@ -8,8 +8,8 @@ import {
 import type { GitLabPipelineSummaryDC } from '@/shared/api/gitlab';
 import type { PipelineStageStatus } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-statuses';
 import { t } from '@/shared/lib/i18n';
-import type { PipelineRunItem } from '@/widgets/pipeline-card/overview/section';
-import { Timestamp } from '@/widgets/request-review/header/timestamp';
+import type { PipelineRunItem } from '@/widgets/pipeline-card/ui/components/overview/section';
+import { Timestamp } from '@/widgets/request-review/ui/components/header/timestamp';
 import type { MergeRequestEnvironments } from '../../../../model/pipelines/merge-request-environments';
 import { MrPipelineEnvironments } from './mr-pipeline-environments';
 import './mr-pipeline-card.css';

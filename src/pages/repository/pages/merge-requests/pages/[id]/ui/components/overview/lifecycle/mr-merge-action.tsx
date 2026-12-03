@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { actionClass } from '@/widgets/request-review/header/action-classes';
+import { actionClass } from '@/widgets/request-review/ui/components/header/action-classes';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrMergeBlockers } from './mr-merge-blockers';
 import { MrMergeFields } from './mr-merge-fields';

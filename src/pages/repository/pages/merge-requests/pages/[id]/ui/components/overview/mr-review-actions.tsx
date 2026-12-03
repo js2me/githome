@@ -1,7 +1,7 @@
 import { ArrowUturnCcwLeft, Check, PencilToLine } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { ReviewPanel } from '@/widgets/request-review/review/review-panel';
+import { ReviewPanel } from '@/widgets/request-review/ui/components/review/review-panel';
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 import type { MrReviewAction } from '../../../model/mr-info';
 import { ApprovalSummary } from './approval-summary';

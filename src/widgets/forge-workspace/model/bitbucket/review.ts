@@ -11,7 +11,7 @@ import { codexEnabledKey } from '@/shared/lib/ai/preferences';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
-import type { ForgeWorkspaceVM } from '../workspace';
+import type { ForgeWorkspaceVM } from '../vm';
 
 class BitbucketReviewScope {
   constructor(readonly workspace: ForgeWorkspaceVM) {}

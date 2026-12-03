@@ -1,0 +1,1 @@
+export { GitLabMarkdown } from './ui';

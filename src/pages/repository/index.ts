@@ -1,1 +1,1 @@
-export { RepositoryPage } from './ui/page';
+export { RepositoryPage } from './ui';

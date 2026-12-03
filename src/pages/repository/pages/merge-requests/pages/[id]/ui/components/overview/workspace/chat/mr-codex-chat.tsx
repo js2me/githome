@@ -1,6 +1,6 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
-import { DiffAiThread } from '@/shared/ui/git-diff/ai/ui/thread';
-import { MrCodexChatVM } from './mr-codex-chat-vm';
+import { DiffAiThread } from '@/shared/ui/git-diff/ai/ui/components/thread';
+import { MrCodexChatVM } from '../../../../../model/chat/mr-codex-chat-vm';
 
 export const MrCodexChat = withPropsViewModel(MrCodexChatVM, ({ model }) => (
   <DiffAiThread

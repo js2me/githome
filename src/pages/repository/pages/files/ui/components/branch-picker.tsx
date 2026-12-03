@@ -2,7 +2,7 @@ import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { Popup } from '@/shared/ui/popup';
-import type { FilesPageVM } from '../../model';
+import type { FilesPageVM } from '../../model/vm';
 
 export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
   const currentLabel = model.branchRef ?? t('files.branch');

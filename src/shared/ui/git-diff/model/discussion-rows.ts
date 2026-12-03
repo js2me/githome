@@ -13,7 +13,7 @@ import type { CommentDraft } from '@/shared/lib/diff/review-session/drafts';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { DiscussionNoteEditor } from '@/shared/lib/gitlab/discussions/discussion-note-editor';
 import { VM } from '@/shared/lib/view-models/vm';
-import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model';
+import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
 
 interface InlineNoteVMPayload {
   markdownScope?: GitlabMarkdownScope;

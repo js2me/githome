@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
-import { DiffThreadRow } from '@/shared/ui/git-diff/components/diff-rows';
-import type { FilesPageVM } from '../../../model';
+import { DiffThreadRow } from '@/shared/ui/git-diff/ui/components/diff-rows';
+import type { FilesPageVM } from '../../../model/vm';
 
 export const SourceThreads = observer(
   ({ model, threads }: { model: FilesPageVM; threads: InlineDiffThread[] }) => {

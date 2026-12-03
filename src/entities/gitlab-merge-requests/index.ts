@@ -4,8 +4,8 @@ export {
   getMergeRequestStateLabel,
   type MergeRequestStateSource,
 } from './model/state';
-export { MrStateBadge } from './ui/mr-state-badge';
-export { getMergeRequestStateColor } from './ui/mr-state-color';
-export { RequestRow } from './ui/request-row';
-export { GitLabReviewRows } from './ui/review-rows';
-export { ReviewStatuses } from './ui/review-statuses';
+export { GitLabReviewRows } from './ui';
+export { MrStateBadge } from './ui/components/mr-state-badge';
+export { getMergeRequestStateColor } from './ui/components/mr-state-color';
+export { RequestRow } from './ui/components/request-row';
+export { ReviewStatuses } from './ui/components/review-statuses';

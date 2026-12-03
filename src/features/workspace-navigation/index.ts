@@ -5,7 +5,7 @@ export {
   projectResourceLinks,
 } from './model/links/project-resource';
 export { resolveProjectTarget } from './model/links/resolve-project-target';
-export { MergeRequestNavAdapter } from './model/merge-request-nav';
+export { MergeRequestNavAdapter } from './model/merge-requests/merge-request-nav';
 export { PipelinesNavAdapter } from './model/pipelines/pipelines-nav';
 export {
   createPipelinesTabState,

@@ -2,8 +2,8 @@ import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { Popup } from '@/shared/ui/popup';
-import type { FilesPageVM } from '../../model';
-import { CommitsVirtualList } from './commits-virtual-list';
+import type { FilesPageVM } from '../../model/vm';
+import { CommitsVirtualList } from './commits-virtual-list/commits-virtual-list';
 
 const pickerButtonClassName =
   'glass-control inline-flex max-w-[min(100vw-12rem,320px)] items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-semibold';

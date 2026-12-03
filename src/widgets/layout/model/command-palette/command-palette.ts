@@ -7,8 +7,8 @@ import {
 import { resolveGitlabQuickLink } from '@/shared/lib/gitlab/links/gitlab-url';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import type { LayoutVM } from '../layout-vm';
 import { openGitLabLink } from '../links/open-gitlab-link';
+import type { LayoutVM } from '../vm';
 import {
   CommandPaletteSearch,
   paletteMatches,

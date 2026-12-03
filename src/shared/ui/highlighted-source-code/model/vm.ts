@@ -1,0 +1,85 @@
+import {
+  actionBound,
+  computed,
+  observableRef,
+  reaction,
+  runInAction,
+} from 'mobx';
+import type { ReactNode, RefCallback } from 'react';
+import { getLanguageFromPath } from '@/shared/lib/syntax-highlight/languages/language-from-path';
+import type { SyntaxToken } from '@/shared/lib/syntax-highlight/shiki-highlighter';
+import { highlightCodeBlockTokens } from '@/shared/lib/syntax-highlight/shiki-highlighter';
+import { VM } from '@/shared/lib/view-models/vm';
+import type { SourceCodeReview } from '../ui/components/review-code';
+
+export interface HighlightedSourceCodePayload {
+  filePath: string;
+  content: string;
+  lineAnnotations?: ReadonlyMap<number, ReactNode>;
+  review?: SourceCodeReview;
+  linkedRange?: { start: number; end: number };
+  linkedLineRef?: RefCallback<HTMLDivElement>;
+}
+
+export class HighlightedSourceCodeVM extends VM<HighlightedSourceCodePayload> {
+  @observableRef accessor highlightedLines: SyntaxToken[][] | null = null;
+
+  @computed get lines() {
+    const { content } = this.payload;
+    if (!content) return [];
+    const lines = content.split(/\r?\n/);
+    // A terminal newline ends the last source line; it doesn't add another one.
+    if (lines.at(-1) === '') lines.pop();
+    return lines;
+  }
+
+  @computed get tokens() {
+    return this.highlightedLines?.flatMap((line, index) =>
+      index ? [{ content: '\n' }, ...line] : line,
+    );
+  }
+
+  private highlightGeneration = 0;
+
+  willMount() {
+    reaction(
+      () => ({
+        content: this.payload.content,
+        filePath: this.payload.filePath,
+        theme: this.globals.stores.theme.syntaxTheme,
+      }),
+      () => {
+        void this.highlight();
+      },
+      { fireImmediately: true, signal: this.unmountSignal },
+    );
+  }
+
+  @actionBound
+  private async highlight() {
+    const generation = ++this.highlightGeneration;
+    const { content, filePath } = this.payload;
+    const language = getLanguageFromPath(filePath);
+
+    this.highlightedLines = null;
+    if (!content || !language) return;
+
+    try {
+      const lines = await highlightCodeBlockTokens(
+        content,
+        language,
+        this.globals.stores.theme.syntaxTheme,
+      );
+      if (
+        generation === this.highlightGeneration &&
+        !this.unmountSignal.aborted
+      ) {
+        runInAction(() => {
+          this.highlightedLines = lines;
+        });
+      }
+    } catch {
+      // Keep the source visible as plain text when tokenization fails.
+    }
+  }
+}

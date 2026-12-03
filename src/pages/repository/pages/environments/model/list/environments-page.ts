@@ -27,7 +27,7 @@ import {
 } from '@/shared/api/gitlab/queries/core/keys';
 import { t } from '@/shared/lib/i18n';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
-import type { RepositoryPageVM } from '../../../../model/page-vm';
+import type { RepositoryPageVM } from '../../../../model/vm';
 
 const listKey = (
   connection: NonNullable<EnvironmentsPageVM['connection']>,

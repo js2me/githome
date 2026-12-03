@@ -1,9 +1,9 @@
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { codexEnabledKey } from '@/shared/lib/ai/preferences';
 import { FileReviewDraft } from '@/shared/lib/diff/review-session/drafts';
-import { FileReviewState } from '@/shared/ui/review-file-button/model';
+import { FileReviewState } from '@/shared/ui/review-file-button/model/vm';
 import { FileAiDiscussions } from '../../ai/model/file-discussions';
-import type { GitDiffVM } from '../git-diff-vm';
+import type { GitDiffVM } from '../vm';
 import { FileGitDiffContent } from './content/content';
 import { FileGitDiffContextExpand } from './content/context-expand';
 import { FileDiffHighlighting } from './content/highlighting';

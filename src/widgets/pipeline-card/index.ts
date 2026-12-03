@@ -1,4 +1,4 @@
-export { PipelineCard } from './overview/card';
-export { PipelineDetailsDialog } from './pipeline-details-dialog';
-export { PipelineRunDialog } from './pipeline-run-dialog';
-export { JobLog } from './ui/job-log';
+export { PipelineCard } from './ui';
+export { PipelineDetailsDialog } from './ui/components/dialogs/pipeline-details-dialog';
+export { PipelineRunDialog } from './ui/components/dialogs/pipeline-run-dialog';
+export { JobLog } from './ui/components/jobs/job-log';

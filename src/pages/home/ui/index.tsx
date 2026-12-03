@@ -1,0 +1,56 @@
+import { ArrowRight, LogoGitlab } from '@gravity-ui/icons';
+import { withViewModel } from 'mobx-view-model-react';
+import { AccountSwitcher } from '@/features/workspace-navigation/ui';
+import { t } from '@/shared/lib/i18n';
+import { HomeDashboard } from '@/shared/ui/home-dashboard';
+import { HomePageVM } from '../model/vm';
+import { InboxCommand } from './components/inbox-command';
+import { ProjectExplorer } from './components/project-explorer';
+import { RecentRequests } from './components/recent-requests';
+import { ReviewInbox } from './components/review-inbox';
+import './page.css';
+
+export const HomePage = withViewModel(
+  HomePageVM,
+  ({ model }) => {
+    if (!model.isConfigured) {
+      return (
+        <section className="home-welcome glass-panel mx-auto max-w-page rounded-lg">
+          <div className="relative z-10 max-w-lg">
+            <LogoGitlab
+              className="mb-6 size-9 text-[var(--glass-accent)]"
+              aria-hidden
+            />
+            <h1 className="font-semibold text-2xl tracking-tight sm:text-3xl">
+              {t('common.connectToGitlab')}
+            </h1>
+            <p className="mt-3 max-w-sm text-fg-muted text-sm leading-relaxed sm:text-base">
+              {t('home.enterTheServerAddressAndAnAccess')}
+            </p>
+            <button
+              type="button"
+              className="glass-primary mt-6 inline-flex items-center gap-3 rounded-md px-4 py-2.5 font-semibold text-sm"
+              onClick={model.parentViewModel.openAccountsSettings}
+            >
+              {t('home.setUpAConnection')}{' '}
+              <ArrowRight className="size-4" aria-hidden />
+            </button>
+          </div>
+        </section>
+      );
+    }
+
+    return (
+      <HomeDashboard
+        connection={model.connectionLabel}
+        account={<AccountSwitcher />}
+        command={<InboxCommand model={model.command} />}
+        hint={t('workbench.inboxHint')}
+        review={<ReviewInbox reviewInbox={model.reviewInbox} />}
+        projects={<ProjectExplorer model={model} />}
+        recent={<RecentRequests model={model} />}
+      />
+    );
+  },
+  { id: 'home' },
+);

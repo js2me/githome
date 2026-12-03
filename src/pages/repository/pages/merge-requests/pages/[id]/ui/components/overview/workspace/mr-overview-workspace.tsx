@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
-import { ReviewCommitPicker } from '@/shared/ui/review-workspace/commit-picker';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown';
+import { ReviewCommitPicker } from '@/shared/ui/review-workspace/ui/components/commit-picker';
 import { RequestReview } from '@/widgets/request-review';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { getGitlabCommitProps } from '../../changes/commit-review-props';

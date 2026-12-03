@@ -10,7 +10,7 @@ import {
   readReviewedFiles,
 } from '@/shared/lib/reviewed-files/note';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor';
-import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown';
 import { GitlabUserLink } from '@/shared/ui/gitlab-user-link';
 import {
   DiscussionNoteVM,

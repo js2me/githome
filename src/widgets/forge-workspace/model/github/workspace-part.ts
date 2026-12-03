@@ -1,4 +1,4 @@
-import type { ForgeWorkspaceVM } from '../workspace';
+import type { ForgeWorkspaceVM } from '../vm';
 
 export class GithubWorkspacePart {
   constructor(readonly parent: ForgeWorkspaceVM) {}

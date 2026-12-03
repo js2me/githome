@@ -1,8 +1,8 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { PipelineRunDialog } from '@/widgets/pipeline-card';
-import { PipelineHistory } from '@/widgets/pipeline-card/overview/history';
-import { PipelinesSection } from '@/widgets/pipeline-card/overview/section';
+import { PipelineHistory } from '@/widgets/pipeline-card/ui/components/overview/history';
+import { PipelinesSection } from '@/widgets/pipeline-card/ui/components/overview/section';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import {
   pipelineSelectionKey,

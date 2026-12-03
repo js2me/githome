@@ -1,10 +1,10 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/gitlab-markdown';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown';
 import { StatusMessage } from '@/shared/ui/status-message';
-import type { FilesPageVM } from '../../model';
-import { FileFind } from './file-find/file-find';
-import { SourceReview } from './source-review';
+import type { FilesPageVM } from '../../model/vm';
+import { FileFind } from './file-find';
+import { SourceReview } from './source-review/source-review';
 import { SourceThreads } from './source-review/source-threads';
 
 export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {

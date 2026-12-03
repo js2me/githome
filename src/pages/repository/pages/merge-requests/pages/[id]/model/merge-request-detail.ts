@@ -30,11 +30,11 @@ import { AutoReviewMode } from '@/widgets/code-review';
 import { MrCommits } from './changes/mr-commits';
 import type { DiscussionScrollTarget } from './changes/reviewed-files/discussion-cursor';
 import { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs';
-import type { MergeRequestPageVM } from './index';
 import { MrMerge } from './merge/mr-merge';
 import { getDiscussionPosition } from './merge-request-discussions';
 import { MrMetadataEditor } from './metadata/editor';
 import { MergeRequestPipelines } from './pipelines/merge-request-pipelines';
+import type { MergeRequestPageVM } from './vm';
 
 export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   readonly pipelines = new MergeRequestPipelines({

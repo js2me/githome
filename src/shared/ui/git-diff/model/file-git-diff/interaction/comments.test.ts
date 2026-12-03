@@ -7,7 +7,7 @@ import type {
 import {
   FileReviewState,
   type ReviewedFiles,
-} from '@/shared/ui/review-file-button/model';
+} from '@/shared/ui/review-file-button/model/vm';
 import type { FileGitDiff } from '..';
 import { FileGitDiffComments } from './comments';
 
