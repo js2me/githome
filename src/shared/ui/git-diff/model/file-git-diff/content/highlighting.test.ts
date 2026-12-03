@@ -1,13 +1,142 @@
 import { observable, runInAction } from 'mobx';
 import { expect, it, vi } from 'vitest';
+import { buildContextLines } from '@/shared/lib/diff/expand-diff-context';
 import { parseUnifiedDiff } from '@/shared/lib/diff/parse-unified-diff';
-import type { SyntaxTheme } from '@/shared/lib/syntax-highlight/syntax-highlighter';
+import {
+  SyntaxHighlighter,
+  type SyntaxTheme,
+} from '@/shared/lib/syntax-highlight/syntax-highlighter';
 import { FileDiffHighlighting } from './highlighting';
 
 vi.mock('@/shared/lib/syntax-highlight/diff-worker/queue', () => ({
   requestDiffDecoration: vi.fn(),
   removeDiffDecoration: vi.fn(),
 }));
+
+const nextSyntax = (model: FileDiffHighlighting) => {
+  const task = model.nextTask();
+  if (task?.request.type !== 'syntax') {
+    throw new Error('Expected a syntax request');
+  }
+  return { request: task.request, receive: task.receive };
+};
+
+it('highlights revealed context with grammar from the hidden file prefix', async () => {
+  const theme = 'tokyo-night-light';
+  const source = [
+    ...Array.from({ length: 31 }, () => '// Hidden context'),
+    'const queryScript = `',
+    `  const query = \${JSON.stringify(parameter)};`,
+    '`;',
+    'const output = queryScript;',
+  ];
+  const parsed = parseUnifiedDiff(
+    '@@ -35 +35 @@\n-const output = "before";\n+const output = queryScript;',
+  );
+  const [expanded] = buildContextLines(source, 33, 33);
+  const [, added] = parsed.hunks[0].lines;
+  const cached = observable.box<string[] | undefined>(undefined, {
+    deep: false,
+  });
+  const model = new FileDiffHighlighting({
+    parsed: () => parsed,
+    paths: () => ['file.ts'],
+    theme: () => theme,
+    source: () => {
+      const lines = cached.get();
+      return lines ? { lines, side: 'new' } : undefined;
+    },
+  });
+  const refs = [expanded, added].map((line) => model.lineRef(line, null));
+  model.attach({ parentElement: {} } as HTMLDivElement);
+  try {
+    runInAction(() => cached.set(source));
+    for (const ref of refs) ref({} as HTMLSpanElement);
+
+    const highlighter = new SyntaxHighlighter();
+    const first = nextSyntax(model);
+    expect(first.request).toMatchObject({
+      start: 0,
+      lines: source.slice(0, 32),
+      emit: false,
+    });
+    const prefix = await highlighter.tokenizeDiffChunk(
+      first.request.lines,
+      'typescript',
+      theme,
+    );
+    first.receive({ type: 'syntax', tokens: [] });
+
+    const second = nextSyntax(model);
+    expect(second.request).toMatchObject({
+      id: first.request.id,
+      start: 32,
+      lines: source.slice(32),
+      emit: true,
+    });
+    const { tokens } = await highlighter.tokenizeDiffChunk(
+      second.request.lines,
+      'typescript',
+      theme,
+      prefix.grammarState,
+    );
+    second.receive({ type: 'syntax', tokens });
+
+    const full = await highlighter.highlightCodeBlockTokens(
+      source.join('\n'),
+      'typescript',
+      theme,
+    );
+    expect(model.getTokens(expanded)).toEqual(full[32]);
+    expect(model.getTokens(added)).toEqual(full[34]);
+    expect(model.nextTask()).toBeUndefined();
+  } finally {
+    for (const ref of refs) ref(null);
+    model.attach(null);
+  }
+});
+
+it('keeps old and new template strings separate when only the patch is available', () => {
+  const parsed = parseUnifiedDiff(
+    '@@ -1,3 +1,3 @@\n-const script = `before\n+const script = `after\n   body\n `;',
+  );
+  const [deleted, added, context] = parsed.hunks[0].lines;
+  const model = new FileDiffHighlighting({
+    parsed: () => parsed,
+    paths: () => ['file.ts'],
+    theme: () => 'tokyo-night-light',
+  });
+  const refs = [deleted, added, context].map((line) =>
+    model.lineRef(line, null),
+  );
+  model.attach({ parentElement: {} } as HTMLDivElement);
+  try {
+    for (const ref of refs) ref({} as HTMLSpanElement);
+    const before = nextSyntax(model);
+    expect(before.request.lines).toEqual([deleted.text, context.text, '`;']);
+    before.receive({
+      type: 'syntax',
+      tokens: before.request.lines.map((content) => [
+        { content, color: 'old' },
+      ]),
+    });
+    expect(model.getTokens(deleted)?.[0].color).toBe('old');
+    expect(model.getTokens(context)).toBeUndefined();
+
+    const after = nextSyntax(model);
+    expect(after.request.id).not.toBe(before.request.id);
+    expect(after.request.lines).toEqual([added.text, context.text, '`;']);
+    after.receive({
+      type: 'syntax',
+      tokens: after.request.lines.map((content) => [{ content, color: 'new' }]),
+    });
+    expect(model.getTokens(context)?.[0].color).toBe('new');
+    expect(model.nextTask()).toBeUndefined();
+  } finally {
+    for (const ref of refs) ref(null);
+    model.attach(null);
+  }
+});
 
 it('drops the old worker response when the theme changes', () => {
   const parsed = parseUnifiedDiff('@@ -0,0 +1 @@\n+const value = 1;');

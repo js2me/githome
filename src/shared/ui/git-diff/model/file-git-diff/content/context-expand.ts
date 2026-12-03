@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, reaction } from 'mobx';
+import { actionBound, computed, observable, reaction, runInAction } from 'mobx';
 import {
   buildContextLines,
   type DiffExpandMode,
@@ -22,7 +22,6 @@ import { DisposableModel } from '../disposable';
 export class FileGitDiffContextExpand extends DisposableModel {
   @observable accessor expandState: DiffExpandState = {};
   @observable accessor loadingGapId: string | null = null;
-  @observable accessor fileLineCount: number | null = null;
   @observable accessor fileCacheVersion = 0;
 
   private readonly fileLinesCache = new Map<string, string[]>();
@@ -44,21 +43,19 @@ export class FileGitDiffContextExpand extends DisposableModel {
       return [];
     }
 
-    return getDiffExpandGaps(content.parsed, this.fileLineCount);
+    return getDiffExpandGaps(content.parsed, this.fileLines?.length ?? null);
+  }
+
+  @computed get fileLines() {
+    void this.fileCacheVersion;
+    const { meta } = this.file;
+    if (!meta.canExpand || !meta.fileRef) return undefined;
+    return this.fileLinesCache.get(`${meta.fileRef}:${meta.filePath}`);
   }
 
   @computed
   get contextLinesByGapId(): Record<string, DiffDisplayLine[]> {
-    void this.fileCacheVersion;
-
-    const { meta } = this.file;
-
-    if (!meta.canExpand || !meta.fileRef) {
-      return {};
-    }
-
-    const cacheKey = `${meta.fileRef}:${meta.filePath}`;
-    const fileLines = this.fileLinesCache.get(cacheKey);
+    const fileLines = this.fileLines;
     if (!fileLines) {
       return {};
     }
@@ -161,19 +158,17 @@ export class FileGitDiffContextExpand extends DisposableModel {
 
     const cacheKey = `${meta.fileRef}:${meta.filePath}`;
     const cached = this.fileLinesCache.get(cacheKey);
-    if (cached) {
-      this.fileLineCount = cached.length;
-      return cached;
-    }
+    if (cached) return cached;
 
     const content = await loadFileContent(meta.filePath, meta.fileRef);
     const lines = content.split('\n');
     if (lines.length > 0 && lines[lines.length - 1] === '') {
       lines.pop();
     }
-    this.fileLinesCache.set(cacheKey, lines);
-    this.fileLineCount = lines.length;
-    this.fileCacheVersion += 1;
+    runInAction(() => {
+      this.fileLinesCache.set(cacheKey, lines);
+      this.fileCacheVersion += 1;
+    });
     return lines;
   }
 

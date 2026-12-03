@@ -61,6 +61,13 @@ export class FileGitDiff {
       parsed: () => this.content.parsed,
       theme: () => this.parent.globals.stores.theme.syntaxTheme,
       paths: () => [this.change.new_path, this.change.old_path],
+      source: () => {
+        if (!this.meta.canExpand) return undefined;
+        const lines = this.expand.fileLines;
+        return lines
+          ? { lines, side: this.change.deleted_file ? 'old' : 'new' }
+          : undefined;
+      },
     });
     return this.highlightModel;
   }

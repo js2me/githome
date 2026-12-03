@@ -1,4 +1,10 @@
-import { actionBound, autorun, observable, runInAction } from 'mobx';
+import {
+  actionBound,
+  autorun,
+  observable,
+  observableRef,
+  runInAction,
+} from 'mobx';
 import type { WordDiffSegment } from '@/shared/lib/diff/compute-word-diff';
 import type {
   DiffDisplayLine,
@@ -22,11 +28,66 @@ const CHUNK = 32;
 const CACHE_LINES = 2048;
 let generation = 0;
 
+interface FileSyntaxSource {
+  lines: readonly string[];
+  side: 'old' | 'new';
+}
+
 interface FileDiffHighlightingInput {
   parsed: () => ParsedFileDiff | null;
   theme: () => SyntaxTheme;
   paths: () => readonly string[];
+  source?: () => FileSyntaxSource | undefined;
 }
+
+type SyntaxLineKey = DiffDisplayLine | number;
+
+interface SyntaxStream {
+  id: string;
+  lines: readonly string[];
+  patchLines?: readonly (DiffDisplayLine | undefined)[];
+}
+
+const indexPatchSyntax = (parsed: ParsedFileDiff) => {
+  const positions = new Map<
+    DiffDisplayLine,
+    { stream: SyntaxStream; index: number }
+  >();
+
+  const addSide = (
+    id: string,
+    lines: DiffDisplayLine[],
+    side: 'old' | 'new',
+  ) => {
+    // Shared context feeds both grammars but renders with the new side's tokens.
+    const patchLines =
+      side === 'new'
+        ? lines
+        : lines.map((line) => (line.newLine === null ? line : undefined));
+    const stream = { id, lines: lines.map(({ text }) => text), patchLines };
+    for (const [index, line] of patchLines.entries()) {
+      if (line) positions.set(line, { stream, index });
+    }
+  };
+
+  for (const [index, { lines }] of parsed.hunks.entries()) {
+    addSide(
+      `${index}:new`,
+      lines.filter(({ newLine }) => newLine !== null),
+      'new',
+    );
+    if (
+      lines.some(({ oldLine, newLine }) => oldLine !== null && newLine === null)
+    ) {
+      addSide(
+        `${index}:old`,
+        lines.filter(({ oldLine }) => oldLine !== null),
+        'old',
+      );
+    }
+  }
+  return positions;
+};
 
 export class FileDiffHighlighting implements DiffDecorationSource {
   private detach?: () => void;
@@ -36,17 +97,17 @@ export class FileDiffHighlighting implements DiffDecorationSource {
   private parsed?: ParsedFileDiff | null;
   private theme?: SyntaxTheme;
   private language?: SyntaxLanguage | null;
-  private positions?: Map<DiffDisplayLine, { hunk: number; index: number }>;
-  private hunks?: DiffDisplayLine[][];
-  private readonly cursors = new Map<number, number>();
+  @observableRef private accessor source: FileSyntaxSource | undefined;
+  private patchPositions?: ReturnType<typeof indexPatchSyntax>;
+  private readonly cursors = new Map<string, number>();
   private readonly requests = new Map<
     DiffDisplayLine,
     DiffDisplayLine | null
   >();
-  private readonly syntax = observable.map<
-    DiffDisplayLine,
-    SyntaxToken[] | null
-  >([], { deep: false });
+  private readonly syntax = observable.map<SyntaxLineKey, SyntaxToken[] | null>(
+    [],
+    { deep: false },
+  );
   private readonly words = observable.map<DiffDisplayLine, WordDiffSegment[]>(
     [],
     { deep: false },
@@ -55,7 +116,26 @@ export class FileDiffHighlighting implements DiffDecorationSource {
   constructor(private readonly input: FileDiffHighlightingInput) {}
 
   getTokens(line: DiffDisplayLine) {
-    return this.syntax.get(line);
+    return this.syntax.get(this.syntaxKey(line));
+  }
+
+  private syntaxKey(line: DiffDisplayLine): SyntaxLineKey {
+    const lineNumber =
+      this.source?.side === 'old' ? line.oldLine : line.newLine;
+    const index = (lineNumber ?? 0) - 1;
+    // Fall back to the patch if the cached revision doesn't match this line.
+    return this.source?.lines[index] === line.text ? index : line;
+  }
+
+  private requestedSyntaxKeys() {
+    return new Set(
+      Array.from(this.requests.keys(), (line) => this.syntaxKey(line)),
+    );
+  }
+
+  private patchPosition(parsed: ParsedFileDiff, line: DiffDisplayLine) {
+    this.patchPositions ??= indexPatchSyntax(parsed);
+    return this.patchPositions.get(line);
   }
 
   getWords(line: DiffDisplayLine) {
@@ -114,7 +194,12 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     const stop = autorun(() => {
       const language =
         this.input.paths().map(getLanguageFromPath).find(Boolean) ?? null;
-      this.setContent(this.input.parsed(), this.input.theme(), language);
+      this.setContent(
+        this.input.parsed(),
+        this.input.theme(),
+        language,
+        this.input.source?.(),
+      );
     });
     this.detach = () => {
       observer?.disconnect();
@@ -127,23 +212,26 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     parsed: ParsedFileDiff | null,
     theme: SyntaxTheme,
     language: SyntaxLanguage | null,
+    source: FileSyntaxSource | undefined,
   ) {
     if (
       parsed === this.parsed &&
       theme === this.theme &&
-      language === this.language
+      language === this.language &&
+      source?.lines === this.source?.lines &&
+      source?.side === this.source?.side
     )
       return;
     const changed = parsed !== this.parsed;
     this.parsed = parsed;
     this.theme = theme;
     this.language = language;
+    this.source = source;
     this.generation = ++generation;
     this.cursors.clear();
     this.syntax.clear();
     if (changed) {
-      this.positions = undefined;
-      this.hunks = undefined;
+      this.patchPositions = undefined;
       this.words.clear();
     }
     if (this.visible) requestDiffDecoration(this);
@@ -194,68 +282,74 @@ export class FileDiffHighlighting implements DiffDecorationSource {
                 line,
                 result.type === 'words' ? (result.words[index] ?? []) : [],
               );
-            this.trim(this.words);
+            this.trim(this.words, this.requests);
           }),
       };
 
     const language = this.language;
     if (!language || !this.parsed || !this.theme) return;
-    if (!this.positions || !this.hunks) {
-      const positions = new Map<
-        DiffDisplayLine,
-        { hunk: number; index: number }
-      >();
-      const hunks = this.parsed.hunks.map(({ lines }, hunk) => {
-        const code = lines.filter(({ type }) => type !== 'no-newline');
-        for (const [index, line] of code.entries())
-          positions.set(line, { hunk, index });
-        return code;
-      });
-      this.positions = positions;
-      this.hunks = hunks;
-    }
-    for (const line of this.requests.keys()) {
-      if (this.syntax.has(line)) continue;
-      const position = this.positions.get(line);
+    const fileStream: SyntaxStream = {
+      id: 'file',
+      lines: this.source?.lines ?? [],
+    };
+    const requestedKeys = this.requestedSyntaxKeys();
+    for (const key of requestedKeys) {
+      if (this.syntax.has(key)) continue;
+      const position =
+        typeof key === 'number'
+          ? { stream: fileStream, index: key }
+          : this.patchPosition(this.parsed, key);
       if (!position) continue;
-      const { hunk, index } = position;
-      const lines = this.hunks[hunk];
-      const cursor = this.cursors.get(hunk) ?? 0;
+      const { stream, index } = position;
+      const cursor = this.cursors.get(stream.id) ?? 0;
       const start = cursor > index ? 0 : cursor;
-      const chunk = lines.slice(start, start + CHUNK);
-      const emit = chunk.some((item) => this.requests.has(item));
+      const lines = stream.lines.slice(start, start + CHUNK);
+      const chunkKeys = lines.map((_, offset) => {
+        const index = start + offset;
+        if (!stream.patchLines) return index;
+        const line = stream.patchLines[index];
+        return line && this.syntaxKey(line) === line ? line : undefined;
+      });
+      const emit = chunkKeys.some(
+        (item) => item !== undefined && requestedKeys.has(item),
+      );
       return {
         request: {
           type: 'syntax',
-          id: `${gen}:${hunk}`,
+          id: `${gen}:${stream.id}`,
           start,
           language,
           theme: this.theme,
-          lines: chunk.map(({ text }) => text),
+          lines,
           emit,
         },
         receive: (result) =>
           runInAction(() => {
             if (!this.root || gen !== this.generation) return;
             if (result.type !== 'syntax') {
-              if (start) this.cursors.delete(hunk);
-              else this.syntax.set(line, null);
+              if (start) this.cursors.delete(stream.id);
+              else this.syntax.set(key, null);
               return;
             }
-            this.cursors.set(hunk, start + chunk.length);
-            if (emit)
-              for (const [index, item] of chunk.entries())
+            this.cursors.set(stream.id, start + lines.length);
+            if (!emit) return;
+            for (const [index, item] of chunkKeys.entries()) {
+              if (item !== undefined) {
                 this.syntax.set(item, result.tokens[index] ?? null);
-            this.trim(this.syntax);
+              }
+            }
+            if (this.syntax.size > CACHE_LINES) {
+              this.trim(this.syntax, this.requestedSyntaxKeys());
+            }
           }),
       };
     }
   }
 
-  private trim<T>(cache: Map<DiffDisplayLine, T>) {
+  private trim<K, T>(cache: Map<K, T>, keep: { has(key: K): boolean }) {
     if (cache.size <= CACHE_LINES) return;
     for (const line of cache.keys()) {
-      if (!this.requests.has(line)) cache.delete(line);
+      if (!keep.has(line)) cache.delete(line);
       if (cache.size <= CACHE_LINES) return;
     }
   }
