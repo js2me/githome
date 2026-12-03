@@ -41,7 +41,10 @@ export const ReviewPanel = observer(
             <span className="mr-review-icon" aria-hidden>
               <CodePullRequestCheck className="size-6" />
             </span>
-            <div className="grid min-w-0 gap-2" aria-live="polite">
+            <div
+              className="mr-review-summary grid min-w-0 gap-2"
+              aria-live="polite"
+            >
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                 <h2
                   id={titleId}

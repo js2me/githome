@@ -455,6 +455,10 @@ button.mr-commit-row:hover {
     grid-template-rows: none;
   }
 
+  .mr-overview-workspace[data-review-panel] > .mr-context-panel > .mr-context-details {
+    padding-block-start: 10px;
+  }
+
   .mr-files-sidebar {
     border-inline-end: 0;
     border-bottom: 1px solid var(--color-border-default);

@@ -34,7 +34,7 @@ export const ReviewPeople = observer(
     return (
       <div className="mr-review-people">
         <div className="min-w-0">
-          <h3 className="mb-2 font-semibold text-fg-muted text-sm">
+          <h3 className="mr-review-people-title mb-2 font-semibold text-fg-muted text-sm">
             {t('review.reviewers')}
           </h3>
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 [container-type:inline-size]">
@@ -73,7 +73,7 @@ export const ReviewPeople = observer(
         </div>
         {otherApprovers.length > 0 && (
           <div className="min-w-0">
-            <h3 className="mb-2 font-semibold text-fg-muted text-xs">
+            <h3 className="mr-review-people-title mb-2 font-semibold text-fg-muted text-xs">
               {t('review.approvedBy')}
             </h3>
             <ul className="flex flex-wrap gap-x-4 gap-y-2">

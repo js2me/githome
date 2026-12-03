@@ -11,6 +11,7 @@
  *         GITHOME_PIPELINE_PARITY=1 runs only the GitLab pipeline parity check
  *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
+ *         GITHOME_REVIEW_CARD=1 runs only the responsive review card checks
  *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
  *         GITHOME_HOME_KEYBOARD=1 runs only the dashboard keyboard, merge-readiness and activity checks
  *         GITHOME_GROUP_TREE=1 runs only the group tree checks
@@ -77,6 +78,7 @@ const pipelineEnvironmentsOnly = process.env.GITHOME_PIPELINE_ENVIRONMENTS === '
 const pipelineParityOnly = process.env.GITHOME_PIPELINE_PARITY === '1';
 const jobTraceOnly = process.env.GITHOME_JOB_TRACE === '1';
 const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
+const reviewCardOnly = process.env.GITHOME_REVIEW_CARD === '1';
 const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
 const homeKeyboardOnly = process.env.GITHOME_HOME_KEYBOARD === '1';
 const homeActivityHistory = Promise.withResolvers();
@@ -765,6 +767,9 @@ const route = (url, postData, token, method) => {
     }
   }
   if (p.endsWith('/merge_requests/169')) return mr(169, 'MR opened by link', AUTHORS[0]);
+  if (reviewCardOnly && p.endsWith('/merge_requests/11')) {
+    return { ...projectMrs.find(({ iid }) => iid === 11), reviewers: [] };
+  }
   if (p.endsWith('/merge_requests/159')) {
     return {
       ...mr(159, 'Long diff', AUTHORS[0]),
@@ -994,7 +999,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !jobTraceOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly) {
+if (!reviewPerf && !jobTraceOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1054,6 +1059,7 @@ page.on('console', async (msg) => {
 });
 
 const { identifier: connectionSetup } = await page.evaluateOnNewDocument((connection, other) => {
+  if (location.origin === 'null') return;
   localStorage.setItem('githome.language', 'ru');
   if (!localStorage.getItem('githome:connections')) {
     const items = other ? [connection, other] : [connection];
@@ -1566,6 +1572,56 @@ if (autoReviewCommentsOnly) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+if (reviewCardOnly) {
+  try {
+    testMrMetadata = true;
+    approvalsByIid.set(11, { approvals_required: 1, approvals_left: 1, approved_by: [] });
+    for (const [width, height, mobile] of [[320, 780, true], [390, 780, true], [915, 420, true], [1440, 900, false]]) {
+      await page.setViewport({ width, height, isMobile: mobile, hasTouch: mobile });
+      await page.goto(`${BASE}/repository/1/merge-requests/11`, { waitUntil: 'domcontentloaded' });
+      const card = '.mr-review[data-tone="pending"]';
+      await page.waitForSelector(`${card} .mr-review-people button`, { visible: true });
+      const layout = await page.$eval(card, card => {
+        const icon = card.querySelector('.mr-review-icon').getBoundingClientRect();
+        const progress = card.querySelector('progress');
+        const bar = progress.getBoundingClientRect();
+        const count = progress.previousElementSibling.getBoundingClientRect();
+        const opener = card.querySelector('.mr-review-people button').getBoundingClientRect();
+        const labels = document.querySelector('.mr-context-details section').getBoundingClientRect();
+        const bounds = card.getBoundingClientRect();
+        const inlineProgress = Math.abs(bar.top + bar.height / 2 - count.top - count.height / 2) < 1;
+        return {
+          overflows: card.scrollWidth > card.clientWidth,
+          empty: card.querySelector('.mr-review-people').textContent.includes('Нет ревьюверов'),
+          pickerHeight: opener.height,
+          iconWidth: icon.width,
+          inlineProgress,
+          labelGap: labels.top - bounds.bottom,
+        };
+      });
+      const { overflows, empty, pickerHeight, iconWidth, inlineProgress, labelGap } = layout;
+      const fits = !overflows && empty && pickerHeight >= 32 &&
+        (mobile ? iconWidth === 32 && inlineProgress && labelGap >= 8 : iconWidth === 44);
+      check(`draft review card fits at ${width}×${height}`, fits, fits ? '' : JSON.stringify(layout));
+      if (width === 320) {
+        await page.tap(`${card} .mr-review-people button`);
+        await page.waitForSelector('.mr-reviewer-popup', { visible: true });
+        check('the reviewer picker fits on the narrowest screen', await page.$eval('.mr-reviewer-popup', popup => {
+          const { left, right } = popup.getBoundingClientRect();
+          return left >= 0 && right <= innerWidth;
+        }));
+      }
+    }
+    check('review card has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } catch (error) {
+    check('responsive review card', false, error.stack ?? String(error));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
+
 const diffFindBar = '.git-diff-find-bar';
 const diffFindInput = `${diffFindBar} input`;
 const diffFindStatus = `${diffFindBar} [role="status"]`;
