@@ -26,7 +26,7 @@ const browser = await puppeteer.launch({
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
-  await page.setViewport({ width: 1366, height: 920 });
+  await page.setViewport({ width: 390, height: 780, isMobile: true, hasTouch: true });
   await mockProxy(page, `*/git-proxy/${host}/*`, (request) => {
     const { pathname } = new URL(request.url());
     if (pathname.endsWith(`/projects/${projectId}/pipelines/1234/jobs`)) {
@@ -59,6 +59,21 @@ try {
       items: [{ id: 'review', provider: 'gitlab', gitToken: 'fixture', gitlabUrl: `https://${host}` }],
       activeId: 'review',
     }));
+  }, host);
+
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.mr-overview-segments button');
+  assert.deepEqual(
+    await page.$$eval('.mr-overview-segments button', (buttons) =>
+      buttons.map((button) => button.firstChild?.textContent),
+    ),
+    ['Description', 'Discussion', 'Commits'],
+    'the web version does not show the desktop-only Chat tab',
+  );
+  assert.equal(await page.$eval('.mr-overview-segments button[aria-pressed="true"]', (button) => button.textContent), 'Description');
+
+  await page.setViewport({ width: 1366, height: 920 });
+  await page.evaluateOnNewDocument(() => {
     window.aiRequests = [];
     window.aiCancellations = [];
     window.pipelineReports = [];
@@ -86,7 +101,7 @@ try {
     window.readPipeline = () => listeners.forEach((listener) => listener({
       requestId: window.aiRequests.at(-1).requestId, type: 'read-pipeline', callId: 'read-ci',
     }));
-  }, host);
+  });
 
   const select = (tab) => page.locator(`.mr-overview-segments button::-p-text(${tab})`).click();
   const send = async (text) => {

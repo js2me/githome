@@ -78,7 +78,7 @@ export const MrOverviewWorkspace = observer(
           ) : undefined
         }
         discussion={<MrDiscussionPanel model={model} />}
-        chat={<MrChatPanel model={model} />}
+        chat={window.githomeAi && <MrChatPanel model={model} />}
         chatBusy={model.reviewSession.chatBusy}
         commits={
           <div
