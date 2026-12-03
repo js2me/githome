@@ -1,0 +1,110 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { DiffDecorationRequest, DiffDecorationResponse } from './protocol';
+import type { DiffDecorationSource } from './queue';
+
+class MockWorker {
+  static instances: MockWorker[] = [];
+  onmessage?: (event: { data: DiffDecorationResponse }) => void;
+  onerror?: () => void;
+  readonly postMessage = vi.fn();
+  readonly terminate = vi.fn();
+
+  constructor() {
+    MockWorker.instances.push(this);
+  }
+
+  respond(data: DiffDecorationResponse) {
+    this.onmessage?.({ data });
+  }
+}
+
+const syntax = {
+  type: 'syntax',
+  tokens: [],
+} as const satisfies DiffDecorationResponse;
+
+const fileTask = (id: string, language: 'typescript' | 'tsx') => {
+  const request: DiffDecorationRequest = {
+    type: 'syntax',
+    id,
+    start: 0,
+    language,
+    theme: 'dracula-official',
+    lines: ['export const value = 1;'],
+    emit: true,
+  };
+  const receive = vi.fn();
+  const source: DiffDecorationSource = {
+    distance: () => 0,
+    nextTask: () =>
+      receive.mock.calls.length ? undefined : { request, receive },
+  };
+  return { source, request, receive };
+};
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers();
+  vi.stubGlobal('Worker', MockWorker);
+  MockWorker.instances = [];
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('restarts a failed worker and keeps decorating neighbouring files', async () => {
+  const { requestDiffDecoration } = await import('./queue');
+  const tsx = fileTask('first', 'tsx');
+  requestDiffDecoration(tsx.source);
+  await vi.advanceTimersToNextTimerAsync();
+  const [original] = MockWorker.instances;
+  original.respond(syntax);
+  expect(tsx.receive).toHaveBeenCalledWith(syntax);
+
+  const ts = fileTask('second', 'typescript');
+  const next = fileTask('third', 'tsx');
+  requestDiffDecoration(ts.source);
+  requestDiffDecoration(next.source);
+  await vi.advanceTimersToNextTimerAsync();
+  expect(original.postMessage).toHaveBeenLastCalledWith(ts.request);
+  original.onerror?.();
+
+  const replacement = MockWorker.instances[1];
+  expect(original.terminate).toHaveBeenCalledOnce();
+  expect(replacement.postMessage).toHaveBeenCalledWith(ts.request);
+  original.respond(syntax);
+  expect(ts.receive).not.toHaveBeenCalled();
+  replacement.respond(syntax);
+  expect(ts.receive).toHaveBeenCalledWith(syntax);
+
+  await vi.advanceTimersToNextTimerAsync();
+  expect(replacement.postMessage).toHaveBeenLastCalledWith(next.request);
+  replacement.respond(syntax);
+  expect(next.receive).toHaveBeenCalledWith(syntax);
+});
+
+it('lets other files continue if a job never responds even after one retry', async () => {
+  const { requestDiffDecoration } = await import('./queue');
+  const stalled = fileTask('stalled', 'typescript');
+  const next = fileTask('next', 'tsx');
+  requestDiffDecoration(stalled.source);
+  requestDiffDecoration(next.source);
+
+  await vi.advanceTimersToNextTimerAsync();
+  const [original] = MockWorker.instances;
+  expect(original.postMessage).toHaveBeenCalledWith(stalled.request);
+  await vi.advanceTimersToNextTimerAsync();
+  const replacement = MockWorker.instances[1];
+  expect(original.terminate).toHaveBeenCalledOnce();
+  expect(replacement.postMessage).toHaveBeenCalledWith(stalled.request);
+  await vi.advanceTimersToNextTimerAsync();
+  expect(stalled.receive).toHaveBeenCalledExactlyOnceWith({ type: 'error' });
+
+  await vi.advanceTimersToNextTimerAsync();
+  const continuing = MockWorker.instances[2];
+  expect(continuing.postMessage).toHaveBeenCalledWith(next.request);
+  continuing.respond(syntax);
+  expect(next.receive).toHaveBeenCalledWith(syntax);
+});

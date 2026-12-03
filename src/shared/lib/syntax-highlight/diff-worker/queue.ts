@@ -10,22 +10,86 @@ export interface DiffDecorationSource {
     | undefined;
 }
 
+type Task = NonNullable<ReturnType<DiffDecorationSource['nextTask']>>;
+
+interface Job {
+  source: DiffDecorationSource;
+  task: Task;
+  retried: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+const REQUEST_TIMEOUT_MS = 4_000;
 const sources = new Set<DiffDecorationSource>();
 let worker: Worker | undefined;
-let receive: ((response: DiffDecorationResponse) => void) | undefined;
+let pending: Job | undefined;
 let scheduled = false;
-let unavailable = false;
 
-const complete = (result: DiffDecorationResponse) => {
-  const callback = receive;
-  receive = undefined;
-  callback?.(result);
-  schedule();
+const complete = (job: Job, result?: DiffDecorationResponse) => {
+  clearTimeout(job.timer);
+  pending = undefined;
+  try {
+    if (result) job.task.receive(result);
+  } finally {
+    schedule();
+  }
 };
+
+const discardWorker = () => {
+  const failed = worker;
+  worker = undefined;
+  failed?.terminate();
+};
+
+const recover = (job: Job) => {
+  if (pending !== job) return;
+  discardWorker();
+  const visible = sources.has(job.source);
+  const { request } = job.task;
+  // Only a first syntax chunk can be retried on a worker without grammar state.
+  if (visible && !job.retried && (request.type === 'words' || !request.start)) {
+    clearTimeout(job.timer);
+    send({ source: job.source, task: job.task, retried: true });
+  } else {
+    complete(job, visible ? { type: 'error' } : undefined);
+  }
+};
+
+const getWorker = () => {
+  if (worker) return worker;
+  const instance = new Worker(new URL('./worker.ts', import.meta.url), {
+    type: 'module',
+  });
+  worker = instance;
+  instance.onmessage = ({ data }: MessageEvent<DiffDecorationResponse>) => {
+    if (worker !== instance || !pending) return;
+    if (data.type === 'error') recover(pending);
+    else complete(pending, data);
+  };
+  const onFailure = () => {
+    if (worker !== instance) return;
+    if (pending) recover(pending);
+    else discardWorker();
+  };
+  instance.onerror = onFailure;
+  instance.onmessageerror = onFailure;
+  return instance;
+};
+
+function send(job: Job) {
+  pending = job;
+  try {
+    const instance = getWorker();
+    job.timer = setTimeout(() => recover(job), REQUEST_TIMEOUT_MS);
+    instance.postMessage(job.task.request);
+  } catch {
+    recover(job);
+  }
+}
 
 const pump = () => {
   scheduled = false;
-  if (receive || !sources.size || unavailable) return;
+  if (pending || !sources.size) return;
   const candidates = [...sources]
     .map((source) => ({ source, distance: source.distance() }))
     .sort((a, b) => a.distance - b.distance);
@@ -34,40 +98,18 @@ const pump = () => {
     const task = source.nextTask();
     if (!task) continue;
     sources.add(source);
-    try {
-      if (!worker) {
-        worker = new Worker(new URL('./worker.ts', import.meta.url), {
-          type: 'module',
-        });
-        worker.onmessage = ({ data }: MessageEvent<DiffDecorationResponse>) =>
-          complete(data);
-        worker.onerror = () => {
-          worker?.terminate();
-          worker = undefined;
-          unavailable = true;
-          sources.clear();
-          complete({ type: 'error' });
-        };
-      }
-      receive = task.receive;
-      worker.postMessage(task.request);
-    } catch {
-      unavailable = true;
-      sources.clear();
-      complete({ type: 'error' });
-    }
+    send({ source, task, retried: false });
     return;
   }
 };
 
 function schedule() {
-  if (scheduled || receive || !sources.size || unavailable) return;
+  if (scheduled || pending || !sources.size) return;
   scheduled = true;
   setTimeout(pump, 0);
 }
 
 export const requestDiffDecoration = (source: DiffDecorationSource) => {
-  if (unavailable) return;
   sources.add(source);
   schedule();
 };

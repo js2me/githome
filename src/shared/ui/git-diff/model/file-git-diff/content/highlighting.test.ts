@@ -21,6 +21,78 @@ const nextSyntax = (model: FileDiffHighlighting) => {
   return { request: task.request, receive: task.receive };
 };
 
+it('uses the latest visibility when an offscreen file enters the viewport', () => {
+  let observed: IntersectionObserverCallback | undefined;
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        observed = callback;
+      }
+
+      observe = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
+  const parsed = parseUnifiedDiff('@@ -0,0 +1 @@\n+export const value = 1;');
+  const line = parsed.hunks[0].lines[0];
+  const model = new FileDiffHighlighting({
+    parsed: () => parsed,
+    paths: () => ['model.ts'],
+    theme: () => 'dracula-official',
+  });
+  const ref = model.lineRef(line, null);
+  try {
+    model.attach({ parentElement: {} } as HTMLDivElement);
+    ref({} as HTMLSpanElement);
+    if (!observed) throw new Error('Expected a visibility observer');
+    observed(
+      [
+        { isIntersecting: false },
+        { isIntersecting: true },
+      ] as IntersectionObserverEntry[],
+      {} as IntersectionObserver,
+    );
+    expect(nextSyntax(model).request.lines).toEqual([line.text]);
+  } finally {
+    ref(null);
+    model.attach(null);
+    vi.unstubAllGlobals();
+  }
+});
+
+it('replays a missing grammar without getting stuck on a failed syntax chunk', () => {
+  const lines = Array.from(
+    { length: 40 },
+    (_, i) => `+export const value${i} = ${i};`,
+  );
+  const parsed = parseUnifiedDiff(['@@ -0,0 +1,40 @@', ...lines].join('\n'));
+  const line = parsed.hunks[0].lines[39];
+  const model = new FileDiffHighlighting({
+    parsed: () => parsed,
+    paths: () => ['model.ts'],
+    theme: () => 'dracula-official',
+  });
+  const ref = model.lineRef(line, null);
+  model.attach({ parentElement: {} } as HTMLDivElement);
+  ref({} as HTMLSpanElement);
+  try {
+    nextSyntax(model).receive({ type: 'syntax', tokens: [] });
+    const later = nextSyntax(model);
+    expect(later.request.start).toBe(32);
+    later.receive({ type: 'missing-state' });
+    const replay = nextSyntax(model);
+    expect(replay.request.start).toBe(0);
+    replay.receive({ type: 'syntax', tokens: [] });
+    nextSyntax(model).receive({ type: 'error' });
+    expect(model.getTokens(line)).toBeNull();
+    expect(model.nextTask()).toBeUndefined();
+  } finally {
+    ref(null);
+    model.attach(null);
+  }
+});
+
 it('highlights revealed context with grammar from the hidden file prefix', async () => {
   const theme = 'tokyo-night-light';
   const source = [

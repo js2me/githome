@@ -178,6 +178,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     this.root = element?.parentElement ?? undefined;
     if (!this.root) return;
     let observer: IntersectionObserver | undefined;
+    let attached = true;
     const setVisible = (visible: boolean) => {
       this.visible = visible;
       if (visible) requestDiffDecoration(this);
@@ -186,7 +187,10 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     if (typeof IntersectionObserver === 'undefined') setVisible(true);
     else {
       observer = new IntersectionObserver(
-        ([entry]) => setVisible(entry.isIntersecting),
+        (entries) => {
+          const entry = entries.at(-1);
+          if (attached && entry) setVisible(entry.isIntersecting);
+        },
         { rootMargin: '240px 0px' },
       );
       observer.observe(this.root);
@@ -202,6 +206,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
       );
     });
     this.detach = () => {
+      attached = false;
       observer?.disconnect();
       stop();
       setVisible(false);
@@ -327,22 +332,31 @@ export class FileDiffHighlighting implements DiffDecorationSource {
           runInAction(() => {
             if (!this.root || gen !== this.generation) return;
             if (result.type !== 'syntax') {
-              if (start) this.cursors.delete(stream.id);
-              else this.syntax.set(key, null);
+              this.cursors.delete(stream.id);
+              if (result.type === 'missing-state' && start) return;
+              this.syntax.set(key, null);
+              if (emit) this.storeSyntaxChunk(chunkKeys, []);
               return;
             }
             this.cursors.set(stream.id, start + lines.length);
-            if (!emit) return;
-            for (const [index, item] of chunkKeys.entries()) {
-              if (item !== undefined) {
-                this.syntax.set(item, result.tokens[index] ?? null);
-              }
-            }
-            if (this.syntax.size > CACHE_LINES) {
-              this.trim(this.syntax, this.requestedSyntaxKeys());
-            }
+            if (emit) this.storeSyntaxChunk(chunkKeys, result.tokens);
           }),
       };
+    }
+  }
+
+  private storeSyntaxChunk(
+    keys: readonly (SyntaxLineKey | undefined)[],
+    tokens: SyntaxToken[][],
+  ) {
+    for (const [index, key] of keys.entries()) {
+      const lineTokens = tokens[index];
+      if (key !== undefined && (lineTokens || !this.syntax.has(key))) {
+        this.syntax.set(key, lineTokens ?? null);
+      }
+    }
+    if (this.syntax.size > CACHE_LINES) {
+      this.trim(this.syntax, this.requestedSyntaxKeys());
     }
   }
 

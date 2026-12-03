@@ -19,7 +19,7 @@ const run = async (
   const previous = grammars.get(request.id);
   // An evicted grammar needs its prefix replayed, not a fresh grammar mid-hunk.
   if (request.start && previous?.offset !== request.start)
-    return { type: 'error' };
+    return { type: 'missing-state' };
   const result = await syntaxHighlighter.tokenizeDiffChunk(
     request.lines,
     request.language,

@@ -20,4 +20,5 @@ export type DiffDecorationRequest =
 export type DiffDecorationResponse =
   | { type: 'words'; words: WordDiffSegment[][] }
   | { type: 'syntax'; tokens: SyntaxToken[][] }
+  | { type: 'missing-state' }
   | { type: 'error' };
