@@ -177,4 +177,37 @@ export async function checkAutoReviewComments({
     document.querySelector('.mr-overview-content')?.textContent.includes(text),
   { timeout: 5000 }, overviewReply);
   await expectUnviewed('replying to a file thread from the discussion tab also clears its viewed mark');
+
+  const settings = 'dialog[aria-labelledby="settings-title"][open]';
+  const reviewSection = 'section[aria-labelledby="settings-review"]';
+  const textInput = `${reviewSection} input[placeholder="Доп. сообщение (необязательно)"]`;
+  const openReviewSettings = async () => {
+    await page.click('.workbench-header button[aria-label="Настройки"]');
+    await clickText(`${settings} nav`, 'Ревью');
+    await page.waitForSelector(textInput, { visible: true, timeout: 5000 });
+  };
+  const chooseEmoji = async emoji => {
+    await page.click(`${reviewSection} button[aria-haspopup="dialog"]`);
+    await clickText(`${reviewSection} [role="dialog"]`, emoji);
+  };
+  const customMessage = '✅ Проверяю изменения';
+  await openReviewSettings();
+  await chooseEmoji('✅');
+  await page.locator(textInput).fill('Проверяю изменения');
+  await page.click(`${settings} button[aria-label="Закрыть настройки"]`);
+  await page.click(`${button(change)}[aria-pressed="false"]`);
+  await waitForMark(change, true);
+  check('custom review message is written above the existing review metadata',
+    Boolean(getReviewBody()?.startsWith(`${customMessage}\n\n<!-- githome-reviewed-files:v1`) &&
+      getReviewBody()?.includes(otherChange.new_path)));
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForMark(change, true);
+  await openReviewSettings();
+  check('review message settings survive reload', await page.$eval(textInput, input =>
+    input.value === 'Проверяю изменения' &&
+    input.closest('fieldset').querySelector('button[aria-haspopup="dialog"]').textContent === '✅'));
+  await chooseEmoji('👀');
+  await page.locator(textInput).fill('');
+  await page.click(`${settings} button[aria-label="Закрыть настройки"]`);
 }

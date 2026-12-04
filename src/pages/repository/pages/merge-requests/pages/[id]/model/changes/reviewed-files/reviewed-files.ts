@@ -10,6 +10,7 @@ import {
   getFileReviewFingerprint,
   getReviewedFilePath,
 } from '@/shared/lib/reviewed-files/fingerprint';
+import { getReviewMessage } from '@/shared/lib/reviewed-files/message-settings';
 import {
   compareDiscussionCursors,
   mergeReviewActivity,
@@ -249,6 +250,7 @@ export class ReviewedFiles {
       context: {
         readNote: () =>
           this.scope === scope ? this.note : (batch.note ?? initialNote),
+        getMessage: getReviewMessage,
         lookup: {
           key: JSON.stringify([
             'githome-reviewed-files',

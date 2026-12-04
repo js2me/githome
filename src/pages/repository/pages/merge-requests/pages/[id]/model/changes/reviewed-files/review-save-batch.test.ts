@@ -15,15 +15,19 @@ const note = (body: string): GitLabNoteDC => ({
   updated_at: '',
 });
 
-function setup(lookup?: {
-  key: string;
-  find: () => Promise<GitLabNoteDC | undefined>;
-}) {
+function setup(
+  lookup?: {
+    key: string;
+    find: () => Promise<GitLabNoteDC | undefined>;
+  },
+  getMessage?: () => string,
+) {
   const batch = new ReviewSaveBatch<GitLabNoteDC>();
   const saveNote = vi.fn(async (body: string, _id?: number) => note(body));
   const context = {
     readNote: () => batch.note,
     lookup,
+    getMessage,
     saveNote,
     onSaved: () => undefined,
   };
@@ -109,6 +113,23 @@ describe('review save batch', () => {
     expect(
       readReviewedFiles(batch.note?.body ?? '')?.map(({ path }) => path),
     ).toEqual(['remote', 'new']);
+  });
+
+  it('edits the same note when the visible message changes', async () => {
+    let message = '🚀 Взял в ревью';
+    const { batch, enqueue, saveNote } = setup(undefined, () => message);
+    enqueue('a');
+    await vi.runAllTimersAsync();
+    expect(readReviewNote(batch.note?.body ?? '')?.message).toBe(message);
+
+    message = '🔍 Смотрю изменения';
+    enqueue('a');
+    await vi.runAllTimersAsync();
+    expect(saveNote.mock.calls[1]).toEqual([batch.note?.body, 7]);
+    expect(readReviewNote(batch.note?.body ?? '')).toMatchObject({
+      message,
+      files: [{ path: 'a' }],
+    });
   });
 
   it('serializes first writes from two clients sharing a lock', async () => {

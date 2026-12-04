@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import type { AppSettings } from '../../../model/app-settings';
+import { ReviewMessageEmojiPicker } from './review/message-emoji-picker';
 
 export const ReviewSettings = observer(({ model }: { model: AppSettings }) => (
   <section aria-labelledby="settings-review">
@@ -25,5 +26,28 @@ export const ReviewSettings = observer(({ model }: { model: AppSettings }) => (
         }
       />
     </label>
+    <fieldset className="glass-panel mt-4 rounded-xl px-4 py-4">
+      <legend className="sr-only">{t('settings.reviewSystemMessage')}</legend>
+      <div aria-hidden className="mb-2 font-semibold text-sm">
+        {t('settings.reviewSystemMessage')}
+      </div>
+      <div className="flex items-center gap-2">
+        <ReviewMessageEmojiPicker
+          value={model.reviewMessageEmoji}
+          onChange={model.setReviewMessageEmoji}
+        />
+        <input
+          type="text"
+          className="glass-input h-10 min-w-0 flex-1 rounded-lg px-3 text-sm"
+          aria-label={t('settings.reviewSystemMessageText')}
+          placeholder={t('settings.reviewSystemMessageText')}
+          value={model.reviewMessageText}
+          onChange={(event) => model.setReviewMessageText(event.target.value)}
+        />
+      </div>
+      <p className="mt-2 text-fg-muted text-sm">
+        {t('settings.reviewSystemMessageDescription')}
+      </p>
+    </fieldset>
   </section>
 ));

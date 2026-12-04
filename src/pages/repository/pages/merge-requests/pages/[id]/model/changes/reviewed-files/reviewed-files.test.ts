@@ -51,6 +51,16 @@ describe('review note', () => {
     expect(readReviewedFiles(formatReviewedFiles([]))).toEqual([]);
   });
 
+  it('finds a customized review note by its hidden marker, not its message', () => {
+    const message = '🚀 Взял в ревью';
+    const custom = formatReviewedFiles([file], undefined, message);
+    expect(readReviewNote(custom)).toMatchObject({ message, files: [file] });
+    expect(readReviewNote(message)).toBeNull();
+    expect(
+      findReviewedFilesNote([discussion(20, 1, custom, false)], 1)?.id,
+    ).toBe(20);
+  });
+
   it('finds the latest valid top-level note of the current reviewer, even after a reply', () => {
     const replied = discussion(8, 1, body, false);
     replied.notes.push(discussion(11, 2, 'ready for review').notes[0]);
@@ -82,6 +92,7 @@ describe('review note', () => {
     expect(readReviewNote(next)).toEqual({
       files: [file],
       activity: { openedAt, seen },
+      message: '👀',
     });
     expect(findReviewedFilesNote([discussion(42, 1, next)], 1)?.body).toBe(
       next,

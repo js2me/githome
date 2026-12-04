@@ -36,6 +36,7 @@ type ReviewNote = { id: number; body: string };
 
 type SaveContext<Note extends ReviewNote> = {
   readNote: () => Note | undefined;
+  getMessage?: () => string;
   lookup?: {
     key: string;
     find: () => Promise<Note | undefined>;
@@ -123,9 +124,13 @@ export class ReviewSaveBatch<Note extends ReviewNote> {
           previous?.activity,
           queuedActivity,
         );
-        const body = formatReviewedFiles(files.values(), activity);
+        const message = context.getMessage?.() ?? previous?.message;
+        const body = formatReviewedFiles(files.values(), activity, message);
+        const priorBody =
+          note?.body ??
+          formatReviewedFiles(savedFiles, previous?.activity, message);
         const saved =
-          body !== formatReviewedFiles(savedFiles, previous?.activity)
+          body !== priorBody
             ? await context.saveNote(body, note?.id)
             : undefined;
         if (saved && (!Number.isSafeInteger(saved.id) || saved.body !== body)) {

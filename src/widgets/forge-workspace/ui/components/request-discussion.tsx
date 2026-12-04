@@ -1,9 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import {
-  REVIEWED_FILES_EMOJI,
-  readReviewedFiles,
-} from '@/shared/lib/reviewed-files/note';
+import { readReviewNote } from '@/shared/lib/reviewed-files/note';
 import { Markdown } from '@/shared/ui/markdown/ui';
 import type { ForgeWorkspaceVM } from '../../model/vm';
 import { ForgeLoadMore } from './load-more';
@@ -25,11 +22,7 @@ export const ForgeRequestDiscussion = observer(
             <li className="glass-control rounded-lg p-3" key={comment.id}>
               <p className="font-semibold text-sm">{comment.author?.name}</p>
               <Markdown
-                text={
-                  readReviewedFiles(comment.body)
-                    ? REVIEWED_FILES_EMOJI
-                    : comment.body
-                }
+                text={readReviewNote(comment.body)?.message ?? comment.body}
               />
             </li>
           ))}

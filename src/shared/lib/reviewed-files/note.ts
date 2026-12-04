@@ -1,6 +1,6 @@
 export const REVIEWED_FILES_EMOJI = '👀';
 const MARKER = 'githome-reviewed-files:v1';
-const PREFIX = `${REVIEWED_FILES_EMOJI}\n\n<!-- ${MARKER}\n`;
+const MARKER_START = `<!-- ${MARKER}\n`;
 const SUFFIX = '\n-->';
 
 export interface ReviewedFile {
@@ -37,12 +37,20 @@ export const mergeReviewActivity = (
 
 export const readReviewNote = (body: string) => {
   const value = body.trim();
-  if (!value.startsWith(PREFIX) || !value.endsWith(SUFFIX)) {
+  const markerIndex = value.lastIndexOf(MARKER_START);
+  const beforeMarker = value.slice(0, markerIndex);
+  if (
+    markerIndex < 0 ||
+    (markerIndex > 0 && !beforeMarker.endsWith('\n\n')) ||
+    !value.endsWith(SUFFIX)
+  ) {
     return null;
   }
 
   try {
-    const payload = JSON.parse(value.slice(PREFIX.length, -SUFFIX.length)) as {
+    const payload = JSON.parse(
+      value.slice(markerIndex + MARKER_START.length, -SUFFIX.length),
+    ) as {
       f?: unknown;
       o?: unknown;
       s?: unknown;
@@ -80,7 +88,11 @@ export const readReviewNote = (body: string) => {
           ? [seen[0], seen[1]]
           : undefined,
     };
-    return { files: files as ReviewedFile[], activity };
+    return {
+      files: files as ReviewedFile[],
+      activity,
+      message: beforeMarker.trimEnd(),
+    };
   } catch {
     return null;
   }
@@ -92,6 +104,7 @@ export const readReviewedFiles = (body: string) =>
 export const formatReviewedFiles = (
   files: Iterable<ReviewedFile>,
   activity?: ReviewActivity,
+  message = REVIEWED_FILES_EMOJI,
 ) => {
   const list = [...files];
   const json = JSON.stringify(
@@ -101,5 +114,5 @@ export const formatReviewedFiles = (
   )
     .replaceAll('<', '\\u003c')
     .replaceAll('>', '\\u003e');
-  return `${PREFIX}${json}${SUFFIX}`;
+  return `${message}\n\n${MARKER_START}${json}${SUFFIX}`;
 };

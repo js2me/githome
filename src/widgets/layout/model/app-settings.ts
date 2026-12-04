@@ -17,6 +17,11 @@ import {
   wrapSourceCodeKey,
 } from '@/shared/lib/code-view-preferences';
 import type { MessageKey } from '@/shared/lib/i18n';
+import {
+  isReviewMessageEmoji,
+  reviewMessageEmojiKey,
+  reviewMessageTextKey,
+} from '@/shared/lib/reviewed-files/message-settings';
 import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
 import type { SystemLinksState } from '@/shared/lib/system-links/types';
 import type { ThemePreference } from '@/shared/lib/theme/theme-manager';
@@ -176,6 +181,26 @@ export class AppSettings {
   @actionBound
   setResolveOwnThreadsOnApproval(enabled: boolean) {
     resolveOwnThreadsOnApprovalKey.value = enabled;
+  }
+
+  @computed
+  get reviewMessageEmoji() {
+    return reviewMessageEmojiKey.value;
+  }
+
+  @actionBound
+  setReviewMessageEmoji(emoji: string) {
+    if (isReviewMessageEmoji(emoji)) reviewMessageEmojiKey.value = emoji;
+  }
+
+  @computed
+  get reviewMessageText() {
+    return reviewMessageTextKey.value;
+  }
+
+  @actionBound
+  setReviewMessageText(text: string) {
+    reviewMessageTextKey.value = text;
   }
 
   getCodeSyntaxTheme(mode: CodeColorMode) {

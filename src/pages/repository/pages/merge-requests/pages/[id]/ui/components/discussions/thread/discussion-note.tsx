@@ -5,10 +5,7 @@ import {
   getDiscussionNoteKey,
 } from '@/shared/lib/gitlab/discussions/note-permissions';
 import { t } from '@/shared/lib/i18n';
-import {
-  REVIEWED_FILES_EMOJI,
-  readReviewedFiles,
-} from '@/shared/lib/reviewed-files/note';
+import { readReviewNote } from '@/shared/lib/reviewed-files/note';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
@@ -145,9 +142,7 @@ export const DiscussionNote = withPropsViewModel(
           ) : (
             <GitLabMarkdown
               {...markdownScope}
-              text={
-                readReviewedFiles(note.body) ? REVIEWED_FILES_EMOJI : note.body
-              }
+              text={readReviewNote(note.body)?.message ?? note.body}
               className="min-w-0 max-w-full text-fg-default"
             />
           )}
