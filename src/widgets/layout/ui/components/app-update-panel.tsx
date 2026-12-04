@@ -14,15 +14,31 @@ const updateActions: Partial<Record<AppUpdateStatus, MessageKey>> = {
 };
 
 export const AppUpdatePanel = observer(({ model }: { model: AppUpdates }) => {
-  const { status, version, nextVersion, progress, messageKey } = model.state;
+  const {
+    status,
+    version,
+    nextVersion,
+    progress,
+    messageKey,
+    canDowngrade,
+    isDowngrade,
+  } = model.state;
   const statusText = messageKey
     ? t(messageKey)
     : {
         idle: t('updates.checkWhetherANewerVersionOfGithome'),
         checking: t('updates.checkingGithubReleases'),
-        available: t('updates.theUpdateIsReadyToDownload'),
+        available: t(
+          isDowngrade
+            ? 'updates.previousVersionAvailable'
+            : 'updates.theUpdateIsReadyToDownload',
+        ),
         downloading: t('updates.downloadingUpdate', { v1: progress ?? 0 }),
-        ready: t('updates.theUpdateIsDownloadedAndReadyTo'),
+        ready: t(
+          isDowngrade
+            ? 'updates.previousVersionReady'
+            : 'updates.theUpdateIsDownloadedAndReadyTo',
+        ),
         installing: t('updates.finishingTheInstallation'),
         current: t('updates.youHaveTheLatestVersion'),
         manual: '',
@@ -46,7 +62,13 @@ export const AppUpdatePanel = observer(({ model }: { model: AppUpdates }) => {
           </div>
           {nextVersion && (
             <div>
-              <dt className="text-fg-muted">{t('updates.newVersion')}</dt>
+              <dt className="text-fg-muted">
+                {t(
+                  isDowngrade
+                    ? 'updates.previousVersion'
+                    : 'updates.newVersion',
+                )}
+              </dt>
               <dd className="mt-1 font-mono font-semibold">{nextVersion}</dd>
             </div>
           )}
@@ -82,8 +104,20 @@ export const AppUpdatePanel = observer(({ model }: { model: AppUpdates }) => {
             >
               {model.isAndroid && status === 'ready'
                 ? t('updates.installUpdate')
-                : t(updateActions[status] ?? 'updates.checkForUpdates')}
+                : isDowngrade && status === 'available'
+                  ? t('updates.downloadPreviousVersion')
+                  : t(updateActions[status] ?? 'updates.checkForUpdates')}
             </button>
+            {canDowngrade && status !== 'ready' && !isDowngrade && (
+              <button
+                type="button"
+                disabled={model.isBusy}
+                onClick={() => void model.downgrade()}
+                className="glass-control rounded-lg px-3.5 py-2 font-semibold text-sm"
+              >
+                {t('updates.downgrade')}
+              </button>
+            )}
             <a
               href={releasesUrl}
               target="_blank"

@@ -1,8 +1,8 @@
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { compareStableVersions, stableTag } from './stable-version';
 export const releasesUrl = 'https://github.com/js2me/githome/releases/latest';
 const latestReleaseApi =
   'https://api.github.com/repos/js2me/githome/releases/latest';
-const stableTag = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 export interface AndroidUpdateAsset {
   tag: string;
@@ -37,15 +37,7 @@ export async function getLatestRelease(): Promise<GitHubRelease> {
 }
 
 export function isNewerRelease(tag: string, installedVersion: string): boolean {
-  const latest = stableTag.exec(tag);
-  const installed = stableTag.exec(installedVersion);
-  if (!latest || !installed) return false;
-
-  for (let i = 1; i <= 3; i++) {
-    const difference = Number(latest[i]) - Number(installed[i]);
-    if (difference !== 0) return difference > 0;
-  }
-  return false;
+  return compareStableVersions(tag, installedVersion) === 1;
 }
 
 export function getAndroidUpdateAsset(

@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld("githomeDesktop", {
   updates: {
     getState: () => ipcRenderer.invoke("app-update:get-state"),
     check: () => ipcRenderer.invoke("app-update:check"),
+    downgrade: () => ipcRenderer.invoke("app-update:downgrade"),
     download: () => ipcRenderer.invoke("app-update:download"),
     install: () => ipcRenderer.invoke("app-update:install"),
     subscribe: (listener: (state: AppUpdateState) => void) => {

@@ -9,6 +9,7 @@ export type UpdateMessageKey =
   | 'updates.desktopInstallFailed'
   | 'updates.desktopManualRelease'
   | 'updates.desktopPackagedOnly'
+  | 'updates.downgradeFetchFailed'
   | 'updates.downloadFailed'
   | 'updates.installIncomplete'
   | 'updates.installPermissionRequired'
@@ -16,6 +17,7 @@ export type UpdateMessageKey =
   | 'updates.installerOpenFailed'
   | 'updates.installersForTheNewVersionAreAvailable'
   | 'updates.invalidApk'
+  | 'updates.noPreviousRelease'
   | 'updates.thisReleaseDoesNotHaveAnApk';
 
 export type AppUpdateStatus =
@@ -33,6 +35,8 @@ export interface AppUpdateState {
   status: AppUpdateStatus;
   version: string;
   nextVersion?: string;
+  canDowngrade?: boolean;
+  isDowngrade?: boolean;
   progress?: number;
   messageKey?: UpdateMessageKey;
 }
@@ -40,6 +44,7 @@ export interface AppUpdateState {
 export interface AppUpdateApi {
   getState(): Promise<AppUpdateState>;
   check(): Promise<void>;
+  downgrade(): Promise<void>;
   download(): Promise<void>;
   install(): Promise<void>;
   subscribe(listener: (state: AppUpdateState) => void): () => void;

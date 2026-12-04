@@ -14,6 +14,7 @@ import {
   isNewerRelease,
 } from '@/shared/lib/app-update/github-release';
 import type {
+  AppUpdateApi,
   AppUpdateState,
   UpdateMessageKey,
 } from '@/shared/lib/app-update/types';
@@ -91,19 +92,19 @@ export class AppUpdates {
   async perform() {
     if (this.isBusy) return;
     const { status, version, nextVersion } = this.state;
+    if (this.desktop) {
+      return this.performDesktop(
+        status === 'ready'
+          ? 'install'
+          : status === 'available'
+            ? 'download'
+            : 'check',
+      );
+    }
     this.isInvoking = true;
 
     try {
-      if (this.desktop) {
-        const command =
-          status === 'ready'
-            ? 'install'
-            : status === 'available'
-              ? 'download'
-              : 'check';
-        await this.desktop[command]();
-        this.setState(await this.desktop.getState());
-      } else if (this.isAndroid && status === 'ready') {
+      if (this.isAndroid && status === 'ready') {
         this.setState({ status: 'installing', version, nextVersion });
         const { code } = await androidUpdater.install();
         this.setState({
@@ -158,6 +159,41 @@ export class AppUpdates {
           (this.isAndroid && code && Object.hasOwn(androidMessages, code)
             ? androidMessages[code]
             : undefined) ?? 'updates.couldNotUpdateGithomeCheckYourConnection',
+      });
+    } finally {
+      runInAction(() => {
+        this.isInvoking = false;
+      });
+    }
+  }
+
+  @actionBound
+  async downgrade() {
+    if (this.isBusy || !this.state.canDowngrade) return;
+    await this.performDesktop('downgrade');
+  }
+
+  private async performDesktop(
+    command: keyof Pick<
+      AppUpdateApi,
+      'check' | 'downgrade' | 'download' | 'install'
+    >,
+  ) {
+    if (!this.desktop) return;
+    this.isInvoking = true;
+    try {
+      await this.desktop[command]();
+      this.setState(await this.desktop.getState());
+    } catch {
+      const { version, canDowngrade, isDowngrade } = this.state;
+      this.setState({
+        status: 'error',
+        version,
+        canDowngrade,
+        messageKey:
+          command === 'downgrade' || isDowngrade
+            ? 'updates.downgradeFetchFailed'
+            : 'updates.couldNotUpdateGithomeCheckYourConnection',
       });
     } finally {
       runInAction(() => {
