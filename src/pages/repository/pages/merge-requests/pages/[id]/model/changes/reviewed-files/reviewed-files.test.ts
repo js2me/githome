@@ -51,16 +51,24 @@ describe('review note', () => {
     expect(readReviewedFiles(formatReviewedFiles([]))).toEqual([]);
   });
 
-  it('finds only the latest valid plain note of the current reviewer', () => {
+  it('finds the latest valid top-level note of the current reviewer, even after a reply', () => {
+    const replied = discussion(8, 1, body, false);
+    replied.notes.push(discussion(11, 2, 'ready for review').notes[0]);
+    const unrelated = discussion(10, 2, 'A different conversation', false);
+    unrelated.notes.push(discussion(12, 1).notes[0]);
     const notes = [
       discussion(6, 2),
       discussion(7, 1, '👀'),
-      discussion(8, 1, body, false),
+      replied,
+      unrelated,
       discussion(9, 1, body.replace(file.fingerprint, 'invalid')),
       discussion(5, 1),
       discussion(4, 1),
     ];
-    expect(findReviewedFilesNote(notes, 1)?.id).toBe(5);
+    expect(findReviewedFilesNote(notes, 1)?.id).toBe(8);
+    expect(findReviewedFilesNote([...notes, discussion(13, 1)], 1)?.id).toBe(
+      13,
+    );
     expect(findReviewedFilesNote(notes, 2)?.id).toBe(6);
     expect(findReviewedFilesNote(notes, null)).toBeUndefined();
     expect(readReviewedFiles(body.replace('[{', '[null,{'))).toBeNull();

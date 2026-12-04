@@ -17,6 +17,8 @@ export const getMergeRequestDiscussions = async (
     `/projects/${project.id}/merge_requests/${mergeRequestIid}/discussions`,
     { sort: 'asc' },
     signal,
+    undefined,
+    'no-store',
   );
 
   return discussions

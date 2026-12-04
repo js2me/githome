@@ -4,6 +4,7 @@ import {
   type GitLabNoteDC,
   gitlabApi,
 } from '@/shared/api/gitlab';
+import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import {
   getFileReviewFingerprint,
@@ -237,7 +238,8 @@ export class ReviewedFiles {
     const connection = this.options.globals.stores.settings.activeConnection;
     const mr = this.options.params();
     const scope = this.scope;
-    if (!connection || !mr || !this.isReady) return;
+    const userId = this.info.currentUserId;
+    if (!connection || !mr || userId === null || !this.isReady) return;
 
     const batch = this.batch ?? new ReviewSaveBatch<GitLabNoteDC>();
     if (!this.batch) this.batches.set(scope, batch);
@@ -247,6 +249,24 @@ export class ReviewedFiles {
       context: {
         readNote: () =>
           this.scope === scope ? this.note : (batch.note ?? initialNote),
+        lookup: {
+          key: JSON.stringify([
+            'githome-reviewed-files',
+            normalizeGitlabBaseUrl(connection.gitlabUrl),
+            mr.project.id,
+            mr.mergeRequestIid,
+            userId,
+          ]),
+          find: async () =>
+            findReviewedFilesNote(
+              await gitlabApi.getMergeRequestDiscussions(
+                connection,
+                mr.project,
+                mr.mergeRequestIid,
+              ),
+              userId,
+            ),
+        },
         saveNote: (body: string, id?: number) =>
           gitlabApi.saveMergeRequestNote(
             connection,

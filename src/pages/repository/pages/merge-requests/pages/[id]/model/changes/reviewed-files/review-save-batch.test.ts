@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import {
+  formatReviewedFiles,
   readReviewedFiles,
   readReviewNote,
 } from '@/shared/lib/reviewed-files/note';
@@ -14,11 +15,15 @@ const note = (body: string): GitLabNoteDC => ({
   updated_at: '',
 });
 
-function setup() {
+function setup(lookup?: {
+  key: string;
+  find: () => Promise<GitLabNoteDC | undefined>;
+}) {
   const batch = new ReviewSaveBatch<GitLabNoteDC>();
   const saveNote = vi.fn(async (body: string, _id?: number) => note(body));
   const context = {
     readNote: () => batch.note,
+    lookup,
     saveNote,
     onSaved: () => undefined,
   };
@@ -85,6 +90,74 @@ describe('review save batch', () => {
     expect(
       readReviewedFiles(batch.note?.body ?? '')?.map(({ path }) => path),
     ).toEqual(['b']);
+  });
+
+  it('merges into a note found on the server but missing from the local cache', async () => {
+    const existing = note(
+      formatReviewedFiles([
+        { path: 'remote', commit: 'head', fingerprint: 'a'.repeat(64) },
+      ]),
+    );
+    const { batch, enqueue, saveNote } = setup({
+      key: 'recovered-note',
+      find: async () => existing,
+    });
+    enqueue('new');
+    await vi.runAllTimersAsync();
+
+    expect(saveNote).toHaveBeenCalledExactlyOnceWith(batch.note?.body, 7);
+    expect(
+      readReviewedFiles(batch.note?.body ?? '')?.map(({ path }) => path),
+    ).toEqual(['remote', 'new']);
+  });
+
+  it('serializes first writes from two clients sharing a lock', async () => {
+    let serverNote: GitLabNoteDC | undefined;
+    const lookup = { key: 'same-review', find: async () => serverNote };
+    const first = setup(lookup);
+    const second = setup(lookup);
+    let finishCreate!: () => void;
+    first.saveNote.mockImplementationOnce(
+      (body) =>
+        new Promise((resolve) => {
+          finishCreate = () => {
+            serverNote = note(body);
+            resolve(serverNote);
+          };
+        }),
+    );
+
+    first.enqueue('a');
+    await vi.runAllTimersAsync();
+    second.enqueue('b');
+    await vi.runAllTimersAsync();
+    expect(second.saveNote).not.toHaveBeenCalled();
+
+    finishCreate();
+    await vi.runAllTimersAsync();
+    expect(first.saveNote.mock.calls[0]?.[1]).toBeUndefined();
+    expect(second.saveNote).toHaveBeenCalledExactlyOnceWith(
+      second.batch.note?.body,
+      7,
+    );
+    expect(
+      readReviewedFiles(second.batch.note?.body ?? '')?.map(({ path }) => path),
+    ).toEqual(['a', 'b']);
+  });
+
+  it('does not create a note if the server lookup fails', async () => {
+    const error = new Error('offline');
+    const { batch, enqueue, saveNote } = setup({
+      key: 'failed-lookup',
+      find: async () => {
+        throw error;
+      },
+    });
+    enqueue('a');
+    await vi.runAllTimersAsync();
+
+    expect(saveNote).not.toHaveBeenCalled();
+    expect(batch.failure?.error).toBe(error);
   });
 
   it('serializes discussion activity and file marks without losing either', async () => {

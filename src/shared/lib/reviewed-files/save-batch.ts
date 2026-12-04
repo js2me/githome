@@ -9,6 +9,21 @@ import {
 } from './note';
 
 const BATCH_WINDOW_MS = 300;
+const localNoteLocks = new Map<string, Promise<void>>();
+
+const withReviewNoteLock = async (key: string, run: () => Promise<void>) => {
+  const locks = globalThis.navigator?.locks;
+  if (locks) return locks.request(key, run);
+
+  const task = (localNoteLocks.get(key) ?? Promise.resolve()).then(run);
+  const tail = task.catch(() => undefined);
+  localNoteLocks.set(key, tail);
+  try {
+    await task;
+  } finally {
+    if (localNoteLocks.get(key) === tail) localNoteLocks.delete(key);
+  }
+};
 
 type ReviewChange = {
   reviewed: boolean;
@@ -21,6 +36,10 @@ type ReviewNote = { id: number; body: string };
 
 type SaveContext<Note extends ReviewNote> = {
   readNote: () => Note | undefined;
+  lookup?: {
+    key: string;
+    find: () => Promise<Note | undefined>;
+  };
   saveNote: (body: string, id?: number) => Promise<Note>;
   onSaved: () => void;
 };
@@ -82,38 +101,58 @@ export class ReviewSaveBatch<Note extends ReviewNote> {
           result: await change.file,
         })),
       );
-      const note = context.readNote();
-      const previous = note ? readReviewNote(note.body) : null;
-      const savedFiles = previous?.files ?? [];
-      const files = new Map(savedFiles.map((file) => [file.path, file]));
-      for (const { path, change, result } of prepared) {
-        if (this.pending.get(path) !== change) continue;
-        if (result.status === 'rejected') {
-          runInAction(() => this.finish(path, change, result.reason));
-          continue;
+      const persist = async (note: Note | undefined, recovered = false) => {
+        const previous = note ? readReviewNote(note.body) : null;
+        const savedFiles = previous?.files ?? [];
+        const files = new Map(savedFiles.map((file) => [file.path, file]));
+        for (const { path, change, result } of prepared) {
+          if (this.pending.get(path) !== change) continue;
+          if (result.status === 'rejected') {
+            runInAction(() => this.finish(path, change, result.reason));
+            continue;
+          }
+          complete.set(path, change);
+          if (result.value) {
+            files.set(path, result.value);
+          } else {
+            files.delete(path);
+          }
         }
-        complete.set(path, change);
-        if (result.value) {
-          files.set(path, result.value);
-        } else {
-          files.delete(path);
-        }
-      }
 
-      const activity = mergeReviewActivity(previous?.activity, queuedActivity);
-      const body = formatReviewedFiles(files.values(), activity);
-      const saved =
-        body !== formatReviewedFiles(savedFiles, previous?.activity)
-          ? await context.saveNote(body, note?.id)
-          : undefined;
-      if (saved && (!Number.isSafeInteger(saved.id) || saved.body !== body)) {
-        throw new LocalizedError('review.couldNotSaveTheViewedStatus');
+        const activity = mergeReviewActivity(
+          previous?.activity,
+          queuedActivity,
+        );
+        const body = formatReviewedFiles(files.values(), activity);
+        const saved =
+          body !== formatReviewedFiles(savedFiles, previous?.activity)
+            ? await context.saveNote(body, note?.id)
+            : undefined;
+        if (saved && (!Number.isSafeInteger(saved.id) || saved.body !== body)) {
+          throw new LocalizedError('review.couldNotSaveTheViewedStatus');
+        }
+        runInAction(() => {
+          if (saved || recovered) this.note = saved ?? note;
+          for (const [path, change] of complete) this.finish(path, change);
+        });
+        if (saved || recovered) context.onSaved();
+      };
+
+      const note = context.readNote();
+      const lookup = context.lookup;
+      if (note || !lookup) {
+        await persist(note);
+      } else {
+        await withReviewNoteLock(lookup.key, async () => {
+          const current = context.readNote();
+          if (current) {
+            await persist(current);
+          } else {
+            const existing = await lookup.find();
+            await persist(existing, existing !== undefined);
+          }
+        });
       }
-      runInAction(() => {
-        if (saved) this.note = saved;
-        for (const [path, change] of complete) this.finish(path, change);
-      });
-      if (saved) context.onSaved();
     } catch (error) {
       runInAction(() => {
         for (const [path, change] of changes) this.finish(path, change, error);

@@ -47,6 +47,7 @@ export const fetchPaginatedItems = async <T extends { id: string | number }>(
   query: Record<string, string | number | boolean>,
   signal?: AbortSignal,
   onProgress?: (items: Iterable<T>) => void,
+  cache?: RequestCache,
 ): Promise<T[]> => {
   const items = new Map<T['id'], T>();
 
@@ -56,6 +57,7 @@ export const fetchPaginatedItems = async <T extends { id: string | number }>(
       connection,
       buildGitlabPath(path, { ...query, per_page: perPage, page }),
       signal,
+      cache ? { cache } : undefined,
     );
     const batch: T[] = await response.json();
     signal?.throwIfAborted();

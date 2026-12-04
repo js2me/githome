@@ -11,7 +11,6 @@ export const findReviewedFilesNote = (
     for (const discussion of discussions) {
       const note = discussion.notes[0];
       if (
-        discussion.individual_note &&
         note?.author?.id === userId &&
         !note.system &&
         (!latest || note.id > latest.id) &&
