@@ -2,3 +2,11 @@
   top: auto;
   bottom: calc(100% + 6px);
 }
+
+.mr-reviewer-popup {
+  padding: 0;
+}
+
+.mr-approval-menu {
+  padding: 0;
+}

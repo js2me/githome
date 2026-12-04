@@ -46,8 +46,10 @@ export const MetadataPopup = observer(
         <Popup.Panel
           ariaLabel={label}
           className={cn(
-            'start-0 mr-metadata-popup max-h-[min(22rem,45dvh)] w-[min(18rem,100cqi)] space-y-2 overflow-y-auto overscroll-contain p-2',
-            compact ? 'mr-label-popup' : 'mr-reviewer-popup',
+            'start-0 mr-metadata-popup',
+            compact
+              ? 'mr-label-popup max-h-[min(22rem,45dvh)] w-[min(18rem,100cqi)] space-y-2 overflow-y-auto overscroll-contain p-2'
+              : 'mr-reviewer-popup flex max-h-[min(26rem,45dvh)] w-[min(24rem,100cqi)] flex-col',
             model.pickerAbove && 'mr-metadata-popup--above',
           )}
         >

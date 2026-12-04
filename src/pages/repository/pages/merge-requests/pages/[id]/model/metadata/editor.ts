@@ -53,6 +53,7 @@ export class MrMetadataEditor {
   @observable accessor field: Field | null = null;
   @observable accessor search = '';
   @observable accessor ruleId = '';
+  @observable accessor rulePickerOpen = false;
   @observable private accessor remoteSearch = '';
   @observable accessor busy = false;
   @observable private accessor actionError: {
@@ -243,29 +244,99 @@ export class MrMetadataEditor {
   }
 
   @actionBound
+  toggleRulePicker() {
+    this.rulePickerOpen = !this.rulePickerOpen;
+  }
+
+  @actionBound
+  closeRulePicker() {
+    this.rulePickerOpen = false;
+  }
+
+  @actionBound
   selectRule(id: string) {
     this.ruleId = id;
+    this.closeRulePicker();
+  }
+
+  private get reviewerSearch() {
+    return this.search.trim().replace(/^@/, '');
+  }
+
+  get reviewerSearchPending() {
+    return !this.selectedRule && this.reviewerSearch !== this.remoteSearch;
+  }
+
+  private matchesReviewer(user: GitLabUserDC) {
+    const query = this.reviewerSearch.toLocaleLowerCase();
+    return `${user.name} ${user.username}`.toLocaleLowerCase().includes(query);
   }
 
   @computed
-  get usersToShow() {
-    const query = this.remoteSearch.toLocaleLowerCase();
-    const matches = (user: GitLabUserDC) =>
-      `${user.name} ${user.username}`.toLocaleLowerCase().includes(query);
-    if (this.selectedRule) {
-      return (this.selectedRule.eligible_approvers ?? []).filter(matches);
+  get assignedReviewersToShow() {
+    return this.reviewers.filter((user) => this.matchesReviewer(user));
+  }
+
+  @computed
+  private get approvalSuggestions() {
+    const suggestions = new Map<
+      number,
+      { user: GitLabUserDC; rules: string[] }
+    >();
+    for (const rule of this.approvalRules) {
+      const approved = new Set(rule.approved_by?.map(({ id }) => id));
+      if (approved.size >= rule.approvals_required) continue;
+      for (const user of rule.eligible_approvers ?? []) {
+        if (approved.has(user.id)) continue;
+        let suggestion = suggestions.get(user.id);
+        if (!suggestion) {
+          suggestion = { user, rules: [] };
+          suggestions.set(user.id, suggestion);
+        }
+        if (!suggestion.rules.includes(rule.name))
+          suggestion.rules.push(rule.name);
+      }
     }
-    const selected = this.reviewers.filter(matches);
-    return [
-      ...new Map(
-        [
-          ...selected,
-          ...(this.reviewerCandidates.data?.pages.flatMap(
-            (page) => page.items,
-          ) ?? []),
-        ].map((user) => [user.id, user]),
-      ).values(),
-    ];
+    return suggestions;
+  }
+
+  @computed
+  get availableReviewersToShow() {
+    const rule = this.selectedRule;
+    const self = this.profile.data;
+    const users = new Map<number, GitLabUserDC>();
+    const add = (user: GitLabUserDC) => {
+      if (!this.hasReviewer(user.id) && !users.has(user.id)) {
+        users.set(user.id, user);
+      }
+    };
+
+    if (
+      self &&
+      (!rule || rule.eligible_approvers?.some(({ id }) => id === self.id))
+    ) {
+      if (this.matchesReviewer(self)) add(self);
+    }
+    if (rule) {
+      for (const user of rule.eligible_approvers ?? []) {
+        if (this.matchesReviewer(user)) add(user);
+      }
+    } else {
+      if (!this.reviewerSearchPending) {
+        for (const page of this.reviewerCandidates.data?.pages ?? []) {
+          for (const user of page.items) add(user);
+        }
+      }
+      for (const { user } of this.approvalSuggestions.values()) {
+        if (this.matchesReviewer(user)) add(user);
+      }
+    }
+    return [...users.values()]
+      .map((user) => ({
+        user,
+        approvalRules: this.approvalSuggestions.get(user.id)?.rules ?? [],
+      }))
+      .sort((a, b) => b.approvalRules.length - a.approvalRules.length);
   }
 
   @computed
@@ -330,6 +401,7 @@ export class MrMetadataEditor {
     clearTimeout(this.searchTimer);
     this.field = null;
     this.ruleId = '';
+    this.closeRulePicker();
     this.search = '';
     this.remoteSearch = '';
     this.creatingLabel = false;

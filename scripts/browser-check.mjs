@@ -19,6 +19,7 @@
  *         GITHOME_REPOSITORY_OVERVIEW=1 runs only the repository overview checks
  *         GITHOME_MR_LIST_REACTIONS=1 runs only the merge request list reaction checks
  *         GITHOME_MERGE_DIALOG=1 runs only the merge dialog checks
+ *         GITHOME_MR_METADATA=1 runs only the reviewer and label picker checks
  *
  * How it works: injects a fake connection into localStorage
  * (`githome:connections` -> gitlab.mock) and intercepts all
@@ -88,6 +89,7 @@ const groupTreeOnly = process.env.GITHOME_GROUP_TREE === '1';
 const repositoryOverviewOnly = process.env.GITHOME_REPOSITORY_OVERVIEW === '1';
 const mrListReactionsOnly = process.env.GITHOME_MR_LIST_REACTIONS === '1';
 const mergeDialogOnly = process.env.GITHOME_MERGE_DIALOG === '1';
+const mrMetadataOnly = process.env.GITHOME_MR_METADATA === '1';
 let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
@@ -410,7 +412,11 @@ const branchPipeline = {
 };
 let branchOnly = false;
 let historyOnly = false;
-const metadataUsers = [user(501, 'Review Candidate'), user(502, 'Second Reviewer')];
+const metadataUsers = [
+  user(501, 'Review Candidate'),
+  user(502, 'Second Reviewer'),
+  ...Array.from({ length: 12 }, (_, i) => user(503 + i, `Team Member ${i + 1}`)),
+];
 const metadataLabels = [
   { id: 24, name: 'needs tests', color: '#fbca04' },
   { id: 21, name: 'bug', color: '#d73a4a' },
@@ -528,7 +534,11 @@ const route = (url, postData, token, method) => {
     return searchParams.get('scope') === 'created_by_me' ? [projectMrs.find(item => item.iid === 11)] : [mrs[0], betaRequest];
   }
   if (testMrMetadata && p === '/api/v4/projects/1/merge_requests/156/approval_state') {
-    return { rules: [{ id: 41, name: 'Code Owners', approvals_required: 2, approved_by: [], eligible_approvers: [metadataUsers[0]] }] };
+    return { rules: [
+      { id: 41, name: 'Code Owners', approvals_required: 2, approved_by: [], eligible_approvers: [metadataUsers[0]] },
+      { id: 42, name: 'Frontend', approvals_required: 1, approved_by: [metadataUsers[1]], eligible_approvers: [metadataUsers[1], metadataUsers[2]] },
+      { id: 43, name: 'Security', approvals_required: 1, approved_by: [], eligible_approvers: [metadataUsers[0], user(599, 'Security Approver')] },
+    ] };
   }
   if (testMrMetadata && p === '/api/v4/projects/1/users') {
     const term = searchParams.get('search')?.toLowerCase() ?? '';
@@ -1007,7 +1017,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !jobTraceOnly && !jobDiscussionOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly) {
+if (!reviewPerf && !jobTraceOnly && !jobDiscussionOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly && !mrMetadataOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1379,6 +1389,16 @@ const runMergeDialog = async () => {
     check('merging in GitHome', false, error.stack ?? String(error));
   }
 };
+
+if (mrMetadataOnly) {
+  try {
+    await checkMrMetadata();
+    check('MR metadata has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
 
 if (mergeDialogOnly) {
   try {
@@ -4979,6 +4999,7 @@ try {
   testDeploymentActions = false;
 }
 
+async function checkMrMetadata() {
 try {
   testMrMetadata = true;
   await page.setViewport({ width: 1280, height: 800 });
@@ -5014,17 +5035,64 @@ try {
       return document.activeElement === input && Math.abs(bounds.left - anchor.left) < 1 &&
         gap > 0 && gap < 12 && bounds.right <= innerWidth;
     }));
-  const filter = `${reviewerPopup} select`;
-  await page.waitForSelector(`${filter} option[value="41"]`);
-  await page.select(filter, '41');
+  await pick('Team Member 12', false);
+  await pick('Security Approver', false);
+  check('eligible users for unmet rules appear first, even outside the project user results',
+    await page.$eval(reviewerPopup, popup => {
+      const rows = [...popup.querySelectorAll('ul[aria-label="Можно добавить"] button[aria-pressed]')];
+      return rows[0].textContent.includes('Review Candidate') &&
+        rows[0].querySelector('[title="Для одобрения: Code Owners, Security"]')?.textContent === 'Code Owners+1' &&
+        rows[1].textContent.includes('Security Approver') &&
+        rows[1].querySelector('[title="Для одобрения: Security"]')?.textContent === 'Security' &&
+        rows.some(row => row.textContent.endsWith('@team.member.1') && !row.textContent.includes('Для одобрения'));
+    }));
+  check('only the reviewer results scroll, leaving search and the filter in place',
+    await page.$eval(reviewerPopup, popup => {
+      const results = popup.querySelector('.mr-reviewer-results');
+      const input = popup.querySelector('input');
+      const top = input.getBoundingClientRect().top;
+      results.scrollTop = results.scrollHeight;
+      const fixed = results.scrollTop > 0 && popup.scrollTop === 0 && input.getBoundingClientRect().top === top;
+      results.scrollTop = 0;
+      return fixed;
+    }));
+  const filter = `${reviewerPopup} button[data-rule-trigger]`;
+  const ruleMenu = `${reviewerPopup} .mr-approval-menu`;
+  await page.waitForSelector(filter);
+  await page.focus(filter);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForSelector(ruleMenu);
+  check('each rule shows its approval progress before selection', await page.$eval(ruleMenu, menu => {
+    const labels = [...menu.querySelectorAll('button')].map(button => button.textContent.trim());
+    return labels[0] === 'Все кандидаты' && labels[1].includes('0 из 2') && labels[2].includes('1 из 1');
+  }));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(ruleMenu, { hidden: true });
   await pick('Review Candidate', false);
-  check('GitLab approval rules filter eligible reviewers independently of membership',
-    !await page.$eval(reviewerPopup, el => el.textContent.includes('Second Reviewer')) &&
-    await page.$eval(reviewerPopup, el => el.textContent.includes('Одобрения: 0 из 2')));
-  await page.select(filter, '');
+  check('approval rules narrow candidates without hiding assigned reviewers',
+    await page.$eval(reviewerPopup, el =>
+      el.querySelector('ul[aria-label="Назначенные"]').textContent.includes('Second Reviewer') &&
+      !el.querySelector('ul[aria-label="Можно добавить"]').textContent.includes('Team Member') &&
+      el.querySelector('[data-rule-trigger]').getAttribute('aria-label').includes('Одобрения: 0 из 2')));
+  await page.click(filter);
+  await page.waitForSelector(ruleMenu);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(ruleMenu, { hidden: true });
+  check('Escape dismisses only the approval rules and restores focus', await page.$eval(filter, button =>
+    button === document.activeElement && button.getAttribute('aria-expanded') === 'false'));
+  await page.click(filter);
+  await page.waitForSelector(ruleMenu);
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
   await search.type('@review.candidate');
   await page.waitForRequest(req => new URL(req.url()).searchParams.get('search') === 'review.candidate');
-  await choose('Review Candidate', false);
+  await pick('Review Candidate', false);
+  await page.keyboard.press('ArrowDown');
+  check('Arrow Down moves from search to the matching reviewer', await page.evaluate(() =>
+    document.activeElement.matches('button[aria-pressed="false"]') &&
+    document.activeElement.textContent.includes('Review Candidate')));
+  await page.keyboard.press('Enter');
   await pick('Review Candidate', true);
   const candidateRow = '.mr-reviewer button[aria-label="Убрать Review Candidate из ревьюеров"]';
   await page.waitForSelector(candidateRow);
@@ -5164,6 +5232,9 @@ try {
 } finally {
   testMrMetadata = false;
 }
+}
+
+await checkMrMetadata();
 
 try {
   await page.setViewport({ width: 1280, height: 800 });
