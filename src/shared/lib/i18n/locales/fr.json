@@ -654,6 +654,7 @@
   "navigation.gitlabReturnedIncompleteMergeRequestData": "GitLab a renvoyé des données de demande de fusion incomplètes.",
   "navigation.groupPath": "Chemin du groupe",
   "navigation.navigationTree": "Arborescence de navigation",
+  "navigation.newCommits": "Nouveaux commits",
   "navigation.open": "Ouvrir",
   "navigation.open2": "Ouvrir {{v1}}",
   "navigation.openAMergeRequest": "Ouvrir une demande de fusion",

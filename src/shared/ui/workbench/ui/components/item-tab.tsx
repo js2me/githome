@@ -7,6 +7,7 @@ export function WorkbenchItemTab({
   title,
   account,
   current,
+  notice,
   targetRef,
   closeRef,
   closeKeyShortcuts,
@@ -21,6 +22,7 @@ export function WorkbenchItemTab({
   title: string;
   account?: string;
   current: boolean;
+  notice?: string;
   targetRef?: Ref<HTMLButtonElement>;
   closeRef?: Ref<HTMLButtonElement>;
   closeKeyShortcuts: string;
@@ -75,6 +77,14 @@ export function WorkbenchItemTab({
           onOpenMenu(trigger, bounds.left, bounds.bottom);
         }}
       >
+        {notice && (
+          <span
+            className="workbench-tab-notice size-2 shrink-0 rounded-full bg-accent-blue"
+            title={notice}
+          >
+            <span className="sr-only">{notice}</span>
+          </span>
+        )}
         {icon}
         {avatar}
         <span className="workbench-tab-text">

@@ -654,6 +654,7 @@
   "navigation.gitlabReturnedIncompleteMergeRequestData": "GitLab returned incomplete merge request data.",
   "navigation.groupPath": "Group path",
   "navigation.navigationTree": "Navigation tree",
+  "navigation.newCommits": "New commits",
   "navigation.open": "Open",
   "navigation.open2": "Open {{v1}}",
   "navigation.openAMergeRequest": "Open a merge request",

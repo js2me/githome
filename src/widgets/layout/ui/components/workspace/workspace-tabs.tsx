@@ -7,16 +7,24 @@ import {
   isPipelinesNavItem,
   selectWorkspaceTab,
 } from '@/features/workspace-navigation';
+import { t } from '@/shared/lib/i18n';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { WorkbenchTabs } from '@/shared/ui/workbench/ui';
 import { WorkbenchItemTab } from '@/shared/ui/workbench/ui/components/item-tab';
+import type { TabCommitUpdates } from '../../../model/workspace/tab-commit-updates';
 import { workspaceTabTitle } from '../../../model/workspace/workspace-tab-title';
 import { WorkspaceTabsVM } from '../../../model/workspace/workspace-tabs';
 import { WorkspacePicker } from './switcher/workspace-picker';
 import { WorkspaceTabIcon } from './switcher/workspace-tab-icon';
 import { WorkspaceTabMenu } from './workspace-tab-menu';
 
-export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
+type Props = {
+  model: WorkspaceTabsVM;
+  updates: TabCommitUpdates;
+};
+
+export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
+  const { model, updates } = props;
   const { routes, stores } = model.globals;
   const activeItemId = activeWorkspaceTabId(model.globals);
   const { items, repositoriesByGroupId } = model;
@@ -69,6 +77,11 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, ({ model }) => {
               title={title}
               account={account}
               current={current}
+              notice={
+                updates.hasUnread(item.id)
+                  ? t('navigation.newCommits')
+                  : undefined
+              }
               icon={
                 <WorkspaceTabIcon
                   item={item}

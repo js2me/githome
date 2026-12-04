@@ -649,6 +649,7 @@
   "navigation.gitlabReturnedIncompleteMergeRequestData": "GitLab 返回的合并请求数据不完整。",
   "navigation.groupPath": "群组路径",
   "navigation.navigationTree": "导航树",
+  "navigation.newCommits": "新提交",
   "navigation.open": "打开",
   "navigation.open2": "打开 {{v1}}",
   "navigation.openAMergeRequest": "打开合并请求",

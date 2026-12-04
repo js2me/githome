@@ -63,6 +63,7 @@ try {
 
   const reads = [];
   const writes = [];
+  let alphaHead = 'head';
   page.on('pageerror', (error) => errors.push(error.message));
   const githubPull = {
     number: 7, title: 'GitHub review', state: 'open', user: { login: 'octo' },
@@ -101,7 +102,7 @@ try {
       source_branch: 'feature', target_branch: 'main', created_at: date, updated_at: date,
       web_url: `https://${host}/team/demo/-/merge_requests/7`,
       references: { short: '!7', full: 'team/demo!7' },
-      diff_refs: { base_sha: 'base', start_sha: 'start', head_sha: 'head' },
+      diff_refs: { base_sha: 'base', start_sha: 'start', head_sha: id === 'alpha' ? alphaHead : 'head' },
     };
     const issue = {
       id: 101, iid: 7, project_id: 77, title: `Issue ${id}`,
@@ -194,6 +195,11 @@ try {
     };
   });
   const clickTab = (title) => page.locator(tab(title)).click();
+  const refreshWorkspace = async () => {
+    await page.keyboard.down('Control');
+    await page.keyboard.press('r');
+    await page.keyboard.up('Control');
+  };
   const draft = '.mr-overview-content textarea';
   const selectDiscussion = () => page.locator('.mr-overview-segments button::-p-text(Discussion)').click();
   const waitDraft = (selector, value) => page.waitForFunction(
@@ -239,6 +245,15 @@ try {
     await page.setViewport(desktopViewport);
   }
 
+  stage = 'show new commits on the background review tab';
+  const alphaNotice = `${tab('Review alpha')} > .workbench-tab-notice:first-child`;
+  assert.equal(await page.$(alphaNotice), null);
+  alphaHead = 'new-head';
+  await refreshWorkspace();
+  await page.waitForSelector(alphaNotice, { visible: true });
+  assert.equal(await page.$eval(alphaNotice, (dot) => dot.title), 'New commits');
+  assert.equal(await page.$(`${tab('Review beta')} .workbench-tab-notice`), null);
+
   stage = 'navigate workspace groups, projects and tabs with the arrow keys';
   const workspaceTrigger = '.workbench-picker .workbench-picker-button';
   const workspacePopup = '.workbench-picker nav[aria-label="Navigation tree"]';
@@ -269,6 +284,7 @@ try {
   await page.waitForSelector(workspacePopup, { hidden: true });
   await heading('Review alpha');
   assert.equal(page.url(), url(reviewPath, 'alpha'));
+  assert.equal(await page.$(alphaNotice), null);
   assert.equal(await page.$$('.workbench-item-tab').then((tabs) => tabs.length), 2);
 
   stage = 'open the workspace picker with the keyboard and cancel a focused switch';
@@ -404,8 +420,15 @@ try {
     !desktopTab.closeOverlaps &&
     desktopTab.tooltip.startsWith('beta.gitlab.test'), JSON.stringify(desktopTab));
   const githubTab = '.workbench-tab-target[title*="octo/demo#7"]';
+  stage = 'show new commits on a GitHub tab while GitLab is active';
+  const githubNotice = `${githubTab} > .workbench-tab-notice:first-child`;
+  assert.equal(await page.$(githubNotice), null);
+  githubPull.head.sha = 'new-github-head';
+  await refreshWorkspace();
+  await page.waitForSelector(githubNotice, { visible: true });
   await page.locator(githubTab).click();
   await heading('GitHub review');
+  assert.equal(await page.$(githubNotice), null);
 
   stage = 'activate an existing GitLab MR tab from a desktop link on GitHub';
   const tabCount = await page.$$('.workbench-item-tab').then((tabs) => tabs.length);

@@ -664,6 +664,7 @@
   "navigation.gitlabReturnedIncompleteMergeRequestData": "GitLab вернул неполные данные мерж-реквеста.",
   "navigation.groupPath": "Путь к группе",
   "navigation.navigationTree": "Навигационное дерево",
+  "navigation.newCommits": "Новые коммиты",
   "navigation.open": "Открыть",
   "navigation.open2": "Открыть {{v1}}",
   "navigation.openAMergeRequest": "Открыть мерж-реквест",

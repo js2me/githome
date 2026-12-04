@@ -47,7 +47,7 @@ export const Layout = withViewModel(
               <WorkbenchCommandTrigger onClick={palette.open} />
             ))
           }
-          tabs={<WorkspaceTabs />}
+          tabs={<WorkspaceTabs updates={model.tabCommitUpdates} />}
           onHome={onHome}
         />
         {navigation}

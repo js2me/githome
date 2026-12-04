@@ -17,10 +17,12 @@ import {
 import { t } from '@/shared/lib/i18n';
 import { AppSettings, type SettingsSection } from './app-settings';
 import { RefreshShortcut } from './refresh-shortcut';
+import { TabCommitUpdates } from './workspace/tab-commit-updates';
 
 export class LayoutVM extends WorkspaceVM {
   readonly appSettings: AppSettings;
   readonly refreshShortcut = new RefreshShortcut();
+  readonly tabCommitUpdates = new TabCommitUpdates();
   readonly connectionUrlInput = createRef<HTMLInputElement>();
 
   @observable accessor draftConnectionId: string | null = null;
@@ -64,6 +66,7 @@ export class LayoutVM extends WorkspaceVM {
     void this.appSettings.updates.connect(this.unmountSignal);
     this.appSettings.connectSystemLinks(this.unmountSignal);
     this.refreshShortcut.connect(window, this.unmountSignal);
+    this.tabCommitUpdates.connect(this.globals, this.unmountSignal);
   }
 
   @computed
