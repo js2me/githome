@@ -2,6 +2,7 @@ import { reaction } from 'mobx';
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
 import { VM } from '@/shared/lib/view-models/vm';
+import { supportsPopover, trackFloatingPanel } from './position-panel';
 
 interface PopupPayload {
   isOpen: boolean;
@@ -14,6 +15,26 @@ export class PopupVM extends VM<PopupPayload> {
   readonly trigger = createRef<HTMLElement>();
   readonly panel = createRef<HTMLDivElement>();
   private listeners: AbortController | null = null;
+  private stopTracking: (() => void) | undefined;
+
+  readonly setFloatingPanel = (panel: HTMLDivElement | null) => {
+    this.stopTracking?.();
+    this.stopTracking = undefined;
+    this.panel(panel);
+    const trigger = this.trigger.current;
+    if (!panel || !trigger) return;
+
+    if (supportsPopover) {
+      // Keep the DOM ancestry for theme and tab order, but escape ancestor overflow.
+      const focused = document.activeElement;
+      panel.setAttribute('popover', 'manual');
+      panel.showPopover();
+      if (focused instanceof HTMLElement && panel.contains(focused)) {
+        focused.focus({ preventScroll: true });
+      }
+    }
+    this.stopTracking = trackFloatingPanel(panel, trigger);
+  };
 
   willMount() {
     reaction(
@@ -43,7 +64,7 @@ export class PopupVM extends VM<PopupPayload> {
           (event) => {
             if (event.key !== 'Escape' || event.defaultPrevented) return;
             if (this.panel.current?.contains(document.activeElement)) {
-              this.trigger.current?.focus();
+              this.trigger.current?.focus({ preventScroll: true });
             }
             this.payload.onClose();
           },
@@ -56,5 +77,6 @@ export class PopupVM extends VM<PopupPayload> {
 
   didUnmount() {
     this.listeners?.abort();
+    this.stopTracking?.();
   }
 }

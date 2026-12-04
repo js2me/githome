@@ -64,7 +64,6 @@ export class MrMetadataEditor {
   } | null = null;
   @observable private accessor rereviewRecipient: string | null = null;
   @observable accessor creatingLabel = false;
-  @observable accessor pickerAbove = false;
   @observable accessor labelName = '';
   @observable accessor labelDescription = '';
   @observable accessor labelColor = '#428bca';
@@ -456,15 +455,12 @@ export class MrMetadataEditor {
   };
 
   @actionBound
-  togglePicker(field: Field, trigger: HTMLButtonElement) {
+  togglePicker(field: Field) {
     if (!this.canUpdate || this.busy) return;
     if (this.field === field) {
       this.close();
       return;
     }
-    const { top, bottom } = trigger.getBoundingClientRect();
-    const height = window.innerHeight;
-    this.pickerAbove = height - bottom < Math.min(top, height * 0.45 + 6);
     this.close();
     this.field = field;
   }

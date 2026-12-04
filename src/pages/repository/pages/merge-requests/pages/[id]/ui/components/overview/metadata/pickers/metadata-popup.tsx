@@ -35,22 +35,19 @@ export const MetadataPopup = observer(
               aria-expanded={open}
               aria-label={label}
               disabled={model.busy}
-              onClick={(event) =>
-                model.togglePicker(field, event.currentTarget)
-              }
+              onClick={() => model.togglePicker(field)}
             >
               <Plus className={compact ? 'size-3' : 'size-4'} aria-hidden />
             </button>
           )}
         </Popup.Trigger>
         <Popup.Panel
+          floating
           ariaLabel={label}
           className={cn(
-            'start-0 mr-metadata-popup',
             compact
-              ? 'mr-label-popup max-h-[min(22rem,45dvh)] w-[min(18rem,100cqi)] space-y-2 overflow-y-auto overscroll-contain p-2'
-              : 'mr-reviewer-popup flex max-h-[min(26rem,45dvh)] w-[min(24rem,100cqi)] flex-col',
-            model.pickerAbove && 'mr-metadata-popup--above',
+              ? 'mr-label-popup w-[min(18rem,100cqi)] space-y-2 overflow-y-auto overscroll-contain p-2'
+              : 'mr-reviewer-popup flex w-[min(24rem,100cqi)] flex-col',
           )}
         >
           {children}

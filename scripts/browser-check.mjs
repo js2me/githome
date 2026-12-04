@@ -5091,6 +5091,14 @@ try {
         parseFloat(getComputedStyle(button).borderRadius) >= box.width / 2 &&
         button.getAttribute('aria-haspopup') === 'dialog';
     }));
+  const contextPanel = '.mr-context-panel';
+  const contextDetails = `${contextPanel} > .mr-context-details`;
+  // Reproduce the short sidebar whose own content does not need scrolling.
+  await page.$eval(contextDetails, el => el.style.display = 'none');
+  const contextSize = () => page.$eval(contextPanel, el => [
+    el.clientWidth, el.scrollWidth, el.clientHeight, el.scrollHeight, el.scrollTop,
+  ]);
+  const contextBefore = await contextSize();
   await page.click(addReviewers);
   const search = await page.waitForSelector(`${reviewerPopup} input[type=search]`);
   check('reviewer popup is anchored to the plus and focuses search without opening a modal',
@@ -5104,6 +5112,21 @@ try {
     }));
   await pick('Team Member 12', false);
   await pick('Security Approver', false);
+  const contextAfter = await contextSize();
+  const contextUnchanged = contextBefore[2] === contextBefore[3] &&
+    JSON.stringify(contextBefore) === JSON.stringify(contextAfter);
+  check('opening the reviewer picker does not add scroll to the context panel',
+    contextUnchanged, contextUnchanged ? '' : JSON.stringify({ contextBefore, contextAfter }));
+  check('the reviewer picker stays within the viewport and is not clipped by the context panel',
+    await page.$eval(reviewerPopup, popup => {
+      const { left, right, top, bottom } = popup.getBoundingClientRect();
+      const x = (left + right) / 2;
+      const contextBottom = document.querySelector('.mr-context-panel').getBoundingClientRect().bottom;
+      return left >= 0 && right <= innerWidth && top >= 0 && bottom > contextBottom && bottom <= innerHeight &&
+        popup.contains(document.elementFromPoint(x, top + 4)) &&
+        popup.contains(document.elementFromPoint(x, bottom - 4));
+    }));
+  await page.$eval(contextDetails, el => el.style.removeProperty('display'));
   check('eligible users for unmet rules appear first, even outside the project user results',
     await page.$eval(reviewerPopup, popup => {
       const rows = [...popup.querySelectorAll('ul[aria-label="Можно добавить"] button[aria-pressed]')];

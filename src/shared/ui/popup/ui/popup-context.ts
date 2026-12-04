@@ -4,6 +4,7 @@ interface PopupContextValue {
   isOpen: boolean;
   setTriggerRef: (node: HTMLElement | null) => void;
   setPopupRef: (node: HTMLDivElement | null) => void;
+  setFloatingPanel: (node: HTMLDivElement | null) => void;
 }
 
 export const PopupContext = createContext<PopupContextValue | null>(null);

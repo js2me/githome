@@ -9,7 +9,12 @@ const PopupRoot = withPropsViewModel(PopupVM, ({ model }) => {
   const { isOpen, className, children } = model.payload;
   return (
     <PopupContext.Provider
-      value={{ isOpen, setTriggerRef: model.trigger, setPopupRef: model.panel }}
+      value={{
+        isOpen,
+        setTriggerRef: model.trigger,
+        setPopupRef: model.panel,
+        setFloatingPanel: model.setFloatingPanel,
+      }}
     >
       <div className={cn('relative', className)}>{children}</div>
     </PopupContext.Provider>

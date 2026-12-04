@@ -1,9 +1,9 @@
-.mr-metadata-popup--above {
-  top: auto;
-  bottom: calc(100% + 6px);
+.mr-label-popup {
+  --popup-max-height: min(22rem, 45dvh);
 }
 
 .mr-reviewer-popup {
+  --popup-max-height: min(26rem, 45dvh);
   padding: 0;
 }
 
