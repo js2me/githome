@@ -209,7 +209,7 @@ export async function checkMergeDialog({ page, browser, base, check, screenshotD
       await page.$eval(`${header} [data-mr-state="merged"]`, title => {
         const style = getComputedStyle(title);
         const activeIcon = document.querySelector('.workbench-tab-target[aria-current="page"] svg');
-        return style.borderInlineStartWidth === '3px' && style.borderInlineStartColor === style.color &&
+        return style.borderInlineStartWidth === '4px' && style.borderInlineStartColor === style.color &&
           activeIcon && getComputedStyle(activeIcon).color === style.color;
       }));
     const sent = mock.inputs.at(-1);

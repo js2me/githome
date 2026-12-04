@@ -4003,9 +4003,16 @@ try {
         const actions = header.querySelector(`a[href="${projectUrl}"]`)?.parentElement;
         if (state?.innerText !== 'Открыт' || !actions) return false;
         const style = getComputedStyle(title);
-        if (style.borderInlineStartWidth !== '3px' || style.borderInlineStartColor !== style.color) return false;
+        const path = title.querySelector('nav');
+        if (style.borderInlineStartWidth !== '4px' || style.borderInlineStartColor !== style.color ||
+            !path || style.color === getComputedStyle(path).color ||
+            getComputedStyle(state).backgroundColor === 'rgba(0, 0, 0, 0)') return false;
+        const cardRect = title.getBoundingClientRect();
+        const panelRect = header.closest('.mr-overview-header').getBoundingClientRect();
+        if (Math.abs(cardRect.left - panelRect.left) > 0.5 ||
+            Math.abs(cardRect.top - panelRect.top) > 0.5) return false;
         const label = state.getBoundingClientRect();
-        return [...actions.querySelectorAll('a, button')].every(control => {
+        return [...title.querySelectorAll('nav a, button'), ...actions.querySelectorAll('a')].every(control => {
           const rect = control.getBoundingClientRect();
           return rect.left >= 0 && rect.right <= innerWidth &&
             (rect.left >= label.right || rect.right <= label.left || rect.top >= label.bottom || rect.bottom <= label.top);
@@ -4019,11 +4026,18 @@ try {
 }
 
 try {
+  const overviewTabsTop = () => page.$eval('.mr-overview-segments', tabs =>
+    Math.round(tabs.getBoundingClientRect().top + scrollY));
+  const initialTabsTop = await overviewTabsTop();
   await page.click('.mr-overview-segments button::-p-text(Обсуждение)');
   await page.waitForSelector('.mr-overview-content textarea');
   check('the discussion tab exposes the general MR comment form', true);
+  const discussionTabsTop = await overviewTabsTop();
   await page.click('.mr-overview-segments button::-p-text(Коммиты)');
   await page.waitForSelector('.mr-overview-content .mr-commit-row');
+  check('the overview tabs stay in place when panel content changes',
+    Math.abs(initialTabsTop - discussionTabsTop) <= 1 &&
+    Math.abs(initialTabsTop - await overviewTabsTop()) <= 1);
   await page.click('.mr-overview-content .mr-commit-row');
   await page.waitForSelector('.mr-commit-header');
   await page.waitForSelector('.git-diff > article');
@@ -5186,6 +5200,17 @@ try {
     new URL(page.url()).pathname === '/group/oneui');
   await page.goto(`${BASE}/repository/4/merge-requests/1`, { waitUntil: 'domcontentloaded' });
   const mrCrumbs = `main header ${repoCrumbs}`;
+  const mrRepo = `${mrCrumbs} a[href^="/repository/4/merge-requests?"]`;
+  await page.waitForSelector(mrRepo, { visible: true });
+  check('repository stands out from its parent groups in the MR header',
+    await page.$eval(mrRepo, link => {
+      const groups = [...link.closest('nav').querySelectorAll('a[href^="/group/"]')];
+      return link.textContent === 'nova' && link.title === 'oneui/frontend/nova' &&
+        link.getBoundingClientRect().height >= 32 &&
+        groups.length === 2 && groups.every(group =>
+          group.scrollWidth <= group.clientWidth &&
+          getComputedStyle(link).color !== getComputedStyle(group).color);
+    }));
   for (const [link, pathname, destination] of [
     [rootLink, '/group/oneui', `main ${nestedLink}`],
     [nestedLink, '/group/oneui%2Ffrontend', repoLink],
@@ -5251,9 +5276,9 @@ try {
       return label.textContent === 'Черновик' && label.querySelector('svg') &&
         path?.getBoundingClientRect().top < label.getBoundingClientRect().top &&
         from && to && from.getBoundingClientRect().top >= title.querySelector('h1').getBoundingClientRect().bottom &&
-        getComputedStyle(label).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+        getComputedStyle(label).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
         activeIcon && getComputedStyle(activeIcon).color === style.color &&
-        style.borderInlineStartWidth === '3px' && style.borderInlineStartColor === style.color;
+        style.borderInlineStartWidth === '4px' && style.borderInlineStartColor === style.color;
     }));
   check('draft merge is disabled and does not send a mutation', await page.$eval(merge, button =>
     button.disabled && button.tagName === 'BUTTON') && mergeInputs.length === 0);
@@ -5269,7 +5294,7 @@ try {
     await page.$eval(`${header} [data-mr-state="closed"]`, title => {
       const style = getComputedStyle(title);
       const activeIcon = document.querySelector('.workbench-tab-target[aria-current="page"] svg');
-      return style.borderInlineStartWidth === '3px' &&
+      return style.borderInlineStartWidth === '4px' &&
         style.borderInlineStartColor === style.color && activeIcon &&
         getComputedStyle(activeIcon).color === style.color;
     }));

@@ -18,7 +18,7 @@ export const MergeRequestHeader = observer(
         provider="GitLab"
         mergeRequest={mergeRequest}
         jira={page.jiraSummary}
-        projectPath={<MrProjectPath model={model} trailingSeparator />}
+        projectPath={<MrProjectPath model={model} />}
         reactions={<MergeRequestReactions model={info.reactions} />}
         diffStats={<MergeRequestDiffStats diff={info.gitDiff} />}
         actions={

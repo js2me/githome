@@ -1,6 +1,8 @@
 import { observer } from 'mobx-react-lite';
 import type { ForgePullRequest } from '@/shared/api/forge/contracts';
+import { cn } from '@/shared/lib/cn';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
+import { repositoryLinkClass } from '@/widgets/request-review/ui/components/header/action-classes';
 import { RequestHeader } from '@/widgets/request-review/ui/components/header/request-header';
 import type { ForgeWorkspaceVM } from '../../../../model/vm';
 import { GithubManagePullRequest } from '../pull-request/manage';
@@ -34,15 +36,19 @@ export const GithubReviewHeader = observer(
         },
       }}
       projectPath={
-        <button
-          className="min-w-0 cursor-pointer truncate hover:underline"
-          type="button"
-          onClick={() =>
-            model.repository && model.openGithubResource(model.repository, null)
-          }
-        >
-          {model.repository}
-        </button>
+        model.repository && (
+          <button
+            className={cn(repositoryLinkClass, 'cursor-pointer')}
+            title={model.repository}
+            type="button"
+            onClick={() =>
+              model.repository &&
+              model.openGithubResource(model.repository, null)
+            }
+          >
+            {model.repository}
+          </button>
+        )
       }
       actions={
         <GithubManagePullRequest model={model.githubReview.pullActions} />

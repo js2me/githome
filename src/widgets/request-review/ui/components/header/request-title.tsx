@@ -3,10 +3,10 @@ import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import {
   getMergeRequestState,
-  getMergeRequestStateColor,
   getMergeRequestStateLabel,
   type MergeRequestStateSource,
-} from '@/entities/gitlab-merge-requests';
+} from '@/entities/gitlab-merge-requests/model/state';
+import { getMergeRequestStateColor } from '@/entities/gitlab-merge-requests/ui/components/mr-state-color';
 import { cn } from '@/shared/lib/cn';
 
 export const MergeRequestTitle = observer(
@@ -35,22 +35,24 @@ export const MergeRequestTitle = observer(
       <div
         data-mr-state={state}
         className={cn(
-          '-ms-[calc(var(--mr-stripe-gap)+3px)] flex min-w-0 flex-col gap-3 border-current border-s-[3px] ps-(--mr-stripe-gap) [--mr-stripe-gap:min(12px,calc(var(--mr-overview-padding,15px)-3px))]',
-          getMergeRequestStateColor(state),
+          '-ms-[var(--mr-overview-padding,0px)] flex min-w-0 flex-col gap-3 border-s-4 border-s-current border-t border-t-border-default bg-[radial-gradient(ellipse_80%_100%_at_top_left,color-mix(in_oklab,currentColor_8%,transparent),transparent)] @md:py-4 py-3 ps-[max(0px,calc(var(--mr-overview-padding,0px)-4px))] @md:pe-4 pe-3',
+          state === 'opened'
+            ? 'text-fg-link'
+            : getMergeRequestStateColor(state),
         )}
       >
         {toolbar}
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-2">
+          <h1 className="m-0 min-w-0 font-semibold @lg:text-[26px] text-fg-default text-xl leading-tight tracking-tight [overflow-wrap:anywhere]">
+            {children}
+          </h1>
           <span
-            className="flex items-center gap-1.5 font-semibold text-xs"
+            className="inline-flex max-w-full items-center gap-1.5 self-center rounded-full bg-current/10 px-2 py-1 font-semibold text-xs"
             data-mr-status-label
           >
             <Icon className="size-3.5 shrink-0" aria-hidden />
             {getMergeRequestStateLabel(state)}
           </span>
-          <h1 className="m-0 font-semibold @lg:text-[26px] text-fg-default text-xl leading-tight tracking-tight [overflow-wrap:anywhere]">
-            {children}
-          </h1>
         </div>
         {branches}
       </div>

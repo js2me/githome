@@ -29,6 +29,13 @@ export const ReviewWorkspaceFrame = withPropsViewModel(
         )}
       </aside>
     );
+    const overviewPanel = (
+      <div className="mr-overview-body">
+        {!review && header}
+        {panels}
+        <div className="mr-overview-content">{overview}</div>
+      </div>
+    );
 
     return (
       <div
@@ -40,14 +47,15 @@ export const ReviewWorkspaceFrame = withPropsViewModel(
         onTouchCancel={mobileFiles.onTouchCancel}
       >
         {sidebar}
-        {review && <div className="mr-overview-header">{header}</div>}
-        {review && contextPanel}
-        <div className="mr-overview-body">
-          {!review && header}
-          {panels}
-          <div className="mr-overview-content">{overview}</div>
-        </div>
-        {!review && contextPanel}
+        {review ? (
+          <div className="mr-overview-summary">
+            <div className="mr-overview-header">{header}</div>
+            {overviewPanel}
+          </div>
+        ) : (
+          overviewPanel
+        )}
+        {contextPanel}
         {changes}
         {model.showBackToTop && <ReviewBackToTop onClick={model.backToTop} />}
       </div>

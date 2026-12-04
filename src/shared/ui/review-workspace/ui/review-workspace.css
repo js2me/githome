@@ -192,21 +192,27 @@ button.mr-commit-row:hover {
 }
 
 .mr-overview-workspace[data-review-panel] {
-  grid-template-areas: "files header context" "files overview context" "files changes changes";
-  grid-template-rows: min-content auto 1fr;
+  grid-template-areas: "files overview context" "files changes changes";
+  grid-template-rows: auto 1fr;
 }
 
 .mr-overview-workspace[data-review-panel] > .mr-files-sidebar {
   grid-area: files;
 }
 
-.mr-overview-workspace[data-review-panel] > .mr-overview-header {
-  grid-area: header;
+.mr-overview-summary {
+  /* The context panel may grow the row, but it must not split the header and tabs. */
+  grid-area: overview;
   min-width: 0;
-  padding: var(--mr-overview-padding) var(--mr-overview-padding) 0;
 }
 
-.mr-overview-workspace[data-review-panel] > .mr-overview-body {
+.mr-overview-summary > .mr-overview-header {
+  grid-area: header;
+  min-width: 0;
+  padding-inline: var(--mr-overview-padding);
+}
+
+.mr-overview-summary > .mr-overview-body {
   grid-area: overview;
   padding-block-start: 0;
 }
@@ -414,6 +420,10 @@ button.mr-commit-row:hover {
   .mr-overview-workspace[data-review-panel] {
     grid-template-areas: "files header" "files review" "files overview" "files context" "files changes";
     grid-template-rows: repeat(4, min-content) 1fr;
+  }
+
+  .mr-overview-summary {
+    display: contents;
   }
 
   .mr-overview-workspace[data-review-panel] > .mr-context-panel {
