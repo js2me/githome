@@ -9,6 +9,10 @@ export const MergeRequestCommentForm = withPropsViewModel(
   ({ model }) => {
     const { projectId, canComment, isSubmitting, submitError } = model.payload;
     const { body } = model;
+    const canSubmit = !isSubmitting && !!body.trim();
+    const submit = () => {
+      if (canSubmit) void model.submit();
+    };
     if (!canComment) {
       return null;
     }
@@ -28,6 +32,7 @@ export const MergeRequestCommentForm = withPropsViewModel(
             placeholder={t('review.writeAGeneralCommentOnThisMerge')}
             value={body}
             onChange={model.change}
+            onSubmitShortcut={submit}
             rows={4}
             disabled={isSubmitting}
           />
@@ -42,10 +47,9 @@ export const MergeRequestCommentForm = withPropsViewModel(
             <button
               className="glass-primary rounded-lg px-3.5 py-2 font-semibold text-[13px]"
               type="button"
-              disabled={isSubmitting || !body.trim()}
-              onClick={() => {
-                void model.submit();
-              }}
+              aria-keyshortcuts="Control+Enter"
+              disabled={!canSubmit}
+              onClick={submit}
             >
               {isSubmitting ? t('review.posting') : t('review.postComment')}
             </button>

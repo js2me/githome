@@ -9,6 +9,7 @@ export const GitlabCommentEditor = ({
   onChange,
   onInput,
   onPaste,
+  onSubmitShortcut,
   projectId,
   wrapperClassName,
   editorClassName,
@@ -28,6 +29,28 @@ export const GitlabCommentEditor = ({
     editorClassName={editorClassName}
     localAttachments={localAttachments}
     footer={footer}
-    textareaProps={textareaProps}
+    textareaProps={
+      onSubmitShortcut
+        ? {
+            ...textareaProps,
+            onKeyDown: (event) => {
+              textareaProps.onKeyDown?.(event);
+              if (
+                event.defaultPrevented ||
+                event.key !== 'Enter' ||
+                !event.ctrlKey ||
+                event.altKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.nativeEvent.isComposing
+              ) {
+                return;
+              }
+              event.preventDefault();
+              if (!event.repeat) onSubmitShortcut();
+            },
+          }
+        : textareaProps
+    }
   />
 );

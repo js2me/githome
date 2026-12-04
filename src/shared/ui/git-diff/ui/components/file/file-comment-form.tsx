@@ -15,6 +15,10 @@ export const FileCommentForm = observer(
   }) => {
     const { comments, draft, parent } = model;
     const { markdownScope } = parent.payload;
+    const canSubmit = !isSubmitting && draft.fileComment.hasBody;
+    const submit = () => {
+      if (canSubmit) void comments.submitFileComment(draft.fileComment.body);
+    };
 
     return (
       <div
@@ -30,6 +34,7 @@ export const FileCommentForm = observer(
           placeholder={t('diff.writeACommentOnThisFile')}
           defaultValue={comments.initialFileCommentBody}
           onChange={comments.setFileCommentBody}
+          onSubmitShortcut={submit}
           disabled={isSubmitting}
         />
         {submitError && (
@@ -52,10 +57,9 @@ export const FileCommentForm = observer(
           <button
             className="rounded-md bg-brand px-3 py-1.5 font-semibold text-brand-on text-xs transition enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
             type="button"
-            disabled={isSubmitting || !draft.fileComment.hasBody}
-            onClick={() => {
-              void comments.submitFileComment(draft.fileComment.body);
-            }}
+            aria-keyshortcuts="Control+Enter"
+            disabled={!canSubmit}
+            onClick={submit}
           >
             {isSubmitting ? t('review.posting') : t('diff.post')}
           </button>

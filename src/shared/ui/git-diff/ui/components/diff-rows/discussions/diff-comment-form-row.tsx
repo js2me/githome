@@ -40,20 +40,7 @@ export const DiffCommentFormRow = withPropsViewModel(
             placeholder={t('diff.writeAComment')}
             defaultValue={initialBody}
             onChange={setBody}
-            onKeyDown={(event) => {
-              if (
-                event.key !== 'Enter' ||
-                !event.ctrlKey ||
-                event.altKey ||
-                event.metaKey ||
-                event.shiftKey ||
-                event.nativeEvent.isComposing
-              ) {
-                return;
-              }
-              event.preventDefault();
-              if (!event.repeat) submit();
-            }}
+            onSubmitShortcut={submit}
             rows={3}
             disabled={isSubmitting}
           />

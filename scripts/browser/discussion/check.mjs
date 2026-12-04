@@ -353,15 +353,31 @@ export async function checkDiscussion({ browser, base, check }) {
     }
     await page.setViewport({ width: 1280, height: 800 });
 
-    step = 'collapse the thread, then reply to it';
+    step = 'submit a thread reply with Ctrl+Enter';
     await clickButton(current, 'Collapse thread');
     await page.waitForFunction((item, text) => !item.innerText.includes(text), {}, current, body.current);
     await clickButton(current, 'Expand thread');
     const replyInput = await getReplyArea();
+    await replyInput.focus();
+    await replyInput.press('Enter');
+    assert.equal(await replyInput.evaluate(input => input.value), '\n');
+    await replyInput.press('Backspace');
+    const submitShortcut = async () => {
+      await page.keyboard.down('Control');
+      try {
+        await page.keyboard.press('Enter');
+      } finally {
+        await page.keyboard.up('Control');
+      }
+    };
+    await submitShortcut();
+    assert.equal(await replyInput.evaluate(input => input.value), '');
+    assert.deepEqual(fixture.writes, []);
     await replyInput.type(body.reply);
-    await sendReply();
+    await submitShortcut();
     await page.waitForFunction((item, text) => item.innerText.includes(text), {}, current, body.reply);
     await waitForEmptyReply();
+    check('Enter inserts a newline and Ctrl+Enter submits a nonempty thread reply', true);
 
     step = 'limit resolved threads to seven preview rows and restore the full thread on demand';
     const waitForThreadState = resolved => page.waitForFunction((item, resolved, text, reply) =>

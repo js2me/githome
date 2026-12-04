@@ -18,6 +18,10 @@ export const DiffThreadReply = observer(
 
     const { isReplying } = model;
     const isSubmittingReply = replyingDiscussionId === thread.discussionId;
+    const canSubmit = !isSubmittingReply && model.hasReplyBody;
+    const submit = () => {
+      if (!isSubmittingReply) void model.submitReply();
+    };
     const threadReplyError =
       replyErrorDiscussionId === thread.discussionId ? replyError : null;
     return (
@@ -30,6 +34,7 @@ export const DiffThreadReply = observer(
               placeholder={t('diff.writeAReply')}
               defaultValue={model.initialReplyBody}
               onChange={model.changeReply}
+              onSubmitShortcut={submit}
               rows={3}
               disabled={isSubmittingReply}
             />
@@ -42,8 +47,9 @@ export const DiffThreadReply = observer(
               <button
                 className="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
                 type="button"
-                disabled={isSubmittingReply || !model.hasReplyBody}
-                onClick={() => void model.submitReply()}
+                aria-keyshortcuts="Control+Enter"
+                disabled={!canSubmit}
+                onClick={submit}
               >
                 {isSubmittingReply ? t('review.posting') : t('diff.reply')}
               </button>

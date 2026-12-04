@@ -31,6 +31,7 @@ interface EditorOptions {
   onChange?: (value: string) => void;
   onInput?: () => void;
   onPaste?: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
+  onSubmitShortcut?: () => void;
   projectId?: number | null;
   wrapperClassName?: string;
   editorClassName?: string;

@@ -9,12 +9,13 @@ export const DiscussionReply = withPropsViewModel<
   DiscussionReplyVM['payload'] & { secondaryAction?: ReactNode }
 >(DiscussionReplyVM, ({ model, projectId, secondaryAction }) => {
   const { isBusy, error } = model;
+  const submit = () => void model.submit();
   return (
     <form
       className="mr-discussion-reply-form grid w-full min-w-0 gap-2.5"
       onSubmit={(event) => {
         event.preventDefault();
-        void model.submit();
+        submit();
       }}
     >
       <GitlabCommentEditor
@@ -25,6 +26,7 @@ export const DiscussionReply = withPropsViewModel<
         placeholder={t('diff.writeAReply')}
         value={model.body}
         onChange={model.changeBody}
+        onSubmitShortcut={submit}
         rows={2}
         disabled={isBusy}
       />
@@ -37,6 +39,7 @@ export const DiscussionReply = withPropsViewModel<
         <button
           className="glass-primary mr-discussion-footer-action rounded-md px-2.5 py-1.5 font-semibold text-xs"
           type="submit"
+          aria-keyshortcuts="Control+Enter"
           disabled={!model.canSubmit}
         >
           {isBusy ? t('review.posting') : t('diff.reply')}
