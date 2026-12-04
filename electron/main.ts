@@ -13,6 +13,7 @@ import {
 import { setupSystemLinks } from "./system-links/ipc";
 import { createLinkPlatform } from "./system-links/platform";
 import { SystemLinkRouter } from "./system-links/router";
+import { showOnLoad } from "./window/show-on-load";
 import { parseWebUrl } from "../src/shared/lib/gitlab/links/gitlab-url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -88,10 +89,6 @@ const createWindow = async () => {
     },
   });
 
-  mainWindow.on("ready-to-show", () => {
-    mainWindow?.show();
-  });
-
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
@@ -102,7 +99,7 @@ const createWindow = async () => {
   });
 
   try {
-    await mainWindow.loadURL(pageUrl);
+    await showOnLoad(mainWindow, pageUrl);
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to open GitHome window";
@@ -122,6 +119,7 @@ function showLinkError() {
 function focusWindow() {
   if (!mainWindow) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
   mainWindow.focus();
 }
 
