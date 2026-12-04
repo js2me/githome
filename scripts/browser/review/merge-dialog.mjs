@@ -158,20 +158,29 @@ export async function checkMergeDialog({ page, browser, base, check, screenshotD
       await page.$eval(mergeMessage, field => field.value === 'Merged from GitHome'));
     mock.deferMergeCompletion(true);
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    const lockedDetail = page.waitForResponse(async response =>
+      new URL(response.url()).pathname.endsWith('/projects/1/merge_requests/173') &&
+      response.ok() && (await response.json()).state === 'locked', { timeout: 5000 });
     await page.locator(confirm).click();
     await waitClosed();
+    await lockedDetail;
     await page.waitForSelector(pending);
-    // Wait for the mutation and refresh to finish while GitLab still reports an open MR.
-    await page.waitForSelector(`${header} button[aria-haspopup="dialog"]:not(:disabled)`);
-    check('an accepted merge stays disabled and animated while GitLab finishes',
-      mock.state('173') === 'opened' &&
+    check('a locked MR shows a disabled animated merge button and a merging status',
+      mock.state('173') === 'locked' &&
+      await page.$eval(`${header} [data-mr-state="merging"] [data-mr-status-label]`,
+        label => label.textContent === 'Слияние выполняется…') &&
       await page.$eval(pending, button => {
         const style = getComputedStyle(button);
+        const glow = getComputedStyle(button, '::before');
         const labels = button.querySelector('.mr-merge-action__labels');
+        const icon = button.querySelector('.mr-merge-action__icon');
         return button.disabled && button.getAttribute('aria-label') === 'Мержим…' &&
           !button.title && style.animationName === 'mr-merge-action-flow' &&
+          style.animationDuration === '0.5s' &&
           style.backgroundImage.includes('conic-gradient(') &&
           style.backgroundClip === 'padding-box, border-box' &&
+          style.backgroundImage.endsWith(glow.backgroundImage) && glow.filter.startsWith('blur(') &&
+          getComputedStyle(icon).animationName === 'mr-merge-action-icon-pulse' &&
           getComputedStyle(labels).animationName === 'mr-merge-action-bounce';
       }));
     if (screenshotDir) {
@@ -194,16 +203,22 @@ export async function checkMergeDialog({ page, browser, base, check, screenshotD
     await page.waitForFunction(selector => {
       const button = document.querySelector(selector);
       const labels = button?.querySelector('.mr-merge-action__labels');
-      return button && labels && getComputedStyle(button).animationName === 'none' &&
+      const icon = button?.querySelector('.mr-merge-action__icon');
+      return button && labels && icon && getComputedStyle(button).animationName === 'none' &&
+        getComputedStyle(icon).animationName === 'none' &&
         getComputedStyle(labels).animationName === 'none' &&
         [...labels.children].filter(label => getComputedStyle(label).visibility === 'visible')
           .map(label => label.textContent).join('') === 'Мержим…';
     }, { timeout: 5000 }, pending);
     check('reduced motion keeps the merging label static', true);
     await page.emulateMediaFeatures([]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(`${header} [data-mr-state="merging"]`);
+    await page.waitForSelector(pending);
+    check('reloading a locked MR preserves the merging status', true);
     mock.finishMerge('173');
     mock.deferMergeCompletion(false);
-    await page.waitForFunction(() => [...document.querySelectorAll('header span')].some(el => el.textContent === 'Влит'), { timeout: 25_000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('header span')].some(el => el.textContent === 'Влит'), { timeout: 6000 });
     await waitClosed();
     check('merging updates the title accent and the active tab icon',
       await page.$eval(`${header} [data-mr-state="merged"]`, title => {

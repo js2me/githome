@@ -68,6 +68,7 @@ interface JiraLinks {
 
 export const RequestHeader = observer(function RequestHeader({
   mergeRequest,
+  isMerging,
   jira,
   provider,
   projectPath,
@@ -76,6 +77,7 @@ export const RequestHeader = observer(function RequestHeader({
   diffStats,
 }: {
   mergeRequest: RequestHeaderData;
+  isMerging?: boolean;
   provider: 'GitHub' | 'GitLab';
   jira?: JiraLinks;
   projectPath?: ReactNode;
@@ -107,6 +109,7 @@ export const RequestHeader = observer(function RequestHeader({
     >
       <MergeRequestTitle
         mergeRequest={mr}
+        isMerging={isMerging}
         toolbar={
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <div className="flex min-w-0 max-w-full items-center gap-2 text-fg-muted text-xs">
@@ -211,7 +214,7 @@ export const RequestHeader = observer(function RequestHeader({
                 />
               </a>
             ))}
-            {mr.state === 'opened' && mergeLabel && (
+            {mr.state === 'opened' && !isMerging && mergeLabel && (
               <span
                 className={cn(
                   'inline-flex max-w-full items-center gap-1.5 rounded-full bg-current/10 px-2 py-1 font-medium text-xs',

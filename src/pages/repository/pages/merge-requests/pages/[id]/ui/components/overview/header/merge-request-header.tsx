@@ -17,6 +17,7 @@ export const MergeRequestHeader = observer(
       <RequestHeader
         provider="GitLab"
         mergeRequest={mergeRequest}
+        isMerging={model.merge.isMerging}
         jira={page.jiraSummary}
         projectPath={<MrProjectPath model={model} />}
         reactions={<MergeRequestReactions model={info.reactions} />}

@@ -940,9 +940,9 @@ const route = (url, postData, token, method) => {
         return { data: { mergeRequestAccept: { errors: [mergeRejection], mergeRequest: null } } };
       }
       if (input.strategy) run.merge_when_pipeline_succeeds = true;
-      else if (!deferMergeCompletion) run.state = 'merged';
+      else run.state = deferMergeCompletion ? 'locked' : 'merged';
       return { data: { mergeRequestAccept: {
-        errors: [], mergeRequest: { state: run.state, autoMergeEnabled: run.merge_when_pipeline_succeeds ?? false },
+        errors: [], mergeRequest: { state: run.state.toUpperCase(), autoMergeEnabled: run.merge_when_pipeline_succeeds ?? false },
       } } };
     }
     if (query?.includes('query MrMetadata') && variables.path === 'group/alpha' && mergeCommits.has(variables.iid)) {

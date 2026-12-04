@@ -71,14 +71,15 @@ export class MrMerge {
       () => {
         this.checksRequest?.abort();
         this.checksRequest = undefined;
+        const state = this.info.mergeRequestDetail?.state;
         if (
           this.scope !== this.currentScope ||
-          this.info.mergeRequestDetail?.state !== 'opened'
+          (state !== 'opened' && state !== 'locked')
         )
           this.immediateMerge = false;
         if (
           this.failedChecksResult?.scope !== this.currentScope ||
-          this.info.mergeRequestDetail?.state !== 'opened'
+          state !== 'opened'
         )
           this.failedChecksResult = null;
         void this.refreshChecks();
@@ -92,10 +93,10 @@ export class MrMerge {
         clearInterval(labelTimer);
         this.mergingLabelIndex = 0;
         if (isMerging) {
-          labelTimer = setInterval(this.rotateMergingLabel, 2400);
+          labelTimer = setInterval(this.rotateMergingLabel, 1200);
         }
       },
-      { signal },
+      { fireImmediately: true, signal },
     );
     signal.addEventListener(
       'abort',
@@ -133,7 +134,11 @@ export class MrMerge {
 
   @computed
   get isMerging() {
+    const state = this.info.mergeRequestDetail?.state;
+    // GitLab locks the MR while the merge worker is running.
+    if (state === 'locked') return true;
     return (
+      state === 'opened' &&
       this.immediateMerge &&
       this.scope === this.currentScope &&
       !this.scheduled &&

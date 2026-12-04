@@ -169,7 +169,10 @@ export class MrInfoModel {
       globals: options.globals,
       abortSignal: options.abortSignal,
       queryOptions: {
-        ...MR_POLL_QUERY_OPTIONS,
+        refetchInterval: ({ state }) =>
+          (state.data as GitLabMergeRequestDC | undefined)?.state === 'locked'
+            ? 2_000
+            : MR_POLL_INTERVAL_MS,
         // The open-by-link flow may have just fetched this exact MR.
         staleTime: 10_000,
         refetchOnWindowFocus: true,

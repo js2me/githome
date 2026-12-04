@@ -1,4 +1,10 @@
-import { CodeMerge, CodePullRequest, Pencil, Xmark } from '@gravity-ui/icons';
+import {
+  Clock,
+  CodeMerge,
+  CodePullRequest,
+  Pencil,
+  Xmark,
+} from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import {
@@ -8,20 +14,23 @@ import {
 } from '@/entities/gitlab-merge-requests/model/state';
 import { getMergeRequestStateColor } from '@/entities/gitlab-merge-requests/ui/components/mr-state-color';
 import { cn } from '@/shared/lib/cn';
+import { t } from '@/shared/lib/i18n';
 
 export const MergeRequestTitle = observer(
   ({
     mergeRequest,
+    isMerging,
     toolbar,
     branches,
     children,
   }: {
     mergeRequest: MergeRequestStateSource;
+    isMerging?: boolean;
     toolbar: ReactNode;
     branches: ReactNode;
     children: ReactNode;
   }) => {
-    const state = getMergeRequestState(mergeRequest);
+    const state = isMerging ? 'merging' : getMergeRequestState(mergeRequest);
     const Icon =
       state === 'draft'
         ? Pencil
@@ -29,14 +38,16 @@ export const MergeRequestTitle = observer(
           ? CodeMerge
           : state === 'closed'
             ? Xmark
-            : CodePullRequest;
+            : state === 'merging'
+              ? Clock
+              : CodePullRequest;
 
     return (
       <div
         data-mr-state={state}
         className={cn(
           '-ms-[var(--mr-overview-padding,0px)] flex min-w-0 flex-col gap-3 border-s-4 border-s-current border-t border-t-border-default bg-[radial-gradient(ellipse_80%_100%_at_top_left,color-mix(in_oklab,currentColor_8%,transparent),transparent)] @md:py-4 py-3 ps-[max(0px,calc(var(--mr-overview-padding,0px)-4px))] @md:pe-4 pe-3',
-          state === 'opened'
+          state === 'opened' || state === 'merging'
             ? 'text-fg-link'
             : getMergeRequestStateColor(state),
         )}
@@ -51,7 +62,7 @@ export const MergeRequestTitle = observer(
             data-mr-status-label
           >
             <Icon className="size-3.5 shrink-0" aria-hidden />
-            {getMergeRequestStateLabel(state)}
+            {isMerging ? t('review.merging') : getMergeRequestStateLabel(state)}
           </span>
         </div>
         {branches}

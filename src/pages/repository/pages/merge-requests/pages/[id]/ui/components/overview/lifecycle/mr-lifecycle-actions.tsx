@@ -14,10 +14,10 @@ export const MrLifecycleActions = observer(
     const titleId = useId();
     const descriptionId = useId();
     const mr = info.mergeRequestDetail;
-    if (mr?.state !== 'opened') return null;
+    if (mr?.state !== 'opened' && mr?.state !== 'locked') return null;
 
     const action = info.actionInProgress;
-    const busy = action !== null;
+    const busy = action !== null || model.merge.isMerging;
 
     return (
       <>
