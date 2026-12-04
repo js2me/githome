@@ -23,6 +23,7 @@ import type {
   SyntaxTheme,
   SyntaxToken,
 } from '@/shared/lib/syntax-highlight/syntax-highlighter';
+import { restoreOldLines } from './restore-old-lines';
 
 const CHUNK = 32;
 const CACHE_LINES = 2048;
@@ -48,11 +49,24 @@ interface SyntaxStream {
   patchLines?: readonly (DiffDisplayLine | undefined)[];
 }
 
-const indexPatchSyntax = (parsed: ParsedFileDiff) => {
+const indexPatchSyntax = (
+  parsed: ParsedFileDiff,
+  source?: FileSyntaxSource,
+) => {
   const positions = new Map<
     DiffDisplayLine,
     { stream: SyntaxStream; index: number }
   >();
+  const oldLines =
+    source?.side === 'new' && parsed.deletions > 0
+      ? restoreOldLines(parsed, source.lines)
+      : undefined;
+  const removedLines: (DiffDisplayLine | undefined)[] = [];
+  const oldStream = oldLines && {
+    id: 'old-file',
+    lines: oldLines,
+    patchLines: removedLines,
+  };
 
   const addSide = (
     id: string,
@@ -76,7 +90,14 @@ const indexPatchSyntax = (parsed: ParsedFileDiff) => {
       lines.filter(({ newLine }) => newLine !== null),
       'new',
     );
-    if (
+    if (oldStream) {
+      for (const line of lines) {
+        if (line.type !== 'delete' || line.oldLine === null) continue;
+        const index = line.oldLine - 1;
+        removedLines[index] = line;
+        positions.set(line, { stream: oldStream, index });
+      }
+    } else if (
       lines.some(({ oldLine, newLine }) => oldLine !== null && newLine === null)
     ) {
       addSide(
@@ -134,7 +155,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
   }
 
   private patchPosition(parsed: ParsedFileDiff, line: DiffDisplayLine) {
-    this.patchPositions ??= indexPatchSyntax(parsed);
+    this.patchPositions ??= indexPatchSyntax(parsed, this.source);
     return this.patchPositions.get(line);
   }
 
@@ -235,10 +256,8 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     this.generation = ++generation;
     this.cursors.clear();
     this.syntax.clear();
-    if (changed) {
-      this.patchPositions = undefined;
-      this.words.clear();
-    }
+    this.patchPositions = undefined;
+    if (changed) this.words.clear();
     if (this.visible) requestDiffDecoration(this);
   }
 

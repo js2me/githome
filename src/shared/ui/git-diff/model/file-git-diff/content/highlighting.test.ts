@@ -210,6 +210,76 @@ it('keeps old and new template strings separate when only the patch is available
   }
 });
 
+it('highlights deletions using the old template state before the hunk', async () => {
+  const theme = 'tokyo-night-light';
+  const opening = 'const script = `';
+  const deleted = `  const before = \${runtimeConfigApp};`;
+  const added = `  const after = \${runtimeConfigApp};`;
+  const source = ['// New header', opening, '  shared', added, '`;'];
+  const oldSource = [opening, '  shared', deleted, '`;'];
+  const parsed = parseUnifiedDiff(
+    [
+      '@@ -0,0 +1 @@',
+      '+// New header',
+      '@@ -2,3 +3,3 @@',
+      '   shared',
+      `-${deleted}`,
+      `+${added}`,
+      ' `;',
+    ].join('\n'),
+  );
+  const [, removed, inserted] = parsed.hunks[1].lines;
+  const cached = observable.box<typeof source | undefined>(undefined, {
+    deep: false,
+  });
+  const model = new FileDiffHighlighting({
+    parsed: () => parsed,
+    paths: () => ['file.ts'],
+    theme: () => theme,
+    source: () => {
+      const lines = cached.get();
+      return lines ? { lines, side: 'new' } : undefined;
+    },
+  });
+  const refs = [removed, inserted].map((line) => model.lineRef(line, null));
+  model.attach({ parentElement: {} } as HTMLDivElement);
+  try {
+    for (const ref of refs) ref({} as HTMLSpanElement);
+    expect(nextSyntax(model).request.lines).toEqual([
+      '  shared',
+      deleted,
+      '`;',
+    ]);
+    runInAction(() => cached.set(source));
+    const highlighter = new SyntaxHighlighter();
+    for (const expectedLines of [oldSource, source]) {
+      const { request, receive } = nextSyntax(model);
+      expect(request.lines).toEqual(expectedLines);
+      const { tokens } = await highlighter.tokenizeDiffChunk(
+        request.lines,
+        request.language,
+        request.theme,
+      );
+      receive({ type: 'syntax', tokens });
+    }
+    const [oldTokens, newTokens] = await Promise.all(
+      [oldSource, source].map((lines) =>
+        highlighter.highlightCodeBlockTokens(
+          lines.join('\n'),
+          'typescript',
+          theme,
+        ),
+      ),
+    );
+    expect(model.getTokens(removed)).toEqual(oldTokens[2]);
+    expect(model.getTokens(inserted)).toEqual(newTokens[3]);
+    expect(model.nextTask()).toBeUndefined();
+  } finally {
+    for (const ref of refs) ref(null);
+    model.attach(null);
+  }
+});
+
 it('drops the old worker response when the theme changes', () => {
   const parsed = parseUnifiedDiff('@@ -0,0 +1 @@\n+const value = 1;');
   const theme = observable({ syntaxTheme: 'tokyo-night-light' as SyntaxTheme });
