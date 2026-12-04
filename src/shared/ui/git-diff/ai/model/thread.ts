@@ -38,14 +38,23 @@ export type AiCommentPublisher = (
 
 interface AiSubmitOptions {
   task?: AiTask;
+  fullAccess?: true;
   resolvePublisher?: (target: AiThreadTarget) => AiCommentPublisher | undefined;
   authorizeEdit?: (target: AiThreadTarget) => boolean;
   mutationSignal?: AbortSignal;
 }
 
-async function getInstructionsKey(systemPrompt: string, language: string) {
+async function getInstructionsKey(
+  systemPrompt: string,
+  language: string,
+  fullAccess?: true,
+) {
   const encoded = new TextEncoder().encode(
-    JSON.stringify(['local-git-v1', language, systemPrompt]),
+    JSON.stringify([
+      fullAccess ? 'full-access-chat-v1' : 'local-git-v1',
+      language,
+      systemPrompt,
+    ]),
   );
   const hash = await crypto.subtle.digest('SHA-256', encoded);
   return Array.from(new Uint8Array(hash), (byte) =>
@@ -169,6 +178,7 @@ export class AiDiscussionThread {
     resolveTarget: AiTargetResolver,
     {
       task: taskOverride,
+      fullAccess,
       resolvePublisher,
       authorizeEdit,
       mutationSignal,
@@ -195,7 +205,7 @@ export class AiDiscussionThread {
     try {
       const [resolved, instructionsKey, attachments] = await Promise.all([
         resolveTarget(controller.signal),
-        getInstructionsKey(systemPrompt, language),
+        getInstructionsKey(systemPrompt, language, fullAccess),
         Promise.all(
           media.map(({ file, type }) =>
             readAiMedia(file, type, controller.signal),
@@ -313,6 +323,7 @@ export class AiDiscussionThread {
       const result = await this.api.run({
         requestId,
         task,
+        ...(fullAccess && { fullAccess }),
         ...selection,
         threadId,
         ...(publish && { canPublishComment: true }),
@@ -364,7 +375,8 @@ export class AiDiscussionThread {
         this.draft = '';
         this.clearMedia();
       });
-      return result.status === 'ok' && result.pushed;
+      // Native Git or MCP mutations in the chat don't report through the host commit tool.
+      return result.status === 'ok' && Boolean(result.pushed || fullAccess);
     } catch {
       runInAction(() => {
         if (this.requestId === requestId && !this.mediaError)

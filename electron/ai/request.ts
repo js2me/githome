@@ -23,6 +23,8 @@ export function readAiTurnRequest(value: unknown): AiTurnRequest {
     (request.model !== undefined && !isCodexOption(request.model)) ||
     (request.effort !== undefined && !isCodexOption(request.effort)) ||
     (request.threadId !== undefined && !isAiId(request.threadId)) ||
+    (request.fullAccess !== undefined &&
+      (request.fullAccess !== true || request.task !== "discuss" || request.canPublishComment)) ||
     (request.canPublishComment !== undefined && typeof request.canPublishComment !== "boolean") ||
     (request.canEdit !== undefined && typeof request.canEdit !== "boolean") ||
     (request.canReadPipeline !== undefined && typeof request.canReadPipeline !== "boolean") ||

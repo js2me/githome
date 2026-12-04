@@ -19,6 +19,7 @@ export interface CodexTurnOptions extends CodexModelSelection, CodexHostTools {
   executable?: string;
   cwd: string;
   threadId?: string;
+  fullAccess?: true;
   prompt: string;
   localImages?: string[];
   developerInstructions?: string;
@@ -31,6 +32,8 @@ export interface CodexTurnOptions extends CodexModelSelection, CodexHostTools {
 interface CodexThread {
   thread?: SavedModelOptions & { id?: string; cwd?: string };
   cwd?: string;
+  approvalPolicy?: string;
+  sandbox?: { type?: string };
 }
 
 interface Connection {
@@ -97,6 +100,7 @@ export class CodexRuntime {
         {
           ...(previousThreadId ? { threadId: previousThreadId, excludeTurns: true } : {}),
           cwd,
+          ...(options.fullAccess ? { sandbox: "danger-full-access", approvalPolicy: "never" } : {}),
           developerInstructions: options.developerInstructions,
           ...(modelOptions.model ? { model: modelOptions.model } : {}),
           ...(modelOptions.effort
@@ -111,6 +115,9 @@ export class CodexRuntime {
       }
       if (!opened.cwd || relative(cwd, opened.cwd))
         throw new Error("Codex opened the thread in an unexpected workspace.");
+      if (options.fullAccess &&
+        (opened.sandbox?.type !== "dangerFullAccess" || opened.approvalPolicy !== "never"))
+        throw new Error("Codex did not enable full access for this chat.");
       openedThreadId = threadId;
       this.activeThreads.add(threadId);
       const text = await runCodexTurn(rpc, {
@@ -118,6 +125,7 @@ export class CodexRuntime {
         threadId,
         cwd,
         prompt,
+        fullAccess: options.fullAccess,
         localImages: options.localImages,
         signal,
         approve: options.approve,

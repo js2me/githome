@@ -27,6 +27,7 @@ interface TurnEvent {
 
 interface TurnOptions extends CodexModelSelection, CodexHostTools {
   threadId: string;
+  fullAccess?: true;
   cwd: string;
   prompt: string;
   localImages?: string[];
@@ -51,7 +52,7 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
     let turnId: string | undefined;
     let settled = false;
     let unsubscribe: () => void;
-    let timer: NodeJS.Timeout;
+    let timer: NodeJS.Timeout | undefined;
     let interrupting = false;
     const turnTools = bindTurnTools(rpc, threadId, options);
     const approvalAbort = new AbortController();
@@ -142,12 +143,14 @@ export function runCodexTurn(rpc: CodexRpc, options: TurnOptions): Promise<strin
     );
     if (settled) return;
 
-    timer = setTimeout(() => {
-      const error = new Error("Codex took too long to finish this reply.");
-      finish(signal?.aborted ? codexAbortError() : error);
-      rpc.close(error);
-    }, TURN_TIMEOUT_MS);
-    timer.unref();
+    if (!options.fullAccess) {
+      timer = setTimeout(() => {
+        const error = new Error("Codex took too long to finish this reply.");
+        finish(signal?.aborted ? codexAbortError() : error);
+        rpc.close(error);
+      }, TURN_TIMEOUT_MS);
+      timer.unref();
+    }
     signal?.addEventListener("abort", interrupt, { once: true });
 
     void rpc

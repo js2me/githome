@@ -73,6 +73,7 @@ export interface AiTurnRequest extends CodexModelSelection {
   task: AiTask;
   requestId: string;
   threadId?: string;
+  fullAccess?: true;
   canPublishComment?: boolean;
   canEdit?: boolean;
   canReadPipeline?: boolean;

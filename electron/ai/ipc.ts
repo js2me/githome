@@ -127,6 +127,10 @@ export function setupAi(
     let stage: "workspace" | "codex" = "workspace";
     try {
       const workspace = { ...request.workspace, push: request.canEdit ? request.workspace.push : undefined };
+      if (request.fullAccess && !workspace.push) {
+        // An unrestricted chat must not edit the cached checkout used by read-only threads.
+        workspace.cacheScope = JSON.stringify(["full-access-chat", workspace.cacheScope]);
+      }
       const result = await cache.useCheckout(workspace, controller.signal, async (cwd) => {
         if (request.attachments?.length) {
           media = await storeAiMedia(cacheDirectory, request.attachments, controller.signal);
@@ -136,6 +140,7 @@ export function setupAi(
         return runtime.runTurn({
           cwd,
           threadId: request.threadId,
+          fullAccess: request.fullAccess,
           prompt: getPrompt(request, media?.files),
           localImages: media?.images,
           developerInstructions: getDeveloperInstructions(request),

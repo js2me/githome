@@ -28,6 +28,7 @@ class MockCodex extends EventEmitter {
   readonly requests: Request[] = [];
   mcpServers = { example: { enabled: true } };
   policy = { type: "dangerFullAccess", networkAccess: true };
+  approvalPolicy?: string;
   openedCwd?: string;
   onTurn?: (request: Request) => void;
   threadCwd?: unknown;
@@ -86,7 +87,7 @@ class MockCodex extends EventEmitter {
       this.respond(id, {
         thread: { id: params?.threadId ?? "thread-1" },
         cwd: this.openedCwd ?? params?.cwd,
-        approvalPolicy: "on-request",
+        approvalPolicy: this.approvalPolicy ?? params?.approvalPolicy ?? "on-request",
         sandbox: this.policy,
       });
     } else if (method === "turn/start") {
@@ -260,6 +261,27 @@ describe("CodexRuntime", () => {
         excludeTurns: true,
       },
     );
+  });
+
+  it("requests full access without approvals only for direct chat, including resumed threads", async () => {
+    mock.onTurn = (request) => complete(mock, request, "Done.");
+    const reply = await runtime.runTurn({ ...options, fullAccess: true });
+    await runtime.runTurn({ ...options, fullAccess: true, threadId: reply.threadId });
+    for (const method of ["thread/start", "thread/resume"]) {
+      expect(mock.requests.find((r) => r.method === method)?.params).toMatchObject({
+        sandbox: "danger-full-access",
+        approvalPolicy: "never",
+      });
+    }
+  });
+
+  it("does not silently start direct chat with reduced permissions", async () => {
+    mock.policy = { type: "workspaceWrite", networkAccess: false };
+    await expect(runtime.runTurn({ ...options, fullAccess: true })).rejects.toThrow("did not enable full access");
+    mock.policy = { type: "dangerFullAccess", networkAccess: true };
+    mock.approvalPolicy = "on-request";
+    await expect(runtime.runTurn({ ...options, fullAccess: true })).rejects.toThrow("did not enable full access");
+    expect(mock.requests.some((r) => r.method === "turn/start")).toBe(false);
   });
 
   it("passes app-owned images as native image inputs", async () => {

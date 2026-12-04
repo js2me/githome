@@ -50,4 +50,18 @@ describe("Codex local Git access from GitHome", () => {
     expect(instructions).not.toContain(token);
     expect(() => readAiTurnRequest({ ...parsed, threadId: "old-thread" })).toThrow("Invalid Codex turn");
   });
+
+  it("offers direct local tools without forcing review reads, scoped Git, or read-only mode", () => {
+    const parsed = readAiTurnRequest({ ...turn, fullAccess: true, canEdit: true });
+    const instructions = getDeveloperInstructions(parsed);
+    expect(instructions).toContain("use the configured shell, Git, and provider tools");
+    expect(instructions).toContain("You can also use Git directly");
+    expect(instructions).not.toContain("Fetch the current discussion threads");
+    expect(getPrompt(parsed)).toContain('"branch":"feature"');
+    expect(instructions + getPrompt(parsed)).not.toContain(token);
+    const closed = readAiTurnRequest({ ...turn, fullAccess: true, workspace: { ...turn.workspace, push: undefined } });
+    expect(getDeveloperInstructions(closed)).not.toContain("read-only");
+    expect(() => readAiTurnRequest({ ...parsed, task: "search" })).toThrow("Invalid Codex turn");
+    expect(() => readAiTurnRequest({ ...parsed, fullAccess: false })).toThrow("Invalid Codex turn");
+  });
 });

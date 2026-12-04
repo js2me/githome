@@ -60,11 +60,11 @@ export class MrCodexChat {
     const { target } = this;
     if (!target || this.availability) return;
     const { connection, project, iid, context } = target;
-    const pushed = await this.model.reviewSession.submitChat(
+    const shouldRefresh = await this.model.reviewSession.submitChat(
       aiReviewScope(context),
       (signal) => loadLatestGitlabAiReview(connection, project, iid, signal),
     );
-    if (pushed)
+    if (shouldRefresh)
       updateMergeRequestDetailCache(connection, project.id, iid, {}, true);
   };
 }

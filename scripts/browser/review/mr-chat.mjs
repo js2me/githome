@@ -187,6 +187,7 @@ try {
   assert.ok(first.attachments.every(({ size }) => size > 0));
   assert.ok(first.attachments[1].frames?.every(({ size }) => size > 0) && first.attachments[1].frames.length > 0);
   assert.equal(first.canEdit, true);
+  assert.equal(first.fullAccess, true);
   assert.equal(first.canReadPipeline, true);
   assert.equal(traceReads, 0, 'ordinary replies do not automatically load logs');
   assert.equal(first.canPublishComment, undefined);
@@ -253,6 +254,7 @@ try {
   state = 'closed';
   const closed = await send('Fix it in this closed merge request');
   assert.equal(closed.canEdit, undefined);
+  assert.equal(closed.fullAccess, true);
   assert.equal(closed.workspace.push, undefined);
   assert.equal(closed.canReadPipeline, true);
   await answer('Closed review summary');

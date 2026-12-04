@@ -56,6 +56,7 @@ export class MergeRequestTabSession extends ReviewTabSession {
       async (signal) => createMergeRequestAiTarget(await loadLatest(signal)),
       {
         task: 'discuss',
+        fullAccess: true,
         authorizeEdit: (target) => aiReviewScope(target.context) === scope,
       },
     );
