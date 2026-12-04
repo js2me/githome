@@ -10,6 +10,7 @@ import {
   createProjectMergeRequestListQuery,
 } from '@/shared/api/gitlab/queries/merge-requests/list';
 import { t } from '@/shared/lib/i18n';
+import { MrListKeyboard } from './list-keyboard';
 
 export const MR_FILTERS = [
   {
@@ -45,6 +46,7 @@ export interface MrListParams {
 }
 
 export class MrList {
+  readonly keyboard = new MrListKeyboard();
   readonly authorFilterTrigger = createRef<HTMLButtonElement>();
   mergeRequestsQuery;
   authorSearchQuery;

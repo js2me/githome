@@ -16,7 +16,11 @@ export const MergeRequestsPage = withViewModel(
     if (!mrList) return null;
 
     return (
-      <section className="w-full min-w-0" aria-labelledby="mr-list-heading">
+      <section
+        ref={mrList.keyboard.root}
+        className="w-full min-w-0"
+        aria-labelledby="mr-list-heading"
+      >
         <h2 id="mr-list-heading" className="sr-only">
           {t('common.mergeRequests')}
         </h2>
@@ -40,6 +44,7 @@ export const MergeRequestsPage = withViewModel(
                     )}
                     key={filter.id}
                     type="button"
+                    data-mr-list-filter
                     aria-pressed={active}
                     onClick={() => mrList.setFilter(filter.id)}
                   >
@@ -142,7 +147,10 @@ export const MergeRequestsPage = withViewModel(
           )}
 
           {mrList.showList && (
-            <ul className="m-0 list-none divide-y divide-[var(--glass-border)] overflow-hidden rounded-b-lg p-0">
+            <ul
+              data-mr-list-rows
+              className="m-0 list-none divide-y divide-[var(--glass-border)] overflow-hidden rounded-b-lg p-0 [&>li>button]:scroll-mt-[var(--workbench-header-height)]"
+            >
               {mrList.pages.map((page) => (
                 <MergeRequestListRows
                   key={page.page}

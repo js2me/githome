@@ -23,5 +23,6 @@ export class MergeRequestsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   protected willMount() {
     this.mrList = new MrList(this);
+    this.mrList.keyboard.connect(window, this.unmountSignal);
   }
 }
