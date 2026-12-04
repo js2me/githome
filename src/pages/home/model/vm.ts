@@ -14,6 +14,7 @@ import type { LayoutVM } from '@/widgets/layout/model/vm';
 import type { ActivityEntry } from './activity/calendar';
 import { ActivityPanelModel } from './activity/panel';
 import { createHomeActivityQuery } from './activity/query';
+import { readActivitySnapshot } from './activity/snapshot';
 import {
   GitlabProjectsList,
   type ProjectListTab,
@@ -37,7 +38,6 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
     });
     this.activity = createHomeActivityQuery(
       () => globals.stores.settings.activeConnection,
-      () => this.gitlabProjectsList.currentUserQuery.data,
       this.unmountSignal,
     );
     this.frequentProjectIds = createFrequentProjectIdsQuery(
@@ -57,6 +57,18 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
       this.reviewInbox,
       this.unmountSignal,
     );
+  }
+
+  @computed
+  get activitySnapshot() {
+    const connection = this.globals.stores.settings.activeConnection;
+    if (
+      connection &&
+      !this.activity.error &&
+      this.activity.data?.partial !== false
+    )
+      return readActivitySnapshot(connection);
+    return undefined;
   }
 
   @computed

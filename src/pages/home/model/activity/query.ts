@@ -9,47 +9,47 @@ import {
   buildActivityCalendar,
   type GitLabActivityEvent,
 } from './calendar';
+import { saveActivitySnapshot } from './snapshot';
 
 export const createHomeActivityQuery = (
   getConnection: () => GitLabConnection | null,
-  getUserId: () => number | undefined,
   abortSignal: AbortSignal,
 ) =>
   createQuery<ActivityCalendar>(queryClient, () => {
     const connection = getConnection();
-    const userId = getUserId();
-    const queryKey = ['home-activity', ...gitlabProfileKey(connection), userId];
+    const queryKey = ['home-activity', ...gitlabProfileKey(connection)];
     return {
       abortSignal,
-      enabled: Boolean(connection && userId),
+      enabled: Boolean(connection),
       queryKey,
       staleTime: ({ state }) => (state.data?.partial ? 0 : 5 * 60 * 1000),
       retry: false,
-      queryFn:
-        connection && userId
-          ? async ({ signal }) => {
-              const range = activityWindow(new Date());
-              let nextUpdate = 0;
-              const events = await fetchPaginatedItems<GitLabActivityEvent>(
-                connection,
-                `/users/${userId}/events`,
-                { after: range.after, sort: 'desc' },
-                signal,
-                (items) => {
-                  const now = Date.now();
-                  if (now < nextUpdate) return;
-                  nextUpdate = now + 250;
-                  const cached =
-                    queryClient.getQueryData<ActivityCalendar>(queryKey);
-                  if (cached?.today === range.today && !cached.partial) return;
-                  queryClient.setQueryData(
-                    queryKey,
-                    buildActivityCalendar(range, items, true),
-                  );
-                },
-              );
-              return buildActivityCalendar(range, events);
-            }
-          : skipToken,
+      queryFn: connection
+        ? async ({ signal }) => {
+            const range = activityWindow(new Date());
+            let nextUpdate = 0;
+            const events = await fetchPaginatedItems<GitLabActivityEvent>(
+              connection,
+              '/events',
+              { after: range.after, sort: 'desc' },
+              signal,
+              (items) => {
+                const now = Date.now();
+                if (now < nextUpdate) return;
+                nextUpdate = now + 250;
+                const cached =
+                  queryClient.getQueryData<ActivityCalendar>(queryKey);
+                if (cached?.today === range.today && !cached.partial) return;
+                queryClient.setQueryData(
+                  queryKey,
+                  buildActivityCalendar(range, items, true),
+                );
+              },
+            );
+            const calendar = buildActivityCalendar(range, events);
+            saveActivitySnapshot(connection, calendar);
+            return calendar;
+          }
+        : skipToken,
     };
   });

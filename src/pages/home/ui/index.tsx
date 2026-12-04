@@ -48,13 +48,11 @@ export const HomePage = withViewModel(
           <ActivityHeatmap
             key={model.connectionId}
             calendar={model.activity.data}
+            snapshot={model.activitySnapshot}
             panel={model.activityPanel}
             fetching={model.activity.isFetching}
             eventHref={model.activityEventHref}
-            loading={
-              model.gitlabProjectsList.currentUserQuery.isLoading ||
-              model.activity.isLoading
-            }
+            loading={model.activity.isLoading}
           />
         }
         command={<InboxCommand model={model.command} />}

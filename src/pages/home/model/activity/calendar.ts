@@ -77,7 +77,6 @@ export function buildActivityCalendar(
 ) {
   const byDay = new Map<number, ActivityEntry[]>();
   const weekStart = today - (daysPerWeek - 1) * dayMs;
-  let weekTotal = 0;
   let oldestDay = Infinity;
   for (const event of events) {
     const time = Date.parse(event.created_at);
@@ -91,18 +90,16 @@ export function buildActivityCalendar(
       byDay.set(day, entries);
     }
     entries.push(activityEntry(event, time));
-    if (day >= weekStart) weekTotal++;
   }
 
   const days = Array.from({ length: weeks * daysPerWeek }, (_, index) => {
     const timestamp = start + index * dayMs;
     const entries = byDay.get(timestamp)?.sort((a, b) => b.time - a.time) ?? [];
     const count = entries.length;
-    const level = count >= 10 ? 4 : count >= 5 ? 3 : count >= 2 ? 2 : count;
     return {
       timestamp,
       count,
-      level,
+      level: activityLevel(count),
       entries,
       // The last day of a descending page may continue on the next page.
       complete: !partial || timestamp > oldestDay,
@@ -113,10 +110,43 @@ export function buildActivityCalendar(
     today,
     todayCount: byDay.get(today)?.length ?? 0,
     todayComplete: !partial || today > oldestDay,
-    weekTotal,
+    weekTotal: days.reduce(
+      (total, day) => total + (day.timestamp >= weekStart ? day.count : 0),
+      0,
+    ),
     weekComplete: !partial || weekStart > oldestDay,
     partial,
   };
 }
 
 export type ActivityCalendar = ReturnType<typeof buildActivityCalendar>;
+
+const activityLevel = (count: number) =>
+  count >= 10 ? 4 : count >= 5 ? 3 : count >= 2 ? 2 : count;
+
+export function restoreActivityCalendar(
+  range: ReturnType<typeof activityWindow>,
+  counts: unknown,
+): ActivityCalendar | undefined {
+  const calendar = buildActivityCalendar(range, []);
+  if (
+    !Array.isArray(counts) ||
+    counts.length !== calendar.days.length ||
+    !counts.every((count) => Number.isSafeInteger(count) && count >= 0)
+  )
+    return;
+  const days = calendar.days.map((day, index) => ({
+    ...day,
+    count: counts[index] as number,
+    level: activityLevel(counts[index]),
+  }));
+  const todayIndex = (range.today - range.start) / dayMs;
+  return {
+    ...calendar,
+    days,
+    todayCount: days[todayIndex].count,
+    weekTotal: days
+      .slice(todayIndex - daysPerWeek + 1, todayIndex + 1)
+      .reduce((total, day) => total + day.count, 0),
+  };
+}

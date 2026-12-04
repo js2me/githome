@@ -85,6 +85,8 @@ const reviewCardOnly = process.env.GITHOME_REVIEW_CARD === '1';
 const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
 const homeKeyboardOnly = process.env.GITHOME_HOME_KEYBOARD === '1';
 const homeActivityHistory = Promise.withResolvers();
+const homeProfile = Promise.withResolvers();
+let homeActivityRefresh;
 const groupTreeOnly = process.env.GITHOME_GROUP_TREE === '1';
 const repositoryOverviewOnly = process.env.GITHOME_REPOSITORY_OVERVIEW === '1';
 const mrListReactionsOnly = process.env.GITHOME_MR_LIST_REACTIONS === '1';
@@ -1139,12 +1141,19 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
       });
       return;
     }
-    if (homeKeyboardOnly && /\/users\/\d+\/events$/.test(requestUrl.pathname)) {
+    if (homeKeyboardOnly && requestUrl.pathname.endsWith('/api/v4/user')) {
+      void homeProfile.promise.then(() => req.respond({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(route(url, req.postData(), token, req.method())),
+      })).catch(() => {});
+      return;
+    }
+    if (homeKeyboardOnly && requestUrl.pathname.endsWith('/api/v4/events')) {
       const userId = accountProfiles.get(token)?.id;
       const first = userId === currentUser.id;
       const pageNumber = requestUrl.searchParams.get('page');
       const ids = first ? (pageNumber === '1' ? [1, 2] : [3]) : [1];
-      const matches = requestUrl.pathname.endsWith(`/users/${userId}/events`);
       const now = new Date();
       const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
       const events = [
@@ -1153,12 +1162,14 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
         { id: 3, created_at: yesterday, project_id: 1, action_name: 'commented on', target_type: 'Note', note: { noteable_type: 'Issue', noteable_iid: 42 } },
       ];
       const send = () => req.respond({
-        status: matches ? 200 : 403,
+        status: userId ? 200 : 401,
         contentType: 'application/json',
         headers: { 'X-Next-Page': first && pageNumber === '1' ? '2' : '' },
         body: JSON.stringify(ids.map(id => events[id - 1])),
       });
-      if (first && pageNumber === '2') {
+      if (homeActivityRefresh) {
+        void homeActivityRefresh.promise.then(send).catch(() => {});
+      } else if (first && pageNumber === '2') {
         void homeActivityHistory.promise.then(send).catch(() => {});
       } else {
         void send();
@@ -1504,9 +1515,24 @@ if (homeKeyboardOnly || groupTreeOnly) {
   try {
     if (homeKeyboardOnly) {
       await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+      try {
+        await page.waitForSelector('.home-activity-preview [data-level="2"]', { timeout: 8000 });
+        check('home activity starts without waiting for the GitLab profile', true);
+      } finally {
+        homeProfile.resolve();
+      }
       await checkHomeKeyboard({ page, check });
       await checkHomeMergeReadiness({ page, check, screenshotDir });
-      await checkHomeActivity({ page, check, currentUser, secondUser, releaseHistory: homeActivityHistory.resolve });
+      await checkHomeActivity({
+        page, check, currentUser, secondUser, releaseHistory: homeActivityHistory.resolve,
+        pauseRefresh: () => {
+          homeActivityRefresh = Promise.withResolvers();
+          return () => {
+            homeActivityRefresh.resolve();
+            homeActivityRefresh = undefined;
+          };
+        },
+      });
     }
     if (groupTreeOnly) {
       await checkGroupTreeColumns({ page, base: BASE, check });

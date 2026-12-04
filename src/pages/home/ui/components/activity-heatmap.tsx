@@ -11,13 +11,15 @@ import { ActivityDetails } from './activity-details';
 
 export const ActivityHeatmap = observer(
   ({
-    calendar,
+    calendar: liveCalendar,
+    snapshot,
     loading,
     fetching,
     eventHref,
     panel,
   }: {
     calendar?: ActivityCalendar;
+    snapshot?: ActivityCalendar;
     loading: boolean;
     fetching: boolean;
     eventHref: (event: ActivityEntry) => string | undefined;
@@ -25,6 +27,7 @@ export const ActivityHeatmap = observer(
   }) => {
     const dialogId = useId();
     const title = t('home.activityTitle');
+    const calendar = snapshot ?? liveCalendar;
     if (!calendar) {
       return (
         <div className="home-activity home-activity-message" role="status">
@@ -41,9 +44,14 @@ export const ActivityHeatmap = observer(
         : count
           ? `≥${number.format(count)}`
           : '—';
-    const progress = calendar.partial
-      ? t(fetching ? 'home.activityLoadingHistory' : 'home.activityIncomplete')
-      : undefined;
+    const progress =
+      snapshot || calendar.partial
+        ? t(
+            fetching
+              ? 'home.activityLoadingHistory'
+              : 'home.activityIncomplete',
+          )
+        : undefined;
     return (
       <>
         <button
@@ -98,6 +106,7 @@ export const ActivityHeatmap = observer(
           id={dialogId}
           panel={panel}
           calendar={calendar}
+          liveCalendar={liveCalendar}
           progress={progress}
           eventHref={eventHref}
         />

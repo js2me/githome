@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function checkHomeActivity({ page, check, currentUser, secondUser, releaseHistory }) {
+export async function checkHomeActivity({ page, check, currentUser, secondUser, releaseHistory, pauseRefresh }) {
   const trigger = '.home-dashboard-account button[aria-haspopup="dialog"]';
   const activityTrigger = '.home-activity-trigger';
   const dialog = '.home-activity-dialog[open]';
@@ -35,7 +35,17 @@ export async function checkHomeActivity({ page, check, currentUser, secondUser, 
       getComputedStyle(header.querySelector('.home-dashboard-identity')).borderTopWidth === '0px'));
     check('home header fits in a row without profile borders or an empty submit button', true);
 
-    await page.click(activityTrigger);
+    const releaseRefresh = pauseRefresh();
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitActivity(currentUser.username, 2, 3, 2);
+      await page.click(activityTrigger);
+      await page.waitForSelector(`${dialog} .home-activity-empty`);
+      assert.equal(await page.$(`${dialog} .home-activity-events`), null);
+      check('a reload shows cached daily counts before the events arrive', true);
+    } finally {
+      releaseRefresh();
+    }
     const today = `${dialog} .home-activity-calendar button[aria-pressed="true"]`;
     await page.waitForSelector(`${dialog} a[href="/repository/1/merge-requests/1?account=test-conn"]`);
     await page.focus(today);

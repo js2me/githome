@@ -14,12 +14,14 @@ export const ActivityDetails = observer(
     id,
     panel,
     calendar,
+    liveCalendar,
     progress,
     eventHref,
   }: {
     id: string;
     panel: ActivityPanelModel;
     calendar: ActivityCalendar;
+    liveCalendar?: ActivityCalendar;
     progress?: string;
     eventHref: (event: ActivityEntry) => string | undefined;
   }) => {
@@ -29,6 +31,9 @@ export const ActivityDetails = observer(
       calendar.days.find(({ timestamp }) => timestamp === calendar.today) ??
       calendar.days[0];
     const isToday = day.timestamp === calendar.today;
+    const details = liveCalendar?.days.find(
+      ({ timestamp }) => timestamp === day.timestamp,
+    );
     const locale = getLocale();
     const date = new Intl.DateTimeFormat(locale, {
       day: 'numeric',
@@ -114,9 +119,9 @@ export const ActivityDetails = observer(
               </span>
             )}
           </h3>
-          {day.entries.length ? (
+          {details?.entries.length ? (
             <ul className="home-activity-events">
-              {day.entries.map((event) => {
+              {details.entries.map((event) => {
                 const href = eventHref(event);
                 const title =
                   event.title ||
@@ -142,7 +147,7 @@ export const ActivityDetails = observer(
             </ul>
           ) : (
             <p className="home-activity-empty">
-              {day.complete ? t('home.activityEmptyDay') : progress}
+              {details?.complete ? t('home.activityEmptyDay') : progress}
             </p>
           )}
         </section>
