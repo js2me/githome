@@ -1,19 +1,33 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
-import { createRef } from 'yummies/mobx';
 import {
-  isMergeRequestNavItem,
-  WorkspaceVM,
-} from '@/features/workspace-navigation';
+  actionBound,
+  compareShallow,
+  computed,
+  observable,
+  reaction,
+  runInAction,
+} from 'mobx';
+import { createRef } from 'yummies/mobx';
+import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
+import { isMergeRequestNavItem } from '@/features/workspace-navigation/model/workspace-tab';
 import { resolveGitlabQuickLink } from '@/shared/lib/gitlab/links/gitlab-url';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { openGitLabLink } from '../links/open-gitlab-link';
 import type { LayoutVM } from '../vm';
+import { readRecentTargets, rememberRecentTarget } from './recent';
 import {
   CommandPaletteSearch,
   paletteMatches,
   parsePaletteIid,
 } from './search';
+
+export const paletteScopes = [
+  'all',
+  'projects',
+  'requests',
+  'actions',
+] as const;
+export type PaletteScope = (typeof paletteScopes)[number];
 
 type OptionKind =
   | 'link'
@@ -24,7 +38,8 @@ type OptionKind =
   | 'files'
   | 'pipelines'
   | 'team'
-  | 'analytics';
+  | 'analytics'
+  | 'settings';
 
 type Option = {
   id: string;
@@ -47,6 +62,7 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
   @observable private accessor currentError: Error | null = null;
 
   @observable accessor opened = false;
+  @observable accessor scope: PaletteScope = 'all';
   @observable private accessor activeId = '';
   @observable accessor pending = false;
 
@@ -54,6 +70,8 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
     this.globals,
     this.unmountSignal,
     () => (this.opened && !this.gitlabLink ? this.link.trim() : null),
+    () => this.scope === 'all' || this.scope === 'projects',
+    () => this.scope === 'all' || this.scope === 'requests',
   );
 
   @computed
@@ -92,48 +110,98 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
     const { stores, navigation, routes } = this.globals;
     const connectionId = stores.settings.activeId;
     const iid = parsePaletteIid(term);
-    const recent: Option[] = stores.navTree.items
-      .filter(isMergeRequestNavItem)
-      .filter(
-        (item) =>
-          item.payload?.connectionId === connectionId &&
-          (iid
-            ? item.payload.mergeRequestIid === Number(iid)
-            : !term ||
-              paletteMatches(
-                term,
-                item.title,
-                `${item.payload.projectPath}!${item.payload.mergeRequestIid}`,
-              )),
-      )
-      .sort(
-        (a, b) => (b.payload.lastOpenedAt ?? 0) - (a.payload.lastOpenedAt ?? 0),
-      )
-      .map(
-        (item): Option => ({
-          id: `mr-${item.payload.projectId}-${item.payload.mergeRequestIid}`,
+    const showProjects = this.scope === 'all' || this.scope === 'projects';
+    const showRequests = this.scope === 'all' || this.scope === 'requests';
+    const openProject = (id: number) => {
+      navigation.tabState.rememberPosition();
+      void routes.repository.open(
+        { projectId: String(id) },
+        { mergeQuery: false },
+      );
+    };
+    const matchesRequest = (number: number, title: string, detail: string) =>
+      iid ? number === Number(iid) : paletteMatches(term, title, detail);
+    const recentOptions = new Map<
+      string,
+      { openedAt: number; option: Option }
+    >();
+    const addRecent = (openedAt: number, option: Option) => {
+      recentOptions.set(option.id, { openedAt, option });
+    };
+    for (const target of readRecentTargets(stores.repository.usageAccount)) {
+      const { projectId, iid: number, title, path, openedAt } = target;
+      if (number === undefined) {
+        if (!showProjects || iid || !paletteMatches(term, title, path))
+          continue;
+        addRecent(openedAt, {
+          id: `project-${projectId}`,
+          kind: 'project',
+          title,
+          detail: path,
+          run: () => openProject(projectId),
+        });
+      } else {
+        const detail = `${path}!${number}`;
+        if (
+          !showRequests ||
+          !connectionId ||
+          !matchesRequest(number, title, detail)
+        )
+          continue;
+        addRecent(openedAt, {
+          id: `mr-${projectId}-${number}`,
           kind: 'mr',
-          title: item.title,
-          detail: `${item.payload.projectPath}!${item.payload.mergeRequestIid}`,
-          run: () => navigation.mergeRequests.select(item),
-        }),
-      )
-      .slice(0, 5);
+          title,
+          detail,
+          run: () =>
+            navigation.mergeRequests.open(
+              connectionId,
+              { id: projectId, path_with_namespace: path },
+              number,
+              title,
+            ),
+        });
+      }
+    }
 
-    const projects = this.search.projects.map(
-      (project): Option => ({
-        id: `project-${project.id}`,
-        kind: 'project',
-        title: project.name,
-        detail: project.path_with_namespace,
-        run: () => {
-          stores.repository.setProject(project);
-          void routes.repository.open({ projectId: String(project.id) });
-        },
-      }),
-    );
+    if (showRequests) {
+      for (const item of stores.navTree.items.filter(isMergeRequestNavItem)) {
+        const payload = item.payload;
+        if (!payload || payload.connectionId !== connectionId) continue;
+        const { projectId, projectPath, mergeRequestIid: number } = payload;
+        const detail = `${projectPath}!${number}`;
+        const title = item.title || detail;
+        if (!matchesRequest(number, title, detail)) continue;
+        addRecent(payload.lastOpenedAt ?? 0, {
+          id: `mr-${projectId}-${number}`,
+          kind: 'mr',
+          title,
+          detail,
+          run: () => navigation.mergeRequests.select(item),
+        });
+      }
+    }
+    const recent = [...recentOptions.values()]
+      .sort((a, b) => b.openedAt - a.openedAt)
+      .slice(0, 8)
+      .map(({ option }) => option);
 
     const seen = new Set(recent.map(({ id }) => id));
+    const projects = this.search.projects
+      .filter(({ id }) => !seen.has(`project-${id}`))
+      .map(
+        (project): Option => ({
+          id: `project-${project.id}`,
+          kind: 'project',
+          title: project.name,
+          detail: project.path_with_namespace,
+          run: () => {
+            stores.repository.setProject(project);
+            openProject(project.id);
+          },
+        }),
+      );
+
     const requests = connectionId
       ? this.search.mergeRequests.flatMap((request): Option[] => {
           const id = `mr-${request.project_id}-${request.iid}`;
@@ -165,6 +233,18 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
         kind: 'home',
         title: t('palette.home'),
         run: layout.openHome,
+      },
+      {
+        id: 'settings',
+        kind: 'settings',
+        title: t('settings.title'),
+        run: () => layout.openSettings(),
+      },
+      {
+        id: 'accounts',
+        kind: 'team',
+        title: t('settings.accounts'),
+        run: layout.openAccountsSettings,
       },
     ];
     if (
@@ -236,21 +316,25 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
       items: projects,
     };
     const recentGroup: OptionGroup = { title: 'palette.recent', items: recent };
+    const shortcutGroup: OptionGroup = {
+      title: 'palette.shortcuts',
+      items:
+        this.scope === 'all' || this.scope === 'actions'
+          ? shortcuts.filter(({ title }) => paletteMatches(term, title))
+          : [],
+    };
+    const requestGroup: OptionGroup = {
+      title: 'common.mergeRequests',
+      items: requests,
+    };
     const preferProjects =
       term.includes('/') ||
       Boolean(term && projects[0]?.title.toLowerCase() === term.toLowerCase());
-    const groups: OptionGroup[] = [
-      {
-        title: 'palette.shortcuts',
-        items: shortcuts.filter(
-          ({ title }) => !term || paletteMatches(term, title),
-        ),
-      },
-      ...(preferProjects
-        ? [projectGroup, recentGroup]
-        : [recentGroup, projectGroup]),
-      { title: 'common.mergeRequests', items: requests },
-    ];
+    const groups = !term
+      ? [recentGroup, shortcutGroup, projectGroup, requestGroup]
+      : preferProjects
+        ? [projectGroup, recentGroup, shortcutGroup, requestGroup]
+        : [recentGroup, shortcutGroup, projectGroup, requestGroup];
     return groups.filter(({ items }) => items.length > 0);
   }
 
@@ -267,7 +351,7 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
   }
 
   @actionBound
-  moveSelection(direction: number) {
+  moveSelection(direction: -1 | 1) {
     if (!this.options.length || this.pending) return;
     const index = this.activeOption
       ? this.options.indexOf(this.activeOption)
@@ -275,9 +359,25 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
     const next =
       (index + direction + this.options.length) % this.options.length;
     this.activeId = this.options[next].id;
-    document
-      .getElementById(`palette-option-${this.activeId}`)
-      ?.scrollIntoView({ block: 'nearest' });
+  }
+
+  @actionBound
+  setScope(scope: PaletteScope) {
+    if (this.pending || this.scope === scope) return;
+    this.scope = scope;
+    this.activeId = '';
+  }
+
+  @actionBound
+  moveScope(direction: -1 | 1) {
+    const index =
+      (paletteScopes.indexOf(this.scope) + direction + paletteScopes.length) %
+      paletteScopes.length;
+    this.setScope(paletteScopes[index]);
+  }
+
+  revealOption(option: HTMLButtonElement | null) {
+    option?.scrollIntoView({ block: 'nearest' });
   }
 
   @actionBound
@@ -288,6 +388,57 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
   }
 
   protected willMount() {
+    const { stores, navigation } = this.globals;
+    const options = {
+      fireImmediately: true,
+      signal: this.unmountSignal,
+      equals: compareShallow,
+    };
+    reaction(
+      () => {
+        const account = stores.repository.usageAccount;
+        const project = this.parentViewModel.repositoryBreadcrumb;
+        return account && project && !this.parentViewModel.cloudSession
+          ? {
+              account,
+              projectId: project.id,
+              title: project.name,
+              path: project.path_with_namespace,
+            }
+          : null;
+      },
+      (project) => {
+        if (project) rememberRecentTarget({ ...project, openedAt: Date.now() });
+      },
+      options,
+    );
+    reaction(
+      () => {
+        const account = stores.repository.usageAccount;
+        const active = navigation.mergeRequests.activeItemId;
+        if (!account || !active) return null;
+        const item = stores.navTree.items.find(({ id }) => id === active);
+        if (
+          !item ||
+          !isMergeRequestNavItem(item) ||
+          !item.title ||
+          !item.payload.projectPath
+        )
+          return null;
+        return {
+          account,
+          projectId: item.payload.projectId,
+          iid: item.payload.mergeRequestIid,
+          title: item.title,
+          path: item.payload.projectPath,
+          openedAt: item.payload.lastOpenedAt ?? Date.now(),
+        };
+      },
+      (request) => {
+        if (request) rememberRecentTarget(request);
+      },
+      options,
+    );
     document.addEventListener(
       'keydown',
       (event) => {
@@ -296,23 +447,20 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
           event.code !== 'KeyK' ||
           event.altKey ||
           event.shiftKey ||
-          event.repeat ||
           event.defaultPrevented ||
           event.isComposing ||
           this.parentViewModel.cloudSession ||
           !this.globals.stores.settings.connections.length
         )
           return;
-        const target = event.target;
-        if (
-          target instanceof HTMLElement &&
-          (target.isContentEditable ||
-            target.closest('input, textarea, select'))
-        )
+        if (this.dialog.current?.open) {
+          event.preventDefault();
+          if (!event.repeat) this.dialog.current.close();
           return;
+        }
         if (document.querySelector('dialog:modal')) return;
         event.preventDefault();
-        this.open();
+        if (!event.repeat) this.open();
       },
       { signal: this.unmountSignal },
     );
@@ -366,6 +514,7 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
     this.request = undefined;
     this.pending = false;
     this.opened = !!this.dialog.current?.open;
+    this.scope = 'all';
     this.setLink('');
   }
 

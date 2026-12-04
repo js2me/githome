@@ -10,7 +10,7 @@ import {
   ForgeWorkspace,
   type ForgeWorkspaceRegions,
 } from '@/widgets/forge-workspace/ui';
-import { CommandPaletteVM } from '../model/command-palette/command-palette';
+import { CommandPaletteVM } from '../model/command-palette/vm';
 import { LayoutVM } from '../model/vm';
 import { AppBreadcrumbs } from './components/navigation/app-breadcrumbs';
 import { AppNav } from './components/navigation/app-nav';

@@ -386,6 +386,24 @@ try {
   const dialog = '#settings-accounts';
   const byText = (xpath, text) =>
     page.locator(`::-p-xpath(${xpath}[normalize-space(.)=${JSON.stringify(text)}])`);
+  async function checkGithubPalette() {
+    await page.waitForSelector('.workbench-tabs .workbench-tab-target[aria-current="page"]');
+    await page.locator('.workbench-tab-home').click();
+    await page.keyboard.down('Control');
+    await page.keyboard.press('KeyK');
+    await page.keyboard.up('Control');
+    const palette = '.command-palette[open]';
+    await page.waitForSelector(palette + ' [role="option"][aria-selected="true"]');
+    assert.match(await page.$eval(palette + ' [role="option"][aria-selected="true"]', row => row.textContent), /Common review/);
+    await page.keyboard.type('Common review');
+    await page.keyboard.press('ArrowDown');
+    assert.match(await page.$eval(palette + ' [role="option"][aria-selected="true"]', row => row.id), /recent/);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector(palette, { hidden: true });
+    assert.match(new URL(page.url()).pathname, /pull-requests\/7$/);
+    console.log('✓ GitHub Ctrl+K finds recent PRs and reopens the selected PR with Enter');
+  }
+
   for (const [provider, account, slug] of [
     ['github', 'GitHub Test', 'octo'],
     ['bitbucket', 'Bitbucket Test', 'team'],
@@ -458,6 +476,13 @@ try {
       await page.locator('.workbench-tab-home').click();
       await page.locator(`${home} button[aria-label="Pull requests for octo/demo"]`).click();
       await page.locator('main button[aria-label="#7 Common review"]').wait();
+      if (process.env.GITHOME_GITHUB_PALETTE === '1') {
+        await page.locator('main button[aria-label="#7 Common review"]').click();
+        await checkGithubPalette();
+        assert.deepEqual(errors, []);
+        await browser.close();
+        process.exit(0);
+      }
       console.log('✓ GitHub home: adaptive layout, inbox scopes and search, repository pagination and actions');
     } else {
       await byText('//main//button', 'Load more').click();
@@ -540,6 +565,7 @@ try {
     if (provider === 'github') {
       await page.waitForSelector('.workbench-tabs .workbench-tab-target[aria-current="page"]');
       await page.waitForSelector('main .mr-overview-workspace .mr-files-sidebar .changes-file-tree');
+      await checkGithubPalette();
       await page.waitForSelector('main .mr-overview-workspace .mr-context-panel');
       await page.waitForSelector('main .mr-overview-workspace .mr-overview-changes .git-diff');
       const desktop = page.viewport();

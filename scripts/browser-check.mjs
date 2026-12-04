@@ -92,6 +92,7 @@ const repositoryOverviewOnly = process.env.GITHOME_REPOSITORY_OVERVIEW === '1';
 const mrListReactionsOnly = process.env.GITHOME_MR_LIST_REACTIONS === '1';
 const mergeDialogOnly = process.env.GITHOME_MERGE_DIALOG === '1';
 const mrMetadataOnly = process.env.GITHOME_MR_METADATA === '1';
+const paletteOnly = process.env.GITHOME_PALETTE === '1';
 let perfFixture;
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 
@@ -1019,7 +1020,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !jobTraceOnly && !jobDiscussionOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly && !mrMetadataOnly) {
+if (!reviewPerf && !jobTraceOnly && !jobDiscussionOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly && !mrMetadataOnly && !paletteOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1361,6 +1362,22 @@ await mockProxy(page, '*/git-proxy/*', (req) => {
     req.continue();
   }
 });
+
+if (paletteOnly) {
+  try {
+    await page.setViewport({ width: 1280, height: 900 });
+    await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('main h1', { timeout: 10000 });
+    await page.goto(`${BASE}/repository/1/files`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.workbench-sections', { timeout: 10000 });
+    await checkPalette();
+    await checkGitLabProjectLink();
+    check('palette has no runtime errors', !pageErrors.length, pageErrors.join(', '));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
 
 const checkMrListReactions = async (width) => {
   const expected = [
@@ -4275,16 +4292,20 @@ try {
   check('opening an older GitLab pipeline by URL', false, String(error));
 }
 
-try {
-  await page.click('.workbench-command');
-  await page.waitForSelector('dialog[open][aria-labelledby="command-palette-title"]');
-  await page.keyboard.type('https://gitlab.mock/oneui/frontend/nova');
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => location.pathname === '/repository/4' &&
-    [...document.querySelectorAll('main h2')].some(h => h.textContent === 'nova'), { timeout: 5000 });
-  check('a GitLab project link opens its repository overview', true);
-} catch (error) {
-  check('opening a GitLab project by URL', false, String(error));
+await checkGitLabProjectLink();
+
+async function checkGitLabProjectLink() {
+  try {
+    await page.click('.workbench-command');
+    await page.waitForSelector('dialog[open][aria-labelledby="command-palette-title"]');
+    await page.keyboard.type('https://gitlab.mock/oneui/frontend/nova');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.pathname === '/repository/4' &&
+      Boolean(document.querySelector('.workbench-breadcrumbs button[title="oneui/frontend/nova"]')), { timeout: 5000 });
+    check('a GitLab project link opens its repository overview', true);
+  } catch (error) {
+    check('opening a GitLab project by URL', false, String(error));
+  }
 }
 
 try {
@@ -4312,66 +4333,134 @@ try {
   check('opening a GitLab file by URL', false, String(error));
 }
 
-const paletteViewport = page.viewport();
-try {
-  const palette = '.command-palette[open]';
-  const input = palette + ' input';
-  const pressCtrlK = async () => {
-    await page.keyboard.down('Control');
-    await page.keyboard.press('KeyK');
-    await page.keyboard.up('Control');
-    await page.waitForSelector(palette, { visible: true, timeout: 5000 });
-  };
-  const replaceQuery = async (value) => {
-    await page.focus(input);
-    await page.keyboard.down('Control');
-    await page.keyboard.press('KeyA');
-    await page.keyboard.up('Control');
-    await page.keyboard.type(value);
-  };
+await checkPalette();
 
-  await pressCtrlK();
-  await page.waitForSelector(palette + ' #palette-option-pipelines', { visible: true });
-  check('Ctrl+K opens the palette with repository shortcuts and recent MRs',
-    Boolean(await page.$(palette + ' #palette-group-palette\\.recent')) &&
-    await page.$eval(input, el => el === document.activeElement));
-  const first = await page.$eval(input, el => el.getAttribute('aria-activedescendant'));
-  await page.keyboard.press('ArrowDown');
-  check('arrow keys move the focused search result', first !==
-    await page.$eval(input, el => el.getAttribute('aria-activedescendant')));
-  await replaceQuery('group/platform/beta');
-  await page.waitForSelector(palette + ' #palette-option-project-2', { visible: true });
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => location.pathname === '/repository/2' && !document.querySelector('.command-palette[open]'), { timeout: 5000 });
-  check('the command palette finds projects by path and opens them with Enter', true);
+async function checkPalette() {
+  const paletteViewport = page.viewport();
+  try {
+    const palette = '.command-palette[open]';
+    const input = palette + ' input';
+    const pressCtrlK = async () => {
+      await page.keyboard.down('Control');
+      await page.keyboard.press('KeyK');
+      await page.keyboard.up('Control');
+      await page.waitForSelector(palette, { visible: true, timeout: 5000 });
+    };
+    const replaceQuery = async (value) => {
+      await page.focus(input);
+      await page.keyboard.down('Control');
+      await page.keyboard.press('KeyA');
+      await page.keyboard.up('Control');
+      await page.keyboard.type(value);
+    };
 
-  await pressCtrlK();
-  await page.type(input, 'Review the beta deployment');
-  await page.waitForSelector(palette + ' #palette-option-mr-2-1', { visible: true });
-  check('the command palette finds MRs by title', true);
-  await replaceQuery('!1');
-  await page.waitForSelector(palette + ' #palette-option-mr-2-1', { visible: true });
-  await page.waitForSelector(palette + ' #palette-option-mr-1-1', { visible: true });
-  check('MR number search distinguishes the same IID in multiple projects', true);
+    await pressCtrlK();
+    await page.waitForSelector(palette + ' #palette-option-pipelines', { visible: true });
+    check('Ctrl+K opens the palette with repository shortcuts and recent MRs',
+      Boolean(await page.$(palette + ' #palette-group-palette\\.recent')) &&
+      await page.$eval(input, el => el === document.activeElement));
+    const activeOption = () => page.$eval(input, el => el.getAttribute('aria-activedescendant'));
+    const first = await activeOption();
+    check('recent targets are shown first and receive the initial selection',
+      await page.$eval(input, el =>
+        document.getElementById(el.getAttribute('aria-activedescendant'))?.closest('[role="group"]')
+          ?.getAttribute('aria-labelledby') === 'palette-group-palette.recent'));
+    await page.keyboard.press('ArrowUp');
+    check('Up wraps to the last result and keeps it visible', await page.$eval(input, el => {
+      const option = document.getElementById(el.getAttribute('aria-activedescendant'));
+      const bounds = option?.closest('.palette-body').getBoundingClientRect();
+      return option && bounds && !option.closest('[role="group"]').nextElementSibling &&
+        !option.nextElementSibling && option.getBoundingClientRect().bottom <= bounds.bottom + 1 &&
+        document.activeElement === el;
+    }));
+    await page.keyboard.press('ArrowDown');
+    check('Down wraps back to the first result', first === await activeOption());
+    await page.keyboard.press('ArrowLeft');
+    check('Left switches to Actions and hides project and MR groups',
+      await page.$eval(palette, dialog =>
+        dialog.querySelector('[role="radio"]:last-child').getAttribute('aria-checked') === 'true' &&
+        dialog.querySelectorAll('[role="group"]').length === 1 &&
+        Boolean(dialog.querySelector('#palette-option-pipelines'))));
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    check('Right switches to Projects without leaving the search field',
+      await page.$eval(input, el =>
+        document.activeElement === el &&
+        el.closest('dialog').querySelectorAll('[role="radio"]')[1].getAttribute('aria-checked') === 'true'));
+    await replaceQuery('group/platform/beta');
+    await page.waitForSelector(palette + ' #palette-option-project-2', { visible: true });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.pathname === '/repository/2' && !document.querySelector('.command-palette[open]'), { timeout: 5000 });
+    check('the command palette finds projects by path and opens them with Enter', true);
 
-  await page.setViewport({ width: 320, height: 680 });
-  check('the command palette fits the mobile viewport', await page.$eval(palette, dialog =>
-    dialog.getBoundingClientRect().width < innerWidth && dialog.scrollWidth <= dialog.clientWidth));
-  await page.keyboard.press('Escape');
-  await page.waitForSelector(palette, { hidden: true });
-  await page.setViewport(paletteViewport);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('githome:palette-recent-targets') || '[]')
+      .some(target => target.projectId === 2 && target.iid === undefined), { timeout: 5000 });
+    await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.workbench-command');
+    await page.focus('.workbench-command');
+    await pressCtrlK();
+    await page.waitForSelector(palette + ' #palette-group-palette\\.recent');
+    check('recent projects are saved across reloads',
+      await page.$eval(palette + ' #palette-option-project-2', row =>
+        row.closest('[role="group"]').getAttribute('aria-labelledby') === 'palette-group-palette.recent'));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(palette, { hidden: true });
+    check('Escape restores focus to the palette opener',
+      await page.$eval('.workbench-command', el => document.activeElement === el));
 
-  await pressCtrlK();
-  await page.type(input, 'group/alpha!159');
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => location.pathname === '/repository/1/merge-requests/159', { timeout: 5000 });
-  check('project!IID shorthand opens the MR', true);
-} catch (error) {
-  check('workspace command palette', false, String(error));
-} finally {
-  if (await page.$('.command-palette[open]')) await page.keyboard.press('Escape');
-  await page.setViewport(paletteViewport);
+    await pressCtrlK();
+    await page.type(input, 'Review the beta deployment');
+    await page.waitForSelector(palette + ' #palette-option-mr-2-1', { visible: true });
+    await page.keyboard.press('ArrowLeft');
+    check('the command palette finds MRs by title and preserves caret navigation while typing',
+      await page.$eval(input, el => el.selectionStart === el.value.length - 1));
+    await replaceQuery('!1');
+    await page.waitForSelector(palette + ' #palette-option-mr-2-1', { visible: true });
+    await page.waitForSelector(palette + ' #palette-option-mr-1-1', { visible: true });
+    check('MR number search distinguishes the same IID in multiple projects', true);
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    check('keyboard changes scope with a query and returns to search',
+      await page.$eval(input, el =>
+        document.activeElement === el && el.value === '!1' &&
+        el.closest('dialog').querySelectorAll('[role="radio"]')[2].getAttribute('aria-checked') === 'true'));
+
+    await page.setViewport({ width: 320, height: 680 });
+    check('the command palette fits the mobile viewport', await page.$eval(palette, dialog =>
+      dialog.getBoundingClientRect().width < innerWidth && dialog.scrollWidth <= dialog.clientWidth));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(palette, { hidden: true });
+    await page.setViewport(paletteViewport);
+
+    await pressCtrlK();
+    await page.type(input, 'group/alpha!159');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.pathname === '/repository/1/merge-requests/159', { timeout: 5000 });
+    check('project!IID shorthand opens the MR', true);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('githome:palette-recent-targets') || '[]')
+      .some(target => target.projectId === 1 && target.iid === 159), { timeout: 5000 });
+    await page.click('.workbench-tab-target[aria-current="page"] + .workbench-tab-close');
+    await page.waitForFunction(() => location.pathname !== '/repository/1/merge-requests/159', { timeout: 5000 });
+    await pressCtrlK();
+    await page.type(input, '!159');
+    await page.waitForSelector(palette + ' #palette-option-mr-1-159');
+    check('a closed MR remains in recent results', await page.$eval(palette + ' #palette-option-mr-1-159', row =>
+      row.closest('[role="group"]').getAttribute('aria-labelledby') === 'palette-group-palette.recent'));
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.pathname === '/repository/1/merge-requests/159', { timeout: 5000 });
+    check('a closed recent MR reopens with Enter', true);
+  } catch (error) {
+    check('workspace command palette', false, String(error));
+  } finally {
+    if (await page.$('.command-palette[open]')) await page.keyboard.press('Escape');
+    await page.setViewport(paletteViewport);
+  }
 }
+
 
 try {
   const overview = 'header[aria-label="Сводка merge request"]';

@@ -1,12 +1,16 @@
 import { actionBound, computed, observable } from 'mobx';
 import { createRef } from 'yummies/mobx';
-import { isForgePullRequestNavItem } from '@/features/workspace-navigation';
+import {
+  isForgePullRequestNavItem,
+  selectWorkspaceTab,
+} from '@/features/workspace-navigation/model/workspace-tab';
 import { parseGithubResource } from '@/shared/api/github/workspace/navigation/inbox';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import {
   createForgeAccountQuery,
   createForgeList,
 } from '@/shared/lib/forge/queries';
+import { t } from '@/shared/lib/i18n';
 import { appStorage } from '@/shared/lib/storage';
 import { GithubWorkspacePart } from '../workspace-part';
 import { GithubReviewTab } from './review-tab';
@@ -20,6 +24,7 @@ export class GithubNavigation extends GithubWorkspacePart {
   readonly input = createRef<HTMLInputElement>();
   @observable accessor search = '';
   @observable accessor draft = '';
+  @observable private accessor paletteSelection = '';
 
   @observable accessor repositoryFilter = '';
   @observable accessor repositoryCategory = 'all';
@@ -99,9 +104,69 @@ export class GithubNavigation extends GithubWorkspacePart {
     this.parent.globals.navigation.tabState.openHome();
   }
 
+  @computed get paletteOptions() {
+    const draft = this.draft.trim().toLowerCase();
+    const recent = this.recentRequests.flatMap((item) => {
+      const { owner, repo, number } = item.payload;
+      const detail = `${owner}/${repo}#${number}`;
+      const title = item.title || detail;
+      const text = `${title} ${detail}`.toLowerCase();
+      if (!draft.split(/\s+/).every((word) => text.includes(word))) return [];
+      return [
+        {
+          id: `github-palette-recent-${encodeURIComponent(item.id)}`,
+          title,
+          detail,
+          recent: true,
+          run: () => {
+            this.dialog.current?.close();
+            this.rememberReview();
+            selectWorkspaceTab(this.parent.globals, item);
+          },
+        },
+      ];
+    });
+    return draft
+      ? [
+          {
+            id: 'github-palette-submit',
+            title: t('forge.go'),
+            detail: this.draft.trim(),
+            recent: false,
+            run: this.submit,
+          },
+          ...recent,
+        ]
+      : recent;
+  }
+
+  @computed get currentPaletteOption() {
+    return (
+      this.paletteOptions.find(({ id }) => id === this.paletteSelection) ??
+      this.paletteOptions[0]
+    );
+  }
+
+  @actionBound movePaletteSelection(direction: -1 | 1) {
+    const items = this.paletteOptions;
+    if (!items.length || !this.currentPaletteOption) return;
+    const index =
+      (items.indexOf(this.currentPaletteOption) + direction + items.length) %
+      items.length;
+    this.paletteSelection = items[index].id;
+  }
+
+  revealPaletteOption(option: HTMLButtonElement | null) {
+    option?.scrollIntoView({ block: 'nearest' });
+  }
+
   @actionBound openPalette() {
-    this.dialog.current?.showModal();
-    this.input.current?.select();
+    const dialog = this.dialog.current;
+    if (!dialog || dialog.open) return;
+    this.draft = '';
+    this.paletteSelection = '';
+    dialog.showModal();
+    this.input.current?.focus();
   }
 
   @computed get session() {
@@ -135,6 +200,7 @@ export class GithubNavigation extends GithubWorkspacePart {
   }
   @actionBound setDraft(value: string) {
     this.draft = value;
+    this.paletteSelection = '';
     if (!value.trim()) this.search = '';
   }
   @actionBound submit() {
@@ -152,12 +218,20 @@ export class GithubNavigation extends GithubWorkspacePart {
 
   @actionBound handleShortcut(event: KeyboardEvent) {
     if (
-      event.key.toLowerCase() !== 'k' ||
+      event.code !== 'KeyK' ||
       (!event.ctrlKey && !event.metaKey) ||
-      document.querySelector('dialog:modal')
+      event.shiftKey ||
+      event.altKey ||
+      event.isComposing ||
+      event.defaultPrevented
     )
       return;
-    event.preventDefault();
-    this.openPalette();
+    if (this.dialog.current?.open) {
+      event.preventDefault();
+      if (!event.repeat) this.dialog.current.close();
+    } else if (!document.querySelector('dialog:modal')) {
+      event.preventDefault();
+      if (!event.repeat) this.openPalette();
+    }
   }
 }

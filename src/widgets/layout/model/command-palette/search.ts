@@ -28,13 +28,16 @@ export class CommandPaletteSearch {
     private readonly workspace: Workspace,
     signal: AbortSignal,
     private readonly readTerm: () => string | null,
+    private readonly includeProjects: () => boolean,
+    private readonly includeRequests: () => boolean,
   ) {
     this.projectQuery = createProjectPaletteQuery({
       globals: workspace,
       abortSignal: signal,
       params: () => {
         const term = this.term;
-        if (term == null || parsePaletteIid(term)) return null;
+        if (!this.includeProjects() || term == null || parsePaletteIid(term))
+          return null;
         return { term };
       },
     });
@@ -43,7 +46,7 @@ export class CommandPaletteSearch {
       abortSignal: signal,
       params: () => {
         const term = this.term;
-        if (!term) return null;
+        if (!this.includeRequests() || !term) return null;
         const iid = parsePaletteIid(term);
         return { term, iid };
       },
@@ -65,6 +68,7 @@ export class CommandPaletteSearch {
   @computed
   get loading() {
     const value = this.readTerm();
+    if (!this.includeProjects() && !this.includeRequests()) return false;
     return (
       this.projectQuery.isFetching ||
       this.requestQuery.isFetching ||
@@ -78,13 +82,16 @@ export class CommandPaletteSearch {
 
   @computed
   get error() {
-    return this.projectQuery.error ?? this.requestQuery.error;
+    return (
+      (this.includeProjects() ? this.projectQuery.error : null) ??
+      (this.includeRequests() ? this.requestQuery.error : null)
+    );
   }
 
   @computed
   get projects() {
     const term = this.term;
-    if (term == null) return [];
+    if (!this.includeProjects() || term == null) return [];
     const exact = (project: GitLabProjectDC) =>
       [project.name, project.path_with_namespace].some(
         (value) => value.toLowerCase() === term.toLowerCase(),
@@ -101,7 +108,7 @@ export class CommandPaletteSearch {
   @computed
   get mergeRequests() {
     const term = this.term;
-    if (!term) return [];
+    if (!this.includeRequests() || !term) return [];
     const base = this.workspace.stores.settings.activeConnection?.gitlabUrl;
     const iid = parsePaletteIid(term);
     return (this.requestQuery.data ?? []).flatMap((request) => {
