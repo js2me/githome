@@ -1,9 +1,19 @@
 import { observer } from 'mobx-react-lite';
 import type { MergeRequestApprovalView } from '@/shared/lib/gitlab/merge-request-approval-view';
 import { t } from '@/shared/lib/i18n';
+import type { MrMetadataEditor } from '../../../model/metadata/editor';
+import { ApprovalHelp } from './approval-help/approval-help';
 
 export const ApprovalSummary = observer(
-  ({ approvals }: { approvals: MergeRequestApprovalView }) => {
+  ({
+    approvals,
+    metadata,
+    showHelp,
+  }: {
+    approvals: MergeRequestApprovalView;
+    metadata: MrMetadataEditor;
+    showHelp: boolean;
+  }) => {
     if (!approvals.approvals_available) {
       return (
         <p className="text-fg-muted text-sm">
@@ -44,21 +54,26 @@ export const ApprovalSummary = observer(
     );
 
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-fg-muted text-sm">
+      <ApprovalHelp
+        model={metadata}
+        enabled={showHelp && completed < required}
+        progress={
+          <progress
+            className="mr-review-progress"
+            aria-label={t('review.requiredApprovals')}
+            data-complete={completed === required}
+            max={required}
+            value={completed}
+          />
+        }
+      >
         <span>
           {t('review.approvals2')}{' '}
           <strong className="font-semibold text-fg-default tabular-nums">
             {t('review.approvalProgress', { approved: completed, required })}
           </strong>
         </span>
-        <progress
-          className="mr-review-progress"
-          aria-label={t('review.requiredApprovals')}
-          data-complete={completed === required}
-          max={required}
-          value={completed}
-        />
-      </div>
+      </ApprovalHelp>
     );
   },
 );

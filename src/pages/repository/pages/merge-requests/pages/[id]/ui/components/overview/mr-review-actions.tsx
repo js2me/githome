@@ -65,7 +65,15 @@ export const MrReviewActions = observer(
     return (
       <ReviewPanel
         tone={tone}
-        summary={approvals && <ApprovalSummary approvals={approvals} />}
+        summary={
+          approvals && (
+            <ApprovalSummary
+              approvals={approvals}
+              metadata={model.metadata}
+              showHelp={mergeRequest.state === 'opened'}
+            />
+          )
+        }
         actions={
           isOpenForReview &&
           approvals && (

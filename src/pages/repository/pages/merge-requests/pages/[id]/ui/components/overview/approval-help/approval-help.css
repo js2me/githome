@@ -1,0 +1,13 @@
+.mr-approval-help {
+  inset-inline-start: 0;
+  padding: 10px;
+}
+
+.mr-approval-help--above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.mr-approval-summary-row > .mr-review-progress {
+  min-width: min(100%, 3rem);
+}

@@ -5004,6 +5004,7 @@ try {
   testMrMetadata = true;
   await page.setViewport({ width: 1280, height: 800 });
   const mrUrl = BASE + '/repository/1/merge-requests/156';
+  approvalsByIid.set(156, { approvals_required: 4, approvals_left: 3, approved_by: [{ user: metadataUsers[1] }] });
   assignedReviewers.add('second.reviewer');
   await page.goto(mrUrl, { waitUntil: 'networkidle0' });
   const addReviewers = '.mr-review-people button[aria-label="Добавить ревьюеров"]';
@@ -5016,6 +5017,27 @@ try {
       .find(button => !button.disabled && button.textContent.includes(name) && button.getAttribute('aria-pressed') === String(pressed)) ?? false,
   { timeout: 5000 }, picker, name, pressed);
   const choose = async (name, pressed) => { const button = await pick(name, pressed); await button.asElement().click(); };
+  const approvalHelp = 'button[aria-label="Кто может одобрить?"]';
+  check('approval help is a text-sized icon immediately after the count',
+    await page.$eval(approvalHelp, button => {
+      const count = button.previousElementSibling.querySelector('strong');
+      const icon = button.getBoundingClientRect();
+      const number = count.getBoundingClientRect();
+      return icon.left >= number.right && icon.left - number.right < 10 &&
+        Math.abs(icon.top + icon.height / 2 - number.top - number.height / 2) < 2 &&
+        icon.width <= parseFloat(getComputedStyle(count).fontSize) + 1 &&
+        getComputedStyle(button).backgroundColor === 'rgba(0, 0, 0, 0)';
+    }));
+  await page.click(approvalHelp);
+  await page.waitForSelector('.mr-approval-help li', { visible: true });
+  check('approval help lists only outstanding rules, with missing counts and eligible approvers',
+    await page.$eval('.mr-approval-help', popup => {
+      const rules = [...popup.querySelectorAll('li')].map(row => row.textContent);
+      return rules.length === 2 && rules[0].includes('Code Owners') && rules[0].includes('Ещё нужно: 2') &&
+        rules[0].includes('Review Candidate') && rules[1].includes('Security Approver') && !popup.textContent.includes('Frontend');
+    }));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.mr-approval-help', { hidden: true });
   check('reviewer picker has a circular plus at the start of the list',
     await page.$eval(addReviewers, button => {
       const box = button.getBoundingClientRect();
@@ -5231,6 +5253,7 @@ try {
   check('MR metadata management', false, String(error));
 } finally {
   testMrMetadata = false;
+  approvalsByIid.delete(156);
 }
 }
 

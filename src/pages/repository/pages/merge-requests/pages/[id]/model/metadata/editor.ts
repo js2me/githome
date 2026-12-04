@@ -54,6 +54,8 @@ export class MrMetadataEditor {
   @observable accessor search = '';
   @observable accessor ruleId = '';
   @observable accessor rulePickerOpen = false;
+  @observable accessor approvalHelpOpen = false;
+  @observable accessor approvalHelpAbove = false;
   @observable private accessor remoteSearch = '';
   @observable accessor busy = false;
   @observable private accessor actionError: {
@@ -97,14 +99,14 @@ export class MrMetadataEditor {
       params: () => {
         const current = target();
         return (
-          this.field === 'reviewers' &&
+          (this.field === 'reviewers' || this.approvalHelpOpen) &&
           current && {
             projectId: current.projectId,
             iid: current.mr.iid,
           }
         );
       },
-      queryOptions: { retry: false, staleTime: 15_000 },
+      queryOptions: { retry: false },
     });
     this.reviewerCandidates = createReviewerCandidatesQuery({
       globals,
@@ -239,6 +241,48 @@ export class MrMetadataEditor {
   }
 
   @computed
+  get outstandingApprovalRules() {
+    const reviewers = new Set(this.reviewers.map(({ id }) => id));
+    return (this.approvalState.data?.rules ?? []).flatMap((rule) => {
+      const approved = new Set(rule.approved_by?.map(({ id }) => id));
+      const remaining = rule.approvals_required - approved.size;
+      if (remaining <= 0) return [];
+      const candidates = new Map<number, GitLabUserDC>();
+      for (const user of rule.eligible_approvers ?? []) {
+        if (!approved.has(user.id)) candidates.set(user.id, user);
+      }
+      return [
+        {
+          id: rule.id,
+          name: rule.name,
+          remaining,
+          candidates: [...candidates.values()].sort(
+            (a, b) => Number(reviewers.has(b.id)) - Number(reviewers.has(a.id)),
+          ),
+        },
+      ];
+    });
+  }
+
+  @actionBound
+  toggleApprovalHelp(trigger: HTMLButtonElement) {
+    if (this.approvalHelpOpen) {
+      this.closeApprovalHelp();
+      return;
+    }
+    const { top, bottom } = trigger.getBoundingClientRect();
+    const height = window.innerHeight;
+    this.approvalHelpAbove = height - bottom < Math.min(top, height * 0.4 + 6);
+    this.close();
+    this.approvalHelpOpen = true;
+  }
+
+  @actionBound
+  closeApprovalHelp() {
+    this.approvalHelpOpen = false;
+  }
+
+  @computed
   get selectedRule() {
     return this.approvalRules.find((rule) => String(rule.id) === this.ruleId);
   }
@@ -283,11 +327,8 @@ export class MrMetadataEditor {
       number,
       { user: GitLabUserDC; rules: string[] }
     >();
-    for (const rule of this.approvalRules) {
-      const approved = new Set(rule.approved_by?.map(({ id }) => id));
-      if (approved.size >= rule.approvals_required) continue;
-      for (const user of rule.eligible_approvers ?? []) {
-        if (approved.has(user.id)) continue;
+    for (const rule of this.outstandingApprovalRules) {
+      for (const user of rule.candidates) {
         let suggestion = suggestions.get(user.id);
         if (!suggestion) {
           suggestion = { user, rules: [] };
@@ -402,6 +443,7 @@ export class MrMetadataEditor {
     this.field = null;
     this.ruleId = '';
     this.closeRulePicker();
+    this.closeApprovalHelp();
     this.search = '';
     this.remoteSearch = '';
     this.creatingLabel = false;
