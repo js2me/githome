@@ -55,8 +55,8 @@ export const ReviewSourceCode = observer(
               className={cn(
                 'group grid min-h-[1.625em] items-start font-mono text-slate-800 leading-relaxed dark:text-slate-300',
                 renderLineActions
-                  ? 'grid-cols-[4rem_auto_minmax(0,1fr)]'
-                  : 'grid-cols-[4rem_minmax(0,1fr)]',
+                  ? 'grid-cols-[5ch_auto_minmax(0,1fr)] lg:grid-cols-[4rem_auto_minmax(0,1fr)]'
+                  : 'grid-cols-[5ch_minmax(0,1fr)] lg:grid-cols-[4rem_minmax(0,1fr)]',
                 (selected || linked) && 'bg-info-surface',
               )}
               data-source-line={line}
@@ -68,7 +68,7 @@ export const ReviewSourceCode = observer(
               {canComment && review ? (
                 <button
                   type="button"
-                  className="flex h-[1.625em] select-none items-center justify-between gap-1 px-2 text-fg-muted tabular-nums hover:bg-info-surface hover:text-fg-default focus-visible:outline focus-visible:outline-accent-blue disabled:cursor-not-allowed"
+                  className="flex h-[1.625em] select-none items-center justify-end gap-1 px-0.5 text-fg-muted tabular-nums hover:bg-info-surface hover:text-fg-default focus-visible:outline focus-visible:outline-accent-blue disabled:cursor-not-allowed lg:justify-between lg:px-2"
                   title={label}
                   aria-label={label}
                   aria-pressed={Boolean(selected)}
@@ -77,14 +77,14 @@ export const ReviewSourceCode = observer(
                   onClick={(event) => review.onSelect(line, event.shiftKey)}
                 >
                   <Plus
-                    className="size-3 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                    className="hidden size-3 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 lg:block"
                     aria-hidden
                   />
                   {line}
                 </button>
               ) : (
                 <span
-                  className="select-none px-2 text-end text-fg-muted tabular-nums"
+                  className="select-none px-0.5 text-end text-fg-muted tabular-nums lg:px-2"
                   aria-hidden
                 >
                   {line}

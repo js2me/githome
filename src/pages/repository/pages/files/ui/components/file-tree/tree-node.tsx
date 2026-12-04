@@ -12,12 +12,15 @@ export const TreeNode = observer(
     depth,
     treeModel,
     fileStatuses,
+    onSelectFile,
   }: {
     item: RepositoryEntry;
     depth: number;
     treeModel: RepositoryTreeModel;
     fileStatuses: ReadonlyMap<string, ChangeFileStatus>;
+    onSelectFile: (path: string) => void;
   }) => {
+    const indent = { paddingInlineStart: `min(${depth * 12 + 8}px, 35%)` };
     if (item.type === 'tree') {
       const isExpanded = treeModel.isFolderExpanded(item.path);
       const isLoading = treeModel.isFolderLoading(item.path);
@@ -28,9 +31,9 @@ export const TreeNode = observer(
         <div>
           <button
             className={cn(
-              'flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border-none bg-transparent px-2 py-1.5 text-left text-slate-700 text-sm transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+              'flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border-none bg-transparent px-2 py-1.5 text-left text-slate-700 text-sm transition hover:bg-slate-100 lg:min-h-0 dark:text-slate-300 dark:hover:bg-slate-800',
             )}
-            style={{ paddingLeft: `${depth * 12 + 8}px` }}
+            style={indent}
             type="button"
             aria-expanded={isExpanded}
             onClick={() => void treeModel.toggleFolder(item.path)}
@@ -66,6 +69,7 @@ export const TreeNode = observer(
                 depth={depth + 1}
                 treeModel={treeModel}
                 fileStatuses={fileStatuses}
+                onSelectFile={onSelectFile}
               />
             ))}
         </div>
@@ -78,15 +82,15 @@ export const TreeNode = observer(
     return (
       <button
         className={cn(
-          'flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border-none px-2 py-1.5 text-left text-sm transition',
+          'flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border-none px-2 py-1.5 text-left text-sm transition lg:min-h-0',
           isActive
             ? 'bg-brand-tint font-semibold text-brand-ink'
             : 'bg-transparent text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
         )}
-        style={{ paddingLeft: `${depth * 12 + 8}px` }}
+        style={indent}
         type="button"
         aria-current={isActive || undefined}
-        onClick={() => treeModel.selectFile(item.path)}
+        onClick={() => onSelectFile(item.path)}
       >
         <FileTypeIcon path={item.path} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate">{item.name}</span>

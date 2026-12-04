@@ -28,7 +28,7 @@ export const MergeRequestsPage = withViewModel(
         <div className="glass-panel rounded-lg">
           <div className="flex flex-wrap items-center justify-between gap-3 border-[var(--glass-border)] border-b p-3 sm:p-4">
             <div
-              className="grid w-full grid-cols-2 gap-1 min-[440px]:flex min-[440px]:w-auto"
+              className="flex w-full min-w-0 max-w-full gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] min-[440px]:w-auto"
               role="group"
               aria-label={t('review.mergeRequestFilters')}
             >
@@ -37,7 +37,7 @@ export const MergeRequestsPage = withViewModel(
                 return (
                   <button
                     className={cn(
-                      'cursor-pointer rounded-lg px-2.5 py-2 font-semibold text-sm transition-colors sm:px-3',
+                      'min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-2 font-semibold text-sm transition-colors focus-visible:-outline-offset-2 sm:min-h-0 sm:px-3',
                       active
                         ? 'bg-[var(--glass-selected)] text-[var(--glass-accent)]'
                         : 'text-fg-muted hover:bg-[var(--glass-hover)] hover:text-fg-default',

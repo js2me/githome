@@ -11,9 +11,11 @@ export const FileTree = observer(
   ({
     treeModel,
     fileStatuses = emptyStatuses,
+    onSelectFile,
   }: {
     treeModel: RepositoryTreeModel;
     fileStatuses?: ReadonlyMap<string, ChangeFileStatus>;
+    onSelectFile: (path: string) => void;
   }) => {
     return (
       <aside
@@ -24,7 +26,7 @@ export const FileTree = observer(
           {t('common.files')}
         </div>
 
-        <nav className="min-h-0 flex-1 overflow-auto overscroll-y-contain p-1">
+        <nav className="min-h-0 flex-1 p-1 lg:overflow-auto lg:overscroll-y-contain">
           {treeModel.isRootLoading && (
             <p className="px-2 py-2 text-slate-500 text-sm">
               {t('files.loadingFiles')}
@@ -52,6 +54,7 @@ export const FileTree = observer(
               depth={0}
               treeModel={treeModel}
               fileStatuses={fileStatuses}
+              onSelectFile={onSelectFile}
             />
           ))}
         </nav>

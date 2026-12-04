@@ -1449,6 +1449,27 @@ if (mrListReactionsOnly) {
       await page.setViewport({ width, height: 800 });
       await checkMrListReactions(width);
     }
+    await page.setViewport({ width: 320, height: 800, isMobile: true, hasTouch: true });
+    const filters = '[role="group"]:has(> [data-mr-list-filter])';
+    await page.waitForSelector(filters, { visible: true });
+    const layout = await page.$eval(filters, group => {
+      const buttons = [...group.querySelectorAll('[data-mr-list-filter]')];
+      const { left, right, top, height } = group.getBoundingClientRect();
+      return {
+        from: Math.floor(right - 8),
+        to: Math.ceil(left + 8),
+        y: Math.round(top + height / 2),
+        singleRow: buttons.length === 4 && buttons.every(button => button.offsetTop === buttons[0].offsetTop),
+        overflowsInside: group.scrollWidth > group.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+      };
+    });
+    check('MR filters stay on one row and scroll without widening the page', layout.singleRow && layout.overflowsInside);
+    await swipe(page, layout.from, layout.y, layout.to, layout.y);
+    await page.waitForFunction(selector => document.querySelector(selector)?.scrollLeft > 0, { timeout: 5000 }, filters);
+    await swipe(page, layout.to, layout.y, layout.from, layout.y);
+    await page.waitForFunction(selector => document.querySelector(selector)?.scrollLeft === 0, { timeout: 5000 }, filters);
+    check('MR filters swipe in both directions without changing selection', await page.$eval(
+      filters, group => group.querySelector('[aria-pressed="true"]') === group.firstElementChild));
     check('MR list reaction check has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {
     check('MR list reactions', false, [error.stack ?? String(error), ...pageErrors, ...consoleErrors].join('\n'));
@@ -2670,7 +2691,9 @@ const checkTsxColors = async (cardSelector, label, search = false) => {
     colors.removedWord === 'draft' && colors.addedWord === 'ready', JSON.stringify(colors));
 };
 
+const filesNavigationViewport = page.viewport();
 try {
+  await page.setViewport({ width: 1280, height: 800 });
   const mrPath = '/repository/1/merge-requests/157';
   const filesPath = '/repository/1/files';
   const openFile = '.git-diff > article:first-child a[title="Открыть файл в Files"]';
@@ -2713,7 +2736,7 @@ try {
     await page.keyboard.press(key);
     await page.keyboard.up(modifier);
   };
-  await page.waitForSelector('main article pre > code span');
+  await page.waitForSelector('main article code[data-source-line-code] span');
   await modifiedKey('Control', 'f');
   await page.waitForFunction(selector => document.activeElement === document.querySelector(selector), {}, findInFile);
   await page.keyboard.type('platform.set');
@@ -2749,6 +2772,8 @@ try {
     await page.$eval(findInFile, input => input.value) === 'platform.set');
 } catch (error) {
   check('navigation between the MR and Files', false, String(error));
+} finally {
+  await page.setViewport(filesNavigationViewport);
 }
 
 const filesTreeViewport = page.viewport();
@@ -2759,7 +2784,7 @@ try {
   const query = new URLSearchParams({ branch: 'sticky-tree', file: tsxChange.new_path });
   await page.goto(`${BASE}/repository/1/files?${query}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(tree + ' nav button::-p-text(file-39.ts)');
-  await page.waitForSelector('main article pre > code span');
+  await page.waitForSelector('main article code[data-source-line-code] span');
   const measureTree = () => page.$eval(tree, panel => {
     const bounds = panel.getBoundingClientRect();
     const nav = panel.querySelector('nav');
@@ -2795,11 +2820,31 @@ try {
   { timeout: 5000 }, tree);
   check('Files tree height updates when the window shrinks', (await measureTree()).height < stuck.height);
   await page.setViewport({ width: 390, height: 640 });
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  check('Files tree stays compact in the stacked mobile layout', await page.$eval(tree, panel =>
-    getComputedStyle(panel).position !== 'sticky' &&
-    panel.getBoundingClientRect().height <= innerHeight * 0.4 &&
-    panel.querySelector('nav').scrollHeight > panel.querySelector('nav').clientHeight));
+  const backToFiles = 'main button[aria-label="К списку файлов"]';
+  await page.waitForSelector(backToFiles, { visible: true });
+  check('Files mobile viewer uses the full width and hides the browser', await page.$eval(tree, panel =>
+    !panel.getClientRects().length &&
+    document.querySelector('main article').clientWidth > innerWidth - 18 &&
+    document.documentElement.scrollWidth <= innerWidth));
+  await page.click(backToFiles);
+  await page.waitForSelector(tree, { visible: true });
+  await page.waitForFunction((selector) =>
+    document.activeElement === document.querySelector(selector), {}, tree + ' button[aria-current="true"]');
+  const tailFile = tree + ' nav button::-p-text(file-39.ts)';
+  await page.$eval(tailFile, (match) => window.scrollBy({
+    top: match.getBoundingClientRect().top - innerHeight / 2,
+    behavior: 'instant',
+  }));
+  await page.waitForFunction(() => scrollY > 0);
+  const browsingY = await page.evaluate(() => scrollY);
+  check('Files mobile tree uses page scrolling', browsingY > 0 &&
+    await page.$eval(list, nav => getComputedStyle(nav).overflowY === 'visible'));
+  await page.locator(tailFile).click();
+  await page.waitForFunction((selector) => scrollY === 0 && document.activeElement === document.querySelector(selector), {}, backToFiles);
+  await page.click(backToFiles);
+  await page.waitForFunction((top) => Math.abs(scrollY - top) <= 1, {}, browsingY);
+  check('Files mobile return preserves tree scroll and selected file', await page.$eval(
+    tree + ' button[aria-current="true"]', button => button.textContent.trim() === 'file-39.ts'));
 } catch (error) {
   check('Files tree sticky viewport sizing', false, String(error));
 } finally {

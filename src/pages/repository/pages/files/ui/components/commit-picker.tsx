@@ -6,7 +6,7 @@ import type { FilesPageVM } from '../../model/vm';
 import { CommitsVirtualList } from './commits-virtual-list/commits-virtual-list';
 
 const pickerButtonClassName =
-  'glass-control inline-flex max-w-[min(100vw-12rem,320px)] items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-semibold';
+  'glass-control inline-flex min-h-11 max-w-[min(100vw-12rem,320px)] items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-semibold lg:min-h-0';
 
 export const CommitPicker = observer(({ model }: { model: FilesPageVM }) => {
   const { commitsModel } = model;
@@ -49,7 +49,8 @@ export const CommitPicker = observer(({ model }: { model: FilesPageVM }) => {
 
       <Popup.Panel
         ariaLabel={t('analytics.commits')}
-        className="left-0 w-[min(420px,calc(100vw-2.5rem))] p-1"
+        className="w-[420px] overflow-auto p-1"
+        floating
       >
         {commitsModel.isLoading && commitsModel.commits.length === 0 && (
           <p className="px-3 py-2 text-slate-500 text-sm">

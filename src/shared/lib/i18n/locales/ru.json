@@ -316,6 +316,7 @@
   "environments.triggerer": "Кто запустил",
   "environments.waiting": "Ожидает",
   "files.backToMergeRequest": "Назад к MR",
+  "files.backToFiles": "К списку файлов",
   "files.branch": "Ветка",
   "files.branches": "Ветки",
   "files.contentSearchIsUnavailableOnThisGitlab": "Поиск по содержимому недоступен на этом GitLab",

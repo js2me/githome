@@ -1,0 +1,6 @@
+@media (width < 64rem) {
+  .repository-files[data-reading="true"] :is(.repository-files-toolbar, .repository-files-tree),
+  .repository-files[data-reading="false"] .repository-files-viewer {
+    display: none;
+  }
+}

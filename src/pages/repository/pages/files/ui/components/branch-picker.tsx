@@ -18,7 +18,7 @@ export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
           <button
             ref={setTriggerRef}
             className={cn(
-              'glass-control inline-flex max-w-[min(100vw-12rem,320px)] items-center gap-1.5 rounded-[10px] px-3 py-1.5 font-semibold text-sm',
+              'glass-control inline-flex min-h-11 max-w-[min(100vw-10rem,320px)] items-center gap-1.5 rounded-[10px] px-3 py-1.5 font-semibold text-sm lg:min-h-0',
               model.isBranchPickerOpen &&
                 'border-[var(--glass-accent)] bg-[var(--glass-selected)] text-[var(--glass-accent)]',
             )}
@@ -42,7 +42,8 @@ export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
 
       <Popup.Panel
         ariaLabel={t('files.branches')}
-        className="left-0 w-[min(320px,calc(100vw-2.5rem))] p-1"
+        className="w-[320px] overflow-auto p-1"
+        floating
       >
         {model.isBranchesLoading && (
           <p className="px-3 py-2 text-slate-500 text-sm">

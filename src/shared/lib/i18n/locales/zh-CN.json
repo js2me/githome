@@ -307,6 +307,7 @@
   "environments.triggerer": "触发者",
   "environments.waiting": "等待中",
   "files.backToMergeRequest": "返回合并请求",
+  "files.backToFiles": "返回文件列表",
   "files.branch": "分支",
   "files.branches": "分支",
   "files.contentSearchIsUnavailableOnThisGitlab": "此 GitLab 服务器不支持内容搜索",

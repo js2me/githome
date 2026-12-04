@@ -10,11 +10,11 @@ const buttonClass =
 export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
   const label = t('files.findInFile');
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <button
         aria-expanded={model.isOpen}
         aria-label={label}
-        className={buttonClass}
+        className={`${buttonClass} grid size-11 place-items-center lg:size-auto`}
         onClick={model.toggle}
         ref={model.trigger}
         title={`${label} (Ctrl/⌘+F)`}

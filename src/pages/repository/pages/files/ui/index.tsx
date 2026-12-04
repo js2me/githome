@@ -10,15 +10,21 @@ import { CommitPicker } from './components/commit-picker';
 import { FileTree } from './components/file-tree/file-tree';
 import { FileViewer } from './components/file-viewer';
 import { FilesSearch } from './components/files-search';
+import './files-page.css';
 
 export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
   const { mergeRequestHref } = model;
 
   return (
-    <section aria-label={t('common.files')}>
+    <section
+      className="repository-files"
+      ref={model.filesSection}
+      aria-label={t('common.files')}
+      data-reading={Boolean(model.selectedFilePath && !model.isBrowsingFiles)}
+    >
       <div
         className={cn(
-          'mb-4 flex flex-wrap items-center gap-3',
+          'repository-files-toolbar mb-4 flex flex-wrap items-center gap-3',
           model.searchModel.isPanelOpen &&
             'sticky top-[var(--workbench-header-height)] z-30 bg-canvas-default',
         )}
@@ -42,8 +48,11 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
           <FileTree
             treeModel={model.treeModel}
             fileStatuses={model.mrComments?.fileStatuses}
+            onSelectFile={model.openFile}
           />
-          <FileViewer model={model} />
+          <div className="repository-files-viewer flex min-w-0 flex-1 flex-col">
+            <FileViewer model={model} />
+          </div>
         </div>
       ) : (
         <StatusMessage error={Boolean(model.repositoryErrorMessage)}>

@@ -274,7 +274,9 @@ try {
         { path: 'feature.js', sha: 'feature-blob', type: 'blob', mode: '100644', size: 25 },
       ] };
     } else if (github && path.startsWith('/repos/octo/demo/git/blobs/')) {
-      const content = path.endsWith('text-blob') ? 'export const value = 1;' : 'export const feature = 2;';
+      const content = path.endsWith('text-blob')
+        ? `export const value = 1;\nconst longLine = '${'0123456789'.repeat(16)}';`
+        : 'export const feature = 2;';
       response = { encoding: 'base64', size: content.length, content: Buffer.from(content).toString('base64') };
     } else if (github && path === `${pullsPath}/7/files`) {
       response = [{ filename: 'src/demo.js', status: 'modified', additions: 1, deletions: 1,
@@ -495,7 +497,7 @@ try {
       await page.waitForSelector(filesTree);
       await byText('//main//button', 'src').click();
       await byText('//main//button', 'demo.js').click();
-      await byText('//main//pre', 'export const value = 1;').wait();
+      await byText('//main//code[@data-source-line-code]', 'export const value = 1;').wait();
       assert.equal(new URL(page.url()).searchParams.get('file'), 'src/demo.js');
       assert.equal(await page.$eval(`${filesTree} button[aria-current="true"]`, (button) => button.textContent.trim()), 'demo.js');
 
@@ -504,18 +506,18 @@ try {
       legacyUrl.searchParams.set('dir', 'src');
       legacyUrl.searchParams.set('file', 'demo.js');
       await page.goto(legacyUrl.href);
-      await byText('//main//pre', 'export const value = 1;').wait();
+      await byText('//main//code[@data-source-line-code]', 'export const value = 1;').wait();
       await byText('//main//button', 'main').click();
       await page.locator('button[role="option"]::-p-text(feature/preview)').click();
       await byText('//main//button', 'feature.js').click();
-      await byText('//main//pre', 'export const feature = 2;').wait();
+      await byText('//main//code[@data-source-line-code]', 'export const feature = 2;').wait();
       assert.equal(new URL(page.url()).searchParams.has('dir'), false);
 
       await page.reload();
-      await byText('//main//pre', 'export const feature = 2;').wait();
+      await byText('//main//code[@data-source-line-code]', 'export const feature = 2;').wait();
       await fileSearch().fill('feature');
       await page.locator('[aria-label="Search the repository"] button::-p-text(feature.js)').click();
-      await byText('//main//pre', 'export const feature = 2;').wait();
+      await byText('//main//code[@data-source-line-code]', 'export const feature = 2;').wait();
 
       await byText('//main//button', 'cccccccc').click();
       await page.locator('button[role="option"]::-p-text(Historical commit)').click();
@@ -524,7 +526,7 @@ try {
       await fileSearch().fill('value');
       await byText('//main//button', 'Contents').click();
       await page.locator('[aria-label="Search the repository"] button::-p-text(src/demo.js)').click();
-      await byText('//main//pre', 'export const value = 1;').wait();
+      await byText('//main//code[@data-source-line-code]', 'export const value = 1;').wait();
       assert.equal(new URL(page.url()).searchParams.has('commit'), false);
       assert.equal(new URL(page.url()).searchParams.get('branch'), 'main');
       const pathsUrl = new URL(page.url());
@@ -533,13 +535,32 @@ try {
       await page.waitForSelector(`${filesTree} button[aria-expanded="false"]`);
       await fileSearch().fill('demo');
       await page.locator('[aria-label="Search the repository"] button::-p-text(src/demo.js)').click();
-      await byText('//main//pre', 'export const value = 1;').wait();
+      await byText('//main//code[@data-source-line-code]', 'export const value = 1;').wait();
       await page.waitForSelector(`${filesTree} button[aria-expanded="true"]`);
 
       pathsUrl.searchParams.set('file', 'src/demo.js');
       pathsUrl.searchParams.set('lines', 'L1');
+      await page.setViewport({ width: 320, height: 700, isMobile: true, hasTouch: true });
       await page.goto(pathsUrl.href);
       await page.waitForSelector('main [data-source-linked-line="true"]', { visible: true });
+      const backToFiles = 'main button[aria-label="Back to file list"]';
+      await page.waitForSelector(filesTree, { hidden: true });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.equal(await page.$eval('main [data-source-line-code="2"]', (code) => {
+        const scroller = code.closest('.overflow-auto');
+        scroller.scrollLeft = 100;
+        return scroller.scrollLeft > 0;
+      }), true);
+      await page.locator(backToFiles).click();
+      await page.waitForSelector(`${filesTree} button[aria-expanded="true"]`, { visible: true });
+      await fileSearch().fill('demo');
+      await page.locator('[aria-label="Search the repository"] button::-p-text(src/demo.js)').click();
+      await page.waitForSelector(backToFiles, { visible: true });
+      await page.waitForSelector(filesTree, { hidden: true });
+      await page.locator('main button[aria-label="Find in file"]').click();
+      await page.waitForSelector('main input[aria-label="Find in file"]', { visible: true });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await page.setViewport({ width: 1440, height: 900 });
       console.log('✓ GitHub Files: shared tree, branch and commit pickers, remote search and deep links');
       await byText('//nav[contains(@class,"workbench-sections")]//button', 'Pull requests').click();
       const search = page.locator('main input[name="q"]');

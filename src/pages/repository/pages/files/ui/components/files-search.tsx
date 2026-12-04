@@ -18,7 +18,7 @@ export const FilesSearch = observer(({ model }: { model: FilesPageVM }) => {
     <Popup
       isOpen={searchModel.isPanelOpen}
       onClose={searchModel.close}
-      className="ml-auto w-full min-w-[220px] max-w-md"
+      className="ml-auto w-full min-w-0 lg:min-w-[220px] lg:max-w-md"
     >
       <Popup.Trigger>
         {(setTriggerRef) => (
@@ -31,7 +31,7 @@ export const FilesSearch = observer(({ model }: { model: FilesPageVM }) => {
 
       <Popup.Panel
         ariaLabel={t('files.searchTheRepository')}
-        className="right-0 left-auto w-[min(480px,calc(100vw-2.5rem))] p-0"
+        className="right-0 left-auto w-full p-0 lg:w-[min(480px,calc(100vw-2.5rem))]"
       >
         <div className="flex gap-1 border-slate-200 border-b p-2 dark:border-slate-800">
           {(['files', 'content'] as FilesSearchMode[]).map((mode) => (

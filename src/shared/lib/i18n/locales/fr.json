@@ -310,6 +310,7 @@
   "environments.triggerer": "Déclenché par",
   "environments.waiting": "En attente",
   "files.backToMergeRequest": "Retour à la MR",
+  "files.backToFiles": "Retour à la liste des fichiers",
   "files.branch": "Branche",
   "files.branches": "Branches",
   "files.contentSearchIsUnavailableOnThisGitlab": "La recherche dans le contenu est indisponible sur ce serveur GitLab",

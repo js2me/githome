@@ -96,7 +96,11 @@ export class FileFindVM extends VM<FileFindPayload> {
   }
 
   @actionBound open() {
-    if (document.querySelector('dialog:modal')) return;
+    if (
+      document.querySelector('dialog:modal') ||
+      !this.trigger.current?.getClientRects().length
+    )
+      return;
     this.payload.onOpen();
     this.isOpen = true;
     cancelAnimationFrame(this.focusFrame);

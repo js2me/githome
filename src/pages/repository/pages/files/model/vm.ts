@@ -9,6 +9,7 @@ import { parseBlobLineRange } from '@/shared/lib/gitlab/links/blob';
 import { t } from '@/shared/lib/i18n';
 import { isImagePath } from '@/shared/lib/image-path';
 import type { RepositoryPageVM } from '../../../model/vm';
+import type { FileSearchTarget } from './files/file-find';
 import { fileProviderUrl } from './files/file-link';
 import { isMarkdownPath } from './files/repository-tree-utils';
 import {
@@ -47,10 +48,13 @@ export class FilesPageVM extends WorkspaceVM<
   @observable accessor isBranchPickerOpen = false;
   @observable accessor isCommitPickerOpen = false;
   @observable accessor showMarkdownSource = false;
+  @observable accessor isBrowsingFiles = false;
 
   @observable accessor imageUrl: string | null = null;
 
   readonly fileViewerContent = createRef<HTMLDivElement>();
+  readonly filesSection = createRef<HTMLElement>();
+  readonly backToFilesButton = createRef<HTMLButtonElement>();
   readonly fileActionsMenu = createRef<HTMLDetailsElement>();
   readonly fileActionsTrigger = createRef<HTMLElement>();
   readonly getFileViewerContent = () => this.fileViewerContent.current;
@@ -59,6 +63,8 @@ export class FilesPageVM extends WorkspaceVM<
     if (this.fileActionsMenu.current) this.fileActionsMenu.current.open = false;
   };
   private linkedLineFrame = 0;
+  private mobilePaneFrame = 0;
+  private browseScrollTop = 0;
   readonly focusLinkedLine = (line: HTMLDivElement | null) => {
     cancelAnimationFrame(this.linkedLineFrame);
     if (!line) return;
@@ -106,7 +112,7 @@ export class FilesPageVM extends WorkspaceVM<
           ? this.defaultBranch
           : this.ref,
       getLoadedFiles: () => this.treeModel.loadedBlobItems,
-      onSelectFile: this.treeModel.selectFile,
+      onSelectFile: this.openFile,
       onSelectContent: () => {
         if (this.source?.contentSearchUsesDefaultBranch && this.defaultBranch) {
           this.selectBranch(this.defaultBranch);
@@ -165,6 +171,8 @@ export class FilesPageVM extends WorkspaceVM<
     reaction(
       () => this.source,
       () => {
+        this.isBrowsingFiles = false;
+        this.browseScrollTop = 0;
         this.isBranchPickerOpen = false;
         this.isCommitPickerOpen = false;
         this.searchModel.close();
@@ -187,7 +195,38 @@ export class FilesPageVM extends WorkspaceVM<
 
   didUnmount() {
     cancelAnimationFrame(this.linkedLineFrame);
+    cancelAnimationFrame(this.mobilePaneFrame);
     if (this.imageUrl) URL.revokeObjectURL(this.imageUrl);
+  }
+
+  @actionBound
+  openFile(path: string, target?: FileSearchTarget) {
+    const fromMobileBrowser =
+      (this.isBrowsingFiles || !this.selectedFilePath) &&
+      window.matchMedia('(width < 64rem)').matches;
+    if (fromMobileBrowser) this.browseScrollTop = window.scrollY;
+    this.isBrowsingFiles = false;
+    this.treeModel.selectFile(path, target);
+    if (!fromMobileBrowser || target) return;
+    cancelAnimationFrame(this.mobilePaneFrame);
+    this.mobilePaneFrame = requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      this.backToFilesButton.current?.focus({ preventScroll: true });
+    });
+  }
+
+  @actionBound
+  browseFiles() {
+    this.isBrowsingFiles = true;
+    cancelAnimationFrame(this.mobilePaneFrame);
+    this.mobilePaneFrame = requestAnimationFrame(() => {
+      window.scrollTo({ top: this.browseScrollTop, behavior: 'instant' });
+      this.filesSection.current
+        ?.querySelector<HTMLElement>(
+          '.repository-files-tree [aria-current="true"]',
+        )
+        ?.focus({ preventScroll: true });
+    });
   }
 
   @actionBound
@@ -202,6 +241,7 @@ export class FilesPageVM extends WorkspaceVM<
 
     if (data.file) {
       if (data.file !== this.treeModel.selectedFilePath) {
+        this.isBrowsingFiles = false;
         this.treeModel.selectFile(data.file);
       }
       return;

@@ -150,7 +150,7 @@ export const FileActions = observer(
         >
           <summary
             aria-label={label}
-            className="glass-control flex cursor-pointer list-none items-center rounded-md px-2 py-1 [&::-webkit-details-marker]:hidden"
+            className="glass-control grid size-11 cursor-pointer list-none place-items-center rounded-md [&::-webkit-details-marker]:hidden"
             ref={model.fileActionsTrigger}
             title={label}
           >

@@ -1,3 +1,4 @@
+import { ArrowLeft } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
@@ -26,11 +27,25 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
 
   return (
     <article className="glass-panel flex min-h-[320px] min-w-0 flex-1 flex-col overflow-clip rounded-xl">
-      <header className="sticky top-[var(--workbench-header-height)] z-10 flex flex-wrap items-center justify-between gap-2 border-slate-200 border-b bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-        <h3 className="min-w-0 truncate font-semibold text-slate-700 text-sm dark:text-slate-300">
-          {model.selectedFilePath}
+      <header className="sticky top-[var(--workbench-header-height)] z-10 flex flex-wrap items-center gap-x-2 border-slate-200 border-b bg-slate-50 px-2 py-1 lg:justify-between lg:gap-2 lg:px-4 lg:py-3 dark:border-slate-800 dark:bg-slate-900">
+        <button
+          type="button"
+          className="glass-control grid size-11 shrink-0 place-items-center rounded-md lg:hidden"
+          aria-label={t('files.backToFiles')}
+          title={t('files.backToFiles')}
+          ref={model.backToFilesButton}
+          onClick={model.browseFiles}
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+        </button>
+        <h3
+          className="min-w-0 flex-1 truncate font-semibold text-slate-700 text-sm dark:text-slate-300"
+          title={model.selectedFilePath}
+        >
+          <span className="lg:hidden">{model.selectedFileName}</span>
+          <span className="hidden lg:inline">{model.selectedFilePath}</span>
         </h3>
-        <div className="ms-auto flex flex-wrap items-center gap-2">
+        <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2">
           {!model.isImageFile && (
             <FileFind
               key={JSON.stringify([
@@ -53,7 +68,7 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
       </header>
 
       <div
-        className="min-h-0 flex-1 overflow-auto bg-white p-4 dark:bg-gray-900"
+        className="min-h-0 flex-1 overflow-auto overscroll-x-contain bg-white px-1 py-3 lg:p-4 dark:bg-gray-900"
         ref={model.fileViewerContent}
       >
         {model.isFileContentLoading && (
