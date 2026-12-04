@@ -9,6 +9,7 @@
  *         GITHOME_SCREENSHOTS=/existing/folder captures the workspace with mock data
  *         GITHOME_PIPELINE_ENVIRONMENTS=1 runs only the MR environments and deployment history check
  *         GITHOME_PIPELINE_PARITY=1 runs only the GitLab pipeline parity check
+ *         GITHOME_PIPELINE_KEYBOARD=1 runs only the pipeline list keyboard check
  *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
  *         GITHOME_JOB_DISCUSSION=1 runs only the AI job log check
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
@@ -67,6 +68,7 @@ import { checkHomeMergeReadiness } from './browser/home/check-merge-readiness.mj
 import { mockProxy } from './browser/mock-proxy.mjs';
 import { checkPipelineEnvironments, createEnvironmentFixture } from './browser/pipeline-environments.mjs';
 import { checkPipelineParity, createPipelineParityFixture } from './browser/pipeline-parity.mjs';
+import { checkPipelineKeyboard } from './browser/pipelines/check-keyboard.mjs';
 import { checkRequestDescription, descriptionFixture, descriptionFixtureHtml } from './browser/request-description.mjs';
 import { checkAutoReviewComments } from './browser/review/auto-review-comments.mjs';
 import { checkMergeDialog } from './browser/review/merge-dialog.mjs';
@@ -78,6 +80,7 @@ const environmentFixture = createEnvironmentFixture();
 const reviewPerf = process.env.GITHOME_REVIEW_PERF === '1';
 const pipelineEnvironmentsOnly = process.env.GITHOME_PIPELINE_ENVIRONMENTS === '1';
 const pipelineParityOnly = process.env.GITHOME_PIPELINE_PARITY === '1';
+const pipelineKeyboardOnly = process.env.GITHOME_PIPELINE_KEYBOARD === '1';
 const jobTraceOnly = process.env.GITHOME_JOB_TRACE === '1';
 const jobDiscussionOnly = process.env.GITHOME_JOB_DISCUSSION === '1';
 const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
@@ -1020,7 +1023,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !jobTraceOnly && !jobDiscussionOnly && !pipelineParityOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly && !mrMetadataOnly && !paletteOnly) {
+if (!reviewPerf && !jobTraceOnly && !jobDiscussionOnly && !pipelineParityOnly && !pipelineKeyboardOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly && !mrMetadataOnly && !paletteOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
@@ -1621,6 +1624,16 @@ if (pipelineParityOnly) {
   try {
     await checkPipelineParity({ page, base: BASE, check, fixture: pipelineParityFixture });
     check('pipeline parity has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
+
+if (pipelineKeyboardOnly) {
+  try {
+    await checkPipelineKeyboard({ page, base: BASE, check });
+    check('pipeline list has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } finally {
     await browser.close();
   }
@@ -4573,6 +4586,8 @@ try {
 } catch (error) {
   check('GitLab account identities and switching', false, String(error));
 }
+
+await checkPipelineKeyboard({ page, base: BASE, check });
 
 try {
   for (const width of [1280, 320]) {

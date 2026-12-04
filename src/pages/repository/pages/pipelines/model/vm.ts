@@ -12,9 +12,11 @@ import {
   createPipelineQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
 import type { RepositoryPageVM } from '../../../model/vm';
+import { PipelineListKeyboard } from './list-keyboard';
 import { PipelineList } from './pipeline-list';
 
 export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
+  readonly keyboard = new PipelineListKeyboard();
   readonly pipelineList: PipelineList;
   readonly jobs;
   readonly linkedPipelineQuery;
@@ -97,6 +99,10 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
         },
       },
     });
+  }
+
+  protected willMount() {
+    this.keyboard.connect(this.unmountSignal);
   }
 
   @computed

@@ -13,7 +13,11 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
   const list = model.pipelineList;
   const { selectedPipeline, linkedPipelineQuery } = model;
   return (
-    <section className="w-full min-w-0" aria-labelledby="pipelines-heading">
+    <section
+      ref={model.keyboard.root}
+      className="w-full min-w-0"
+      aria-labelledby="pipelines-heading"
+    >
       <h2 id="pipelines-heading" className="sr-only">
         {t('pipelines.pipelines')}
       </h2>
