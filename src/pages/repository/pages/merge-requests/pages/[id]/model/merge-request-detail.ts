@@ -35,6 +35,7 @@ import { MrMerge } from './merge/mr-merge';
 import { getDiscussionPosition } from './merge-request-discussions';
 import { MrMetadataEditor } from './metadata/editor';
 import { MergeRequestPipelines } from './pipelines/merge-request-pipelines';
+import { connectReviewShortcuts } from './review-shortcuts';
 import type { MergeRequestPageVM } from './vm';
 
 export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
@@ -424,6 +425,13 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   willMount() {
     this.chat.start(this.unmountSignal);
     const info = this.parentViewModel.mrInfo;
+    connectReviewShortcuts(document, this.unmountSignal, {
+      openPipeline: this.pipelines.openPreferred,
+      openMerge: () => {
+        if (this.merge.canOpenFromShortcut) void this.merge.open();
+      },
+      setReaction: (name) => void info.reactions.setExclusive(name),
+    });
     const openedAt = new Date().toISOString();
     const visible = observable.box(!document.hidden);
     document.addEventListener(

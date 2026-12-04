@@ -1,4 +1,4 @@
-import { Calendar, ChartLine } from '@gravity-ui/icons';
+import { Calendar } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -18,43 +18,35 @@ export const AnalyticsPage = withViewModel(AnalyticsPageVM, ({ model }) => {
   const hasConnection = Boolean(model.globals.stores.settings.activeConnection);
 
   return (
-    <section className="analytics-dashboard">
-      <header className="analytics-header">
-        <div className="analytics-heading">
-          <span className="analytics-heading-icon">
-            <ChartLine aria-hidden />
-          </span>
-          <div>
-            <h2>{t('analytics.analytics')}</h2>
-            <p>{t('analytics.dashboardHint')}</p>
-          </div>
+    <section
+      className="analytics-dashboard"
+      aria-label={t('analytics.analytics')}
+    >
+      <div className="analytics-period">
+        <div
+          className="analytics-segment"
+          role="group"
+          aria-label={t('analytics.period')}
+        >
+          {PERIODS.map((period) => (
+            <button
+              type="button"
+              key={period}
+              title={t(PERIOD_KEYS[period])}
+              aria-label={t(PERIOD_KEYS[period])}
+              aria-pressed={model.period === period}
+              onClick={() => model.setPeriod(period)}
+            >
+              {t('analytics.daysShort', { days: formatNumber(period) })}
+            </button>
+          ))}
         </div>
-        <div className="analytics-period">
-          <div
-            className="analytics-segment"
-            role="group"
-            aria-label={t('analytics.period')}
-          >
-            {PERIODS.map((period) => (
-              <button
-                type="button"
-                key={period}
-                title={t(PERIOD_KEYS[period])}
-                aria-label={t(PERIOD_KEYS[period])}
-                aria-pressed={model.period === period}
-                onClick={() => model.setPeriod(period)}
-              >
-                {t('analytics.daysShort', { days: formatNumber(period) })}
-              </button>
-            ))}
-          </div>
-          <span>
-            <Calendar aria-hidden />
-            {formatDate(model.range.start.getTime(), true)} –{' '}
-            {formatDate(Date.parse(model.range.until), true)} · UTC
-          </span>
-        </div>
-      </header>
+        <span>
+          <Calendar aria-hidden />
+          {formatDate(model.range.start.getTime(), true)} –{' '}
+          {formatDate(Date.parse(model.range.until), true)} · UTC
+        </span>
+      </div>
 
       {!hasConnection && (
         <StatusMessage>

@@ -2,10 +2,11 @@ import { ArrowRight } from '@gravity-ui/icons';
 import { type ComponentType, type ReactNode, useId } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
+import { OverviewCardHeader } from './card-header';
 
 export const ActivityCard = ({
   title,
-  icon: Icon,
+  icon,
   onMore,
   status,
   isError,
@@ -24,13 +25,7 @@ export const ActivityCard = ({
 
   return (
     <section aria-labelledby={headingId} className="glass-panel rounded-lg">
-      <h3
-        id={headingId}
-        className="flex items-center gap-2 border-[var(--glass-border)] border-b px-4 py-3 font-semibold text-sm"
-      >
-        <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
-        {title}
-      </h3>
+      <OverviewCardHeader id={headingId} title={title} icon={icon} />
       {status ? (
         <p
           role={isError ? 'alert' : 'status'}

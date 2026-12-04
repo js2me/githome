@@ -65,7 +65,16 @@ export class MergeRequestReactions {
   }
 
   @actionBound
-  async toggle(name: MergeRequestReactionName) {
+  toggle(name: MergeRequestReactionName) {
+    return this.save(name, false);
+  }
+
+  @actionBound
+  setExclusive(name: MergeRequestReactionName) {
+    return this.save(name, true);
+  }
+
+  private async save(name: MergeRequestReactionName, exclusive: boolean) {
     const context = this.context;
     const userId = this.options.currentUserId();
     const { abortSignal } = this.options;
@@ -73,20 +82,33 @@ export class MergeRequestReactions {
       return;
 
     const { connection, target, scope } = context;
-    const existing = this.query.data?.find(
-      (award) => award.name === name && award.user.id === userId,
+    const ownAwards = this.query.data?.filter(({ user }) => user.id === userId);
+    const existing = ownAwards?.find((award) => award.name === name);
+    const opposite = ownAwards?.find(
+      (award) =>
+        award.name === (name === 'thumbsup' ? 'thumbsdown' : 'thumbsup'),
     );
+    if (exclusive && existing && !opposite) return;
     this.saving.add(scope);
     this.failedScope = null;
 
     try {
-      await toggleMergeRequestReaction(
-        connection,
-        target,
-        name,
-        existing?.id,
-        abortSignal,
-      );
+      if (!exclusive || !existing)
+        await toggleMergeRequestReaction(
+          connection,
+          target,
+          name,
+          existing?.id,
+          abortSignal,
+        );
+      if (exclusive && opposite)
+        await toggleMergeRequestReaction(
+          connection,
+          target,
+          name === 'thumbsup' ? 'thumbsdown' : 'thumbsup',
+          opposite.id,
+          abortSignal,
+        );
     } catch {
       if (!abortSignal.aborted && this.context?.scope === scope) {
         runInAction(() => {

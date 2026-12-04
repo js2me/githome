@@ -26,52 +26,48 @@ export const TeamPanel = withPropsViewModel(TeamPanelVM, ({ model, scope }) => {
     upstreamLink,
   } = model;
   return (
-    <section className="space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-border-default border-b pb-4">
-        <div>
-          <h2 className="font-semibold text-2xl tracking-tight">
-            {t('team.title')}
-          </h2>
-          <p className="mt-1 text-fg-muted text-sm">{t('team.description')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          {upstreamLink && (
-            <a
-              href={upstreamLink}
-              target="_blank"
-              rel="noreferrer"
-              className="glass-control rounded-lg px-3 py-2"
-            >
-              {t('team.openInGitlab')}
-            </a>
-          )}
-          {access >= 40 && (
-            <button
-              type="button"
-              disabled={loading || !data?.direct.data}
-              className="glass-primary flex items-center gap-2 rounded-lg px-3 py-2 font-medium"
-              onClick={() => model.openDialog({ type: 'invite' })}
-            >
-              <PersonPlus className="size-4" aria-hidden />
-              {t('team.invite')}
-            </button>
-          )}
-        </div>
-      </header>
+    <section className="space-y-4" aria-label={t('team.title')}>
       <div className="flex flex-wrap gap-2">
-        {filters
-          .filter((item) => item !== 'invitation' || access >= 40)
-          .map((item) => (
-            <button
-              key={item}
-              type="button"
-              className={`${filter === item ? 'glass-primary' : 'glass-control'} rounded-lg px-3 py-2 text-sm`}
-              aria-pressed={filter === item}
-              onClick={() => model.setFilter(item)}
-            >
-              {t(filterLabel[item])}
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          {filters
+            .filter((item) => item !== 'invitation' || access >= 40)
+            .map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={`${filter === item ? 'glass-primary' : 'glass-control'} rounded-lg px-3 py-2 text-sm`}
+                aria-pressed={filter === item}
+                onClick={() => model.setFilter(item)}
+              >
+                {t(filterLabel[item])}
+              </button>
+            ))}
+        </div>
+        {(upstreamLink || access >= 40) && (
+          <div className="ms-auto flex max-w-full gap-2 text-sm">
+            {upstreamLink && (
+              <a
+                href={upstreamLink}
+                target="_blank"
+                rel="noreferrer"
+                className="glass-control inline-flex min-w-0 items-center justify-center rounded-lg px-3 py-2 text-center"
+              >
+                <span className="wrap-anywhere">{t('team.openInGitlab')}</span>
+              </a>
+            )}
+            {access >= 40 && (
+              <button
+                type="button"
+                disabled={loading || !data?.direct.data}
+                className="glass-primary inline-flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-center font-medium"
+                onClick={() => model.openDialog({ type: 'invite' })}
+              >
+                <PersonPlus className="size-4 shrink-0" aria-hidden />
+                <span className="wrap-anywhere">{t('team.invite')}</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap gap-2 text-sm">
         <input

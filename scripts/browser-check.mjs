@@ -1468,6 +1468,12 @@ if (repositoryOverviewOnly) {
     });
     await page.waitForSelector('main article');
     check('overview activity is to the right of the README on desktop', (await boxes()).x > 0);
+    check('overview card headers and dividers align', await page.evaluate(() => {
+      const readme = document.querySelector('main article > header').getBoundingClientRect();
+      const activity = document.querySelector('main aside section:first-child > header').getBoundingClientRect();
+      return readme.top === activity.top && readme.height === activity.height &&
+        readme.bottom === activity.bottom;
+    }));
     await page.setViewport({ width: 1920, height: 800 });
     check('overview uses all available width on wide screens', await page.$eval('main > section', element => {
       const main = element.parentElement;
@@ -5331,23 +5337,27 @@ try {
   await page.waitForSelector(`main ${nestedLink}`);
   check('oneui also opens directly from the repository breadcrumb',
     new URL(page.url()).pathname === '/group/oneui');
-  await page.goto(`${BASE}/repository/4/merge-requests/1`, { waitUntil: 'domcontentloaded' });
-  const mrCrumbs = `main header ${repoCrumbs}`;
-  const mrRepo = `${mrCrumbs} a[href^="/repository/4/merge-requests?"]`;
-  await page.waitForSelector(mrRepo, { visible: true });
-  check('repository stands out from its parent groups in the MR header',
-    await page.$eval(mrRepo, link => {
-      const groups = [...link.closest('nav').querySelectorAll('a[href^="/group/"]')];
-      return link.textContent === 'nova' && link.title === 'oneui/frontend/nova' &&
-        link.getBoundingClientRect().height >= 32 &&
-        groups.length === 2 && groups.every(group =>
-          group.scrollWidth <= group.clientWidth &&
-          getComputedStyle(link).color !== getComputedStyle(group).color);
-    }));
+  const mrList = '/repository/4/merge-requests';
+  const mrCrumbs = 'nav.workbench-breadcrumbs[aria-label="Путь к проекту"]';
+  const placement = nav => {
+    const { x, y, height } = nav.getBoundingClientRect();
+    return { x, y, height };
+  };
+  await page.goto(BASE + mrList, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(mrCrumbs, { visible: true });
+  const listPlacement = await page.$eval(mrCrumbs, placement);
+  await page.goto(BASE + mrList + '/1', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(`${mrCrumbs} [aria-current="page"]`, { visible: true });
+  check('MR detail keeps the list breadcrumb in the same place and adds its number',
+    JSON.stringify(await page.$eval(mrCrumbs, placement)) === JSON.stringify(listPlacement) &&
+      await page.$eval(`${mrCrumbs} [aria-current="page"]`, crumb => crumb.textContent === '!1') &&
+      await page.$(`main ${repoCrumbs}`) === null &&
+      await page.$('.workbench-sidebar') === null);
   for (const [link, pathname, destination] of [
     [rootLink, '/group/oneui', `main ${nestedLink}`],
     [nestedLink, '/group/oneui%2Ffrontend', repoLink],
-    ['a[href^="/repository/4/merge-requests?"]', '/repository/4/merge-requests', 'section[aria-labelledby="mr-list-heading"]'],
+    ['button[title="oneui/frontend/nova"]', '/repository/4', 'main > section'],
+    ['button::-p-text(Мерж-реквесты)', mrList, 'section[aria-labelledby="mr-list-heading"]'],
   ]) {
     await page.waitForSelector(`${mrCrumbs} ${link}`, { visible: true, timeout: 5000 });
     await page.click(`${mrCrumbs} ${link}`);
@@ -5535,6 +5545,14 @@ try {
       const current = await page.$$eval('.workbench-sections button[aria-current="page"]',
         buttons => buttons.map(button => button.textContent.trim()));
       check(`Only the ${activeTab} tab is active`, current.length === 1 && current[0] === activeTab);
+      check(`${activeTab} navigation sits to the left of the content`,
+        await page.$eval('.workbench-sections', nav => {
+          const bounds = nav.getBoundingClientRect();
+          const main = document.querySelector('.workbench-main').getBoundingClientRect();
+          return bounds.right <= main.left && bounds.top === main.top &&
+            nav.firstElementChild.getBoundingClientRect().bottom <=
+              nav.lastElementChild.getBoundingClientRect().top;
+        }));
     }
     const desktop = await container.boundingBox();
     const fitsDesktop = max
@@ -5547,9 +5565,13 @@ try {
       });
     await page.setViewport({ width: 320, height: 800 });
     const mobile = await container.boundingBox();
+    const sidebarWidth = activeTab
+      ? await page.$eval('.workbench-sidebar', sidebar => sidebar.offsetWidth)
+      : 0;
     check(`Page width stays responsive for ${selector}`, fitsDesktop &&
-      mobile?.width >= 290 && mobile.width <= 300 &&
-      Math.abs(mobile.x - (320 - mobile.width) / 2) < 1);
+      mobile?.width >= 290 - sidebarWidth && mobile.width <= 300 - sidebarWidth &&
+      Math.abs(mobile.x - (320 + sidebarWidth - mobile.width) / 2) < 1 &&
+      (!activeTab || sidebarWidth > 0 && sidebarWidth <= 50));
     if (selector === '.home-dashboard') {
       check('home does not overflow at 320px', await page.evaluate(() =>
         document.documentElement.scrollWidth <= window.innerWidth));

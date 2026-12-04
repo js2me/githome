@@ -193,6 +193,15 @@ export class MergeRequestPipelines {
   }
 
   @actionBound
+  openPreferred() {
+    const pipeline =
+      this.cards.find(({ kind }) => kind === 'mr') ??
+      this.cards.find(({ kind }) => kind === 'branch') ??
+      this.visibleCards[0];
+    if (pipeline) this.open(pipeline);
+  }
+
+  @actionBound
   close() {
     this.selection = null;
   }

@@ -50,17 +50,19 @@ export const Layout = withViewModel(
           tabs={<WorkspaceTabs updates={model.tabCommitUpdates} />}
           onHome={onHome}
         />
-        {navigation}
-        {!cloud && (
-          <>
-            <AppBreadcrumbs />
-            <ProjectSections />
-          </>
-        )}
         <RefreshNotice model={model.refreshShortcut} />
-        <main className="workbench-main">
-          <Suspense fallback={null}>{content}</Suspense>
-        </main>
+        <div className="workbench-body">
+          {navigation}
+          {!cloud && (
+            <>
+              <AppBreadcrumbs />
+              <ProjectSections />
+            </>
+          )}
+          <main className="workbench-main">
+            <Suspense fallback={null}>{content}</Suspense>
+          </main>
+        </div>
       </div>
     );
 

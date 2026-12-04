@@ -3,10 +3,10 @@ import { RouteView, RouteViewGroup } from 'mobx-route/react';
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
-import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
 import { RepositoryPageVM } from '../model/vm';
+import { OverviewCardHeader } from './components/overview/card-header';
 import { RecentActivity } from './components/overview/recent-activity';
 import { AnalyticsPage } from './components/routes/analytics-page';
 import { EnvironmentPage } from './components/routes/environments/environment-page';
@@ -23,6 +23,15 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
   const project = model.project;
   const connection = model.globals.stores.settings.activeConnection;
   const projectPath = project?.path_with_namespace ?? '';
+  const readme = model.readme;
+  const copyProjectLink = project?.web_url && (
+    <CopyControl
+      key={project.web_url}
+      value={project.web_url}
+      label={t('repository.copyProjectLink')}
+      showLabel
+    />
+  );
 
   return (
     <RouteViewGroup suspense fallback={null}>
@@ -52,7 +61,7 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
         view={ProjectResourcePage}
       />
       <RouteView route={model.globals.routes.analytics} view={AnalyticsPage} />
-      <section>
+      <section aria-label={t('workbench.overview')}>
         {model.isLoading && !project && (
           <StatusMessage>{t('files.loadingRepository')}</StatusMessage>
         )}
@@ -62,79 +71,46 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
         )}
 
         {project && (
-          <>
-            <header className="mb-4 flex min-w-0 items-center justify-between gap-4 border-border-default border-b px-1 pb-4">
-              <div className="flex min-w-0 items-center gap-4">
-                <ProjectAvatar
-                  className="size-9 shrink-0 rounded-md object-cover"
-                  id={project.id}
-                  avatarUrl={project.avatar_url}
-                  name={project.name}
-                />
-                <div className="min-w-0">
-                  <h2 className="break-words font-semibold text-2xl leading-tight tracking-tight">
-                    {project.name}
-                  </h2>
-                  <p
-                    className="mt-1 truncate text-fg-muted text-sm"
-                    title={projectPath}
-                  >
-                    {projectPath}
-                  </p>
-                </div>
-              </div>
-              {project.web_url && (
-                <CopyControl
-                  key={project.web_url}
-                  value={project.web_url}
-                  label={t('repository.copyProjectLink')}
-                  showLabel
-                />
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <div className="min-w-0">
+              {!readme && !model.isReadmeLoading && copyProjectLink && (
+                <div className="mb-3 flex justify-end">{copyProjectLink}</div>
               )}
-            </header>
+              {model.isReadmeLoading && (
+                <StatusMessage>{t('repository.loadingReadme')}</StatusMessage>
+              )}
 
-            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-              <div className="min-w-0">
-                {model.isReadmeLoading && (
-                  <StatusMessage>{t('repository.loadingReadme')}</StatusMessage>
-                )}
+              {model.readmeErrorMessage && !model.isReadmeLoading && (
+                <StatusMessage error>{model.readmeErrorMessage}</StatusMessage>
+              )}
 
-                {model.readmeErrorMessage && !model.isReadmeLoading && (
-                  <StatusMessage error>
-                    {model.readmeErrorMessage}
-                  </StatusMessage>
-                )}
+              {model.showReadmeMissing && (
+                <StatusMessage>{t('repository.readmeNotFound')}</StatusMessage>
+              )}
 
-                {model.showReadmeMissing && (
-                  <StatusMessage>
-                    {t('repository.readmeNotFound')}
-                  </StatusMessage>
-                )}
-
-                {model.readme && (
-                  <article className="glass-panel rounded-lg p-4 sm:p-5">
-                    <h3 className="mb-4 flex items-center gap-2 border-[var(--glass-border)] border-b pb-3 font-medium text-fg-muted text-sm">
-                      <BookOpen className="size-4" aria-hidden />
-                      {model.readme.file_name}
-                    </h3>
-                    <GitLabMarkdown
-                      connection={connection}
-                      projectPath={projectPath}
-                      projectId={project.id}
-                      repositoryFile={{
-                        ref: project.default_branch || 'HEAD',
-                        filePath:
-                          model.readme.file_path || model.readme.file_name,
-                      }}
-                      text={model.readme.content}
-                      className="text-slate-800 text-sm leading-normal dark:text-slate-300"
-                    />
-                  </article>
-                )}
-              </div>
-              <RecentActivity />
+              {readme && (
+                <article className="glass-panel rounded-lg">
+                  <OverviewCardHeader
+                    title={readme.file_name}
+                    icon={BookOpen}
+                    action={copyProjectLink}
+                  />
+                  <GitLabMarkdown
+                    connection={connection}
+                    projectPath={projectPath}
+                    projectId={project.id}
+                    repositoryFile={{
+                      ref: project.default_branch || 'HEAD',
+                      filePath: readme.file_path || readme.file_name,
+                    }}
+                    text={readme.content}
+                    className="p-4 text-slate-800 text-sm leading-normal sm:p-5 dark:text-slate-300"
+                  />
+                </article>
+              )}
             </div>
-          </>
+            <RecentActivity />
+          </div>
         )}
       </section>
     </RouteViewGroup>

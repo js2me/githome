@@ -17,16 +17,7 @@ export const MergeRequestsPage = withViewModel(
 
     return (
       <section className="w-full min-w-0" aria-labelledby="mr-list-heading">
-        <h2
-          id="mr-list-heading"
-          className="mb-5 flex items-center gap-3 font-semibold text-2xl tracking-tight sm:text-[30px]"
-        >
-          <span
-            className="grid size-8 shrink-0 place-items-center rounded-md bg-[var(--glass-selected)] text-[var(--glass-accent)]"
-            aria-hidden
-          >
-            <CodePullRequest width={21} height={21} />
-          </span>
+        <h2 id="mr-list-heading" className="sr-only">
           {t('common.mergeRequests')}
         </h2>
 

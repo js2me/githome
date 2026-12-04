@@ -15,7 +15,7 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
   const { mergeRequestHref } = model;
 
   return (
-    <section>
+    <section aria-label={t('common.files')}>
       <div
         className={cn(
           'mb-4 flex flex-wrap items-center gap-3',
@@ -32,7 +32,6 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
             {t('files.backToMergeRequest')}
           </Link>
         )}
-        <h2 className="font-semibold text-[22px]">{t('common.files')}</h2>
         <BranchPicker model={model} />
         <CommitPicker model={model} />
         <FilesSearch model={model} />

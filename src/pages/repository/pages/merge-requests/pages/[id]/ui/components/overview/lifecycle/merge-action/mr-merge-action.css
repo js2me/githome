@@ -4,6 +4,37 @@
   initial-value: 0deg;
 }
 
+.mr-merge-action[data-merge-tone='ready'] {
+  --merge-accent: var(--color-brand);
+}
+
+.mr-merge-action[data-merge-tone='warning'] {
+  --merge-accent: var(--color-pipeline-manual);
+}
+
+.mr-merge-action[data-merge-tone='blocked'] {
+  --merge-accent: var(--color-danger-fg);
+}
+
+.mr-merge-action[data-merge-tone='waiting'] {
+  --merge-accent: var(--color-accent-blue);
+}
+
+.mr-merge-action[data-merge-tone='scheduled'] {
+  --merge-accent: var(--color-pipeline-waiting);
+}
+
+.mr-merge-action:not([data-merge-tone='neutral'], [data-merge-tone='merging']) {
+  border-color: color-mix(in srgb, var(--merge-accent) 65%, transparent);
+  background: color-mix(in srgb, var(--merge-accent) 12%, var(--glass-control));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--merge-accent) 22%, transparent);
+}
+
+.mr-merge-action:not([data-merge-tone='neutral'], [data-merge-tone='merging'], :disabled):is(:hover, :focus-visible) {
+  border-color: var(--merge-accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--merge-accent) 25%, transparent);
+}
+
 .mr-merge-action--pending:disabled {
   --mr-merge-gradient: conic-gradient(
     from var(--mr-merge-border-angle),

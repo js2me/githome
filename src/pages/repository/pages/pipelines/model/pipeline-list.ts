@@ -1,3 +1,4 @@
+import type { InfiniteData } from '@tanstack/query-core';
 import { actionBound, computed, observable, runInAction } from 'mobx';
 import {
   isPipelineActive,
@@ -22,6 +23,7 @@ import {
 } from '@/shared/api/gitlab/queries/pipelines';
 import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import type { FetchPageResult } from '@/shared/lib/query/create-infinite-fetch-query';
 
 export interface PipelineListParams {
   globals: Workspace;
@@ -105,7 +107,11 @@ export class PipelineList {
       params: () => {
         const projectId = params.projectId();
         const username = this.state.onlyMine ? this.currentUsername : undefined;
-        if (projectId === null || (this.state.onlyMine && !username)) {
+        if (
+          !params.globals.routes.pipelines.isOpened ||
+          projectId === null ||
+          (this.state.onlyMine && !username)
+        ) {
           return false;
         }
 
@@ -118,15 +124,20 @@ export class PipelineList {
           username,
         };
       },
-      queryOptions: () => {
-        const opened = this.state.openedRun;
-        if (!opened) return { refetchInterval: false };
-        return {
-          refetchInterval: () =>
-            isPipelineActive(this.selectedPipeline?.status ?? opened.status)
-              ? 5000
-              : false,
-        };
+      queryOptions: {
+        refetchOnWindowFocus: 'always',
+        refetchOnReconnect: 'always',
+        refetchInterval: ({ state }) => {
+          if (state.error) return 30_000;
+          const data = state.data as
+            | InfiniteData<FetchPageResult<GitLabPipelineDC>, number>
+            | undefined;
+          return data?.pages.some((page) =>
+            page.items.some((run) => isPipelineActive(run.status)),
+          )
+            ? 5000
+            : 20_000;
+        },
       },
     });
 
@@ -216,10 +227,14 @@ export class PipelineList {
     return this.pipelinesQuery.isFetchingNextPage;
   }
 
+  get hasNextPage() {
+    return this.pipelinesQuery.hasNextPage;
+  }
+
   @computed
   get canLoadMore() {
     return (
-      this.pipelinesQuery.hasNextPage &&
+      this.hasNextPage &&
       !this.isLoading &&
       !this.pipelinesQuery.isFetching &&
       !this.isFetchingNextPage

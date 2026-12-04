@@ -42,10 +42,6 @@ html[data-review-workspace] .workbench-main {
   }
 }
 
-html[data-review-workspace] .workbench > :is(.workbench-breadcrumbs, .workbench-sections) {
-  display: none;
-}
-
 .mr-overview-workspace {
   --mr-tree-width: var(--mr-tree-custom-width, clamp(14rem, 21vw, 17.25rem));
   --mr-overview-padding: clamp(14px, 2.4vw, 30px);

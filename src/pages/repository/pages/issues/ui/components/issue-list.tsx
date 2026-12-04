@@ -1,4 +1,3 @@
-import { LayoutColumns, Plus } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { createIssue } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { t } from '@/shared/lib/i18n';
@@ -23,28 +22,12 @@ export const IssueList = withPropsViewModel(IssueListVM, ({ model, scope }) => {
   } = model;
   const labelMap = new Map(labels.data?.map((label) => [label.name, label]));
   return (
-    <section className="issue-board-page">
-      <header className="issue-board-header">
-        <div className="flex items-center gap-3">
-          <span className="issue-board-badge">
-            <LayoutColumns className="size-5" aria-hidden />
-          </span>
-          <div>
-            <h1 className="font-semibold text-xl">{t('issues.title')}</h1>
-            <p className="text-fg-muted text-xs">{t('issues.board.caption')}</p>
-          </div>
-        </div>
-        {!creating && (
-          <button
-            type="button"
-            className="glass-primary issue-primary gap-1.5"
-            onClick={() => setCreating(true)}
-          >
-            <Plus className="size-4" aria-hidden />
-            {t('issues.create')}
-          </button>
-        )}
-      </header>
+    <section className="issue-board-page" aria-label={t('issues.title')}>
+      <IssueListFilters
+        filters={filters}
+        onChange={setFilters}
+        onCreate={creating ? undefined : () => setCreating(true)}
+      />
       {creating && (
         <div className="max-w-5xl">
           <IssueForm
@@ -61,7 +44,6 @@ export const IssueList = withPropsViewModel(IssueListVM, ({ model, scope }) => {
           />
         </div>
       )}
-      <IssueListFilters filters={filters} onChange={setFilters} />
       <IssueError error={move.error} />
       <div className="issue-board-scroll">
         <div className="issue-board-grid" data-columns={lanes.length}>

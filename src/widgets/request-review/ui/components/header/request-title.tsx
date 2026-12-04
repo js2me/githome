@@ -20,14 +20,16 @@ export const MergeRequestTitle = observer(
   ({
     mergeRequest,
     isMerging,
-    toolbar,
+    beforeTitle,
     branches,
+    afterBranches,
     children,
   }: {
     mergeRequest: MergeRequestStateSource;
     isMerging?: boolean;
-    toolbar: ReactNode;
+    beforeTitle?: ReactNode;
     branches: ReactNode;
+    afterBranches?: ReactNode;
     children: ReactNode;
   }) => {
     const state = isMerging ? 'merging' : getMergeRequestState(mergeRequest);
@@ -52,7 +54,7 @@ export const MergeRequestTitle = observer(
             : getMergeRequestStateColor(state),
         )}
       >
-        {toolbar}
+        {beforeTitle}
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-2">
           <h1 className="m-0 min-w-0 font-semibold @lg:text-[26px] text-fg-default text-xl leading-tight tracking-tight [overflow-wrap:anywhere]">
             {children}
@@ -66,6 +68,7 @@ export const MergeRequestTitle = observer(
           </span>
         </div>
         {branches}
+        {afterBranches}
       </div>
     );
   },

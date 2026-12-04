@@ -14,6 +14,7 @@ import type { GitLabMergeOptions } from '@/shared/api/gitlab/endpoints/merge-req
 import type { MessageKey } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { MrInfoModel } from '../mr-info';
+import { mergeActionTone } from './action-tone';
 import { mergeMode } from './strategy';
 
 export const mergingLabels = [
@@ -196,6 +197,27 @@ export class MrMerge {
         !this.busy &&
         !this.isMerging &&
         (this.scheduled || this.canMerge || this.failedChecks.length),
+    );
+  }
+
+  @computed
+  get actionTone() {
+    return mergeActionTone(this.info.mergeRequestDetail ?? {}, {
+      canOpen: this.canOpen,
+      failedChecks: this.failedChecks.length > 0,
+      isMerging: this.isMerging,
+      scheduled: this.scheduled,
+    });
+  }
+
+  @computed
+  get canOpenFromShortcut() {
+    return (
+      this.canOpen &&
+      this.failedChecks.length === 0 &&
+      this.actionTone !== 'blocked' &&
+      (this.actionTone !== 'warning' ||
+        this.info.mergeRequestDetail?.detailed_merge_status === 'mergeable')
     );
   }
 

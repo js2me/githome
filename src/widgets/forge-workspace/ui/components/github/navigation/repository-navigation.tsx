@@ -1,6 +1,7 @@
 import { Code, CodePullRequest } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
+import { WorkbenchProjectSidebar } from '@/shared/ui/workbench/ui/components/project-sidebar';
 import type { GithubRepositoryModel } from '../../../../model/github/repository';
 
 export const GithubRepositoryNavigation = observer(
@@ -10,16 +11,16 @@ export const GithubRepositoryNavigation = observer(
     const [owner, repo] = repository.split('/');
     const sections = [
       {
-        id: 'pulls',
         label: t('forge.pullRequests'),
         icon: CodePullRequest,
         current: !model.isFiles,
+        open: () => model.setView('pulls'),
       },
       {
-        id: 'files',
         label: t('common.files'),
         icon: Code,
         current: model.isFiles,
+        open: () => model.setView('files'),
       },
     ] as const;
     return (
@@ -34,22 +35,7 @@ export const GithubRepositoryNavigation = observer(
             {repo}
           </span>
         </nav>
-        <nav
-          className="workbench-sections"
-          aria-label={t('repository.projectSections')}
-        >
-          {sections.map(({ id, label, icon: Icon, current }) => (
-            <button
-              type="button"
-              key={id}
-              aria-current={current ? 'page' : undefined}
-              onClick={() => model.setView(id)}
-            >
-              <Icon className="size-4" aria-hidden />
-              {label}
-            </button>
-          ))}
-        </nav>
+        <WorkbenchProjectSidebar sections={sections} />
       </>
     );
   },

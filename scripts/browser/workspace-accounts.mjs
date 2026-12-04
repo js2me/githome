@@ -377,7 +377,7 @@ try {
         value: async (text) => { window.copiedRepositoryLink = text; },
       });
     });
-    const copyProjectLink = 'main header button[aria-label="Copy repository link"]';
+    const copyProjectLink = 'main article header button[aria-label="Copy repository link"]';
     await page.waitForSelector(copyProjectLink, { visible: true });
     assert.match(await page.$eval(copyProjectLink, button => button.innerText), /Link/);
     await page.locator(copyProjectLink).click();

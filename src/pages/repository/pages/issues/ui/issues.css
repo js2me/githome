@@ -28,28 +28,13 @@
   @apply w-full min-w-0 space-y-4;
 }
 
-.issue-board-header {
-  @apply flex flex-wrap items-center justify-between gap-3;
-}
-
-.issue-board-badge {
-  @apply grid size-10 shrink-0 place-items-center rounded-xl text-brand;
-  background: color-mix(in srgb, var(--color-brand) 12%, transparent);
-}
-
 .issue-board-filters {
   @apply rounded-xl border border-border-default p-2.5;
   background: var(--glass-surface);
 }
 
-.issue-board-filter-form {
-  @apply relative;
-  --filter-toggle-width: 10.75rem;
-}
-
 .issue-board-search {
-  @apply relative flex gap-2;
-  max-width: min(41rem, calc(100% - var(--filter-toggle-width)));
+  @apply relative flex min-w-0 max-w-[41rem] flex-[1_1_16rem] gap-2;
 }
 
 .issue-board-search .issue-input { padding-left: 2.25rem; }
@@ -58,12 +43,6 @@
 .issue-search-icon {
   @apply pointer-events-none absolute top-2.5 left-3 text-fg-muted;
 }
-
-.issue-board-filter-toggle {
-  @apply absolute top-0 right-0 cursor-pointer list-none;
-}
-
-.issue-board-filter-toggle::-webkit-details-marker { display: none; }
 
 .issue-board-filter-fields {
   @apply mt-3 border-border-default border-t pt-3;
@@ -195,8 +174,7 @@
 .issue-person-avatar { @apply size-5 shrink-0 rounded-full object-cover; }
 
 @media (max-width: 575px) {
-  .issue-board-filter-form { --filter-toggle-width: 2.65rem; }
-  .issue-board-filter-toggle { width: 2.25rem; padding-inline: 0; font-size: 0; gap: 0; }
+  .issue-board-filter-toggle { width: 2.25rem; padding-inline: 0; }
   .issue-board-search { gap: .25rem; }
   .issue-board-search button { padding-inline: .45rem; font-size: .75rem; }
 }

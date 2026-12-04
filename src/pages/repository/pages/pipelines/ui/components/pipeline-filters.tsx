@@ -1,4 +1,4 @@
-import { Magnifier, Xmark } from '@gravity-ui/icons';
+import { Magnifier, Play, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
@@ -108,14 +108,31 @@ export const PipelineFilters = observer(({ list }: { list: PipelineList }) => (
         />
         {t('pipelines.onlyMine')}
       </label>
-      <button
-        type="button"
-        className={`${control} disabled:opacity-50`}
-        disabled={!list.hasFilters && !list.state.refSearch}
-        onClick={list.clearFilters}
-      >
-        {t('pipelines.clearFilters')}
-      </button>
+      <div className="flex min-w-0 max-w-full gap-2">
+        <button
+          type="button"
+          className={`${control} min-w-0 disabled:opacity-50`}
+          disabled={!list.hasFilters && !list.state.refSearch}
+          onClick={list.clearFilters}
+        >
+          <span className="wrap-anywhere min-w-0">
+            {t('pipelines.clearFilters')}
+          </span>
+        </button>
+        {list.canManagePipelines && (
+          <button
+            className="glass-primary inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
+            type="button"
+            aria-expanded={list.state.isCreateFormOpen}
+            onClick={list.toggleCreateForm}
+          >
+            <Play className="size-3.5 shrink-0" aria-hidden />
+            <span className="wrap-anywhere min-w-0">
+              {t('pipelines.runPipeline')}
+            </span>
+          </button>
+        )}
+      </div>
     </div>
   </div>
 ));

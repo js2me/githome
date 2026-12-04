@@ -11,6 +11,7 @@ import {
 import { observer } from 'mobx-react-lite';
 import { useViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
+import { WorkbenchProjectSidebar } from '@/shared/ui/workbench/ui/components/project-sidebar';
 import type { LayoutVM } from '../../../model/vm';
 
 export const ProjectSections = observer(() => {
@@ -18,7 +19,7 @@ export const ProjectSections = observer(() => {
   const { routes } = model.globals;
   if (!routes.repository.isOpened && !routes.repository.hasOpenedChildren)
     return null;
-  if (!model.projectIdParam) return null;
+  if (!model.projectIdParam || model.isMergeRequestDetailOpen) return null;
 
   const sections = [
     {
@@ -37,7 +38,7 @@ export const ProjectSections = observer(() => {
     {
       label: t('common.mergeRequests'),
       icon: CodePullRequest,
-      current: routes.mergeRequests.isOpened || routes.mergeRequest.isOpened,
+      current: routes.mergeRequests.isOpened,
       open: model.openMergeRequests,
     },
     {
@@ -72,22 +73,5 @@ export const ProjectSections = observer(() => {
     },
   ];
 
-  return (
-    <nav
-      aria-label={t('repository.projectSections')}
-      className="workbench-sections"
-    >
-      {sections.map(({ label, icon: Icon, current, open }) => (
-        <button
-          type="button"
-          key={label}
-          aria-current={current ? 'page' : undefined}
-          onClick={open}
-        >
-          <Icon className="size-4" aria-hidden />
-          {label}
-        </button>
-      ))}
-    </nav>
-  );
+  return <WorkbenchProjectSidebar sections={sections} />;
 });

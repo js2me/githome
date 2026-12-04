@@ -102,6 +102,58 @@ export const RequestHeader = observer(function RequestHeader({
       ? CircleCheck
       : Clock;
 
+  const toolbarReactions = provider === 'GitLab' ? reactions : null;
+  const toolbar =
+    toolbarReactions || actions || mr.web_url || jira?.jiraProjects.size ? (
+      <div className="flex max-w-full flex-wrap items-center gap-1.5">
+        {toolbarReactions && (
+          <div className="me-2.5 min-w-0">{toolbarReactions}</div>
+        )}
+        {actions}
+        {mr.web_url && (
+          <CopyControl
+            key={mr.web_url}
+            value={mr.web_url}
+            label={t('review.copyMergeRequestLink')}
+          />
+        )}
+        {Array.from(jira?.jiraProjects ?? [], ([url, projectKey]) => (
+          <a
+            key={url}
+            className={cn(actionClass, 'max-w-full no-underline')}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t('review.openProjectInJira', {
+              v1: projectKey,
+            })}
+            title={t('review.openProjectInJira', { v1: projectKey })}
+          >
+            <span className="truncate">Jira · {projectKey}</span>
+            <ArrowUpRightFromSquare
+              aria-hidden="true"
+              width={14}
+              height={14}
+              className="shrink-0"
+            />
+          </a>
+        ))}
+        {mr.web_url && (
+          <a
+            className={cn(actionClass, 'no-underline')}
+            href={mr.web_url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={openLabel}
+            title={openLabel}
+          >
+            <span className="sr-only @xs:not-sr-only">{provider}</span>
+            <ArrowUpRightFromSquare aria-hidden="true" width={14} height={14} />
+          </a>
+        )}
+      </div>
+    ) : null;
+
   return (
     <header
       aria-label={t('review.mergeRequestSummary')}
@@ -110,65 +162,20 @@ export const RequestHeader = observer(function RequestHeader({
       <MergeRequestTitle
         mergeRequest={mr}
         isMerging={isMerging}
-        toolbar={
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <div className="flex min-w-0 max-w-full items-center gap-2 text-fg-muted text-xs">
-              {projectPath}
-              <span className="shrink-0 rounded-md border border-border-default px-1.5 py-0.5 font-medium font-mono text-fg-muted">
-                {provider === 'GitLab' ? '!' : '#'}
-                {mr.iid}
-              </span>
+        beforeTitle={
+          provider === 'GitHub' && (
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex min-w-0 max-w-full items-center gap-2 text-fg-muted text-xs">
+                {projectPath}
+                <span className="shrink-0 rounded-md border border-border-default px-1.5 py-0.5 font-medium font-mono text-fg-muted">
+                  #{mr.iid}
+                </span>
+              </div>
+              {toolbar}
             </div>
-            <div className="flex max-w-full flex-wrap items-center gap-1.5">
-              {actions}
-              {mr.web_url && (
-                <CopyControl
-                  key={mr.web_url}
-                  value={mr.web_url}
-                  label={t('review.copyMergeRequestLink')}
-                />
-              )}
-              {Array.from(jira?.jiraProjects ?? [], ([url, projectKey]) => (
-                <a
-                  key={url}
-                  className={cn(actionClass, 'max-w-full no-underline')}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t('review.openProjectInJira', {
-                    v1: projectKey,
-                  })}
-                  title={t('review.openProjectInJira', { v1: projectKey })}
-                >
-                  <span className="truncate">Jira · {projectKey}</span>
-                  <ArrowUpRightFromSquare
-                    aria-hidden="true"
-                    width={14}
-                    height={14}
-                    className="shrink-0"
-                  />
-                </a>
-              ))}
-              {mr.web_url && (
-                <a
-                  className={cn(actionClass, 'no-underline')}
-                  href={mr.web_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={openLabel}
-                  title={openLabel}
-                >
-                  <span className="sr-only @xs:not-sr-only">{provider}</span>
-                  <ArrowUpRightFromSquare
-                    aria-hidden="true"
-                    width={14}
-                    height={14}
-                  />
-                </a>
-              )}
-            </div>
-          </div>
+          )
         }
+        afterBranches={provider === 'GitLab' && toolbar}
         branches={
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <div className="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border-default bg-canvas-default/75 p-1 @md:ps-2 text-fg-muted">
@@ -313,7 +320,7 @@ export const RequestHeader = observer(function RequestHeader({
           )}
           {diffStats}
         </div>
-        {reactions}
+        {provider === 'GitHub' && reactions}
       </div>
     </header>
   );
