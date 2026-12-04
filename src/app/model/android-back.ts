@@ -1,6 +1,7 @@
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
+import { requestAppBack } from '@/shared/lib/navigation/app-back';
 import type { AppWorkspace } from './app-workspace';
 
 export function connectAndroidBack(workspace: AppWorkspace) {
@@ -15,6 +16,8 @@ export function connectAndroidBack(workspace: AppWorkspace) {
       dialog.close();
       return;
     }
+
+    if (requestAppBack()) return;
 
     const { routes, stores, navigation, history } = workspace;
     if (canGoBack) {

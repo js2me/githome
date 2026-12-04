@@ -8,6 +8,7 @@ import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { parseBlobLineRange } from '@/shared/lib/gitlab/links/blob';
 import { t } from '@/shared/lib/i18n';
 import { isImagePath } from '@/shared/lib/image-path';
+import { onAppBack } from '@/shared/lib/navigation/app-back';
 import type { RepositoryPageVM } from '../../../model/vm';
 import type { FileSearchTarget } from './files/file-find';
 import { fileProviderUrl } from './files/file-link';
@@ -183,6 +184,16 @@ export class FilesPageVM extends WorkspaceVM<
   }
 
   willMount() {
+    onAppBack(() => {
+      if (
+        this.isBrowsingFiles ||
+        !this.backToFilesButton.current?.getClientRects().length
+      )
+        return false;
+      this.browseFiles();
+      return true;
+    }, this.unmountSignal);
+
     reaction(
       () => this.fileImage,
       (image) => {

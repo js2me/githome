@@ -27,16 +27,21 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
 
   return (
     <article className="glass-panel flex min-h-[320px] min-w-0 flex-1 flex-col overflow-clip rounded-xl">
-      <header className="sticky top-[var(--workbench-header-height)] z-10 flex flex-wrap items-center gap-x-2 border-slate-200 border-b bg-slate-50 px-2 py-1 lg:justify-between lg:gap-2 lg:px-4 lg:py-3 dark:border-slate-800 dark:bg-slate-900">
+      <header className="sticky top-[var(--workbench-header-height)] z-10 flex flex-wrap items-center gap-x-1 border-slate-200 border-b bg-slate-50 px-2 lg:justify-between lg:gap-2 lg:px-4 lg:py-3 dark:border-slate-800 dark:bg-slate-900">
         <button
           type="button"
-          className="glass-control grid size-11 shrink-0 place-items-center rounded-md lg:hidden"
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:-outline-offset-2 lg:hidden"
           aria-label={t('files.backToFiles')}
           title={t('files.backToFiles')}
           ref={model.backToFilesButton}
           onClick={model.browseFiles}
         >
-          <ArrowLeft className="size-4" aria-hidden />
+          <span
+            className="glass-control grid size-8 place-items-center rounded-md"
+            aria-hidden
+          >
+            <ArrowLeft className="size-4" />
+          </span>
         </button>
         <h3
           className="min-w-0 flex-1 truncate font-semibold text-slate-700 text-sm dark:text-slate-300"
@@ -45,7 +50,7 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
           <span className="lg:hidden">{model.selectedFileName}</span>
           <span className="hidden lg:inline">{model.selectedFilePath}</span>
         </h3>
-        <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2">
+        <div className="ms-auto flex min-w-0 flex-wrap items-center gap-1 lg:gap-2">
           {!model.isImageFile && (
             <FileFind
               key={JSON.stringify([

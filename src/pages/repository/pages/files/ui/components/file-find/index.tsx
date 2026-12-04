@@ -14,13 +14,18 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
       <button
         aria-expanded={model.isOpen}
         aria-label={label}
-        className={`${buttonClass} grid size-11 place-items-center lg:size-auto`}
+        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:-outline-offset-2 lg:size-auto"
         onClick={model.toggle}
         ref={model.trigger}
         title={`${label} (Ctrl/⌘+F)`}
         type="button"
       >
-        <Magnifier aria-hidden="true" className="size-4" />
+        <span
+          className="glass-control grid size-8 place-items-center rounded-md lg:size-auto lg:px-2 lg:py-1"
+          aria-hidden
+        >
+          <Magnifier className="size-4" />
+        </span>
       </button>
       {model.isOpen && (
         <>

@@ -11,6 +11,7 @@ import {
 } from '@/shared/api/gitlab/queries/merge-requests/list';
 import { t } from '@/shared/lib/i18n';
 import { MrListKeyboard } from './list-keyboard';
+import { MrListSwipe } from './list-swipe';
 
 export const MR_FILTERS = [
   {
@@ -47,6 +48,11 @@ export interface MrListParams {
 
 export class MrList {
   readonly keyboard = new MrListKeyboard();
+  readonly swipe = new MrListSwipe((step) => {
+    const index = MR_FILTERS.findIndex(({ id }) => id === this.activeFilter.id);
+    const next = MR_FILTERS[index + step];
+    if (next) this.setFilter(next.id);
+  });
   readonly authorFilterTrigger = createRef<HTMLButtonElement>();
   mergeRequestsQuery;
   authorSearchQuery;

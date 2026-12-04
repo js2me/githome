@@ -25,6 +25,7 @@ const errors = [];
 try {
   await page.setViewport({ width: 1440, height: 900 });
   await page.evaluateOnNewDocument((items) => {
+    if (window !== window.top || location.origin === 'null') return;
     localStorage.setItem('githome.language', 'en');
     if (!localStorage.getItem('githome:connections')) {
       localStorage.setItem('githome:connections', JSON.stringify({ items, activeId: items[0].id }));
@@ -205,6 +206,83 @@ try {
   const waitDraft = (selector, value) => page.waitForFunction(
     (selector, value) => document.querySelector(selector)?.value === value, { timeout: 8000 }, selector, value,
   );
+
+  const installAndroidBridge = () => page.evaluateOnNewDocument(() => {
+    if (window !== window.top || location.origin === 'null') return;
+    if (sessionStorage.getItem('test-android-only')) delete window.githomeDesktop;
+    window.androidBridge = {};
+    window.androidMinimized = false;
+    window.Capacitor = {
+      PluginHeaders: [{
+        name: 'App',
+        methods: [
+          { name: 'addListener', rtype: 'callback' },
+          { name: 'minimizeApp', rtype: 'promise' },
+        ],
+      }],
+      nativeCallback(_plugin, _method, { eventName }, callback) {
+        if (eventName === 'backButton') {
+          window.sendAndroidBack = (canGoBack) => callback({ canGoBack });
+        }
+        return 'android-back';
+      },
+      nativePromise(_plugin, method) {
+        if (method === 'minimizeApp') window.androidMinimized = true;
+        return Promise.resolve();
+      },
+    };
+  });
+  const pressAndroidBack = async (canGoBack) => {
+    await page.waitForFunction(() => typeof window.sendAndroidBack === 'function');
+    await page.evaluate(hasHistory => window.sendAndroidBack(hasHistory), canGoBack);
+  };
+  const back = async (canGoBack, path) => {
+    await pressAndroidBack(canGoBack);
+    await page.waitForFunction(expected => location.href === expected, {}, url(path, 'alpha'));
+    assert.equal(await page.evaluate(() => window.androidMinimized), false);
+  };
+
+  const checkAndroidFileBack = async () => {
+    stage = 'close a mobile repository file before going back in history';
+    const mobileFile = 'main button[aria-label="Back to file list"]';
+    const mobileTree = 'main .repository-files-tree';
+    const startPath = '/repository/77';
+    await page.setViewport({ width: 390, height: 780, isMobile: true, hasTouch: true });
+    await page.goto(url(startPath, 'alpha'));
+    await heading('README.md');
+    const alphaBlob = `https://alpha.gitlab.test/team/demo/-/blob/${blobSha.slice(0, 10)}/${blobFile}`;
+    await page.evaluate(link => window.deliverDesktopLinks(link), alphaBlob);
+    await page.waitForSelector(mobileFile, { visible: true });
+    const openedFileUrl = page.url();
+    await page.locator('header button[aria-label="Settings"]').click();
+    await page.waitForSelector('dialog[open]', { visible: true });
+    await pressAndroidBack(true);
+    await page.waitForSelector('dialog[open]', { hidden: true });
+    await page.waitForSelector(mobileFile, { visible: true });
+    await pressAndroidBack(true);
+    await page.waitForSelector(mobileTree, { visible: true });
+    await page.waitForSelector(mobileFile, { hidden: true });
+    assert.equal(page.url(), openedFileUrl);
+    await back(true, startPath);
+
+    stage = 'close a mobile file opened directly without Android history';
+    await page.goto(openedFileUrl);
+    await page.waitForSelector(mobileFile, { visible: true });
+    await pressAndroidBack(false);
+    await page.waitForSelector(mobileTree, { visible: true });
+    await page.waitForSelector(mobileFile, { hidden: true });
+    assert.equal(page.url(), openedFileUrl);
+    await back(false, '/');
+  };
+
+  if (process.env.GITHOME_ANDROID_FILES_BACK === '1') {
+    await installAndroidBridge();
+    await checkAndroidFileBack();
+    assert.deepEqual(errors, []);
+    console.log('✓ Android Back closes Files before navigating, with or without browser history');
+    await browser.close();
+    process.exit(0);
+  }
 
   stage = 'open the legacy MR URL';
   await page.goto(`${base}${reviewPath}`);
@@ -439,37 +517,8 @@ try {
   assert.ok(await page.$(githubTab));
 
   stage = 'navigate back from an MR through the Android bridge';
-  await page.evaluateOnNewDocument(() => {
-    if (sessionStorage.getItem('test-android-only')) delete window.githomeDesktop;
-    window.androidBridge = {};
-    window.androidMinimized = false;
-    window.Capacitor = {
-      PluginHeaders: [{
-        name: 'App',
-        methods: [
-          { name: 'addListener', rtype: 'callback' },
-          { name: 'minimizeApp', rtype: 'promise' },
-        ],
-      }],
-      nativeCallback(_plugin, _method, { eventName }, callback) {
-        if (eventName === 'backButton') {
-          window.sendAndroidBack = (canGoBack) => callback({ canGoBack });
-        }
-        return 'android-back';
-      },
-      nativePromise(_plugin, method) {
-        if (method === 'minimizeApp') window.androidMinimized = true;
-        return Promise.resolve();
-      },
-    };
-  });
+  await installAndroidBridge();
   const mrListPath = '/repository/77/merge-requests';
-  const back = async (canGoBack, path) => {
-    await page.waitForFunction(() => typeof window.sendAndroidBack === 'function');
-    await page.evaluate(hasHistory => window.sendAndroidBack(hasHistory), canGoBack);
-    await page.waitForFunction(expected => location.href === expected, {}, url(path, 'alpha'));
-    assert.equal(await page.evaluate(() => window.androidMinimized), false);
-  };
   await page.setViewport({ width: 390, height: 780, isMobile: true, hasTouch: true });
   await page.goto(url(mrListPath, 'alpha'));
   await page.locator('main button[aria-label="Open !7 Review alpha"]').click();
@@ -540,6 +589,8 @@ try {
   await back(true, reviewPath);
   await page.waitForSelector('dialog[open]', { hidden: true });
   await back(true, mrListPath);
+
+  await checkAndroidFileBack();
 
   stage = 'return to the project MR list from an Android deep link without history';
   await page.goto(url(reviewPath, 'alpha'));

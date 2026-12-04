@@ -150,11 +150,16 @@ export const FileActions = observer(
         >
           <summary
             aria-label={label}
-            className="glass-control grid size-11 cursor-pointer list-none place-items-center rounded-md [&::-webkit-details-marker]:hidden"
+            className="grid size-11 cursor-pointer list-none place-items-center rounded-md focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden"
             ref={model.fileActionsTrigger}
             title={label}
           >
-            <EllipsisVertical aria-hidden className="size-4" />
+            <span
+              className="glass-control grid size-8 place-items-center rounded-md"
+              aria-hidden
+            >
+              <EllipsisVertical className="size-4" />
+            </span>
           </summary>
           <ul className="absolute end-0 top-full z-20 mt-1 w-max max-w-[80vw] rounded-lg border border-border-default bg-canvas-default p-1 text-fg-default text-xs shadow-lg">
             {renderActions(true)}

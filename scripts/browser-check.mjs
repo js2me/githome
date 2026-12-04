@@ -1449,7 +1449,7 @@ if (mrListReactionsOnly) {
       await page.setViewport({ width, height: 800 });
       await checkMrListReactions(width);
     }
-    await page.setViewport({ width: 320, height: 800, isMobile: true, hasTouch: true });
+    await page.setViewport({ width: 320, height: 540, isMobile: true, hasTouch: true });
     const filters = '[role="group"]:has(> [data-mr-list-filter])';
     await page.waitForSelector(filters, { visible: true });
     const layout = await page.$eval(filters, group => {
@@ -1464,12 +1464,44 @@ if (mrListReactionsOnly) {
       };
     });
     check('MR filters stay on one row and scroll without widening the page', layout.singleRow && layout.overflowsInside);
+
+    const waitForFilter = (state, index) => page.waitForFunction((selector, expected, active) =>
+      location.pathname === '/repository/1/merge-requests' &&
+      new URLSearchParams(location.search).get('state') === expected &&
+      document.querySelector(selector)?.children[active]?.getAttribute('aria-pressed') === 'true',
+      { timeout: 5000 }, filters, state, index);
+    const firstRow = 'main [data-mr-list-rows] > li:first-child > button';
+    await page.waitForSelector(firstRow, { visible: true });
+    const rowY = await page.$eval(firstRow, row => {
+      const { top, height } = row.getBoundingClientRect();
+      return Math.round(top + height / 2);
+    });
+    await swipe(page, layout.from, rowY, layout.to, rowY);
+    await waitForFilter('mine', 1);
+    check('swiping over a merge request switches tabs without opening the row', true);
+
     await swipe(page, layout.from, layout.y, layout.to, layout.y);
-    await page.waitForFunction(selector => document.querySelector(selector)?.scrollLeft > 0, { timeout: 5000 }, filters);
+    await waitForFilter('merged', 2);
+    await swipe(page, layout.from, layout.y, layout.to, layout.y);
+    await waitForFilter('closed', 3);
+    check('the selected tab is brought into view', await page.$eval(filters, group =>
+      group.scrollLeft > 0 &&
+      group.lastElementChild.getBoundingClientRect().right <= group.getBoundingClientRect().right + 1));
     await swipe(page, layout.to, layout.y, layout.from, layout.y);
-    await page.waitForFunction(selector => document.querySelector(selector)?.scrollLeft === 0, { timeout: 5000 }, filters);
-    check('MR filters swipe in both directions without changing selection', await page.$eval(
-      filters, group => group.querySelector('[aria-pressed="true"]') === group.firstElementChild));
+    await waitForFilter('merged', 2);
+    await swipe(page, layout.to, layout.y, layout.from, layout.y);
+    await waitForFilter('mine', 1);
+    await swipe(page, layout.to, layout.y, layout.from, layout.y);
+    await waitForFilter(null, 0);
+    check('swiping the tab strip changes one filter per gesture in both directions', true);
+
+    await page.waitForSelector(firstRow, { visible: true });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const scrollX = Math.round((layout.from + layout.to) / 2);
+    await swipe(page, scrollX, 450, scrollX, 260);
+    await page.waitForFunction(() => scrollY > 0, { timeout: 5000 });
+    await waitForFilter(null, 0);
+    check('vertical swipes still scroll the list without changing tabs', true);
     check('MR list reaction check has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {
     check('MR list reactions', false, [error.stack ?? String(error), ...pageErrors, ...consoleErrors].join('\n'));

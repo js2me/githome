@@ -544,8 +544,24 @@ try {
       await page.goto(pathsUrl.href);
       await page.waitForSelector('main [data-source-linked-line="true"]', { visible: true });
       const backToFiles = 'main button[aria-label="Back to file list"]';
+      const findInFile = 'main button[aria-label="Find in file"]';
+      const fileMenu = 'main summary[aria-label="File actions"]';
       await page.waitForSelector(filesTree, { hidden: true });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      for (const control of [backToFiles, findInFile, fileMenu]) {
+        assert.deepEqual(await page.$eval(control, element => {
+          const hit = element.getBoundingClientRect();
+          const face = element.firstElementChild.getBoundingClientRect();
+          return [hit.width, hit.height, face.width, face.height];
+        }), [44, 44, 32, 32]);
+      }
+      const menuHit = await page.$eval(fileMenu, menu => {
+        const { left, top, height } = menu.getBoundingClientRect();
+        return { x: left + 2, y: top + height / 2 };
+      });
+      await page.touchscreen.tap(menuHit.x, menuHit.y);
+      await page.waitForSelector('main details[open] summary[aria-label="File actions"]');
+      await page.keyboard.press('Escape');
       assert.equal(await page.$eval('main [data-source-line-code="2"]', (code) => {
         const scroller = code.closest('.overflow-auto');
         scroller.scrollLeft = 100;
@@ -557,7 +573,7 @@ try {
       await page.locator('[aria-label="Search the repository"] button::-p-text(src/demo.js)').click();
       await page.waitForSelector(backToFiles, { visible: true });
       await page.waitForSelector(filesTree, { hidden: true });
-      await page.locator('main button[aria-label="Find in file"]').click();
+      await page.locator(findInFile).click();
       await page.waitForSelector('main input[aria-label="Find in file"]', { visible: true });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       await page.setViewport({ width: 1440, height: 900 });

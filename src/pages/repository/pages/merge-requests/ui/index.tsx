@@ -25,10 +25,17 @@ export const MergeRequestsPage = withViewModel(
           {t('common.mergeRequests')}
         </h2>
 
-        <div className="glass-panel rounded-lg">
+        <div
+          className="glass-panel rounded-lg [touch-action:pan-y_pinch-zoom]"
+          onClickCapture={mrList.swipe.onClickCapture}
+          onPointerCancel={mrList.swipe.onPointerCancel}
+          onPointerDown={mrList.swipe.onPointerDown}
+          onPointerMove={mrList.swipe.onPointerMove}
+          onPointerUp={mrList.swipe.onPointerUp}
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 border-[var(--glass-border)] border-b p-3 sm:p-4">
             <div
-              className="flex w-full min-w-0 max-w-full gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] min-[440px]:w-auto"
+              className="flex w-full min-w-0 max-w-full gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [touch-action:pan-y_pinch-zoom] min-[440px]:w-auto"
               role="group"
               aria-label={t('review.mergeRequestFilters')}
             >
@@ -46,6 +53,7 @@ export const MergeRequestsPage = withViewModel(
                     type="button"
                     data-mr-list-filter
                     aria-pressed={active}
+                    ref={active ? mrList.swipe.revealFilter : undefined}
                     onClick={() => mrList.setFilter(filter.id)}
                   >
                     {t(filter.labelKey)}
