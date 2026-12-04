@@ -1624,7 +1624,9 @@ if (autoReviewCommentsOnly) {
   process.exit(failures.length ? 1 : 0);
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
 
 if (reviewCardOnly) {
   try {
@@ -5028,7 +5030,7 @@ try {
         icon.width <= parseFloat(getComputedStyle(count).fontSize) + 1 &&
         getComputedStyle(button).backgroundColor === 'rgba(0, 0, 0, 0)';
     }));
-  await page.click(approvalHelp);
+  await page.hover(approvalHelp);
   await page.waitForSelector('.mr-approval-help li', { visible: true });
   check('approval help lists only outstanding rules, with missing counts and eligible approvers',
     await page.$eval('.mr-approval-help', popup => {
@@ -5036,6 +5038,17 @@ try {
       return rules.length === 2 && rules[0].includes('Code Owners') && rules[0].includes('Ещё нужно: 2') &&
         rules[0].includes('Review Candidate') && rules[1].includes('Security Approver') && !popup.textContent.includes('Frontend');
     }));
+  await page.hover('.mr-approval-help');
+  await sleep(200);
+  check('approval hover stays open while the pointer moves into the help panel',
+    Boolean(await page.$('.mr-approval-help')));
+  await page.mouse.move(1, 1);
+  await page.waitForSelector('.mr-approval-help', { hidden: true });
+  await page.click(approvalHelp);
+  await page.mouse.move(1, 1);
+  await sleep(200);
+  check('click keeps approval help open after moving the pointer away',
+    Boolean(await page.$('.mr-approval-help')));
   await page.keyboard.press('Escape');
   await page.waitForSelector('.mr-approval-help', { hidden: true });
   check('reviewer picker has a circular plus at the start of the list',

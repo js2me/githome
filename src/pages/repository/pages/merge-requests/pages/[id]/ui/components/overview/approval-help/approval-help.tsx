@@ -41,8 +41,15 @@ export const ApprovalHelp = observer(
                     aria-haspopup="dialog"
                     aria-expanded={open}
                     aria-label={label}
-                    title={label}
                     className="relative inline-flex size-[1em] shrink-0 items-center justify-center rounded-full text-fg-muted after:absolute after:-inset-1 hover:text-fg-default"
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === 'mouse')
+                        model.hoverApprovalHelp(event.currentTarget);
+                    }}
+                    onPointerLeave={(event) => {
+                      if (event.pointerType === 'mouse')
+                        model.scheduleApprovalHelpClose();
+                    }}
                     onClick={(event) =>
                       model.toggleApprovalHelp(event.currentTarget)
                     }
@@ -57,6 +64,13 @@ export const ApprovalHelp = observer(
         </div>
         <Popup.Panel
           ariaLabel={label}
+          onPointerEnter={(event) => {
+            if (event.pointerType === 'mouse') model.keepApprovalHelpOpen();
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType === 'mouse')
+              model.scheduleApprovalHelpClose();
+          }}
           className={cn(
             'mr-approval-help max-h-[min(18rem,40dvh)] w-[min(19rem,calc(100cqi-4.75rem))] overflow-y-auto overscroll-contain',
             model.approvalHelpAbove && 'mr-approval-help--above',

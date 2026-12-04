@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { PointerEventHandler, ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { usePopupContext } from '../popup-context';
 
@@ -9,12 +9,16 @@ interface PopupPanelProps {
   ariaLabel: string;
   className?: string;
   children: ReactNode;
+  onPointerEnter?: PointerEventHandler<HTMLDivElement>;
+  onPointerLeave?: PointerEventHandler<HTMLDivElement>;
 }
 
 export const PopupPanel = ({
   ariaLabel,
   className,
   children,
+  onPointerEnter,
+  onPointerLeave,
 }: PopupPanelProps) => {
   const { isOpen, setPopupRef } = usePopupContext();
 
@@ -28,6 +32,8 @@ export const PopupPanel = ({
       className={cn(panelClassName, className)}
       role="dialog"
       aria-label={ariaLabel}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
     >
       {children}
     </div>

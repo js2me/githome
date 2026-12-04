@@ -69,6 +69,8 @@ export class MrMetadataEditor {
   @observable accessor labelDescription = '';
   @observable accessor labelColor = '#428bca';
   private searchTimer?: ReturnType<typeof setTimeout>;
+  private approvalHelpTimer?: ReturnType<typeof setTimeout>;
+  private approvalHelpPinned = false;
 
   constructor(private readonly options: EditorOptions) {
     const { globals, abortSignal, target } = options;
@@ -150,7 +152,10 @@ export class MrMetadataEditor {
     reaction(() => this.scope, this.close, { signal: abortSignal });
     abortSignal.addEventListener(
       'abort',
-      () => clearTimeout(this.searchTimer),
+      () => {
+        clearTimeout(this.searchTimer);
+        this.keepApprovalHelpOpen();
+      },
       { once: true },
     );
   }
@@ -264,21 +269,48 @@ export class MrMetadataEditor {
     });
   }
 
-  @actionBound
-  toggleApprovalHelp(trigger: HTMLButtonElement) {
-    if (this.approvalHelpOpen) {
-      this.closeApprovalHelp();
-      return;
-    }
+  private openApprovalHelp(trigger: HTMLButtonElement) {
     const { top, bottom } = trigger.getBoundingClientRect();
     const height = window.innerHeight;
     this.approvalHelpAbove = height - bottom < Math.min(top, height * 0.4 + 6);
-    this.close();
     this.approvalHelpOpen = true;
   }
 
   @actionBound
+  toggleApprovalHelp(trigger: HTMLButtonElement) {
+    if (this.approvalHelpPinned) {
+      this.closeApprovalHelp();
+      return;
+    }
+    if (this.field !== null) this.close();
+    this.keepApprovalHelpOpen();
+    this.approvalHelpPinned = true;
+    this.openApprovalHelp(trigger);
+  }
+
+  @actionBound
+  hoverApprovalHelp(trigger: HTMLButtonElement) {
+    this.keepApprovalHelpOpen();
+    if (!this.approvalHelpOpen && this.field === null) {
+      this.openApprovalHelp(trigger);
+    }
+  }
+
+  keepApprovalHelpOpen() {
+    clearTimeout(this.approvalHelpTimer);
+  }
+
+  scheduleApprovalHelpClose() {
+    this.keepApprovalHelpOpen();
+    if (!this.approvalHelpPinned && this.approvalHelpOpen) {
+      this.approvalHelpTimer = setTimeout(this.closeApprovalHelp, 150);
+    }
+  }
+
+  @actionBound
   closeApprovalHelp() {
+    this.keepApprovalHelpOpen();
+    this.approvalHelpPinned = false;
     this.approvalHelpOpen = false;
   }
 
