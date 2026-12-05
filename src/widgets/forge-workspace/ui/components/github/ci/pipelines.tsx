@@ -2,12 +2,12 @@ import { ArrowRotateRight, CircleStop } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { GithubWorkflowRun } from '@/shared/api/github/workspace/ci/api';
 import { t } from '@/shared/lib/i18n';
-import { PipelineDetailsDialog } from '@/widgets/pipeline-card';
+import { commitSubject } from '@/widgets/pipeline-card/model/commits/commit';
+import type { PipelineRunItem } from '@/widgets/pipeline-card/model/commits/history-run';
+import { PipelineDetailsDialog } from '@/widgets/pipeline-card/ui/components/dialogs/pipeline-details-dialog';
+import { PipelineCommitSha } from '@/widgets/pipeline-card/ui/components/overview/commit-sha';
 import { PipelineHistory } from '@/widgets/pipeline-card/ui/components/overview/history';
-import {
-  type PipelineRunItem,
-  PipelinesSection,
-} from '@/widgets/pipeline-card/ui/components/overview/section';
+import { PipelinesSection } from '@/widgets/pipeline-card/ui/components/overview/section';
 import type { GithubChecks } from '../../../../model/github/ci/checks';
 import {
   githubCiLink,
@@ -28,6 +28,7 @@ export const GithubPipelines = observer(
       status: githubPipelineStatus(run),
       href: githubCiLink(run.html_url),
       sha: run.head_sha ?? scope.sha,
+      commitMessage: run.head_commit?.message,
       open: () => model.select(run),
     });
     const action = selectedRun?.status === 'completed' ? 'rerun' : 'cancel';
@@ -35,6 +36,8 @@ export const GithubPipelines = observer(
     const ActionIcon = action === 'rerun' ? ArrowRotateRight : CircleStop;
     const canManage =
       model.review.pullActions.permissions.data?.permissions?.push;
+    const sha = selectedRun?.head_sha ?? scope.sha;
+    const message = selectedRun?.head_commit?.message;
     return (
       <PipelinesSection
         provider="github"
@@ -53,6 +56,25 @@ export const GithubPipelines = observer(
               web_url: githubCiLink(selectedRun.html_url),
             }}
             kindLabel={selectedRun.name}
+            description={
+              <dl className="pipeline-manager-meta">
+                {selectedRun.head_branch && (
+                  <div>
+                    <dt>{t('pipelines.branchOrTag')}</dt>
+                    <dd className="font-mono">{selectedRun.head_branch}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{t('common.commit')}</dt>
+                  <dd className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    {message && (
+                      <span title={message}>{commitSubject(message)}</span>
+                    )}
+                    <PipelineCommitSha sha={sha} />
+                  </dd>
+                </div>
+              </dl>
+            }
             jobLogSource={jobLogSource}
             manager={{
               heading: t('pipelines.prPipelineManager', {

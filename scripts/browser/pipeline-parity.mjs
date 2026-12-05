@@ -6,6 +6,8 @@ const protectedId = 2009;
 const replayId = 2010;
 const previousAttemptId = 1980;
 const confirmation = 'Replay the server image job?';
+const currentCommitSubject = 'Fix pipeline dependency graph';
+const previousCommitSubject = 'Keep older pipeline history';
 const triggerName = 'deploy:downstream';
 const stageNames = ['prepare', 'test', 'build-front', 'deploy-front', 'build-server-image', 'deploy'];
 
@@ -105,6 +107,10 @@ export function createPipelineParityFixture(baseRun) {
     },
     route(path, postData, method) {
       if (!enabled) return;
+      if (path === `/api/v4/projects/1/repository/commits/${baseRun.sha}`)
+        return { message: `${currentCommitSubject}\n\nKeep all existing stages.` };
+      if (path === '/api/v4/projects/1/repository/commits/previous-sha')
+        return { message: previousCommitSubject };
       const replayBuild = replayed ? { ...serverImage, status: 'pending' } : serverImage;
       if (path === `${primaryPath}/jobs`)
         return builds.map(job => job.id === replayId ? replayBuild : job);
@@ -182,6 +188,26 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
     await page.waitForSelector(trigger, { visible: true, timeout: 5000 });
     await page.click(trigger);
     await page.waitForSelector(manager, { visible: true, timeout: 5000 });
+    const previousRun = `${manager} li:has([data-pipeline-id="4818"])`;
+    const commitInfo = `${manager} .pipeline-manager-meta`;
+    const copySha = 'button[aria-label="Скопировать SHA коммита"]';
+    await page.waitForFunction((meta, row, current, previous) =>
+      document.querySelector(meta)?.textContent.includes(current) &&
+      document.querySelector(row)?.textContent.includes(previous),
+    { timeout: 5000 }, commitInfo, previousRun, currentCommitSubject, previousCommitSubject);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: async (text) => { window.copiedPipelineSha = text; },
+      });
+    });
+    check('history shows the commit subject and short SHA', await page.$eval(
+      `${previousRun} ${copySha}`, button => button.textContent === 'previous',
+    ));
+    await page.click(`${previousRun} ${copySha}`);
+    check('copying a history SHA copies the full value without changing the selected run',
+      await page.$eval(`${manager} [data-pipeline-id="${primaryId}"]`, button =>
+        window.copiedPipelineSha === 'previous-sha' && button.getAttribute('aria-current') === 'true'));
     check('opening the manager isolates the underlying workbench',
       await page.$eval('.workbench-main', el => getComputedStyle(el).isolation === 'isolate'));
     await page.waitForFunction((selector, stages) => {

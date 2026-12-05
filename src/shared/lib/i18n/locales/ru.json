@@ -809,6 +809,7 @@
   "pipelines.jobAttempts": "Попытки запуска",
   "pipelines.currentAttempt": "Текущая попытка",
   "pipelines.runHistory": "История запусков",
+  "pipelines.copyCommitSha": "Скопировать SHA коммита",
   "pipelines.running": "Выполняется",
   "pipelines.runningAPipelineRequiresTheDeveloperRole": "Для запуска пайплайна нужна роль Developer или выше.",
   "pipelines.s": "{{v1}} с",

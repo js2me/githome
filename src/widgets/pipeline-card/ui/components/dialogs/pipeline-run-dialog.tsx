@@ -2,7 +2,9 @@ import { ArrowRotateRight, CircleStop } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { durationLabel } from '@/entities/gitlab-pipelines';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { commitSubject } from '../../../model/commits/commit';
 import { PipelineRunVM } from '../../../model/vm';
+import { PipelineCommitSha } from '../overview/commit-sha';
 import { PipelineDetailsDialog } from './pipeline-details-dialog';
 
 export const PipelineRunDialog = withPropsViewModel(
@@ -14,6 +16,9 @@ export const PipelineRunDialog = withPropsViewModel(
     const run = model.pipelineQuery.data;
     const ref = pipeline?.ref;
     const sha = pipeline?.sha;
+    const commit = model.commitQuery.data;
+    const message = commit?.message || commit?.title;
+    const subject = commitSubject(message);
     const date = run?.updated_at || run?.created_at;
     const duration = durationLabel(run?.duration);
     const { pipelineAction, busyPipeline } = model;
@@ -41,8 +46,9 @@ export const PipelineRunDialog = withPropsViewModel(
               {sha && (
                 <div>
                   <dt>{t('common.commit')}</dt>
-                  <dd className="font-mono" title={sha}>
-                    {sha.slice(0, 8)}
+                  <dd className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    {subject && <span title={message}>{subject}</span>}
+                    <PipelineCommitSha sha={sha} />
                   </dd>
                 </div>
               )}

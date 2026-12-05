@@ -20,6 +20,7 @@ import { createProjectQuery } from '@/shared/api/gitlab/queries/projects';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { Globals } from '@/shared/model/globals';
+import { createPipelineCommitQuery } from './commits/commit';
 
 interface PipelineRunPayload {
   projectId: number;
@@ -40,6 +41,7 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
   readonly pipelineQuery;
   readonly projectQuery;
   readonly jobsQuery;
+  readonly commitQuery;
 
   readonly jobRunner = new PipelineJobRunner();
   @observable accessor busyPipeline: string | null = null;
@@ -89,6 +91,15 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
           return isPipelineActive(pipeline?.status ?? '') ? 5000 : false;
         },
       }),
+    });
+
+    this.commitQuery = createPipelineCommitQuery({
+      globals,
+      abortSignal: this.unmountSignal,
+      params: () => {
+        const sha = this.pipeline?.sha;
+        return sha ? { projectId: this.payload.projectId, sha } : null;
+      },
     });
 
     this.jobsQuery = createPipelineJobsQuery({

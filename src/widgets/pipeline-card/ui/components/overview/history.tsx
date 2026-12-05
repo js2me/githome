@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
-import { PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
-import type { PipelineRunItem } from './section';
+import type { PipelineRunItem } from '../../../model/commits/history-run';
+import { PipelineHistoryRun } from './history-run';
 
 export const PipelineHistory = observer(
   ({
@@ -33,32 +33,13 @@ export const PipelineHistory = observer(
             <p role="alert">{t('pipelines.couldNotLoadAllPipelines')}</p>
           )}
           <ul>
-            {items.map(({ id, key, name, status, sha, open }) => {
-              const ref = sha?.slice(0, 8);
-              return (
-                <li key={key}>
-                  <button
-                    type="button"
-                    data-pipeline-id={id}
-                    aria-current={key === selection ? 'true' : undefined}
-                    onClick={open}
-                  >
-                    <span className="pipeline-manager-run-line">
-                      <span className="font-mono font-semibold">#{id}</span>
-                      <PipelineStatus status={status} />
-                    </span>
-                    <span className="pipeline-manager-run-line pipeline-manager-run-info">
-                      <span>{name}</span>
-                      {ref && (
-                        <span className="truncate font-mono" title={sha}>
-                          {ref}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+            {items.map((item) => (
+              <PipelineHistoryRun
+                key={item.key}
+                item={item}
+                selected={item.key === selection}
+              />
+            ))}
           </ul>
           {hasMore && (
             <button

@@ -794,6 +794,7 @@
   "pipelines.jobAttempts": "作业尝试次数",
   "pipelines.currentAttempt": "当前尝试",
   "pipelines.runHistory": "运行历史",
+  "pipelines.copyCommitSha": "复制提交 SHA",
   "pipelines.running": "运行中",
   "pipelines.runningAPipelineRequiresTheDeveloperRole": "运行流水线需要 Developer 或更高权限。",
   "pipelines.s": "{{v1}} 秒",

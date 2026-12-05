@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { PipelineRunDialog } from '@/widgets/pipeline-card';
+import { PipelineRunDialog } from '@/widgets/pipeline-card/ui/components/dialogs/pipeline-run-dialog';
 import { PipelineHistory } from '@/widgets/pipeline-card/ui/components/overview/history';
 import { PipelinesSection } from '@/widgets/pipeline-card/ui/components/overview/section';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
@@ -38,6 +38,7 @@ export const MrPipelines = observer(
       status: entry.pipeline.status,
       href: entry.pipeline.web_url,
       sha: entry.pipeline.sha,
+      projectId: entry.projectId,
       name: t(pipelineKindLabel(entry.kind)),
       open: () => manager.open(entry),
     });

@@ -799,6 +799,7 @@
   "pipelines.jobAttempts": "Tentatives de la tâche",
   "pipelines.currentAttempt": "Tentative actuelle",
   "pipelines.runHistory": "Historique des exécutions",
+  "pipelines.copyCommitSha": "Copier le SHA du commit",
   "pipelines.running": "En cours",
   "pipelines.runningAPipelineRequiresTheDeveloperRole": "Le rôle Developer ou supérieur est requis pour lancer un pipeline.",
   "pipelines.s": "{{v1}} s",

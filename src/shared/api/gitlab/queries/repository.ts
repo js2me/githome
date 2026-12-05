@@ -1,4 +1,7 @@
-import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab/data-contracts';
+import type {
+  GitLabCommitDC,
+  GitLabMergeRequestChangeDC,
+} from '@/shared/api/gitlab/data-contracts';
 import {
   defineGitlabQuery,
   defineInfiniteGitlabQuery,
@@ -18,4 +21,12 @@ export const createCommitDiffQuery = defineInfiniteGitlabQuery<
 >(({ projectId, commitId }) => ({
   path: `/projects/${projectId}/repository/commits/${commitId}/diff`,
   query: { per_page: 100 },
+}));
+
+export const createCommitQuery = defineGitlabQuery<
+  GitLabCommitDC | null,
+  { projectId: number; sha: string }
+>(({ projectId, sha }) => ({
+  path: `/projects/${projectId}/repository/commits/${encodeURIComponent(sha)}`,
+  notFoundAsNull: true,
 }));

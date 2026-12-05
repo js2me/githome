@@ -799,6 +799,7 @@
   "pipelines.jobAttempts": "Job attempts",
   "pipelines.currentAttempt": "Current attempt",
   "pipelines.runHistory": "Run history",
+  "pipelines.copyCommitSha": "Copy commit SHA",
   "pipelines.running": "Running",
   "pipelines.runningAPipelineRequiresTheDeveloperRole": "Running a pipeline requires the Developer role or higher.",
   "pipelines.s": "{{v1}} s",

@@ -76,11 +76,10 @@ body[data-pipeline-manager-open] .workbench-main {
   list-style: none;
 }
 
-.pipeline-manager-history li button {
+.pipeline-manager-run {
+  position: relative;
   display: grid;
-  width: 100%;
   min-width: 0;
-  cursor: pointer;
   gap: 3px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -89,18 +88,37 @@ body[data-pipeline-manager-open] .workbench-main {
   font-size: 13px;
 }
 
-.pipeline-manager-history li button:hover {
+.pipeline-manager-run:hover {
   background: var(--glass-hover);
 }
 
-.pipeline-manager-history li button[aria-current] {
+.pipeline-manager-run:has(.pipeline-manager-run-select[aria-current]) {
   border-color: var(--color-border-default);
   background: var(--color-canvas-muted);
   box-shadow: inset 2px 0 var(--color-brand);
 }
 
-.pipeline-manager-history li button:focus-visible {
+.pipeline-manager-run-select {
+  width: 100%;
+  cursor: pointer;
+}
+
+.pipeline-manager-run-select::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.pipeline-manager-run:has(.pipeline-manager-run-select:focus-visible) {
+  outline: 2px solid var(--color-brand);
   outline-offset: -2px;
+}
+
+.pipeline-manager-run-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .pipeline-manager-run-line {
