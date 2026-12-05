@@ -1,69 +1,97 @@
-import { actionBound, computed, observable, observableRef } from 'mobx';
+import { actionBound, computed, observable } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import { codexEnabledKey } from '@/shared/lib/ai/preferences';
-import { t } from '@/shared/lib/i18n';
-import { AiDiscussionThread } from '@/shared/ui/git-diff/ai/model/thread';
 import type { JobLogVM } from '../job-log';
 import { createJobAiTarget } from './target';
+import { jobLogThreads } from './threads';
 
 export class JobLogDiscussion {
-  @observableRef accessor thread: AiDiscussionThread | undefined;
-  @observable accessor open = false;
+  @observable private accessor openedScope: string | undefined;
   readonly dialog = createRef<HTMLDialogElement>({
     onSet: (dialog) => dialog.showModal(),
   });
 
-  constructor(private readonly log: JobLogVM) {
-    log.unmountSignal.addEventListener('abort', () => this.thread?.dispose(), {
-      once: true,
-    });
-  }
+  constructor(private readonly log: JobLogVM) {}
 
-  @computed private get target() {
+  @computed private get session() {
     const { aiJob, source } = this.log.payload;
     const connection = this.log.globals.stores.settings.activeConnection;
     if (!aiJob || source || !connection) return undefined;
-    return createJobAiTarget(connection, aiJob, this.log.text);
+    const target = createJobAiTarget(connection, aiJob, this.log.text);
+    if (!target) return undefined;
+    const { job, pipelineId, attemptIds = [] } = aiJob;
+    const repository = [connection.id, target.snapshot.repositoryUrl];
+    // Match the attempt picker: retries share a name, stage and kind.
+    const scope = JSON.stringify([
+      ...repository,
+      pipelineId,
+      job.stage,
+      job.name,
+      job.kind ?? 'build',
+    ]);
+    const legacyKeys = [...new Set([...attemptIds, job.id])]
+      .sort((a, b) => a - b)
+      .map((id) => `pipeline-job:${JSON.stringify([...repository, id])}`);
+    return { scope, target, legacyKeys };
+  }
+
+  get thread() {
+    const api = globalThis.window?.githomeAi;
+    const { session } = this;
+    return api && session ? jobLogThreads(api).get(session.scope) : undefined;
+  }
+
+  get open() {
+    return (
+      this.openedScope !== undefined && this.openedScope === this.session?.scope
+    );
+  }
+
+  get canOpen() {
+    const api = globalThis.window?.githomeAi;
+    const { session } = this;
+    return Boolean(
+      this.thread ||
+        this.hasLog ||
+        (api &&
+          session &&
+          jobLogThreads(api).hasHistory(session.scope, session.legacyKeys)),
+    );
+  }
+
+  get hasLog() {
+    return Boolean(this.session?.target.jobLog?.text.trim());
   }
 
   get available() {
     return Boolean(
-      globalThis.window?.githomeAi && codexEnabledKey.value && this.target,
+      globalThis.window?.githomeAi && codexEnabledKey.value && this.session,
     );
   }
 
   @actionBound
   show() {
-    const api = window.githomeAi;
-    const target = this.target;
-    if (!api || !codexEnabledKey.value || !target?.jobLog?.text.trim()) return;
-    const { snapshot } = target;
-    this.thread ??= new AiDiscussionThread(
-      {
-        id: String(this.log.payload.jobId),
-        original: snapshot,
-        latest: snapshot,
-        history: { messages: [] },
-        updatedAt: 0,
-      },
-      api,
-      () => {},
-      t('pipelines.aiSuggestedQuestion'),
+    const api = globalThis.window?.githomeAi;
+    const { session } = this;
+    if (!api || !session || !this.available || !this.canOpen) return;
+    jobLogThreads(api).ensure(
+      session.scope,
+      session.target.snapshot,
+      session.legacyKeys,
     );
-    this.open = true;
+    this.openedScope = session.scope;
   }
 
   close = () => this.dialog.current?.close();
 
   @actionBound
   onClose() {
-    this.thread?.cancel();
-    this.open = false;
+    this.openedScope = undefined;
   }
 
   submit = () => {
-    const target = this.target;
-    if (target && this.open && this.available)
-      void this.thread?.submit(() => target, { task: 'discuss' });
+    const target = this.session?.target;
+    if (target?.jobLog?.text.trim() && this.open && this.available)
+      return this.thread?.submit(() => target, { task: 'discuss' });
   };
 }

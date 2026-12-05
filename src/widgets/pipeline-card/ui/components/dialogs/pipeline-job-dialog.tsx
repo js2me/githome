@@ -165,6 +165,7 @@ export const PipelineJobDialog = observer(
                   status={job.status}
                   aiJob={{
                     job,
+                    attemptIds: model.jobAttempts.map(({ id }) => id),
                     projectPath: model.projectPath,
                     pipelineId: model.pipelineId,
                     pipeline: model.pipeline,

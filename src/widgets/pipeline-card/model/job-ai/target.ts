@@ -7,6 +7,7 @@ const LOG_LIMIT = 12_000;
 
 export interface JobAiInput {
   job: GitLabJobDC;
+  attemptIds?: readonly number[];
   projectPath?: string;
   pipelineId: number;
   pipeline?: { sha?: string; ref?: string };

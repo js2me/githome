@@ -32,6 +32,7 @@ export const DiffAiThread = observer(
     mergeRequest,
     jobLog,
     focus,
+    readOnly,
     onClose,
     onSubmit,
   }: {
@@ -41,6 +42,7 @@ export const DiffAiThread = observer(
     mergeRequest?: boolean;
     jobLog?: boolean;
     focus?: boolean;
+    readOnly?: boolean;
     onClose?: () => void;
     onSubmit: () => void;
   }) => {
@@ -146,7 +148,7 @@ export const DiffAiThread = observer(
             {t(publicationKeys[publicationResult])}
           </p>
         )}
-        {!pending && (
+        {!pending && !readOnly && (
           <AiThreadCompose thread={thread} focus={focus} onSubmit={onSubmit} />
         )}
       </section>

@@ -24,6 +24,10 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
     discussion,
   } = model;
   const { name, dialogFilterRef } = model.payload;
+  const pending = discussion.thread?.pending;
+  const aiStatus = pending
+    ? t(pending.phase === 'preparing' ? 'ai.preparing' : 'ai.running')
+    : undefined;
 
   return (
     <div className="job-log min-w-0 space-y-2">
@@ -52,13 +56,17 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
         )}
         {discussion.available && (
           <button
-            className={control}
+            className={`${control}${pending ? 'border-brand bg-brand-tint text-brand-ink' : ''}`}
             type="button"
             aria-haspopup="dialog"
-            disabled={!text.trim()}
+            aria-label={
+              aiStatus ? `${t('ai.discuss')} · ${aiStatus}` : undefined
+            }
+            title={aiStatus}
+            disabled={!discussion.canOpen}
             onClick={discussion.show}
           >
-            <AiAgentIcon className="size-3.5" />
+            <AiAgentIcon className="size-3.5" active={Boolean(pending)} />
             {t('ai.discuss')}
           </button>
         )}

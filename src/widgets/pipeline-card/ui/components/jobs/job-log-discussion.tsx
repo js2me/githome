@@ -22,6 +22,7 @@ export const JobLogDiscussionDialog = observer(
         <DiffAiThread
           jobLog
           focus
+          readOnly={!discussion.hasLog}
           thread={thread}
           onClose={discussion.close}
           onSubmit={discussion.submit}
