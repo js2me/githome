@@ -35,6 +35,18 @@
   box-shadow: 0 0 12px color-mix(in srgb, var(--merge-accent) 25%, transparent);
 }
 
+:root:not(.dark) .mr-merge-action[data-merge-tone='ready']:enabled {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-brand-on);
+  box-shadow: none;
+}
+
+:root:not(.dark) .mr-merge-action[data-merge-tone='ready']:enabled:is(:hover, :focus-visible) {
+  border-color: var(--color-brand-hover);
+  background: var(--color-brand-hover);
+}
+
 .mr-merge-action--pending:disabled {
   --mr-merge-gradient: conic-gradient(
     from var(--mr-merge-border-angle),
