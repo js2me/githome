@@ -28,6 +28,7 @@ export const GithubPipelines = observer(
       status: githubPipelineStatus(run),
       href: githubCiLink(run.html_url),
       sha: run.head_sha ?? scope.sha,
+      commitFilesHref: model.commitFilesHref(run),
       commitMessage: run.head_commit?.message,
       open: () => model.select(run),
     });
@@ -70,7 +71,10 @@ export const GithubPipelines = observer(
                     {message && (
                       <span title={message}>{commitSubject(message)}</span>
                     )}
-                    <PipelineCommitSha sha={sha} />
+                    <PipelineCommitSha
+                      sha={sha}
+                      href={model.commitFilesHref(selectedRun)}
+                    />
                   </dd>
                 </div>
               </dl>

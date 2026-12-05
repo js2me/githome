@@ -18,6 +18,7 @@ import {
 } from '@/shared/api/gitlab/queries/pipelines';
 import { createProjectQuery } from '@/shared/api/gitlab/queries/projects';
 import { type MessageKey, t } from '@/shared/lib/i18n';
+import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { Globals } from '@/shared/model/globals';
 import { createPipelineCommitQuery } from './commits/commit';
@@ -42,6 +43,14 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
   readonly projectQuery;
   readonly jobsQuery;
   readonly commitQuery;
+
+  get commitFilesHref() {
+    return gitlabCommitFilesHref(
+      this.payload.projectId,
+      this.globals.stores.settings.activeId,
+      this.pipeline?.sha,
+    );
+  }
 
   readonly jobRunner = new PipelineJobRunner();
   @observable accessor busyPipeline: string | null = null;

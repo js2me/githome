@@ -6,6 +6,7 @@ import type { EnvironmentDeployment } from '@/shared/api/gitlab/endpoints/enviro
 import { httpLink } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
 import type { EnvironmentsPageVM } from '../../../model/list/environments-page';
 import { environmentLink } from './style';
@@ -22,18 +23,8 @@ export const DeploymentPreview = observer(
   }) => {
     const connection = model.connection;
     if (!connection) return null;
-    const {
-      commit,
-      sha,
-      shortSha,
-      user,
-      avatar,
-      date,
-      ref,
-      tag,
-      waiting,
-      commitUser,
-    } = previewData(item, connection.gitlabUrl);
+    const { commit, sha, user, avatar, date, ref, tag, waiting, commitUser } =
+      previewData(item, connection.gitlabUrl);
 
     const status = (
       <span className="environments-badge" data-status={item.status}>
@@ -96,21 +87,16 @@ export const DeploymentPreview = observer(
               {commit.title}
             </Link>
           )}
-          {shortSha && (
+          {sha && (
             <span className="inline-flex items-center gap-1">
               <CodeCommit aria-hidden className="size-4" />
-              {commitHref ? (
-                <Link
-                  className={`${environmentLink} font-mono`}
-                  href={commitHref}
-                >
-                  {shortSha}
-                </Link>
-              ) : (
-                <code>{shortSha}</code>
-              )}
+              <CommitFilesLink
+                sha={sha}
+                label={commit?.short_id}
+                href={links?.commitFiles(sha, commit?.commit_path)}
+              />
               <CopyControl
-                value={sha ?? shortSha}
+                value={sha}
                 label={t('environments.copySha')}
                 iconOnly
               />
@@ -158,8 +144,7 @@ export const DeploymentPreview = observer(
 function previewData(item: EnvironmentDeployment, gitlabUrl: string) {
   const base = normalizeGitlabBaseUrl(gitlabUrl);
   const commit = item.commit ?? item.deployable?.commit;
-  const sha = item.sha;
-  const shortSha = commit?.short_id ?? sha?.slice(0, 8);
+  const sha = item.sha ?? commit?.id ?? commit?.short_id;
   const user = item.user;
   const time =
     item.deployed_at ??
@@ -185,7 +170,6 @@ function previewData(item: EnvironmentDeployment, gitlabUrl: string) {
   return {
     commit,
     sha,
-    shortSha,
     user,
     avatar,
     date: date && Number.isFinite(date.getTime()) ? date : null,

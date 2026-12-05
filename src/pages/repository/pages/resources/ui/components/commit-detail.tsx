@@ -1,6 +1,8 @@
 import { observer } from 'mobx-react-lite';
 import { Link } from 'mobx-route/react';
 import { t } from '@/shared/lib/i18n';
+import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { GitDiff } from '@/shared/ui/git-diff/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { Timestamp } from '@/widgets/request-review/ui/components/header/timestamp';
@@ -12,17 +14,17 @@ export const CommitDetail = observer(
     if (!commit || !projectId || !connection) return null;
     const changes = diff.data?.pages.flatMap(({ items }) => items) ?? [];
     const filesHref = (file?: string) =>
-      model.globals.routes.files.createUrl(
-        { projectId },
-        { account: connection.id, commit: commit.id, file },
-        { mergeQuery: false },
-      );
+      gitlabCommitFilesHref(projectId, connection.id, commit.id, file);
     return (
       <>
         <header className="space-y-2">
           <h2 className="break-words font-semibold text-2xl">{commit.title}</h2>
           <p className="flex flex-wrap items-center gap-2 text-fg-muted text-sm">
-            <code>{commit.short_id ?? commit.id.slice(0, 8)}</code>
+            <CommitFilesLink
+              sha={commit.id}
+              label={commit.short_id}
+              href={filesHref()}
+            />
             {commit.author_name}
             {commit.committed_date && (
               <Timestamp value={commit.committed_date} />
@@ -52,7 +54,9 @@ export const CommitDetail = observer(
             onClearSubmitError={() => undefined}
             headRef={commit.id}
             openFileHref={(change) =>
-              filesHref(change.deleted_file ? change.old_path : change.new_path)
+              filesHref(
+                change.deleted_file ? change.old_path : change.new_path,
+              ) ?? null
             }
           />
         )}

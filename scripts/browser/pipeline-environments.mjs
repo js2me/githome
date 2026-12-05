@@ -64,6 +64,8 @@ export function createEnvironmentFixture() {
           data: page === '1' ? [
             { id: 202, environment: { id: 72 }, status: 'success', ref: 'feature/mr-156', sha: 'e1a5e9c0a1',
               deployable: { pipeline: { id: 4821, project_id: 1 }, finished_at: '2026-07-27T10:00:00Z' } },
+            { id: 203, environment: { id: 72 }, status: 'success', ref: 'release', sha: 'ba5eba11',
+              commit: { title: 'Cross-project deployment', commit_path: '/group/platform/beta/-/commit/ba5eba11' } },
             { id: 201, environment: { id: 999 }, status: 'success', ref: 'unrelated' },
           ] : [{ id: 200, environment: { id: 72 }, status: 'failed', ref: 'feature/mr-156' }],
         };
@@ -128,7 +130,7 @@ export async function checkPipelineEnvironments({ page, base, check, fixture, sc
     await page.waitForSelector(`${card} .mr-pipeline-mini-stage:nth-child(3)`, { timeout: 5000 });
     check('MR pipeline has its own status card, commit, stages and three environments',
       await page.$eval(card, (el, dev, preview) => el.dataset.tone === 'success' &&
-        el.querySelector('code').textContent === 'head-sha' &&
+        el.querySelector('a[href*="commit=head-sha"]')?.textContent === 'head-sha' &&
         Boolean(el.querySelector('a[href="' + dev + '"]')) &&
         Boolean(el.querySelector('a[href="' + preview + '"]')), devApp, previewApp) &&
       !await page.$('section[aria-label="Пайплайн ветки"] .mr-pipeline-environment'));
@@ -178,6 +180,16 @@ export async function checkPipelineEnvironments({ page, base, check, fixture, sc
     await waitForHistory();
     check('the command palette opens the original GitLab deployment history URL',
       new URL(page.url()).pathname === historyPath && !await page.$(dialog));
+    await page.click(`${history} a[href*="commit=e1a5e9c0a1"]`);
+    await page.waitForFunction(() => location.pathname === '/repository/1/files' &&
+      new URLSearchParams(location.search).get('commit') === 'e1a5e9c0a1');
+    check('the deployment hash opens Files at the deployed commit', true);
+    await page.goto(base + historyPath);
+    await waitForHistory();
+    await page.click(`${history} a[title="ba5eba11"]`);
+    await page.waitForFunction(() => location.pathname === '/repository/2/files' &&
+      new URLSearchParams(location.search).get('commit') === 'ba5eba11');
+    check('a cross-project deployment hash opens Files in its commit repository', true);
 
     await open();
     const foreign = `${rows}:nth-child(3) a[href*="/group/platform/beta/"]`;

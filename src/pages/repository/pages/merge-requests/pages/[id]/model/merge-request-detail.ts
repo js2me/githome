@@ -75,6 +75,8 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     () => ({
       projectId: this.parentViewModel.projectId,
       iid: this.parentViewModel.mergeRequestIid,
+      sourceProjectId:
+        this.parentViewModel.mrInfo.mergeRequestDetail?.source_project_id,
     }),
   );
   readonly merge = new MrMerge(this.parentViewModel.mrInfo, this.unmountSignal);

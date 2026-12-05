@@ -9,6 +9,7 @@ import { parseBlobLineRange } from '@/shared/lib/gitlab/links/blob';
 import { t } from '@/shared/lib/i18n';
 import { isImagePath } from '@/shared/lib/image-path';
 import { onAppBack } from '@/shared/lib/navigation/app-back';
+import { githubCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import type { RepositoryPageVM } from '../../../model/vm';
 import type { FileSearchTarget } from './files/file-find';
 import { fileProviderUrl } from './files/file-link';
@@ -376,6 +377,26 @@ export class FilesPageVM extends WorkspaceVM<
     return connection && projectId !== null
       ? gitlabFilesSource(connection, projectId)
       : null;
+  }
+
+  commitFilesHref(sha: string) {
+    const branch = this.branchRef;
+    const { github } = this.payload;
+    if (github) {
+      return githubCommitFilesHref(
+        github.session.id,
+        github.repository,
+        sha,
+        branch,
+      );
+    }
+    const { projectId, connection } = this;
+    if (projectId === null || !connection) return undefined;
+    return this.globals.routes.files.createUrl(
+      { projectId },
+      { account: connection.id, branch, commit: sha },
+      { mergeQuery: false },
+    );
   }
 
   @computed

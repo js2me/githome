@@ -8,6 +8,7 @@ import {
 import { observer } from 'mobx-react-lite';
 import { durationLabel, PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
@@ -48,13 +49,13 @@ export const RunRow = observer(({ model, run }: RunProps) => {
           <div className="pipeline-meta">
             <span className="font-mono">#{run.id}</span>
             {run.sha && (
-              <span
-                className="inline-flex items-center gap-1 font-mono"
-                title={run.sha}
+              <CommitFilesLink
+                className="relative inline-flex items-center gap-1"
+                href={model.commitFilesHref(run)}
+                sha={run.sha}
               >
                 <CodeCommit width={13} height={13} aria-hidden />
-                {run.sha.slice(0, 8)}
-              </span>
+              </CommitFilesLink>
             )}
             {mr?.source_branch && (
               <span className="truncate font-mono" title={mr.source_branch}>

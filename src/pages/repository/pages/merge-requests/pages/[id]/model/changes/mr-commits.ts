@@ -2,6 +2,7 @@ import { actionBound, computed, observable } from 'mobx';
 import type { Workspace } from '@/features/workspace-navigation';
 import { createMergeRequestCommitsQuery } from '@/shared/api/gitlab/queries/merge-requests/diff';
 import { createCommitDiffQuery } from '@/shared/api/gitlab/queries/repository';
+import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 
 export class MrCommits {
   @observable accessor enabled = false;
@@ -11,7 +12,11 @@ export class MrCommits {
   constructor(
     private readonly globals: Workspace,
     abortSignal: AbortSignal,
-    target: () => { projectId: number | null; iid: number | null },
+    private readonly target: () => {
+      projectId: number | null;
+      iid: number | null;
+      sourceProjectId?: number | null;
+    },
   ) {
     this.query = createMergeRequestCommitsQuery({
       globals,
@@ -41,6 +46,15 @@ export class MrCommits {
       },
       queryOptions: { staleTime: 60_000 },
     });
+  }
+
+  filesHref(sha: string) {
+    const { projectId, sourceProjectId } = this.target();
+    return gitlabCommitFilesHref(
+      sourceProjectId ?? projectId,
+      this.globals.stores.settings.activeId,
+      sha,
+    );
   }
 
   @computed

@@ -37,6 +37,7 @@ export const TagPipeline = withPropsViewModel(
               status: pipeline.status,
               href: pipeline.web_url,
               sha: pipeline.sha,
+              commitFilesHref: model.commitFilesHref,
               open: model.open,
             }}
             pipeline={pipeline}

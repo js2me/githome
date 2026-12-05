@@ -2,6 +2,7 @@ import { BranchesDown, CodeCommit, Tag } from '@gravity-ui/icons';
 import { Link } from 'mobx-route/react';
 import type { EnvironmentDeployment } from '@/shared/api/gitlab/endpoints/environments/types';
 import { t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
 import type { DeploymentHistoryVM } from '../../../model/history/deployment-history';
 import { HistoryAvatar } from './history-avatar';
@@ -15,10 +16,11 @@ export const HistoryCommit = ({
   base: string;
   model: DeploymentHistoryVM;
 }) => {
-  const { sha, deployable, tag } = deployment;
+  const { deployable, tag } = deployment;
   const commit = deployment.commit ?? deployable?.commit;
+  const sha = deployment.sha ?? commit?.id ?? commit?.short_id;
   const href = model.links.commit(sha, commit?.commit_path);
-  const title = commit?.title ?? sha?.slice(0, 8);
+  const title = commit?.title;
   const ref =
     typeof deployment.ref === 'string' ? deployment.ref : deployment.ref?.name;
   const refHref = model.links.branch(ref);
@@ -55,13 +57,11 @@ export const HistoryCommit = ({
         {sha && (
           <span className="deployment-ref">
             <CodeCommit className="size-3.5" aria-hidden />
-            {href ? (
-              <Link className="deployment-link" href={href}>
-                {commit?.short_id ?? sha.slice(0, 8)}
-              </Link>
-            ) : (
-              sha.slice(0, 8)
-            )}
+            <CommitFilesLink
+              sha={sha}
+              label={commit?.short_id}
+              href={model.links.commitFiles(sha, commit?.commit_path)}
+            />
             <CopyControl
               value={sha}
               label={t('environments.copySha')}

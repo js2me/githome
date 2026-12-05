@@ -51,8 +51,25 @@ export async function checkPipelineKeyboard({ page, base, check }) {
     await page.waitForSelector(dialog, { hidden: true, timeout: 5000 });
     await expectRowFocus('ArrowUp', 0);
     check('Enter opens the focused pipeline and its dialog keeps keyboard focus', true);
+
+    const commitLink = '.pipeline-run:nth-child(2) .pipeline-meta a';
+    const sha = 'previous-sha';
+    assert.equal(await page.$eval(commitLink, link => link.textContent.trim()), sha.slice(0, 8));
+    await Promise.all([
+      page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname.endsWith('/projects/1/repository/tree') &&
+          url.searchParams.get('ref') === sha && response.ok();
+      }, { timeout: 5000 }),
+      page.click(commitLink),
+    ]);
+    const filesUrl = new URL(page.url());
+    assert.equal(filesUrl.pathname, '/repository/1/files');
+    assert.equal(filesUrl.searchParams.get('commit'), sha);
+    assert.equal(await page.$(dialog), null);
+    check('clicking the short pipeline SHA loads Files at the full commit SHA', true);
   } catch (error) {
-    check('pipeline list keyboard navigation', false, error.stack ?? String(error));
+    check('pipeline list navigation', false, error.stack ?? String(error));
   } finally {
     if (viewport) await page.setViewport(viewport);
   }

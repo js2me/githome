@@ -1,4 +1,5 @@
 import { t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { CodeReviewProps } from '@/widgets/code-review/model/props';
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
@@ -47,7 +48,12 @@ export const getGitlabCommitProps = (
         <header className="mr-commit-header">
           <h2>{selected.title}</h2>
           <div className="text-fg-muted text-xs">
-            {selected.author_name} · <code>{selected.short_id}</code>
+            {selected.author_name} ·{' '}
+            <CommitFilesLink
+              sha={selected.id}
+              label={selected.short_id}
+              href={commits.filesHref(selected.id)}
+            />
           </div>
         </header>
         {diffQuery.error && (

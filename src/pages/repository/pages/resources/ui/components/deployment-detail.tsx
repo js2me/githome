@@ -2,6 +2,7 @@ import { observer } from 'mobx-react-lite';
 import { Link } from 'mobx-route/react';
 import { PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { Timestamp } from '@/widgets/request-review/ui/components/header/timestamp';
 import type { ProjectResourcePageVM } from '../../model/vm';
 
@@ -11,10 +12,9 @@ export const DeploymentDetail = observer(
     if (!item) return null;
     const { links, environmentHref } = model;
     const job = links?.job(item.deployable);
-    const commit = links?.commit(
-      item.sha,
-      item.commit?.commit_path ?? item.deployable?.commit?.commit_path,
-    );
+    const commit = item.commit ?? item.deployable?.commit;
+    const commitDetails = links?.commit(item.sha, commit?.commit_path);
+    const sha = item.sha ?? commit?.id ?? commit?.short_id;
     const user = links?.user(item.user);
     const pipeline = links?.pipeline(item.deployable?.pipeline);
     return (
@@ -45,12 +45,17 @@ export const DeploymentDetail = observer(
               {item.deployable?.name}
             </Link>
           )}
-          {commit && (
-            <Link className="text-fg-link hover:underline" href={commit}>
-              {item.commit?.title ??
-                item.deployable?.commit?.title ??
-                item.sha?.slice(0, 8)}
+          {commitDetails && commit?.title && (
+            <Link className="text-fg-link hover:underline" href={commitDetails}>
+              {commit.title}
             </Link>
+          )}
+          {sha && (
+            <CommitFilesLink
+              sha={sha}
+              label={commit?.short_id}
+              href={links?.commitFiles(sha, commit?.commit_path)}
+            />
           )}
           {pipeline && (
             <Link className="text-fg-link hover:underline" href={pipeline}>

@@ -9,6 +9,7 @@ import {
 } from '@/shared/lib/gitlab/links/gitlab-url';
 import { matchGitlabProject } from '@/shared/lib/gitlab/links/project';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
+import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import { userProfileHref } from '@/shared/lib/navigation/user-profile';
 import type { Workspace } from '../workspace';
 
@@ -69,6 +70,13 @@ export function projectResourceLinks(workspace: Workspace, scope: Scope) {
             remote: resourceProjectPath(url, 'commit'),
           })
         : undefined;
+    },
+    commitFiles(sha?: string, url?: string) {
+      if (!sha) return undefined;
+      const remote = resourceProjectPath(url, 'commit');
+      return remote && /^[a-f0-9]{7,64}$/i.test(sha)
+        ? resource('commit', sha, { remote, view: 'files' })
+        : gitlabCommitFilesHref(projectId, scope.connection.id, sha);
     },
     branch(ref?: string) {
       return ref

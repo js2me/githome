@@ -91,16 +91,6 @@ export class RepositoryCommitsModel {
     return this.commits[0] ?? null;
   }
 
-  @computed
-  get buttonLabel() {
-    const commit = this.activeCommit;
-    if (!commit) {
-      return t('common.commit');
-    }
-
-    return commit.short_id;
-  }
-
   isCommitSelected(commit: RepositoryCommit) {
     if (this.selectedCommitSha) {
       return commit.id === this.selectedCommitSha;
@@ -111,11 +101,6 @@ export class RepositoryCommitsModel {
 
   @actionBound
   selectCommit(commit: RepositoryCommit) {
-    if (!this.selectedCommitSha && this.commits[0]?.id === commit.id) {
-      this.selectedCommitSha = null;
-      return;
-    }
-
     this.selectedCommitSha = commit.id;
   }
 

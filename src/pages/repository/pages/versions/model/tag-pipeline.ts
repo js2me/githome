@@ -8,6 +8,7 @@ import {
   createPipelineStageStatusesQuery,
   createTagPipelinesQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
+import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { RepositoryTag } from './version';
 
@@ -18,6 +19,14 @@ type Props = {
 };
 
 export class TagPipelineVM extends VM<Props> {
+  get commitFilesHref() {
+    return gitlabCommitFilesHref(
+      this.payload.project.id,
+      this.globals.stores.settings.activeId,
+      this.pipeline?.sha,
+    );
+  }
+
   @observable private accessor visible = false;
   @observable private accessor requested = false;
   @observableRef accessor selected: GitLabPipelineSummaryDC | undefined;

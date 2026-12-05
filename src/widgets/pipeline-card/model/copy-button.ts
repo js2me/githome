@@ -6,7 +6,7 @@ export class PipelineCopyButtonVM extends VM<{
   value: string;
   label: string;
   className: string;
-  compactLabel?: string;
+  iconOnly?: boolean;
 }> {
   readonly clipboard = new ClipboardFeedback(this.unmountSignal);
 

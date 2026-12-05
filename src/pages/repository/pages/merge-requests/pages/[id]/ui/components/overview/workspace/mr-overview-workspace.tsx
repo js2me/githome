@@ -56,7 +56,15 @@ export const MrOverviewWorkspace = observer(
             <div className="inline-flex items-center gap-[5px]">
               <ReviewCommitPicker
                 pickerRef={model.commitPicker}
-                selected={selected?.short_id ?? selectedId?.slice(0, 8) ?? null}
+                selected={
+                  selectedId
+                    ? {
+                        sha: selectedId,
+                        label: selected?.short_id,
+                        href: commits.filesHref(selectedId),
+                      }
+                    : null
+                }
                 onOpen={() => commits.load()}
                 onReset={() => model.selectCommit(null)}
               >

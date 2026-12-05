@@ -1,5 +1,4 @@
 import { actionBound, observable, observableRef, runInAction } from 'mobx';
-import { projectResourceLinks } from '@/features/workspace-navigation/model/links/project-resource';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import {
   createGitlabQuery,
@@ -7,6 +6,7 @@ import {
 } from '@/shared/api/gitlab/queries/core/create-query';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
+import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import type { RepositoryPageVM } from '../../../model/vm';
 import type {
   RepositoryRelease,
@@ -265,15 +265,12 @@ export class VersionsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   }
 
   @actionBound
-  commitHref(commit: RepositoryTag['commit']) {
-    const { project } = this;
-    const connection = this.globals.stores.settings.activeConnection;
-    if (!project || !connection) return undefined;
-    return projectResourceLinks(this.globals, {
-      projectId: project.id,
-      projectPath: project.path_with_namespace,
-      connection,
-    }).commit(commit.id ?? commit.short_id);
+  commitFilesHref(commit: RepositoryTag['commit']) {
+    return gitlabCommitFilesHref(
+      this.project?.id,
+      this.globals.stores.settings.activeId,
+      commit.id ?? commit.short_id,
+    );
   }
 
   entryHref(tag: string) {

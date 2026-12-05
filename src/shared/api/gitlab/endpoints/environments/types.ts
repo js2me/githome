@@ -25,6 +25,7 @@ export interface EnvironmentJob {
 }
 
 interface EnvironmentCommit {
+  id?: string;
   title?: string;
   short_id?: string;
   commit_path?: string;

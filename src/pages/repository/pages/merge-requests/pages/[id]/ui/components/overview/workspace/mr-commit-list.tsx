@@ -1,6 +1,7 @@
 import { CodeCommits } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { MrCommits } from '../../../../model/changes/mr-commits';
 
@@ -56,13 +57,12 @@ export const MrCommitList = observer(
                         }).format(new Date(commit.committed_date))}
                       </time>
                     )}
-                    <code>{commit.short_id}</code>
                   </span>
                 </span>
               </>
             );
             return (
-              <li key={commit.id}>
+              <li key={commit.id} className="flex items-center gap-1.5 pe-2">
                 {onSelect ? (
                   <button
                     className="mr-commit-row"
@@ -78,6 +78,12 @@ export const MrCommitList = observer(
                 ) : (
                   <div className="mr-commit-row">{content}</div>
                 )}
+                <CommitFilesLink
+                  sha={commit.id}
+                  label={commit.short_id}
+                  href={model.filesHref(commit.id)}
+                  className="shrink-0 text-xs"
+                />
               </li>
             );
           })}

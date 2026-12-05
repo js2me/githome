@@ -17,6 +17,7 @@ import {
   createForgeList,
 } from '@/shared/lib/forge/queries';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { githubCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
 import { GithubChecks } from './ci/checks';
 import { GithubReviewCommits } from './commits/review-commits';
@@ -253,20 +254,21 @@ export class GithubReviewModel extends GithubWorkspacePart {
   }
 
   buildFileHref(change: ReviewFileChange, commit: string | undefined) {
+    return commit && !change.deleted_file
+      ? (this.commitFilesHref(commit, change.new_path) ?? null)
+      : null;
+  }
+
+  commitFilesHref(commit: string, file?: string) {
     const { scope, revision } = this;
-    if (!scope || !revision || !commit || change.deleted_file) return null;
-    const repo = (revision.headRepository ?? scope.resource.repositoryId)
-      .split('/')
-      .map(encodeURIComponent)
-      .join('/');
-    const query = new URLSearchParams({
-      view: 'files',
+    if (!scope || !revision) return undefined;
+    return githubCommitFilesHref(
+      scope.session.id,
+      revision.headRepository ?? scope.resource.repositoryId,
       commit,
-      file: change.new_path,
-    });
-    const sourceBranch = this.parent.pullRequest.data?.sourceBranch;
-    if (sourceBranch) query.set('branch', sourceBranch);
-    return `/forge/${encodeURIComponent(scope.session.id)}/${repo}?${query}`;
+      this.parent.pullRequest.data?.sourceBranch,
+      file,
+    );
   }
 
   loadFileContent = async (path: string, ref: string) => {

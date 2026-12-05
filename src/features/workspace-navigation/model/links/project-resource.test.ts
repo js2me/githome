@@ -39,6 +39,16 @@ describe('links in GitLab deployment history', () => {
       { account: 'gitlab-2', remote: undefined },
       { mergeQuery: false },
     );
+    expect(
+      links.commitFiles('abcdabcd', '/prefix/group/project/-/commit/abcdabcd'),
+    ).toBe('/repository/7/files?account=gitlab-2&commit=abcdabcd');
+
+    links.commitFiles('abcdabcd', '/prefix/group/ci/-/commit/abcdabcd');
+    expect(resource).toHaveBeenLastCalledWith(
+      { projectId: 7, resource: 'commit', value: 'abcdabcd' },
+      { account: 'gitlab-2', remote: 'group/ci', view: 'files' },
+      { mergeQuery: false },
+    );
 
     links.branch('refs/merge-requests/12/head');
     expect(files).toHaveBeenLastCalledWith(

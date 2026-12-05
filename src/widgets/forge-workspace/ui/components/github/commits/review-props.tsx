@@ -1,4 +1,5 @@
 import { t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import type { CodeReviewProps } from '@/widgets/code-review/model/props';
 import type { GithubReviewCommits } from '../../../../model/github/commits/review-commits';
 import { ForgeQueryStatus } from '../../query-status';
@@ -25,7 +26,11 @@ export function getGithubCommitProps(
             </h2>
             <p className="text-fg-muted text-xs">
               {selected.commit.author?.name} ·{' '}
-              <code>{selected.sha.slice(0, 12)}</code>
+              <CommitFilesLink
+                sha={selected.sha}
+                label={selected.sha.slice(0, 12)}
+                href={model.review.commitFilesHref(selected.sha)}
+              />
             </p>
           </div>
         )}

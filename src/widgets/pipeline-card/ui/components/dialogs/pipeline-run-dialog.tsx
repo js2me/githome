@@ -48,7 +48,7 @@ export const PipelineRunDialog = withPropsViewModel(
                   <dt>{t('common.commit')}</dt>
                   <dd className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                     {subject && <span title={message}>{subject}</span>}
-                    <PipelineCommitSha sha={sha} />
+                    <PipelineCommitSha sha={sha} href={model.commitFilesHref} />
                   </dd>
                 </div>
               )}

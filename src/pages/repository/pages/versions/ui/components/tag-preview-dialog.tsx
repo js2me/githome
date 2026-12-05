@@ -1,8 +1,8 @@
 import { Lock } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import { Link } from 'mobx-route/react';
 import { useId } from 'react';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import type { VersionsPageVM } from '../../model/vm';
 import { TagPipeline } from './tag-pipeline';
@@ -13,7 +13,6 @@ export const TagPreviewDialog = observer(
   ({ model, name }: { model: VersionsPageVM; name: string }) => {
     const titleId = useId();
     const { data: tag, error, isFetching } = model.tag;
-    const commitHref = tag && model.commitHref(tag.commit);
 
     return (
       <GlassDialog
@@ -44,17 +43,12 @@ export const TagPreviewDialog = observer(
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
               <dt className="text-fg-muted">{t('common.commit')}</dt>
               <dd>
-                {commitHref ? (
-                  <Link
-                    href={commitHref}
-                    className="font-mono text-fg-link hover:underline"
-                    onClick={model.closeTagPreview}
-                  >
-                    {tag.commit.short_id}
-                  </Link>
-                ) : (
-                  <code>{tag.commit.short_id}</code>
-                )}
+                <CommitFilesLink
+                  sha={tag.commit.id ?? tag.commit.short_id}
+                  label={tag.commit.short_id}
+                  href={model.commitFilesHref(tag.commit)}
+                  onClick={model.closeTagPreview}
+                />
               </dd>
               {tag.created_at && (
                 <>

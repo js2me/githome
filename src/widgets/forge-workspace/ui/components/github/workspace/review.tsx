@@ -57,7 +57,15 @@ export const GithubReviewWorkspace = observer(
             request.revision && (
               <ReviewCommitPicker
                 pickerRef={tab.commitPicker}
-                selected={selectedSha?.slice(0, 7) ?? null}
+                selected={
+                  selectedSha
+                    ? {
+                        sha: selectedSha,
+                        label: selectedSha.slice(0, 7),
+                        href: review.commitFilesHref(selectedSha),
+                      }
+                    : null
+                }
                 onReset={() => selectCommit(null)}
               >
                 {commitList}

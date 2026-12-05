@@ -8,6 +8,7 @@ import {
 import type { GitLabPipelineSummaryDC } from '@/shared/api/gitlab/data-contracts';
 import type { PipelineStageStatus } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-statuses';
 import { t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { Timestamp } from '@/widgets/request-review/ui/components/header/timestamp';
 import type { PipelineRunItem } from '../../../model/commits/history-run';
 import './pipeline-summary-card.css';
@@ -70,12 +71,11 @@ export const PipelineSummaryCard = ({
               {pipelineStatusLabel(card.status)}
             </span>
             {card.sha && (
-              <code
+              <CommitFilesLink
                 className="rounded bg-[var(--glass-control)] px-1"
-                title={card.sha}
-              >
-                {card.sha.slice(0, 8)}
-              </code>
+                sha={card.sha}
+                href={card.commitFilesHref}
+              />
             )}
             {timestamp && <Timestamp value={timestamp} />}
           </div>

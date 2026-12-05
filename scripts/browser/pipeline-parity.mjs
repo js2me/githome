@@ -201,8 +201,10 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
         value: async (text) => { window.copiedPipelineSha = text; },
       });
     });
-    check('history shows the commit subject and short SHA', await page.$eval(
-      `${previousRun} ${copySha}`, button => button.textContent === 'previous',
+    check('history links the short SHA to Files with the full commit', await page.$eval(
+      `${previousRun} a[href*="commit="]`, link =>
+        link.textContent === 'previous' &&
+        new URL(link.href).searchParams.get('commit') === 'previous-sha',
     ));
     await page.click(`${previousRun} ${copySha}`);
     check('copying a history SHA copies the full value without changing the selected run',

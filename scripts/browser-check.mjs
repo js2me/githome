@@ -4224,6 +4224,12 @@ try {
   const discussionTabsTop = await overviewTabsTop();
   await page.click('.mr-overview-segments button::-p-text(Коммиты)');
   await page.waitForSelector('.mr-overview-content .mr-commit-row');
+  check('the MR commit hash links to Files separately from the review row',
+    await page.$eval('.mr-overview-content a[href*="commit="]', (link) => {
+      const url = new URL(link.href);
+      return url.pathname === '/repository/1/files' &&
+        url.searchParams.get('commit') === 'a'.repeat(40);
+    }));
   check('the overview tabs stay in place when panel content changes',
     Math.abs(initialTabsTop - discussionTabsTop) <= 1 &&
     Math.abs(initialTabsTop - await overviewTabsTop()) <= 1);

@@ -10,6 +10,7 @@ export interface PipelineRunItem {
   status: string;
   href?: string;
   sha?: string;
+  commitFilesHref?: string;
   projectId?: number;
   commitMessage?: string | null;
   open: () => void;

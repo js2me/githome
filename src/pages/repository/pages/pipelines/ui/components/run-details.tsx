@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { durationLabel } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { PipelineDetailsDialog } from '@/widgets/pipeline-card';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
@@ -48,8 +49,11 @@ export const RunDetails = observer(({ model, run }: RunProps) => {
             {run.sha && (
               <div>
                 <dt>{t('common.commit')}</dt>
-                <dd className="font-mono" title={run.sha}>
-                  {run.sha.slice(0, 8)}
+                <dd>
+                  <CommitFilesLink
+                    sha={run.sha}
+                    href={model.commitFilesHref(run)}
+                  />
                 </dd>
               </div>
             )}

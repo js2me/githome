@@ -11,6 +11,7 @@ import {
   createPipelineJobsQuery,
   createPipelineQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
+import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { PipelineListKeyboard } from './list-keyboard';
 import { PipelineList } from './pipeline-list';
@@ -133,6 +134,14 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   get projectPath() {
     return this.parentViewModel.project?.path_with_namespace;
+  }
+
+  commitFilesHref(run: GitLabPipelineDC) {
+    return gitlabCommitFilesHref(
+      run.project_id,
+      this.globals.stores.settings.activeId,
+      run.sha,
+    );
   }
 
   @actionBound

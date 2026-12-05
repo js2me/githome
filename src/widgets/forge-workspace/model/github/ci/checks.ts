@@ -3,6 +3,7 @@ import type { GithubWorkflowRun } from '@/shared/api/github/workspace/ci/api';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import { createForgeList } from '@/shared/lib/forge/queries';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { githubCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import type { GithubReviewModel } from '../review';
 
 class CiScope {
@@ -17,6 +18,21 @@ export class GithubChecks extends CiScope {
   @computed get scope() {
     const { scope, revision } = this.review;
     return scope && revision ? { ...scope, sha: revision.head } : null;
+  }
+
+  commitFilesHref(run: GithubWorkflowRun) {
+    const { scope } = this;
+    if (!scope) return undefined;
+    const sha = run.head_sha ?? scope.sha;
+    const repository = run.head_repository?.full_name;
+    if (!repository && sha === scope.sha)
+      return this.review.commitFilesHref(sha);
+    return githubCommitFilesHref(
+      scope.session.id,
+      repository ?? scope.resource.repositoryId,
+      sha,
+      run.head_branch,
+    );
   }
 
   readonly checks = createForgeList(

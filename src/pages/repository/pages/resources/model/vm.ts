@@ -109,6 +109,7 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
       if (
         !target ||
         !projectId ||
+        this.openCommitFiles ||
         target.resource === 'pipeline' ||
         target.resource === 'user'
       )
@@ -130,6 +131,7 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
     abortSignal: this.unmountSignal,
     params: () =>
       this.target?.resource === 'commit' &&
+      !this.openCommitFiles &&
       Boolean(this.projectId) && {
         projectId: this.projectId as number,
         commitId: this.target.value,
@@ -141,6 +143,12 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
     return this.target?.resource === 'job'
       ? (this.resource.data as Job | undefined)
       : undefined;
+  }
+  private get openCommitFiles() {
+    return (
+      this.target?.resource === 'commit' &&
+      this.globals.query.data.view === 'files'
+    );
   }
   get commit() {
     return this.target?.resource === 'commit'
@@ -190,6 +198,27 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
                 : {},
             },
           );
+      },
+      { fireImmediately: true, signal: this.unmountSignal },
+    );
+
+    reaction(
+      () =>
+        this.openCommitFiles && this.projectId && this.connection
+          ? {
+              projectId: this.projectId,
+              commit: this.target?.value,
+              account: this.connection.id,
+            }
+          : null,
+      (target) => {
+        if (target) {
+          const { projectId, ...query } = target;
+          void this.globals.routes.files.open(
+            { projectId },
+            { replace: true, mergeQuery: false, query },
+          );
+        }
       },
       { fireImmediately: true, signal: this.unmountSignal },
     );

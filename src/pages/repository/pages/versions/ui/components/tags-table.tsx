@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpArrowDown, Lock } from '@gravity-ui/icons';
-import { Link } from 'mobx-route/react';
 import type { GitLabProjectDC } from '@/shared/api/gitlab/data-contracts';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import type { RepositoryTag, TagOrder, TagSort } from '../../model/version';
 
 import { TagPipeline } from './tag-pipeline';
@@ -10,7 +10,7 @@ type TagsTableProps = {
   tags: readonly RepositoryTag[];
   project: GitLabProjectDC | null;
   onOpenTag: (tag: string) => void;
-  commitHref: (commit: RepositoryTag['commit']) => string | undefined;
+  commitFilesHref: (commit: RepositoryTag['commit']) => string | undefined;
   sort?: TagSort;
   onSort: (order: TagOrder) => void;
 };
@@ -38,7 +38,7 @@ export const TagsTable = ({
   tags,
   project,
   onOpenTag,
-  commitHref,
+  commitFilesHref,
   sort,
   onSort,
 }: TagsTableProps) => {
@@ -101,7 +101,6 @@ export const TagsTable = ({
         </thead>
         <tbody className="divide-y divide-[var(--glass-border)] border-[var(--glass-border)] border-t">
           {tags.map((tag) => {
-            const commitLink = commitHref(tag.commit);
             return (
               <tr key={tag.name} className="hover:bg-[var(--glass-hover)]">
                 <th className={`${cell} text-start font-semibold`} scope="row">
@@ -128,16 +127,11 @@ export const TagsTable = ({
                   </div>
                 </th>
                 <td className={`${cell} text-fg-muted text-xs`}>
-                  {commitLink ? (
-                    <Link
-                      className="font-mono text-fg-link hover:underline"
-                      href={commitLink}
-                    >
-                      {tag.commit.short_id}
-                    </Link>
-                  ) : (
-                    <code>{tag.commit.short_id}</code>
-                  )}
+                  <CommitFilesLink
+                    sha={tag.commit.id ?? tag.commit.short_id}
+                    label={tag.commit.short_id}
+                    href={commitFilesHref(tag.commit)}
+                  />
                 </td>
                 <td className={cell}>
                   {project && (

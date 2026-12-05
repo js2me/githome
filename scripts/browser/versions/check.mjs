@@ -84,6 +84,9 @@ try {
       body = demoCommit(tags[0], 'Test User');
     } else if (path === `/projects/77/repository/commits/${sha}/diff`) {
       body = commitDiff;
+    } else if (path === '/projects/77/repository/tree') {
+      body = url.searchParams.get('ref') === sha
+        ? [{ id: 'nginx', name: 'nginx.conf', path: 'nginx.conf', type: 'blob', mode: '100644' }] : [];
     } else if (path === '/projects/77/repository/readme') {
       // A malformed but successful response must not reach the Markdown renderer.
       body = [];
@@ -110,6 +113,8 @@ try {
   assert.equal(new URL(page.url()).searchParams.get('account'), 'versions-test');
 
   const table = 'table[aria-label="Теги"]';
+  assert.equal(await page.$eval(`${table} tbody td a[href*="commit="]`,
+    (anchor) => new URL(anchor.href).searchParams.get('commit')), sha);
   assert.equal(await page.$$eval(`${table} thead th`, (items) => items.length), 5);
   assert.equal(await page.$$eval(`${table} tbody tr`, (items) => items.length), 20);
   assert(!(await page.$('::-p-aria([name="Загрузить ещё"][role="button"])')));
@@ -233,10 +238,10 @@ try {
   await button('v3.0').click();
   await page.waitForSelector('dialog[open] a');
   assert.equal(await page.$eval('dialog[open] h2', (node) => node.textContent.trim()), 'v3.0');
-  await page.locator('dialog[open] a').click();
-  await control('Обновить настройки прокси nginx', 'heading').wait();
-  await page.waitForFunction(() => document.querySelector('main').textContent.includes('proxy_read_timeout 60s;'));
-  assert(new URL(page.url()).pathname.endsWith(`/details/commit/${sha}`));
+  await page.locator('dialog[open] a[href*="commit="]').click();
+  await page.waitForFunction(() => document.querySelector('main').textContent.includes('nginx.conf'));
+  assert.equal(new URL(page.url()).pathname, '/repository/77/files');
+  assert.equal(new URL(page.url()).searchParams.get('commit'), sha);
   assert.equal(new URL(page.url()).searchParams.get('account'), 'versions-test');
   await page.goBack();
   await button('v3.0').wait();

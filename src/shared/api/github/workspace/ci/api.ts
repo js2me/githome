@@ -18,6 +18,7 @@ export interface GithubCheck extends GithubCiItem {
 export interface GithubWorkflowRun extends GithubCiItem {
   head_sha?: string;
   head_branch?: string;
+  head_repository?: { full_name?: string } | null;
   head_commit?: { message?: string | null } | null;
   run_attempt?: number;
 }

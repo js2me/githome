@@ -260,9 +260,11 @@ try {
       const branch = decodeURIComponent(path.split('/branches/')[1]);
       response = { name: branch, commit: { sha: branch === 'main' ? 'basesha' : 'headsha' } };
     } else if (github && path.startsWith('/repos/octo/demo/git/commits/')) {
-      response = { tree: { sha: path.endsWith('basesha') ? 'base-tree' : 'head-tree' } };
+      response = { tree: { sha: path.endsWith(sha) ? 'historical-tree' : path.endsWith('basesha') ? 'base-tree' : 'head-tree' } };
     } else if (github && path.startsWith('/repos/octo/demo/git/trees/')) {
-      response = { tree: url.searchParams.has('recursive') ? [
+      response = { tree: path.endsWith('historical-tree') ? [
+        { path: 'historical.js', sha: 'historical-blob', type: 'blob', mode: '100644' },
+      ] : url.searchParams.has('recursive') ? [
         path.endsWith('base-tree')
           ? { path: 'src/demo.js', sha: 'text-blob', type: 'blob', mode: '100644', size: 23 }
           : { path: 'feature.js', sha: 'feature-blob', type: 'blob', mode: '100644', size: 25 },
@@ -519,7 +521,9 @@ try {
       await page.locator('[aria-label="Search the repository"] button::-p-text(feature.js)').click();
       await byText('//main//code[@data-source-line-code]', 'export const feature = 2;').wait();
 
-      await byText('//main//button', 'cccccccc').click();
+      assert.equal(await page.$eval('main a[title="' + 'c'.repeat(40) + '"]',
+        (link) => new URL(link.href).searchParams.get('commit')), 'c'.repeat(40));
+      await page.locator('main button[aria-haspopup="listbox"]::-p-text(Commit)').click();
       await page.locator('button[role="option"]::-p-text(Historical commit)').click();
       await page.waitForFunction((selected) => new URLSearchParams(location.search).get('commit') === selected, {}, sha);
 
@@ -700,6 +704,22 @@ try {
       assert.equal(new URL(page.url()).searchParams.get('commit'), sha);
       assert.equal(await page.$('main .git-diff button[title="Add a comment"]'), null);
       assert.equal(await page.$eval('main .git-diff a[href*="view=files"]', (link) => new URL(link.href).searchParams.get('commit')), sha);
+      const reviewUrl = page.url();
+      const commitLink = `main a[aria-label="Files · ${sha.slice(0, 12)}"]`;
+      const href = await page.$eval(commitLink, (link) => {
+        link.scrollIntoView({ block: 'center', behavior: 'instant' });
+        return link.href;
+      });
+      assert.match(new URL(href).pathname, /\/octo\/demo$/);
+      await page.click(commitLink);
+      await page.waitForFunction(() => location.pathname.endsWith('/octo/demo'), { timeout: 5000 });
+      const commitFiles = new URL(page.url());
+      assert.match(commitFiles.pathname, /\/octo\/demo$/);
+      assert.equal(commitFiles.searchParams.get('view'), 'files');
+      assert.equal(commitFiles.searchParams.get('commit'), sha);
+      await page.waitForSelector('main .repository-files-tree');
+      await byText('//main//button', 'historical.js').setTimeout(5000).wait();
+      await page.goto(reviewUrl);
       await page.locator('main .mr-commit-picker summary').click();
       await byText('//main//details[contains(@class,"mr-commit-picker")]//button', 'All changes').click();
       await byText('//main//strong', 'Existing inline review').wait();

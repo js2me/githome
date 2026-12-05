@@ -1,12 +1,22 @@
 import { t } from '@/shared/lib/i18n';
+import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { PipelineCopyButton } from '../copy-button';
 
-export const PipelineCommitSha = ({ sha }: { sha: string }) => (
-  <PipelineCopyButton
-    key={sha}
-    value={sha}
-    label={t('pipelines.copyCommitSha')}
-    compactLabel={sha.slice(0, 8)}
-    className="glass-control relative inline-flex shrink-0 rounded border border-[var(--glass-border)] px-1 py-1 font-mono leading-none"
-  />
+export const PipelineCommitSha = ({
+  sha,
+  href,
+}: {
+  sha: string;
+  href?: string;
+}) => (
+  <span className="relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
+    <CommitFilesLink sha={sha} href={href} />
+    <PipelineCopyButton
+      key={sha}
+      value={sha}
+      label={t('pipelines.copyCommitSha')}
+      iconOnly
+      className="glass-control grid size-5 place-items-center rounded border border-[var(--glass-border)]"
+    />
+  </span>
 );

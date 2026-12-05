@@ -81,7 +81,7 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
           tags={tags}
           project={model.project}
           onOpenTag={model.openTagPreview}
-          commitHref={model.commitHref}
+          commitFilesHref={model.commitFilesHref}
           sort={selectedTag ? undefined : model.tagSort}
           onSort={model.toggleTagSort}
         />

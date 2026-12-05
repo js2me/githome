@@ -29,7 +29,7 @@ export const PipelineHistoryRun = withPropsViewModel(
           <span className={subject ? 'truncate text-fg-default' : 'truncate'}>
             {subject || name}
           </span>
-          {sha && <PipelineCommitSha sha={sha} />}
+          {sha && <PipelineCommitSha sha={sha} href={item.commitFilesHref} />}
         </div>
       </li>
     );
