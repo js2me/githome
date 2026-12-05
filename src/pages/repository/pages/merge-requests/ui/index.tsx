@@ -41,6 +41,7 @@ export const MergeRequestsPage = withViewModel(
             >
               {MR_FILTERS.map((filter) => {
                 const active = mrList.activeFilter.id === filter.id;
+                const count = mrList.getFilterCount(filter.id);
                 return (
                   <button
                     className={cn(
@@ -51,15 +52,18 @@ export const MergeRequestsPage = withViewModel(
                     )}
                     key={filter.id}
                     type="button"
-                    data-mr-list-filter
+                    data-mr-list-filter={filter.id}
                     aria-pressed={active}
                     ref={active ? mrList.swipe.revealFilter : undefined}
                     onClick={() => mrList.setFilter(filter.id)}
                   >
                     {t(filter.labelKey)}
-                    {active && mrList.resultCount != null && (
-                      <span className="ml-1.5 rounded-md bg-[var(--glass-control)] px-1.5 py-0.5 text-xs tabular-nums">
-                        {mrList.resultCount}
+                    {count != null && (
+                      <span
+                        data-mr-list-count
+                        className="ml-1.5 rounded-md bg-[var(--glass-control)] px-1.5 py-0.5 text-xs tabular-nums"
+                      >
+                        {count}
                       </span>
                     )}
                   </button>

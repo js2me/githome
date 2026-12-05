@@ -676,13 +676,20 @@ const route = (url, postData, token, method) => {
       (!iid || String(item.iid) === iid) &&
       (!search || item.title.toLowerCase().includes(search)),
     );
-    if (searchParams.get('per_page') === '5' && state === 'opened' &&
+    if (searchParams.get('per_page') === '10' && state === 'opened' &&
         searchParams.get('scope') === 'all' && searchParams.get('order_by') === 'updated_at' &&
         searchParams.get('sort') === 'desc') {
-      return matches.toReversed().slice(0, 5);
+      return matches.toReversed().slice(0, 10);
     }
     return matches;
   }
+  if (repositoryOverviewOnly && p === '/api/v4/projects/2/merge_requests') {
+    return Array.from({ length: 10 }, (_, index) => ({
+      ...mr(index + 1, `Beta MR #${index + 1}`, AUTHORS[0]),
+      project_id: 2,
+    }));
+  }
+  if (repositoryOverviewOnly && p === '/api/v4/projects/3/merge_requests') return [];
   if (/^\/api\/v4\/projects\/\d+$/.test(p)) {
     const id = Number(p.split('/').pop());
     return projects.find((pr) => pr.id === id) ?? projects[0];
@@ -1453,7 +1460,12 @@ if (mrListReactionsOnly) {
     }
     await page.setViewport({ width: 320, height: 540, isMobile: true, hasTouch: true });
     const filters = '[role="group"]:has(> [data-mr-list-filter])';
+    const waitForCounts = (opened = '6', mine = '3') => page.waitForFunction((opened, mine) =>
+      document.querySelector('[data-mr-list-filter="opened"] [data-mr-list-count]')?.textContent === opened &&
+      document.querySelector('[data-mr-list-filter="mine"] [data-mr-list-count]')?.textContent === mine,
+    { timeout: 5000 }, opened, mine);
     await page.waitForSelector(filters, { visible: true });
+    await waitForCounts();
     const layout = await page.$eval(filters, group => {
       const buttons = [...group.querySelectorAll('[data-mr-list-filter]')];
       const { left, right, top, height } = group.getBoundingClientRect();
@@ -1486,6 +1498,8 @@ if (mrListReactionsOnly) {
     await waitForFilter('merged', 2);
     await swipe(page, layout.from, layout.y, layout.to, layout.y);
     await waitForFilter('closed', 3);
+    await waitForCounts();
+    check('open and authored MR counts stay visible when switching tabs', true);
     check('the selected tab is brought into view', await page.$eval(filters, group =>
       group.scrollLeft > 0 &&
       group.lastElementChild.getBoundingClientRect().right <= group.getBoundingClientRect().right + 1));
@@ -1504,6 +1518,9 @@ if (mrListReactionsOnly) {
     await page.waitForFunction(() => scrollY > 0, { timeout: 5000 });
     await waitForFilter(null, 0);
     check('vertical swipes still scroll the list without changing tabs', true);
+    await page.type('main form[role="search"] input', '!2');
+    await waitForCounts('1', '0');
+    check('search updates both MR counts, including zero for the inactive tab', true);
     check('MR list reaction check has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {
     check('MR list reactions', false, [error.stack ?? String(error), ...pageErrors, ...consoleErrors].join('\n'));
@@ -1522,6 +1539,13 @@ if (repositoryOverviewOnly) {
     await page.goto(overview, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(`${pipelines} li:nth-child(3)`);
     await page.waitForSelector(`${mrs} li:nth-child(5)`);
+    const sidebarCount = '.workbench-section-count';
+    const expectSidebarCount = async (expected) => {
+      await page.waitForFunction((selector, value) =>
+        document.querySelector(selector)?.textContent === value, {}, sidebarCount, expected);
+    };
+    await expectSidebarCount('6');
+    check('sidebar counts only open MRs, including drafts', true);
     const ids = selector => page.$$eval(`${selector} li button`, buttons =>
       buttons.map(button => button.querySelector('span.shrink-0.font-mono')?.textContent));
     check('overview shows the five freshest open MRs', String(await ids(mrs)) === '!11,!5,!4,!3,!2');
@@ -1583,6 +1607,15 @@ if (repositoryOverviewOnly) {
     await page.waitForFunction(() => location.pathname === '/repository/1/pipelines' &&
       !new URLSearchParams(location.search).has('pipeline'));
     check('pipeline row opens details and More opens the pipeline list', true);
+
+    await page.goto(`${BASE}/repository/2/merge-requests`, { waitUntil: 'domcontentloaded' });
+    await expectSidebarCount('9+');
+    await page.setViewport({ width: 360, height: 800 });
+    await page.waitForSelector(sidebarCount, { visible: true });
+    check('sidebar caps the MR count at 9+ and shows it on mobile', true);
+    await page.goto(`${BASE}/repository/3/merge-requests`, { waitUntil: 'domcontentloaded' });
+    await expectSidebarCount('0');
+    check('sidebar shows zero open MRs', true);
   } catch (error) {
     check('repository overview', false, String(error));
   } finally {
@@ -2282,14 +2315,7 @@ try {
     return ids.length === expected.length && expected.every(id => ids.includes(id));
   }, { timeout: 5000 }, iids);
 
-  await Promise.all([
-    page.waitForRequest(req => {
-      const { pathname, searchParams } = new URL(req.url());
-      return pathname.endsWith('/api/v4/projects/1/merge_requests') &&
-        searchParams.get('scope') === 'created_by_me' && [null, 'all'].includes(searchParams.get('state'));
-    }, { timeout: 5000 }),
-    page.click('main ::-p-aria(Мои[role="button"])'),
-  ]);
+  await page.click('main [data-mr-list-filter="mine"]');
   await waitForRows([11, 12, 13]);
   check('Мои shows only authored MRs across all states', true);
 
@@ -2303,7 +2329,7 @@ try {
   await page.click(clearSearch);
   await page.type(search, '!2');
   await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('По вашему запросу ничего не найдено'), { timeout: 5000 });
-  await page.click('main ::-p-aria(Открытые[role="button"])');
+  await page.click('main [data-mr-list-filter="opened"]');
   await waitForRows([2]);
   await page.click(clearSearch);
   await waitForRows([1, 2, 3, 4, 5, 11]);
@@ -2317,7 +2343,7 @@ try {
   await page.waitForSelector(option, { timeout: 5000 });
   await page.click(option);
   await waitForRows([2]);
-  await page.click('main ::-p-aria(Закрытые[role="button"])');
+  await page.click('main [data-mr-list-filter="closed"]');
   await waitForRows([14]);
   await page.type(search, 'Replace sidebar');
   await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('По вашему запросу ничего не найдено'), { timeout: 5000 });
@@ -2326,7 +2352,7 @@ try {
   await page.click(authorFilter);
   await page.click('main ::-p-aria(Все авторы[role="button"])');
   await waitForRows([13, 14]);
-  await page.click('main ::-p-aria(Открытые[role="button"])');
+  await page.click('main [data-mr-list-filter="opened"]');
   await waitForRows([1, 2, 3, 4, 5, 11]);
   check('MR list finds an author by name and combines the author with state and title', true);
 } catch (error) {
@@ -5749,7 +5775,7 @@ try {
     const container = await page.waitForSelector(selector, { visible: true, timeout: 5000 });
     if (activeTab) {
       const current = await page.$$eval('.workbench-sections button[aria-current="page"]',
-        buttons => buttons.map(button => button.textContent.trim()));
+        buttons => buttons.map(button => button.querySelector('.workbench-section-label').textContent.trim()));
       check(`Only the ${activeTab} tab is active`, current.length === 1 && current[0] === activeTab);
       check(`${activeTab} navigation sits to the left of the content`,
         await page.$eval('.workbench-sections', nav => {

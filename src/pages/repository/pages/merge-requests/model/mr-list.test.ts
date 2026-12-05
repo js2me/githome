@@ -84,28 +84,36 @@ describe('MrList pagination', () => {
     });
     list.setSearchText('');
     list.setFilter('opened');
-    expect(getParams()).toMatchObject({
+    expect(getParams()).toBeNull();
+    const openedParams = vi
+      .mocked(createInfiniteGitlabQuery)
+      .mock.calls.at(-3)![0].params;
+    expect(openedParams()).toMatchObject({
       query: { state: 'opened', search: undefined, 'iids[]': undefined },
     });
   });
 
   it("restores the author's filter across states and clears the scope when leaving it", () => {
     const list = createList('/repository/1/merge-requests?state=mine&q=!42');
-    const getParams = vi.mocked(createInfiniteGitlabQuery).mock.lastCall![0]
+    const mineParams = vi
+      .mocked(createInfiniteGitlabQuery)
+      .mock.calls.at(-2)![0].params;
+    const otherParams = vi.mocked(createInfiniteGitlabQuery).mock.lastCall![0]
       .params;
 
     expect(list.activeFilter.id).toBe('mine');
-    expect(getParams()).toMatchObject({
+    expect(mineParams()).toMatchObject({
       path: '/projects/1/merge_requests',
       query: { scope: 'created_by_me', 'iids[]': '42' },
     });
-    expect(getParams()).not.toHaveProperty('query.state');
+    expect(mineParams()).not.toHaveProperty('query.state');
+    expect(otherParams()).toBeNull();
 
     list.setFilter('closed');
-    expect(getParams()).toMatchObject({
+    expect(otherParams()).toMatchObject({
       query: { state: 'closed', 'iids[]': '42' },
     });
-    expect(getParams()).not.toHaveProperty('query.scope');
+    expect(otherParams()).not.toHaveProperty('query.scope');
   });
 
   it('keeps the first page while loading more and combines subsequent pages', () => {
@@ -140,6 +148,9 @@ describe('MrList pagination', () => {
     );
     const getParams = vi.mocked(createInfiniteGitlabQuery).mock.lastCall![0]
       .params;
+    const [opened, mine] = vi
+      .mocked(createInfiniteGitlabQuery)
+      .mock.calls.slice(-3);
 
     expect(list.appliedAuthor).toBe('alice');
     expect(getParams()).toMatchObject({
@@ -147,7 +158,10 @@ describe('MrList pagination', () => {
     });
     list.setFilter('mine');
     expect(list.appliedAuthor).toBeUndefined();
-    expect(getParams()).not.toHaveProperty('query.author_username');
+    expect(mine[0].params()).not.toHaveProperty('query.author_username');
+    expect(opened[0].params()).toMatchObject({
+      query: { author_username: 'alice', state: 'opened', search: 'fix' },
+    });
 
     list.setFilter('merged');
     expect(getParams()).toMatchObject({
@@ -162,6 +176,35 @@ describe('MrList pagination', () => {
     expect(getParams()).toMatchObject({
       query: { author_username: undefined, state: 'merged', search: 'fix' },
     });
+  });
+
+  it('keeps independent counts for the open and authored lists on any tab', () => {
+    const opened = { ...query };
+    const mine: typeof query = {
+      ...query,
+      data: { pages: [] },
+      hasNextPage: false,
+    };
+    vi.mocked(createInfiniteGitlabQuery)
+      .mockReturnValueOnce(
+        opened as unknown as ReturnType<typeof createInfiniteGitlabQuery>,
+      )
+      .mockReturnValueOnce(
+        mine as unknown as ReturnType<typeof createInfiniteGitlabQuery>,
+      );
+    const list = createList('/repository/1/merge-requests?state=closed');
+
+    expect(list.getFilterCount('opened')).toBe(23);
+    expect(list.getFilterCount('mine')).toBe('—');
+    expect(list.getFilterCount('merged')).toBeNull();
+    mine.data.pages = [{ ...makePage(1, 0, false), total: 0 }];
+    list.setFilter('mine');
+    expect(list.getFilterCount('opened')).toBe(23);
+    expect(list.getFilterCount('mine')).toBe(0);
+    expect(list.mergeRequests).toHaveLength(0);
+    list.setFilter('opened');
+    expect(list.mergeRequests).toHaveLength(20);
+    expect(list.getFilterCount('mine')).toBe(0);
   });
 
   it('debounces account lookup and stops it when the picker closes', () => {

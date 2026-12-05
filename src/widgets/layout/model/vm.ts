@@ -10,6 +10,7 @@ import {
 } from '@/shared/api/forge/connection';
 import type { ForgeProvider } from '@/shared/api/forge/contracts';
 import type { GitLabProjectDC } from '@/shared/api/gitlab';
+import { createProjectOpenMergeRequestsPreviewQuery } from '@/shared/api/gitlab/queries/merge-requests/list';
 import {
   normalizeJiraBaseUrl,
   parseConnectionDraft,
@@ -24,6 +25,17 @@ export class LayoutVM extends WorkspaceVM {
   readonly refreshShortcut = new RefreshShortcut();
   readonly tabCommitUpdates = new TabCommitUpdates();
   readonly connectionUrlInput = createRef<HTMLInputElement>();
+  private readonly openMergeRequestsPreview =
+    createProjectOpenMergeRequestsPreviewQuery({
+      globals: this.globals,
+      abortSignal: this.unmountSignal,
+      params: () => {
+        const { projectId } = this;
+        return projectId === null || this.isMergeRequestDetailOpen
+          ? false
+          : { projectId };
+      },
+    });
 
   @observable accessor draftConnectionId: string | null = null;
   @observable accessor draftGitlabUrl = '';
@@ -149,6 +161,11 @@ export class LayoutVM extends WorkspaceVM {
   @computed
   get isMergeRequestDetailOpen() {
     return this.globals.routes.mergeRequest.isOpened;
+  }
+
+  @computed
+  get openMergeRequestCount() {
+    return this.openMergeRequestsPreview.data?.length;
   }
 
   @computed

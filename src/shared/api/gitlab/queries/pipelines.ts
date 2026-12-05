@@ -7,6 +7,10 @@ import type {
   GitLabPipelineSummaryDC,
   GitLabPipelineUserDC,
 } from '@/shared/api/gitlab/data-contracts';
+import {
+  getPipelineStageStatuses,
+  type PipelineStageStatus,
+} from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-statuses';
 import { gitlabApi } from '@/shared/api/gitlab/index';
 import {
   defineGitlabApiQuery,
@@ -199,3 +203,26 @@ export const createMergeRequestPipelinesQuery = defineInfiniteGitlabQuery<
   path: `/projects/${projectId}/merge_requests/${iid}/pipelines`,
   query: { per_page: 30 },
 }));
+
+export const createTagPipelinesQuery = defineGitlabQuery<
+  GitLabPipelineSummaryDC[],
+  { projectId: number; ref: string; sha?: string }
+>(({ projectId, ref, sha }) => ({
+  path: `/projects/${projectId}/pipelines`,
+  query: { scope: 'tags', ref, sha, order_by: 'id', sort: 'desc', per_page: 1 },
+}));
+
+export const createPipelineStageStatusesQuery = defineGitlabApiQuery<
+  PipelineStageStatus[],
+  { projectPath: string; pipelineId: number }
+>({
+  queryKey: ({ connection, projectPath, pipelineId }) => [
+    'pipeline-stage-statuses',
+    ...gitlabConnectionKey(connection),
+    projectPath,
+    pipelineId,
+  ],
+  queryFn: ({ connection, projectPath, pipelineId, signal }) =>
+    getPipelineStageStatuses(connection, projectPath, pipelineId, signal),
+  queryOptions: { staleTime: 10_000, refetchInterval: 15_000, retry: false },
+});

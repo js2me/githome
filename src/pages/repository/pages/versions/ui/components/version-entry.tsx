@@ -4,9 +4,8 @@ import { getLocale } from '@/shared/lib/i18n';
 type VersionEntryProps = {
   title: string;
   href?: string;
-  label?: string;
+  label?: ReactNode;
   date?: string | null;
-  protectedLabel?: string;
   children?: ReactNode;
 };
 
@@ -15,7 +14,6 @@ export const VersionEntry = ({
   href,
   label,
   date,
-  protectedLabel,
   children,
 }: VersionEntryProps) => (
   <li className="min-w-0 px-4 py-3">
@@ -33,7 +31,7 @@ export const VersionEntry = ({
         title
       )}
     </h3>
-    {(label || date || protectedLabel) && (
+    {(label || date) && (
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted text-xs">
         {label && <code className="wrap-anywhere">{label}</code>}
         {date && (
@@ -43,7 +41,6 @@ export const VersionEntry = ({
             })}
           </time>
         )}
-        {protectedLabel && <span>{protectedLabel}</span>}
       </div>
     )}
     {children}

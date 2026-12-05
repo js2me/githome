@@ -54,7 +54,8 @@ export class MrList {
     if (next) this.setFilter(next.id);
   });
   readonly authorFilterTrigger = createRef<HTMLButtonElement>();
-  mergeRequestsQuery;
+  private readonly countedQueries;
+  private readonly otherFilterQuery;
   authorSearchQuery;
   @observable accessor searchText: string;
   @observable accessor authorPickerOpen = false;
@@ -74,25 +75,37 @@ export class MrList {
       { once: true },
     );
 
-    this.mergeRequestsQuery = createProjectMergeRequestListQuery({
-      globals: params.globals,
-      abortSignal: params.unmountSignal,
-      params: () => {
-        const projectId = params.projectId;
-        if (
-          projectId === null ||
-          !params.globals.routes.mergeRequests.isOpened
-        ) {
-          return false;
-        }
+    const createListQuery = (resolveFilter: () => MrFilterId | null) =>
+      createProjectMergeRequestListQuery({
+        globals: params.globals,
+        abortSignal: params.unmountSignal,
+        params: () => {
+          const { projectId } = params;
+          const filter = resolveFilter();
+          if (
+            projectId === null ||
+            filter === null ||
+            !params.globals.routes.mergeRequests.isOpened
+          ) {
+            return false;
+          }
 
-        return {
-          projectId,
-          search: this.appliedSearch,
-          filter: this.activeFilter.id,
-          authorUsername: this.appliedAuthor,
-        };
-      },
+          return {
+            projectId,
+            search: this.appliedSearch,
+            filter,
+            authorUsername: filter === 'mine' ? undefined : this.author,
+          };
+        },
+      });
+
+    this.countedQueries = {
+      opened: createListQuery(() => 'opened'),
+      mine: createListQuery(() => 'mine'),
+    };
+    this.otherFilterQuery = createListQuery(() => {
+      const { id } = this.activeFilter;
+      return id === 'merged' || id === 'closed' ? id : null;
     });
     this.authorSearchQuery = createMergeRequestAuthorSearchQuery({
       globals: params.globals,
@@ -109,11 +122,16 @@ export class MrList {
   }
 
   @computed
-  get appliedAuthor() {
+  private get author() {
     const author = this.params.globals.query.data.author;
-    return this.activeFilter.id !== 'mine' && typeof author === 'string'
+    return typeof author === 'string'
       ? author.trim().replace(/^@/, '') || undefined
       : undefined;
+  }
+
+  @computed
+  get appliedAuthor() {
+    return this.activeFilter.id === 'mine' ? undefined : this.author;
   }
 
   @computed
@@ -134,11 +152,25 @@ export class MrList {
   }
 
   @computed
-  get resultCount() {
-    const pages = this.mergeRequestsQuery.data?.pages;
-    if (!pages?.length) return null;
-    const count = this.mergeRequests.length;
-    return pages[0].total ?? (this.canLoadMore ? `${count}+` : count);
+  private get mergeRequestsQuery() {
+    return this.queryForFilter(this.activeFilter.id);
+  }
+
+  private queryForFilter(filter: MrFilterId) {
+    return filter === 'opened' || filter === 'mine'
+      ? this.countedQueries[filter]
+      : this.otherFilterQuery;
+  }
+
+  getFilterCount(filter: MrFilterId) {
+    const alwaysVisible = filter === 'opened' || filter === 'mine';
+    if (!alwaysVisible && filter !== this.activeFilter.id) return null;
+    const query = this.queryForFilter(filter);
+    const pages = query.data?.pages;
+    if (!pages?.length) return alwaysVisible ? '—' : null;
+    if (pages[0].total !== null) return pages[0].total;
+    const count = pages.reduce((sum, page) => sum + page.items.length, 0);
+    return query.hasNextPage ? `${count}+` : count;
   }
 
   @computed

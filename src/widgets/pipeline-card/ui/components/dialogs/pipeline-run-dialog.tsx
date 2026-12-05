@@ -33,7 +33,7 @@ export const PipelineRunDialog = withPropsViewModel(
         pipelineId={pipelineId}
         pipeline={pipeline}
         kindLabel={labelKey && t(labelKey)}
-        manager={{ history, heading }}
+        manager={heading ? { history, heading } : undefined}
         description={
           (ref || sha || date || duration) && (
             <dl className="pipeline-manager-meta">

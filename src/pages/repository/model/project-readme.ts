@@ -38,10 +38,7 @@ export class ProjectReadmeModel {
         return { projectId, ref };
       },
       queryOptions: {
-        select: (data) =>
-          data
-            ? decodeProjectReadmeContent(data as GitLabProjectReadmeDC)
-            : null,
+        select: decodeProjectReadmeContent,
       },
     });
 

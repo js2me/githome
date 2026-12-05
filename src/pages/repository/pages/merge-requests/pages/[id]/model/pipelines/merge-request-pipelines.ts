@@ -5,9 +5,9 @@ import { pipelineProjectPath } from '@/shared/api/gitlab/endpoints/merge-request
 import {
   createBranchPipelinesQuery,
   createMergeRequestPipelinesQuery,
+  createPipelineStageStatusesQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
 import { MergeRequestEnvironments } from './merge-request-environments';
-import { createPipelineStageStatusesQuery } from './pipeline-stage-statuses';
 import {
   mergeRequestHeadSha,
   pipelineHistory,

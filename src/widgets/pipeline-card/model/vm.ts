@@ -30,9 +30,9 @@ interface PipelineRunPayload {
   labelKey?: MessageKey;
   lookupProject?: boolean;
   permissions: GitLabProjectDC['permissions'];
-  history: ReactNode;
-  historyRefreshing: boolean;
-  heading: string;
+  history?: ReactNode;
+  historyRefreshing?: boolean;
+  heading?: string;
   onRefreshHistory: () => void;
   onClose: () => void;
 }

@@ -45,6 +45,7 @@ export const ProjectSections = observer(() => {
     {
       label: t('common.mergeRequests'),
       icon: CodePullRequest,
+      count: model.openMergeRequestCount,
       current: routes.mergeRequests.isOpened,
       open: model.openMergeRequests,
     },

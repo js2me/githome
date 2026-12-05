@@ -14,6 +14,7 @@
     "dev": "vite",
     "dev:issues-demo": "node scripts/demo/issues-server.mjs",
     "dev:environments-demo": "node scripts/demo/environments-server.mjs",
+    "dev:versions-demo": "node scripts/demo/versions/server.mjs",
     "dev:electron": "cross-env ELECTRON=1 vite",
     "build": "cross-env WEB_ONLY=1 tsc && cross-env WEB_ONLY=1 vite build",
     "build:app": "cross-env ELECTRON=1 tsc && tsc -p tsconfig.node.json && cross-env ELECTRON=1 vite build",

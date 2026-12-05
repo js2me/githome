@@ -23,7 +23,7 @@ export const createMergeRequestPaletteQuery = defineGitlabQuery<
   },
 }));
 
-export const createRecentOpenMergeRequestsQuery = defineGitlabQuery<
+export const createProjectOpenMergeRequestsPreviewQuery = defineGitlabQuery<
   GitLabMergeRequestDC[],
   { projectId: number }
 >(({ projectId }) => ({
@@ -33,7 +33,8 @@ export const createRecentOpenMergeRequestsQuery = defineGitlabQuery<
     state: 'opened',
     order_by: 'updated_at',
     sort: 'desc',
-    per_page: 5,
+    // Ten results are enough to distinguish 9 from 9+ in the sidebar.
+    per_page: 10,
   },
 }));
 

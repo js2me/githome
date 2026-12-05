@@ -2,7 +2,7 @@ import { actionBound, computed } from 'mobx';
 import type { GitLabReviewRow } from '@/entities/gitlab-merge-requests';
 import { WorkspaceVM } from '@/features/workspace-navigation';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
-import { createRecentOpenMergeRequestsQuery } from '@/shared/api/gitlab/queries/merge-requests/list';
+import { createProjectOpenMergeRequestsPreviewQuery } from '@/shared/api/gitlab/queries/merge-requests/list';
 import { createRecentProjectPipelinesQuery } from '@/shared/api/gitlab/queries/pipelines';
 import type { RepositoryPageVM } from './vm';
 
@@ -12,7 +12,7 @@ export class RecentActivityVM extends WorkspaceVM<{}, RepositoryPageVM> {
     return projectId === null ? false : { projectId };
   }
 
-  readonly mergeRequests = createRecentOpenMergeRequestsQuery({
+  readonly mergeRequests = createProjectOpenMergeRequestsPreviewQuery({
     globals: this.globals,
     abortSignal: this.unmountSignal,
     params: () => this.queryParams,
@@ -28,7 +28,7 @@ export class RecentActivityVM extends WorkspaceVM<{}, RepositoryPageVM> {
   get mergeRequestRows(): GitLabReviewRow[] {
     const project = this.parentViewModel.project;
     if (!project) return [];
-    return (this.mergeRequests.data ?? []).map((request) => ({
+    return (this.mergeRequests.data ?? []).slice(0, 5).map((request) => ({
       ...request,
       project_id: project.id,
       projectPath: project.path_with_namespace,

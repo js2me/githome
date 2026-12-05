@@ -11,14 +11,32 @@ const decodeGitLabBase64Content = (value: string) => {
 };
 
 export const decodeProjectReadmeContent = (
-  readme: GitLabProjectReadmeDC,
-): GitLabProjectReadmeDC => ({
-  ...readme,
-  content:
-    readme.encoding === 'base64'
-      ? decodeGitLabBase64Content(readme.content)
-      : readme.content,
-});
+  value: unknown,
+): GitLabProjectReadmeDC | null => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { content, encoding, file_name, file_path } = value as Record<
+    string,
+    unknown
+  >;
+  if (typeof content !== 'string') return null;
+  const name =
+    typeof file_name === 'string' && file_name
+      ? file_name
+      : (typeof file_path === 'string' && file_path.split('/').at(-1)) ||
+        'README.md';
+
+  try {
+    return {
+      file_name: name,
+      file_path: typeof file_path === 'string' && file_path ? file_path : name,
+      content:
+        encoding === 'base64' ? decodeGitLabBase64Content(content) : content,
+      ...(typeof encoding === 'string' ? { encoding } : {}),
+    };
+  } catch {
+    return null;
+  }
+};
 
 export const README_FALLBACK_PATHS = [
   'README.md',
@@ -67,24 +85,22 @@ export const getProjectReadme = async (
 
   try {
     const response = await gitlabFetch(connection, readmePath, signal);
-    const readme = (await response.json()) as GitLabProjectReadmeDC;
-    return decodeProjectReadmeContent(readme);
-  } catch {
-    const refsToTry = ref ? [ref, 'HEAD'] : ['HEAD'];
+    const readme = decodeProjectReadmeContent(await response.json());
+    if (readme) return readme;
+  } catch {}
 
-    for (const nextRef of refsToTry) {
-      const readme = await fetchProjectReadmeFromFile(
-        connection,
-        projectId,
-        nextRef,
-        signal,
-      );
+  const refsToTry = ref ? [ref, 'HEAD'] : ['HEAD'];
 
-      if (readme) {
-        return readme;
-      }
-    }
+  for (const nextRef of refsToTry) {
+    const readme = await fetchProjectReadmeFromFile(
+      connection,
+      projectId,
+      nextRef,
+      signal,
+    );
 
-    return null;
+    if (readme) return readme;
   }
+
+  return null;
 };
