@@ -6,6 +6,7 @@ import {
   CodePullRequest,
   Layers,
   Persons,
+  Tag,
   Timeline,
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
@@ -34,6 +35,12 @@ export const ProjectSections = observer(() => {
       icon: Code,
       current: routes.files.isOpened,
       open: model.openFiles,
+    },
+    {
+      label: t('versions.title'),
+      icon: Tag,
+      current: routes.versions.isOpened,
+      open: model.openVersions,
     },
     {
       label: t('common.mergeRequests'),

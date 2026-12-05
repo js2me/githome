@@ -18,6 +18,7 @@ import { MergeRequestPage } from './components/routes/merge-request-page';
 import { MergeRequestsPage } from './components/routes/merge-requests-page';
 import { PipelinesPage } from './components/routes/pipelines-page';
 import { TeamPage } from './components/routes/team-page';
+import { VersionsPage } from './components/routes/versions-page';
 
 export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
   const project = model.project;
@@ -36,6 +37,7 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
   return (
     <RouteViewGroup suspense fallback={null}>
       <RouteView route={model.globals.routes.files} view={FilesPage} />
+      <RouteView route={model.globals.routes.versions} view={VersionsPage} />
       <RouteView
         route={model.globals.routes.mergeRequests}
         view={MergeRequestsPage}

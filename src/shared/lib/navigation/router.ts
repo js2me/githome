@@ -16,6 +16,7 @@ export interface RouterParams {
 const defineRoutes = () => {
   const repository = createRoute('/repository/:projectId', { exact: false });
   const files = repository.extend('/files', { exact: true });
+  const versions = repository.extend('/tags-and-releases', { exact: true });
   const mergeRequests = repository.extend('/merge-requests', { exact: true });
   const mergeRequest = mergeRequests.extend('/:mergeRequestIid', {
     exact: true,
@@ -48,6 +49,7 @@ const defineRoutes = () => {
     group: createRoute('/group/:groupPath', { exact: true }),
     repository,
     files,
+    versions,
     mergeRequests,
     mergeRequest,
     issues,

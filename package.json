@@ -35,6 +35,7 @@
     "check:browser:workspace": "node scripts/browser/workspace-accounts.mjs",
     "check:browser:team": "node scripts/browser/team/check.mjs",
     "check:browser:issues": "node scripts/browser-issues-check.mjs",
+    "check:browser:versions": "node scripts/browser/versions/check.mjs",
     "check:browser:forge": "node scripts/browser-forge-check.mjs",
     "postinstall": "node node_modules/electron/install.js",
     "link:debug:packages": "npx --yes packalink"
