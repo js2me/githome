@@ -695,6 +695,9 @@ const route = (url, postData, token, method) => {
     return projects.find((pr) => pr.id === id) ?? projects[0];
   }
   if (perfFixture && p.endsWith('/155/discussions')) return perfFixture.discussions;
+  if (p.endsWith('/155/diffs_metadata.json')) {
+    return { size: 608, real_size: '608', added_lines: 6322, removed_lines: 7065, render_overflow_warning: false };
+  }
   if (perfFixture && p.endsWith('/155/diffs_batch.json')) return { diff_files: perfFixture.files };
   if (p.endsWith('/diffs_batch.json')) {
     if (reviewCardOnly && p.includes('/4/')) {
@@ -1935,8 +1938,11 @@ const checkProgressiveDiffs = async () => {
     check('the first 100 files and diffs are usable while GitLab is still sending the rest',
       await page.$eval(`${tree} .changes-file-tree__header .changes-file-tree__count`, el => el.textContent.trim()) === '100' &&
       await page.$$eval('.git-diff > article', files => files.length) === 100);
-    check('MR header does not show partial totals as final',
-      !await page.$('.mr-header-diff-stats'));
+    const headerStats = '.mr-header-diff-stats';
+    await page.waitForSelector(headerStats);
+    check('MR header shows GitLab totals before the remaining patches load',
+      await page.$eval(headerStats, el =>
+        [...el.querySelectorAll('span')].map(span => span.textContent).join(' ') === '608 файлов +6322 −7065'));
 
     const firstDiff = '.mr-overview-changes .git-diff > article:first-of-type';
     await page.$eval(firstDiff, article => article.scrollIntoView({ block: 'start' }));
@@ -1993,10 +1999,10 @@ const checkProgressiveDiffs = async () => {
         document.querySelectorAll('.git-diff > article').length === 255 &&
         document.querySelector('.changes-file-tree__header .changes-file-tree__count')?.textContent.trim() === '255');
       check('later diff pages extend the file tree without replacing the first page', true);
-      check('MR header shows diff totals without an updated timestamp',
-        await page.$eval('.mr-header-diff-stats', el =>
+      check('MR header keeps GitLab totals after the remaining patches load',
+        await page.$eval(headerStats, el =>
           !el.closest('header')?.textContent.includes('Обновлён') &&
-          [...el.querySelectorAll('span')].map(span => span.textContent).join(' ') === '255 файлов +256 −255'));
+          [...el.querySelectorAll('span')].map(span => span.textContent).join(' ') === '608 файлов +6322 −7065'));
       await waitForDiffFindStatus('2 / 508');
       const { before, after, statuses } = await tracker.evaluate(tracker => {
         tracker.observer.disconnect();

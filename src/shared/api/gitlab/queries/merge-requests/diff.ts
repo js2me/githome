@@ -6,6 +6,7 @@ import type {
   GitLabMergeRequestVersionDC,
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
+import { getMergeRequestDiffStats } from '@/shared/api/gitlab/endpoints/merge-requests/get-merge-request-diff-stats';
 import { gitlabApi } from '@/shared/api/gitlab/index';
 import {
   defineGitlabApiQuery,
@@ -29,6 +30,26 @@ export const createMergeRequestVersionsQuery = defineGitlabApiQuery<
       connection,
       project,
       mergeRequestIid,
+      signal,
+    ),
+});
+
+export const createMergeRequestDiffStatsQuery = defineGitlabApiQuery<
+  Awaited<ReturnType<typeof getMergeRequestDiffStats>>,
+  {
+    project: GitLabProjectDC;
+    mergeRequestIid: number;
+    revision: string;
+    version: GitLabMergeRequestVersionDC | null;
+  }
+>({
+  queryKey: ({ revision }) => ['merge-request-diff-stats', revision],
+  queryFn: ({ connection, project, mergeRequestIid, version, signal }) =>
+    getMergeRequestDiffStats(
+      connection,
+      project,
+      mergeRequestIid,
+      version?.id ?? null,
       signal,
     ),
 });

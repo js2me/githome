@@ -8,6 +8,7 @@ import type {
 import { gitlabApi } from '@/shared/api/gitlab';
 import {
   createMergeRequestChangesQuery,
+  createMergeRequestDiffStatsQuery,
   createMergeRequestVersionsQuery,
 } from '@/shared/api/gitlab/queries/merge-requests/diff';
 import { t } from '@/shared/lib/i18n';
@@ -30,6 +31,7 @@ export interface MergeRequestGitDiffParams {
 
 export class MergeRequestGitDiff {
   changesQuery;
+  private readonly diffStatsQuery;
   versionsQuery;
 
   @observableRef private accessor selection: {
@@ -56,7 +58,7 @@ export class MergeRequestGitDiff {
       },
     });
 
-    this.changesQuery = createMergeRequestChangesQuery({
+    const diffQueryOptions = {
       globals: options.globals,
       abortSignal: options.abortSignal,
       params: () => {
@@ -74,7 +76,9 @@ export class MergeRequestGitDiff {
           detail: version ? null : options.getMergeRequestDetail(),
         };
       },
-    });
+    } satisfies Parameters<typeof createMergeRequestChangesQuery>[0];
+    this.changesQuery = createMergeRequestChangesQuery(diffQueryOptions);
+    this.diffStatsQuery = createMergeRequestDiffStatsQuery(diffQueryOptions);
 
     reaction(
       () => this.scope,
@@ -143,6 +147,9 @@ export class MergeRequestGitDiff {
 
   @computed
   get diffStats() {
+    const stats = this.diffStatsQuery.data;
+    if (stats) return stats;
+
     const changes = this.changes;
     if (!changes) return null;
     return getMrDiffStats(
@@ -237,6 +244,7 @@ export class MergeRequestGitDiff {
   invalidate() {
     return Promise.all([
       this.changesQuery.invalidate(),
+      this.diffStatsQuery.invalidate(),
       this.versionsQuery.invalidate(),
     ]);
   }
