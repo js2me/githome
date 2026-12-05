@@ -1,5 +1,7 @@
 import { actionBound, observable, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
+import { onAppBack } from '@/shared/lib/navigation/app-back';
+import { connectPickerSwipe, mobileWorkspacePickerQuery } from './picker-swipe';
 
 const rowSelector = '[data-workbench-row]';
 const optionSelector = 'button[data-workbench-option]:not(:disabled)';
@@ -16,12 +18,30 @@ export class WorkbenchPickerModel {
     },
   });
   @observable accessor expanded = false;
+  private readonly mobileLayout = window.matchMedia(mobileWorkspacePickerQuery);
+  @observable accessor isMobile = this.mobileLayout.matches;
 
   private readonly isMac = /Mac|iPad|iPhone/.test(navigator.platform);
   readonly keyShortcut = this.isMac ? 'Meta+Shift+E' : 'Control+Shift+E';
   readonly shortcutHint = this.isMac ? '⌘⇧E' : 'Ctrl+Shift+E';
 
   connect(count: () => number, signal: AbortSignal) {
+    this.mobileLayout.addEventListener('change', this.updateLayout, { signal });
+    connectPickerSwipe(
+      {
+        root: () => this.root.current,
+        isMobile: () => this.isMobile,
+        isOpen: () => this.expanded,
+        open: this.openAndFocus,
+        close: this.closeAndFocus,
+      },
+      signal,
+    );
+    onAppBack(() => {
+      if (!this.isMobile || !this.expanded) return false;
+      this.closeAndFocus();
+      return true;
+    }, signal);
     reaction(
       count,
       (value) => {
@@ -73,14 +93,24 @@ export class WorkbenchPickerModel {
           this.moveFocus(event, event.key);
           return;
         }
-        if (event.key !== 'Escape') return;
-        if (this.root.current?.contains(document.activeElement)) {
+        if (event.key !== 'Escape' || document.querySelector('dialog[open]')) {
+          return;
+        }
+        if (
+          this.isMobile ||
+          this.root.current?.contains(document.activeElement)
+        ) {
           event.preventDefault();
           this.closeAndFocus();
         } else this.setExpanded(false);
       },
       { signal },
     );
+  }
+
+  @actionBound private updateLayout(event: MediaQueryListEvent) {
+    this.isMobile = event.matches;
+    this.setExpanded(false);
   }
 
   private moveFocus(
@@ -185,7 +215,11 @@ export class WorkbenchPickerModel {
     const panel = nav.getBoundingClientRect();
     // Client sizes are unscaled, even while the panel opens with a transform.
     const scale = panel.height / nav.offsetHeight || 1;
-    const start = panel.top + (nav.clientTop + 2) * scale;
+    const heading = this.isMobile
+      ? nav.querySelector<HTMLElement>('.workspace-drawer-heading')
+      : null;
+    const start =
+      panel.top + (nav.clientTop + (heading?.offsetHeight ?? 0) + 2) * scale;
     const end = start + (nav.clientHeight - 4) * scale;
     if (top < start) nav.scrollTop += (top - start) / scale;
     else if (bottom > end) nav.scrollTop += (bottom - end) / scale;

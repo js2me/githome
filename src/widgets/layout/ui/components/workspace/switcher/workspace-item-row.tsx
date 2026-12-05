@@ -63,13 +63,17 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
         {isIssue && (
           <CircleExclamation className="size-3.5 shrink-0" aria-hidden />
         )}
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        {isMergeRequestNavItem(item) && (
-          <WorkspaceMrStatuses
-            status={item.payload.status}
-            review={model.reviewFor(item.id)}
-          />
-        )}
+        <span className="workspace-tree-label contents">
+          <span className="workspace-tree-title min-w-0 flex-1 truncate">
+            {label}
+          </span>
+          {isMergeRequestNavItem(item) && (
+            <WorkspaceMrStatuses
+              status={item.payload.status}
+              review={model.reviewFor(item.id)}
+            />
+          )}
+        </span>
       </button>
       <button
         className="mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-fg-muted transition hover:bg-black/5 hover:text-fg-default focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 dark:hover:bg-white/10"

@@ -76,7 +76,7 @@ export function WorkspaceMrStatuses({
 
   if (!badges.length) return null;
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
+    <span className="workspace-tree-statuses flex shrink-0 items-center gap-1.5">
       {badges.map(({ Icon, label, color }) => (
         <span key={label} title={label} className={cn('inline-flex', color)}>
           <Icon className="size-3.5" aria-hidden />

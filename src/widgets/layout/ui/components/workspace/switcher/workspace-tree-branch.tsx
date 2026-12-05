@@ -82,16 +82,20 @@ export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
           }}
         >
           <Icon className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">{label}</span>
-          {account && !isNamespace && (
-            <span className="max-w-24 truncate text-fg-muted">{account}</span>
-          )}
+          <span className="workspace-tree-label contents">
+            <span className="workspace-tree-title truncate">{label}</span>
+            {account && !isNamespace && (
+              <span className="workspace-tree-account max-w-24 truncate text-fg-muted">
+                {account}
+              </span>
+            )}
+          </span>
         </button>
       </div>
       <ul
         id={childrenId}
         hidden={!expanded}
-        className="m-0 ml-2.5 list-none space-y-0.5 border-[var(--glass-border)] border-l pl-1.5"
+        className="workspace-tree-children m-0 ml-2.5 list-none space-y-0.5 border-[var(--glass-border)] border-l pl-1.5"
       >
         {expanded &&
           (isNamespace

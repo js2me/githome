@@ -1,9 +1,10 @@
-import { ChevronDown, Layers } from '@gravity-ui/icons';
+import { ChevronDown, Layers, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { type ReactNode, useId } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import type { WorkbenchPickerModel } from '../../model/picker';
+import './picker.css';
 
 export const WorkbenchPicker = observer(function WorkbenchPicker({
   model,
@@ -17,6 +18,7 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
   const navigationId = useId();
   const {
     expanded: isExpanded,
+    isMobile,
     root,
     trigger,
     navigation,
@@ -30,14 +32,16 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
       ref={root}
       aria-label={t('navigation.workspace')}
       data-expanded={isExpanded}
+      data-mobile={isMobile || undefined}
       className="workbench-picker"
       onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse') {
+        if (!isMobile && event.pointerType === 'mouse') {
           setExpanded(true);
         }
       }}
       onPointerLeave={(event) => {
         if (
+          !isMobile &&
           event.pointerType === 'mouse' &&
           !event.currentTarget.querySelector('nav :focus-visible')
         ) {
@@ -45,7 +49,10 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
         }
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
+        if (
+          !event.currentTarget.contains(event.relatedTarget) &&
+          (!isMobile || event.relatedTarget)
+        ) {
           setExpanded(false);
         }
       }}
@@ -58,12 +65,12 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
         )}
         type="button"
         aria-expanded={isExpanded}
-        aria-controls={isExpanded ? navigationId : undefined}
+        aria-controls={isExpanded || isMobile ? navigationId : undefined}
         aria-label={t('navigation.workspace')}
         aria-keyshortcuts={model.keyShortcut}
         title={`${t('navigation.workspace')} (${model.shortcutHint})`}
         onClick={(event) => {
-          if (event.detail === 0) openAndFocus();
+          if (isMobile || event.detail === 0) openAndFocus();
           else setExpanded(true);
         }}
       >
@@ -86,14 +93,43 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
         />
       </button>
 
-      {isExpanded && (
+      {isMobile && (
+        <button
+          type="button"
+          className="workspace-drawer-backdrop"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={closeAndFocus}
+        />
+      )}
+      {(isExpanded || isMobile) && (
         <nav
-          ref={navigation}
+          ref={isExpanded ? navigation : undefined}
           id={navigationId}
           tabIndex={-1}
+          aria-hidden={!isExpanded || undefined}
           aria-label={t('navigation.navigationTree')}
-          className="glass-overlay absolute top-full left-0 -mt-px flex max-h-[min(55dvh,24rem)] w-[26rem] max-w-[calc(100vw-3rem)] origin-top-left flex-col gap-3 overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl rounded-tl-none p-3 motion-safe:starting:scale-y-95 motion-safe:starting:opacity-0 motion-safe:transition-[opacity,scale] motion-safe:duration-150"
+          className={cn(
+            'workbench-picker-panel glass-overlay flex flex-col gap-3 overflow-y-auto overflow-x-hidden overscroll-contain p-3',
+            !isMobile &&
+              'absolute top-full left-0 -mt-px max-h-[min(55dvh,24rem)] w-[26rem] max-w-[calc(100vw-3rem)] origin-top-left rounded-2xl rounded-tl-none motion-safe:starting:scale-y-95 motion-safe:starting:opacity-0 motion-safe:transition-[opacity,scale] motion-safe:duration-150',
+          )}
         >
+          {isMobile && (
+            <div className="workspace-drawer-heading">
+              <span className="font-semibold text-sm">
+                {t('navigation.workspace')}
+              </span>
+              <button
+                type="button"
+                className="glass-control grid size-11 cursor-pointer place-items-center rounded-md"
+                aria-label={t('common.close')}
+                onClick={closeAndFocus}
+              >
+                <Xmark className="size-4" aria-hidden />
+              </button>
+            </div>
+          )}
           {renderTree(closeAndFocus)}
         </nav>
       )}

@@ -242,6 +242,101 @@ try {
     assert.equal(await page.evaluate(() => window.androidMinimized), false);
   };
 
+  const workspaceTrigger = '.workbench-picker .workbench-picker-button';
+  const workspacePopup = '.workbench-picker nav[aria-label="Navigation tree"]';
+
+  const createDrag = async () => {
+    const input = await page.createCDPSession();
+    return async (x, y, dx, dy, releaseDelay = 0, beforeRelease) => {
+      await input.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x, y }],
+      });
+      try {
+        for (let step = 1; step <= 8; step++) {
+          await new Promise(resolve => setTimeout(resolve, 20));
+          await input.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x: x + dx * step / 8, y: y + dy * step / 8 }],
+          });
+        }
+        if (releaseDelay) await new Promise(resolve => setTimeout(resolve, releaseDelay));
+        await beforeRelease?.();
+      } finally {
+        await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    };
+  };
+
+  const checkWorkspaceDrawer = async (drag) => {
+    stage = 'open and dismiss the workspace drawer from the right edge on mobile';
+    const workspaceExpanded = () => page.$eval(workspaceTrigger, trigger => trigger.getAttribute('aria-expanded') === 'true');
+    const drawerHidden = () => page.waitForSelector(workspacePopup, { hidden: true });
+    const drawerOpen = () => page.waitForFunction(selector =>
+      Math.abs(document.querySelector(selector)?.getBoundingClientRect().right - innerWidth) < 1,
+    {}, workspacePopup);
+    await drag(255, 190, -105, 5);
+    await drag(325, 190, 0, -80);
+    await drag(325, 190, -30, 0);
+    assert.equal(await workspaceExpanded(), false);
+    await drawerHidden();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await drag(325, 190, -105, 5, 0, async () => {
+      assert.equal(await workspaceExpanded(), false);
+      assert.ok(await page.$eval(workspacePopup, pane =>
+        getComputedStyle(pane).visibility === 'visible' &&
+        Math.abs(innerWidth - pane.getBoundingClientRect().left - 105) < 2));
+    });
+    await drawerOpen();
+    assert.equal(await workspaceExpanded(), true);
+    assert.equal(await page.$eval('#mr-files-pane', pane => pane.dataset.mobileOpen), 'false');
+    await drag(130, 190, 115, 4);
+    await drawerHidden();
+    assert.equal(await workspaceExpanded(), false);
+    assert.equal(page.url(), url(reviewPath, 'alpha'));
+
+    await page.tap(workspaceTrigger);
+    await drawerOpen();
+    await page.touchscreen.tap(16, 190);
+    await drawerHidden();
+    await page.tap(workspaceTrigger);
+    await drawerOpen();
+    await pressAndroidBack(true);
+    await drawerHidden();
+    assert.equal(page.url(), url(reviewPath, 'alpha'));
+
+    stage = 'fit the workspace tree and touch targets on a narrow phone';
+    const viewport = page.viewport();
+    try {
+      await page.setViewport({ ...viewport, width: 320 });
+      await page.tap(workspaceTrigger);
+      await drawerOpen();
+      const mobileLayout = await page.$eval(workspacePopup, pane => {
+        const summary = pane.querySelector('.workspace-drawer-heading');
+        const title = pane.querySelector('[data-workbench-option="tab"] .workspace-tree-title');
+        const originalTitle = title.textContent;
+        const originalHeight = title.offsetHeight;
+        title.textContent = 'VeryLongMergeRequestTitle'.repeat(5);
+        const wraps = title.offsetHeight > originalHeight && title.scrollWidth <= title.clientWidth;
+        const fits = pane.scrollWidth <= pane.clientWidth;
+        title.textContent = originalTitle;
+        return {
+          fits,
+          wraps,
+          stickyHeading: getComputedStyle(summary).position === 'sticky',
+          touchTargets: Array.from(pane.querySelectorAll('button'), button =>
+            button.getBoundingClientRect())
+            .every(({ width, height }) => width >= 44 && height >= 44),
+        };
+      });
+      assert.deepEqual(mobileLayout, { fits: true, wraps: true, stickyHeading: true, touchTargets: true });
+      await page.tap(`${workspacePopup} .workspace-drawer-heading button`);
+      await drawerHidden();
+    } finally {
+      await page.setViewport(viewport);
+    }
+  };
+
   const checkAndroidFileBack = async () => {
     stage = 'close a mobile repository file before going back in history';
     const mobileFile = 'main button[aria-label="Back to file list"]';
@@ -280,6 +375,26 @@ try {
     await checkAndroidFileBack();
     assert.deepEqual(errors, []);
     console.log('✓ Android Back closes Files before navigating, with or without browser history');
+    await browser.close();
+    process.exit(0);
+  }
+
+  if (process.env.GITHOME_WORKSPACE_DRAWER === '1') {
+    await installAndroidBridge();
+    await page.goto(url(reviewPath, 'alpha'));
+    await heading('Review alpha');
+    await page.hover(workspaceTrigger);
+    await page.waitForSelector(workspacePopup, { visible: true });
+    assert.ok(await page.$eval(workspacePopup, pane =>
+      pane.getBoundingClientRect().top >= pane.closest('aside').getBoundingClientRect().bottom - 1));
+    await page.mouse.move(1000, 100);
+    await page.waitForSelector(workspacePopup, { hidden: true });
+    await page.setViewport({ width: 390, height: 780, isMobile: true, hasTouch: true });
+    await page.goto(url(reviewPath, 'alpha'));
+    await heading('Review alpha');
+    await checkWorkspaceDrawer(await createDrag());
+    assert.deepEqual(errors, []);
+    console.log('✓ Workspace keeps the desktop dropdown and fits the mobile drawer at 320–390px');
     await browser.close();
     process.exit(0);
   }
@@ -333,8 +448,6 @@ try {
   assert.equal(await page.$(`${tab('Review beta')} .workbench-tab-notice`), null);
 
   stage = 'navigate workspace groups, projects and tabs with the arrow keys';
-  const workspaceTrigger = '.workbench-picker .workbench-picker-button';
-  const workspacePopup = '.workbench-picker nav[aria-label="Navigation tree"]';
   const option = (title) => `${workspacePopup} button[title^="${title}"]`;
   const betaGroup = 'team · beta.gitlab.test';
   const betaProject = 'team/demo · beta.gitlab.test';
@@ -525,25 +638,7 @@ try {
   await heading('Review alpha');
 
   stage = 'open the mobile file tree with a short swipe past the Android Back area';
-  const input = await page.createCDPSession();
-  const drag = async (x, y, dx, dy, releaseDelay = 0) => {
-    await input.send('Input.dispatchTouchEvent', {
-      type: 'touchStart', touchPoints: [{ x, y }],
-    });
-    try {
-      for (let step = 1; step <= 8; step++) {
-        await new Promise(resolve => setTimeout(resolve, 20));
-        await input.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{ x: x + dx * step / 8, y: y + dy * step / 8 }],
-        });
-      }
-      if (releaseDelay) await new Promise(resolve => setTimeout(resolve, releaseDelay));
-    } finally {
-      await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    }
-    await new Promise(resolve => setTimeout(resolve, 100));
-  };
+  const drag = await createDrag();
   const files = '#mr-files-pane';
   await page.waitForSelector(files);
   await drag(84, 190, 80, 12, 160);
@@ -552,6 +647,8 @@ try {
   await page.waitForSelector(files, { hidden: true });
   await drag(120, 190, 90, 12);
   assert.equal(await page.$eval(files, pane => pane.dataset.mobileOpen), 'false');
+
+  await checkWorkspaceDrawer(drag);
 
   stage = 'pull down to refresh live MR data without navigating';
   const pull = (dx, dy) => drag(195, 230, dx, dy);
