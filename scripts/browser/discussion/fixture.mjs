@@ -163,6 +163,17 @@ export const createFixture = () => {
     writes,
     historyReads,
     get reviewNote() { return reviewNote; },
+    addRoutineUpdates() {
+      const updates = ['added 1 commit\n\n* abc123 - Update dependencies', 'changed title from `Old` to `New`'];
+      return updates.map((text, index) => {
+        const id = nextReplyId++;
+        const timestamp = new Date(Date.parse(systemTimeline.at(-1).date) + (index + 1) * 60_000).toISOString();
+        discussions.push(thread(id, text, undefined, {
+          system: true, author, created_at: timestamp, updated_at: timestamp,
+        }));
+        return id;
+      });
+    },
     resolveAllThreads() {
       for (const { notes } of discussions)
         for (const note of notes)

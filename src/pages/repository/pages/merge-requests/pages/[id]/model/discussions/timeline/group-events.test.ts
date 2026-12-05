@@ -23,6 +23,63 @@ const event = (
 });
 
 describe('discussion event stacks', () => {
+  it('collapses neighboring routine notes with distinct bodies only when enabled', () => {
+    const discussions = [
+      event(
+        1,
+        'added 1 commit\n\n* abc123 - Update dependencies\n\n[Compare with previous version](/diffs)',
+      ),
+      event(2, 'added 2 commits\n\n* def456 - Fix layout'),
+      event(3, 'changed title from `Draft: Old` to `New`'),
+      event(4),
+      event(5, 'mentioned in merge request group/project!20'),
+    ];
+
+    expect(groupDiscussionEvents(discussions, true)).toEqual([
+      {
+        kind: 'system-stack',
+        id: '1',
+        notes: discussions.map(({ notes }) => notes[0]),
+        routine: true,
+      },
+    ]);
+    expect(groupDiscussionEvents(discussions, false)).toEqual(
+      discussions.map((discussion) => ({
+        kind: 'discussion',
+        id: discussion.id,
+        discussion,
+      })),
+    );
+  });
+
+  it('keeps comments, reviews and threads with replies between routine groups', () => {
+    const comment = event(2, 'added 1 commit', { system: false });
+    const withReply = event(6);
+    withReply.notes.push(comment.notes[0]);
+    const entries = groupDiscussionEvents(
+      [
+        event(1, 'added 1 commit'),
+        comment,
+        event(3),
+        event(4, 'approved this merge request'),
+        event(5, 'changed title from old to new'),
+        withReply,
+        event(7, 'mentioned in [issue #2](/issues/2)'),
+      ],
+      true,
+    );
+
+    expect(entries.map(({ kind, id }) => [kind, id])).toEqual([
+      ['system-stack', '1'],
+      ['discussion', '2'],
+      ['system-stack', '3'],
+      ['discussion', '4'],
+      ['system-stack', '5'],
+      ['discussion', '6'],
+      ['discussion', '7'],
+    ]);
+  });
+
   it('combines neighboring events with the same action across authors', () => {
     const first = event(1, description, { author: { name: 'Bot' } });
     const second = event(2, description, { author: { name: 'Reviewer' } });

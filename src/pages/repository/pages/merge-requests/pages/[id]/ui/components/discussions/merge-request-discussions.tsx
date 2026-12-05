@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import type { GitLabDiscussionDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
+import { collapseRoutineDiscussionEventsKey } from '@/shared/lib/storage';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { DiscussionScrollTarget } from '../../../model/changes/reviewed-files/discussion-cursor';
 import { groupDiscussionEvents } from '../../../model/discussions/timeline/group-events';
@@ -24,12 +25,16 @@ export const MergeRequestDiscussions = observer(
 
     return (
       <ol className="mr-discussion-timeline">
-        {groupDiscussionEvents(discussions).map((entry) =>
+        {groupDiscussionEvents(
+          discussions,
+          collapseRoutineDiscussionEventsKey.value,
+        ).map((entry) =>
           entry.kind === 'system-stack' ? (
             <DiscussionSystemEventStack
-              key={entry.id}
+              key={entry.routine ? `routine:${entry.id}` : entry.id}
               notes={entry.notes}
               markdownScope={threadProps.markdownScope}
+              routine={entry.routine}
             />
           ) : (
             <li

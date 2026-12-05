@@ -29,6 +29,7 @@ const getPlainAction = (body: string) => {
 export class DiscussionSystemEventStackVM extends VM<{
   notes: readonly GitLabNoteDC[];
   markdownScope: GitlabMarkdownScope;
+  routine?: true;
 }> {
   @observable accessor expanded = false;
 
@@ -37,6 +38,7 @@ export class DiscussionSystemEventStackVM extends VM<{
   }
 
   @computed get action() {
+    if (this.payload.routine) return t('discussion.routineEvents');
     return (
       getPlainAction(this.lastNote?.body ?? '') || t('discussion.systemEvents')
     );

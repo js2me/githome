@@ -19,6 +19,11 @@ export const resolveOwnThreadsOnApprovalKey = appStorage.key(
   false,
 );
 
+export const collapseRoutineDiscussionEventsKey = appStorage.key(
+  'collapse-routine-discussion-events',
+  false,
+);
+
 export const connectionsKey = appStorage.key<ConnectionsStorage>(
   'connections',
   {

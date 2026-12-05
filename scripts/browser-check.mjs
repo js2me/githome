@@ -59,6 +59,7 @@
  */
 import puppeteer from 'puppeteer-core';
 import { checkDiscussion } from './browser/discussion/check.mjs';
+import { checkCompactDiscussion } from './browser/discussion/compact-check.mjs';
 import { checkGroupTreeColumns } from './browser/group/check-tree-columns.mjs';
 import { checkGroupTreeKeyboard } from './browser/group/check-tree-keyboard.mjs';
 import { checkHistoryGestures } from './browser/history-gestures.mjs';
@@ -1025,6 +1026,7 @@ const browser = await puppeteer.launch({
 
 if (!reviewPerf && !jobTraceOnly && !jobDiscussionOnly && !pipelineParityOnly && !pipelineKeyboardOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly && !mrMetadataOnly && !paletteOnly) {
 await checkDiscussion({ browser, base: BASE, check });
+await checkCompactDiscussion({ browser, base: BASE, check });
 try {
   await checkHistoryGestures({ browser, base: BASE, check });
 } catch (error) {

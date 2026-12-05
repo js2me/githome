@@ -22,7 +22,10 @@ import {
   reviewMessageEmojiKey,
   reviewMessageTextKey,
 } from '@/shared/lib/reviewed-files/message-settings';
-import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
+import {
+  collapseRoutineDiscussionEventsKey,
+  resolveOwnThreadsOnApprovalKey,
+} from '@/shared/lib/storage';
 import type { SystemLinksState } from '@/shared/lib/system-links/types';
 import type { ThemePreference } from '@/shared/lib/theme/theme-manager';
 import type { Globals } from '@/shared/model/globals';
@@ -181,6 +184,16 @@ export class AppSettings {
   @actionBound
   setResolveOwnThreadsOnApproval(enabled: boolean) {
     resolveOwnThreadsOnApprovalKey.value = enabled;
+  }
+
+  @computed
+  get collapseRoutineDiscussionEvents() {
+    return collapseRoutineDiscussionEventsKey.value;
+  }
+
+  @actionBound
+  setCollapseRoutineDiscussionEvents(enabled: boolean) {
+    collapseRoutineDiscussionEventsKey.value = enabled;
   }
 
   @computed
