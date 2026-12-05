@@ -21,6 +21,9 @@ export const systemActivity = {
   href: `https://${host}/team/session/-/issues/2`,
 };
 const linkedEvent = `mentioned in [${systemActivity.linkText}](${systemActivity.href})`;
+const mentionedCommit = '75434965'.repeat(5);
+export const mentionedCommitHref = `https://${host}/team/session/-/commit/${mentionedCommit}`;
+const commitMention = `mentioned in commit ${mentionedCommit}`;
 const refs = {
   current: { base_sha: 'current-base', start_sha: 'current-start', head_sha: 'current-head' },
   historical: { base_sha: 'older-base', start_sha: 'older-start', head_sha: 'older-head' },
@@ -164,7 +167,11 @@ export const createFixture = () => {
     historyReads,
     get reviewNote() { return reviewNote; },
     addRoutineUpdates() {
-      const updates = ['added 1 commit\n\n* abc123 - Update dependencies', 'changed title from `Old` to `New`'];
+      const updates = [
+        'added 1 commit\n\n* abc123 - Update dependencies',
+        commitMention,
+        '<p>changed title from <code class="idiff">Old</code> to <code class="idiff">New</code></p>',
+      ];
       return updates.map((text, index) => {
         const id = nextReplyId++;
         const timestamp = new Date(Date.parse(systemTimeline.at(-1).date) + (index + 1) * 60_000).toISOString();
@@ -218,8 +225,10 @@ export const createFixture = () => {
         const { text } = JSON.parse(request.postData());
         const html = text === linkedEvent
           ? `mentioned in <a href="${systemActivity.href}">${systemActivity.linkText}</a>`
+          : text === commitMention
+            ? `mentioned in commit <a href="${mentionedCommitHref}">${mentionedCommit.slice(0, 8)}</a>`
           : text;
-        result = { html: `<p>${html}</p>` };
+        result = { html: html.startsWith('<p>') ? html : `<p>${html}</p>` };
       }
       else if (path === discussionPath) result = reviewNote
         ? [...discussions, { id: 'eyes', individual_note: true, notes: [reviewNote] }]

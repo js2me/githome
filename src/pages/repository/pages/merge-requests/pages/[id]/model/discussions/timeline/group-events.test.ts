@@ -30,9 +30,14 @@ describe('discussion event stacks', () => {
         'added 1 commit\n\n* abc123 - Update dependencies\n\n[Compare with previous version](/diffs)',
       ),
       event(2, 'added 2 commits\n\n* def456 - Fix layout'),
-      event(3, 'changed title from `Draft: Old` to `New`'),
+      event(
+        3,
+        '<p>changed title from <code class="idiff">Draft: <span class="idiff left removal">Old</span></code> to <code class="idiff"><span class="idiff right addition">New</span></code></p>',
+      ),
       event(4),
       event(5, 'mentioned in merge request group/project!20'),
+      event(6, 'mentioned in commit 7543496575434965754349657543496575434965'),
+      event(7, 'mentioned in commit group/project@75434965'),
     ];
 
     expect(groupDiscussionEvents(discussions, true)).toEqual([

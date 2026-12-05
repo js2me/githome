@@ -1182,7 +1182,7 @@
   "settings.language": "Langue de l’interface",
   "settings.light": "Clair",
   "settings.collapseRoutineDiscussionEvents": "Replier les événements courants",
-  "settings.collapseRoutineDiscussionEventsDescription": "Dans les discussions GitLab, regroupe les ajouts de commits, les changements de titre ou de description et les mentions dans d’autres merge requests en une ligne dépliable.",
+  "settings.collapseRoutineDiscussionEventsDescription": "Dans les discussions GitLab, regroupe les ajouts de commits, les changements de titre ou de description et les mentions dans les commits et d’autres merge requests en une ligne dépliable.",
   "settings.resolveOwnThreadsOnApproval": "Résoudre mes fils lors de l’approbation",
   "settings.reviewSystemMessage": "Message système dans les merge requests",
   "settings.reviewSystemMessageEmoji": "Choisir un emoji",
