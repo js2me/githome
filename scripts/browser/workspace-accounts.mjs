@@ -275,17 +275,18 @@ try {
     const drawerOpen = () => page.waitForFunction(selector =>
       Math.abs(document.querySelector(selector)?.getBoundingClientRect().right - innerWidth) < 1,
     {}, workspacePopup);
-    await drag(255, 190, -105, 5);
-    await drag(325, 190, 0, -80);
+    await drag(205, 190, -105, 5);
+    await drag(255, 190, -15, -100);
     await drag(325, 190, -30, 0);
     assert.equal(await workspaceExpanded(), false);
     await drawerHidden();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await drag(325, 190, -105, 5, 0, async () => {
+    // Match the failed swipes in the recording, which start well inside the edge.
+    await drag(255, 190, -155, 24, 0, async () => {
       assert.equal(await workspaceExpanded(), false);
       assert.ok(await page.$eval(workspacePopup, pane =>
         getComputedStyle(pane).visibility === 'visible' &&
-        Math.abs(innerWidth - pane.getBoundingClientRect().left - 105) < 2));
+        Math.abs(innerWidth - pane.getBoundingClientRect().left - 155) < 2));
     });
     await drawerOpen();
     assert.equal(await workspaceExpanded(), true);
@@ -392,9 +393,23 @@ try {
     await page.setViewport({ width: 390, height: 780, isMobile: true, hasTouch: true });
     await page.goto(url(reviewPath, 'alpha'));
     await heading('Review alpha');
-    await checkWorkspaceDrawer(await createDrag());
+    const drag = await createDrag();
+    await checkWorkspaceDrawer(drag);
+
+    stage = 'keep the MR filter swipe in the wider workspace start area';
+    await page.goto(url('/repository/77/merge-requests', 'alpha'));
+    const row = 'main [data-mr-list-rows] > li:first-child > button';
+    await page.waitForSelector(row, { visible: true });
+    await page.waitForSelector(workspaceTrigger, { visible: true });
+    const rowY = await page.$eval(row, button => {
+      const { top, height } = button.getBoundingClientRect();
+      return Math.round(top + height / 2);
+    });
+    await drag(255, rowY, -150, 4);
+    await page.waitForSelector('[data-mr-list-filter="mine"][aria-pressed="true"]');
+    assert.equal(await page.$eval(workspaceTrigger, trigger => trigger.getAttribute('aria-expanded')), 'false');
     assert.deepEqual(errors, []);
-    console.log('✓ Workspace keeps the desktop dropdown and fits the mobile drawer at 320–390px');
+    console.log('✓ Workspace accepts wider mobile swipes without taking over MR filters');
     await browser.close();
     process.exit(0);
   }

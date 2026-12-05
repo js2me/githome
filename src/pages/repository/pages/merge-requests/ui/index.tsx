@@ -27,6 +27,7 @@ export const MergeRequestsPage = withViewModel(
 
         <div
           className="glass-panel rounded-lg [touch-action:pan-y_pinch-zoom]"
+          data-workspace-swipe-ignore
           onClickCapture={mrList.swipe.onClickCapture}
           onPointerCancel={mrList.swipe.onPointerCancel}
           onPointerDown={mrList.swipe.onPointerDown}

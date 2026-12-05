@@ -1,8 +1,9 @@
 export const mobileWorkspacePickerQuery =
   '(max-width: 767px) and (any-pointer: coarse), (orientation: landscape) and (max-height: 480px) and (pointer: coarse)';
 
-// Start inside the edge so Android users can swipe past the system Back area.
-const edgeWidth = 96;
+// Allow a thumb swipe from well inside Android's system Back area.
+const startAreaFraction = 0.42;
+const maxStartAreaWidth = 180;
 const intentDistance = 8;
 const horizontalBias = 1.5;
 
@@ -75,8 +76,18 @@ export function connectPickerSwipe(
         ) {
           return;
         }
-      } else if (touch.clientX < window.innerWidth - edgeWidth) {
-        return;
+      } else {
+        const viewportWidth = window.innerWidth;
+        const startArea = Math.min(
+          maxStartAreaWidth,
+          viewportWidth * startAreaFraction,
+        );
+        if (
+          touch.clientX < viewportWidth - startArea ||
+          target.closest('[data-workspace-swipe-ignore]')
+        ) {
+          return;
+        }
       }
       if (keepsHorizontalScroll(event)) return;
 
