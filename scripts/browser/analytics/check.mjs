@@ -30,7 +30,7 @@ try {
     state: 'merged',
     source_branch: `feature-${index}`,
     target_branch: index % 3 ? 'main' : 'release',
-    author: index % 2 === 0 ? { name: 'Alice', username: 'alice' } : { name: 'Bob', username: 'bob' },
+    author: index % 2 === 0 ? { id: 1, name: 'Alice', username: 'alice' } : { id: 2, name: 'Bob', username: 'bob' },
     updated_at: date(0),
     merged_at: date(index),
     created_at: date(index + 1),
@@ -45,7 +45,7 @@ try {
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/git-proxy\/gitlab\.example\/api\/v4/, '');
     const send = (data, status = 200) => request.respond({ status, contentType: 'application/json', body: JSON.stringify(data) });
-    if (path === '/user') return send({ id: 1, name: 'Alice', username: 'alice' });
+    if (path === '/user' || path === '/users/1') return send({ id: 1, name: 'Alice', username: 'alice' });
     if (path === '/projects/77') return send(project);
     if (path === '/projects/77/repository/commits') return send(
       [0, 0, 1, 2, 2, 2, 3, 4, 5, 5, 6, 9, 9, 10].filter((daysAgo) =>
@@ -73,6 +73,13 @@ try {
   await page.goto(`${base}/repository/77/analytics?account=analytics`);
   await page.waitForSelector('.analytics-chart canvas');
   await rowCount(10);
+  const aliceLink = 'a[href="/users/1?account=analytics"]';
+  await page.waitForSelector(`.analytics-requests ${aliceLink}`);
+  await page.click(`.analytics-rank ${aliceLink}`);
+  await page.waitForFunction(() => location.pathname === '/users/1' &&
+    document.querySelector('main article h1')?.textContent.trim() === 'Alice');
+  await page.goto(`${base}/repository/77/analytics?account=analytics`);
+  await rowCount(10);
   await page.waitForFunction(() => document.querySelector('.analytics-metric[data-tone=pink] .analytics-metric-hint')?.textContent.includes('11 of 12'));
   assert.equal(await page.$eval('.analytics-donut strong', (element) => element.textContent), '50%');
   assert.ok(detailCalls.length > 0 && detailCalls.every((iid) => iid === 2));
@@ -91,7 +98,7 @@ try {
   await click('Reset filters');
   await page.select('.analytics-filters label:nth-child(3) select', 'release');
   await rowCount(4);
-  await page.locator('.analytics-rank button').filter((element) => element.textContent.includes('Alice')).click();
+  await click('Author: Alice');
   await rowCount(2);
   await page.waitForSelector('.analytics-rank', { hidden: true });
   assert.equal(await page.$eval('.analytics-grid-details', (element) =>

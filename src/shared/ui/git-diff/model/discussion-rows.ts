@@ -39,6 +39,7 @@ interface InlineNoteVMPayload {
 }
 
 export interface DiffThreadVersionHintInfo {
+  author?: GitLabNoteDC['author'];
   authorName: string;
   versionNumber: number;
   changedAt: string;

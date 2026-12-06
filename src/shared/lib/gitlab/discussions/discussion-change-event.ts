@@ -3,6 +3,7 @@ import { parseMergeRequestLocation } from '../links/merge-request';
 
 export interface DiscussionChangeEvent {
   noteId: number;
+  author?: GitLabNoteDC['author'];
   authorName?: string;
   changedAt: string;
   target: 'line' | 'file';
@@ -72,6 +73,7 @@ export const parseDiscussionChangeEvent = (
 
   return {
     noteId: note.id,
+    author: note.author,
     authorName: note.author?.name || note.author?.username,
     changedAt: note.created_at,
     target: match[1] === 'line' ? 'line' : 'file',

@@ -21,6 +21,7 @@ describe('GitLab discussion change events', () => {
   it('uses the real author and creation date with the version number and diff anchor', () => {
     expect(parseDiscussionChangeEvent(systemNote, mrUrl)).toEqual({
       noteId: 42,
+      author: systemNote.author,
       authorName: 'Yury Sauko',
       changedAt: '2026-12-01T10:00:00Z',
       target: 'line',
@@ -47,6 +48,7 @@ describe('GitLab discussion change events', () => {
     const body = 'changed this file in version 3 of the diff';
     expect(parseDiscussionChangeEvent({ ...systemNote, body }, mrUrl)).toEqual({
       noteId: 42,
+      author: systemNote.author,
       authorName: 'Yury Sauko',
       changedAt: '2026-12-01T10:00:00Z',
       target: 'file',

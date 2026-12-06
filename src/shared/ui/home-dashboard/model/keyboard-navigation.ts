@@ -2,7 +2,7 @@ import { createRef } from 'yummies/mobx';
 import { VM } from '@/shared/lib/view-models/vm';
 
 const rowSelectors = {
-  requests: '.home-request-row',
+  requests: '.home-request-open',
   projects: '.home-project-row',
 };
 type Column = keyof typeof rowSelectors;
@@ -52,7 +52,9 @@ export class HomeDashboardKeyboardVM extends VM {
       ? 'projects'
       : 'requests';
     const activeRow =
-      target.closest<HTMLButtonElement>(rowSelectors.requests) ??
+      target
+        .closest('.home-request-row')
+        ?.querySelector<HTMLButtonElement>(rowSelectors.requests) ??
       target
         .closest('.home-project')
         ?.querySelector<HTMLButtonElement>(rowSelectors.projects);

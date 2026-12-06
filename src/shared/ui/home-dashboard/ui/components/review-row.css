@@ -1,13 +1,13 @@
 .home-request-row:hover,
-.home-request-row:focus-visible {
+.home-request-row:has(.home-request-open:focus-visible) {
   background: var(--glass-hover);
 }
 
 .home-request-row {
+  position: relative;
   display: grid;
   width: 100%;
   min-width: 0;
-  cursor: pointer;
   grid-template-columns: auto minmax(0, 1fr) minmax(0, 34%) auto;
   grid-template-areas: "icon content statuses chevron";
   align-items: center;
@@ -16,7 +16,7 @@
   text-align: left;
 }
 
-.home-request-row:focus-visible {
+.home-request-open:focus-visible {
   outline-offset: -2px;
 }
 

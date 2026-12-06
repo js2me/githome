@@ -68,6 +68,53 @@ export async function checkPipelineKeyboard({ page, base, check }) {
     assert.equal(filesUrl.searchParams.get('commit'), sha);
     assert.equal(await page.$(dialog), null);
     check('clicking the short pipeline SHA loads Files at the full commit SHA', true);
+
+    const mrPath = '/repository/1/merge-requests/156';
+    const run = '.pipeline-run:has(button[aria-label="Открыть пайплайн #4821"])';
+    for (const fromDialog of [true, false]) {
+      await page.goto(`${base}/repository/1/pipelines`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector(`${run} .pipeline-open`, options);
+      if (fromDialog) await page.click(`${run} .pipeline-open`);
+      const target = fromDialog
+        ? `${dialog} .pipeline-details-meta dd button`
+        : `${run} .pipeline-mr-link`;
+      await page.waitForSelector(target, options);
+      assert.equal(await page.$eval(target, button => button.textContent.trim()), 'МР !156');
+      if (fromDialog) {
+        assert.equal(await page.$eval(target, button =>
+          button.closest('dd').previousElementSibling.textContent.trim()), 'Источник');
+        assert.equal(await page.$$(`${dialog} button[title="Открыть МР !156"]`).then(buttons => buttons.length), 1);
+      }
+      await page.click(target);
+      await page.waitForFunction(path => location.pathname === path, { timeout: 5000 }, mrPath);
+      await page.waitForSelector(dialog, { hidden: true, timeout: 5000 });
+    }
+    check('the MR number in the pipeline source and list opens the merge request in GitHome', true);
+
+    const destinations = [
+      ['/repository/1/pipelines', `${run} .pipeline-author a`],
+      ['/repository/1/pipelines', `${dialog} .pipeline-details-meta a[href^="/users/"]`, true],
+      ['/repository/1/merge-requests', '[data-mr-list-rows] a[href^="/users/1?"]'],
+    ];
+    let profileHref;
+    for (const [path, selector, openDialog] of destinations) {
+      await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+      if (openDialog) {
+        await page.waitForSelector(`${run} .pipeline-open`, options);
+        await page.click(`${run} .pipeline-open`);
+      }
+      const link = await page.waitForSelector(selector, options);
+      const href = await link.evaluate(anchor => anchor.href);
+      profileHref ??= href;
+      assert.equal(href, profileHref);
+      await link.click();
+      await page.waitForFunction(url =>
+        location.href === url && document.querySelector('main article h1')?.textContent.trim() === 'Test User',
+      { timeout: 5000 }, profileHref).catch(error => {
+        throw new Error(`Profile link ${selector} on ${path} opened ${page.url()}`, { cause: error });
+      });
+    }
+    check('author links in the pipeline dialog and both lists open the same user profile', true);
   } catch (error) {
     check('pipeline list navigation', false, error.stack ?? String(error));
   } finally {

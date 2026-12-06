@@ -66,6 +66,7 @@ export interface GitLabMergeRequestDC {
   downvotes?: number;
   changes_count?: string;
   author?: {
+    id?: number;
     name?: string;
     username?: string;
     avatar_url?: string | null;

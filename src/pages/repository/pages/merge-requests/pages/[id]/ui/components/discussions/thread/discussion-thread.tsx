@@ -3,6 +3,7 @@ import { withPropsViewModel } from 'mobx-view-model-react';
 import { canToggleDiscussionResolution } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
 import { DiffThreadVersionHint } from '@/shared/ui/git-diff/ui/components/diff-rows/discussions/diff-thread-version-hint';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button/ui';
 import {
   DiscussionThreadVM,
@@ -93,9 +94,14 @@ export const DiscussionThread = withPropsViewModel(
           {threaded && (
             <header className="mr-discussion-thread-heading">
               <div className="mr-discussion-thread-summary">
-                <span className="font-semibold text-fg-default">
-                  {firstNote.author?.name ?? t('review.unknown')}
-                </span>
+                <GitlabUserLink
+                  className="font-semibold text-fg-default [&:is(a)]:text-fg-link"
+                  user={firstNote.author}
+                >
+                  {firstNote.author?.name ||
+                    firstNote.author?.username ||
+                    t('review.unknown')}
+                </GitlabUserLink>
                 <span>
                   {t(
                     position

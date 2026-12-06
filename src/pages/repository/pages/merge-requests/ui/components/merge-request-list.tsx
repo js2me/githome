@@ -27,6 +27,7 @@ export const MergeRequestListRows = withPropsViewModel(
             label={t('review.open3', { v1: mr.iid, v2: mr.title })}
             number={`!${mr.iid}`}
             title={mr.title}
+            author={mr.author}
             authorName={
               mr.author?.name ??
               mr.author?.username ??

@@ -31,6 +31,7 @@ export function mergeDuration(request: GitLabMergeRequestDC) {
 }
 
 export function toRequestRow(request: GitLabMergeRequestDC) {
+  const authorId = request.author?.id;
   const username = request.author?.username?.trim() ?? '';
   const name = request.author?.name?.trim() || username;
   const jira = jiraKeys(request);
@@ -40,7 +41,9 @@ export function toRequestRow(request: GitLabMergeRequestDC) {
     name,
     authorKey: username
       ? `@${username.toLowerCase()}`
-      : `name:${name.toLowerCase()}`,
+      : authorId
+        ? `id:${authorId}`
+        : `name:${name.toLowerCase()}`,
     branch: request.target_branch,
     jira,
     files: requestFiles(request.changes_count),
@@ -142,6 +145,7 @@ export function summarizeAuthors(rows: RequestRow[]) {
       key: string;
       name: string;
       username: string;
+      id?: number;
       avatarUrl?: string;
       count: number;
       files: number;
@@ -154,12 +158,14 @@ export function summarizeAuthors(rows: RequestRow[]) {
       key: row.authorKey,
       name: row.name,
       username: row.username,
+      id: row.request.author?.id,
       avatarUrl: undefined,
       count: 0,
       files: 0,
       countedFiles: 0,
       filesCapped: false,
     };
+    author.id ??= row.request.author?.id;
     author.avatarUrl ||= row.request.author?.avatar_url?.trim() || undefined;
     author.count += 1;
     if (row.files !== null) {

@@ -133,7 +133,9 @@
 .analytics-jira-legend button:not(:disabled):hover, .analytics-rank button:hover { background: var(--glass-hover); }
 .analytics-rank, .analytics-histogram { display: grid; gap: 3px; list-style: none; margin: 0; padding: 0; }
 .analytics-rank { grid-template-columns: fit-content(min(12rem, 42vw)) minmax(0, 1fr) minmax(28px, auto); column-gap: 10px; }
-.analytics-rank li, .analytics-rank button { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.analytics-rank li, .analytics-rank button { display: grid; grid-template-columns: subgrid; }
+.analytics-rank li { grid-column: 1 / -1; align-items: center; }
+.analytics-rank button { grid-column: 2 / -1; }
 .analytics-rank button, .analytics-histogram li { align-items: center; }
 .analytics-rank strong, .analytics-histogram strong { text-align: end; font-variant-numeric: tabular-nums; }
 .analytics-rank-author { display: flex; align-items: center; gap: 8px; min-width: 0; }

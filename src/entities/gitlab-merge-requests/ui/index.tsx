@@ -17,6 +17,8 @@ export const GitLabReviewRows = withPropsViewModel(
         path={request.projectPath}
         author={
           request.author && {
+            id: request.author.id,
+            username: request.author.username,
             name: request.author.name || request.author.username || '',
             avatarUrl: request.author.avatar_url,
           }

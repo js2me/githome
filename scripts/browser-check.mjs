@@ -658,10 +658,18 @@ const route = (url, postData, token, method) => {
       : text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     return { html: `<p>${rendered}</p>` };
   }
+  const userProfileId = p.match(/^\/api\/v4\/users\/(\d+)$/)?.[1];
+  if (userProfileId) {
+    return [currentUser, secondUser, ...mrs.map(item => item.author)]
+      .find(user => String(user.id) === userProfileId)
+      ?? null;
+  }
   if (p === '/api/v4/users') {
     const search = searchParams.get('search')?.toLowerCase();
+    const username = searchParams.get('username')?.toLowerCase();
     return [currentUser, ...mrs.map(item => item.author)].filter(user =>
-      !search || user.name.toLowerCase().includes(search) || user.username.includes(search),
+      (!username || user.username.toLowerCase() === username) &&
+      (!search || user.name.toLowerCase().includes(search) || user.username.includes(search)),
     );
   }
   if (p === '/api/v4/projects/1/merge_requests') {
@@ -1549,8 +1557,8 @@ if (repositoryOverviewOnly) {
     };
     await expectSidebarCount('6');
     check('sidebar counts only open MRs, including drafts', true);
-    const ids = selector => page.$$eval(`${selector} li button`, buttons =>
-      buttons.map(button => button.querySelector('span.shrink-0.font-mono')?.textContent));
+    const ids = selector => page.$$eval(`${selector} li`, rows =>
+      rows.map(row => row.querySelector('span.shrink-0.font-mono')?.textContent));
     check('overview shows the five freshest open MRs', String(await ids(mrs)) === '!11,!5,!4,!3,!2');
     check('overview shows the three latest pipelines', String(await ids(pipelines)) === '#4821,#4819,#4818');
     const firstMr = `${mrs} li:first-child .home-request-row`;
@@ -1591,6 +1599,12 @@ if (repositoryOverviewOnly) {
     check('overview moves MR badges below the title in a narrow column', (await rowGrid()).includes('. statuses statuses'));
     await page.setViewport({ width: 1280, height: 800 });
 
+    await page.click(`${firstMr} a[href^="/users/1?"]`);
+    await page.waitForFunction(() => location.pathname === '/users/1' &&
+      document.querySelector('main article h1')?.textContent.trim() === 'Test User');
+    check('the MR author on the project overview opens the user profile', true);
+    await page.goto(overview, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(`${mrs} li:first-child button`);
     await page.click(`${mrs} li:first-child button`);
     await page.waitForFunction(() => location.pathname === '/repository/1/merge-requests/11');
     await page.goto(overview, { waitUntil: 'domcontentloaded' });

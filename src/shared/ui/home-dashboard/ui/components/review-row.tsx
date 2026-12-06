@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from 'react';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import './review-row.css';
 
 const formatUpdatedAt = (value: string) => {
@@ -36,7 +37,12 @@ export const HomeReviewRow = ({
   title: string;
   reference: string;
   path: string;
-  author?: { name: string; avatarUrl?: string | null };
+  author?: {
+    id?: number;
+    username?: string;
+    name: string;
+    avatarUrl?: string | null;
+  };
   sourceBranch?: string;
   targetBranch?: string;
   updatedAt?: string;
@@ -47,11 +53,13 @@ export const HomeReviewRow = ({
   const repositoryStart = path.lastIndexOf('/') + 1;
   return (
     <li className="home-list-item">
-      <button
-        className="home-request-row group"
-        type="button"
-        onClick={onSelect}
-      >
+      <div className="home-request-row group">
+        <button
+          className="home-request-open absolute inset-0 cursor-pointer"
+          type="button"
+          aria-label={`${reference} ${title} · ${path}`}
+          onClick={onSelect}
+        />
         <span
           className="home-request-icon grid size-7 shrink-0 place-items-center rounded-md"
           aria-hidden
@@ -81,14 +89,17 @@ export const HomeReviewRow = ({
           </span>
           <span className="home-request-meta">
             {author?.name && (
-              <span className="home-request-detail">
+              <GitlabUserLink
+                className="home-request-detail [&:is(a)]:relative [&:is(a)]:z-10 [&:is(a)]:text-fg-link"
+                user={author}
+              >
                 <GitlabAvatar
                   className="size-4 shrink-0 rounded-full object-cover text-[9px]"
                   avatarUrl={author.avatarUrl}
                   name={author.name}
                 />
                 <span className="truncate">{author.name}</span>
-              </span>
+              </GitlabUserLink>
             )}
             {sourceBranch && targetBranch && (
               <span
@@ -125,7 +136,7 @@ export const HomeReviewRow = ({
           className="home-request-chevron size-3.5 shrink-0 text-fg-muted group-hover:text-brand"
           aria-hidden
         />
-      </button>
+      </div>
     </li>
   );
 };

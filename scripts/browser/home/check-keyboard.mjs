@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-const requests = '.home-review .home-request-row';
+const requests = '.home-review .home-request-open';
 const projects = '.home-project-row';
 
 export async function checkHomeKeyboard({ page, check }) {

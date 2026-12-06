@@ -270,6 +270,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
       versionPath,
     } = event;
     const hint = {
+      author: event.author,
       authorName: authorName ?? t('review.unknown'),
       versionNumber,
       changedAt,

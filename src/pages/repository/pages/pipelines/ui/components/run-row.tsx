@@ -13,6 +13,7 @@ import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
+import { MergeRequestLink } from './links/merge-request-link';
 import { RunAction } from './run-action';
 import type { RunProps } from './run-presentation';
 
@@ -22,7 +23,7 @@ export const RunRow = observer(({ model, run }: RunProps) => {
   const mr = list.mergeRequestForPipeline(run);
   const title =
     mr?.title ||
-    (iid !== null ? t('pipelines.mergeRequest2', { v1: iid }) : run.ref);
+    (iid !== null ? t('pipelines.pipelineNumber', { id: run.id }) : run.ref);
   const titleId = `pipeline-title-${run.id}`;
   const statusId = `pipeline-status-${run.id}`;
   const duration = durationLabel(run.duration);
@@ -76,7 +77,11 @@ export const RunRow = observer(({ model, run }: RunProps) => {
                 className="size-5 rounded-full object-cover"
               />
             </span>
-            <GitlabUserLink className="truncate" title={author} user={user}>
+            <GitlabUserLink
+              className="truncate [&:is(a)]:relative [&:is(a)]:z-10 [&:is(a)]:text-fg-link"
+              title={author}
+              user={user}
+            >
               {author}
             </GitlabUserLink>
           </>
@@ -91,15 +96,11 @@ export const RunRow = observer(({ model, run }: RunProps) => {
       </div>
       <div className="pipeline-row-actions">
         {iid !== null && (
-          <button
+          <MergeRequestLink
             className="pipeline-mr-link"
-            type="button"
-            aria-label={t('pipelines.openMergeRequest2', { v1: iid })}
-            title={t('pipelines.openMergeRequest3', { v1: iid })}
-            onClick={() => list.openMergeRequest(iid)}
-          >
-            <CodePullRequest width={14} height={14} aria-hidden />!{iid}
-          </button>
+            iid={iid}
+            onOpen={list.openMergeRequest}
+          />
         )}
         <RunAction model={model} run={run} compact />
         {run.web_url && (

@@ -65,7 +65,9 @@ const canCancelStatus = (status: string) =>
 export const getPipelineMergeRequestIid = (
   pipeline: GitLabPipelineDC,
 ): number | null => {
-  const match = pipeline.ref.match(/(?:^|\/)merge-requests\/(\d+)\/head$/);
+  const match = pipeline.ref.match(
+    /^(?:refs\/)?merge-requests\/([1-9]\d*)\/(?:head|merge)$/,
+  );
   return match?.[1] ? Number(match[1]) : null;
 };
 
@@ -386,7 +388,8 @@ export class PipelineList {
       connectionId,
       project,
       iid,
-      this.mergeRequestDetails[iid]?.title ?? 'Merge Request',
+      this.mergeRequestDetails[iid]?.title ??
+        t('pipelines.mergeRequest2', { v1: iid }),
     );
   }
 

@@ -2,12 +2,13 @@ import { observer } from 'mobx-react-lite';
 import { durationLabel } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
+import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import { PipelineDetailsDialog } from '@/widgets/pipeline-card';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
+import { MergeRequestLink } from './links/merge-request-link';
 import { RunAction } from './run-action';
 import {
-  control,
   errorText,
   pipelineSourceLabel,
   type RunProps,
@@ -57,16 +58,38 @@ export const RunDetails = observer(({ model, run }: RunProps) => {
                 </dd>
               </div>
             )}
-            {run.source && (
+            {(run.source || iid !== null) && (
               <div>
                 <dt>{t('pipelines.source')}</dt>
-                <dd>{pipelineSourceLabel(run.source)}</dd>
+                <dd className="flex flex-wrap items-baseline gap-x-2">
+                  {run.source &&
+                    (run.source !== 'merge_request_event' || iid === null) && (
+                      <span>{pipelineSourceLabel(run.source)}</span>
+                    )}
+                  {iid !== null && (
+                    <MergeRequestLink
+                      iid={iid}
+                      className="cursor-pointer text-fg-link underline underline-offset-2"
+                      onOpen={(id) => {
+                        model.closeDetails();
+                        list.openMergeRequest(id);
+                      }}
+                    />
+                  )}
+                </dd>
               </div>
             )}
             {author && (
               <div>
                 <dt>{t('pipelines.author')}</dt>
-                <dd>{author}</dd>
+                <dd>
+                  <GitlabUserLink
+                    className="[&:is(a)]:text-fg-link"
+                    user={user}
+                  >
+                    {author}
+                  </GitlabUserLink>
+                </dd>
               </div>
             )}
             <div>
@@ -94,20 +117,7 @@ export const RunDetails = observer(({ model, run }: RunProps) => {
           )}
         </>
       }
-      actions={
-        <>
-          {iid !== null && (
-            <button
-              className={control}
-              type="button"
-              onClick={() => list.openMergeRequest(iid)}
-            >
-              {t('pipelines.openMergeRequest', { id: iid })}
-            </button>
-          )}
-          <RunAction model={model} run={run} />
-        </>
-      }
+      actions={<RunAction model={model} run={run} />}
       jobControls={{
         allowStatusFallback: list.canManageJobs,
         blocked: list.busyPipelineId === run.id,
