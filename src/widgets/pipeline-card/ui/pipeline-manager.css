@@ -79,6 +79,7 @@ body[data-pipeline-manager-open] .workbench-main {
 .pipeline-manager-run {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 3px;
   border: 1px solid transparent;
