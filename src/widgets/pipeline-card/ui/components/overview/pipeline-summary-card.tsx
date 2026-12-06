@@ -1,4 +1,4 @@
-import { ArrowUpRightFromSquare, ChevronRight } from '@gravity-ui/icons';
+import { ChevronRight } from '@gravity-ui/icons';
 import type { ReactNode } from 'react';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import {
@@ -9,6 +9,7 @@ import type { GitLabPipelineSummaryDC } from '@/shared/api/gitlab/data-contracts
 import type { PipelineStageStatus } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-statuses';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { Timestamp } from '@/widgets/request-review/ui/components/header/timestamp';
 import type { PipelineRunItem } from '../../../model/commits/history-run';
 import './pipeline-summary-card.css';
@@ -47,23 +48,13 @@ export const PipelineSummaryCard = ({
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {card.name}
             </span>
-            {card.href ? (
-              <a
-                className="inline-flex items-center gap-1 rounded-sm font-mono text-fg-link text-xs hover:underline"
-                href={card.href}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t('pipelines.openPipelineInGitlab', {
-                  v1: card.id,
-                })}
-              >
-                #{card.id}
-                <ArrowUpRightFromSquare className="size-3" aria-hidden />
-              </a>
-            ) : (
-              <span className="font-mono text-fg-muted text-xs">
-                #{card.id}
-              </span>
+            <span className="font-mono text-fg-muted text-xs">#{card.id}</span>
+            {card.href && (
+              <CopyButton
+                className="glass-control relative z-2 grid size-6 place-items-center rounded-md"
+                value={card.href}
+                iconOnly
+              />
             )}
           </h3>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-fg-muted text-xs">

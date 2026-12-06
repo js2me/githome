@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import type { ReactElement } from 'react';
 import type { GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import type { ThreadAvatarProps } from '@/shared/ui/git-diff/model/discussion-rows';
 import { DiffFileCopyButton } from '@/shared/ui/git-diff/ui/components/file/diff-file-copy-button';
 import { getDiscussionRawAnchor } from '../../../../model/discussions/diff-excerpt';
@@ -60,14 +61,10 @@ export const DiscussionDiffCard = observer(
       <div className="mr-discussion-diff-message">
         <p>{t(loading ? 'diff.loadingDiff' : 'discussion.diffUnavailable')}</p>
         {!loading && threadUrl && (
-          <a
-            className="mr-discussion-file-link"
-            href={threadUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t('common.openInGitLab')}
-          </a>
+          <CopyButton
+            className="mr-discussion-file-link inline-flex items-center gap-1.5"
+            value={threadUrl}
+          />
         )}
       </div>
     );

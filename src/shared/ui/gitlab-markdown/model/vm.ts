@@ -16,7 +16,6 @@ import {
   postProcessGitLabHtml,
   sanitizeGitlabCodeBlocks,
 } from '@/shared/lib/gitlab/markdown/post-process-html';
-import { t } from '@/shared/lib/i18n';
 import { enhanceMarkdownCodeBlocks } from '@/shared/lib/syntax-highlight/rendering/enhance-markdown-code-blocks';
 import { VM } from '@/shared/lib/view-models/vm';
 
@@ -107,7 +106,6 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
           fragment,
           connection,
           this.payload,
-          t('common.openInGitLab'),
         );
         hydrateGitlabUserLinks(fragment, connection);
         container.replaceChildren(fragment);

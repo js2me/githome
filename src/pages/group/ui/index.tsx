@@ -1,6 +1,7 @@
-import { ArrowUpRightFromSquare, ChevronUp, Folders } from '@gravity-ui/icons';
+import { ChevronUp, Folders } from '@gravity-ui/icons';
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { GroupPageVM } from '../model/vm';
 import { GroupTree } from './components/group-tree';
@@ -31,16 +32,11 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
               {groupName}
             </h1>
             {data?.group.web_url && (
-              <a
+              <CopyButton
                 className="glass-control grid size-7 shrink-0 place-items-center rounded-md"
-                href={data.group.web_url}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t('common.openInGitLab')}
-                title={t('common.openInGitLab')}
-              >
-                <ArrowUpRightFromSquare className="size-3.5" aria-hidden />
-              </a>
+                value={data.group.web_url}
+                iconOnly
+              />
             )}
           </div>
           <p className="group-workspace-path">{groupPath}</p>

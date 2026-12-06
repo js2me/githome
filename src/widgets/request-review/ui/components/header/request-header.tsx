@@ -86,9 +86,6 @@ export const RequestHeader = observer(function RequestHeader({
   diffStats?: ReactNode;
 }) {
   const mr = mergeRequest;
-  const openLabel = t(
-    provider === 'GitLab' ? 'common.openInGitLab' : 'forge.openOnProvider',
-  );
   const author = mr.author?.name || mr.author?.username;
   const assignees = mr.assignees?.filter((user) => user.name || user.username);
   const blocked = mr.has_conflicts || mr.merge_status === 'cannot_be_merged';
@@ -115,6 +112,7 @@ export const RequestHeader = observer(function RequestHeader({
             key={mr.web_url}
             value={mr.web_url}
             label={t('review.copyMergeRequestLink')}
+            showLabel={provider === 'GitLab'}
           />
         )}
         {Array.from(jira?.jiraProjects ?? [], ([url, projectKey]) => (
@@ -138,14 +136,14 @@ export const RequestHeader = observer(function RequestHeader({
             />
           </a>
         ))}
-        {mr.web_url && (
+        {provider === 'GitHub' && mr.web_url && (
           <a
             className={cn(actionClass, 'no-underline')}
             href={mr.web_url}
             target="_blank"
             rel="noreferrer"
-            aria-label={openLabel}
-            title={openLabel}
+            aria-label={t('forge.openOnProvider')}
+            title={t('forge.openOnProvider')}
           >
             <span className="sr-only @xs:not-sr-only">{provider}</span>
             <ArrowUpRightFromSquare aria-hidden="true" width={14} height={14} />

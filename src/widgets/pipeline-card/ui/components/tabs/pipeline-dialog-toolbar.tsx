@@ -1,7 +1,6 @@
 import {
   ArrowRotateRight,
   ArrowsRotateRight,
-  ArrowUpRightFromSquare,
   Check,
   ChevronLeft,
   CircleStop,
@@ -18,7 +17,6 @@ export const PipelineDialogToolbar = observer(
     const { kindLabel, manager, description, actions } = model.payload;
     const { related, pipeline, pipelineId } = model;
     const isRelated = Boolean(related.target);
-    const gitlab = model.payload.projectId != null;
     const refreshing = isRelated
       ? related.refreshing
       : model.payload.refreshing;
@@ -27,7 +25,7 @@ export const PipelineDialogToolbar = observer(
     const relatedActionLabel = t(
       related.pipelineAction === 'cancel' ? 'common.cancel2' : 'common.retry',
     );
-    const copyLabel = t('pipelines.copyLink');
+    const copyLabel = t('common.copyLink');
     const copyStatus = model.clipboard.status;
     const copyFeedback =
       copyStatus === 'copied'
@@ -93,7 +91,7 @@ export const PipelineDialogToolbar = observer(
               {related.busy ? t('pipelines.working') : relatedActionLabel}
             </button>
           )}
-          {manager && pipeline?.web_url && (
+          {pipeline?.web_url && (
             <button
               className="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
               type="button"
@@ -106,17 +104,6 @@ export const PipelineDialogToolbar = observer(
                 {copyFeedback}
               </span>
             </button>
-          )}
-          {(!manager || gitlab) && pipeline?.web_url && (
-            <a
-              className="inline-flex items-center gap-1 rounded-sm text-fg-link text-xs hover:underline"
-              href={pipeline.web_url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t('common.openInGitLab')}{' '}
-              <ArrowUpRightFromSquare className="size-3" aria-hidden />
-            </a>
           )}
         </div>
       </>

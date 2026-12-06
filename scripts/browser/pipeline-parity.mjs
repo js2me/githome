@@ -186,6 +186,17 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
     await page.setViewport({ width: 1280, height: 800 });
     await page.goto(base + '/repository/1/merge-requests/156', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(trigger, { visible: true, timeout: 5000 });
+    const copyLink = 'button[aria-label="Скопировать ссылку"]';
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: async (text) => { window.copiedText = text; },
+      });
+    });
+    await page.click(`section[aria-label="Пайплайн MR"] ${copyLink}`);
+    await page.waitForFunction(() => window.copiedText === 'https://gitlab.mock/group/alpha/-/pipelines/4821',
+      { timeout: 3000 });
+    check('the MR pipeline card copies the URL without opening the manager', !await page.$(manager));
     await page.click(trigger);
     await page.waitForSelector(manager, { visible: true, timeout: 5000 });
     const previousRun = `${manager} li:has([data-pipeline-id="4818"])`;
@@ -195,12 +206,6 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
       document.querySelector(meta)?.textContent.includes(current) &&
       document.querySelector(row)?.textContent.includes(previous),
     { timeout: 5000 }, commitInfo, previousRun, currentCommitSubject, previousCommitSubject);
-    await page.evaluate(() => {
-      Object.defineProperty(navigator.clipboard, 'writeText', {
-        configurable: true,
-        value: async (text) => { window.copiedPipelineSha = text; },
-      });
-    });
     check('history links the short SHA to Files with the full commit', await page.$eval(
       `${previousRun} a[href*="commit="]`, link =>
         link.textContent === 'previous' &&
@@ -209,7 +214,7 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
     await page.click(`${previousRun} ${copySha}`);
     check('copying a history SHA copies the full value without changing the selected run',
       await page.$eval(`${manager} [data-pipeline-id="${primaryId}"]`, button =>
-        window.copiedPipelineSha === 'previous-sha' && button.getAttribute('aria-current') === 'true'));
+        window.copiedText === 'previous-sha' && button.getAttribute('aria-current') === 'true'));
     check('opening the manager isolates the underlying workbench',
       await page.$eval('.workbench-main', el => getComputedStyle(el).isolation === 'isolate'));
     await page.waitForFunction((selector, stages) => {
@@ -222,22 +227,27 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
       document.querySelectorAll(`${selector} .pipeline-relation`).length === 2,
     { timeout: 5000 }, relations);
 
-    check('the relationship bar places the parent left of the child, with inline pipeline links',
-      await page.$eval(relations, (el, graphSelector) => {
+    check('the relationship bar places the parent left of the child, with inline copy buttons',
+      await page.$eval(relations, (el, graphSelector, copySelector) => {
         const graph = document.querySelector(graphSelector);
         const [parent, child] = el.querySelectorAll('section');
-        const linksAreInline = [parent, child].every(section => {
+        const buttonsAreInline = [parent, child].every(section => {
           const title = section.querySelector('.pipeline-relation-title').getBoundingClientRect();
-          const gitlab = section.querySelector('a').getBoundingClientRect();
-          return title.right <= gitlab.left && title.top < gitlab.bottom && gitlab.top < title.bottom;
+          const copy = section.querySelector(copySelector).getBoundingClientRect();
+          return title.right <= copy.left && title.top < copy.bottom && copy.top < title.bottom;
         });
         return graph.scrollLeft === 0 &&
           el.getBoundingClientRect().bottom <= graph.getBoundingClientRect().top &&
           parent.getBoundingClientRect().right <= child.getBoundingClientRect().left &&
-          linksAreInline &&
-          [...el.querySelectorAll('a')].map(a => a.pathname).join() ===
-          '/group/alpha/-/pipelines/4820,/group/alpha/-/pipelines/4823';
-      }, graph));
+          buttonsAreInline && !el.querySelector('a');
+      }, graph, copyLink));
+    const relationCopies = await page.$$(`${relations} ${copyLink}`);
+    for (const [index, id] of [4820, 4823].entries()) {
+      await relationCopies[index].click();
+      await page.waitForFunction(url => window.copiedText === url, { timeout: 3000 },
+        `https://gitlab.mock/group/alpha/-/pipelines/${id}`);
+    }
+    check('the relationship bar copies each related GitLab pipeline URL', true);
     check('all six stages fit in the desktop graph with readable task rows',
       await page.$eval(graph, el => {
         const row = el.querySelector('.pipeline-graph-job-name');

@@ -2,9 +2,9 @@ import { actionBound } from 'mobx';
 import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { VM } from '@/shared/lib/view-models/vm';
 
-export class PipelineCopyButtonVM extends VM<{
+export class CopyButtonVM extends VM<{
   value: string;
-  label: string;
+  label?: string;
   className: string;
   iconOnly?: boolean;
 }> {

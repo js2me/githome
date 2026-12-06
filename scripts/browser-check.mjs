@@ -4913,7 +4913,7 @@ async function checkPipelineJobTrace() {
     await page.goto(BASE + path, { waitUntil: 'networkidle0' });
     if (path.includes('/merge-requests/')) {
       const branch = 'section[aria-label="Пайплайн ветки"]';
-      await page.waitForSelector(`${branch} a[href$="/4822"]`);
+      await page.waitForSelector(`${branch} button[aria-label="Скопировать ссылку"]`);
       check('MR and branch show separate statuses', await page.evaluate(() =>
         document.querySelector('section[aria-label="Пайплайн MR"]')?.textContent.includes('Успешно') &&
         document.querySelector('section[aria-label="Пайплайн ветки"]')?.textContent.includes('Ошибка')));
@@ -4941,6 +4941,21 @@ async function checkPipelineJobTrace() {
       [...document.querySelectorAll('dialog[open] .pipeline-graph-stage h3')]
         .map(el => el.textContent).join(',') === 'test,build,deploy-dev',
     { timeout: 5000 });
+    const copyLink = `${pipelineDialog} button[aria-label="Скопировать ссылку"]`;
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: async (text) => { window.copiedText = text; },
+      });
+    });
+    await page.click(copyLink);
+    await page.waitForFunction((selector, url) =>
+      window.copiedText === url &&
+      document.querySelector(selector)?.textContent.includes('Скопировано'),
+    { timeout: 3000 }, copyLink, pipeline.web_url);
+    check(`the open pipeline dialog has one copy action and no external pipeline link at ${width}px`,
+      (await page.$$(copyLink)).length === 1 &&
+      !await page.$(`${pipelineDialog} a[href="${pipeline.web_url}"]`));
     const fits = await page.$eval('dialog[open]', dialog => {
       const bounds = dialog.getBoundingClientRect();
       const graph = dialog.querySelector('.pipeline-graph');
@@ -5108,7 +5123,7 @@ try {
     await page.$eval(managerTrigger, trigger => trigger === document.activeElement));
   branchOnly = true;
   await page.goto(BASE + '/repository/1/merge-requests/156', { waitUntil: 'networkidle0' });
-  await page.waitForSelector('section[aria-label="Пайплайн ветки"] a[href$="/4822"]');
+  await page.waitForSelector('section[aria-label="Пайплайн ветки"] button[aria-label="Скопировать ссылку"]');
   check('branch is shown without an MR run or head_pipeline', !await page.$('section[aria-label="Пайплайн MR"]'));
   await page.click('section[aria-label="Пайплайн ветки"] button[aria-haspopup="dialog"]');
   await page.waitForSelector('dialog[open] button[aria-label="Лог задания branch-test"]');
@@ -5117,7 +5132,7 @@ try {
   branchOnly = false;
   historyOnly = true;
   await page.goto(BASE + '/repository/1/merge-requests/156', { waitUntil: 'networkidle0' });
-  await page.waitForSelector('section[aria-label="Пайплайн MR"] a[href$="/4818"]');
+  await page.waitForSelector('section[aria-label="Пайплайн MR"] button[aria-label="Скопировать ссылку"]');
   await page.click(managerTrigger);
   await page.waitForSelector('.pipeline-manager button[aria-label="Лог задания previous-mr-build"]');
   check('pipeline history stays accessible when only an older run exists', true);
@@ -5150,14 +5165,17 @@ try {
     await page.setViewport({ width, height: 640 });
     await page.goto(BASE + mrPath, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(managerTrigger, { visible: true, timeout: 5000 });
-    const link = `${card} a[href$="/4821"]`;
-    await page.$eval(link, anchor => anchor.addEventListener('click', event => {
-      event.preventDefault();
-      anchor.dataset.clicked = 'true';
-    }, { once: true }));
+    const link = `${card} button[aria-label="Скопировать ссылку"]`;
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: async (text) => { window.copiedText = text; },
+      });
+    });
     await page.click(link);
-    check(`the GitLab link remains separately clickable at ${width}px`,
-      await page.$eval(link, anchor => anchor.dataset.clicked === 'true') && !await page.$(manager));
+    await page.waitForFunction(url => window.copiedText === url,
+      { timeout: 3000 }, pipeline.web_url);
+    check(`the pipeline copy button does not open the manager at ${width}px`, !await page.$(manager));
 
     await page.click(`${card} .mr-pipeline-card-icon`);
     const dialog = await page.waitForSelector(manager, { visible: true, timeout: 5000 });

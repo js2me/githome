@@ -112,7 +112,7 @@ try {
 
   await page.goto(`${base}/repository/77`);
   await button('Issues').click();
-  await heading('Issues');
+  await page.waitForSelector('section[aria-label="Issues"]');
   await issueLink(1).wait();
   assert.equal(pageTwoSeen, false);
   assert.equal(await button('Next').waitHandle({ signal: AbortSignal.timeout(100) }).catch(() => null), null);
@@ -123,6 +123,17 @@ try {
   assert(await page.$('a[href="/repository/77/issues/1?account=issues-test"]'));
   await issueLink(2).click();
   await heading('Second issue');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (text) => { window.copiedText = text; },
+    });
+  });
+  await button('Copy link').click();
+  await page.waitForFunction(
+    () => window.copiedText === 'https://gitlab.example/team/demo/-/issues/2',
+    { timeout: 3000 },
+  );
   await waitTab('#2 · Second issue');
   assert(pageOneSeen && pageTwoSeen);
   await button('Issues').click();
@@ -171,7 +182,7 @@ try {
   await heading('Edited issue');
   await waitTab('#1 · Edited issue');
   await page.goto(`${base}/repository/77/issues`);
-  await heading('Issues');
+  await page.waitForSelector('section[aria-label="Issues"]');
   await button('New issue').click();
   await field('Title').fill('Created issue');
   await field('Description').filter((element) => element.tagName === 'TEXTAREA').fill('Created from GitHome');

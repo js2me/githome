@@ -1,6 +1,7 @@
 import { PersonPlus } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { errorMessage, roleName } from '../../model/team';
 import { filterLabel, filters, TeamPanelVM } from '../../model/team-panel';
@@ -46,14 +47,10 @@ export const TeamPanel = withPropsViewModel(TeamPanelVM, ({ model, scope }) => {
         {(upstreamLink || access >= 40) && (
           <div className="ms-auto flex max-w-full gap-2 text-sm">
             {upstreamLink && (
-              <a
-                href={upstreamLink}
-                target="_blank"
-                rel="noreferrer"
-                className="glass-control inline-flex min-w-0 items-center justify-center rounded-lg px-3 py-2 text-center"
-              >
-                <span className="wrap-anywhere">{t('team.openInGitlab')}</span>
-              </a>
+              <CopyButton
+                className="glass-control inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center"
+                value={upstreamLink}
+              />
             )}
             {access >= 40 && (
               <button

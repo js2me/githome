@@ -1,4 +1,7 @@
+import { reaction } from 'mobx';
 import { fetchGitlabAssetBlob } from '@/shared/api/gitlab';
+import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
+import { t } from '@/shared/lib/i18n';
 import type { GitLabConnection } from '../connection/connection';
 import { resolveMarkdownUpload } from './project-upload';
 
@@ -6,7 +9,6 @@ export function hydrateGitlabVideos(
   root: DocumentFragment,
   connection: GitLabConnection,
   project: { projectId: number; projectPath: string },
-  openInGitLab: string,
 ) {
   const uploads = [...root.querySelectorAll('video')].flatMap((video) => {
     const source =
@@ -40,12 +42,37 @@ export function hydrateGitlabVideos(
     video.addEventListener(
       'error',
       () => {
-        const link = video.ownerDocument.createElement('a');
-        link.href = upload.web;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = openInGitLab;
-        video.after(link);
+        const doc = video.ownerDocument;
+        const button = doc.createElement('button');
+        const feedback = doc.createElement('span');
+        const label = t('common.copyLink');
+        const clipboard = new ClipboardFeedback(signal);
+        button.type = 'button';
+        button.className = 'glass-control rounded-md px-2 py-1 text-sm';
+        button.textContent = label;
+        button.setAttribute('aria-label', label);
+        feedback.className = 'sr-only';
+        feedback.setAttribute('role', 'status');
+        button.addEventListener(
+          'click',
+          () => void clipboard.copy(() => upload.web),
+          { signal },
+        );
+        reaction(
+          () => clipboard.status,
+          (status) => {
+            const message =
+              status === 'copied'
+                ? t('review.copied')
+                : status === 'failed'
+                  ? t('review.couldNotCopy')
+                  : '';
+            button.textContent = message || label;
+            feedback.textContent = message;
+          },
+          { signal },
+        );
+        video.after(button, feedback);
       },
       { once: true, signal },
     );

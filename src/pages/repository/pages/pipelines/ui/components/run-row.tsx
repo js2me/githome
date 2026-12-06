@@ -1,5 +1,4 @@
 import {
-  ArrowUpRightFromSquare,
   ChevronRight,
   CodeCommit,
   CodeFork,
@@ -9,6 +8,7 @@ import { observer } from 'mobx-react-lite';
 import { durationLabel, PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
@@ -103,16 +103,11 @@ export const RunRow = observer(({ model, run }: RunProps) => {
         )}
         <RunAction model={model} run={run} compact />
         {run.web_url && (
-          <a
+          <CopyButton
             className="pipeline-icon-action"
-            href={run.web_url}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={t('pipelines.openPipelineInGitlab', { v1: run.id })}
-            title={t('common.openInGitLab')}
-          >
-            <ArrowUpRightFromSquare width={15} height={15} aria-hidden />
-          </a>
+            value={run.web_url}
+            iconOnly
+          />
         )}
       </div>
       <ChevronRight

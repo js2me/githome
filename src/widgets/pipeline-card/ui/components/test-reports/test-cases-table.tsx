@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import {
   formatTestDuration,
   type TestCaseRow,
@@ -7,7 +8,6 @@ import {
   testFileUrl,
   testStatusLabel,
 } from '../../../model/test-reports/report-view';
-import { PipelineCopyButton } from '../copy-button';
 
 interface TestCasesTableProps {
   rows: readonly TestCaseRow[];
@@ -91,7 +91,7 @@ export function TestCasesTable({
                         ) : (
                           <span>{test.file}</span>
                         )}
-                        <PipelineCopyButton
+                        <CopyButton
                           value={test.file}
                           label={t('diff.copyPath')}
                           className="glass-control pipeline-test-report-copy grid size-6 shrink-0 place-items-center rounded-sm"
@@ -132,14 +132,10 @@ export function TestCasesTable({
                             <div>
                               <dt>{t('pipelines.testsAttachment')}</dt>
                               <dd>
-                                <a
-                                  className="text-fg-link hover:underline"
-                                  href={attachment}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  {t('common.openInGitLab')}
-                                </a>
+                                <CopyButton
+                                  className="glass-control inline-flex min-h-8 items-center gap-1.5 rounded-md px-2"
+                                  value={attachment}
+                                />
                               </dd>
                             </div>
                           )}

@@ -111,8 +111,19 @@ try {
 
   await page.goto(`${base}/repository/77`);
   await button('Team').click();
-  await page.waitForSelector(selector('Team', 'heading'));
+  await page.waitForSelector(selector('Team', 'region'));
   assert.match(page.url(), /\/repository\/77\/team\?account=team-test$/);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (text) => { window.copiedText = text; },
+    });
+  });
+  await button('Copy link').click();
+  await page.waitForFunction(
+    () => window.copiedText === 'https://gitlab.example/group/demo/-/project_members',
+    { timeout: 3000 },
+  );
   await row('Paginated User');
   await page.locator(selector('Paginated User', 'link')).click();
   await page.waitForFunction(() =>

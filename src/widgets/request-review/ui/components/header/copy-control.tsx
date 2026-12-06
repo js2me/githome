@@ -49,7 +49,7 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
       />
       {!branch && !iconOnly && (
         <span className={showLabel ? undefined : 'sr-only @md:not-sr-only'}>
-          {feedback || t('review.link')}
+          {feedback || t(showLabel ? 'common.copyLink' : 'review.link')}
         </span>
       )}
       <span className="sr-only" role="status">

@@ -4,9 +4,9 @@ import { useId } from 'react';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
-import { PipelineCopyButton } from '../copy-button';
 import { JobLog } from '../jobs/job-log';
 import { PipelineJobAttempts } from '../jobs/pipeline-job-attempts';
 import './pipeline-job-dialog.css';
@@ -30,12 +30,6 @@ export const PipelineJobDialog = observer(
     const isTrigger = job.kind === 'trigger';
     const isExternal = job.kind === 'external';
     const downstreamPipeline = job.downstream_pipeline;
-    const showJobLink =
-      jobLogSource ||
-      isTrigger ||
-      isExternal ||
-      job.status === 'manual' ||
-      job.action === 'play';
     const metadata = [
       { label: t('pipelines.duration'), value: duration },
       { label: t('pipelines.jobQueuedDuration'), value: queued },
@@ -80,18 +74,18 @@ export const PipelineJobDialog = observer(
           </div>
           {job.web_url && (
             <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
-              {showJobLink && (
+              {jobLogSource && (
                 <a
                   href={job.web_url}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-fg-link text-xs hover:underline"
                 >
-                  {t(jobLogSource ? 'forge.openJobLog' : 'common.openInGitLab')}
+                  {t('forge.openJobLog')}
                   <ArrowUpRightFromSquare className="size-3" aria-hidden />
                 </a>
               )}
-              <PipelineCopyButton
+              <CopyButton
                 key={job.id}
                 className="glass-control inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-start font-semibold text-xs"
                 value={job.web_url}
@@ -137,20 +131,13 @@ export const PipelineJobDialog = observer(
             ? downstreamPipeline && (
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <PipelineStatus status={downstreamPipeline.status} />
-                  {downstreamPipeline.web_url ? (
-                    <a
-                      href={downstreamPipeline.web_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-fg-link hover:underline"
-                    >
-                      {t('pipelines.pipelineNumber', {
-                        id: downstreamPipeline.id,
-                      })}
-                      <ArrowUpRightFromSquare className="size-3" aria-hidden />
-                    </a>
-                  ) : (
-                    t('pipelines.pipelineNumber', { id: downstreamPipeline.id })
+                  {t('pipelines.pipelineNumber', { id: downstreamPipeline.id })}
+                  {downstreamPipeline.web_url && (
+                    <CopyButton
+                      className="glass-control grid size-7 place-items-center rounded-md"
+                      value={downstreamPipeline.web_url}
+                      iconOnly
+                    />
                   )}
                 </div>
               )

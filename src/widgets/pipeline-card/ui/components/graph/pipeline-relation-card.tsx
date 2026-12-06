@@ -1,8 +1,4 @@
-import {
-  ArrowUpRightFromSquare,
-  ChevronLeft,
-  ChevronRight,
-} from '@gravity-ui/icons';
+import { ChevronLeft, ChevronRight } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import {
   PipelineStatus,
@@ -10,6 +6,7 @@ import {
 } from '@/entities/gitlab-pipelines';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { PipelineRelationCardVM } from '../../../model/pipeline-relation-card';
 import { PipelineJobAction } from '../jobs/pipeline-job-action';
 
@@ -68,21 +65,13 @@ export const PipelineRelationCard = withPropsViewModel(
             <div className="pipeline-relation-title">{title}</div>
           )}
           <div className="pipeline-relation-meta">
-            {href ? (
-              <a
-                aria-label={t('pipelines.openPipelineInGitlab', {
-                  v1: pipeline.id,
-                })}
-                className="inline-flex min-h-7 items-center gap-1 rounded-sm text-fg-link hover:underline"
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-              >
-                #{pipeline.id}
-                <ArrowUpRightFromSquare className="size-3" aria-hidden />
-              </a>
-            ) : (
-              <span>#{pipeline.id}</span>
+            <span>#{pipeline.id}</span>
+            {href && (
+              <CopyButton
+                className="glass-control grid size-7 place-items-center rounded-md"
+                value={href}
+                iconOnly
+              />
             )}
             {child && <span>{t('pipelines.childPipeline')}</span>}
             {action && (

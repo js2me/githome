@@ -3,8 +3,8 @@ import { withPropsViewModel } from 'mobx-view-model-react';
 import type { CSSProperties } from 'react';
 import { t } from '@/shared/lib/i18n';
 import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { JobLogVM } from '../../../model/job-log';
-import { PipelineCopyButton } from '../copy-button';
 import { TraceRow } from '../job-trace/trace-row';
 import { JobLogDiscussionDialog } from './job-log-discussion';
 import '../job-trace/job-trace.css';
@@ -48,7 +48,7 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
           {t('pipelines.refresh')}
         </button>
         {text && (
-          <PipelineCopyButton
+          <CopyButton
             className={control}
             value={text}
             label={t('pipelines.copyJobLog')}

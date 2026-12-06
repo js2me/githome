@@ -1,6 +1,6 @@
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
-import { PipelineCopyButton } from '../copy-button';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 
 export const PipelineCommitSha = ({
   sha,
@@ -11,7 +11,7 @@ export const PipelineCommitSha = ({
 }) => (
   <span className="relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
     <CommitFilesLink sha={sha} href={href} />
-    <PipelineCopyButton
+    <CopyButton
       key={sha}
       value={sha}
       label={t('pipelines.copyCommitSha')}

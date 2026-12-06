@@ -55,14 +55,11 @@ export const FileActions = observer(
       copy('diff.copyPath', <CopyPathIcon />, model.selectedFilePath),
       copy('diff.copyName', <CopyNameIcon />, model.selectedFileName),
       copy('diff.copyContents', <CopyContentIcon />, fileContent),
-      copy('pipelines.copyLink', <Link />, link),
+      copy('common.copyLink', <Link />, link),
     ];
-    if (link) {
+    if (link && model.provider !== 'gitlab') {
       actions.push({
-        key:
-          model.provider === 'gitlab'
-            ? 'common.openInGitLab'
-            : 'forge.openOnProvider',
+        key: 'forge.openOnProvider',
         icon: <ArrowUpRightFromSquare />,
         href: link,
       });

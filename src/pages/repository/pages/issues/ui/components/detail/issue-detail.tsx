@@ -1,8 +1,9 @@
-import { ArrowLeft, ArrowUpRightFromSquare, Lock } from '@gravity-ui/icons';
+import { ArrowLeft, Lock } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { updateIssue } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { IssueDetailVM } from '../../../model/detail/issue-detail';
@@ -48,15 +49,10 @@ export const IssueDetail = withPropsViewModel(
               {t('issues.refresh')}
             </button>
             {webUrl && (
-              <a
+              <CopyButton
                 className="glass-control issue-button"
-                href={webUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ArrowUpRightFromSquare className="size-4" aria-hidden />
-                {t('common.openInGitLab')}
-              </a>
+                value={webUrl}
+              />
             )}
           </div>
         </div>
