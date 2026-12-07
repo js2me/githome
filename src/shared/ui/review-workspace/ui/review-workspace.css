@@ -251,7 +251,7 @@ button.mr-commit-row:hover {
   position: fixed;
   z-index: 10;
   right: calc(16px + var(--app-safe-right));
-  bottom: calc(16px + var(--app-safe-bottom));
+  bottom: calc(16px + var(--app-safe-bottom) + var(--mr-back-to-top-offset, 0px));
   display: grid;
   width: 40px;
   height: 40px;

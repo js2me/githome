@@ -1113,6 +1113,7 @@ const { identifier: connectionSetup } = await page.evaluateOnNewDocument((connec
 
 const openByLinkDetailRequests = [];
 const openByLinkSecondary = Promise.withResolvers();
+let reviewRefreshGate;
 const mrAwards = [{ id: 1, name: 'thumbsup', user: secondUser }];
 const listAwards = [
   [1, ['thumbsup', 'thumbsup', 'thumbsup', 'thumbsdown', 'heart']],
@@ -1124,10 +1125,13 @@ const awardsByIid = new Map(listAwards.map(([iid, names]) => [
   iid, names.map((name, index) => ({ id: nextAwardId++, name, user: user(index + 200, `Voter ${index}`) })),
 ]));
 awardsByIid.set(156, mrAwards);
-await mockProxy(page, '*/git-proxy/*', (req) => {
+await mockProxy(page, '*/git-proxy/*', async (req) => {
   const url = req.url();
   if (url.includes('/git-proxy/')) {
     const requestUrl = new URL(url);
+    if (reviewRefreshGate && requestUrl.pathname.endsWith('/merge_requests/159')) {
+      await reviewRefreshGate.promise;
+    }
     const gate = progressiveDiffGate;
     if (gate && requestUrl.pathname.endsWith('/155/diffs_batch.json')) {
       const secondPage = requestUrl.searchParams.get('page') === '2';
@@ -2107,24 +2111,61 @@ const checkTouchDiffSearch = async () => {
 
 if (diffSearchOnly) {
   try {
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
     await page.setViewport({ width: 1280, height: 800 });
     await page.goto(`${BASE}/repository/1/merge-requests/159`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.diff-viewport [data-index="0"]');
     await page.waitForSelector(diffFindBar, { hidden: true });
     const backToTop = '.mr-back-to-top';
+    const refreshStatus = '[role="status"][aria-label="Обновление Merge Request"]';
+    await page.waitForSelector(refreshStatus, { hidden: true });
     check('back to top is hidden at the start of the review', !(await page.$(backToTop)));
-    await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
+    const scrollDown = () => page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
+    await scrollDown();
     await page.waitForSelector(backToTop, { visible: true });
-    check('back to top is fixed in the lower-right corner', await page.$eval(backToTop, button => {
+    const atBottom = () => page.$eval(backToTop, button => {
       const bounds = button.getBoundingClientRect();
       return getComputedStyle(button).position === 'fixed' &&
         Math.abs(innerWidth - bounds.right - 16) < 1 &&
         Math.abs(innerHeight - bounds.bottom - 16) < 1;
-    }));
-    await page.click(backToTop);
-    await page.waitForFunction(() => window.scrollY === 0);
-    await page.waitForSelector(backToTop, { hidden: true });
-    check('back to top scrolls the review to the start and hides itself', true);
+    });
+    check('back to top is fixed in the lower-right corner', await atBottom());
+    reviewRefreshGate = Promise.withResolvers();
+    try {
+      await page.keyboard.down('Control');
+      await page.keyboard.press('KeyR');
+      await page.keyboard.up('Control');
+      await page.waitForSelector(refreshStatus, { visible: true, timeout: 5000 });
+      check('back to top sits above the refresh indicator', await page.$eval(
+        refreshStatus, (status, backToTop) => {
+          const spinner = status.parentElement.getBoundingClientRect();
+          return Math.abs(innerHeight - spinner.bottom - 16) < 1 &&
+            document.querySelector(backToTop).getBoundingClientRect().bottom < spinner.top;
+        },
+        backToTop,
+      ));
+      check('the refresh ring visibly rotates in dark mode', await page.$eval(refreshStatus, async status => {
+        const style = getComputedStyle(status);
+        const before = style.transform;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return document.documentElement.classList.contains('dark') &&
+          style.borderTopColor !== style.borderRightColor &&
+          style.transform !== before;
+      }));
+      await page.click(backToTop);
+      await page.waitForFunction(() => window.scrollY === 0);
+      await page.waitForSelector(backToTop, { hidden: true });
+      check('back to top scrolls to the start and hides itself during refresh', true);
+      await scrollDown();
+      await page.waitForSelector(backToTop, { visible: true });
+    } finally {
+      reviewRefreshGate.resolve();
+      reviewRefreshGate = undefined;
+    }
+    await page.waitForSelector(refreshStatus, { hidden: true });
+    check('back to top drops to the lower-right corner when refresh ends', await atBottom());
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.emulateMediaFeatures([]);
     await checkLongDiffSearch();
     await checkProgressiveDiffs();
     await checkTouchDiffSearch();
