@@ -1185,7 +1185,7 @@
   "settings.language": "Interface language",
   "settings.light": "Light",
   "settings.collapseRoutineDiscussionEvents": "Collapse routine discussion events",
-  "settings.collapseRoutineDiscussionEventsDescription": "In GitLab discussions, collapse consecutive commit updates, title and description edits, resolutions of all threads, assignments, review requests, approvals and their reset after a push, and references from commits and other merge requests into one expandable row.",
+  "settings.collapseRoutineDiscussionEventsDescription": "Collapse system events in GitLab discussions into expandable groups while keeping comments visible.",
   "settings.resolveOwnThreadsOnApproval": "Resolve my threads on approval",
   "settings.reviewSystemMessage": "System message in merge requests",
   "settings.reviewSystemMessageEmoji": "Choose an emoji",

@@ -23,12 +23,24 @@ const event = (
 });
 
 describe('discussion event stacks', () => {
-  it('groups approvals and automatic resets after a push with commit updates', () => {
+  it('groups system notes regardless of their body', () => {
     const discussions = [
       event(1, 'approved this merge request'),
       event(2, 'added 1 commit'),
       event(3, 'reset approvals from @alice by pushing to the branch'),
-      event(4, 'approved this merge request'),
+      event(4, 'unapproved this merge request'),
+      event(5, 'added 2 commits'),
+      event(6, 'unassigned @reviewer'),
+      event(7, 'removed review request for @reviewer'),
+      event(8, 'mentioned in !42'),
+      event(9, 'left review comments'),
+      event(10, 'requested changes'),
+      event(11, 'marked this merge request as **draft**'),
+      event(12, 'changed target branch from `old` to `new`'),
+      event(13, 'closed'),
+      event(14, 'merged'),
+      event(15, 'unrecognized event from GitLab'),
+      event(16, ''),
     ];
 
     expect(groupDiscussionEvents(discussions, true)).toEqual([
@@ -79,8 +91,10 @@ describe('discussion event stacks', () => {
     );
   });
 
-  it('keeps comments, approval withdrawals and threads with replies between routine groups', () => {
-    const comment = event(2, 'resolved all threads', { system: false });
+  it('keeps comments and threads with replies between routine groups', () => {
+    const comment = event(2, 'unapproved this merge request', {
+      system: false,
+    });
     const withReply = event(6);
     withReply.notes.push(comment.notes[0]);
     const entries = groupDiscussionEvents(
@@ -88,7 +102,7 @@ describe('discussion event stacks', () => {
         event(1, 'added 1 commit'),
         comment,
         event(3),
-        event(4, 'unapproved this merge request'),
+        event(4, 'merged'),
         event(5, 'changed title from old to new'),
         withReply,
         event(7, 'mentioned in [issue #2](/issues/2)'),
@@ -100,10 +114,8 @@ describe('discussion event stacks', () => {
       ['system-stack', '1'],
       ['discussion', '2'],
       ['system-stack', '3'],
-      ['discussion', '4'],
-      ['system-stack', '5'],
       ['discussion', '6'],
-      ['discussion', '7'],
+      ['system-stack', '7'],
     ]);
   });
 

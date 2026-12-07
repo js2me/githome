@@ -1199,7 +1199,7 @@
   "settings.language": "Язык интерфейса",
   "settings.light": "Светлая",
   "settings.collapseRoutineDiscussionEvents": "Сворачивать служебные изменения",
-  "settings.collapseRoutineDiscussionEventsDescription": "В обсуждении GitLab коммиты, правки заголовка и описания, закрытие всех веток обсуждения, назначения исполнителей, запросы ревью, одобрения MR и их сброс при пуше, а также упоминания в коммитах и других MR сворачиваются в одну раскрываемую строку, если идут подряд.",
+  "settings.collapseRoutineDiscussionEventsDescription": "В обсуждении GitLab системные события сворачиваются в раскрываемые группы, а комментарии остаются в ленте.",
   "settings.resolveOwnThreadsOnApproval": "Закрывать мои треды при одобрении",
   "settings.reviewSystemMessage": "Системное сообщение в МРках",
   "settings.reviewSystemMessageEmoji": "Выбрать эмодзи",
