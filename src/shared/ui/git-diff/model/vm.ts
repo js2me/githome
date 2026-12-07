@@ -48,6 +48,7 @@ export interface GitDiffProps {
   hiddenFileKeys?: ReadonlySet<string>;
   aiReview?: AiReviewContext;
   loadLatestAiReview?: (signal: AbortSignal) => Promise<AiLatestReview>;
+  readAiDiscussions?: AiLatestReview['readDiscussions'];
   validateAiComment?: (signal: AbortSignal) => Promise<boolean>;
   drafts?: ReviewDiffDrafts;
   viewportLayout?: ReviewDiffLayout;

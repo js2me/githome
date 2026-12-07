@@ -90,7 +90,7 @@ export async function resolveLatestAiTarget(
   record: AiThreadRecord,
   latest: AiLatestReview,
 ): Promise<AiThreadTarget> {
-  const { context, changes, complete } = latest;
+  const { context, changes, complete, readDiscussions } = latest;
   const same = sameAiRevision(record.latest, context);
   const source = record.lastAttached ?? record.original;
   const placement = locateReviewThread(record, latest);
@@ -110,7 +110,13 @@ export async function resolveLatestAiTarget(
             : !source.anchor && source.diff !== current.diff
               ? 'changed'
               : 'same';
-    return { context, snapshot: current, status, note: notes[status] };
+    return {
+      context,
+      readDiscussions,
+      snapshot: current,
+      status,
+      note: notes[status],
+    };
   }
 
   const change = relevantChange(source, changes);
@@ -129,5 +135,5 @@ export async function resolveLatestAiTarget(
         newPath: filePath,
         diff: '',
       };
-  return { context, snapshot, status, note: notes[status] };
+  return { context, readDiscussions, snapshot, status, note: notes[status] };
 }

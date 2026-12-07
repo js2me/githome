@@ -1,6 +1,6 @@
 import { type CodexRpc, toolResult } from "../rpc";
 import { commitReviewChangesTool, type ReviewCommitter } from "./commit-review-changes";
-import { type PipelineRead, readPipelineTool } from "./read-pipeline";
+import { type ReviewDataRead, readDiscussionsTool, readPipelineTool } from "./read-review-data";
 import {
   publishReviewCommentTool,
   readReviewCommentBody,
@@ -10,14 +10,16 @@ import {
 export interface CodexHostTools {
   publishReviewComment?: ReviewCommentPublisher;
   commitReviewChanges?: ReviewCommitter;
-  readPipeline?: PipelineRead["read"];
+  readPipeline?: ReviewDataRead["read"];
+  readDiscussions?: ReviewDataRead["read"];
 }
 
-export function listHostTools({ publishReviewComment, commitReviewChanges, readPipeline }: CodexHostTools) {
+export function listHostTools({ publishReviewComment, commitReviewChanges, readPipeline, readDiscussions }: CodexHostTools) {
   return [
     ...(publishReviewComment ? [publishReviewCommentTool] : []),
     ...(commitReviewChanges ? [commitReviewChangesTool] : []),
     ...(readPipeline ? [readPipelineTool] : []),
+    ...(readDiscussions ? [readDiscussionsTool] : []),
   ];
 }
 
@@ -38,8 +40,8 @@ function readToolCall(params: unknown, threadId: string) {
 }
 
 export function bindTurnTools(rpc: CodexRpc, threadId: string, tools: CodexHostTools) {
-  const { publishReviewComment, commitReviewChanges, readPipeline } = tools;
-  if (!publishReviewComment && !commitReviewChanges && !readPipeline) return;
+  const { publishReviewComment, commitReviewChanges, readPipeline, readDiscussions } = tools;
+  if (!publishReviewComment && !commitReviewChanges && !readPipeline && !readDiscussions) return;
 
   const abort = new AbortController();
   let turnId: string | undefined;
@@ -48,6 +50,7 @@ export function bindTurnTools(rpc: CodexRpc, threadId: string, tools: CodexHostT
   let submission: { callId: string; result: Promise<ToolResult> } | undefined;
   const commitCalls = new Map<string, Promise<ToolResult>>();
   let pipelineResult: Promise<ToolResult> | undefined;
+  let discussionsResult: Promise<ToolResult> | undefined;
 
   const execute = (call: ExecuteTool, failure: string) =>
     Promise.resolve().then(async () => {
@@ -59,6 +62,14 @@ export function bindTurnTools(rpc: CodexRpc, threadId: string, tools: CodexHostT
   const unsubscribe = rpc.subscribeToolCalls((params) => {
     const call = readToolCall(params, threadId);
     if (!call) return;
+
+    if (call.tool === readDiscussionsTool.name && readDiscussions) {
+      return turnReady.then(() => {
+        if (abort.signal.aborted || call.turnId !== turnId)
+          return toolResult(false, "Discussion data is unavailable for this turn.");
+        return discussionsResult ??= execute(readDiscussions, "GitHome could not read the discussions.");
+      });
+    }
 
     if (call.tool === readPipelineTool.name && readPipeline) {
       return turnReady.then(() => {

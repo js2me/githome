@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { AI_PIPELINE_REPORT_LIMIT } from "../../../../src/shared/lib/ai/types";
 
 export const readPipelineTool = {
   type: "function",
@@ -8,11 +7,26 @@ export const readPipelineTool = {
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
 } as const;
 
-export class PipelineRead {
+export const readDiscussionsTool = {
+  type: "function",
+  name: "read_review_discussions",
+  description: "Read this GitLab merge request's current discussions, including inline notes and replies, using the GitHome connection.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+} as const;
+
+export class ReviewDataRead {
   private callId?: string;
   private resolve?: (report: string | null) => void;
 
-  constructor(private readonly send: (callId: string) => boolean) {}
+  constructor(
+    private readonly send: (callId: string) => boolean,
+    private readonly limit: number,
+    private readonly failure: string,
+  ) {}
+
+  private get unavailable() {
+    return { success: false, message: this.failure };
+  }
 
   readonly read = async (signal: AbortSignal) => {
     if (signal.aborted || this.callId) return this.unavailable;
@@ -36,13 +50,8 @@ export class PipelineRead {
   finish(callId: string, report: unknown) {
     if (this.callId !== callId) return;
     this.resolve?.(
-      typeof report === "string" && report.length <= AI_PIPELINE_REPORT_LIMIT ? report : null,
+      typeof report === "string" && report.length <= this.limit ? report : null,
     );
     this.resolve = undefined;
   }
-
-  private readonly unavailable = {
-    success: false,
-    message: "GitHome could not read the merge request pipeline from GitLab. Do not assume a job log was inspected.",
-  };
 }

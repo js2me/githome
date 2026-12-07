@@ -77,6 +77,7 @@ export interface AiTurnRequest extends CodexModelSelection {
   canPublishComment?: boolean;
   canEdit?: boolean;
   canReadPipeline?: boolean;
+  canReadDiscussions?: boolean;
   workspace: AiReviewWorkspace;
   systemPrompt: string;
   language: Language;
@@ -98,11 +99,13 @@ export const isAiReviewCommentBody = (value: unknown): value is string =>
 export type AiReviewCommentResult = 'published' | 'unavailable' | 'failed';
 
 export const AI_PIPELINE_REPORT_LIMIT = 30_000;
+export const AI_DISCUSSION_REPORT_LIMIT = 96_000;
 
 export type AiTurnEvent =
   | { requestId: string; type: 'running' }
   | { requestId: string; type: 'delta'; delta: string }
   | { requestId: string; type: 'read-pipeline'; callId: string }
+  | { requestId: string; type: 'read-discussions'; callId: string }
   | {
       requestId: string;
       type: 'publish-review-comment';
@@ -148,6 +151,11 @@ export interface GitHomeAiApi {
     result: AiReviewCommentResult,
   ): Promise<void>;
   finishPipelineRead?(
+    requestId: string,
+    callId: string,
+    report: string | null,
+  ): Promise<void>;
+  finishDiscussionsRead?(
     requestId: string,
     callId: string,
     report: string | null,

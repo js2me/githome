@@ -479,12 +479,15 @@ describe("CodexRuntime", () => {
       .rejects.toThrow("must start a new Codex thread");
   });
 
-  it("reads pipeline diagnostics through a scoped tool without registering a Git write tool", async () => {
-    const readPipeline = vi.fn(async () => ({ success: true, message: "tests failed: bad lockfile" }));
+  it.each([
+    { option: "readPipeline", tool: "read_review_pipeline", message: "tests failed: bad lockfile" },
+    { option: "readDiscussions", tool: "read_review_discussions", message: "Please add a test" },
+  ])("reads $option through a scoped tool without registering a Git write tool", async ({ option, tool, message }) => {
+    const read = vi.fn(async () => ({ success: true, message }));
     mock.onTurn = (request) => {
       for (const id of ["wrong-turn", "ci-read", "ci-replay"]) {
         requestComment(mock, request, id, {
-          tool: "read_review_pipeline",
+          tool,
           arguments: {},
           ...(id === "wrong-turn" ? { turnId: "another-turn" } : {}),
         });
@@ -492,15 +495,15 @@ describe("CodexRuntime", () => {
       mock.respond(request.id, { turn: { id: `turn-${request.id}` } });
       void mock.clientResponse("ci-replay").then(() => complete(mock, request, "Found the failure.", true));
     };
-    await expect(runtime.runTurn({ ...options, readPipeline })).resolves.toMatchObject({ text: "Found the failure." });
-    expect(readPipeline).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
+    await expect(runtime.runTurn({ ...options, [option]: read })).resolves.toMatchObject({ text: "Found the failure." });
+    expect(read).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
     expect(mock.requests.find((r) => r.method === "thread/start")?.params).toMatchObject({
       ephemeral: true,
-      dynamicTools: [{ name: "read_review_pipeline" }],
+      dynamicTools: [{ name: tool }],
     });
     await expect(mock.clientResponse("wrong-turn")).resolves.toMatchObject({ result: { success: false } });
     await expect(mock.clientResponse("ci-read")).resolves.toMatchObject({
-      result: { success: true, contentItems: [{ type: "inputText", text: "tests failed: bad lockfile" }] },
+      result: { success: true, contentItems: [{ type: "inputText", text: message }] },
     });
   });
 

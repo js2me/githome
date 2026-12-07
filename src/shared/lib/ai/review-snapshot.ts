@@ -15,6 +15,7 @@ export interface AiLatestReview {
   changes: ReviewFileChange[];
   complete: boolean;
   loadHeadFile?: (path: string) => Promise<AiHeadFile>;
+  readDiscussions?: (signal: AbortSignal) => Promise<string>;
   readPipeline?: (signal: AbortSignal) => Promise<string>;
 }
 

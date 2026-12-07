@@ -41,6 +41,8 @@ contextBridge.exposeInMainWorld("githomeAi", {
     ipcRenderer.invoke("ai:review-comment:finish", requestId, callId, result),
   finishPipelineRead: (requestId, callId, report) =>
     ipcRenderer.invoke("ai:pipeline:finish", requestId, callId, report),
+  finishDiscussionsRead: (requestId, callId, report) =>
+    ipcRenderer.invoke("ai:discussions:finish", requestId, callId, report),
   subscribe: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, update: AiTurnEvent) => listener(update);
     ipcRenderer.on("ai:event", handler);

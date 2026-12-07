@@ -40,6 +40,7 @@ export interface AiThreadTarget {
   note?: string;
   scope?: 'mergeRequest' | 'source' | 'pipelineJob';
   jobLog?: { text: string; truncated: boolean };
+  readDiscussions?: AiLatestReview['readDiscussions'];
   readPipeline?: AiLatestReview['readPipeline'];
 }
 
@@ -106,9 +107,10 @@ export function createMergeRequestAiTarget({
   changes,
   complete,
   readPipeline,
+  readDiscussions,
 }: Pick<
   AiLatestReview,
-  'context' | 'changes' | 'complete' | 'readPipeline'
+  'context' | 'changes' | 'complete' | 'readPipeline' | 'readDiscussions'
 >): AiThreadTarget {
   const files = changes
     .map(({ old_path, new_path }) =>
@@ -128,6 +130,7 @@ export function createMergeRequestAiTarget({
     context,
     scope: 'mergeRequest',
     readPipeline,
+    readDiscussions,
     snapshot: {
       revision: context.workspace.revision,
       baseRevision: context.baseRevision,

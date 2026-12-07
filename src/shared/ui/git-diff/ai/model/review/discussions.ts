@@ -226,6 +226,7 @@ export class ReviewAiDiscussions {
   async submit(thread: AiDiscussionThread) {
     const {
       loadLatestAiReview,
+      readAiDiscussions,
       aiReview: context,
       changes,
     } = this.diff.payload;
@@ -242,7 +243,12 @@ export class ReviewAiDiscussions {
           if (!context) throw error;
         }
       }
-      snapshot ??= context && { context, changes, complete: false };
+      snapshot ??= context && {
+        context,
+        changes,
+        complete: false,
+        readDiscussions: readAiDiscussions,
+      };
       if (!snapshot) throw new Error('The current review is unavailable');
       signal.throwIfAborted();
       return resolveLatestAiTarget(thread.record, snapshot);

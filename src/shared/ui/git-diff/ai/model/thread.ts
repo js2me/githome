@@ -51,7 +51,7 @@ async function getInstructionsKey(
 ) {
   const encoded = new TextEncoder().encode(
     JSON.stringify([
-      fullAccess ? 'full-access-chat-v1' : 'local-git-v1',
+      fullAccess ? 'full-access-chat-v2' : 'local-git-v2',
       language,
       systemPrompt,
     ]),
@@ -60,6 +60,25 @@ async function getInstructionsKey(
   return Array.from(new Uint8Array(hash), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
+}
+
+function createReportHandler(
+  read: AiThreadTarget['readPipeline'],
+  finish:
+    | ((callId: string, report: string | null) => Promise<void>)
+    | undefined,
+  signal: AbortSignal,
+) {
+  if (!read || !finish) return;
+  let started = false;
+  return async (callId: string) => {
+    if (started || signal.aborted) return;
+    started = true;
+    const report = await read(
+      AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+    ).catch(() => null);
+    if (!signal.aborted) await finish(callId, report);
+  };
 }
 
 export class AiDiscussionThread {
@@ -239,8 +258,16 @@ export class AiDiscussionThread {
           authorizeEdit?.(target),
       );
       const finishReviewComment = this.api.finishReviewComment;
-      const finishPipelineRead = this.api.finishPipelineRead;
-      const readPipeline = finishPipelineRead && target.readPipeline;
+      const finishPipeline = createReportHandler(
+        target.readPipeline,
+        this.api.finishPipelineRead?.bind(this.api, requestId),
+        controller.signal,
+      );
+      const finishDiscussions = createReportHandler(
+        target.readDiscussions,
+        this.api.finishDiscussionsRead?.bind(this.api, requestId),
+        controller.signal,
+      );
       const publish =
         !mutationSignal?.aborted &&
         finishReviewComment &&
@@ -250,7 +277,11 @@ export class AiDiscussionThread {
       const { original, latest, history } = this.record;
       // Job output can change between turns and must be included each time.
       const isolated = Boolean(
-        publish || canEdit || readPipeline || target.jobLog,
+        publish ||
+          canEdit ||
+          finishPipeline ||
+          finishDiscussions ||
+          target.jobLog,
       );
       // Codex cannot replace instructions or add tools in a live native thread.
       const threadId =
@@ -289,19 +320,6 @@ export class AiDiscussionThread {
         }
         await finishReviewComment.call(this.api, requestId, callId, result);
       };
-      let pipelineCall: string | undefined;
-      const finishPipeline = async (callId: string) => {
-        if (!finishPipelineRead || !readPipeline || pipelineCall !== undefined)
-          return;
-        pipelineCall = callId;
-        const signal = AbortSignal.any([
-          controller.signal,
-          AbortSignal.timeout(30_000),
-        ]);
-        const report = await readPipeline(signal).catch(() => null);
-        if (!controller.signal.aborted)
-          await finishPipelineRead.call(this.api, requestId, callId, report);
-      };
       unsubscribe = this.api.subscribe((event) => {
         if (event.requestId !== requestId || this.requestId !== requestId)
           return;
@@ -309,8 +327,15 @@ export class AiDiscussionThread {
           void finishPublication(event.callId, event.body).catch(() => {});
           return;
         }
-        if (event.type === 'read-pipeline') {
-          void finishPipeline(event.callId).catch(() => {});
+        if (
+          event.type === 'read-discussions' ||
+          event.type === 'read-pipeline'
+        ) {
+          const finish =
+            event.type === 'read-discussions'
+              ? finishDiscussions
+              : finishPipeline;
+          void finish?.(event.callId).catch(() => {});
           return;
         }
         runInAction(() => {
@@ -328,7 +353,8 @@ export class AiDiscussionThread {
         threadId,
         ...(publish && { canPublishComment: true }),
         ...(canEdit && { canEdit: true }),
-        ...(readPipeline && { canReadPipeline: true }),
+        ...(finishPipeline && { canReadPipeline: true }),
+        ...(finishDiscussions && { canReadDiscussions: true }),
         workspace: target.context.workspace,
         systemPrompt,
         language,

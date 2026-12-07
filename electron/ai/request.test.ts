@@ -24,6 +24,17 @@ describe("Codex local Git access from GitHome", () => {
     expect(instructions + getPrompt(parsed)).not.toContain(token);
   });
 
+  it.each(["search", "discuss"] as const)(
+    "allows a %s turn to set up required dependencies locally without changing tracked files",
+    (task) => {
+      const instructions = getDeveloperInstructions(readAiTurnRequest({ ...turn, task }));
+      expect(instructions).toContain("install them yourself in the current Git worktree");
+      expect(instructions).toContain("pnpm install --frozen-lockfile");
+      expect(instructions).toContain("Skip installation when the checked-out code is enough");
+      expect(instructions).toContain("Do not modify tracked files, commit, or push");
+    },
+  );
+
   it("directs verified code edits to local Git and keeps inline comments explicit", () => {
     const parsed = readAiTurnRequest({ ...turn, canEdit: true, canPublishComment: true });
     const instructions = getDeveloperInstructions(parsed);
@@ -31,6 +42,7 @@ describe("Codex local Git access from GitHome", () => {
     expect(instructions).toContain("commit_review_changes");
     expect(instructions).toContain("Do not use a provider API");
     expect(instructions).toContain("use publish_review_comment");
+    expect(instructions).toContain("Reading existing discussions is not a prerequisite");
     expect(instructions + getPrompt(parsed)).not.toContain(token);
   });
 

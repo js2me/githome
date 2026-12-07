@@ -1,8 +1,8 @@
 import { dialog, ipcMain, powerMonitor, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
-import type { AiTurnEvent, AiTurnResult } from "../../src/shared/lib/ai/types";
+import { AI_DISCUSSION_REPORT_LIMIT, AI_PIPELINE_REPORT_LIMIT, type AiTurnEvent, type AiTurnResult } from "../../src/shared/lib/ai/types";
 import { CodexRuntime } from "./codex";
 import { createReviewCommitter } from "./codex/tools/commit-review-changes";
-import { PipelineRead } from "./codex/tools/read-pipeline";
+import { ReviewDataRead } from "./codex/tools/read-review-data";
 import { storeAiMedia } from "./media/store";
 import { getDeveloperInstructions, getPrompt } from "./prompt";
 import { isAiId, readAiTurnRequest } from "./request";
@@ -36,7 +36,8 @@ export function setupAi(
   const active = new Map<string, {
     controller: AbortController;
     comment?: ReviewCommentPublication;
-    pipeline?: PipelineRead;
+    pipeline?: ReviewDataRead;
+    discussions?: ReviewDataRead;
   }>();
 
   const isLocal = (url: string) => {
@@ -96,6 +97,11 @@ export function setupAi(
     if (isAiId(requestId) && isAiId(callId))
       active.get(`${contents.id}:${requestId}`)?.pipeline?.finish(callId, report);
   });
+  ipcMain.handle("ai:discussions:finish", (event, requestId: unknown, callId: unknown, report: unknown) => {
+    const contents = authorize(event);
+    if (isAiId(requestId) && isAiId(callId))
+      active.get(`${contents.id}:${requestId}`)?.discussions?.finish(callId, report);
+  });
   ipcMain.handle("ai:run", async (event, input: unknown): Promise<AiTurnResult> => {
     const contents = authorize(event);
     const request = readAiTurnRequest(input);
@@ -115,9 +121,20 @@ export function setupAi(
         )
       : undefined;
     const pipeline = request.canReadPipeline
-      ? new PipelineRead((callId) => send({ requestId, type: "read-pipeline", callId }))
+      ? new ReviewDataRead(
+          (callId) => send({ requestId, type: "read-pipeline", callId }),
+          AI_PIPELINE_REPORT_LIMIT,
+          "GitHome could not read the merge request pipeline from GitLab. Do not assume a job log was inspected.",
+        )
       : undefined;
-    active.set(key, { controller, comment, pipeline });
+    const discussions = request.canReadDiscussions
+      ? new ReviewDataRead(
+          (callId) => send({ requestId, type: "read-discussions", callId }),
+          AI_DISCUSSION_REPORT_LIMIT,
+          "GitHome could not read this merge request's discussions from GitLab.",
+        )
+      : undefined;
+    active.set(key, { controller, comment, pipeline, discussions });
     const abort = () => controller.abort();
     contents.once("destroyed", abort);
 
@@ -170,6 +187,7 @@ export function setupAi(
           signal: controller.signal,
           publishReviewComment: comment?.publish,
           readPipeline: pipeline?.read,
+          readDiscussions: discussions?.read,
           commitReviewChanges: createReviewCommitter(cwd, workspace, () => { pushed = true; }),
           onThread: () => {},
           onDelta: (delta) => send({ requestId, type: "delta", delta }),

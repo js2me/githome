@@ -118,6 +118,7 @@ const setup = (
       GitDiffProps,
       | 'aiReview'
       | 'loadLatestAiReview'
+      | 'readAiDiscussions'
       | 'mergeRequestVersionId'
       | 'hiddenFileKeys'
     >
@@ -152,6 +153,8 @@ const setup = (
       close();
     }),
     finishReviewComment,
+    finishDiscussionsRead:
+      vi.fn<NonNullable<GitHomeAiApi['finishDiscussionsRead']>>(),
   };
   vi.stubGlobal('window', { githomeAi: api });
   const addComment = vi.fn().mockResolvedValue(true);
@@ -204,7 +207,13 @@ const setup = (
       close();
       await turn;
     };
-    return { request, call, finish };
+    const readDiscussions = (callId: string) =>
+      emit?.({
+        requestId: request.requestId,
+        type: 'read-discussions',
+        callId,
+      });
+    return { request, call, finish, readDiscussions };
   };
   return {
     model,
@@ -221,7 +230,69 @@ const setup = (
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('reads live GitLab discussions from an inline turn even if diff refresh fails', async () => {
+  const report = '{"truncated":false,"discussions":[]}';
+  const readAiDiscussions = vi.fn(async () => report);
+  const { api, run } = setup({
+    ...activeReview,
+    loadLatestAiReview: async () => {
+      throw new Error('Diff temporarily unavailable');
+    },
+    readAiDiscussions,
+  });
+  const { request, readDiscussions, finish } = await run();
+  expect(request.canReadDiscussions).toBe(true);
+  expect(request.canEdit).toBeUndefined();
+  expect(readAiDiscussions).not.toHaveBeenCalled();
+  readDiscussions('read-1');
+  readDiscussions('read-1');
+  await vi.waitFor(() => {
+    expect(api.finishDiscussionsRead).toHaveBeenCalledExactlyOnceWith(
+      request.requestId,
+      'read-1',
+      report,
+    );
+  });
+  expect(readAiDiscussions).toHaveBeenCalledExactlyOnceWith(
+    expect.any(AbortSignal),
+  );
+  await finish();
+});
+
 describe('Codex review comment publication', () => {
+  it('can post a new inline comment after discussion reading fails', async () => {
+    const { api, run, addComment, finishReviewComment } = setup({
+      ...activeReview,
+      loadLatestAiReview: async () => ({
+        ...(await latest(forgeReview)()),
+        readDiscussions: async () => {
+          throw new Error('GitLab rejected the read');
+        },
+      }),
+    });
+    const { request, readDiscussions, call, finish } = await run();
+    expect(request.canReadDiscussions).toBe(true);
+    expect(request.canPublishComment).toBe(true);
+    readDiscussions('read-denied');
+    await vi.waitFor(() =>
+      expect(api.finishDiscussionsRead).toHaveBeenCalledWith(
+        request.requestId,
+        'read-denied',
+        null,
+      ),
+    );
+    call('new-comment', 'Return the promise so Action can await it.');
+    await vi.waitFor(() =>
+      expect(finishReviewComment).toHaveBeenCalledWith(
+        request.requestId,
+        'new-comment',
+        'published',
+      ),
+    );
+    expect(addComment).toHaveBeenCalledOnce();
+    await finish();
+  });
+
   it('can publish to the selected diff range from ordinary Send', async () => {
     const { thread, run, addComment, finishReviewComment, api } =
       setup(activeReview);

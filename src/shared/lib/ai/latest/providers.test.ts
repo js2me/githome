@@ -56,6 +56,21 @@ describe('refresh AI thread context with forge data', () => {
         });
       if (path.endsWith('/merge_requests/7/diffs'))
         return Response.json([patch]);
+      if (path.endsWith('/projects/31/merge_requests/7/discussions'))
+        return Response.json([
+          {
+            id: 'thread-1',
+            notes: [
+              {
+                id: 123,
+                body: 'Please add a test',
+                author: { username: 'reviewer' },
+                position: { new_path: 'src/demo.ts', new_line: 1 },
+              },
+              { id: 124, body: 'Added a test' },
+            ],
+          },
+        ]);
       if (path.endsWith('/projects/41'))
         return Response.json({ id: 41, path_with_namespace: 'fork/project' });
       if (path.endsWith(`/projects/41/repository/commits/${head}`))
@@ -81,6 +96,25 @@ describe('refresh AI thread context with forge data', () => {
     });
     expect(result.context.workspace.revision).toBe(head);
     expect(result.complete).toBe(true);
+    const report = await result.readDiscussions?.(signal);
+    expect(JSON.parse(report ?? '')).toEqual({
+      truncated: false,
+      discussions: [
+        {
+          id: 'thread-1',
+          notes: [
+            {
+              id: 123,
+              body: 'Please add a test',
+              author: 'reviewer',
+              position: { new_path: 'src/demo.ts', new_line: 1 },
+            },
+            { id: 124, body: 'Added a test' },
+          ],
+        },
+      ],
+    });
+    expect(report).not.toContain('secret');
     await expect(result.loadHeadFile?.('src/demo.ts')).resolves.toEqual({
       status: 'missing',
     });

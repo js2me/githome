@@ -5,6 +5,7 @@ import {
   gitlabApi,
 } from '@/shared/api/gitlab';
 import { gitlabFetch } from '@/shared/api/gitlab/client';
+import { getMergeRequestDiscussions } from '@/shared/api/gitlab/endpoints/merge-requests/discussions/queries/get-merge-request-discussions';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { createAiReviewContext } from '../review-context';
@@ -16,6 +17,7 @@ import {
   readCoherentReview,
   requireAiReviewContext,
 } from '../review-snapshot';
+import { AI_DISCUSSION_REPORT_LIMIT } from '../types';
 import { readGitlabPipelineReport } from './gitlab-pipeline';
 
 const fileCount = (count: string | undefined) =>
@@ -35,6 +37,44 @@ export const gitlabReviewHeadKey = ({
     source_branch,
     state,
   ]);
+
+export async function readGitlabReviewDiscussions(
+  connection: GitLabConnection,
+  project: Pick<GitLabProjectDC, 'id'>,
+  iid: number,
+  signal: AbortSignal,
+) {
+  const discussions = await getMergeRequestDiscussions(
+    connection,
+    project,
+    iid,
+    signal,
+  );
+  const included: string[] = [];
+  let length = 0;
+  for (const { id, notes } of discussions) {
+    const thread = JSON.stringify({
+      id,
+      notes: notes.map(
+        ({ id, body, author, created_at, resolved, position, system }) => ({
+          id,
+          body,
+          author: author?.username ?? author?.name,
+          created_at,
+          resolved,
+          position,
+          system,
+        }),
+      ),
+    });
+    length += thread.length + 1;
+    if (length > AI_DISCUSSION_REPORT_LIMIT - 100) {
+      return `{"truncated":true,"discussions":[${included.join(',')}]}`;
+    }
+    included.push(thread);
+  }
+  return `{"truncated":false,"discussions":[${included.join(',')}]}`;
+}
 
 export async function loadLatestGitlabAiReview(
   connection: GitLabConnection,
@@ -117,6 +157,8 @@ export async function loadLatestGitlabAiReview(
       fileCount(head.changes_count),
       diff.reachedEnd,
     ),
+    readDiscussions: (turnSignal) =>
+      readGitlabReviewDiscussions(connection, project, iid, turnSignal),
     readPipeline: (turnSignal) =>
       readGitlabPipelineReport(
         connection,
