@@ -38,7 +38,7 @@ describe('openGitLabLink', () => {
 
     await openGitLabLink(
       workspace,
-      connection.gitlabUrl + '/' + projectPath + '/-/commit/' + sha,
+      `${connection.gitlabUrl}/${projectPath}/-/commit/${sha}`,
       signal,
       beforeNavigate,
     );
