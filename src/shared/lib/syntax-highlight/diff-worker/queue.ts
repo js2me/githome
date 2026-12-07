@@ -90,10 +90,15 @@ function send(job: Job) {
 const pump = () => {
   scheduled = false;
   if (pending || !sources.size) return;
-  const candidates = [...sources]
-    .map((source) => ({ source, distance: source.distance() }))
-    .sort((a, b) => a.distance - b.distance);
-  for (const { source } of candidates) {
+  // No need to read geometry when there is only one visible source.
+  const candidates =
+    sources.size === 1
+      ? [...sources]
+      : [...sources]
+          .map((source) => ({ source, distance: source.distance() }))
+          .sort((a, b) => a.distance - b.distance)
+          .map(({ source }) => source);
+  for (const source of candidates) {
     sources.delete(source);
     const task = source.nextTask();
     if (!task) continue;

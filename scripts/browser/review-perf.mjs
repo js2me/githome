@@ -150,6 +150,13 @@ export const runReviewPerf = async ({ page, base, setFixture }) => {
     await goto();
     await page.waitForFunction((count) =>
       document.querySelectorAll('.git-diff > article').length === count, {}, scroll.files.length);
+    if (run === 0) {
+      const steady = await measureDiffScroll(page, longFiles, { step: 80, jump: false });
+      console.log(JSON.stringify({ name: 'steady diff scroll', ...steady }));
+      assert.ok(steady.rowUpdates > 0 && steady.rowUpdates <= 30,
+        `The rendered row window changed ${steady.rowUpdates} times in 60 frames`);
+      assert.ok(steady.blankFrames <= 2, `Steady scrolling showed ${steady.blankFrames} blank frames`);
+    }
     const sample = await measureDiffScroll(page, longFiles);
     assert.equal(sample.jumpsShowingCode, longFiles.length - 1, 'every jump shows code in the target file');
     assert.ok(sample.maxJumpFrames <= 4, `Jump took ${sample.maxJumpFrames} frames to show code`);

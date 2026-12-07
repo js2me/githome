@@ -1,6 +1,6 @@
-export const measureDiffScroll = async (page, ids) => {
+export const measureDiffScroll = async (page, ids, { step = 480, jump = true } = {}) => {
   const before = await page.metrics();
-  const result = await page.evaluate(async (ids) => {
+  const result = await page.evaluate(async ({ ids, step, jump }) => {
     const frame = () => new Promise(requestAnimationFrame);
     const cards = ids.map((id) => document.getElementById(id));
     const first = cards[0];
@@ -24,19 +24,25 @@ export const measureDiffScroll = async (page, ids) => {
     await frame();
     await frame();
     let previous = await frame();
+    const container = first.querySelector('.git-diff-virtual-rows');
+    let rowUpdates = 0;
+    const observer = new MutationObserver(() => { rowUpdates++; });
+    observer.observe(container, { childList: true });
     const samples = [];
     let blankFrames = 0;
     for (let index = 0; index < 60; index++) {
-      window.scrollBy({ top: 480, behavior: 'instant' });
+      window.scrollBy({ top: step, behavior: 'instant' });
       const now = await frame();
       samples.push(now - previous);
       previous = now;
       if (!hasCodeNearCenter(first)) blankFrames++;
     }
 
+    observer.disconnect();
+
     let maxJumpFrames = 0;
     let jumpsShowingCode = 0;
-    for (const card of cards.slice(1)) {
+    for (const card of jump ? cards.slice(1) : []) {
       scrollInto(card, 0.5);
       for (let frames = 1; frames <= 10; frames++) {
         await frame();
@@ -51,12 +57,13 @@ export const measureDiffScroll = async (page, ids) => {
     samples.sort((a, b) => a - b);
     return {
       blankFrames,
+      rowUpdates,
       frameMsP95: samples[Math.ceil(samples.length * 0.95) - 1],
       maxFrameMs: samples.at(-1),
       jumpsShowingCode,
       maxJumpFrames,
     };
-  }, ids);
+  }, { ids, step, jump });
   const after = await page.metrics();
   return {
     ...result,

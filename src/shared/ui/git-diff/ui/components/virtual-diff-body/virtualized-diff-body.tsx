@@ -5,7 +5,7 @@ import {
   wrapSourceCodeKey,
 } from '@/shared/lib/code-view-preferences';
 import type { FileGitDiff } from '../../../model/file-git-diff';
-import { DiffRowFrame } from './diff-row-frame';
+import { DiffRenderWindow } from './diff-render-window';
 
 export const VirtualizedDiffBody = observer(
   ({ file }: { file: FileGitDiff }) => {
@@ -47,32 +47,16 @@ export const VirtualizedDiffBody = observer(
           className="git-diff-virtual-rows"
           style={{ height: `${virtualizer.getTotalSize()}px` }}
         >
-          {virtualizer.getVirtualItems().map((virtualRow) => {
-            const { index, key, start } = virtualRow;
-            const row = rows[index];
-            // Unwrapped source lines have a known height. Measuring all of
-            // them would update the layout and scroll offset as rows enter.
-            const measure =
-              wrap ||
-              row.type !== 'line' ||
-              index === formIndex ||
-              (aiAnchor !== undefined && row.lineKey === aiAnchor) ||
-              virtualizer.itemSizeCache.has(key);
-
-            return (
-              <div
-                key={row.id}
-                data-index={index}
-                data-diff-measure-row={measure ? '' : undefined}
-                ref={measure ? virtualizer.measureElement : undefined}
-                style={{
-                  transform: `translateY(${start - (scrollMargin ?? 0)}px)`,
-                }}
-              >
-                <DiffRowFrame row={row} index={index} file={file} />
-              </div>
-            );
-          })}
+          <DiffRenderWindow
+            file={file}
+            rows={rows}
+            items={virtualizer.getVirtualItems()}
+            virtualizer={virtualizer}
+            scrollMargin={scrollMargin ?? 0}
+            formIndex={formIndex}
+            aiAnchor={aiAnchor}
+            wrap={wrap}
+          />
         </div>
       </div>
     );

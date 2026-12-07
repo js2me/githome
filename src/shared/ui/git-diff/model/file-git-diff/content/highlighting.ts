@@ -165,7 +165,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
 
   private readonly lineRefs = new WeakMap<
     DiffDisplayLine,
-    (element: HTMLSpanElement | null) => void
+    (element: HTMLElement | null) => void
   >();
 
   lineRef(line: DiffDisplayLine, pairedLine: DiffDisplayLine | null) {

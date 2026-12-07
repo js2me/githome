@@ -17,14 +17,14 @@ export const DiffLineContent = observer(
     const syntax = useDiffSyntaxHighlight();
     const searchHighlight = useRowSearchHighlight(rowId);
     return (
-      <span className="contents" ref={syntax?.lineRef(line, pairedLine)}>
+      <code ref={syntax?.lineRef(line, pairedLine)}>
         <HighlightedCode
           text={line.text}
           tokens={syntax?.getTokens(line)}
           wordDiffSegments={syntax?.getWords(line) ?? null}
           searchHighlight={searchHighlight}
         />
-      </span>
+      </code>
     );
   },
 );

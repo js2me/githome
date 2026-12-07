@@ -1,4 +1,3 @@
-import { defaultRangeExtractor, type Range } from '@tanstack/react-virtual';
 import {
   actionBound,
   compareShallow,
@@ -17,6 +16,7 @@ import {
 } from '@/shared/lib/diff/diff-line-selection';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import type { FileGitDiff } from '.';
+import { createDiffRenderRange } from './render-range';
 
 export const indexDiffRows = (rows: readonly VirtualDiffRow[]) => {
   const byId = new Map<string, number>();
@@ -73,12 +73,7 @@ export class FileGitDiffRows {
   }
 
   @computed get extractVirtualRange() {
-    const pinned = this.pinnedIndices;
-    if (!pinned.size) return defaultRangeExtractor;
-    return (range: Range) =>
-      [...new Set([...defaultRangeExtractor(range), ...pinned])].sort(
-        (a, b) => a - b,
-      );
+    return createDiffRenderRange(this.pinnedIndices);
   }
 
   isThreadExpanded = (thread: InlineDiffThread) =>

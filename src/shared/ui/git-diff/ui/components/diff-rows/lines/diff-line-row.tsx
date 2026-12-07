@@ -161,48 +161,46 @@ export const DiffLineRow = observer(
           onMouseDown={handleLineNumMouseDown}
           onClick={handleLineNumClick}
         >
-          <div className="git-diff-line-num-inner">
-            {line.oldLine ?? ''}
-            {onDiscussClick && (
-              <button
-                className={cn(
-                  'git-diff-comment-button git-diff-ai-button',
-                  (hasAiThread || isDiscussionOpen) &&
-                    'git-diff-comment-button--visible',
-                )}
-                type="button"
-                title={aiAction}
-                aria-label={aiAction}
-                aria-expanded={isDiscussionOpen}
-                onMouseDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onDiscussClick();
-                }}
-              >
-                <AiAgentIcon className="size-3.5" active={aiBusy} />
-              </button>
-            )}
-            {isCommentable && (
-              <button
-                className={cn(
-                  'git-diff-comment-button',
-                  isSelected && 'git-diff-comment-button--visible',
-                )}
-                type="button"
-                title={t('diff.addAComment')}
-                onMouseDown={(event) => {
-                  event.stopPropagation();
-                }}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onCommentClick(event.shiftKey);
-                }}
-              >
-                +
-              </button>
-            )}
-          </div>
+          {line.oldLine ?? ''}
+          {onDiscussClick && (
+            <button
+              className={cn(
+                'git-diff-comment-button git-diff-ai-button',
+                (hasAiThread || isDiscussionOpen) &&
+                  'git-diff-comment-button--visible',
+              )}
+              type="button"
+              title={aiAction}
+              aria-label={aiAction}
+              aria-expanded={isDiscussionOpen}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                onDiscussClick();
+              }}
+            >
+              <AiAgentIcon className="size-3.5" active={aiBusy} />
+            </button>
+          )}
+          {isCommentable && (
+            <button
+              className={cn(
+                'git-diff-comment-button',
+                isSelected && 'git-diff-comment-button--visible',
+              )}
+              type="button"
+              title={t('diff.addAComment')}
+              onMouseDown={(event) => {
+                event.stopPropagation();
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+                onCommentClick(event.shiftKey);
+              }}
+            >
+              +
+            </button>
+          )}
         </div>
         <div
           className={cn(
@@ -218,7 +216,7 @@ export const DiffLineRow = observer(
           onMouseDown={handleLineNumMouseDown}
           onClick={handleLineNumClick}
         >
-          <div className="git-diff-line-num-inner">{line.newLine ?? ''}</div>
+          {line.newLine ?? ''}
         </div>
         <div
           className={cn('git-diff-prefix', surface.prefix, selectionClassName)}
@@ -235,13 +233,7 @@ export const DiffLineRow = observer(
               'shadow-[inset_0_0_0_1px_var(--color-accent-blue-emphasis)]',
           )}
         >
-          <code>
-            <DiffLineContent
-              line={line}
-              pairedLine={pairedLine}
-              rowId={rowId}
-            />
-          </code>
+          <DiffLineContent line={line} pairedLine={pairedLine} rowId={rowId} />
         </div>
       </div>
     );

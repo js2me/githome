@@ -108,3 +108,24 @@ it('lets other files continue if a job never responds even after one retry', asy
   continuing.respond(syntax);
   expect(next.receive).toHaveBeenCalledWith(syntax);
 });
+
+it('only reads distance to the viewport when choosing among several sources', async () => {
+  const { requestDiffDecoration } = await import('./queue');
+  const far = fileTask('far', 'tsx');
+  const near = fileTask('near', 'typescript');
+  const farDistance = vi.spyOn(far.source, 'distance').mockReturnValue(100);
+  const nearDistance = vi.spyOn(near.source, 'distance').mockReturnValue(0);
+
+  requestDiffDecoration(far.source);
+  await vi.advanceTimersToNextTimerAsync();
+  const [worker] = MockWorker.instances;
+  expect(worker.postMessage).toHaveBeenLastCalledWith(far.request);
+  expect(farDistance).not.toHaveBeenCalled();
+  worker.respond(syntax);
+
+  requestDiffDecoration(near.source);
+  await vi.advanceTimersToNextTimerAsync();
+  expect(worker.postMessage).toHaveBeenLastCalledWith(near.request);
+  expect(farDistance).toHaveBeenCalledOnce();
+  expect(nearDistance).toHaveBeenCalledOnce();
+});
