@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 
 interface Props {
   label: string;
@@ -57,9 +57,9 @@ export const RequestRow = observer((props: Props) => {
           </span>
         </div>
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-fg-muted text-xs">
-          <GitlabUserLink
+          <GitlabUserPopover
             user={props.author}
-            className="inline-flex min-w-0 max-w-full items-center gap-1.5 [&:is(a)]:relative [&:is(a)]:z-10 [&:is(a)]:text-fg-link"
+            className="inline-flex min-w-0 max-w-full items-center gap-1.5 [&:is(button)]:relative [&:is(button)]:z-10 [&:is(button)]:text-fg-link"
           >
             <GitlabAvatar
               className="size-5 shrink-0 rounded-full object-cover text-[10px]"
@@ -67,7 +67,7 @@ export const RequestRow = observer((props: Props) => {
               name={authorName}
             />
             <span className="truncate">{authorName}</span>
-          </GitlabUserLink>
+          </GitlabUserPopover>
           {date && (
             <time dateTime={updatedAt} title={t('review.lastUpdated')}>
               {Number.isNaN(date.getTime())

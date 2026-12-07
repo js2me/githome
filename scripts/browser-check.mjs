@@ -221,7 +221,7 @@ const accountProfiles = new Map([
 ]);
 const projectMrs = [
   ...mrs.map(item => item.iid === 4 ? { ...item, title: longMrTitle } : item),
-  { ...mr(11, 'Refine navigation', currentUser.name), author: currentUser, draft: true },
+  { ...mr(11, 'Refine navigation', currentUser.name), author: currentUser, assignees: [secondUser], draft: true },
   { ...mr(12, 'Update release notes', currentUser.name), author: currentUser, state: 'merged' },
   { ...mr(13, 'Replace sidebar', currentUser.name), author: currentUser, state: 'closed' },
   { ...mr(14, 'Archive release notes', AUTHORS[1]), state: 'closed' },
@@ -1603,16 +1603,44 @@ if (repositoryOverviewOnly) {
     check('overview moves MR badges below the title in a narrow column', (await rowGrid()).includes('. statuses statuses'));
     await page.setViewport({ width: 1280, height: 800 });
 
-    await page.click(`${firstMr} a[href^="/users/1?"]`);
-    await page.waitForFunction(() => location.pathname === '/users/1' &&
-      document.querySelector('main article h1')?.textContent.trim() === 'Test User');
-    check('the MR author on the project overview opens the user profile', true);
-    await page.goto(overview, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector(`${mrs} li:first-child button`);
-    await page.click(`${mrs} li:first-child button`);
+    const overviewUrl = page.url();
+    const authorTrigger = `${firstMr} button[aria-haspopup="dialog"]`;
+    await page.click(authorTrigger);
+    await page.waitForFunction(() =>
+      document.querySelector('[role="dialog"][aria-label="Профиль пользователя"] h2')?.textContent.trim() === 'Test User');
+    check('the MR author on the project overview opens a popover without navigation', page.url() === overviewUrl);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[role="dialog"][aria-label="Профиль пользователя"]', { hidden: true });
+    await page.click(`${mrs} li:first-child button.home-request-open`);
     await page.waitForFunction(() => location.pathname === '/repository/1/merge-requests/11');
+    const mrUrl = page.url();
+    const headerUsers = 'header[aria-label="Сводка merge request"] button[aria-haspopup="dialog"]';
+    const profilePopover = '[role="dialog"][aria-label="Профиль пользователя"]';
+    const findUser = async name => (await page.waitForFunction((selector, name) =>
+      [...document.querySelectorAll(selector)].find(button => button.textContent.trim() === name && button.getClientRects().length),
+    { timeout: 5000 }, headerUsers, name)).asElement();
+    const author = await findUser(currentUser.name);
+    const assignee = await findUser(secondUser.name);
+    await author.focus();
+    await page.keyboard.press('Enter');
+    const username = async () => {
+      const handle = await page.waitForFunction(selector =>
+        document.querySelector(`${selector} article header p`)?.textContent, { timeout: 5000 }, profilePopover);
+      return handle.jsonValue();
+    };
+    const authorUsername = await username();
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(profilePopover, { hidden: true });
+    await assignee.click();
+    const assigneeUsername = await username();
+    check('MR author and assignee open their own cards without leaving the MR',
+      page.url() === mrUrl &&
+      authorUsername === `@${currentUser.username}` &&
+      assigneeUsername === `@${secondUser.username}`, JSON.stringify({ mrUrl, actualUrl: page.url(), authorUsername, assigneeUsername }));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(profilePopover, { hidden: true });
     await page.goto(overview, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector(`${mrs} li:first-child button`);
+    await page.waitForSelector(`${mrs} li:first-child button.home-request-open`);
     await page.click(`${mrs} button[aria-describedby]`);
     await page.waitForFunction(() => location.pathname === '/repository/1/merge-requests');
     check('MR row opens details and More opens the MR list', true);
@@ -1638,7 +1666,7 @@ if (repositoryOverviewOnly) {
     await expectSidebarCount('0');
     check('sidebar shows zero open MRs', true);
   } catch (error) {
-    check('repository overview', false, String(error));
+    check('repository overview', false, error.stack ?? String(error));
   } finally {
     check('repository overview has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
     await browser.close();

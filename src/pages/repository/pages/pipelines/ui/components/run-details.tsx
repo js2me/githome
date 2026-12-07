@@ -2,7 +2,7 @@ import { observer } from 'mobx-react-lite';
 import { durationLabel } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { PipelineDetailsDialog } from '@/widgets/pipeline-card';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
@@ -83,12 +83,12 @@ export const RunDetails = observer(({ model, run }: RunProps) => {
               <div>
                 <dt>{t('pipelines.author')}</dt>
                 <dd>
-                  <GitlabUserLink
-                    className="[&:is(a)]:text-fg-link"
+                  <GitlabUserPopover
+                    className="[&:is(button)]:text-fg-link"
                     user={user}
                   >
                     {author}
-                  </GitlabUserLink>
+                  </GitlabUserPopover>
                 </dd>
               </div>
             )}

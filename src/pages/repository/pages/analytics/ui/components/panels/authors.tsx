@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { formatFiles, formatNumber } from '../../../model/format';
 import type { AnalyticsPageVM } from '../../../model/vm';
 
@@ -47,9 +47,9 @@ export const AnalyticsAuthors = observer(
           <ol className="analytics-rank">
             {authors.map((author) => (
               <li key={author.key}>
-                <GitlabUserLink
+                <GitlabUserPopover
                   user={author}
-                  className="analytics-rank-author px-2 [&:is(a)]:text-fg-link"
+                  className="analytics-rank-author px-2 [&:is(button)]:text-fg-link"
                   title={author.username ? `@${author.username}` : undefined}
                 >
                   <span className="grid shrink-0" aria-hidden="true">
@@ -63,9 +63,10 @@ export const AnalyticsAuthors = observer(
                     {author.name || t('analytics.unnamed')}
                     {author.username && <small>@{author.username}</small>}
                   </span>
-                </GitlabUserLink>
+                </GitlabUserPopover>
                 <button
                   type="button"
+                  className="analytics-rank-metric"
                   aria-label={`${t('analytics.author')}: ${author.name || t('analytics.unnamed')}`}
                   onClick={() => model.setAuthor(author.key)}
                 >

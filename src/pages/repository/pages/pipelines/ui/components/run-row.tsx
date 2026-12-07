@@ -10,7 +10,7 @@ import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
 import { MergeRequestLink } from './links/merge-request-link';
@@ -77,13 +77,13 @@ export const RunRow = observer(({ model, run }: RunProps) => {
                 className="size-5 rounded-full object-cover"
               />
             </span>
-            <GitlabUserLink
-              className="truncate [&:is(a)]:relative [&:is(a)]:z-10 [&:is(a)]:text-fg-link"
+            <GitlabUserPopover
+              className="truncate [&:is(button)]:relative [&:is(button)]:z-10 [&:is(button)]:text-fg-link"
               title={author}
               user={user}
             >
               {author}
-            </GitlabUserLink>
+            </GitlabUserPopover>
           </>
         )}
       </div>

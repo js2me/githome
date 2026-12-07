@@ -56,7 +56,11 @@ try {
       } } } });
     }
     if (path === '/user') return send(readOnly ? inherited : admin);
-    if (path === '/users/4') return send({ ...secondPage, bio: 'Profile biography' });
+    if (path === '/users/4') return send({
+      ...secondPage, bio: 'Profile biography', job_title: 'Release engineer',
+      organization: 'Platform', public_email: 'paginated@example.org',
+      website_url: 'https://example.org/engineering', created_at: '2022-03-14T09:00:00Z',
+    });
     if (path === '/projects/77') return send({
       id: 77, name: 'Demo', path_with_namespace: 'group/demo',
       default_branch: 'main',
@@ -125,13 +129,30 @@ try {
     { timeout: 3000 },
   );
   await row('Paginated User');
-  await page.locator(selector('Paginated User', 'link')).click();
-  await page.waitForFunction(() =>
-    location.pathname === '/users/4' &&
-    location.search === '?account=team-test' &&
-    document.querySelector('main article')?.textContent.includes('Profile biography'));
-  await page.goBack();
-  await row('Paginated User');
+  const teamUrl = page.url();
+  await button('Paginated User').click();
+  const profile = '[role="dialog"][aria-label="User profile"]';
+  await page.waitForFunction((profile) =>
+    document.querySelector(profile)?.textContent.includes('Profile biography'), {}, profile);
+  assert.equal(page.url(), teamUrl);
+  const details = await page.$eval(`${profile} dl`, el => el.textContent);
+  assert.match(details, /Job titleRelease engineer/);
+  assert.match(details, /OrganizationPlatform/);
+  assert.match(details, /Member since/);
+  assert.equal(await page.$eval(`${profile} a[href^="mailto:"]`, el => el.href), 'mailto:paginated@example.org');
+  assert.equal(await page.$eval(`${profile} a[href="https://example.org/engineering"]`, el => el.target), '_blank');
+  assert.equal(await page.$eval(`${profile} a[href="https://gitlab.example/paginated"]`, el => el.target), '_blank');
+  await button('Copy @mention').click();
+  await page.waitForFunction(() => window.copiedText === '@paginated');
+  await page.locator(`${profile} button[aria-label="Copy link"]`).click();
+  await page.waitForFunction(() => window.copiedText === 'https://gitlab.example/paginated');
+  assert.equal(page.url(), teamUrl);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(profile, { hidden: true });
+  await button('Paginated User').click();
+  await page.waitForSelector(profile, { visible: true });
+  await page.locator('input[aria-label="Search members"]').click();
+  await page.waitForSelector(profile, { hidden: true });
   const search = page.locator('input[aria-label="Search members"]');
   await search.fill('@paginated');
   await page.waitForFunction(() => document.querySelectorAll('tbody tr').length === 1 &&

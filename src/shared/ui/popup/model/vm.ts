@@ -8,6 +8,7 @@ interface PopupPayload {
   isOpen: boolean;
   onClose: () => void;
   className?: string;
+  unwrapped?: boolean;
   children: ReactNode;
 }
 
@@ -63,6 +64,7 @@ export class PopupVM extends VM<PopupPayload> {
           'keydown',
           (event) => {
             if (event.key !== 'Escape' || event.defaultPrevented) return;
+            event.preventDefault();
             if (this.panel.current?.contains(document.activeElement)) {
               this.trigger.current?.focus({ preventScroll: true });
             }

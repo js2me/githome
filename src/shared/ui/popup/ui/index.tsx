@@ -6,7 +6,7 @@ import { PopupTrigger } from './components/popup-trigger';
 import { PopupContext } from './popup-context';
 
 const PopupRoot = withPropsViewModel(PopupVM, ({ model }) => {
-  const { isOpen, className, children } = model.payload;
+  const { isOpen, className, children, unwrapped } = model.payload;
   return (
     <PopupContext.Provider
       value={{
@@ -16,7 +16,11 @@ const PopupRoot = withPropsViewModel(PopupVM, ({ model }) => {
         setFloatingPanel: model.setFloatingPanel,
       }}
     >
-      <div className={cn('relative', className)}>{children}</div>
+      {unwrapped ? (
+        children
+      ) : (
+        <div className={cn('relative', className)}>{children}</div>
+      )}
     </PopupContext.Provider>
   );
 });

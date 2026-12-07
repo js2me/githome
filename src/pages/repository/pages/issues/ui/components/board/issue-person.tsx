@@ -1,6 +1,6 @@
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 
 export function IssuePerson({
   user,
@@ -19,11 +19,11 @@ export function IssuePerson({
   const name = user.name || user.username;
   if (!name) return null;
   return (
-    <GitlabUserLink
+    <GitlabUserPopover
       className="issue-person"
       title={role ? `${role} · ${name}` : name}
       user={user}
-      connectionId={connection.id}
+      connection={connection}
     >
       <GitlabAvatar
         className="issue-person-avatar"
@@ -32,6 +32,6 @@ export function IssuePerson({
         connection={connection}
       />
       <span className="min-w-0 break-words">{name}</span>
-    </GitlabUserLink>
+    </GitlabUserPopover>
   );
 }

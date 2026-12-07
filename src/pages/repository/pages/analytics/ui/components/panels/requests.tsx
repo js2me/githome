@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import type { RequestSort } from '../../../model/dashboard';
 import {
   formatDate,
@@ -73,12 +73,12 @@ export const AnalyticsRequests = observer(
                         </button>
                       </td>
                       <td>
-                        <GitlabUserLink
-                          className="[&:is(a)]:text-fg-link"
+                        <GitlabUserPopover
+                          className="[&:is(button)]:text-fg-link"
                           user={row.request.author}
                         >
                           {row.name || t('analytics.unnamed')}
-                        </GitlabUserLink>
+                        </GitlabUserPopover>
                       </td>
                       <td>
                         <code>{row.branch || '—'}</code>

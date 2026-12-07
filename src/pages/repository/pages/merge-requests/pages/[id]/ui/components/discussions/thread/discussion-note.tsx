@@ -8,7 +8,7 @@ import { t } from '@/shared/lib/i18n';
 import { readReviewNote } from '@/shared/lib/reviewed-files/note';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import {
   DiscussionNoteVM,
   formatDiscussionDate,
@@ -49,13 +49,13 @@ export const DiscussionNote = withPropsViewModel(
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <header className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <GitlabUserLink
+              <GitlabUserPopover
                 className="font-semibold text-fg-default text-sm"
                 user={note.author}
-                connectionId={markdownScope.connection?.id}
+                connection={markdownScope.connection}
               >
                 {authorName}
-              </GitlabUserLink>
+              </GitlabUserPopover>
               {authorUsername && (
                 <span className="break-all text-[13px] text-fg-muted">
                   @{authorUsername}

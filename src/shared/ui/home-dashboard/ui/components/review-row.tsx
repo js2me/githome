@@ -7,7 +7,7 @@ import {
 import type { ReactNode } from 'react';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import './review-row.css';
 
 const formatUpdatedAt = (value: string) => {
@@ -89,8 +89,8 @@ export const HomeReviewRow = ({
           </span>
           <span className="home-request-meta">
             {author?.name && (
-              <GitlabUserLink
-                className="home-request-detail [&:is(a)]:relative [&:is(a)]:z-10 [&:is(a)]:text-fg-link"
+              <GitlabUserPopover
+                className="home-request-detail [&:is(button)]:relative [&:is(button)]:z-10 [&:is(button)]:text-fg-link"
                 user={author}
               >
                 <GitlabAvatar
@@ -99,7 +99,7 @@ export const HomeReviewRow = ({
                   name={author.name}
                 />
                 <span className="truncate">{author.name}</span>
-              </GitlabUserLink>
+              </GitlabUserPopover>
             )}
             {sourceBranch && targetBranch && (
               <span

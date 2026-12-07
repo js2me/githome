@@ -91,30 +91,42 @@ export async function checkPipelineKeyboard({ page, base, check }) {
     }
     check('the MR number in the pipeline source and list opens the merge request in GitHome', true);
 
+    await page.setViewport({ width: 1280, height: 800 });
+    const trigger = 'button[aria-haspopup="dialog"]';
+    const profile = '[role="dialog"][aria-label="Профиль пользователя"]';
     const destinations = [
-      ['/repository/1/pipelines', `${run} .pipeline-author a`],
-      ['/repository/1/pipelines', `${dialog} .pipeline-details-meta a[href^="/users/"]`, true],
-      ['/repository/1/merge-requests', '[data-mr-list-rows] a[href^="/users/1?"]'],
+      ['/repository/1/pipelines', `${run} .pipeline-author ${trigger}`],
+      ['/repository/1/pipelines', `${dialog} .pipeline-details-meta ${trigger}`, true],
+      ['/repository/1/merge-requests', `[data-mr-list-rows] ${trigger}`],
     ];
-    let profileHref;
     for (const [path, selector, openDialog] of destinations) {
       await page.goto(base + path, { waitUntil: 'domcontentloaded' });
       if (openDialog) {
         await page.waitForSelector(`${run} .pipeline-open`, options);
         await page.click(`${run} .pipeline-open`);
       }
-      const link = await page.waitForSelector(selector, options);
-      const href = await link.evaluate(anchor => anchor.href);
-      profileHref ??= href;
-      assert.equal(href, profileHref);
-      await link.click();
-      await page.waitForFunction(url =>
-        location.href === url && document.querySelector('main article h1')?.textContent.trim() === 'Test User',
-      { timeout: 5000 }, profileHref).catch(error => {
-        throw new Error(`Profile link ${selector} on ${path} opened ${page.url()}`, { cause: error });
+      const author = openDialog || path.endsWith('/pipelines')
+        ? await page.waitForSelector(selector, options)
+        : (await page.waitForFunction(selector =>
+          [...document.querySelectorAll(selector)].find(button => button.textContent.includes('Test User')),
+        options, selector)).asElement();
+      const url = page.url();
+      await author.click();
+      await page.waitForFunction(profile =>
+        document.querySelector(`${profile} h2`)?.textContent.trim() === 'Test User',
+      { timeout: 5000 }, profile).catch(async error => {
+        const state = await page.evaluate(selector => ({
+          triggers: [...document.querySelectorAll(selector)].slice(0, 4).map(el => [el.textContent, el.getAttribute('aria-expanded')]),
+          panels: [...document.querySelectorAll('[role="dialog"]')].map(el => [el.getAttribute('aria-label'), el.textContent.slice(0, 200)]),
+        }), selector);
+        throw new Error(`Profile popover failed on ${path} (${selector}): ${JSON.stringify(state)}`, { cause: error });
       });
+      assert.equal(page.url(), url);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector(profile, { hidden: true, timeout: 5000 });
+      if (openDialog) assert.ok(await page.$(dialog));
     }
-    check('author links in the pipeline dialog and both lists open the same user profile', true);
+    check('author buttons in the pipeline dialog and both lists open a profile popover', true);
   } catch (error) {
     check('pipeline list navigation', false, error.stack ?? String(error));
   } finally {

@@ -2,7 +2,7 @@ import { Check, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 
 const reviewerStates: Record<string, { labelKey: MessageKey; tone?: string }> =
   {
@@ -80,12 +80,12 @@ export const Reviewer = observer(
           )}
         </span>
         <span className="grid min-w-0 gap-0.5">
-          <GitlabUserLink
+          <GitlabUserPopover
             className="font-medium text-[13px] leading-tight [overflow-wrap:anywhere]"
             user={reviewer.user}
           >
             {reviewer.user.name}
-          </GitlabUserLink>
+          </GitlabUserPopover>
           <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs leading-tight">
             <span
               className="mr-review-state inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]"

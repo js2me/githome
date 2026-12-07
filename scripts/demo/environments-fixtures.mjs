@@ -9,6 +9,24 @@ export const previewId = 462497;
 const path = 'oneui/frontend/cicd-templates';
 const web = `https://${host}/${path}`;
 const author = people[0];
+const userDetails = {
+  anna: {
+    job_title: 'Инженер платформы',
+    organization: 'Команда разработки',
+    location: 'Москва',
+    bio: 'Поддерживаю CI/CD и инфраструктуру предпросмотра.',
+    public_email: 'anna@example.invalid',
+    created_at: '2022-03-14T09:00:00Z',
+  },
+  max: {
+    job_title: 'Инженер по надёжности',
+    organization: 'Команда эксплуатации',
+    location: 'Санкт-Петербург',
+    bio: 'Помогаю командам выкатывать изменения и следить за стабильностью стендов.',
+    public_email: 'max@example.invalid',
+    created_at: '2023-08-21T09:00:00Z',
+  },
+};
 const date = new Date();
 const timeAgo = (minutes) => new Date(date.valueOf() - minutes * 60_000).toISOString();
 const branch = 'feature/feat-nova-8180-deploy-mf-app';
@@ -33,7 +51,7 @@ const mr = {
   id: 1156, iid: mrIid, project_id: projectId, title: 'NOVA-8180 · Деплой микрофронтенда',
   description: 'Демо GitHome. Нажмите на название окружения в карточке пайплайна, чтобы открыть историю деплоев. Деплой и остановка меняют только тестовые данные.',
   state: 'opened', draft: false, source_branch: branch, target_branch: 'main', author,
-  assignees: [], reviewers: [], labels: [], created_at: timeAgo(300), updated_at: timeAgo(10),
+  assignees: [people[1]], reviewers: [], labels: [], created_at: timeAgo(300), updated_at: timeAgo(10),
   web_url: `${web}/-/merge_requests/${mrIid}`, sha, head_pipeline: pipeline,
   merge_status: 'can_be_merged', detailed_merge_status: 'mergeable',
 };
@@ -257,7 +275,12 @@ export function mockEnvironments(method, url, body, response) {
     return people.filter((user) => !url.searchParams.has('username') || user.username === url.searchParams.get('username'));
   }
   if (pathname.startsWith('/api/v4/users/')) {
-    return people.find(({ id }) => pathname === `/api/v4/users/${id}`) ?? null;
+    const person = people.find(({ id }) => pathname === `/api/v4/users/${id}`);
+    return person ? {
+      ...person,
+      ...userDetails[person.username],
+      web_url: `${url.origin}/mock-gitlab/users/${person.username}`,
+    } : null;
   }
   if (pathname === '/api/v4/markdown') return { html: marked.parse(body.text ?? '') };
   if (pathname === '/api/v4/projects') return [project];

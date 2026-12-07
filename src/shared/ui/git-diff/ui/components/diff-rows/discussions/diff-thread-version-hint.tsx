@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import type { DiffThreadVersionHintInfo } from '../../../../model/discussion-rows';
 import { formatRelativeTime } from './format-relative-time';
 
@@ -45,13 +45,13 @@ export const DiffThreadVersionHint = observer(
             switch (part) {
               case slots.author:
                 return (
-                  <GitlabUserLink
-                    className="font-semibold text-fg-default [&:is(a)]:text-fg-link"
+                  <GitlabUserPopover
+                    className="font-semibold text-fg-default [&:is(button)]:text-fg-link"
                     key={part}
                     user={author}
                   >
                     {authorName}
-                  </GitlabUserLink>
+                  </GitlabUserPopover>
                 );
               case slots.version:
                 return href ? (

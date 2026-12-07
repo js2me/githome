@@ -3,7 +3,7 @@ import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { formatDiscussionDate } from '../../../../model/merge-request-discussions';
 import { formatSystemEventTime } from './format-system-event-time';
 
@@ -19,14 +19,14 @@ export const DiscussionSystemEvent = observer(
     const author = name || username || t('review.unknown');
     return (
       <div className="mr-discussion-system-event" data-mr-note-id={note.id}>
-        <GitlabUserLink
+        <GitlabUserPopover
           user={note.author}
-          connectionId={markdownScope.connection?.id}
+          connection={markdownScope.connection}
           className="mr-discussion-event-author"
           title={name && username ? `${name} (@${username})` : author}
         >
           {author}
-        </GitlabUserLink>
+        </GitlabUserPopover>
         <GitLabMarkdown
           {...markdownScope}
           className="mr-discussion-event-body"

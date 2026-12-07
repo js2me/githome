@@ -13,7 +13,7 @@ import type { MergeRequestStateSource } from '@/entities/gitlab-merge-requests/m
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { actionClass } from './action-classes';
 import { CopyControl } from './copy-control';
 import { MergeRequestTitle } from './request-title';
@@ -272,12 +272,12 @@ export const RequestHeader = observer(function RequestHeader({
             )}
             <div className="min-w-0">
               {author && (
-                <GitlabUserLink
+                <GitlabUserPopover
                   className="font-medium text-fg-default [overflow-wrap:anywhere]"
                   user={mr.author}
                 >
                   {author}
-                </GitlabUserLink>
+                </GitlabUserPopover>
               )}
               {mr.created_at && (
                 <div>
@@ -307,9 +307,9 @@ export const RequestHeader = observer(function RequestHeader({
                   {assignees?.map((user, index) => (
                     <Fragment key={user.id ?? user.username ?? index}>
                       {index > 0 && ', '}
-                      <GitlabUserLink user={user}>
+                      <GitlabUserPopover user={user}>
                         {user.name || user.username}
-                      </GitlabUserLink>
+                      </GitlabUserPopover>
                     </Fragment>
                   ))}
                 </span>

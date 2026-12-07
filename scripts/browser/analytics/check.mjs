@@ -73,13 +73,17 @@ try {
   await page.goto(`${base}/repository/77/analytics?account=analytics`);
   await page.waitForSelector('.analytics-chart canvas');
   await rowCount(10);
-  const aliceLink = 'a[href="/users/1?account=analytics"]';
-  await page.waitForSelector(`.analytics-requests ${aliceLink}`);
-  await page.click(`.analytics-rank ${aliceLink}`);
-  await page.waitForFunction(() => location.pathname === '/users/1' &&
-    document.querySelector('main article h1')?.textContent.trim() === 'Alice');
-  await page.goto(`${base}/repository/77/analytics?account=analytics`);
-  await rowCount(10);
+  const profileTrigger = 'button[aria-haspopup="dialog"]';
+  await page.waitForSelector(`.analytics-requests ${profileTrigger}`);
+  const analyticsUrl = page.url();
+  await page.locator(`.analytics-rank ${profileTrigger}`)
+    .filter(button => button.textContent.includes('Alice')).click();
+  const profile = '[role="dialog"][aria-label="User profile"]';
+  await page.waitForFunction((profile) =>
+    document.querySelector(`${profile} h2`)?.textContent.trim() === 'Alice', {}, profile);
+  assert.equal(page.url(), analyticsUrl);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(profile, { hidden: true });
   await page.waitForFunction(() => document.querySelector('.analytics-metric[data-tone=pink] .analytics-metric-hint')?.textContent.includes('11 of 12'));
   assert.equal(await page.$eval('.analytics-donut strong', (element) => element.textContent), '50%');
   assert.ok(detailCalls.length > 0 && detailCalls.every((iid) => iid === 2));

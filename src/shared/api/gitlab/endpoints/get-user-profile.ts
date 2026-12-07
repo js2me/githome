@@ -10,6 +10,9 @@ export type GitLabUserProfile = GitLabUserDC & {
   public_email?: string | null;
   pronouns?: string | null;
   job_title?: string | null;
+  created_at?: string | null;
+  web_url?: string | null;
+  website_url?: string | null;
 };
 
 export async function getUserProfile(

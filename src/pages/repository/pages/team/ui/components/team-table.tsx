@@ -2,7 +2,7 @@ import { Pencil, TrashBin } from '@gravity-ui/icons';
 import { normalizeGitlabBaseUrl } from '@/shared/api/gitlab/client';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
-import { GitlabUserLink } from '@/shared/ui/gitlab-user-link/ui';
+import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import {
   type EditableEntry,
   editableEntry,
@@ -69,13 +69,13 @@ export const TeamTable = ({
                   />
                   {member ? (
                     <div>
-                      <GitlabUserLink
+                      <GitlabUserPopover
                         className="font-semibold"
                         user={member}
-                        connectionId={scope.connection.id}
+                        connection={scope.connection}
                       >
                         {name}
-                      </GitlabUserLink>
+                      </GitlabUserPopover>
                       <div className="text-fg-muted">@{member.username}</div>
                     </div>
                   ) : (
