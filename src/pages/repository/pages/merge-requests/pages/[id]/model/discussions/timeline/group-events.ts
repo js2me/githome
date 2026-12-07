@@ -19,6 +19,8 @@ const getSystemEvent = (discussion: GitLabDiscussionDC) => {
 const isRoutineEvent = (body: string) =>
   /^added [1-9]\d* commits?(?=\s|$)/.test(body) ||
   body === 'changed the description' ||
+  body === 'resolved all threads' ||
+  /^assigned to\s+\S/.test(body) ||
   // GitLab wraps title diffs in a raw HTML paragraph.
   /^(?:<p>\s*)?changed title from\s+\S/.test(body) ||
   /^mentioned in \[?(?:merge request|commit)\s+\S/.test(body);

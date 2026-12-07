@@ -35,9 +35,11 @@ describe('discussion event stacks', () => {
         '<p>changed title from <code class="idiff">Draft: <span class="idiff left removal">Old</span></code> to <code class="idiff"><span class="idiff right addition">New</span></code></p>',
       ),
       event(4),
-      event(5, 'mentioned in merge request group/project!20'),
-      event(6, 'mentioned in commit 7543496575434965754349657543496575434965'),
-      event(7, 'mentioned in commit group/project@75434965'),
+      event(5, 'resolved all threads'),
+      event(6, 'assigned to @reviewer'),
+      event(7, 'mentioned in merge request group/project!20'),
+      event(8, 'mentioned in commit 7543496575434965754349657543496575434965'),
+      event(9, 'mentioned in commit group/project@75434965'),
     ];
 
     expect(groupDiscussionEvents(discussions, true)).toEqual([
@@ -58,7 +60,7 @@ describe('discussion event stacks', () => {
   });
 
   it('keeps comments, reviews and threads with replies between routine groups', () => {
-    const comment = event(2, 'added 1 commit', { system: false });
+    const comment = event(2, 'resolved all threads', { system: false });
     const withReply = event(6);
     withReply.notes.push(comment.notes[0]);
     const entries = groupDiscussionEvents(
