@@ -1178,7 +1178,7 @@
   "settings.language": "界面语言",
   "settings.light": "浅色",
   "settings.collapseRoutineDiscussionEvents": "折叠讨论中的常规事件",
-  "settings.collapseRoutineDiscussionEventsDescription": "在 GitLab 讨论中，将连续的提交更新、标题和描述修改、解决所有讨论串、指派负责人、请求审查、批准合并请求以及提交和其他合并请求中的提及折叠到同一条可展开的记录中。",
+  "settings.collapseRoutineDiscussionEventsDescription": "在 GitLab 讨论中，将连续的提交更新、标题和描述修改、解决所有讨论串、指派负责人、请求审查、批准合并请求、推送后重置批准以及提交和其他合并请求中的提及折叠到同一条可展开的记录中。",
   "settings.resolveOwnThreadsOnApproval": "批准时解决我发起的讨论",
   "settings.reviewSystemMessage": "合并请求中的系统消息",
   "settings.reviewSystemMessageEmoji": "选择表情符号",

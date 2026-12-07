@@ -22,6 +22,7 @@ const isRoutineEvent = (body: string) =>
   body === 'resolved all threads' ||
   /^(?:assigned to|requested review from)\s+\S/.test(body) ||
   body === 'approved this merge request' ||
+  /^reset approvals from .+ by pushing to the branch$/.test(body) ||
   // GitLab wraps title diffs in a raw HTML paragraph.
   /^(?:<p>\s*)?changed title from\s+\S/.test(body) ||
   /^mentioned in \[?(?:merge request|commit)\s+\S/.test(body);

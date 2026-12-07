@@ -23,6 +23,24 @@ const event = (
 });
 
 describe('discussion event stacks', () => {
+  it('groups approvals and automatic resets after a push with commit updates', () => {
+    const discussions = [
+      event(1, 'approved this merge request'),
+      event(2, 'added 1 commit'),
+      event(3, 'reset approvals from @alice by pushing to the branch'),
+      event(4, 'approved this merge request'),
+    ];
+
+    expect(groupDiscussionEvents(discussions, true)).toEqual([
+      {
+        kind: 'system-stack',
+        id: '1',
+        notes: discussions.map(({ notes }) => notes[0]),
+        routine: true,
+      },
+    ]);
+  });
+
   it('collapses neighboring routine notes with distinct bodies only when enabled', () => {
     const discussions = [
       event(
