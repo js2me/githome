@@ -1186,6 +1186,7 @@
   "settings.light": "Light",
   "settings.collapseRoutineDiscussionEvents": "Collapse routine discussion events",
   "settings.collapseRoutineDiscussionEventsDescription": "Collapse system events in GitLab discussions into expandable groups while keeping comments visible.",
+  "settings.hideResolvedDiscussionThreads": "Hide resolved threads in discussions",
   "settings.resolveOwnThreadsOnApproval": "Resolve my threads on approval",
   "settings.reviewSystemMessage": "System message in merge requests",
   "settings.reviewSystemMessageEmoji": "Choose an emoji",

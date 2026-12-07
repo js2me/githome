@@ -1179,6 +1179,7 @@
   "settings.light": "浅色",
   "settings.collapseRoutineDiscussionEvents": "折叠讨论中的常规事件",
   "settings.collapseRoutineDiscussionEventsDescription": "在 GitLab 讨论中，将系统事件折叠为可展开的分组，并保留可见的评论。",
+  "settings.hideResolvedDiscussionThreads": "隐藏讨论中已解决的线程",
   "settings.resolveOwnThreadsOnApproval": "批准时解决我发起的讨论",
   "settings.reviewSystemMessage": "合并请求中的系统消息",
   "settings.reviewSystemMessageEmoji": "选择表情符号",

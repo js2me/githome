@@ -8,17 +8,17 @@ import { MergeRequestDiscussions } from './merge-request-discussions';
 export const MrDiscussionPanel = observer(
   ({ model }: { model: MergeRequestDetailVM }) => {
     const info = model.parentViewModel.mrInfo;
-    const { markdownScope } = model;
+    const { markdownScope, visibleActivityDiscussions } = model;
     return (
       <div ref={model.discussionPanel} className="grid min-w-0 gap-4">
         {info.mergeRequestDiscussions === null ? (
           <StatusMessage>{t('common.loading')}</StatusMessage>
-        ) : model.activityDiscussions.length ? (
+        ) : visibleActivityDiscussions.length ? (
           <MergeRequestDiscussions
             markdownScope={markdownScope}
             mergeRequestUrl={info.mergeRequestDetail?.web_url}
             getNoteVersionHint={model.getNoteVersionHint}
-            discussions={model.activityDiscussions}
+            discussions={visibleActivityDiscussions}
             scrollTarget={model.discussionScrollTarget}
             getDiffContext={(position) =>
               model.discussionDiffs.forPosition(position)

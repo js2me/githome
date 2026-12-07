@@ -1187,6 +1187,7 @@
   "settings.light": "Clair",
   "settings.collapseRoutineDiscussionEvents": "Replier les événements courants",
   "settings.collapseRoutineDiscussionEventsDescription": "Dans les discussions GitLab, replie les événements système en groupes dépliables et laisse les commentaires visibles.",
+  "settings.hideResolvedDiscussionThreads": "Masquer les fils résolus dans les discussions",
   "settings.resolveOwnThreadsOnApproval": "Résoudre mes fils lors de l’approbation",
   "settings.reviewSystemMessage": "Message système dans les merge requests",
   "settings.reviewSystemMessageEmoji": "Choisir un emoji",

@@ -1200,6 +1200,7 @@
   "settings.light": "Светлая",
   "settings.collapseRoutineDiscussionEvents": "Сворачивать служебные изменения",
   "settings.collapseRoutineDiscussionEventsDescription": "В обсуждении GitLab системные события сворачиваются в раскрываемые группы, а комментарии остаются в ленте.",
+  "settings.hideResolvedDiscussionThreads": "Скрывать разрешённые треды в обсуждениях",
   "settings.resolveOwnThreadsOnApproval": "Закрывать мои треды при одобрении",
   "settings.reviewSystemMessage": "Системное сообщение в МРках",
   "settings.reviewSystemMessageEmoji": "Выбрать эмодзи",

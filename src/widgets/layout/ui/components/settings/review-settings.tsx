@@ -44,6 +44,19 @@ export const ReviewSettings = observer(({ model }: { model: AppSettings }) => (
         }
       />
     </label>
+    <label className="glass-panel mt-4 flex items-center justify-between gap-3 rounded-xl px-4 py-4">
+      <span className="font-semibold text-sm">
+        {t('settings.hideResolvedDiscussionThreads')}
+      </span>
+      <input
+        type="checkbox"
+        className="size-4 shrink-0 accent-brand"
+        checked={model.hideResolvedDiscussionThreads}
+        onChange={(event) =>
+          model.setHideResolvedDiscussionThreads(event.target.checked)
+        }
+      />
+    </label>
     <fieldset className="glass-panel mt-4 rounded-xl px-4 py-4">
       <legend className="sr-only">{t('settings.reviewSystemMessage')}</legend>
       <div aria-hidden className="mb-2 font-semibold text-sm">

@@ -24,6 +24,7 @@ import {
 } from '@/shared/lib/reviewed-files/message-settings';
 import {
   collapseRoutineDiscussionEventsKey,
+  hideResolvedDiscussionThreadsKey,
   resolveOwnThreadsOnApprovalKey,
 } from '@/shared/lib/storage';
 import type { SystemLinksState } from '@/shared/lib/system-links/types';
@@ -194,6 +195,16 @@ export class AppSettings {
   @actionBound
   setCollapseRoutineDiscussionEvents(enabled: boolean) {
     collapseRoutineDiscussionEventsKey.value = enabled;
+  }
+
+  @computed
+  get hideResolvedDiscussionThreads() {
+    return hideResolvedDiscussionThreadsKey.value;
+  }
+
+  @actionBound
+  setHideResolvedDiscussionThreads(enabled: boolean) {
+    hideResolvedDiscussionThreadsKey.value = enabled;
   }
 
   @computed

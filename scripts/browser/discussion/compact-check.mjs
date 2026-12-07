@@ -9,6 +9,7 @@ const eventStack = '[data-discussion-event-stack]';
 
 export async function checkCompactDiscussion({ browser, base, check }) {
   const context = await browser.createBrowserContext();
+  let scenario = 'Review settings collapse mixed routine events and survive reload';
   try {
     const page = await context.newPage();
     page.setDefaultTimeout(8_000);
@@ -34,16 +35,17 @@ export async function checkCompactDiscussion({ browser, base, check }) {
     await page.waitForSelector(titleRow);
     await page.waitForSelector(mentionRow);
     const settings = 'dialog[aria-labelledby="settings-title"][open]';
-    const toggle = '::-p-xpath(.//label[.//span[text()="Collapse routine discussion events"]]/input)';
-    const changeRoutineSetting = async (before) => {
+    const changeReviewSetting = async (label, before) => {
       await page.locator('.workbench-header button[aria-label="Settings"]').click();
       await page.locator(`${settings} nav button::-p-text(Review)`).click();
+      const toggle = `::-p-xpath(.//label[.//span[text()="${label}"]]/input)`;
       const checkbox = await page.waitForSelector(`${settings} ${toggle}`, { visible: true });
       assert.equal(await checkbox.evaluate(input => input.checked), before);
       await checkbox.click();
       await page.locator(`${settings} button[aria-label="Close settings"]`).click();
     };
-    await changeRoutineSetting(false);
+    const routineSetting = 'Collapse routine discussion events';
+    await changeReviewSetting(routineSetting, false);
     const summary = await page.waitForSelector(`${routineStack} summary`, { visible: true });
     assert.match(await summary.evaluate(node => node.textContent), /Routine changes.*×5/);
     assert.equal(await page.$(`${routineStack} ${systemEvent}`), null);
@@ -60,13 +62,41 @@ export async function checkCompactDiscussion({ browser, base, check }) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await openDiscussion();
     await page.waitForSelector(routineStack);
-    await changeRoutineSetting(true);
+    await changeReviewSetting(routineSetting, true);
     await page.waitForSelector(commitRow);
     await page.waitForSelector(titleRow);
     await page.waitForSelector(mentionRow);
-    check('Review settings collapse mixed routine events and survive reload', true);
+    check(scenario, true);
+
+    scenario = 'Review settings hide resolved discussion threads and survive reload';
+    const hideSetting = 'Hide resolved threads in discussions';
+    const resolvedRow = '[data-mr-discussion-id="93"]';
+    const openRow = '[data-mr-discussion-id="91"]';
+    const otherOpenRow = '[data-mr-discussion-id="92"]';
+    const commentRow = '[data-mr-discussion-id="95"]';
+    await page.waitForSelector(`${resolvedRow} .mr-discussion-resolved`, { visible: true });
+    await changeReviewSetting(hideSetting, false);
+    await page.waitForSelector(resolvedRow, { hidden: true });
+    assert.equal(await page.$(resolvedRow), null);
+    for (const selector of [openRow, otherOpenRow, commentRow, commitRow]) {
+      await page.waitForSelector(selector, { visible: true });
+    }
+
+    await page.locator(`${openRow} ::-p-aria([name="Resolve thread"][role="button"])`).click();
+    await page.waitForSelector(openRow, { hidden: true });
+    assert.equal(await page.$(openRow), null);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await openDiscussion();
+    await page.waitForSelector(otherOpenRow, { visible: true });
+    assert.equal(await page.$(resolvedRow), null);
+    assert.equal(await page.$(openRow), null);
+    await changeReviewSetting(hideSetting, true);
+    for (const selector of [resolvedRow, openRow]) {
+      await page.waitForSelector(`${selector} .mr-discussion-resolved`, { visible: true });
+    }
+    check(scenario, true);
   } catch (error) {
-    check('Review settings collapse mixed routine events and survive reload', false, error.stack ?? error.message);
+    check(scenario, false, error.stack ?? error.message);
   } finally {
     await context.close();
   }

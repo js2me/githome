@@ -12,7 +12,10 @@ import type { GitLabNoteDC, GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { invalidateProjectMergeRequests } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
-import { positionMatchesChange } from '@/shared/lib/gitlab/discussions/diff-discussions';
+import {
+  isDiscussionResolved,
+  positionMatchesChange,
+} from '@/shared/lib/gitlab/discussions/diff-discussions';
 import {
   type DiscussionChangeEvent,
   getDiscussionChangeEvents,
@@ -22,6 +25,7 @@ import { parseMergeRequestLocation } from '@/shared/lib/gitlab/links/merge-reque
 import { matchGitlabProject } from '@/shared/lib/gitlab/links/project';
 import { t } from '@/shared/lib/i18n';
 import { ACCOUNT_QUERY } from '@/shared/lib/navigation/account-location';
+import { hideResolvedDiscussionThreadsKey } from '@/shared/lib/storage';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { DiffThreadVersionHintInfo } from '@/shared/ui/git-diff/model/discussion-rows';
 import { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
@@ -104,7 +108,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     getMergeRequestDetail: () => this.parentViewModel.mrInfo.mergeRequestDetail,
     getPositions: () =>
       this.overviewPanel === 'discussion'
-        ? this.activityDiscussions.flatMap((discussion) => {
+        ? this.visibleActivityDiscussions.flatMap((discussion) => {
             const position = getDiscussionPosition(discussion);
             return position ? [position] : [];
           })
@@ -404,6 +408,14 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   @computed
   get activityDiscussions() {
     return this.parentViewModel.mrInfo.mergeRequestDiscussions ?? [];
+  }
+
+  @computed
+  get visibleActivityDiscussions() {
+    const discussions = this.activityDiscussions;
+    return hideResolvedDiscussionThreadsKey.value
+      ? discussions.filter((discussion) => !isDiscussionResolved(discussion))
+      : discussions;
   }
 
   @computed

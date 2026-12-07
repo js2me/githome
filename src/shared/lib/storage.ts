@@ -24,6 +24,11 @@ export const collapseRoutineDiscussionEventsKey = appStorage.key(
   false,
 );
 
+export const hideResolvedDiscussionThreadsKey = appStorage.key(
+  'hide-resolved-discussion-threads',
+  false,
+);
+
 export const connectionsKey = appStorage.key<ConnectionsStorage>(
   'connections',
   {
