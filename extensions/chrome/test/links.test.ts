@@ -52,7 +52,7 @@ describe('GitHome Chrome links', () => {
     const manual = navigationRules(origin, false, bridge);
     const rule = automatic.addRules[1]!;
     const filter = new RegExp(rule.condition.regexFilter);
-    expect(automatic.removeRuleIds).toEqual([1, 2, 3, 4]);
+    expect(automatic.removeRuleIds).toEqual([1, 2, 3, 4, 5]);
     expect(rule.action.redirect.regexSubstitution).toBe('githome://open-pipeline?raw=\\0');
     expect(manual.addRules[1]?.action.redirect.regexSubstitution).toBe(`${bridge}?url=\\0`);
     expect(filter.test(pipeline)).toBe(true);
@@ -83,6 +83,31 @@ describe('GitHome Chrome links', () => {
     ]) {
       expect(filter.test(link)).toBe(false);
       expect(gitlabLinkKind(link, origin)).toBeNull();
+    }
+  });
+
+  it('opens a commit on the configured GitLab in either redirect mode', () => {
+    const url = 'https://gitlab.corp.mail.ru/oneui/frontend/microfrontends/global-search/-/commit/6cbd28c87b097daaf3653f776d7ffe77d4a8628a';
+    const host = new URL(url).origin;
+    const bridge = 'chrome-extension://fixture/open.html';
+    const automatic = navigationRules(host, true, bridge).addRules.find(({ id }) => id === 5)!;
+    const manual = navigationRules(host, false, bridge).addRules.find(({ id }) => id === 5)!;
+    const filter = new RegExp(automatic.condition.regexFilter);
+    expect(automatic.action.redirect.regexSubstitution).toBe('githome://open-commit?raw=\\0');
+    expect(manual.action.redirect.regexSubstitution).toBe(`${bridge}?url=\\0`);
+    for (const link of [url, url + '/?from=main#diff', url.replace(/[^/]+$/, 'ABCDEF1')]) {
+      expect(filter.test(link)).toBe(true);
+      expect(gitlabLinkKind(link, host)).toBe('open-commit');
+      expect(new URL(appLink(link, 'open-commit')).searchParams.get('url')).toBe(link);
+    }
+    for (const link of [
+      url.replace(host, origin),
+      url.replace('/commit/', '/commits/'),
+      url.replace(/[^/]+$/, 'main'),
+      url + '/diff',
+    ]) {
+      expect(filter.test(link)).toBe(false);
+      expect(gitlabLinkKind(link, host)).toBeNull();
     }
   });
 

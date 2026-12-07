@@ -153,7 +153,10 @@ export class FileDiffViewport {
       this.scheduleEviction();
       return;
     }
-    this.rememberHeight(article.getBoundingClientRect().height);
+    // The shared ResizeObserver already records the card's border-box size.
+    // Don't force layout here after other cards have mounted or unmounted.
+    if (!this.measuredHeight)
+      this.rememberHeight(article.getBoundingClientRect().height);
     this.near = false;
   }
 

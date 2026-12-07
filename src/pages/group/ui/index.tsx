@@ -5,6 +5,7 @@ import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { GroupPageVM } from '../model/vm';
 import { GroupTree } from './components/group-tree';
+import { GroupTreeSkeleton } from './components/group-tree-skeleton';
 import './group-workspace.css';
 
 export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
@@ -52,9 +53,6 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
           {t('group.connectToGitlabToOpenTheGroup')}
         </StatusMessage>
       )}
-      {isLoading && (
-        <StatusMessage className="m-4">{t('group.loadingGroup')}</StatusMessage>
-      )}
       {error && (
         <StatusMessage className="m-4" error>
           {t('group.couldNotLoadTheGroup')} {error.message}{' '}
@@ -67,49 +65,51 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
           </button>
         </StatusMessage>
       )}
-      {data &&
-        (hasContents ? (
-          <section
-            className="group-tree-section"
-            aria-labelledby="group-tree-title"
-          >
-            <header className="group-tree-toolbar">
-              <h2 id="group-tree-title">{t('group.tree')}</h2>
-              {data.subgroups.length > 0 && (
-                <button
-                  type="button"
-                  className="glass-control group-tree-collapse"
-                  disabled={model.expanded.size === 0}
-                  onClick={model.collapseAll}
-                >
-                  <ChevronUp className="size-3.5" aria-hidden />
-                  {t('group.collapseAll')}
-                </button>
-              )}
-            </header>
-            <div className="group-tree-columns" aria-hidden="true">
-              <span>{t('group.name')}</span>
-              <span className="group-tree-path-heading">{t('group.path')}</span>
-              <span className="group-tree-description">
-                {t('group.description')}
-              </span>
-              <span className="group-tree-default-branch">
-                {t('analytics.defaultBranch')}
-              </span>
-              <span className="group-tree-last-activity">
-                {t('group.lastActivity')}
-              </span>
-              <span className="group-tree-visibility">
-                {t('group.visibility')}
-              </span>
-            </div>
+      {isLoading || hasContents ? (
+        <section
+          className="group-tree-section"
+          aria-labelledby="group-tree-title"
+        >
+          <header className="group-tree-toolbar">
+            <h2 id="group-tree-title">{t('group.tree')}</h2>
+            {!!data?.subgroups.length && (
+              <button
+                type="button"
+                className="glass-control group-tree-collapse"
+                disabled={model.expanded.size === 0}
+                onClick={model.collapseAll}
+              >
+                <ChevronUp className="size-3.5" aria-hidden />
+                {t('group.collapseAll')}
+              </button>
+            )}
+          </header>
+          <div className="group-tree-columns" aria-hidden="true">
+            <span>{t('group.name')}</span>
+            <span className="group-tree-description">
+              {t('group.description')}
+            </span>
+            <span className="group-tree-default-branch">
+              {t('analytics.defaultBranch')}
+            </span>
+            <span className="group-tree-last-activity">
+              {t('group.lastActivity')}
+            </span>
+            <span className="group-tree-visibility">
+              {t('group.visibility')}
+            </span>
+          </div>
+          {isLoading ? (
+            <GroupTreeSkeleton />
+          ) : data ? (
             <GroupTree contents={data} tree={model} />
-          </section>
-        ) : (
-          <StatusMessage className="m-4">
-            {t('group.thisGroupHasNoSubgroupsOrRepositories')}
-          </StatusMessage>
-        ))}
+          ) : null}
+        </section>
+      ) : data ? (
+        <StatusMessage className="m-4">
+          {t('group.thisGroupHasNoSubgroupsOrRepositories')}
+        </StatusMessage>
+      ) : null}
     </section>
   );
 });

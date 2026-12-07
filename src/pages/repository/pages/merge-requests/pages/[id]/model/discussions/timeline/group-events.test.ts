@@ -37,9 +37,11 @@ describe('discussion event stacks', () => {
       event(4),
       event(5, 'resolved all threads'),
       event(6, 'assigned to @reviewer'),
-      event(7, 'mentioned in merge request group/project!20'),
-      event(8, 'mentioned in commit 7543496575434965754349657543496575434965'),
-      event(9, 'mentioned in commit group/project@75434965'),
+      event(7, 'requested review from @reviewer'),
+      event(8, 'mentioned in merge request group/project!20'),
+      event(9, 'approved this merge request'),
+      event(10, 'mentioned in commit 7543496575434965754349657543496575434965'),
+      event(11, 'mentioned in commit group/project@75434965'),
     ];
 
     expect(groupDiscussionEvents(discussions, true)).toEqual([
@@ -59,7 +61,7 @@ describe('discussion event stacks', () => {
     );
   });
 
-  it('keeps comments, reviews and threads with replies between routine groups', () => {
+  it('keeps comments, approval withdrawals and threads with replies between routine groups', () => {
     const comment = event(2, 'resolved all threads', { system: false });
     const withReply = event(6);
     withReply.notes.push(comment.notes[0]);
@@ -68,7 +70,7 @@ describe('discussion event stacks', () => {
         event(1, 'added 1 commit'),
         comment,
         event(3),
-        event(4, 'approved this merge request'),
+        event(4, 'unapproved this merge request'),
         event(5, 'changed title from old to new'),
         withReply,
         event(7, 'mentioned in [issue #2](/issues/2)'),

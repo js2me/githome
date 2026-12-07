@@ -88,13 +88,15 @@ export const DiffLineRow = observer(
   }) => {
     const surface = getLineSurfaceClasses(line.type);
     const isCommentable = canComment && lineKey;
-    const aiAction = t(
-      isDiscussionOpen
-        ? 'ai.close'
-        : hasAiThread
-          ? 'ai.openThread'
-          : 'ai.discuss',
-    );
+    const aiAction =
+      onDiscussClick &&
+      t(
+        isDiscussionOpen
+          ? 'ai.close'
+          : hasAiThread
+            ? 'ai.openThread'
+            : 'ai.discuss',
+      );
     const collapsedThreads = threads.filter(
       (thread) => !(isThreadExpanded?.(thread) ?? !thread.resolved),
     );

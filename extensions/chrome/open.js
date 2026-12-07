@@ -8,7 +8,7 @@ const { origin } = await chrome.storage.local.get('origin');
 const kind = gitlabLinkKind(raw, origin);
 
 if (!kind) {
-  status.textContent = 'Эта ссылка не ведёт на файл, MR, пайплайн или окружение в настроенном GitLab.';
+  status.textContent = 'Эта ссылка не ведёт на файл, коммит, MR, пайплайн или окружение в настроенном GitLab.';
 } else {
   const target = new URL(raw);
   const app = document.querySelector('#open');

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { measureFallbackDiff } from './review/fallback-perf.mjs';
 import { measureDiffScroll } from './review/scroll-perf.mjs';
 
 const row = '.changes-file-tree__nav [data-changes-file-id]';
@@ -85,13 +87,15 @@ export const runReviewPerf = async ({ page, base, setFixture }) => {
     await page.$eval(selector, (button) => button.click());
   };
 
+  const fallbackOnly = process.env.GITHOME_REVIEW_PERF_FALLBACK_ONLY === '1';
+  const scrollOnly = process.env.GITHOME_REVIEW_PERF_SCROLL_ONLY === '1';
   const cases = [
     ['255 files', fixture(255), false],
     ['1000 files + 500 discussions', fixture(1000, 500), false],
     ['5000 files', fixture(5000), false],
     ['10000 changed lines in clicked file', fixture(2, 0, 2, 5000), true],
   ];
-  for (const [name, data, measureJump] of process.env.GITHOME_REVIEW_PERF_SCROLL_ONLY === '1' ? [] : cases) {
+  for (const [name, data, measureJump] of (scrollOnly || fallbackOnly ? [] : cases)) {
     console.log(`Measuring ${name} (${runs} runs)`);
     setFixture(data);
     const samples = [];
@@ -122,18 +126,35 @@ export const runReviewPerf = async ({ page, base, setFixture }) => {
     console.log(JSON.stringify({ name, ...summary(samples) }));
   }
 
-  const scroll = fixture(20, 0, 20, 2000);
   await page.setViewport({ width: 2546, height: 1440 });
   await page.emulateCPUThrottling(Number(process.env.GITHOME_REVIEW_PERF_CPU ?? 4));
+  if (!scrollOnly) {
+    const fallback = await measureFallbackDiff({ page, goto, data: fixture(431), setFixture, card, row });
+    console.log(JSON.stringify({ name: '431 files with a missing patch', ...fallback }));
+    assert.ok(fallback.usedWorker, 'reconstructs the patch outside the renderer');
+    assert.ok(fallback.inputDelay < 350, `File jump waited ${fallback.inputDelay}ms for the renderer`);
+  }
+  if (fallbackOnly) return;
+
+  const scroll = fixture(431);
+  const longPatch = patch(2000);
+  const longFiles = Array.from({ length: 20 }, (_, index) => {
+    const file = scroll.files[index * 22];
+    file.diff = longPatch;
+    return card(file.new_path);
+  });
   setFixture(scroll);
-  const ids = scroll.files.map(({ new_path }) => card(new_path));
   const scrollRuns = Number(process.env.GITHOME_REVIEW_PERF_SCROLL_RUNS ?? 3);
   const samples = [];
   for (let run = 0; run < scrollRuns; run++) {
     await goto();
     await page.waitForFunction((count) =>
-      document.querySelectorAll('.git-diff > article').length === count, {}, ids.length);
-    samples.push(await measureDiffScroll(page, ids));
+      document.querySelectorAll('.git-diff > article').length === count, {}, scroll.files.length);
+    const sample = await measureDiffScroll(page, longFiles);
+    assert.equal(sample.jumpsShowingCode, longFiles.length - 1, 'every jump shows code in the target file');
+    assert.ok(sample.maxJumpFrames <= 4, `Jump took ${sample.maxJumpFrames} frames to show code`);
+    assert.ok(sample.blankFrames <= 2, `Fast scrolling showed ${sample.blankFrames} blank frames`);
+    samples.push(sample);
   }
   console.log(JSON.stringify({
     name: 'fast diff scroll',
@@ -141,7 +162,7 @@ export const runReviewPerf = async ({ page, base, setFixture }) => {
   }));
   await new Promise((resolve) => setTimeout(resolve, 800));
   console.log(JSON.stringify({
-    name: 'scroll across 20 long files',
+    name: 'scroll across 431 files including 20 long files',
     ...await page.evaluate(() => ({
       fullCards: document.querySelectorAll('.git-diff > article > header').length,
       mountedBodies: document.querySelectorAll('.git-diff .diff-viewport').length,

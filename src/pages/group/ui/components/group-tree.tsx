@@ -40,14 +40,12 @@ export function GroupTree({
               title={project.path_with_namespace}
             >
               <ProjectAvatar
-                className="size-4 shrink-0 rounded-sm"
+                className="size-5.5 shrink-0 rounded-lg"
                 id={project.id}
                 avatarUrl={project.avatar_url}
                 name={project.name}
               />
-              <span className="truncate" title={project.name}>
-                {project.name}
-              </span>
+              <span className="truncate">{project.name}</span>
             </Link>
           </div>
           <GroupTreeDetails item={project} />

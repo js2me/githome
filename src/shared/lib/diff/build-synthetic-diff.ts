@@ -1,4 +1,4 @@
-import { createTwoFilesPatch } from 'diff';
+import { createTwoFilesPatch, formatPatch } from 'diff';
 
 const splitContentLines = (content: string) => {
   const lines = content.split('\n');
@@ -49,4 +49,44 @@ export const buildModifiedFileUnifiedDiff = (
   newPath: string,
   oldContent: string,
   newContent: string,
-): string => createTwoFilesPatch(oldPath, newPath, oldContent, newContent);
+): string => {
+  if (
+    oldContent &&
+    newContent &&
+    oldContent.length + newContent.length > 32_000
+  ) {
+    const oldLines = splitContentLines(oldContent);
+    const newLines = splitContentLines(newContent);
+    const oldTexts = new Set(oldLines);
+    // With no common lines, the exact diff is one complete replacement.
+    // Avoid the quadratic search for a match that doesn't exist.
+    if (!newLines.some((line) => oldTexts.has(line))) {
+      const side = (lines: string[], content: string, prefix: string) => {
+        const result = lines.map((line) => prefix + line);
+        if (!content.endsWith('\n'))
+          result.push('\\ No newline at end of file');
+        return result;
+      };
+      return formatPatch({
+        oldFileName: oldPath,
+        newFileName: newPath,
+        oldHeader: undefined,
+        newHeader: undefined,
+        hunks: [
+          {
+            oldStart: 1,
+            oldLines: oldLines.length,
+            newStart: 1,
+            newLines: newLines.length,
+            lines: [
+              ...side(oldLines, oldContent, '-'),
+              ...side(newLines, newContent, '+'),
+            ],
+          },
+        ],
+      });
+    }
+  }
+
+  return createTwoFilesPatch(oldPath, newPath, oldContent, newContent);
+};

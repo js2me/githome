@@ -1,0 +1,57 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
+import { fetchCachedProject } from '@/shared/api/gitlab/queries/projects/cache';
+import { openGitLabLink } from './open-gitlab-link';
+
+vi.mock('@/shared/api/gitlab/queries/projects/cache', () => ({
+  fetchCachedProject: vi.fn(),
+}));
+
+describe('openGitLabLink', () => {
+  it('opens the commit details in the repository on the matching GitLab account', async () => {
+    const connection = {
+      id: 'corp',
+      gitlabUrl: 'https://gitlab.corp.mail.ru',
+      gitToken: 'fixture',
+    };
+    const projectPath = 'oneui/frontend/microfrontends/global-search';
+    const sha = '6cbd28c87b097daaf3653f776d7ffe77d4a8628a';
+    const open = vi.fn();
+    const beforeNavigate = vi.fn();
+    const signal = new AbortController().signal;
+    const workspace = {
+      stores: {
+        settings: {
+          activeId: 'personal',
+          connections: [
+            { id: 'personal', gitlabUrl: 'https://gitlab.com' },
+            connection,
+          ],
+        },
+      },
+      navigation: { mergeRequests: { rememberReviewPosition: vi.fn() } },
+      routes: { projectResource: { open } },
+    } as unknown as Workspace;
+    vi.mocked(fetchCachedProject).mockResolvedValue({ id: 31 } as Awaited<
+      ReturnType<typeof fetchCachedProject>
+    >);
+
+    await openGitLabLink(
+      workspace,
+      connection.gitlabUrl + '/' + projectPath + '/-/commit/' + sha,
+      signal,
+      beforeNavigate,
+    );
+
+    expect(fetchCachedProject).toHaveBeenCalledWith(
+      connection,
+      projectPath,
+      signal,
+    );
+    expect(beforeNavigate).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledWith(
+      { projectId: '31', resource: 'commit', value: sha },
+      { mergeQuery: false, query: { account: 'corp' } },
+    );
+  });
+});

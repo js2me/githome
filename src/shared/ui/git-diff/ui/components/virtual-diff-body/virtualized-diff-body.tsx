@@ -19,6 +19,8 @@ export const VirtualizedDiffBody = observer(
     const { scrollMargin } = navigation;
     const virtualizer = useWindowVirtualizer<HTMLDivElement>({
       count: rows.length,
+      // Coalesce scroll updates with the file tree and other visible diffs.
+      useFlushSync: false,
       // Keep the estimated body height on mount, but don't mount rows for the
       // wrong range before the body has a document position.
       getScrollElement: () => (scrollMargin === undefined ? null : window),

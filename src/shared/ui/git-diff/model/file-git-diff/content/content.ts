@@ -1,10 +1,10 @@
 import { actionBound, computed, observable, reaction, runInAction } from 'mobx';
 import {
   buildDeletedFileUnifiedDiff,
-  buildModifiedFileUnifiedDiff,
   buildNewFileUnifiedDiff,
 } from '@/shared/lib/diff/build-synthetic-diff';
 import { parseUnifiedDiff } from '@/shared/lib/diff/parse-unified-diff';
+import { buildModifiedPatch } from '@/shared/lib/diff/synthesis/modified-patch';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { FileGitDiff } from '..';
 import { DisposableModel } from '../disposable';
@@ -12,6 +12,8 @@ import { DisposableModel } from '../disposable';
 const shouldStartExpanded = (file: FileGitDiff) => !file.meta.isAutoCollapsed;
 
 export class FileGitDiffContent extends DisposableModel {
+  private patchAbort?: AbortController;
+
   @observable accessor isFileExpanded = false;
   @observable accessor isReviewed = false;
   @observable accessor isInReviewedStack = false;
@@ -145,32 +147,37 @@ export class FileGitDiffContent extends DisposableModel {
     this.isLoadingCollapsedExpand = true;
     this.collapsedExpandErrorValue = null;
 
+    this.patchAbort = new AbortController();
+    const { signal } = this.patchAbort;
     try {
+      let patch: string | undefined;
       if (change.new_file && headRef) {
         const content = await loadFileContent(change.new_path, headRef);
-        this.expandedDiff = buildNewFileUnifiedDiff(change.new_path, content);
+        if (signal.aborted) return;
+        patch = buildNewFileUnifiedDiff(change.new_path, content);
       } else if (change.deleted_file && baseRef) {
         const content = await loadFileContent(change.old_path, baseRef);
-        this.expandedDiff = buildDeletedFileUnifiedDiff(
-          change.old_path,
-          content,
-        );
+        if (signal.aborted) return;
+        patch = buildDeletedFileUnifiedDiff(change.old_path, content);
       } else if (headRef && baseRef) {
         const [oldContent, newContent] = await Promise.all([
           loadFileContent(change.old_path, baseRef),
           loadFileContent(change.new_path, headRef),
         ]);
-        this.expandedDiff = buildModifiedFileUnifiedDiff(
-          change.old_path,
-          change.new_path,
-          oldContent,
-          newContent,
+        patch = await buildModifiedPatch(
+          [change.old_path, change.new_path, oldContent, newContent],
+          signal,
         );
       }
 
-      this.isFileExpanded = true;
-      this.file.parent.invalidateSearch();
+      if (signal.aborted) return;
+      runInAction(() => {
+        if (patch !== undefined) this.expandedDiff = patch;
+        this.isFileExpanded = true;
+        this.file.parent.invalidateSearch();
+      });
     } catch (error) {
+      if (signal.aborted) return;
       runInAction(() => {
         this.collapsedExpandErrorValue =
           error instanceof Error
@@ -178,8 +185,17 @@ export class FileGitDiffContent extends DisposableModel {
             : new LocalizedError('diff.couldNotLoadDiff2');
       });
     } finally {
-      this.isLoadingCollapsedExpand = false;
+      this.patchAbort = undefined;
+      if (!signal.aborted) {
+        runInAction(() => {
+          this.isLoadingCollapsedExpand = false;
+        });
+      }
     }
+  }
+
+  protected override onDispose() {
+    this.patchAbort?.abort();
   }
 
   @actionBound

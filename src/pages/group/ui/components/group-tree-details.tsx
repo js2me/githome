@@ -17,7 +17,6 @@ export const GroupTreeDetails = observer(function GroupTreeDetails({
   item: GitLabGroupDC | GitLabProjectDC;
 }) {
   const project = 'path_with_namespace' in item ? item : undefined;
-  const path = 'full_path' in item ? item.full_path : item.path_with_namespace;
   const description = item.description?.trim();
   const branch = project?.default_branch?.trim();
   const activityAt = project?.last_activity_at;
@@ -28,10 +27,6 @@ export const GroupTreeDetails = observer(function GroupTreeDetails({
 
   return (
     <>
-      <span className="group-tree-detail group-tree-path" title={path}>
-        <span className="sr-only">{t('group.path')} </span>
-        {path}
-      </span>
       <span
         className="group-tree-detail group-tree-description"
         title={description}

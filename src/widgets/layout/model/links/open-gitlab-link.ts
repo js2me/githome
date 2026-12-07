@@ -1,12 +1,11 @@
-import { resolveMergeRequestLink } from '@/features/merge-requests';
-import {
-  resolveProjectTarget,
-  type Workspace,
-} from '@/features/workspace-navigation';
+import { resolveMergeRequestLink } from '@/features/merge-requests/model/merge-request-link';
+import { resolveProjectTarget } from '@/features/workspace-navigation/model/links/resolve-project-target';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { gitlabApi } from '@/shared/api/gitlab';
 import { GitLabApiError } from '@/shared/api/gitlab/client';
 import { seedMergeRequestDetail } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { parseBlobLocation } from '@/shared/lib/gitlab/links/blob';
+import { parseCommitLocation } from '@/shared/lib/gitlab/links/commits/commit';
 import {
   parseEnvironmentLocation,
   parseEnvironmentsLocation,
@@ -33,12 +32,14 @@ export async function openGitLabLink(
   const environments = parseEnvironmentsLocation(link);
   const issue = parseIssueLocation(link);
   const blob = parseBlobLocation(link);
+  const commit = parseCommitLocation(link);
   const project =
     issue ??
     pipeline ??
     environment ??
     environments ??
     blob ??
+    commit ??
     parseProjectLocation(link);
   const projectError = getProjectLinkError(
     Boolean(pipeline),
@@ -97,6 +98,11 @@ export async function openGitLabLink(
             pipeline: String(pipeline.id),
           },
         });
+      } else if (commit) {
+        await workspace.routes.projectResource.open(
+          { ...params, resource: 'commit', value: commit.sha },
+          { mergeQuery: false, query: accountQuery(connectionId) },
+        );
       } else {
         await workspace.routes.repository.open(params, {
           mergeQuery: false,

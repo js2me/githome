@@ -724,7 +724,12 @@ const route = (url, postData, token, method) => {
     if (p.includes('/160/')) return { diff_files: [tsxChange, generatedChange] };
     return { diff_files: p.includes('/156/') ? imageMrChanges : [] };
   }
-  if (p.endsWith('/merge_requests/155')) return mr(155, 'Large MR', AUTHORS[0]);
+  if (p.endsWith('/merge_requests/155')) {
+    return {
+      ...mr(155, 'Large MR', AUTHORS[0]),
+      ...(perfFixture?.rawFile ? { diff_refs: { head_sha: 'head-sha', base_sha: 'base-sha', start_sha: 'base-sha' } } : {}),
+    };
+  }
   if (p.endsWith('/merge_requests/157')) {
     return {
       ...mr(157, 'TSX MR', AUTHORS[0]),
@@ -1340,6 +1345,13 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
       return;
     }
     const imagePath = requestUrl.pathname.match(/\/repository\/files\/([^/]+)\/raw$/)?.[1];
+    if (imagePath && perfFixture?.rawFile) {
+      const body = await perfFixture.rawFile(decodeURIComponent(imagePath), requestUrl.searchParams.get('ref'));
+      if (body !== undefined) {
+        await req.respond({ status: 200, contentType: 'text/plain', body });
+        return;
+      }
+    }
     if (testReadmeImages && (
       requestUrl.pathname === '/git-proxy/gitlab.mock/api/v4/projects/1' + readmeImageUpload ||
       imagePath && ['docs/assets/Screen shot.png', 'diagram.png', 'docs/start/logo.png'].includes(decodeURIComponent(imagePath))

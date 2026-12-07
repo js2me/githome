@@ -6,6 +6,7 @@ import { t } from '@/shared/lib/i18n';
 import { GroupBranchVM } from '../../model/group-branch';
 import { GroupTree } from './group-tree';
 import { GroupTreeDetails } from './group-tree-details';
+import { GroupTreeSkeleton } from './group-tree-skeleton';
 
 export const GroupTreeBranch = withPropsViewModel(
   GroupBranchVM,
@@ -33,7 +34,7 @@ export const GroupTreeBranch = withPropsViewModel(
               aria-controls={id}
               onClick={model.toggle}
             >
-              <ChevronRight className="size-3.5" aria-hidden />
+              <ChevronRight className="size-4" aria-hidden />
             </button>
             <Link
               className="group-tree-link group-tree-group-link"
@@ -42,10 +43,8 @@ export const GroupTreeBranch = withPropsViewModel(
               })}
               title={group.full_path}
             >
-              <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
-              <span className="truncate" title={group.name}>
-                {group.name}
-              </span>
+              <Icon className="size-4.5 shrink-0 text-fg-muted" aria-hidden />
+              <span className="truncate">{group.name}</span>
             </Link>
           </div>
           <GroupTreeDetails item={group} />
@@ -53,9 +52,7 @@ export const GroupTreeBranch = withPropsViewModel(
         <div id={id} className="group-tree-branch" hidden={!expanded}>
           {expanded &&
             (contents.isLoading ? (
-              <p className="group-tree-branch-status" role="status">
-                {t('group.loadingGroup')}
-              </p>
+              <GroupTreeSkeleton depth={depth + 1} />
             ) : contents.error ? (
               <div className="group-tree-branch-status" role="alert">
                 {t('group.couldNotLoadTheGroup')} {contents.error.message}{' '}

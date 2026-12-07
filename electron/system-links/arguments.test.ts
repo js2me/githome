@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readExplicitGitHomeLink, readGitHomeLink, readOpenMergeRequestArgument } from "./arguments";
+import { isSupportedGitlabLink, readExplicitGitHomeLink, readGitHomeLink, readOpenMergeRequestArgument } from "./arguments";
 
 const url = "https://gitlab.example.com/team/project/-/merge_requests/42/diffs?view=parallel#note_1";
 
@@ -41,6 +41,22 @@ describe("githome://", () => {
     expect(readGitHomeLink(`githome://open-pipeline?url=${encodeURIComponent(pipeline)}`)).toBe(pipeline);
     expect(readGitHomeLink(`githome://open-mr?raw=${pipeline}`)).toBe("");
     expect(readGitHomeLink(`githome://open-pipeline?raw=${url}`)).toBe("");
+  });
+
+  it("accepts commit links from Chrome and the system HTTPS handler", () => {
+    const commit = "https://gitlab.example.com/group/nested/project/-/commit/6cbd28c87b097daaf3653f776d7ffe77d4a8628a?ref=main#diff";
+    expect(readGitHomeLink("githome://open-commit?raw=" + commit)).toBe(commit);
+    expect(readGitHomeLink("githome://open-commit?url=" + encodeURIComponent(commit))).toBe(commit);
+    expect(isSupportedGitlabLink(commit)).toBe(true);
+    for (const invalid of [
+      commit.replace(/\/commit\/[^?]+/, "/commit/main"),
+      commit.replace("/commit/", "/commits/"),
+      commit.replace("group/nested/project", "group"),
+      commit.replace("://", "://user@"),
+      url,
+    ]) {
+      expect(readGitHomeLink("githome://open-commit?raw=" + invalid)).toBe("");
+    }
   });
 
   it("preserves environment history links from Chrome", () => {
