@@ -127,6 +127,7 @@ export class FileDiffViewport {
     this.pinUntil = performance.now() + 500;
     this.replacedAbove = undefined;
     this.near = true;
+    this.file.parent.prioritizeCollapsedExpand(this.file.content);
     if (!this.inRange) this.scheduleEviction();
   }
 

@@ -11,8 +11,10 @@ import {
   scrollToDiffFile,
 } from '@/shared/lib/diff/navigation/scroll-to-diff-file';
 import type { FileGitDiff } from '..';
+import { DiffRowScroll } from '../scroll/observe-offset';
 
 export class FileGitDiffNavigation {
+  readonly rowScroll = new DiffRowScroll();
   @observable accessor scrollMargin: number | undefined;
   private restoringRow?: string;
   private deferredRow?: string;

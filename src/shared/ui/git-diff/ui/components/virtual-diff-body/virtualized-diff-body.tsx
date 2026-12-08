@@ -21,6 +21,7 @@ export const VirtualizedDiffBody = observer(
       count: rows.length,
       // Coalesce scroll updates with the file tree and other visible diffs.
       useFlushSync: false,
+      observeElementOffset: navigation.rowScroll.observeOffset,
       // Keep the estimated body height on mount, but don't mount rows for the
       // wrong range before the body has a document position.
       getScrollElement: () => (scrollMargin === undefined ? null : window),
@@ -38,19 +39,22 @@ export const VirtualizedDiffBody = observer(
         measureElement(element, entry, instance),
     });
 
+    const items = virtualizer.getVirtualItems();
+
     return (
       <div
         ref={navigation.getViewportRef(virtualizer)}
         className="diff-viewport git-diff-rows w-full"
       >
         <div
+          ref={navigation.rowScroll.getWindowRef(items, scrollMargin ?? 0)}
           className="git-diff-virtual-rows"
           style={{ height: `${virtualizer.getTotalSize()}px` }}
         >
           <DiffRenderWindow
             file={file}
             rows={rows}
-            items={virtualizer.getVirtualItems()}
+            items={items}
             virtualizer={virtualizer}
             scrollMargin={scrollMargin ?? 0}
             formIndex={formIndex}

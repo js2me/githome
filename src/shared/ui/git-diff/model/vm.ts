@@ -27,6 +27,7 @@ import {
   type ReviewDiscussionIndex,
 } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { getReviewedFilePath } from '@/shared/lib/reviewed-files/fingerprint';
+import { deferDiffDecorationForScroll } from '@/shared/lib/syntax-highlight/diff-worker/queue';
 import type { DiffFileContentLoader } from '@/shared/lib/syntax-highlight/types';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
@@ -38,8 +39,9 @@ import type { DiffThreadVersionHintInfo } from './discussion-rows';
 import { FileGitDiff } from './file-git-diff';
 import type { FileGitDiffContent } from './file-git-diff/content/content';
 import type { DiffImageLoader } from './file-git-diff/content/images';
+import { DiffExpansionQueue } from './patch-loading/expansion-queue';
 
-const MAX_CONCURRENT_COLLAPSED_EXPANDS = 2;
+const BACKGROUND_EXPANDS = 2;
 
 export type OnReviewedChange = (reviewed: boolean, byUser?: boolean) => void;
 
@@ -112,8 +114,11 @@ interface GitDiffPayload extends GitDiffProps {
 export class GitDiffVM extends VM<GitDiffPayload> {
   readonly aiDiscussions = new ReviewAiDiscussions(this);
   private readonly fileModelCache = new Map<string, FileGitDiff>();
-  private readonly pendingCollapsedExpands = new Set<FileGitDiffContent>();
-  private activeCollapsedExpands = 0;
+  private readonly collapsedExpands = new DiffExpansionQueue(
+    (content: FileGitDiffContent, priority) =>
+      content.expandCollapsedFile(priority),
+    BACKGROUND_EXPANDS,
+  );
   private bodyObserver?: IntersectionObserver;
   private readonly observedBodies = new Map<
     Element,
@@ -235,8 +240,10 @@ export class GitDiffVM extends VM<GitDiffPayload> {
   private correctionFrame = 0;
   private correction = 0;
   private correctionTop = 0;
-  private readonly noteInput = () => {
+  private readonly noteInput = (event: Event) => {
     this.lastInputAt = performance.now();
+    if (event instanceof WheelEvent && event.deltaY)
+      deferDiffDecorationForScroll();
   };
 
   correctAboveViewport(scrollTop: number, delta: number) {
@@ -262,6 +269,10 @@ export class GitDiffVM extends VM<GitDiffPayload> {
       this.inputEvents?.abort();
       if (!list) return;
       this.inputEvents = new AbortController();
+      window.addEventListener('scroll', deferDiffDecorationForScroll, {
+        passive: true,
+        signal: this.inputEvents.signal,
+      });
       for (const name of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
         window.addEventListener(name, this.noteInput, {
           passive: true,
@@ -347,39 +358,16 @@ export class GitDiffVM extends VM<GitDiffPayload> {
   }
 
   scheduleCollapsedExpand(content: FileGitDiffContent) {
-    if (
-      content.effectiveDiff ||
-      content.isLoadingCollapsedExpand ||
-      this.pendingCollapsedExpands.has(content)
-    ) {
-      return;
-    }
+    if (!content.effectiveDiff && !content.isLoadingCollapsedExpand)
+      this.collapsedExpands.enqueue(content);
+  }
 
-    this.pendingCollapsedExpands.add(content);
-    this.runCollapsedExpandQueue();
+  prioritizeCollapsedExpand(content: FileGitDiffContent) {
+    this.collapsedExpands.prioritize(content);
   }
 
   cancelCollapsedExpand(content: FileGitDiffContent) {
-    this.pendingCollapsedExpands.delete(content);
-  }
-
-  private runCollapsedExpandQueue() {
-    while (
-      this.activeCollapsedExpands < MAX_CONCURRENT_COLLAPSED_EXPANDS &&
-      this.pendingCollapsedExpands.size > 0
-    ) {
-      const content = this.pendingCollapsedExpands.values().next().value!;
-      this.pendingCollapsedExpands.delete(content);
-      this.activeCollapsedExpands += 1;
-
-      void content
-        .expandCollapsedFile()
-        .catch(() => undefined)
-        .finally(() => {
-          this.activeCollapsedExpands -= 1;
-          this.runCollapsedExpandQueue();
-        });
-    }
+    this.collapsedExpands.cancel(content);
   }
 
   @observableRef accessor filesGitDiffs: FileGitDiff[] = [];

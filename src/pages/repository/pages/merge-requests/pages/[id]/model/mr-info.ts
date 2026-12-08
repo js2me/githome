@@ -1121,7 +1121,7 @@ export class MrInfoModel {
   }
 
   @actionBound
-  loadDiffFileContent(filePath: string, ref: string) {
-    return this.gitDiff.loadFileContent(filePath, ref);
+  loadDiffFileContent(filePath: string, ref: string, priority = false) {
+    return this.gitDiff.loadFileContent(filePath, ref, priority);
   }
 }

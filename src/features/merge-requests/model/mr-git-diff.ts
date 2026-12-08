@@ -206,7 +206,7 @@ export class MergeRequestGitDiff {
   }
 
   @actionBound
-  async loadFileContent(filePath: string, ref: string) {
+  async loadFileContent(filePath: string, ref: string, priority = false) {
     const connection = this.options.globals.stores.settings.activeConnection;
     const mr = this.options.params();
 
@@ -220,6 +220,7 @@ export class MergeRequestGitDiff {
       filePath,
       ref,
       this.options.abortSignal,
+      priority,
     );
   }
 

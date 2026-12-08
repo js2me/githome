@@ -20,16 +20,27 @@ interface Job {
 }
 
 const REQUEST_TIMEOUT_MS = 4_000;
+const SCROLL_IDLE_MS = 120;
 const sources = new Set<DiffDecorationSource>();
 let worker: Worker | undefined;
 let pending: Job | undefined;
 let scheduled = false;
+let resumeAt = -Infinity;
+let completed: { job: Job; result: DiffDecorationResponse } | undefined;
+
+// Keep worker results out of React's rendering path while code is moving.
+export const deferDiffDecorationForScroll = () => {
+  resumeAt = performance.now() + SCROLL_IDLE_MS;
+};
 
 const complete = (job: Job, result?: DiffDecorationResponse) => {
   clearTimeout(job.timer);
   pending = undefined;
   try {
-    if (result) job.task.receive(result);
+    if (result) {
+      if (performance.now() < resumeAt) completed = { job, result };
+      else job.task.receive(result);
+    }
   } finally {
     schedule();
   }
@@ -89,7 +100,23 @@ function send(job: Job) {
 
 const pump = () => {
   scheduled = false;
-  if (pending || !sources.size) return;
+  if (pending) return;
+  if (performance.now() < resumeAt) {
+    schedule();
+    return;
+  }
+  if (completed) {
+    const { job, result } = completed;
+    completed = undefined;
+    try {
+      // Applying the answer also advances the stream's grammar cursor.
+      job.task.receive(result);
+    } finally {
+      schedule();
+    }
+    return;
+  }
+  if (!sources.size) return;
   // No need to read geometry when there is only one visible source.
   const candidates =
     sources.size === 1
@@ -109,9 +136,9 @@ const pump = () => {
 };
 
 function schedule() {
-  if (scheduled || pending || !sources.size) return;
+  if (scheduled || pending || (!completed && !sources.size)) return;
   scheduled = true;
-  setTimeout(pump, 0);
+  setTimeout(pump, Math.max(0, Math.ceil(resumeAt - performance.now())));
 }
 
 export const requestDiffDecoration = (source: DiffDecorationSource) => {

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { checkFallbackPriority } from './review/perf/fallback-priority.mjs';
+import { measureReviewWheel } from './review/perf/wheel.mjs';
 import { measureFallbackDiff } from './review/fallback-perf.mjs';
 import { measureDiffScroll } from './review/scroll-perf.mjs';
 
@@ -88,7 +90,8 @@ export const runReviewPerf = async ({ page, base, setFixture }) => {
   };
 
   const fallbackOnly = process.env.GITHOME_REVIEW_PERF_FALLBACK_ONLY === '1';
-  const scrollOnly = process.env.GITHOME_REVIEW_PERF_SCROLL_ONLY === '1';
+  const wheelOnly = process.env.GITHOME_REVIEW_PERF_WHEEL_ONLY === '1';
+  const scrollOnly = wheelOnly || process.env.GITHOME_REVIEW_PERF_SCROLL_ONLY === '1';
   const cases = [
     ['255 files', fixture(255), false],
     ['1000 files + 500 discussions', fixture(1000, 500), false],
@@ -127,12 +130,14 @@ export const runReviewPerf = async ({ page, base, setFixture }) => {
   }
 
   await page.setViewport({ width: 2546, height: 1440 });
-  await page.emulateCPUThrottling(Number(process.env.GITHOME_REVIEW_PERF_CPU ?? 4));
+  const cpuRate = Number(process.env.GITHOME_REVIEW_PERF_CPU ?? 4);
+  await page.emulateCPUThrottling(cpuRate);
   if (!scrollOnly) {
     const fallback = await measureFallbackDiff({ page, goto, data: fixture(431), setFixture, card, row });
     console.log(JSON.stringify({ name: '431 files with a missing patch', ...fallback }));
     assert.ok(fallback.usedWorker, 'reconstructs the patch outside the renderer');
     assert.ok(fallback.inputDelay < 350, `File jump waited ${fallback.inputDelay}ms for the renderer`);
+    await checkFallbackPriority({ page, goto, data: fixture(3), setFixture, card, row });
   }
   if (fallbackOnly) return;
 
@@ -144,6 +149,25 @@ export const runReviewPerf = async ({ page, base, setFixture }) => {
     return card(file.new_path);
   });
   setFixture(scroll);
+  const wheelRuns = Number(process.env.GITHOME_REVIEW_PERF_WHEEL_RUNS ?? 1);
+  if (wheelRuns > 0) {
+    await page.setViewport({ width: 3842, height: 2160 });
+    for (let run = 0; run < wheelRuns; run++) {
+      await goto();
+      await page.waitForFunction((count) =>
+        document.querySelectorAll('.git-diff > article').length === count, {}, scroll.files.length);
+      const wheel = await measureReviewWheel(page, longFiles[0]);
+      console.log(JSON.stringify({ name: 'continuous wheel scroll', ...wheel }));
+      if (cpuRate <= 4 && process.env.GITHOME_REVIEW_PERF_REPORT_ONLY !== '1') {
+        assert.ok(wheel.within.maxBlankMs <= 200,
+          `Code was missing within a loaded file for ${wheel.within.maxBlankMs}ms`);
+        assert.ok(wheel.across.maxBlankMs <= 750,
+          `Code was missing across files for ${wheel.across.maxBlankMs}ms`);
+      }
+    }
+    await page.setViewport({ width: 2546, height: 1440 });
+  }
+  if (wheelOnly) return;
   const scrollRuns = Number(process.env.GITHOME_REVIEW_PERF_SCROLL_RUNS ?? 3);
   const samples = [];
   for (let run = 0; run < scrollRuns; run++) {

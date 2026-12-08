@@ -122,7 +122,7 @@ export class FileGitDiffContent extends DisposableModel {
   }
 
   @actionBound
-  async expandCollapsedFile() {
+  async expandCollapsedFile(priority = false) {
     const { change } = this.file.meta;
     const { headRef, baseRef, loadFileContent } = this.file.parent.payload;
 
@@ -152,17 +152,25 @@ export class FileGitDiffContent extends DisposableModel {
     try {
       let patch: string | undefined;
       if (change.new_file && headRef) {
-        const content = await loadFileContent(change.new_path, headRef);
+        const content = await loadFileContent(
+          change.new_path,
+          headRef,
+          priority,
+        );
         if (signal.aborted) return;
         patch = buildNewFileUnifiedDiff(change.new_path, content);
       } else if (change.deleted_file && baseRef) {
-        const content = await loadFileContent(change.old_path, baseRef);
+        const content = await loadFileContent(
+          change.old_path,
+          baseRef,
+          priority,
+        );
         if (signal.aborted) return;
         patch = buildDeletedFileUnifiedDiff(change.old_path, content);
       } else if (headRef && baseRef) {
         const [oldContent, newContent] = await Promise.all([
-          loadFileContent(change.old_path, baseRef),
-          loadFileContent(change.new_path, headRef),
+          loadFileContent(change.old_path, baseRef, priority),
+          loadFileContent(change.new_path, headRef, priority),
         ]);
         patch = await buildModifiedPatch(
           [change.old_path, change.new_path, oldContent, newContent],
@@ -207,7 +215,7 @@ export class FileGitDiffContent extends DisposableModel {
     }
 
     this.isContentCollapsed = false;
-    void this.expandCollapsedFile();
+    void this.expandCollapsedFile(true);
   }
 
   @actionBound

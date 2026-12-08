@@ -9,6 +9,7 @@ interface QueueJob<T> {
   run: () => Promise<T>;
   signal?: AbortSignal;
   attempts: number;
+  priority: boolean;
   settled: boolean;
   onAbort?: () => void;
   resolve: (value: T) => void;
@@ -22,12 +23,17 @@ class FileContentRequestQueue {
   private blockedUntil = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  enqueue<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  enqueue<T>(
+    run: () => Promise<T>,
+    signal?: AbortSignal,
+    priority = false,
+  ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const job: QueueJob<T> = {
         run,
         signal,
         attempts: 0,
+        priority,
         settled: false,
         resolve,
         reject,
@@ -78,7 +84,9 @@ class FileContentRequestQueue {
         return;
       }
 
-      const job = this.pending.shift()!;
+      // Honor rate limits even for foreground work, but give it the next slot.
+      const foreground = this.pending.findIndex(({ priority }) => priority);
+      const [job] = this.pending.splice(Math.max(0, foreground), 1);
       if (job.signal?.aborted) {
         this.settle(job, 'reject', new DOMException('Aborted', 'AbortError'));
         continue;
@@ -150,6 +158,7 @@ export const enqueueGitLabFileContentRequest = <T>(
   connectionKey: string,
   run: () => Promise<T>,
   signal?: AbortSignal,
+  priority = false,
 ): Promise<T> => {
   let queue = queues.get(connectionKey);
   if (!queue) {
@@ -157,5 +166,5 @@ export const enqueueGitLabFileContentRequest = <T>(
     queues.set(connectionKey, queue);
   }
 
-  return queue.enqueue(run, signal);
+  return queue.enqueue(run, signal, priority);
 };

@@ -129,3 +129,32 @@ it('only reads distance to the viewport when choosing among several sources', as
   expect(farDistance).toHaveBeenCalledOnce();
   expect(nearDistance).toHaveBeenCalledOnce();
 });
+
+it('defers new work and in-flight answers until scrolling settles', async () => {
+  const { deferDiffDecorationForScroll, requestDiffDecoration } = await import(
+    './queue'
+  );
+  const first = fileTask('first', 'tsx');
+  const next = fileTask('next', 'typescript');
+
+  deferDiffDecorationForScroll();
+  requestDiffDecoration(first.source);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(MockWorker.instances).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(25);
+  const [worker] = MockWorker.instances;
+  expect(worker.postMessage).toHaveBeenCalledWith(first.request);
+
+  deferDiffDecorationForScroll();
+  requestDiffDecoration(next.source);
+  worker.respond(syntax);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(first.receive).not.toHaveBeenCalled();
+  expect(worker.postMessage).toHaveBeenCalledTimes(1);
+  deferDiffDecorationForScroll();
+  await vi.advanceTimersByTimeAsync(115);
+  expect(first.receive).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(first.receive).toHaveBeenCalledExactlyOnceWith(syntax);
+  expect(worker.postMessage).toHaveBeenLastCalledWith(next.request);
+});

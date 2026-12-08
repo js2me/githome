@@ -88,6 +88,7 @@ export const getRepositoryFileContent = async (
   filePath: string,
   ref: string,
   signal?: AbortSignal,
+  priority = false,
 ): Promise<string> => {
   const cacheKey = getCacheKey(connection, projectId, filePath, ref);
   const cached = readCachedContent(cacheKey);
@@ -114,6 +115,7 @@ export const getRepositoryFileContent = async (
       return response.text();
     },
     signal,
+    priority,
   )
     .then((content) => {
       cacheContent(cacheKey, content);
