@@ -180,6 +180,23 @@ export const reviewFileGroups = {
     update(next);
   }),
 
+  moveBefore: action(
+    (id: ChangeFileCategory, before: ChangeFileCategory | null) => {
+      if (id === before) return;
+      const items = groups.get();
+      const from = items.findIndex((group) => getFileGroupId(group) === id);
+      const to =
+        before === null
+          ? items.length
+          : items.findIndex((group) => getFileGroupId(group) === before);
+      if (from < 0 || to < 0 || to === from + 1) return;
+      const next = [...items];
+      const [group] = next.splice(from, 1);
+      next.splice(from < to ? to - 1 : to, 0, group);
+      update(next);
+    },
+  ),
+
   save: action(
     (name: string, patterns: readonly string[], id?: CustomFileCategory) => {
       const next = groups.get();

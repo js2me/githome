@@ -12,8 +12,10 @@ import {
   reviewFileGroups,
 } from '@/shared/lib/file-tree/grouping/preferences';
 import { VM } from '@/shared/lib/view-models/vm';
+import { FileGroupReorder } from './reorder';
 
 export class ReviewFileGroupsSettingsVM extends VM {
+  readonly reorder = new FileGroupReorder();
   @observable accessor editing: ChangeFileCategory | 'new' | null = null;
   @observable accessor draftName = '';
   @observable accessor draftPatterns = '';
@@ -100,4 +102,8 @@ export class ReviewFileGroupsSettingsVM extends VM {
 
   focusField = (input: HTMLInputElement | HTMLTextAreaElement | null) =>
     input?.focus();
+
+  willUnmount() {
+    this.reorder.cancel();
+  }
 }

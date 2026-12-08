@@ -91,7 +91,7 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
         ref={dialog}
         onClose={appSettings.agentProxy.close}
         aria-labelledby="settings-title"
-        className="h-[35rem] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[50rem] overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
+        className="h-[35rem] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[860px] overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
       >
         <div className="flex h-full min-h-0 flex-col">
           <header className="flex shrink-0 items-center justify-between gap-4 border-border-default border-b px-4 py-4 sm:px-6">

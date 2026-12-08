@@ -2,6 +2,10 @@ import { observer } from 'mobx-react-lite';
 import { useId } from 'react';
 import { t } from '@/shared/lib/i18n';
 import type { ReviewFileGroupsSettingsVM } from '../../model/vm';
+import { RegexHighlight } from './regex-highlight';
+
+const regexFieldText =
+  'm-0 whitespace-pre-wrap px-3 py-2 font-mono font-normal text-sm leading-5 [overflow-wrap:anywhere]';
 
 export const FileGroupEditor = observer(
   ({ model }: { model: ReviewFileGroupsSettingsVM }) => {
@@ -31,20 +35,29 @@ export const FileGroupEditor = observer(
         )}
         <label className="grid gap-1 font-medium text-sm">
           {t('settings.reviewFileGroupsPatterns')}
-          <textarea
-            ref={model.editingPreset ? model.focusField : undefined}
-            className="glass-input min-w-0 rounded-lg px-3 py-2 font-mono text-sm"
-            rows={3}
-            spellCheck={false}
-            value={model.draftPatterns}
-            placeholder={'^src/api/\n\\.graphql$'}
-            aria-invalid={invalidLine !== -1}
-            aria-describedby={
-              invalidLine === -1 ? helpId : `${helpId} ${errorId}`
-            }
-            onChange={(event) => model.setDraftPatterns(event.target.value)}
-            required={!model.editingPreset}
-          />
+          <span className="glass-input relative block min-w-0 rounded-lg">
+            <span
+              aria-hidden
+              className={`${regexFieldText} block min-h-[4.75rem] text-[color:var(--syntax-default)] forced-colors:invisible`}
+            >
+              <RegexHighlight value={model.draftPatterns} />
+              {'\u200b'}
+            </span>
+            <textarea
+              ref={model.editingPreset ? model.focusField : undefined}
+              className={`${regexFieldText} absolute inset-0 size-full resize-none overflow-hidden bg-transparent text-transparent caret-[var(--syntax-default)] selection:bg-brand/25 selection:text-transparent placeholder:text-fg-muted forced-colors:text-[CanvasText] forced-colors:caret-auto`}
+              rows={3}
+              spellCheck={false}
+              value={model.draftPatterns}
+              placeholder={'^src/api/\n\\.graphql$'}
+              aria-invalid={invalidLine !== -1}
+              aria-describedby={
+                invalidLine === -1 ? helpId : `${helpId} ${errorId}`
+              }
+              onChange={(event) => model.setDraftPatterns(event.target.value)}
+              required={!model.editingPreset}
+            />
+          </span>
         </label>
         <p id={helpId} className="text-fg-muted text-xs">
           {t(

@@ -1,4 +1,6 @@
 import { withViewModel } from 'mobx-view-model-react';
+import { useId } from 'react';
+import { cn } from '@/shared/lib/cn';
 import {
   getFileGroupId,
   reviewFileGroups,
@@ -12,6 +14,8 @@ export const ReviewFileGroupsSettings = withViewModel(
   ReviewFileGroupsSettingsVM,
   ({ model }) => {
     const groups = reviewFileGroups.items;
+    const { reorder } = model;
+    const reorderHelpId = useId();
 
     return (
       <section
@@ -37,18 +41,38 @@ export const ReviewFileGroupsSettings = withViewModel(
         </p>
         {model.editing === 'new' && <FileGroupEditor model={model} />}
 
-        <ol className="mt-3 space-y-2">
+        <p id={reorderHelpId} className="sr-only">
+          {t('settings.reviewFileGroupsReorderHelp')}
+        </p>
+        <p role="status" className="sr-only">
+          {reorder.announcement}
+        </p>
+        <ol
+          className="mt-3 space-y-2"
+          data-reordering={reorder.dragging !== null || undefined}
+        >
           {groups.map((group, index) => {
             const id = getFileGroupId(group);
             return (
               <li
                 key={id}
-                className="rounded-lg border border-[var(--glass-border)] p-2"
+                data-file-group={id}
+                className={cn(
+                  'relative rounded-lg border border-[var(--glass-border)] p-2',
+                  reorder.dragging === id && 'opacity-55',
+                  reorder.dragging &&
+                    reorder.before === id &&
+                    'before:pointer-events-none before:absolute before:inset-x-0 before:-top-[5px] before:h-0.5 before:rounded-full before:bg-brand',
+                  reorder.dragging &&
+                    reorder.before === null &&
+                    index === groups.length - 1 &&
+                    'after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-[5px] after:h-0.5 after:rounded-full after:bg-brand',
+                )}
               >
                 <FileGroupRow
                   group={group}
-                  canMoveUp={index > 0}
-                  canMoveDown={index < groups.length - 1}
+                  reorder={reorder}
+                  reorderHelpId={reorderHelpId}
                   onEdit={
                     id !== 'implementation'
                       ? () => model.startEditing(group)

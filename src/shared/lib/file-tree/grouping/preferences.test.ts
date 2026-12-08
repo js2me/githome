@@ -171,3 +171,20 @@ it('allows clearing preset patterns and preserves priority for unchanged rules',
     'implementation',
   );
 });
+
+it('moves a group to a drop slot and preserves the order after reopening', async () => {
+  const { reviewFileGroups } = await import('./preferences');
+  reviewFileGroups.moveBefore('implementation', 'configuration');
+  reviewFileGroups.moveBefore('configuration', 'tests');
+  reviewFileGroups.moveBefore('tests', null);
+  expect(reviewFileGroups.grouping.order.slice(0, 3)).toEqual([
+    'configuration',
+    'e2e',
+    'implementation',
+  ]);
+  expect(reviewFileGroups.grouping.order.at(-1)).toBe('tests');
+
+  vi.resetModules();
+  const reopened = (await import('./preferences')).reviewFileGroups;
+  expect(reopened.grouping.order).toEqual(reviewFileGroups.grouping.order);
+});
