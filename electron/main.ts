@@ -1,10 +1,11 @@
-import { app, BrowserWindow, Menu, dialog, shell } from "electron";
+import { app, BrowserWindow, Menu, dialog, session, shell } from "electron";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { setupAgentProxy } from "./agent-proxy/ipc";
 import { setupAi } from "./ai/ipc";
 import { setupAppUpdater } from "./app-updater";
-import { startAppServer } from "./app-server";
+import { keepAppOrigin } from "./app-server/origin";
+import { APP_ORIGIN, startAppServer } from "./app-server/server";
 import {
   readExplicitGitHomeLink,
   readGitHomeLink,
@@ -48,14 +49,12 @@ const resolvePageUrl = async (): Promise<string> => {
     return devServerUrl;
   }
 
-  const distPath = getDistPath();
-  appServer ??= await startAppServer(distPath, app.getVersion());
-
-  if (!appServer.url) {
-    throw new Error(`Failed to resolve app URL (dist: ${distPath})`);
+  if (!appServer) {
+    appServer = await startAppServer(getDistPath(), app.getVersion());
+    keepAppOrigin(session.defaultSession, appServer.url);
   }
 
-  return appServer.url;
+  return APP_ORIGIN;
 };
 
 const createWindow = async () => {

@@ -1,8 +1,9 @@
+import { once } from "node:events";
 import { createReadStream, existsSync, statSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import path from "node:path";
-import { createForgeProxyHandler } from "./forge-proxy";
-import { handleGitlabProxyRequest } from "./gitlab-proxy";
+import { createForgeProxyHandler } from "../forge-proxy";
+import { handleGitlabProxyRequest } from "../gitlab-proxy";
 
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -21,9 +22,15 @@ const MIME_TYPES: Record<string, string> = {
 const getContentType = (filePath: string) =>
   MIME_TYPES[path.extname(filePath).toLowerCase()] ?? "application/octet-stream";
 
-/** Stable origin so Electron localStorage survives restarts (port 0 would change every launch). */
 const APP_SERVER_HOST = "127.0.0.1";
 const APP_SERVER_PORT = 14_200;
+export const APP_ORIGIN = `http://${APP_SERVER_HOST}:${APP_SERVER_PORT}`;
+
+const listen = async (server: Server, port: number) => {
+  const listening = once(server, "listening");
+  server.listen(port, APP_SERVER_HOST);
+  await listening;
+};
 
 const resolveStaticPath = (distPath: string, requestPath: string) => {
   const pathname = decodeURIComponent(requestPath.split("?")[0] ?? "/");
@@ -67,24 +74,20 @@ export const startAppServer = async (distPath: string, version: string) => {
     createReadStream(filePath).pipe(res);
   });
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", (error: NodeJS.ErrnoException) => {
-      if (error.code === "EADDRINUSE") {
-        reject(
-          new Error(
-            `Port ${APP_SERVER_PORT} is already in use. Close the other GitHome window and try again.`,
-          ),
-        );
-        return;
-      }
+  try {
+    await listen(server, APP_SERVER_PORT);
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code !== "EADDRINUSE" && code !== "EACCES") throw error;
+    await listen(server, 0);
+  }
 
-      reject(error);
-    });
-    server.listen(APP_SERVER_PORT, APP_SERVER_HOST, () => resolve());
-  });
-
+  const address = server.address();
+  if (!address || typeof address === "string") {
+    throw new Error("Could not determine the GitHome server port");
+  }
   return {
-    url: `http://${APP_SERVER_HOST}:${APP_SERVER_PORT}`,
+    url: `http://${APP_SERVER_HOST}:${address.port}`,
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
