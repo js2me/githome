@@ -13,17 +13,21 @@ import { requestFileSelection } from '@/shared/lib/repository-files/selection';
 import type { LayoutVM } from '../vm';
 
 export class PaletteRepositorySearch {
-  readonly search;
+  readonly searches: Readonly<Record<RepositorySearchScope, RepositorySearch>>;
   private readonly request;
   private readonly project;
 
   constructor(
     private readonly layout: LayoutVM,
     signal: AbortSignal,
-    mode: () => RepositorySearchScope | null,
+    includes: (scope: RepositorySearchScope) => boolean,
     private readonly term: () => string,
   ) {
     const globals = layout.globals;
+    const active = () =>
+      this.available &&
+      term().trim().length >= 2 &&
+      (includes('files') || includes('content'));
     this.request = createMergeRequestDetailQuery({
       globals,
       abortSignal: signal,
@@ -31,7 +35,7 @@ export class PaletteRepositorySearch {
       params: () => {
         const projectId = this.projectId;
         const mergeRequestIid = layout.mergeRequestIid;
-        return mode() &&
+        return active() &&
           projectId &&
           layout.isMergeRequestDetailOpen &&
           mergeRequestIid
@@ -44,7 +48,7 @@ export class PaletteRepositorySearch {
       abortSignal: signal,
       params: () => {
         const projectId = this.projectId;
-        return mode() &&
+        return active() &&
           projectId &&
           !layout.isMergeRequestDetailOpen &&
           !this.fileRevision.ref &&
@@ -53,13 +57,18 @@ export class PaletteRepositorySearch {
           : null;
       },
     });
-    this.search = new RepositorySearch({
-      source: () => this.source,
-      abortSignal: signal,
-      mode,
-      term,
-      ref: () => this.ref,
-    });
+    const createSearch = (scope: RepositorySearchScope) =>
+      new RepositorySearch({
+        source: () => this.source,
+        abortSignal: signal,
+        mode: () => (this.available && includes(scope) ? scope : null),
+        term,
+        ref: () => this.ref,
+      });
+    this.searches = {
+      files: createSearch('files'),
+      content: createSearch('content'),
+    };
   }
 
   @computed
@@ -109,11 +118,24 @@ export class PaletteRepositorySearch {
   }
 
   @computed
-  get error() {
+  private get contextError() {
+    return this.request.error?.message ?? this.project.error?.message;
+  }
+
+  @computed
+  get loading() {
     return (
-      this.request.error?.message ??
-      this.project.error?.message ??
-      this.search.error
+      !this.contextError &&
+      Object.values(this.searches).some((search) => search.loading)
+    );
+  }
+
+  errorFor(scope?: RepositorySearchScope) {
+    return (
+      this.contextError ??
+      (scope
+        ? this.searches[scope].error
+        : (this.searches.files.error ?? this.searches.content.error))
     );
   }
 

@@ -12,7 +12,10 @@ import { isMergeRequestNavItem } from '@/features/workspace-navigation/model/wor
 import { resolveGitlabQuickLink } from '@/shared/lib/gitlab/links/gitlab-url';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import { isRepositorySearchScope } from '@/shared/lib/repository-files/search';
+import {
+  isRepositorySearchScope,
+  type RepositorySearchScope,
+} from '@/shared/lib/repository-files/search';
 import { openGitLabLink } from '../links/open-gitlab-link';
 import type { LayoutVM } from '../vm';
 import { readRecentTargets, rememberRecentTarget } from './recent';
@@ -81,8 +84,10 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
   readonly repositorySearch = new PaletteRepositorySearch(
     this.parentViewModel,
     this.unmountSignal,
-    () =>
-      this.opened && isRepositorySearchScope(this.scope) ? this.scope : null,
+    (scope) =>
+      this.opened &&
+      (this.scope === 'all' || this.scope === scope) &&
+      !this.gitlabLink,
     () => this.link,
   );
 
@@ -103,23 +108,29 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
 
   @computed
   get loading() {
-    return this.repositoryScope
-      ? this.repositorySearch.search.loading
-      : this.search.loading;
+    return this.search.loading || this.repositorySearch.loading;
   }
 
   @computed
   get searchError() {
-    return this.repositoryScope
-      ? this.repositorySearch.error
-      : this.search.error
-        ? t('palette.searchFailed')
-        : null;
+    if (
+      isRepositorySearchScope(this.scope) &&
+      this.repositorySearch.available
+    ) {
+      return this.repositorySearch.errorFor(this.scope);
+    }
+    if (this.search.error) return t('palette.searchFailed');
+    return this.scope === 'all' && !this.loading && !this.groups.length
+      ? this.repositorySearch.errorFor()
+      : null;
   }
 
   @computed
   get searchHint() {
-    return this.repositoryScope ? this.repositorySearch.search.hint : null;
+    return isRepositorySearchScope(this.scope) &&
+      this.repositorySearch.available
+      ? this.repositorySearch.searches[this.scope].hint
+      : null;
   }
 
   @computed
@@ -139,25 +150,12 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
   get groups(): OptionGroup[] {
     if (!this.opened) return [];
     const term = this.link.trim();
-    if (this.repositoryScope) {
-      const results = this.repositorySearch.search.results;
-      return results.length
-        ? [
-            {
-              title:
-                this.scope === 'content' ? 'files.contents' : 'common.files',
-              items: results.map((result, index) => ({
-                id: `repository-search-${index}`,
-                kind: 'files',
-                title: result.title,
-                detail: result.snippet
-                  ? `${result.path}${result.line ? `:${result.line}` : ''} · ${result.snippet.trim()}`
-                  : result.path,
-                run: () => void this.repositorySearch.openResult(result),
-              })),
-            },
-          ]
-        : [];
+    if (
+      isRepositorySearchScope(this.scope) &&
+      this.repositorySearch.available
+    ) {
+      const group = this.repositoryGroup(this.scope);
+      return group.items.length ? [group] : [];
     }
     if (this.gitlabLink) {
       return [
@@ -406,7 +404,30 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
       : preferProjects
         ? [projectGroup, recentGroup, shortcutGroup, requestGroup]
         : [recentGroup, shortcutGroup, projectGroup, requestGroup];
+    if (this.scope === 'all' && term && this.repositorySearch.available) {
+      groups.push(
+        this.repositoryGroup('files'),
+        this.repositoryGroup('content'),
+      );
+    }
     return groups.filter(({ items }) => items.length > 0);
+  }
+
+  private repositoryGroup(scope: RepositorySearchScope): OptionGroup {
+    return {
+      title: scope === 'content' ? 'files.contents' : 'common.files',
+      items: this.repositorySearch.searches[scope].results.map(
+        (result, index) => ({
+          id: `repository-search-${scope}-${index}`,
+          kind: 'files',
+          title: result.title,
+          detail: result.snippet
+            ? `${result.path}${result.line ? `:${result.line}` : ''} · ${result.snippet.trim()}`
+            : result.path,
+          run: () => void this.repositorySearch.openResult(result),
+        }),
+      ),
+    };
   }
 
   @computed

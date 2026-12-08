@@ -735,7 +735,7 @@ try {
       await byText('//main//button', 'historical.js').setTimeout(5000).wait();
       await page.goto(reviewUrl);
       await page.locator('main .mr-commit-picker summary').click();
-      await byText('//main//details[contains(@class,"mr-commit-picker")]//button', 'All changes').click();
+      await byText('//main//*[contains(@class,"mr-commit-picker")]//details//button', 'All changes').click();
       await byText('//main//strong', 'Existing inline review').wait();
       await byText('//main//pre/code', 'const inline = true;').wait();
       await page.waitForSelector('.git-diff-line--has-visible-thread .git-diff-code--added');

@@ -2907,6 +2907,7 @@ try {
     await page.$eval('main', main => !Array.from(main.querySelectorAll('a')).some(link => link.textContent?.trim() === 'Назад к MR')));
 
   const findInFile = 'input[aria-label="Найти в файле"]';
+  const searchCount = repositorySearchRequests.length;
   const modifiedKey = async (modifier, key) => {
     await page.keyboard.down(modifier);
     await page.keyboard.press(key);
@@ -2918,7 +2919,7 @@ try {
   await page.keyboard.type('platform.set');
   await page.waitForFunction(() => document.querySelector('main article output')?.textContent === '1/2');
   check('Ctrl+F finds literal text across syntax tokens with no GitLab request',
-    repositorySearchRequests.length === 0 &&
+    repositorySearchRequests.length === searchCount &&
     await page.evaluate(() =>
       Array.from(CSS.highlights.get('githome-file-find') ?? []).map(range => range.toString()).join(',') === 'platform.set,platform.set'));
   await page.keyboard.press('Enter');
@@ -3047,10 +3048,10 @@ try {
   check('Files does not allow MR comments on a different revision', !(await page.$(lineButton(2))));
 
   await page.goto(`${BASE}/repository/1/merge-requests/156`, { waitUntil: 'domcontentloaded' });
-  const versions = '.mr-files-filters button[aria-haspopup="listbox"]:enabled';
+  const versions = '.mr-version-select summary:not([aria-disabled="true"])';
   await page.waitForSelector(versions);
   await page.click(versions);
-  await page.click('.mr-files-filters [role="option"]:last-child');
+  await page.click('.mr-version-select li:last-child button');
   await page.waitForFunction(selector =>
     new URL(document.querySelector(selector)?.href ?? location.href).searchParams.get('fromMrVersion') === '1',
   {}, openFile);
@@ -4277,13 +4278,13 @@ try {
       return url.pathname === '/repository/1/files' &&
         url.searchParams.get('commit') === 'a'.repeat(40);
     }));
-  const versionPicker = `${filters} button[aria-haspopup="listbox"]`;
+  const versionPicker = `${filters} .mr-version-select summary`;
   await page.click(`${commitPicker} summary`);
   await page.click(`${commitPicker} button::-p-text(Все изменения)`);
   await page.waitForFunction(() => document.querySelectorAll('.mr-overview-changes .git-diff > article').length === 3);
   check('all three file diffs are present directly in the overview', true);
   await page.click(versionPicker);
-  await page.click(`${filters} [role="option"]:nth-child(2)`);
+  await page.click(`${filters} .mr-version-select li:nth-child(2) button`);
   await page.waitForFunction(path =>
     document.querySelectorAll('.git-diff > article').length === 1 &&
     !!document.querySelector(`.changes-file-tree__nav [title="${path}"]`),
@@ -4303,7 +4304,7 @@ try {
   { timeout: 5000 }, tsxChange.new_path);
   check('the commit picker above the tree switches both files and diffs in place', true);
   await page.click(versionPicker);
-  await page.click(`${filters} [role="option"]:first-child`);
+  await page.click(`${filters} .mr-version-select li:first-child button`);
   await page.waitForFunction(() => document.querySelectorAll('.git-diff > article').length === 3);
   const path = 'assets/new screenshot.png';
   const changedFile = `.mr-overview-workspace .changes-file-tree__nav [title="${path}"]`;

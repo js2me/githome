@@ -273,7 +273,7 @@ button.mr-commit-row:hover {
 }
 
 @media (width > 850px) {
-  .mr-files-sidebar:has(.mr-files-filters [aria-expanded="true"], .mr-commit-picker[open]) {
+  .mr-files-sidebar:has(.mr-files-filters :is([aria-expanded="true"], details[open])) {
     z-index: 21;
   }
 }
@@ -328,33 +328,18 @@ button.mr-commit-row:hover {
   margin: 4px 3px;
 }
 
-.mr-commit-picker > summary {
-  display: flex;
-  cursor: pointer;
-  align-items: center;
-  gap: 4px;
-  list-style: none;
-}
-
-.mr-commit-picker > summary::-webkit-details-marker {
-  display: none;
+.mr-commit-picker {
+  position: static;
 }
 
 .mr-commit-menu {
-  position: absolute;
-  z-index: 1;
-  top: calc(100% + 4px);
-  left: 0;
   width: min(20rem, calc(100vw - 2rem));
   max-height: min(16rem, 50dvh);
   overflow: auto;
   overscroll-behavior: contain;
-  border-radius: 7px;
-  padding: 4px;
 }
 
 .mr-commit-menu .mr-commit-message {
-  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -477,7 +462,7 @@ button.mr-commit-row:hover {
     border-bottom: 1px solid var(--color-border-default);
   }
 
-  .mr-files-sidebar:has(.mr-files-filters [aria-expanded="true"], .mr-commit-picker[open]) {
+  .mr-files-sidebar:has(.mr-files-filters :is([aria-expanded="true"], details[open])) {
     z-index: auto;
   }
 

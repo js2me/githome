@@ -22,8 +22,12 @@ export async function checkRepositoryPalette({ page, base, check, filePath }) {
     await page.goto(base + '/repository/1', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('header .workbench-command');
     await open();
-    await page.click(files);
     await page.type(input, 'summary');
+    await page.waitForSelector(dialog + ' [id="palette-group-common.files"]', { timeout: 5000 });
+    check('Global All scope includes matching filenames',
+      await page.$eval(dialog + ' [id="palette-group-common.files"] + [role="option"]',
+        option => option.textContent.includes('summary.tsx')));
+    await page.click(files);
     await page.waitForSelector(dialog + ' [role="option"]::-p-text(summary.tsx)', { timeout: 5000 });
     await page.keyboard.press('Enter');
     const source = 'main article code[data-source-line-code]';
@@ -36,9 +40,12 @@ export async function checkRepositoryPalette({ page, base, check, filePath }) {
     await page.waitForSelector('header .workbench-command');
     await open();
     await page.waitForSelector(files, { visible: true });
-    await page.click(content);
     await page.type(input, 'platform.set');
     const result = dialog + ' [role="option"]::-p-text(platform.set(1);)';
+    await page.waitForSelector(result, { timeout: 6000 });
+    check('Global All scope includes content matches from the current MR',
+      await page.$eval(dialog + ' [role="radio"][aria-checked="true"]', tab => tab.textContent.trim() === 'Все'));
+    await page.click(content);
     await page.waitForSelector(result, { timeout: 6000 });
     await page.click(result);
     await page.waitForFunction(() => document.querySelector('main article output')?.textContent === '2/2', { timeout: 8000 });

@@ -1,10 +1,10 @@
 import { actionBound, observable } from 'mobx';
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { createRef } from 'yummies/mobx';
 import { VM } from '@/shared/lib/view-models/vm';
 
 interface ReviewCommitPickerPayload {
-  pickerRef: Ref<HTMLDetailsElement>;
+  pickerRef: RefObject<HTMLDetailsElement>;
   selected: { sha: string; label?: string } | null;
   query: {
     hasNextPage: boolean;

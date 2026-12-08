@@ -4,6 +4,8 @@ import type {
   MouseEvent,
   ReactNode,
   PointerEvent as ReactPointerEvent,
+  Ref,
+  RefObject,
 } from 'react';
 import { createRef } from 'yummies/mobx';
 import { VM } from '@/shared/lib/view-models/vm';
@@ -12,12 +14,24 @@ export type SelectOption = {
   id: string;
   label: ReactNode;
   icon?: ReactNode;
+  selected?: boolean;
   separatorBefore?: boolean;
 } & ({ href: string; target?: '_self' | '_blank' } | { onSelect?: () => void });
 
 type SelectPayload = {
   menuLabel: string;
-  options: readonly SelectOption[];
+  menuIcon?: ReactNode;
+  options?: readonly SelectOption[];
+  popup?: {
+    content: ReactNode;
+    className?: string;
+    ref?: Ref<HTMLDivElement>;
+  };
+  detailsRef?: RefObject<HTMLDetailsElement>;
+  onOpenChange?: (open: boolean) => void;
+  size?: 's' | 'm';
+  disabled?: boolean;
+  menuAlign?: 'start' | 'end';
   primaryAction?: {
     label: ReactNode;
     ariaLabel?: string;
@@ -30,8 +44,12 @@ type SelectPayload = {
 };
 
 export class SelectVM extends VM<SelectPayload> {
-  readonly menu = createRef<HTMLDetailsElement>();
+  private readonly internalMenu = createRef<HTMLDetailsElement>();
   readonly trigger = createRef<HTMLElement>();
+
+  get menu() {
+    return this.payload.detailsRef ?? this.internalMenu;
+  }
 
   readonly close = (restoreFocus = false) => {
     if (restoreFocus) this.trigger.current?.focus({ preventScroll: true });
@@ -40,6 +58,7 @@ export class SelectVM extends VM<SelectPayload> {
 
   readonly onPointerEnter = (event: ReactPointerEvent<HTMLElement>) => {
     if (
+      !this.payload.disabled &&
       this.payload.openOnHover &&
       event.pointerType === 'mouse' &&
       this.menu.current
@@ -67,6 +86,10 @@ export class SelectVM extends VM<SelectPayload> {
   };
 
   readonly onTriggerClick = (event: MouseEvent<HTMLElement>) => {
+    if (this.payload.disabled) {
+      event.preventDefault();
+      return;
+    }
     if (
       !this.payload.openOnHover ||
       !(event.nativeEvent instanceof PointerEvent) ||
