@@ -4,8 +4,8 @@ import { getChangePatchStats } from '@/shared/lib/diff/parse-unified-diff';
 import { isImageChange } from '@/shared/lib/gitlab/diff/is-image-change';
 import {
   type ChangeFileCategory,
-  changeFileCategories,
-  getChangeFileCategory,
+  type ChangeFileGrouping,
+  presetFileGrouping,
 } from './change-file-category';
 
 export type ChangeFileStatus = 'added' | 'deleted' | 'renamed' | 'modified';
@@ -40,8 +40,10 @@ export const getChangeDisplayPath = (change: GitLabMergeRequestChangeDC) => {
   return change.new_path;
 };
 
-export const getChangeCategory = (change: GitLabMergeRequestChangeDC) =>
-  getChangeFileCategory(getChangeDisplayPath(change), change.generated_file);
+export const getChangeCategory = (
+  change: GitLabMergeRequestChangeDC,
+  grouping = presetFileGrouping,
+) => grouping.classify(getChangeDisplayPath(change), change.generated_file);
 
 export const getChangeFileStatus = (
   change: GitLabMergeRequestChangeDC,
@@ -195,17 +197,18 @@ export const buildChangesTree = (
 
 export const buildGroupedChangesTree = (
   changes: GitLabMergeRequestChangeDC[],
+  grouping: ChangeFileGrouping = presetFileGrouping,
 ): ChangesTreeNode[] => {
   const groups = new Map<ChangeFileCategory, GitLabMergeRequestChangeDC[]>();
 
   for (const change of changes) {
-    const category = getChangeCategory(change);
+    const category = getChangeCategory(change, grouping);
     const group = groups.get(category);
     if (group) group.push(change);
     else groups.set(category, [change]);
   }
 
-  return changeFileCategories.flatMap((category): ChangesTreeFolder[] => {
+  return grouping.order.flatMap((category): ChangesTreeFolder[] => {
     const changes = groups.get(category);
     if (!changes) return [];
     const children = buildChangesTree(changes);

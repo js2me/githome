@@ -2,6 +2,7 @@ import { ChevronRight, Eye, EyeSlash } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import type { ChangeFileCategory } from '@/shared/lib/file-tree/change-file-category';
+import { getReviewFileGroupLabel } from '@/shared/lib/file-tree/grouping/preferences';
 import { t } from '@/shared/lib/i18n';
 
 export const CategoryRow = observer(
@@ -20,7 +21,7 @@ export const CategoryRow = observer(
     onToggleExpanded: () => void;
     onToggleVisibility: () => void;
   }) => {
-    const label = t(`review.fileGroup.${category}`);
+    const label = getReviewFileGroupLabel(category);
     const visibilityLabel = t(
       hidden ? 'review.showFileGroup' : 'review.hideFileGroup',
       { group: label },

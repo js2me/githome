@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import type { AppSettings } from '../../../model/app-settings';
+import { ReviewFileGroupsSettings } from './review/file-groups/ui';
 import { ReviewMessageEmojiPicker } from './review/message-emoji-picker';
 
 export const ReviewSettings = observer(({ model }: { model: AppSettings }) => (
@@ -80,5 +81,6 @@ export const ReviewSettings = observer(({ model }: { model: AppSettings }) => (
         {t('settings.reviewSystemMessageDescription')}
       </p>
     </fieldset>
+    <ReviewFileGroupsSettings />
   </section>
 ));

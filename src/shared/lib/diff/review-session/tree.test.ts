@@ -75,3 +75,12 @@ it('shares visibility in memory when storage is unavailable', async () => {
   first.toggleCategory('tests');
   expect(first.hiddenCategories.size).toBe(0);
 });
+
+it('restores hidden custom groups with their stable IDs', async () => {
+  const { ReviewFileTreeState } = await import('./tree');
+  new ReviewFileTreeState().toggleCategory('custom:api');
+
+  vi.resetModules();
+  const reopened = new (await import('./tree')).ReviewFileTreeState();
+  expect(reopened.hiddenCategories.has('custom:api')).toBe(true);
+});

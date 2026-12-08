@@ -23,6 +23,10 @@ import {
 import type { ChangeFileCategory } from '@/shared/lib/file-tree/change-file-category';
 import { estimateChangesFileTreeWidth } from '@/shared/lib/file-tree/changes-file-tree-width';
 import {
+  getReviewFileGroupLabel,
+  reviewFileGroups,
+} from '@/shared/lib/file-tree/grouping/preferences';
+import {
   createReviewDiscussionIndex,
   type ReviewDiscussionIndex,
 } from '@/shared/lib/gitlab/discussions/diff-discussions';
@@ -172,9 +176,10 @@ export class ChangesFileTreeVM extends VM<{
 
   @computed
   get tree() {
-    return (this.grouped ? buildGroupedChangesTree : buildChangesTree)(
-      this.payload.changes,
-    );
+    const { changes } = this.payload;
+    return this.grouped
+      ? buildGroupedChangesTree(changes, reviewFileGroups.grouping)
+      : buildChangesTree(changes);
   }
 
   @computed
@@ -284,7 +289,7 @@ export class ChangesFileTreeVM extends VM<{
           this.tree,
           t('review.searchEGVue'),
           this.fileKeysWithDiscussions,
-          (category) => t(`review.fileGroup.${category}`),
+          getReviewFileGroupLabel,
           undefined,
           this.payload.naturalWidthLimit,
         );

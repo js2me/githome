@@ -1,7 +1,8 @@
 import { action, observable } from 'mobx';
 import {
   type ChangeFileCategory,
-  changeFileCategories,
+  isCustomFileCategory,
+  isPresetFileCategory,
 } from '@/shared/lib/file-tree/change-file-category';
 
 const visibilityStorageKey = 'githome:changes-file-tree:hidden-categories';
@@ -10,7 +11,10 @@ const parseHiddenCategories = (value: string | null | undefined) => {
   try {
     const saved: unknown = JSON.parse(value ?? '[]');
     return Array.isArray(saved)
-      ? changeFileCategories.filter((category) => saved.includes(category))
+      ? saved.filter(
+          (category): category is ChangeFileCategory =>
+            isPresetFileCategory(category) || isCustomFileCategory(category),
+        )
       : [];
   } catch {
     return [];

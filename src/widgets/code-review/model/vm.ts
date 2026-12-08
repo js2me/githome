@@ -3,6 +3,7 @@ import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
 import { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';
 import { getChangeCategory } from '@/shared/lib/file-tree/build-changes-tree';
+import { reviewFileGroups } from '@/shared/lib/file-tree/grouping/preferences';
 import {
   createReviewDiscussionIndex,
   emptyReviewDiscussionIndex,
@@ -43,10 +44,11 @@ export class CodeReviewVM extends VM<CodeReviewProps> {
     if (!changes || !changesTreeGrouping.get() || !this.hiddenCategories.size)
       return undefined;
 
+    const grouping = reviewFileGroups.grouping;
     return new Set(
       changes
         .filter((change) =>
-          this.hiddenCategories.has(getChangeCategory(change)),
+          this.hiddenCategories.has(getChangeCategory(change, grouping)),
         )
         .map(({ old_path, new_path }) => getDiffFileKey(old_path, new_path)),
     );
