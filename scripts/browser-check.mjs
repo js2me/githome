@@ -2168,6 +2168,59 @@ const checkTouchDiffSearch = async () => {
   check('a wide touch device also shows inline search without a shortcut', (await position()).style === 'static');
 };
 
+const checkDiffRowSeams = async () => {
+  for (const deviceScaleFactor of [1, 1.25, 1.5]) {
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const strip = await page.$$eval('.diff-viewport .git-diff-code--added', cells => {
+      const visible = cells.map(cell => cell.getBoundingClientRect()).filter(rect =>
+        rect.top > 150 && rect.bottom < innerHeight - 10);
+      const rows = [];
+      for (const rect of visible) {
+        if (rows.length && Math.abs(rows.at(-1).bottom - rect.top) > 2) rows.length = 0;
+        rows.push(rect);
+        if (rows.length === 8) break;
+      }
+      if (rows.length < 8) return null;
+      const y = Math.ceil(rows[0].top + 4);
+      return {
+        x: Math.floor(rows[0].left + rows[0].width * 0.7),
+        y,
+        height: Math.floor(rows.at(-1).bottom - 4) - y,
+        color: getComputedStyle(cells[0]).backgroundColor,
+      };
+    });
+    if (!strip) {
+      check(`continuous diff backgrounds at device scale ${deviceScaleFactor}`, false, 'not enough adjacent rows');
+      continue;
+    }
+    const screenshot = await page.screenshot({ encoding: 'base64' });
+    const maxDeviation = await page.evaluate(async (base64, { x, y, height, color }) => {
+      const sample = new Image();
+      sample.src = `data:image/png;base64,${base64}`;
+      await sample.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = sample.width;
+      canvas.height = sample.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(sample, 0, 0);
+      const { data } = ctx.getImageData(
+        Math.round(x * devicePixelRatio),
+        Math.round(y * devicePixelRatio),
+        1,
+        Math.floor(height * devicePixelRatio),
+      );
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const expected = ctx.getImageData(0, 0, 1, 1).data;
+      return data.reduce((max, value, i) => Math.max(max, Math.abs(value - expected[i % 4])), 0);
+    }, screenshot, strip);
+    check(`continuous diff backgrounds at device scale ${deviceScaleFactor}`,
+      maxDeviation <= 2, `maximum channel deviation ${maxDeviation}`);
+  }
+  await page.setViewport({ width: 1280, height: 800 });
+};
+
 if (diffSearchOnly) {
   try {
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
@@ -2182,6 +2235,7 @@ if (diffSearchOnly) {
     const scrollDown = () => page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
     await scrollDown();
     await page.waitForSelector(backToTop, { visible: true });
+    await checkDiffRowSeams();
     const atBottom = () => page.$eval(backToTop, button => {
       const bounds = button.getBoundingClientRect();
       return getComputedStyle(button).position === 'fixed' &&

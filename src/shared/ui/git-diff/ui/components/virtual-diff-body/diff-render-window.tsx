@@ -28,8 +28,18 @@ export const DiffRenderWindow = memo(
     aiAnchor,
     wrap,
   }: Props) =>
-    items.map(({ index, key, start }) => {
+    items.map(({ index, key, start }, position) => {
       const row = rows[index];
+      const next = rows[index + 1];
+      const joinNextLine =
+        items[position + 1]?.index === index + 1 &&
+        row.type === 'line' &&
+        next?.type === 'line' &&
+        row.line.type === next.line.type &&
+        !row.threadsCount &&
+        !next.threadsCount &&
+        index !== formIndex &&
+        (aiAnchor === undefined || row.lineKey !== aiAnchor);
       // Unwrapped source lines have a known height. Only measure dynamic rows.
       const measure =
         wrap ||
@@ -42,9 +52,10 @@ export const DiffRenderWindow = memo(
         <div
           key={row.id}
           data-index={index}
+          data-diff-join-next-line={joinNextLine ? '' : undefined}
           data-diff-measure-row={measure ? '' : undefined}
           ref={measure ? virtualizer.measureElement : undefined}
-          style={{ transform: `translateY(${start - scrollMargin}px)` }}
+          style={{ top: start - scrollMargin }}
         >
           <DiffRowFrame row={row} index={index} file={file} />
         </div>

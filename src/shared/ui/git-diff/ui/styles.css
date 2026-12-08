@@ -175,6 +175,18 @@
 
 .git-diff-virtual-rows > div {
   grid-area: 1 / 1;
+  position: relative;
+}
+
+/* Use layout offsets to avoid separately rasterizing translated row backgrounds.
+   At fractional device scales, overlap like-colored cells without growing the row. */
+.git-diff-virtual-rows > [data-diff-join-next-line]
+  > .git-diff-code-row
+  > .git-diff-grid:not(.git-diff-line--selected)
+  > :is(.git-diff-line-num, .git-diff-prefix, .git-diff-code) {
+  align-self: stretch;
+  padding-block-end: 1px;
+  margin-block-end: -1px;
 }
 
 /* Code can scroll horizontally, but discussions stay inside the visible diff. */
