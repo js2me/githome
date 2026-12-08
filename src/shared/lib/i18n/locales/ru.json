@@ -725,6 +725,8 @@
   "pipelines.copyJobLink": "Скопировать ссылку на задачу",
   "pipelines.aiSuggestedQuestion": "Что произошло в этой задаче? Объясни результат по логу.",
   "pipelines.copyJobLog": "Скопировать лог",
+  "pipelines.copyImage": "Скопировать образ",
+  "pipelines.image": "Образ",
   "pipelines.couldNotIdentifyCurrentUser": "Не удалось определить текущего пользователя GitLab",
   "pipelines.couldNotLoadAllPipelines": "Не удалось загрузить все пайплайны.",
   "pipelines.couldNotLoadJobs": "Не удалось загрузить задания",

@@ -710,6 +710,8 @@
   "pipelines.copyJobLink": "复制作业链接",
   "pipelines.aiSuggestedQuestion": "这个任务中发生了什么？请根据日志解释结果。",
   "pipelines.copyJobLog": "复制日志",
+  "pipelines.copyImage": "复制镜像",
+  "pipelines.image": "镜像",
   "pipelines.couldNotIdentifyCurrentUser": "无法识别当前 GitLab 用户",
   "pipelines.couldNotLoadAllPipelines": "无法加载部分流水线。",
   "pipelines.couldNotLoadJobs": "无法加载作业",

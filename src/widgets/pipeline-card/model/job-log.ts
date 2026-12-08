@@ -13,6 +13,7 @@ import { formatJobTrace } from './format-job-trace';
 import { JobLogDiscussion } from './job-ai/discussion';
 import type { JobAiInput } from './job-ai/target';
 import { parseJobTrace, type TraceSection } from './job-trace/parse';
+import { findPushedImage } from './job-trace/pushed-image';
 import { selectTraceLines, traceSearch } from './job-trace/select-lines';
 
 const isAccessError = (error: unknown) =>
@@ -217,6 +218,11 @@ export class JobLogVM extends VM<JobLogProps> {
   @computed
   get text() {
     return formatJobTrace(this.trace.data ?? '');
+  }
+
+  @computed
+  get pushedImage() {
+    return findPushedImage(this.text);
   }
 
   get errorMessage() {

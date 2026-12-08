@@ -715,6 +715,8 @@
   "pipelines.copyJobLink": "Copier le lien de la tâche",
   "pipelines.aiSuggestedQuestion": "Que s’est-il passé dans cette tâche ? Explique le résultat à partir du journal.",
   "pipelines.copyJobLog": "Copier le journal",
+  "pipelines.copyImage": "Copier l’image",
+  "pipelines.image": "Image",
   "pipelines.couldNotIdentifyCurrentUser": "Impossible d’identifier l’utilisateur GitLab actuel",
   "pipelines.couldNotLoadAllPipelines": "Certains pipelines n’ont pas pu être chargés.",
   "pipelines.couldNotLoadJobs": "Impossible de charger les tâches",

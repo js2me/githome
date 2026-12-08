@@ -4,7 +4,13 @@ import { t } from '@/shared/lib/i18n';
 import { CopyButtonVM } from '../model/vm';
 
 export const CopyButton = withPropsViewModel(CopyButtonVM, ({ model }) => {
-  const { label = t('common.copyLink'), className, iconOnly } = model.payload;
+  const {
+    label = t('common.copyLink'),
+    ariaLabel,
+    className,
+    icon,
+    iconOnly,
+  } = model.payload;
   const { status } = model.clipboard;
   const feedback =
     status === 'copied'
@@ -17,11 +23,11 @@ export const CopyButton = withPropsViewModel(CopyButtonVM, ({ model }) => {
     <button
       className={className}
       type="button"
-      aria-label={label}
-      title={iconOnly ? feedback || label : undefined}
+      aria-label={ariaLabel ?? label}
+      title={iconOnly || ariaLabel ? feedback || ariaLabel || label : undefined}
       onClick={model.copy}
     >
-      <Icon className="size-3.5" aria-hidden />
+      {!feedback && icon ? icon : <Icon className="size-3.5" aria-hidden />}
       {!iconOnly && (feedback || label)}
       <span className="sr-only" role="status">
         {feedback}

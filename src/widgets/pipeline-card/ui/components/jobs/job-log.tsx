@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowsRotateRight, ArrowUp } from '@gravity-ui/icons';
+import dockerIcon from 'material-icon-theme/icons/docker.svg';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import type { CSSProperties } from 'react';
 import { t } from '@/shared/lib/i18n';
@@ -22,6 +23,7 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
     errorMessage,
     trace,
     discussion,
+    pushedImage,
   } = model;
   const { name, dialogFilterRef } = model.payload;
   const pending = discussion.thread?.pending;
@@ -70,26 +72,36 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
             {t('ai.discuss')}
           </button>
         )}
-        {visibleLines.length > 0 && (
-          <div className="ml-auto flex gap-2">
-            {([false, true] as const).map((end) => {
-              const label = t(
-                end ? 'pipelines.logJumpToEnd' : 'pipelines.logJumpToStart',
-              );
-              const Icon = end ? ArrowDown : ArrowUp;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  className={control}
-                  aria-label={label}
-                  title={label}
-                  onClick={() => model.jumpTo(end)}
-                >
-                  <Icon className="size-3.5" aria-hidden />
-                </button>
-              );
-            })}
+        {(pushedImage || visibleLines.length > 0) && (
+          <div className="ml-auto flex flex-wrap justify-end gap-2">
+            {pushedImage && (
+              <CopyButton
+                className={control}
+                value={pushedImage}
+                label={t('pipelines.image')}
+                ariaLabel={t('pipelines.copyImage')}
+                icon={<img src={dockerIcon} alt="" className="size-4" />}
+              />
+            )}
+            {visibleLines.length > 0 &&
+              ([false, true] as const).map((end) => {
+                const label = t(
+                  end ? 'pipelines.logJumpToEnd' : 'pipelines.logJumpToStart',
+                );
+                const Icon = end ? ArrowDown : ArrowUp;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    className={control}
+                    aria-label={label}
+                    title={label}
+                    onClick={() => model.jumpTo(end)}
+                  >
+                    <Icon className="size-3.5" aria-hidden />
+                  </button>
+                );
+              })}
           </div>
         )}
       </div>
