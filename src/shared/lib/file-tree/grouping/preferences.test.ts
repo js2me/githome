@@ -188,3 +188,25 @@ it('moves a group to a drop slot and preserves the order after reopening', async
   const reopened = (await import('./preferences')).reviewFileGroups;
   expect(reopened.grouping.order).toEqual(reviewFileGroups.grouping.order);
 });
+
+it('restores the original groups, order and patterns together', async () => {
+  const { reviewFileGroups } = await import('./preferences');
+  const original = [...reviewFileGroups.grouping.order];
+  expect(reviewFileGroups.isDefault).toBe(true);
+
+  reviewFileGroups.move('tests', -1);
+  reviewFileGroups.savePreset('docs', ['^manuals/']);
+  reviewFileGroups.save('API', ['^src/api/']);
+  expect(reviewFileGroups.isDefault).toBe(false);
+
+  reviewFileGroups.restoreDefaults();
+  expect(reviewFileGroups.isDefault).toBe(true);
+  expect(reviewFileGroups.grouping.order).toEqual(original);
+  expect(reviewFileGroups.grouping.classify('README.md')).toBe('docs');
+  expect(reviewFileGroups.grouping.classify('src/api/client.ts')).toBe(
+    'implementation',
+  );
+
+  vi.resetModules();
+  expect((await import('./preferences')).reviewFileGroups.isDefault).toBe(true);
+});

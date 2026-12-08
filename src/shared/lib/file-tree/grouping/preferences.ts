@@ -171,6 +171,16 @@ export const reviewFileGroups = {
     return grouping.get();
   },
 
+  get isDefault() {
+    const items = groups.get();
+    return (
+      items.length === changeFileCategories.length &&
+      changeFileCategories.every((category, index) => items[index] === category)
+    );
+  },
+
+  restoreDefaults: action(() => update(changeFileCategories)),
+
   move: action((id: ChangeFileCategory, direction: -1 | 1) => {
     const next = [...groups.get()];
     const from = next.findIndex((group) => getFileGroupId(group) === id);

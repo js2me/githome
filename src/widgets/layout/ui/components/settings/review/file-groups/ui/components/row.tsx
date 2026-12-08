@@ -1,4 +1,4 @@
-import { Grip, Pencil } from '@gravity-ui/icons';
+import { ChevronRight, Grip, Pencil } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { isCustomFileCategory } from '@/shared/lib/file-tree/change-file-category';
 import {
@@ -33,19 +33,25 @@ export const FileGroupRow = observer(
 
     return (
       <div className="relative">
-        <details className="min-w-0">
+        <details className="group min-w-0">
           <summary
-            className={`min-h-8 cursor-pointer break-words py-1.5 text-sm ${
+            className={`flex min-h-8 cursor-pointer list-none items-start gap-1.5 break-words py-1.5 text-sm [&::-webkit-details-marker]:hidden ${
               onEdit ? 'pe-20' : 'pe-10'
             }`}
           >
-            <span className="font-medium">{name}</span>{' '}
-            <span className="text-fg-muted text-xs">
-              {t(
-                isCustomFileCategory(id)
-                  ? 'settings.reviewFileGroupsCustom'
-                  : 'settings.reviewFileGroupsPreset',
-              )}
+            <ChevronRight
+              aria-hidden
+              className="mt-0.5 size-4 shrink-0 text-fg-muted group-open:rotate-90 motion-safe:transition-transform"
+            />
+            <span className="min-w-0">
+              <span className="font-medium">{name}</span>{' '}
+              <span className="text-fg-muted text-xs">
+                {t(
+                  isCustomFileCategory(id)
+                    ? 'settings.reviewFileGroupsCustom'
+                    : 'settings.reviewFileGroupsPreset',
+                )}
+              </span>
             </span>
           </summary>
           {patterns.length > 0 && (
@@ -92,7 +98,7 @@ export const FileGroupRow = observer(
           )}
           <button
             type="button"
-            className={`${buttonClass} cursor-grab touch-none select-none active:cursor-grabbing`}
+            className="grid size-8 cursor-grab touch-none select-none place-items-center rounded-md text-fg-muted hover:text-fg-default active:cursor-grabbing"
             aria-label={drag}
             aria-describedby={reorderHelpId}
             aria-keyshortcuts="ArrowUp ArrowDown"

@@ -19,6 +19,7 @@ export class ReviewFileGroupsSettingsVM extends VM {
   @observable accessor editing: ChangeFileCategory | 'new' | null = null;
   @observable accessor draftName = '';
   @observable accessor draftPatterns = '';
+  @observable accessor confirmingRestore = false;
 
   @computed
   private get lines() {
@@ -98,6 +99,32 @@ export class ReviewFileGroupsSettingsVM extends VM {
     if (!isEditablePresetFileCategory(this.editing)) return;
     reviewFileGroups.resetPreset(this.editing);
     this.cancel();
+  }
+
+  @actionBound
+  requestRestore() {
+    if (reviewFileGroups.isDefault) return;
+    if (
+      this.editing ||
+      reviewFileGroups.items.some((group) => typeof group !== 'string')
+    ) {
+      this.confirmingRestore = true;
+    } else {
+      this.restoreDefaults();
+    }
+  }
+
+  @actionBound
+  cancelRestore() {
+    this.confirmingRestore = false;
+  }
+
+  @actionBound
+  restoreDefaults() {
+    reviewFileGroups.restoreDefaults();
+    this.reorder.cancel();
+    this.cancel();
+    this.cancelRestore();
   }
 
   focusField = (input: HTMLInputElement | HTMLTextAreaElement | null) =>

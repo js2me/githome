@@ -84,6 +84,40 @@ export const ReviewFileGroupsSettings = withViewModel(
             );
           })}
         </ol>
+        <div className="mt-4">
+          {model.confirmingRestore && (
+            <p role="alert" className="mb-2 text-fg-muted text-sm">
+              {t('settings.reviewFileGroupsRestoreWarning')}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="glass-control rounded-lg px-3 py-2 text-sm"
+              disabled={reviewFileGroups.isDefault}
+              onClick={
+                model.confirmingRestore
+                  ? model.restoreDefaults
+                  : model.requestRestore
+              }
+            >
+              {t(
+                model.confirmingRestore
+                  ? 'settings.reviewFileGroupsRestoreConfirm'
+                  : 'settings.reviewFileGroupsRestoreDefaults',
+              )}
+            </button>
+            {model.confirmingRestore && (
+              <button
+                type="button"
+                className="glass-control rounded-lg px-3 py-2 text-sm"
+                onClick={model.cancelRestore}
+              >
+                {t('common.cancel')}
+              </button>
+            )}
+          </div>
+        </div>
       </section>
     );
   },
