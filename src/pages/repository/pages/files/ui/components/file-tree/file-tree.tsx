@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import type { ChangeFileStatus } from '@/shared/lib/file-tree/build-changes-tree';
 import { t } from '@/shared/lib/i18n';
+import { Card } from '@/shared/ui/card/ui';
 import type { RepositoryTreeModel } from '../../../model/repository-tree';
 import { TreeNode } from './tree-node';
 import './file-tree.css';
@@ -18,14 +19,12 @@ export const FileTree = observer(
     onSelectFile: (path: string) => void;
   }) => {
     return (
-      <aside
-        ref={treeModel.attachPanel}
-        className="glass-panel repository-files-tree flex w-full min-w-0 shrink-0 flex-col self-start overflow-hidden rounded-xl"
+      <Card
+        as="aside"
+        rootRef={treeModel.attachPanel}
+        className="repository-files-tree w-full shrink-0 self-start"
+        title={t('common.files')}
       >
-        <div className="shrink-0 border-slate-200 border-b px-3 py-2.5 font-semibold text-slate-700 text-sm dark:border-slate-800 dark:text-slate-300">
-          {t('common.files')}
-        </div>
-
         <nav className="min-h-0 flex-1 p-1 lg:overflow-auto lg:overscroll-y-contain">
           {treeModel.isRootLoading && (
             <p className="px-2 py-2 text-slate-500 text-sm">
@@ -58,7 +57,7 @@ export const FileTree = observer(
             />
           ))}
         </nav>
-      </aside>
+      </Card>
     );
   },
 );

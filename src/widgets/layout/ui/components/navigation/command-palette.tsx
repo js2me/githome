@@ -97,7 +97,13 @@ export const CommandPalette = observer(
             spellCheck={false}
             readOnly={model.pending}
             value={model.link}
-            placeholder={t('palette.placeholder')}
+            placeholder={t(
+              model.scope === 'files'
+                ? 'palette.searchFiles'
+                : model.scope === 'content'
+                  ? 'palette.searchContents'
+                  : 'palette.placeholder',
+            )}
             onChange={(event) => model.setLink(event.target.value)}
           />
           <button
@@ -175,12 +181,16 @@ export const CommandPalette = observer(
           <div id="palette-status" role="status">
             {model.error ? (
               <p className="palette-message palette-error">{model.error}</p>
-            ) : model.pending || model.search.loading ? (
+            ) : model.searchError ? (
+              <p className="palette-message palette-error">
+                {model.searchError}
+              </p>
+            ) : model.pending || model.loading ? (
               <p className="palette-message">
                 {t(model.pending ? 'navigation.opening' : 'common.loading')}
               </p>
-            ) : model.search.error ? (
-              <p className="palette-message">{t('palette.searchFailed')}</p>
+            ) : model.searchHint ? (
+              <p className="palette-message">{model.searchHint}</p>
             ) : !groups.length && model.link.trim() ? (
               <p className="palette-message">{t('palette.noResults')}</p>
             ) : null}

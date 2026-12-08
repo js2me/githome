@@ -2,7 +2,7 @@ import { observer } from 'mobx-react-lite';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { MarkdownBaseUrl } from '@/shared/ui/markdown/model/context';
 import { Markdown } from '@/shared/ui/markdown/ui';
-import { ReviewCommitPicker } from '@/shared/ui/review-workspace/ui/components/commit-picker';
+import { ReviewCommitPicker } from '@/shared/ui/review-commit-picker/ui';
 import { RequestReview } from '@/widgets/request-review/ui';
 import type { ForgeWorkspaceVM } from '../../../../model/vm';
 import { ForgeLoadMore } from '../../load-more';
@@ -52,23 +52,30 @@ export const GithubReviewWorkspace = observer(
           count={
             selectedSha ? loadedCount : (request.changedFiles ?? loadedCount)
           }
+          codeHref={
+            selectedSha ? review.commitFilesHref(selectedSha) : undefined
+          }
           loading={changesQuery.isLoading}
           filters={
             request.revision && (
               <ReviewCommitPicker
                 pickerRef={tab.commitPicker}
+                query={commits.history}
                 selected={
                   selectedSha
                     ? {
                         sha: selectedSha,
                         label: selectedSha.slice(0, 7),
-                        href: review.commitFilesHref(selectedSha),
                       }
                     : null
                 }
                 onReset={() => selectCommit(null)}
               >
-                {commitList}
+                <GithubCommitList
+                  model={commits}
+                  onSelect={selectCommit}
+                  inPicker
+                />
               </ReviewCommitPicker>
             )
           }

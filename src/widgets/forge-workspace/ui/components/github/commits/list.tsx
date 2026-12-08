@@ -9,9 +9,11 @@ export const GithubCommitList = observer(
   ({
     model,
     onSelect,
+    inPicker = false,
   }: {
     model: GithubReviewCommits;
     onSelect: (sha: string | null) => void;
+    inPicker?: boolean;
   }) => {
     const { history, selectedSha } = model;
     return (
@@ -28,7 +30,10 @@ export const GithubCommitList = observer(
                   aria-current={sha === selectedSha ? 'true' : undefined}
                   onClick={() => onSelect(sha)}
                 >
-                  <span className="min-w-0 break-words">
+                  <span
+                    className="mr-commit-message min-w-0"
+                    title={commit.message}
+                  >
                     {commit.message.split('\n', 1)[0]}
                   </span>
                 </button>
@@ -44,7 +49,7 @@ export const GithubCommitList = observer(
         {history.data?.pages.every(({ items }) => !items.length) && (
           <p className="mr-pane-message">{t('workbench.commitUnavailable')}</p>
         )}
-        <ForgeLoadMore query={history} />
+        {!inPicker && <ForgeLoadMore query={history} />}
       </>
     );
   },

@@ -7,13 +7,9 @@ import {
 } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import { registerFindShortcutHandler } from '@/shared/lib/find-shortcut';
+import type { FileSearchTarget } from '@/shared/lib/repository-files/selection';
 import { VM } from '@/shared/lib/view-models/vm';
-import {
-  type FileSearchTarget,
-  findTextRanges,
-  indexFileText,
-  scrollToMatch,
-} from './file-find';
+import { findTextRanges, indexFileText, scrollToMatch } from './file-find';
 
 const allMatches = 'githome-file-find';
 const currentMatch = 'githome-file-find-current';
@@ -23,7 +19,6 @@ interface FileFindPayload {
   target: FileSearchTarget | null;
   isMarkdown: boolean;
   ready: boolean;
-  onOpen: () => void;
 }
 
 export class FileFindVM extends VM<FileFindPayload> {
@@ -101,7 +96,6 @@ export class FileFindVM extends VM<FileFindPayload> {
       !this.trigger.current?.getClientRects().length
     )
       return;
-    this.payload.onOpen();
     this.isOpen = true;
     cancelAnimationFrame(this.focusFrame);
     this.focusFrame = requestAnimationFrame(() => {

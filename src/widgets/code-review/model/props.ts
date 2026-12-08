@@ -37,6 +37,7 @@ export interface CodeReviewProps {
   treeNaturalWidthLimit?: number;
   onTreeWidthChange?: (width: number) => void;
   fileTreeState?: ReviewFileTreeState;
+  treeHeaderAction?: ReactNode;
   treeFooter?: ReactNode;
   status?: ReactNode;
   footer?: ReactNode;

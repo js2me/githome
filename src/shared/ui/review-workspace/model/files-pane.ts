@@ -8,8 +8,8 @@ const MAX_SHARE = 0.42;
 const KEYBOARD_STEP = 16;
 
 export class MrFilesPane {
-  readonly minWidth = 208;
-  @observable accessor width = 256;
+  readonly minWidth = 355;
+  @observable accessor width = this.minWidth;
   @observable accessor maxWidth = MAX_WIDTH;
   @observable accessor resizing = false;
 

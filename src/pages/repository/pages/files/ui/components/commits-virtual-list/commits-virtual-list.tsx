@@ -1,8 +1,8 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
+import type { RepositoryCommit } from '@/shared/lib/repository-files/contracts';
 import type { RepositoryCommitsModel } from '../../../model/repository-commits';
-import type { RepositoryCommit } from '../../../model/sources/contracts';
 import { CommitRow } from './commit-row';
 
 const COMMIT_ROW_HEIGHT = 56;

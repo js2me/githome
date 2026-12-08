@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import { getLocale } from '@/shared/lib/i18n';
-import type { RepositoryCommit } from '../../../model/sources/contracts';
+import type { RepositoryCommit } from '@/shared/lib/repository-files/contracts';
 
 const formatCommitDate = (value: string) => {
   const date = new Date(value);

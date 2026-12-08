@@ -10,25 +10,22 @@ const buttonClass =
 export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
   const label = t('files.findInFile');
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <>
       <button
         aria-expanded={model.isOpen}
         aria-label={label}
-        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:-outline-offset-2 lg:size-auto"
+        aria-keyshortcuts="Control+F Meta+F"
+        className="glass-control inline-flex min-h-7 items-center gap-1.5 rounded-md px-2 font-medium text-xs [@media(pointer:coarse)]:min-h-11"
         onClick={model.toggle}
         ref={model.trigger}
         title={`${label} (Ctrl/⌘+F)`}
         type="button"
       >
-        <span
-          className="glass-control grid size-8 place-items-center rounded-md lg:size-auto lg:px-2 lg:py-1"
-          aria-hidden
-        >
-          <Magnifier className="size-4" />
-        </span>
+        <Magnifier className="size-4 shrink-0" aria-hidden="true" />
+        {label}
       </button>
       {model.isOpen && (
-        <>
+        <div className="glass-overlay absolute inset-x-2 top-full z-10 mt-1 flex flex-wrap items-center gap-2 rounded-lg p-2 sm:start-auto">
           <input
             aria-label={label}
             className="glass-input w-36 rounded-md px-2 py-1 text-sm"
@@ -76,8 +73,8 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
           >
             ↓
           </button>
-        </>
+        </div>
       )}
-    </div>
+    </>
   );
 });

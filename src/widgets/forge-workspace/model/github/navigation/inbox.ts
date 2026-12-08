@@ -13,7 +13,10 @@ import {
 import { t } from '@/shared/lib/i18n';
 import { appStorage } from '@/shared/lib/storage';
 import { GithubWorkspacePart } from '../workspace-part';
+import { GithubPaletteRepositorySearch } from './repository-search';
 import { GithubReviewTab } from './review-tab';
+
+export type GithubPaletteScope = 'requests' | 'files' | 'content';
 
 type InboxMode = 'review' | 'mine';
 
@@ -25,6 +28,25 @@ export class GithubNavigation extends GithubWorkspacePart {
   @observable accessor search = '';
   @observable accessor draft = '';
   @observable private accessor paletteSelection = '';
+  @observable accessor paletteScope: GithubPaletteScope = 'requests';
+  @observable accessor paletteOpen = false;
+  readonly repositorySearch = new GithubPaletteRepositorySearch(this);
+
+  @computed get paletteScopes(): GithubPaletteScope[] {
+    return this.repositorySearch.available
+      ? ['requests', 'files', 'content']
+      : ['requests'];
+  }
+
+  @actionBound setPaletteScope(scope: GithubPaletteScope) {
+    if (!this.paletteScopes.includes(scope)) return;
+    this.paletteScope = scope;
+    this.paletteSelection = '';
+  }
+
+  @actionBound didClosePalette() {
+    if (!this.dialog.current?.open) this.paletteOpen = false;
+  }
 
   @observable accessor repositoryFilter = '';
   @observable accessor repositoryCategory = 'all';
@@ -105,6 +127,17 @@ export class GithubNavigation extends GithubWorkspacePart {
   }
 
   @computed get paletteOptions() {
+    if (this.paletteScope !== 'requests') {
+      return this.repositorySearch.search.results.map((result, index) => ({
+        id: `github-palette-file-${index}`,
+        title: result.title,
+        detail: result.snippet
+          ? `${result.path} · ${result.snippet.trim()}`
+          : result.path,
+        recent: false,
+        run: () => void this.repositorySearch.openResult(result),
+      }));
+    }
     const draft = this.draft.trim().toLowerCase();
     const recent = this.recentRequests.flatMap((item) => {
       const { owner, repo, number } = item.payload;
@@ -165,6 +198,8 @@ export class GithubNavigation extends GithubWorkspacePart {
     if (!dialog || dialog.open) return;
     this.draft = '';
     this.paletteSelection = '';
+    this.paletteScope = 'requests';
+    this.paletteOpen = true;
     dialog.showModal();
     this.input.current?.focus();
   }

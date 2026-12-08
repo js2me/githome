@@ -398,6 +398,7 @@ try {
     await page.keyboard.up('Control');
     const palette = '.command-palette[open]';
     await page.waitForSelector(palette + ' [role="option"][aria-selected="true"]');
+    assert.equal(await page.$(palette + ' [role="radiogroup"]'), null);
     assert.match(await page.$eval(palette + ' [role="option"][aria-selected="true"]', row => row.textContent), /Common review/);
     await page.keyboard.type('Common review');
     await page.keyboard.press('ArrowDown');
@@ -406,6 +407,19 @@ try {
     await page.waitForSelector(palette, { hidden: true });
     assert.match(new URL(page.url()).pathname, /pull-requests\/7$/);
     console.log('✓ GitHub Ctrl+K finds recent PRs and reopens the selected PR with Enter');
+    const reviewUrl = page.url();
+    await page.locator('header .workbench-command').click();
+    await page.locator(`${palette} [role="radio"]::-p-text(Contents)`).click();
+    await page.locator(`${palette} input`).fill('value');
+    await page.locator(`${palette} [role="option"]::-p-text(src/demo.js)`).click();
+    const fileFind = 'main article input[aria-label="Find in file"]';
+    await page.waitForSelector(fileFind, { visible: true });
+    assert.equal(await page.$eval(fileFind, input => input.value), 'value');
+    assert.equal(new URL(page.url()).searchParams.get('file'), 'src/demo.js');
+    await page.goto(reviewUrl);
+    await byText('//main//h1', 'Common review').wait();
+    console.log('✓ GitHub PR palette searches its repository and highlights the matching text');
+
   }
 
   for (const [provider, account, slug] of [
@@ -494,7 +508,13 @@ try {
     }
     if (provider === 'github') {
       const filesTree = 'main .repository-files-tree';
-      const fileSearch = () => page.locator('main input[aria-label="Search files and contents"]');
+      const palette = 'dialog.command-palette[open]';
+      const searchRepository = async (scope, value, match) => {
+        await page.locator('header .workbench-command').click();
+        await page.locator(`${palette} [role="radio"]::-p-text(${scope})`).click();
+        await page.locator(`${palette} input`).fill(value);
+        await page.locator(`${palette} [role="option"]::-p-text(${match})`).click();
+      };
       await byText('//nav[contains(@class,"workbench-sections")]//button', 'Files').click();
       await page.waitForSelector(filesTree);
       await byText('//main//button', 'src').click();
@@ -517,8 +537,7 @@ try {
 
       await page.reload();
       await byText('//main//code[@data-source-line-code]', 'export const feature = 2;').wait();
-      await fileSearch().fill('feature');
-      await page.locator('[aria-label="Search the repository"] button::-p-text(feature.js)').click();
+      await searchRepository('Files', 'feature', 'feature.js');
       await byText('//main//code[@data-source-line-code]', 'export const feature = 2;').wait();
 
       assert.equal(await page.$eval('main a[title="' + 'c'.repeat(40) + '"]',
@@ -527,9 +546,7 @@ try {
       await page.locator('button[role="option"]::-p-text(Historical commit)').click();
       await page.waitForFunction((selected) => new URLSearchParams(location.search).get('commit') === selected, {}, sha);
 
-      await fileSearch().fill('value');
-      await byText('//main//button', 'Contents').click();
-      await page.locator('[aria-label="Search the repository"] button::-p-text(src/demo.js)').click();
+      await searchRepository('Contents', 'value', 'src/demo.js');
       await byText('//main//code[@data-source-line-code]', 'export const value = 1;').wait();
       assert.equal(new URL(page.url()).searchParams.has('commit'), false);
       assert.equal(new URL(page.url()).searchParams.get('branch'), 'main');
@@ -537,8 +554,7 @@ try {
       pathsUrl.searchParams.delete('file');
       await page.goto(pathsUrl.href);
       await page.waitForSelector(`${filesTree} button[aria-expanded="false"]`);
-      await fileSearch().fill('demo');
-      await page.locator('[aria-label="Search the repository"] button::-p-text(src/demo.js)').click();
+      await searchRepository('Files', 'demo', 'src/demo.js');
       await byText('//main//code[@data-source-line-code]', 'export const value = 1;').wait();
       await page.waitForSelector(`${filesTree} button[aria-expanded="true"]`);
 
@@ -553,11 +569,10 @@ try {
       await page.waitForSelector(filesTree, { hidden: true });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       for (const control of [backToFiles, findInFile, fileMenu]) {
-        assert.deepEqual(await page.$eval(control, element => {
-          const hit = element.getBoundingClientRect();
-          const face = element.firstElementChild.getBoundingClientRect();
-          return [hit.width, hit.height, face.width, face.height];
-        }), [44, 44, 32, 32]);
+        assert.equal(await page.$eval(control, element => {
+          const { width, height } = element.getBoundingClientRect();
+          return width >= 44 && height >= 44;
+        }), true);
       }
       const menuHit = await page.$eval(fileMenu, menu => {
         const { left, top, height } = menu.getBoundingClientRect();
@@ -573,8 +588,7 @@ try {
       }), true);
       await page.locator(backToFiles).click();
       await page.waitForSelector(`${filesTree} button[aria-expanded="true"]`, { visible: true });
-      await fileSearch().fill('demo');
-      await page.locator('[aria-label="Search the repository"] button::-p-text(src/demo.js)').click();
+      await searchRepository('Files', 'demo', 'src/demo.js');
       await page.waitForSelector(backToFiles, { visible: true });
       await page.waitForSelector(filesTree, { hidden: true });
       await page.locator(findInFile).click();

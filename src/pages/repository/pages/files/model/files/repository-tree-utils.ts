@@ -1,4 +1,4 @@
-import type { RepositoryEntry } from '../sources/contracts';
+import type { RepositoryEntry } from '@/shared/lib/repository-files/contracts';
 
 export const sortRepositoryTreeItems = (
   items: RepositoryEntry[],

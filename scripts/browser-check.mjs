@@ -13,6 +13,7 @@
  *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
  *         GITHOME_JOB_DISCUSSION=1 runs only the AI job log check
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
+ *         GITHOME_FILES=1 runs only the file toolbar and tree checks
  *         GITHOME_REVIEW_CARD=1 runs only the responsive review card checks
  *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
  *         GITHOME_HOME_KEYBOARD=1 runs only the dashboard keyboard, merge-readiness and activity checks
@@ -60,6 +61,8 @@
 import puppeteer from 'puppeteer-core';
 import { checkDiscussion } from './browser/discussion/check.mjs';
 import { checkCompactDiscussion } from './browser/discussion/compact-check.mjs';
+import { checkRepositoryPalette } from './browser/files/check-palette.mjs';
+import { checkFilesTree } from './browser/files/check-tree.mjs';
 import { checkGroupTreeColumns } from './browser/group/check-tree-columns.mjs';
 import { checkGroupTreeKeyboard } from './browser/group/check-tree-keyboard.mjs';
 import { checkHistoryGestures } from './browser/history-gestures.mjs';
@@ -85,6 +88,7 @@ const pipelineKeyboardOnly = process.env.GITHOME_PIPELINE_KEYBOARD === '1';
 const jobTraceOnly = process.env.GITHOME_JOB_TRACE === '1';
 const jobDiscussionOnly = process.env.GITHOME_JOB_DISCUSSION === '1';
 const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
+const filesOnly = process.env.GITHOME_FILES === '1';
 const reviewCardOnly = process.env.GITHOME_REVIEW_CARD === '1';
 const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
 const homeKeyboardOnly = process.env.GITHOME_HOME_KEYBOARD === '1';
@@ -876,6 +880,8 @@ const route = (url, postData, token, method) => {
   if (p === '/api/v4/projects/1/search') {
     const query = searchParams.get('search');
     repositorySearchRequests.push(query);
+    if (query === 'filename:*summary*')
+      return [{ path: tsxChange.new_path, basename: 'summary.tsx' }];
     return query === 'platform.set'
       ? [{ path: tsxChange.new_path, startline: 101, data: 'platform.set(1);' }]
       : [];
@@ -1047,7 +1053,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 
-if (!reviewPerf && !jobTraceOnly && !jobDiscussionOnly && !pipelineParityOnly && !pipelineKeyboardOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly && !mrMetadataOnly && !paletteOnly) {
+if (!reviewPerf && !jobTraceOnly && !jobDiscussionOnly && !pipelineParityOnly && !pipelineKeyboardOnly && !pipelineEnvironmentsOnly && !diffSearchOnly && !filesOnly && !reviewCardOnly && !autoReviewCommentsOnly && !homeKeyboardOnly && !groupTreeOnly && !repositoryOverviewOnly && !mrListReactionsOnly && !mergeDialogOnly && !mrMetadataOnly && !paletteOnly) {
 await checkDiscussion({ browser, base: BASE, check });
 await checkCompactDiscussion({ browser, base: BASE, check });
 try {
@@ -1401,6 +1407,17 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
     req.continue();
   }
 });
+
+if (filesOnly) {
+  try {
+    await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
+    await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
+    check('Files has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
 
 if (paletteOnly) {
   try {
@@ -2890,8 +2907,6 @@ try {
     await page.$eval('main', main => !Array.from(main.querySelectorAll('a')).some(link => link.textContent?.trim() === 'Назад к MR')));
 
   const findInFile = 'input[aria-label="Найти в файле"]';
-  const repositoryInput = 'input[aria-label="Поиск файлов и содержимого"]';
-  const searchPanel = 'main [role="dialog"]';
   const modifiedKey = async (modifier, key) => {
     await page.keyboard.down(modifier);
     await page.keyboard.press(key);
@@ -2915,102 +2930,14 @@ try {
     !await page.$(findInFile) &&
     await page.evaluate(() => !CSS.highlights.has('githome-file-find')));
 
-  const searchCount = repositorySearchRequests.length;
-  await page.type(repositoryInput, 'summary');
-  await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('summary.tsx'), {}, searchPanel);
-  check('File name results from the loaded tree appear before the network request',
-    repositorySearchRequests.length === searchCount);
-
-  await page.click(searchPanel + ' button::-p-text(Содержимое)');
-  await page.click(repositoryInput);
-  await modifiedKey('Control', 'a');
-  await page.keyboard.type('platform.set');
-  await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('platform.set(1);'), {}, searchPanel);
-  await page.click(searchPanel + ' button::-p-text(platform.set(1);)');
-  await page.waitForFunction(() => document.querySelector('main article output')?.textContent === '2/2' && window.scrollY > 0);
-  check('Repository content result scrolls to the occurrence near its snippet line',
-    repositorySearchRequests.filter(query => query === 'platform.set').length === 1 &&
-    await page.$eval(findInFile, input => input.value) === 'platform.set');
 } catch (error) {
   check('navigation between the MR and Files', false, String(error));
 } finally {
   await page.setViewport(filesNavigationViewport);
 }
 
-const filesTreeViewport = page.viewport();
-try {
-  await page.setViewport({ width: 1280, height: 620 });
-  const tree = '.repository-files-tree';
-  const list = tree + ' nav';
-  const query = new URLSearchParams({ branch: 'sticky-tree', file: tsxChange.new_path });
-  await page.goto(`${BASE}/repository/1/files?${query}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector(tree + ' nav button::-p-text(file-39.ts)');
-  await page.waitForSelector('main article code[data-source-line-code] span');
-  const measureTree = () => page.$eval(tree, panel => {
-    const bounds = panel.getBoundingClientRect();
-    const nav = panel.querySelector('nav');
-    return {
-      top: bounds.top,
-      bottom: bounds.bottom,
-      height: bounds.height,
-      header: document.querySelector('.workbench-header').getBoundingClientRect().bottom,
-      fits: bounds.bottom <= innerHeight - 15,
-      scrollable: nav.scrollHeight > nav.clientHeight,
-      page: scrollY,
-    };
-  });
-  const initial = await measureTree();
-  await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
-  await page.waitForFunction(selector => {
-    const panel = document.querySelector(selector);
-    const bounds = panel.getBoundingClientRect();
-    const header = document.querySelector('.workbench-header').getBoundingClientRect();
-    return Math.abs(bounds.top - header.bottom - 16) < 1 &&
-      Math.abs(bounds.bottom - (innerHeight - 16)) < 2;
-  }, { timeout: 5000 }, tree);
-  const stuck = await measureTree();
-  await page.hover(list);
-  await page.mouse.wheel({ deltaY: 240 });
-  await page.waitForFunction(selector => document.querySelector(selector).scrollTop > 0, {}, list);
-  check('Files tree stays under the header, fits the window and scrolls independently',
-    initial.fits && initial.scrollable && initial.top > stuck.top &&
-    stuck.fits && stuck.height > initial.height && (await measureTree()).page === stuck.page);
-  await page.setViewport({ width: 1280, height: 470 });
-  await page.waitForFunction(selector =>
-    Math.abs(document.querySelector(selector).getBoundingClientRect().bottom - (innerHeight - 16)) < 2,
-  { timeout: 5000 }, tree);
-  check('Files tree height updates when the window shrinks', (await measureTree()).height < stuck.height);
-  await page.setViewport({ width: 390, height: 640 });
-  const backToFiles = 'main button[aria-label="К списку файлов"]';
-  await page.waitForSelector(backToFiles, { visible: true });
-  check('Files mobile viewer uses the full width and hides the browser', await page.$eval(tree, panel =>
-    !panel.getClientRects().length &&
-    document.querySelector('main article').clientWidth > innerWidth - 18 &&
-    document.documentElement.scrollWidth <= innerWidth));
-  await page.click(backToFiles);
-  await page.waitForSelector(tree, { visible: true });
-  await page.waitForFunction((selector) =>
-    document.activeElement === document.querySelector(selector), {}, tree + ' button[aria-current="true"]');
-  const tailFile = tree + ' nav button::-p-text(file-39.ts)';
-  await page.$eval(tailFile, (match) => window.scrollBy({
-    top: match.getBoundingClientRect().top - innerHeight / 2,
-    behavior: 'instant',
-  }));
-  await page.waitForFunction(() => scrollY > 0);
-  const browsingY = await page.evaluate(() => scrollY);
-  check('Files mobile tree uses page scrolling', browsingY > 0 &&
-    await page.$eval(list, nav => getComputedStyle(nav).overflowY === 'visible'));
-  await page.locator(tailFile).click();
-  await page.waitForFunction((selector) => scrollY === 0 && document.activeElement === document.querySelector(selector), {}, backToFiles);
-  await page.click(backToFiles);
-  await page.waitForFunction((top) => Math.abs(scrollY - top) <= 1, {}, browsingY);
-  check('Files mobile return preserves tree scroll and selected file', await page.$eval(
-    tree + ' button[aria-current="true"]', button => button.textContent.trim() === 'file-39.ts'));
-} catch (error) {
-  check('Files tree sticky viewport sizing', false, String(error));
-} finally {
-  await page.setViewport(filesTreeViewport);
-}
+await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
+await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
 
 try {
   await page.setViewport({ width: 1280, height: 800 });
@@ -3307,7 +3234,7 @@ try {
   await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.changes-file-tree__nav [data-changes-file-id]');
   const initialSidebar = await sidebarWidth();
-  check('the file pane fits short names and caps long paths at 380px', initialSidebar === 380 && shortWidth < initialSidebar);
+  check('the file pane stays at 355px for short names and caps long paths at 380px', shortWidth === 355 && initialSidebar === 380);
   const initialContent = await contentWidth();
   await dragSplitter(120);
   const wide = await sidebarWidth();
@@ -3334,7 +3261,7 @@ try {
   await page.keyboard.press('End');
   const max = await page.$eval(splitter, el => Number(el.getAttribute('aria-valuemax')));
   check('the separator clamps to its minimum and maximum width',
-    smallest === min && min < keyboardWidth && max > keyboardWidth && await sidebarWidth() === max);
+    smallest === 355 && min === smallest && min < keyboardWidth && max > keyboardWidth && await sidebarWidth() === max);
 
   await page.setViewport({ width: 390, height: 844 });
   check('mobile review keeps the existing file drawer without the divider',
@@ -4344,6 +4271,12 @@ try {
     !await page.$('[data-diff-review-toggle]'));
   const filters = '.mr-files-sidebar .mr-files-filters';
   const commitPicker = `${filters} .mr-commit-picker`;
+  check('the Code control opens Files at the selected commit',
+    await page.$eval('.mr-files-sidebar .changes-file-tree__header a::-p-text(Код)', link => {
+      const url = new URL(link.href);
+      return url.pathname === '/repository/1/files' &&
+        url.searchParams.get('commit') === 'a'.repeat(40);
+    }));
   const versionPicker = `${filters} button[aria-haspopup="listbox"]`;
   await page.click(`${commitPicker} summary`);
   await page.click(`${commitPicker} button::-p-text(Все изменения)`);
@@ -4357,6 +4290,11 @@ try {
   { timeout: 5000 }, generatedChange.new_path);
   check('the version picker above the tree switches both files and diffs in place', true);
   await page.click(`${commitPicker} summary`);
+  check('the commit picker offers one action per row with a plain hash beside the date',
+    await page.$eval(`${commitPicker} .mr-commit-list li`, row =>
+      row.querySelectorAll('button').length === 1 &&
+      !row.querySelector('a') &&
+      row.querySelector('button time + code')?.textContent === 'aaaaaaaa'));
   await page.click(`${commitPicker} .mr-commit-list .mr-commit-row`);
   await page.waitForSelector('.mr-commit-header');
   await page.waitForFunction(path =>

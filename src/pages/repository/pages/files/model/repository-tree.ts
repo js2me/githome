@@ -8,11 +8,12 @@ import {
   runInAction,
 } from 'mobx';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import type { FileSearchTarget } from './files/file-find';
+import type { RepositoryEntry } from '@/shared/lib/repository-files/contracts';
+import { cacheRepositoryFolder } from '@/shared/lib/repository-files/folder-cache';
+import type { FilesQueryOptions } from '@/shared/lib/repository-files/queries';
+import type { FileSearchTarget } from '@/shared/lib/repository-files/selection';
 import { sortRepositoryTreeItems } from './files/repository-tree-utils';
 import { trackFileTreePanel } from './files/track-file-tree-panel';
-import type { RepositoryEntry } from './sources/contracts';
-import type { FilesQueryOptions } from './sources/queries';
 
 export interface RepositoryTreeParams extends FilesQueryOptions {
   ref: () => string | null | undefined;
@@ -82,21 +83,6 @@ export class RepositoryTreeModel {
   @computed
   get rootErrorMessage() {
     return this.folderErrors.get('')?.message ?? null;
-  }
-
-  @computed
-  get loadedBlobItems() {
-    const blobs: RepositoryEntry[] = [];
-
-    for (const items of this.folderContents.values()) {
-      for (const item of items) {
-        if (item.type === 'blob') {
-          blobs.push(item);
-        }
-      }
-    }
-
-    return blobs;
   }
 
   getFolderItems(path: string) {
@@ -186,6 +172,7 @@ export class RepositoryTreeModel {
     try {
       const items = await source.loadFolder(ref, path, this.params.abortSignal);
       if (this.params.abortSignal.aborted) return;
+      cacheRepositoryFolder(source, ref, path, items);
 
       runInAction(() => {
         if (revision === this.revision) {

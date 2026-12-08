@@ -1,8 +1,3 @@
-export interface FileSearchTarget {
-  query: string;
-  startLine: number;
-}
-
 export function findMatches(text: string, query: string, startLine = 1) {
   const matches: Array<{ start: number; end: number }> = [];
   let initialIndex = 0;

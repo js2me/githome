@@ -12,9 +12,11 @@ import { isMergeRequestNavItem } from '@/features/workspace-navigation/model/wor
 import { resolveGitlabQuickLink } from '@/shared/lib/gitlab/links/gitlab-url';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isRepositorySearchScope } from '@/shared/lib/repository-files/search';
 import { openGitLabLink } from '../links/open-gitlab-link';
 import type { LayoutVM } from '../vm';
 import { readRecentTargets, rememberRecentTarget } from './recent';
+import { PaletteRepositorySearch } from './repository-search';
 import {
   CommandPaletteSearch,
   paletteMatches,
@@ -26,6 +28,8 @@ export const paletteScopes = [
   'projects',
   'requests',
   'actions',
+  'files',
+  'content',
 ] as const;
 export type PaletteScope = (typeof paletteScopes)[number];
 
@@ -74,8 +78,53 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
     () => this.scope === 'all' || this.scope === 'requests',
   );
 
+  readonly repositorySearch = new PaletteRepositorySearch(
+    this.parentViewModel,
+    this.unmountSignal,
+    () =>
+      this.opened && isRepositorySearchScope(this.scope) ? this.scope : null,
+    () => this.link,
+  );
+
+  @computed
+  get scopes() {
+    return paletteScopes.filter(
+      (scope) =>
+        this.repositorySearch.available || !isRepositorySearchScope(scope),
+    );
+  }
+
+  @computed
+  get repositoryScope() {
+    return (
+      isRepositorySearchScope(this.scope) && this.repositorySearch.available
+    );
+  }
+
+  @computed
+  get loading() {
+    return this.repositoryScope
+      ? this.repositorySearch.search.loading
+      : this.search.loading;
+  }
+
+  @computed
+  get searchError() {
+    return this.repositoryScope
+      ? this.repositorySearch.error
+      : this.search.error
+        ? t('palette.searchFailed')
+        : null;
+  }
+
+  @computed
+  get searchHint() {
+    return this.repositoryScope ? this.repositorySearch.search.hint : null;
+  }
+
   @computed
   get gitlabLink() {
+    if (this.repositoryScope) return null;
     return resolveGitlabQuickLink(
       this.link,
       this.globals.stores.settings.activeConnection?.gitlabUrl,
@@ -90,6 +139,26 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
   get groups(): OptionGroup[] {
     if (!this.opened) return [];
     const term = this.link.trim();
+    if (this.repositoryScope) {
+      const results = this.repositorySearch.search.results;
+      return results.length
+        ? [
+            {
+              title:
+                this.scope === 'content' ? 'files.contents' : 'common.files',
+              items: results.map((result, index) => ({
+                id: `repository-search-${index}`,
+                kind: 'files',
+                title: result.title,
+                detail: result.snippet
+                  ? `${result.path}${result.line ? `:${result.line}` : ''} · ${result.snippet.trim()}`
+                  : result.path,
+                run: () => void this.repositorySearch.openResult(result),
+              })),
+            },
+          ]
+        : [];
+    }
     if (this.gitlabLink) {
       return [
         {
@@ -365,17 +434,19 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
 
   @actionBound
   setScope(scope: PaletteScope) {
-    if (this.pending || this.scope === scope) return;
+    if (this.pending || this.scope === scope || !this.scopes.includes(scope))
+      return;
     this.scope = scope;
+    this.search.schedule();
     this.activeId = '';
   }
 
   @actionBound
   moveScope(direction: -1 | 1) {
+    const scopes = this.scopes;
     const index =
-      (paletteScopes.indexOf(this.scope) + direction + paletteScopes.length) %
-      paletteScopes.length;
-    this.setScope(paletteScopes[index]);
+      (scopes.indexOf(this.scope) + direction + scopes.length) % scopes.length;
+    this.setScope(scopes[index]);
   }
 
   revealOption(option: HTMLButtonElement | null) {

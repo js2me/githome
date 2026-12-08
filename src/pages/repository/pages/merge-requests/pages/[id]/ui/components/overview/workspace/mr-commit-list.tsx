@@ -10,10 +10,12 @@ export const MrCommitList = observer(
     model,
     onSelect,
     disabled = false,
+    inPicker = false,
   }: {
     model: MrCommits;
     onSelect?: (id: string) => void;
     disabled?: boolean;
+    inPicker?: boolean;
   }) => (
     <div className="mr-commit-list">
       {model.query.isLoading && (
@@ -22,14 +24,16 @@ export const MrCommitList = observer(
       {model.query.error && (
         <StatusMessage error>
           {model.query.error.message}{' '}
-          <button
-            type="button"
-            className="cursor-pointer underline disabled:cursor-default disabled:opacity-50"
-            disabled={disabled}
-            onClick={() => void model.query.refetch()}
-          >
-            {t('common.retry')}
-          </button>
+          {(!inPicker || !model.query.isFetchNextPageError) && (
+            <button
+              type="button"
+              className="cursor-pointer underline disabled:cursor-default disabled:opacity-50"
+              disabled={disabled}
+              onClick={() => void model.query.refetch()}
+            >
+              {t('common.retry')}
+            </button>
+          )}
         </StatusMessage>
       )}
       {!model.query.isLoading && !model.query.error && !model.items.length && (
@@ -45,24 +49,45 @@ export const MrCommitList = observer(
                   aria-hidden
                 />
                 <span className="min-w-0 flex-1">
-                  <strong className="block break-words font-medium">
+                  <strong
+                    className="mr-commit-message block break-words font-medium"
+                    title={onSelect ? commit.title : undefined}
+                  >
                     {commit.title}
                   </strong>
                   <span className="mt-0.5 flex flex-wrap gap-x-2 text-fg-muted text-xs">
                     <span>{commit.author_name}</span>
-                    {commit.committed_date && (
-                      <time dateTime={commit.committed_date}>
-                        {new Intl.DateTimeFormat(getLocale(), {
-                          dateStyle: 'medium',
-                        }).format(new Date(commit.committed_date))}
-                      </time>
+                    {(commit.committed_date || inPicker) && (
+                      <span
+                        className={
+                          inPicker
+                            ? 'inline-flex gap-x-2 whitespace-nowrap'
+                            : undefined
+                        }
+                      >
+                        {commit.committed_date && (
+                          <time dateTime={commit.committed_date}>
+                            {new Intl.DateTimeFormat(getLocale(), {
+                              dateStyle: 'medium',
+                            }).format(new Date(commit.committed_date))}
+                          </time>
+                        )}
+                        {inPicker && (
+                          <code title={commit.id}>{commit.short_id}</code>
+                        )}
+                      </span>
                     )}
                   </span>
                 </span>
               </>
             );
             return (
-              <li key={commit.id} className="flex items-center gap-1.5 pe-2">
+              <li
+                key={commit.id}
+                className={
+                  inPicker ? undefined : 'flex items-center gap-1.5 pe-2'
+                }
+              >
                 {onSelect ? (
                   <button
                     className="mr-commit-row"
@@ -78,18 +103,20 @@ export const MrCommitList = observer(
                 ) : (
                   <div className="mr-commit-row">{content}</div>
                 )}
-                <CommitFilesLink
-                  sha={commit.id}
-                  label={commit.short_id}
-                  href={model.filesHref(commit.id)}
-                  className="shrink-0 text-xs"
-                />
+                {!inPicker && (
+                  <CommitFilesLink
+                    sha={commit.id}
+                    label={commit.short_id}
+                    href={model.filesHref(commit.id)}
+                    className="shrink-0 text-xs"
+                  />
+                )}
               </li>
             );
           })}
         </ul>
       )}
-      {model.query.hasNextPage && (
+      {!inPicker && model.query.hasNextPage && (
         <button
           type="button"
           className="glass-control m-1 rounded-md px-2 py-1 text-xs"

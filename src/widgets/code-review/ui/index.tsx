@@ -14,6 +14,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
     onSelectFile,
     onTreeWidthChange,
     treeNaturalWidthLimit,
+    treeHeaderAction,
     treeFooter,
     status,
     footer,
@@ -47,7 +48,12 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
               ? (key) => onSelectFile(key, navigation.jumpToFile)
               : navigation.jumpToFile
           }
-          headerAction={treeActions}
+          headerAction={
+            <>
+              {treeHeaderAction}
+              {treeActions}
+            </>
+          }
           hiddenCategories={model.hiddenCategories}
           onToggleCategory={model.fileTreeState.toggleCategory}
           onNaturalWidthChange={onTreeWidthChange}

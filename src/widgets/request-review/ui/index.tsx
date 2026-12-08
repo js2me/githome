@@ -1,4 +1,5 @@
 import { observer } from 'mobx-react-lite';
+import { Link } from 'mobx-route/react';
 import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
 import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
@@ -18,12 +19,16 @@ import { RequestDescription } from './components/description/request-description
 interface RequestReviewProps {
   diff: Omit<
     CodeReviewProps,
-    'layout' | 'treeNaturalWidthLimit' | 'onTreeWidthChange'
+    | 'layout'
+    | 'treeHeaderAction'
+    | 'treeNaturalWidthLimit'
+    | 'onTreeWidthChange'
   >;
   filesPane: MrFilesPane;
   mobileFiles: MobileFilesPane;
   onAttach: (node: HTMLDivElement | null) => void;
   count: number;
+  codeHref?: string;
   loading: boolean;
   filters: ReactNode;
   header: ReactNode;
@@ -48,6 +53,7 @@ export const RequestReview = observer(
     mobileFiles,
     onAttach,
     count,
+    codeHref,
     loading,
     filters,
     header,
@@ -66,6 +72,16 @@ export const RequestReview = observer(
   }: RequestReviewProps) => (
     <CodeReview
       {...diff}
+      treeHeaderAction={
+        codeHref && (
+          <Link
+            href={codeHref}
+            className="glass-control shrink-0 rounded-md px-2 py-0.5 text-xs"
+          >
+            {t('common.code')}
+          </Link>
+        )
+      }
       treeNaturalWidthLimit={filesPane.autoTreeWidthLimit}
       onTreeWidthChange={
         filesPane.manualWidth ? undefined : filesPane.setNaturalWidth

@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
-import { ReviewCommitPicker } from '@/shared/ui/review-workspace/ui/components/commit-picker';
+import { ReviewCommitPicker } from '@/shared/ui/review-commit-picker/ui';
 import { RequestReview } from '@/widgets/request-review/ui';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { getGitlabCommitProps } from '../../changes/commit-review-props';
@@ -41,6 +41,7 @@ export const MrOverviewWorkspace = observer(
         filesPane={model.filesPane}
         onAttach={model.attachReviewWorkspace}
         count={selectedId ? commits.changes.length : detail.changes.length}
+        codeHref={selectedId ? commits.filesHref(selectedId) : undefined}
         loading={
           selectedId
             ? commits.query.isLoading || commits.diffQuery.isLoading
@@ -56,19 +57,23 @@ export const MrOverviewWorkspace = observer(
             <div className="inline-flex items-center gap-[5px]">
               <ReviewCommitPicker
                 pickerRef={model.commitPicker}
+                query={commits.query}
                 selected={
                   selectedId
                     ? {
                         sha: selectedId,
                         label: selected?.short_id,
-                        href: commits.filesHref(selectedId),
                       }
                     : null
                 }
                 onOpen={() => commits.load()}
                 onReset={() => model.selectCommit(null)}
               >
-                {commitList}
+                <MrCommitList
+                  model={commits}
+                  onSelect={model.selectCommit}
+                  inPicker
+                />
               </ReviewCommitPicker>
               <MrPipelineLabel model={model.pipelines} />
             </div>

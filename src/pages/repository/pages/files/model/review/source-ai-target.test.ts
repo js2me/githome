@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { RepositoryFilesSource } from '@/shared/lib/repository-files/contracts';
 import { serializeAiTarget } from '@/shared/ui/git-diff/ai/model/context';
-import type { RepositoryFilesSource } from '../sources/contracts';
 import {
   fileLineSnapshot,
   resolveSourceAiRevision,

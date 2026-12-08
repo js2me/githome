@@ -801,18 +801,22 @@ try {
   stage = 'copy the file path, name, contents and links';
   await page.setViewport({ width: 1440, height: 900 });
   const permanentLink = `https://beta.gitlab.test/team/demo/-/blob/${blobSha}/${blobFile}`;
-  const fileAction = (label) => page.locator(`ul[aria-label="File actions"] button[aria-label="${label}"]`);
-  const mobileFileActions = 'summary[aria-label="File actions"]';
-  await page.waitForSelector(mobileFileActions, { hidden: true });
+  const fileHeader = '.repository-files-viewer article > header';
+  const fileMenu = `${fileHeader} summary[aria-label="File actions"]`;
+  const runFileAction = async (action) => {
+    await page.locator(fileMenu).click();
+    await page.locator(`${fileHeader} details[open] button::-p-text(${action})`).click();
+  };
   for (const [label, expected] of [
     ['Copy path', blobFile],
     ['Copy name', 'content.tsx'],
     ['Copy contents', blobContent],
-    ['Copy link', permanentLink],
   ]) {
-    await fileAction(label).click();
+    await runFileAction(label);
     assert.equal(await page.evaluate(() => window.copiedFileValue), expected);
   }
+  await page.locator(`${fileHeader} button[aria-label="Copy link"]`).click();
+  assert.equal(await page.evaluate(() => window.copiedFileValue), permanentLink);
   await page.locator('[aria-label="Copy link to line 3"]').click();
   assert.equal(await page.evaluate(() => window.copiedFileValue), `${permanentLink}#L3`);
 
@@ -835,19 +839,17 @@ try {
   stage = 'toggle Markdown between source and preview';
   await page.evaluate(link => window.deliverDesktopLinks(link),
     `https://beta.gitlab.test/team/demo/-/blob/${blobSha.slice(0, 10)}/docs/guide.md`);
-  await page.waitForSelector('article h3::-p-text(docs/guide.md)');
-  await fileAction('Show Markdown source').click();
+  await page.waitForSelector(`${fileHeader} h3 [title="docs/guide.md"]`);
+  await runFileAction('Show Markdown source');
   await page.waitForSelector('[data-source-line-code="1"]::-p-text(# Guide)');
-  await fileAction('Show Markdown preview').click();
+  await runFileAction('Show Markdown preview');
   assert.equal(await page.$('[data-source-line-code]'), null);
 
-  stage = 'move file actions into the overflow menu on mobile';
+  stage = 'copy from the labeled file actions menu on mobile';
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-  await page.waitForSelector('ul[aria-label="File actions"]', { hidden: true });
-  await page.locator(mobileFileActions).click();
-  await page.locator('details[open] button::-p-text(Copy path)').click();
+  await runFileAction('Copy path');
   assert.equal(await page.evaluate(() => window.copiedFileValue), 'docs/guide.md');
-  assert.equal(await page.$eval(mobileFileActions, el => el.parentElement.open), false);
+  assert.equal(await page.$eval(fileMenu, el => el.parentElement.open), false);
   assert.deepEqual(writes.filter(({ id, token }) => token !== `token-${id}`), []);
   assert.deepEqual(errors, []);
 

@@ -1,7 +1,6 @@
 import { ArrowLeft } from '@gravity-ui/icons';
 import { Link } from 'mobx-route/react';
 import { withPropsViewModel } from 'mobx-view-model-react';
-import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { FilesPageVM } from '../model/vm';
@@ -9,7 +8,6 @@ import { BranchPicker } from './components/branch-picker';
 import { CommitPicker } from './components/commit-picker';
 import { FileTree } from './components/file-tree/file-tree';
 import { FileViewer } from './components/file-viewer';
-import { FilesSearch } from './components/files-search';
 import './files-page.css';
 
 export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
@@ -22,13 +20,7 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
       aria-label={t('common.files')}
       data-reading={Boolean(model.selectedFilePath && !model.isBrowsingFiles)}
     >
-      <div
-        className={cn(
-          'repository-files-toolbar mb-4 flex flex-wrap items-center gap-3',
-          model.searchModel.isPanelOpen &&
-            'sticky top-[var(--workbench-header-height)] z-30 bg-canvas-default',
-        )}
-      >
+      <div className="repository-files-toolbar mb-4 flex flex-wrap items-center gap-3">
         {mergeRequestHref && (
           <Link
             className="glass-control inline-flex h-8 items-center gap-2 rounded-lg px-2.5 font-semibold text-xs"
@@ -40,7 +32,6 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
         )}
         <BranchPicker model={model} />
         <CommitPicker model={model} />
-        <FilesSearch model={model} />
       </div>
 
       {model.ref ? (

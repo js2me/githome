@@ -1,0 +1,96 @@
+<div id="gh-toolbar-study" class="viz-carousel viz-dotted-background" aria-label="Варианты шапки файла" data-previous-label="Предыдущий вариант" data-next-label="Следующий вариант">
+<section data-variant="Имя и два действия" aria-label="Имя и два действия">
+  <div class="gh-shell" aria-label="Компактная шапка файла">
+    <div class="gh-top">
+      <div class="gh-file"><div class="gh-path">src / app / model</div><strong>ui-store.ts</strong></div>
+      <div class="gh-tools">
+        <button type="button" data-find aria-expanded="false"><i data-lucide="search" aria-hidden="true"></i> Найти в файле</button>
+        <details><summary><i data-lucide="copy" aria-hidden="true"></i> Копировать <i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+          <ul><li><button type="button" data-copy="src/app/model/ui-store.ts">Путь к файлу</button></li><li><button type="button" data-copy="ui-store.ts">Имя файла</button></li><li><button type="button" data-copy="content">Содержимое файла</button></li><li><button type="button" data-copy="link">Ссылку на файл</button></li></ul>
+        </details>
+      </div>
+    </div>
+    <div class="gh-search" hidden><label>Найти в файле <input type="search" placeholder="Введите текст"></label></div>
+    <div class="gh-status" role="status"></div>
+  </div>
+</section>
+<section data-variant="Отдельная панель" aria-label="Отдельная панель" hidden>
+  <div class="gh-shell" aria-label="Двухрядная шапка файла">
+    <div class="gh-top"><div class="gh-path">src / app / model / <strong>ui-store.ts</strong></div></div>
+    <div class="gh-tools gh-strip">
+      <button type="button" data-find aria-expanded="false"><i data-lucide="search" aria-hidden="true"></i> Найти в файле</button>
+      <button type="button" data-copy="link"><i data-lucide="link" aria-hidden="true"></i> Копировать ссылку</button>
+      <details><summary>Ещё <i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+        <ul><li><button type="button" data-copy="src/app/model/ui-store.ts">Копировать путь</button></li><li><button type="button" data-copy="ui-store.ts">Копировать имя</button></li><li><button type="button" data-copy="content">Копировать содержимое</button></li></ul>
+      </details>
+    </div>
+    <div class="gh-search" hidden><label>Найти в файле <input type="search" placeholder="Введите текст"></label></div>
+    <div class="gh-status" role="status"></div>
+  </div>
+</section>
+</div>
+<style>
+#gh-toolbar-study section[data-variant]{box-sizing:border-box;min-height:245px;padding:20px 14px}
+#gh-toolbar-study .gh-shell{--gh-bg:light-dark(#fff,#191919);--gh-fg:light-dark(#20252d,#e4e8ee);--gh-muted:light-dark(#555e6a,#b2bdca);--gh-line:light-dark(#d9dee5,#383838);--gh-control:light-dark(#f6f7f9,#242424);--gh-hover:light-dark(#e9edf2,#30343a);background:var(--gh-bg);color:var(--gh-fg);border:1px solid var(--gh-line);border-radius:12px;font:14px/1.45 system-ui,sans-serif}
+#gh-toolbar-study .gh-top,#gh-toolbar-study .gh-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#gh-toolbar-study .gh-top{justify-content:space-between;padding:13px 15px;gap:12px}
+#gh-toolbar-study .gh-path{font-size:12px;color:var(--gh-muted)}
+#gh-toolbar-study strong{color:var(--gh-fg);font-weight:650}
+#gh-toolbar-study .gh-strip{border-top:1px solid var(--gh-line);padding:8px 15px}
+#gh-toolbar-study button,#gh-toolbar-study summary,#gh-toolbar-study input{font:inherit;color:inherit;background:var(--gh-control);border:1px solid var(--gh-line);border-radius:7px;padding:6px 9px}
+#gh-toolbar-study button,#gh-toolbar-study summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+#gh-toolbar-study button:hover,#gh-toolbar-study summary:hover{background:var(--gh-hover)}
+#gh-toolbar-study summary{list-style:none}
+#gh-toolbar-study summary::-webkit-details-marker{display:none}
+#gh-toolbar-study svg{width:15px;height:15px;flex:none}
+#gh-toolbar-study details{position:relative}
+#gh-toolbar-study ul{position:absolute;z-index:1;inset-inline-end:0;top:100%;background:var(--gh-bg);border:1px solid var(--gh-line);border-radius:8px;padding:4px;margin:4px 0 0;list-style:none;width:max-content;max-width:85vw;box-shadow:0 8px 20px #0002}
+#gh-toolbar-study li button{width:100%;text-align:start;background:transparent;border-color:transparent}
+#gh-toolbar-study .gh-search,#gh-toolbar-study .gh-status:not(:empty){padding:8px 15px;border-top:1px solid var(--gh-line)}
+#gh-toolbar-study label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#gh-toolbar-study input{box-sizing:border-box;max-width:100%}
+@media(max-width:480px){
+  #gh-toolbar-study section[data-variant]{min-height:295px}
+  #gh-toolbar-study details ul{inset-inline-start:0;inset-inline-end:auto}
+  #gh-toolbar-study .gh-strip{position:relative}
+  #gh-toolbar-study .gh-strip details{position:static}
+  #gh-toolbar-study .gh-strip details ul{inset-inline-start:auto;inset-inline-end:12px}
+}
+@media(pointer:coarse){#gh-toolbar-study button,#gh-toolbar-study summary{min-height:44px;box-sizing:border-box}}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('gh-toolbar-study');
+  for (const shell of root.querySelectorAll('.gh-shell')) {
+    const find = shell.querySelector('[data-find]');
+    const search = shell.querySelector('.gh-search');
+    const menu = shell.querySelector('details');
+    const status = shell.querySelector('.gh-status');
+    let timer;
+    find.addEventListener('click', () => {
+      menu.open = false;
+      search.hidden = !search.hidden;
+      find.setAttribute('aria-expanded', String(!search.hidden));
+      if (!search.hidden) search.querySelector('input').focus();
+    });
+    shell.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
+      else if (!search.hidden) { search.hidden = true; find.setAttribute('aria-expanded', 'false'); find.focus(); }
+    });
+    for (const button of shell.querySelectorAll('[data-copy]')) {
+      button.addEventListener('click', () => {
+        if (menu.contains(button)) { menu.open = false; menu.querySelector('summary').focus(); }
+        status.textContent = 'Скопировано · предпросмотр';
+        clearTimeout(timer);
+        timer = setTimeout(() => { status.textContent = ''; }, 2200);
+      });
+    }
+    const settings = { radius: 12 };
+    if (globalThis.Tweak) {
+      const tweak = new Tweak({ container: shell, onChange: () => { shell.style.borderRadius = settings.radius + 'px'; } });
+      tweak.addSlider(settings, 'radius', { label: 'Скругление шапки', min: 0, max: 20, unit: 'px' });
+    }
+  }
+})();
+</script>

@@ -1,10 +1,10 @@
 import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import type { ChangeFileStatus } from '@/shared/lib/file-tree/build-changes-tree';
+import type { RepositoryEntry } from '@/shared/lib/repository-files/contracts';
 import { FileStatusIcon } from '@/shared/ui/changes-file-tree/ui/components/nodes/file-status-icon';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon/ui';
 import type { RepositoryTreeModel } from '../../../model/repository-tree';
-import type { RepositoryEntry } from '../../../model/sources/contracts';
 
 export const TreeNode = observer(
   ({

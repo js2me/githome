@@ -1,11 +1,11 @@
 import { actionBound, computed, observable, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import { t } from '@/shared/lib/i18n';
-import type { RepositoryCommit } from './sources/contracts';
+import type { RepositoryCommit } from '@/shared/lib/repository-files/contracts';
 import {
   createFilesCommitsQuery,
   type FilesQueryOptions,
-} from './sources/queries';
+} from '@/shared/lib/repository-files/queries';
 
 export interface RepositoryCommitsParams extends FilesQueryOptions {
   branchRef: () => string | null;

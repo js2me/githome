@@ -10,8 +10,14 @@ import { t } from '@/shared/lib/i18n';
 import { isImagePath } from '@/shared/lib/image-path';
 import { onAppBack } from '@/shared/lib/navigation/app-back';
 import { githubCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
+import { githubFilesSource } from '@/shared/lib/repository-files/github';
+import { gitlabFilesSource } from '@/shared/lib/repository-files/gitlab';
+import { createFilesQuery } from '@/shared/lib/repository-files/queries';
+import {
+  type FileSearchTarget,
+  fileSelection,
+} from '@/shared/lib/repository-files/selection';
 import type { RepositoryPageVM } from '../../../model/vm';
-import type { FileSearchTarget } from './files/file-find';
 import { fileProviderUrl } from './files/file-link';
 import { isMarkdownPath } from './files/repository-tree-utils';
 import {
@@ -19,13 +25,9 @@ import {
   type FilesQueryData,
 } from './files-page-query-sync';
 import { RepositoryCommitsModel } from './repository-commits';
-import { RepositoryFilesSearchModel } from './repository-files-search';
 import { RepositoryTreeModel } from './repository-tree';
 import { MrSourceComments } from './review/mr-source-comments';
 import { FileSourceAi } from './review/source-ai';
-import { githubFilesSource } from './sources/github';
-import { gitlabFilesSource } from './sources/gitlab';
-import { createFilesQuery } from './sources/queries';
 
 interface FilesPagePayload {
   github?: { session: ForgeSession; repository: string };
@@ -37,7 +39,6 @@ export class FilesPageVM extends WorkspaceVM<
 > {
   treeModel;
   commitsModel;
-  searchModel;
   fileContentQuery;
   branchesQuery;
   querySync;
@@ -45,6 +46,7 @@ export class FilesPageVM extends WorkspaceVM<
   readonly defaultBranchQuery;
   readonly sourceAi: FileSourceAi;
   readonly clipboard = new ClipboardFeedback(this.unmountSignal);
+  readonly linkClipboard = new ClipboardFeedback(this.unmountSignal);
 
   @observable accessor selectedBranch: string | null = null;
   @observable accessor isBranchPickerOpen = false;
@@ -57,13 +59,7 @@ export class FilesPageVM extends WorkspaceVM<
   readonly fileViewerContent = createRef<HTMLDivElement>();
   readonly filesSection = createRef<HTMLElement>();
   readonly backToFilesButton = createRef<HTMLButtonElement>();
-  readonly fileActionsMenu = createRef<HTMLDetailsElement>();
-  readonly fileActionsTrigger = createRef<HTMLElement>();
   readonly getFileViewerContent = () => this.fileViewerContent.current;
-  readonly closeFileActions = () => {
-    this.fileActionsTrigger.current?.focus({ preventScroll: true });
-    if (this.fileActionsMenu.current) this.fileActionsMenu.current.open = false;
-  };
   private linkedLineFrame = 0;
   private mobilePaneFrame = 0;
   private browseScrollTop = 0;
@@ -107,21 +103,6 @@ export class FilesPageVM extends WorkspaceVM<
       ref: () => this.ref,
     });
 
-    this.searchModel = new RepositoryFilesSearchModel({
-      ...options,
-      ref: (mode) =>
-        mode === 'content' && this.source?.contentSearchUsesDefaultBranch
-          ? this.defaultBranch
-          : this.ref,
-      getLoadedFiles: () => this.treeModel.loadedBlobItems,
-      onSelectFile: this.openFile,
-      onSelectContent: () => {
-        if (this.source?.contentSearchUsesDefaultBranch && this.defaultBranch) {
-          this.selectBranch(this.defaultBranch);
-        }
-      },
-    });
-
     this.branchesQuery = createFilesQuery(
       options,
       'branches',
@@ -146,9 +127,8 @@ export class FilesPageVM extends WorkspaceVM<
       () => [this.source, this.ref, this.selectedFilePath],
       () => {
         this.clipboard.reset();
+        this.linkClipboard.reset();
         this.showMarkdownSource = false;
-        if (this.fileActionsMenu.current)
-          this.fileActionsMenu.current.open = false;
       },
       { signal: this.unmountSignal },
     );
@@ -161,11 +141,7 @@ export class FilesPageVM extends WorkspaceVM<
         file: this.treeModel.selectedFilePath,
       }),
       (data) => this.applyQueryState(data),
-      () =>
-        this.payload.github
-          ? globals.routes.forgeRepository.isOpened &&
-            globals.query.data.view === 'files'
-          : globals.routes.files.isOpened,
+      () => this.isFileRouteOpen,
       Boolean(this.payload.github),
       this.unmountSignal,
     );
@@ -177,14 +153,43 @@ export class FilesPageVM extends WorkspaceVM<
         this.browseScrollTop = 0;
         this.isBranchPickerOpen = false;
         this.isCommitPickerOpen = false;
-        this.searchModel.close();
-        this.searchModel.setSearchQuery('');
       },
       { fireImmediately: true, signal: this.unmountSignal },
     );
   }
 
+  @computed
+  get isFileRouteOpen() {
+    const { routes, query } = this.globals;
+    return this.payload.github
+      ? routes.forgeRepository.isOpened && query.data.view === 'files'
+      : routes.files.isOpened;
+  }
+
   willMount() {
+    const selection = fileSelection(this.globals.query);
+    reaction(
+      () => {
+        const pending = selection.get();
+        const github = this.payload.github;
+        return pending &&
+          this.isFileRouteOpen &&
+          this.ref &&
+          this.source &&
+          pending.path === this.globals.query.data.file &&
+          pending.account === (github?.session.id ?? this.connection?.id) &&
+          pending.repository === (github?.repository ?? this.projectId)
+          ? pending
+          : null;
+      },
+      (pending) => {
+        if (!pending) return;
+        selection.set(null);
+        this.openFile(pending.path, pending.target);
+      },
+      { fireImmediately: true, signal: this.unmountSignal },
+    );
+
     onAppBack(() => {
       if (
         this.isBrowsingFiles ||

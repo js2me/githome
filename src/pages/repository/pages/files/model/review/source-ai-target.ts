@@ -3,11 +3,11 @@ import {
   createAiRepositoryWorkspace,
   isAiCommitId,
 } from '@/shared/lib/ai/review-context';
+import type { RepositoryFilesSource } from '@/shared/lib/repository-files/contracts';
 import {
   type AiThreadTarget,
   snapshotAiThread,
 } from '@/shared/ui/git-diff/ai/model/context';
-import type { RepositoryFilesSource } from '../sources/contracts';
 
 export interface SourceAiFile {
   source: RepositoryFilesSource;

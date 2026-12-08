@@ -1,11 +1,13 @@
 import { ArrowLeft } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
+import { Card } from '@/shared/ui/card/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { FilesPageVM } from '../../model/vm';
 import { FileActions } from './file-actions';
 import { FileFind } from './file-find';
+import { FileLink } from './file-link';
 import { SourceReview } from './source-review/source-review';
 import { SourceThreads } from './source-review/source-threads';
 
@@ -24,33 +26,49 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
     model.linkedLineRange ||
     Boolean(threads?.byLine.size);
   const showSource = forceSource || model.showMarkdownSource;
+  const fileUrl = model.fileUrl();
 
   return (
-    <article className="glass-panel flex min-h-[320px] min-w-0 flex-1 flex-col overflow-clip rounded-xl">
-      <header className="sticky top-[var(--workbench-header-height)] z-10 flex flex-wrap items-center gap-x-1 border-slate-200 border-b bg-slate-50 px-2 lg:justify-between lg:gap-2 lg:px-4 lg:py-3 dark:border-slate-800 dark:bg-slate-900">
+    <Card
+      as="article"
+      className="min-h-[320px] flex-1"
+      headerClassName="repository-file-header z-10 bg-canvas-overlay"
+      title={
+        <span
+          className="block min-w-0 leading-4"
+          title={model.selectedFilePath}
+        >
+          {model.selectedFileName &&
+            model.selectedFilePath !== model.selectedFileName && (
+              <span className="block truncate font-normal text-fg-muted text-xs leading-3.5">
+                {model.selectedFilePath.slice(
+                  0,
+                  -model.selectedFileName.length - 1,
+                )}
+              </span>
+            )}
+          <span className="block truncate">
+            {model.selectedFileName ?? model.selectedFilePath}
+          </span>
+        </span>
+      }
+      leading={
         <button
           type="button"
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:-outline-offset-2 lg:hidden"
+          className="glass-control grid size-8 shrink-0 place-items-center rounded-md lg:hidden [@media(pointer:coarse)]:size-11"
           aria-label={t('files.backToFiles')}
           title={t('files.backToFiles')}
           ref={model.backToFilesButton}
           onClick={model.browseFiles}
         >
-          <span
-            className="glass-control grid size-8 place-items-center rounded-md"
-            aria-hidden
-          >
-            <ArrowLeft className="size-4" />
-          </span>
+          <ArrowLeft className="size-4" aria-hidden="true" />
         </button>
-        <h3
-          className="min-w-0 flex-1 truncate font-semibold text-slate-700 text-sm dark:text-slate-300"
-          title={model.selectedFilePath}
-        >
-          <span className="lg:hidden">{model.selectedFileName}</span>
-          <span className="hidden lg:inline">{model.selectedFilePath}</span>
-        </h3>
-        <div className="ms-auto flex min-w-0 flex-wrap items-center gap-1 lg:gap-2">
+      }
+      actions={
+        <>
+          {fileUrl && (
+            <FileLink url={fileUrl} clipboard={model.linkClipboard} />
+          )}
           {!model.isImageFile && (
             <FileFind
               key={JSON.stringify([
@@ -62,16 +80,15 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
               ready={!model.isFileContentLoading && model.fileContent !== null}
               target={model.treeModel.fileSearchTarget}
               isMarkdown={model.isMarkdownFile && !showSource}
-              onOpen={model.searchModel.close}
             />
           )}
           <FileActions
             model={model}
             canToggleSource={model.isMarkdownFile && !forceSource}
           />
-        </div>
-      </header>
-
+        </>
+      }
+    >
       <div
         className="min-h-0 flex-1 overflow-auto overscroll-x-contain bg-white px-1 py-3 lg:p-4 dark:bg-gray-900"
         ref={model.fileViewerContent}
@@ -119,6 +136,6 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
           <SourceThreads model={model} threads={threads.atFile} />
         </div>
       )}
-    </article>
+    </Card>
   );
 });

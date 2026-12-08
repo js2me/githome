@@ -1,10 +1,20 @@
 import { CodePullRequest, Magnifier, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { useId } from 'react';
-import { t } from '@/shared/lib/i18n';
+import { type MessageKey, t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
+import { SearchScopes } from '@/shared/ui/search-scopes/ui';
 import { WorkbenchCommandTrigger } from '@/shared/ui/workbench/ui/components/command-trigger';
-import type { GithubNavigation } from '../../../../model/github/navigation/inbox';
+import type {
+  GithubNavigation,
+  GithubPaletteScope,
+} from '../../../../model/github/navigation/inbox';
+
+const labels: Record<GithubPaletteScope, MessageKey> = {
+  requests: 'common.mergeRequests',
+  files: 'common.files',
+  content: 'files.contents',
+};
 
 export const GithubPullNavigation = observer(
   ({ model }: { model: GithubNavigation }) => {
@@ -12,6 +22,8 @@ export const GithubPullNavigation = observer(
     const results = useId();
     const options = model.paletteOptions;
     const activeId = model.currentPaletteOption?.id;
+    const repositorySearch =
+      model.paletteScope !== 'requests' ? model.repositorySearch : null;
     const showingRecents = !model.draft.trim() && options.length > 0;
     const resultsLabel = t(
       showingRecents ? 'forge.recentPullRequests' : 'palette.results',
@@ -23,6 +35,7 @@ export const GithubPullNavigation = observer(
           ref={model.dialog}
           className="command-palette"
           aria-labelledby={title}
+          onClose={model.didClosePalette}
           onKeyDown={(event) => {
             if (
               event.nativeEvent.isComposing ||
@@ -60,7 +73,13 @@ export const GithubPullNavigation = observer(
               aria-controls={results}
               aria-activedescendant={activeId}
               aria-label={t('forge.jumpToPullRequest')}
-              placeholder={t('forge.jumpToPullRequest')}
+              placeholder={t(
+                model.paletteScope === 'files'
+                  ? 'palette.searchFiles'
+                  : model.paletteScope === 'content'
+                    ? 'palette.searchContents'
+                    : 'forge.jumpToPullRequest',
+              )}
               value={model.draft}
               onChange={(event) => model.setDraft(event.target.value)}
               autoComplete="off"
@@ -76,6 +95,16 @@ export const GithubPullNavigation = observer(
               <Xmark className="size-4" aria-hidden />
             </button>
           </div>
+          {model.paletteScopes.length > 1 && (
+            <SearchScopes
+              scopes={model.paletteScopes}
+              value={model.paletteScope}
+              labelFor={(scope) => t(labels[scope])}
+              onChange={model.setPaletteScope}
+              resultsId={results}
+              focusInput={() => model.input.current?.focus()}
+            />
+          )}
           <div className="palette-body">
             {showingRecents && (
               <p className="palette-group-label mx-1.5">{resultsLabel}</p>
@@ -118,9 +147,22 @@ export const GithubPullNavigation = observer(
                 );
               })}
             </div>
-            {!options.length && (
-              <p className="palette-message">{t('palette.noResults')}</p>
-            )}
+            <div role="status">
+              {repositorySearch?.error ? (
+                <p className="palette-message palette-error">
+                  {repositorySearch.error}
+                </p>
+              ) : repositorySearch?.search.loading ? (
+                <p className="palette-message">{t('common.loading')}</p>
+              ) : repositorySearch?.search.hint ? (
+                <p className="palette-message">
+                  {repositorySearch.search.hint}
+                </p>
+              ) : !options.length &&
+                (!repositorySearch || model.draft.trim()) ? (
+                <p className="palette-message">{t('palette.noResults')}</p>
+              ) : null}
+            </div>
           </div>
           <div className="palette-footer">
             <span className="palette-keys">
