@@ -11,6 +11,7 @@ import {
   parseEnvironmentsLocation,
 } from '@/shared/lib/gitlab/links/environments/environment';
 import { parseIssueLocation } from '@/shared/lib/gitlab/links/issue';
+import { parseMergeRequestsLocation } from '@/shared/lib/gitlab/links/merge-request';
 import { parsePipelineLocation } from '@/shared/lib/gitlab/links/pipeline';
 import { parseProjectLocation } from '@/shared/lib/gitlab/links/project';
 import type { MessageKey } from '@/shared/lib/i18n';
@@ -30,6 +31,7 @@ export async function openGitLabLink(
   const pipeline = parsePipelineLocation(link);
   const environment = parseEnvironmentLocation(link);
   const environments = parseEnvironmentsLocation(link);
+  const mergeRequests = parseMergeRequestsLocation(link);
   const issue = parseIssueLocation(link);
   const blob = parseBlobLocation(link);
   const commit = parseCommitLocation(link);
@@ -38,6 +40,7 @@ export async function openGitLabLink(
     pipeline ??
     environment ??
     environments ??
+    mergeRequests ??
     blob ??
     commit ??
     parseProjectLocation(link);
@@ -89,6 +92,18 @@ export async function openGitLabLink(
         await workspace.routes.environments.open(params, {
           mergeQuery: false,
           query: { ...accountQuery(connectionId), scope, search, folder, page },
+        });
+      } else if (mergeRequests) {
+        const { state, search, author, assignee } = mergeRequests;
+        await workspace.routes.mergeRequests.open(params, {
+          mergeQuery: false,
+          query: {
+            ...accountQuery(connectionId),
+            state,
+            q: search,
+            author,
+            assignee,
+          },
         });
       } else if (pipeline) {
         await workspace.routes.pipelines.open(params, {

@@ -1,4 +1,4 @@
-import { actionBound, computed, observable } from 'mobx';
+import { actionBound, computed, observable, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import type {
@@ -34,6 +34,11 @@ export const MR_FILTERS = [
     labelKey: 'review.closed2',
     emptyKey: 'review.noClosedMergeRequestsYet',
   },
+  {
+    id: 'all',
+    labelKey: 'issues.state.all',
+    emptyKey: 'review.noResultsMatchYourSearch',
+  },
 ] as const;
 
 type MrFilterId = (typeof MR_FILTERS)[number]['id'];
@@ -66,6 +71,14 @@ export class MrList {
 
   constructor(private params: MrListParams) {
     this.searchText = this.appliedSearch;
+    reaction(
+      () => this.appliedSearch,
+      (search) => {
+        clearTimeout(this.searchTimer);
+        this.searchText = search;
+      },
+      { signal: params.unmountSignal },
+    );
     params.unmountSignal.addEventListener(
       'abort',
       () => {
@@ -95,6 +108,7 @@ export class MrList {
             search: this.appliedSearch,
             filter,
             authorUsername: filter === 'mine' ? undefined : this.author,
+            assigneeUsername: filter === 'mine' ? undefined : this.assignee,
           };
         },
       });
@@ -105,7 +119,7 @@ export class MrList {
     };
     this.otherFilterQuery = createListQuery(() => {
       const { id } = this.activeFilter;
-      return id === 'merged' || id === 'closed' ? id : null;
+      return id === 'opened' || id === 'mine' ? null : id;
     });
     this.authorSearchQuery = createMergeRequestAuthorSearchQuery({
       globals: params.globals,
@@ -132,6 +146,24 @@ export class MrList {
   @computed
   get appliedAuthor() {
     return this.activeFilter.id === 'mine' ? undefined : this.author;
+  }
+
+  @computed
+  private get assignee() {
+    const assignee = this.params.globals.query.data.assignee;
+    return typeof assignee === 'string'
+      ? assignee.trim().replace(/^@/, '') || undefined
+      : undefined;
+  }
+
+  @computed
+  get appliedAssignee() {
+    return this.activeFilter.id === 'mine' ? undefined : this.assignee;
+  }
+
+  @actionBound
+  clearAssignee() {
+    this.params.globals.query.update({ assignee: null }, true);
   }
 
   @computed

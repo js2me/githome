@@ -45,6 +45,29 @@ describe('GitHome Chrome links', () => {
     expect(new URL(appLink(mr, 'open-mr')).searchParams.get('url')).toBe(mr);
   });
 
+  it('recognizes a project MR list in both modes', () => {
+    const bridge = 'chrome-extension://fixture/open.html';
+    const path = `${origin}/group/subgroup/project/-/merge_requests`;
+    const url = `${path}?sort=updated_desc&state=opened&assignee_username%5B%5D=alice&first_page_size=20`;
+    const group = `${origin}/groups/group/subgroup/-/merge_requests`;
+    for (const auto of [true, false]) {
+      const { addRules } = navigationRules(origin, auto, bridge);
+      const rule = addRules.find(({ id }) => id === 6)!;
+      const allow = addRules.find(({ action }) => action.type === 'allow')!;
+      const filter = new RegExp(rule.condition.regexFilter);
+      expect(filter.test(url)).toBe(true);
+      expect(filter.test(`${path}/`)).toBe(true);
+      expect(filter.test(`${path}/new`)).toBe(false);
+      expect(filter.test(`${path}/42`)).toBe(false);
+      expect(allow.priority).toBeGreaterThan(rule.priority);
+      expect(new RegExp(allow.condition.regexFilter).test(group)).toBe(true);
+      expect(new RegExp(allow.condition.regexFilter).test(url)).toBe(false);
+    }
+    expect(gitlabLinkKind(group, origin)).toBeNull();
+    expect(gitlabLinkKind(url, origin)).toBe('open-mr');
+    expect(new URL(appLink(url, 'open-mr')).searchParams.get('url')).toBe(url);
+  });
+
   it('opens individual pipelines directly or through the manual page', () => {
     const pipeline = `${origin}/group/sub/project/-/pipelines/987?ref=main#jobs`;
     const bridge = 'chrome-extension://fixture/open.html';
@@ -52,7 +75,7 @@ describe('GitHome Chrome links', () => {
     const manual = navigationRules(origin, false, bridge);
     const rule = automatic.addRules[1]!;
     const filter = new RegExp(rule.condition.regexFilter);
-    expect(automatic.removeRuleIds).toEqual([1, 2, 3, 4, 5]);
+    expect(automatic.removeRuleIds).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(rule.action.redirect.regexSubstitution).toBe('githome://open-pipeline?raw=\\0');
     expect(manual.addRules[1]?.action.redirect.regexSubstitution).toBe(`${bridge}?url=\\0`);
     expect(filter.test(pipeline)).toBe(true);

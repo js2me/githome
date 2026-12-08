@@ -43,10 +43,11 @@ export const createProjectMergeRequestListQuery = defineInfiniteGitlabQuery<
   {
     projectId: number;
     search: string;
-    filter: 'opened' | 'mine' | 'closed' | 'merged';
+    filter: 'opened' | 'mine' | 'closed' | 'merged' | 'all';
     authorUsername?: string;
+    assigneeUsername?: string;
   }
->(({ projectId, search, filter, authorUsername }) => {
+>(({ projectId, search, filter, authorUsername, assigneeUsername }) => {
   const iid = search.match(/^!?(\d+)$/)?.[1];
   const title = iid ? undefined : search || undefined;
 
@@ -55,7 +56,11 @@ export const createProjectMergeRequestListQuery = defineInfiniteGitlabQuery<
     query: {
       ...(filter === 'mine'
         ? { scope: 'created_by_me' }
-        : { state: filter, author_username: authorUsername }),
+        : {
+            state: filter,
+            author_username: authorUsername,
+            assignee_username: assigneeUsername,
+          }),
       'iids[]': iid,
       search: title,
       in: title ? 'title' : undefined,

@@ -1519,7 +1519,7 @@ if (mrListReactionsOnly) {
         from: Math.floor(right - 8),
         to: Math.ceil(left + 8),
         y: Math.round(top + height / 2),
-        singleRow: buttons.length === 4 && buttons.every(button => button.offsetTop === buttons[0].offsetTop),
+        singleRow: buttons.length === 5 && buttons.every(button => button.offsetTop === buttons[0].offsetTop),
         overflowsInside: group.scrollWidth > group.clientWidth && document.documentElement.scrollWidth <= innerWidth,
       };
     });
@@ -1546,9 +1546,13 @@ if (mrListReactionsOnly) {
     await waitForFilter('closed', 3);
     await waitForCounts();
     check('open and authored MR counts stay visible when switching tabs', true);
+    await swipe(page, layout.from, layout.y, layout.to, layout.y);
+    await waitForFilter('all', 4);
     check('the selected tab is brought into view', await page.$eval(filters, group =>
       group.scrollLeft > 0 &&
       group.lastElementChild.getBoundingClientRect().right <= group.getBoundingClientRect().right + 1));
+    await swipe(page, layout.to, layout.y, layout.from, layout.y);
+    await waitForFilter('closed', 3);
     await swipe(page, layout.to, layout.y, layout.from, layout.y);
     await waitForFilter('merged', 2);
     await swipe(page, layout.to, layout.y, layout.from, layout.y);
@@ -1567,6 +1571,23 @@ if (mrListReactionsOnly) {
     await page.type('main form[role="search"] input', '!2');
     await waitForCounts('1', '0');
     check('search updates both MR counts, including zero for the inactive tab', true);
+
+    await page.setViewport({ width: 1280, height: 800 });
+    await page.click('.workbench-command');
+    await page.waitForSelector('dialog[open][aria-labelledby="command-palette-title"]');
+    const filteredList = page.waitForRequest(request => {
+      const url = new URL(request.url());
+      return url.pathname.endsWith('/api/v4/projects/1/merge_requests') &&
+        url.searchParams.get('state') === 'all' &&
+        url.searchParams.get('assignee_username') === 'alice' &&
+        url.searchParams.get('search') === 'fix menu';
+    }, { timeout: 5000 });
+    await page.keyboard.type('https://gitlab.mock/group/alpha/-/merge_requests?state=all&assignee_username%5B%5D=alice&search=fix+menu');
+    await page.keyboard.press('Enter');
+    await filteredList;
+    await page.waitForFunction(() => location.pathname === '/repository/1/merge-requests' &&
+      document.querySelector('main form[role="search"] input')?.value === 'fix menu', { timeout: 5000 });
+    check('the project MR list opens from a GitLab link and applies the assignee and search', true);
     check('MR list reaction check has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {
     check('MR list reactions', false, [error.stack ?? String(error), ...pageErrors, ...consoleErrors].join('\n'));

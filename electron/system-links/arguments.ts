@@ -1,12 +1,12 @@
 import { parseBlobLocation } from "../../src/shared/lib/gitlab/links/blob";
 import { parseCommitLocation } from "../../src/shared/lib/gitlab/links/commits/commit";
 import { parseEnvironmentLocation, parseEnvironmentsLocation } from "../../src/shared/lib/gitlab/links/environments/environment";
-import { parseMergeRequestLocation } from "../../src/shared/lib/gitlab/links/merge-request";
+import { parseMergeRequestLocation, parseMergeRequestsLocation } from "../../src/shared/lib/gitlab/links/merge-request";
 import { parsePipelineLocation } from "../../src/shared/lib/gitlab/links/pipeline";
 import { parseProjectLocation } from "../../src/shared/lib/gitlab/links/project";
 
 const actions = {
-  "open-mr": parseMergeRequestLocation,
+  "open-mr": (url: string) => parseMergeRequestLocation(url) ?? parseMergeRequestsLocation(url),
   "open-pipeline": parsePipelineLocation,
   "open-project": parseProjectLocation,
   "open-file": parseBlobLocation,

@@ -4,7 +4,7 @@ import {
   parseWebUrl,
 } from "../../src/shared/lib/gitlab/links/gitlab-url";
 import { parseEnvironmentLocation, parseEnvironmentsLocation } from "../../src/shared/lib/gitlab/links/environments/environment";
-import { parseMergeRequestLocation } from "../../src/shared/lib/gitlab/links/merge-request";
+import { parseMergeRequestLocation, parseMergeRequestsLocation } from "../../src/shared/lib/gitlab/links/merge-request";
 import { matchGitlabProject } from "../../src/shared/lib/gitlab/links/project";
 import type { SystemLinksState } from "../../src/shared/lib/system-links/types";
 import type { LinkPlatform, WebScheme } from "./platform";
@@ -128,7 +128,7 @@ export class SystemLinkRouter {
 
   async shouldOpenGitlabLink(input: string) {
     const platform = this.platform;
-    const location = parseMergeRequestLocation(input) ?? parseEnvironmentLocation(input) ?? parseEnvironmentsLocation(input);
+    const location = parseMergeRequestLocation(input) ?? parseMergeRequestsLocation(input) ?? parseEnvironmentLocation(input) ?? parseEnvironmentsLocation(input);
     if (!platform || !location ||
       !this.settings.gitlabs.some((base) => matchGitlabProject(location, base))) return false;
     const scheme = location.origin.startsWith("https:") ? "https" : "http";

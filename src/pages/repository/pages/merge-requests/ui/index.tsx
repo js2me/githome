@@ -14,6 +14,9 @@ export const MergeRequestsPage = withViewModel(
   ({ model }) => {
     const { mrList } = model;
     if (!mrList) return null;
+    const filtered = Boolean(
+      mrList.appliedSearch || mrList.appliedAuthor || mrList.appliedAssignee,
+    );
 
     return (
       <section
@@ -109,6 +112,17 @@ export const MergeRequestsPage = withViewModel(
               {mrList.activeFilter.id !== 'mine' && (
                 <AuthorFilter model={mrList} />
               )}
+              {mrList.appliedAssignee && (
+                <button
+                  className="glass-control flex h-10 items-center gap-2 rounded-md px-3 text-sm"
+                  type="button"
+                  title={t('pipelines.clearFilters')}
+                  onClick={mrList.clearAssignee}
+                >
+                  {t('review.assignee')} @{mrList.appliedAssignee}
+                  <Xmark width={14} height={14} aria-hidden />
+                </button>
+              )}
             </div>
           </div>
 
@@ -127,14 +141,10 @@ export const MergeRequestsPage = withViewModel(
                 className="grid size-11 place-items-center rounded-md bg-[var(--glass-control)] text-fg-muted"
                 aria-hidden
               >
-                {mrList.appliedSearch || mrList.appliedAuthor ? (
-                  <Magnifier />
-                ) : (
-                  <CodePullRequest />
-                )}
+                {filtered ? <Magnifier /> : <CodePullRequest />}
               </span>
               <p className="font-semibold text-sm">
-                {mrList.appliedSearch || mrList.appliedAuthor
+                {filtered
                   ? t('review.noResultsMatchYourSearch')
                   : t(mrList.activeFilter.emptyKey)}
               </p>

@@ -35,6 +35,15 @@ describe("githome://", () => {
     expect(readGitHomeLink(`githome://open-mr?raw=${mr.replace("https:", "http:")}`)).toBe("");
   });
 
+  it("accepts the project MR list from Chrome in either mode", () => {
+    const list = "https://gitlab.example.com/team/sub/project/-/merge_requests/?state=opened&assignee_username%5B%5D=alice";
+    expect(readGitHomeLink(`githome://open-mr?raw=${list}`)).toBe(list);
+    expect(readGitHomeLink(`githome://open-mr?url=${encodeURIComponent(list)}`)).toBe(list);
+    expect(isSupportedGitlabLink(list)).toBe(true);
+    expect(readGitHomeLink(`githome://open-mr?raw=${list.replace("team/sub/project", "groups/team")}`)).toBe("");
+    expect(readGitHomeLink(`githome://open-mr?raw=${list.replace("/?state", "/new?state")}`)).toBe("");
+  });
+
   it("accepts a pipeline through Chrome and the manual opening page", () => {
     const pipeline = "https://gitlab.example.com/group/nested/project/-/pipelines/987?ref=main#jobs";
     expect(readGitHomeLink(`githome://open-pipeline?raw=${pipeline}`)).toBe(pipeline);

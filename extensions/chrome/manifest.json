@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GitHome",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Открывает проекты, файлы, коммиты, merge requests, пайплайны и окружения из выбранного GitLab в GitHome.",
   "permissions": ["storage", "declarativeNetRequestWithHostAccess", "scripting"],
   "optional_host_permissions": ["https://*/*"],

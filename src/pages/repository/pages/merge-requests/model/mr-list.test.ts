@@ -178,6 +178,24 @@ describe('MrList pagination', () => {
     });
   });
 
+  it('uses the assignee and all states from an incoming list link until cleared', () => {
+    const list = createList(
+      '/repository/1/merge-requests?state=all&assignee=alice',
+    );
+    const getParams = vi.mocked(createInfiniteGitlabQuery).mock.lastCall![0]
+      .params;
+    expect(list.activeFilter.id).toBe('all');
+    expect(list.appliedAssignee).toBe('alice');
+    expect(getParams()).toMatchObject({
+      query: { state: 'all', assignee_username: 'alice' },
+    });
+    list.clearAssignee();
+    expect(list.appliedAssignee).toBeUndefined();
+    expect(getParams()).toMatchObject({
+      query: { state: 'all', assignee_username: undefined },
+    });
+  });
+
   it('keeps independent counts for the open and authored lists on any tab', () => {
     const opened = { ...query };
     const mine: typeof query = {

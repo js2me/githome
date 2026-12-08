@@ -1,3 +1,6 @@
+const mrListPath = '/(?:[^/?#]+/){2,}-/merge_requests/?';
+const groupMrListPath = '/groups/(?:[^/?#]+/)+-/merge_requests/?';
+const groupMrList = new RegExp(`^${groupMrListPath}$`);
 const mrPath = '/(?:[^/?#]+/){2,}-/merge_requests/[1-9][0-9]*(?:/[^?#]*)?';
 const pipelinePath = '/(?:[^/?#]+/){2,}-/pipelines/[1-9][0-9]*/?';
 const blobPath = '/(?:[^/?#]+/){2,}-/blob/[^/?#]+(?:/[^/?#]+)+';
@@ -9,7 +12,9 @@ const linkKinds = [
   { id: 3, action: 'open-file', path: blobPath },
   { id: 4, action: 'open-environment', path: environmentPath },
   { id: 5, action: 'open-commit', path: commitPath },
+  { id: 6, action: 'open-mr', path: mrListPath },
 ].map((kind) => ({ ...kind, pattern: new RegExp(`^${kind.path}$`) }));
+const groupMrListRuleId = 7;
 
 export const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -31,7 +36,8 @@ export const permissionPattern = (origin) => `https://${new URL(origin).hostname
 export function gitlabLinkKind(input, origin) {
   try {
     const url = new URL(input);
-    if (url.protocol !== 'https:' || url.username || url.password || url.origin !== origin) return null;
+    if (url.protocol !== 'https:' || url.username || url.password || url.origin !== origin ||
+      groupMrList.test(url.pathname)) return null;
     return linkKinds.find(({ pattern }) => pattern.test(url.pathname))?.action ?? null;
   } catch {
     return null;
@@ -41,9 +47,14 @@ export function gitlabLinkKind(input, origin) {
 export const appLink = (url, kind) => `githome://${kind}?url=${encodeURIComponent(url)}`;
 
 export function navigationRules(origin, auto, bridge) {
+  const condition = (path) => ({
+    regexFilter: `^${escapeRegex(origin)}${path}(?:[?#].*)?$`,
+    resourceTypes: ['main_frame'],
+    isUrlFilterCaseSensitive: true,
+  });
   return {
-    removeRuleIds: linkKinds.map(({ id }) => id),
-    addRules: origin ? linkKinds.map(({ id, action, path }) => ({
+    removeRuleIds: [...linkKinds.map(({ id }) => id), groupMrListRuleId],
+    addRules: origin ? [...linkKinds.map(({ id, action, path }) => ({
       id,
       priority: 1,
       action: {
@@ -51,12 +62,13 @@ export function navigationRules(origin, auto, bridge) {
         // Chrome inserts the original URL verbatim, so the app reads everything after raw=.
         redirect: { regexSubstitution: auto ? `githome://${action}?raw=\\0` : `${bridge}?url=\\0` },
       },
-      condition: {
-        regexFilter: `^${escapeRegex(origin)}${path}(?:[?#].*)?$`,
-        resourceTypes: ['main_frame'],
-        isUrlFilterCaseSensitive: true,
-      },
-    })) : [],
+      condition: condition(path),
+    })), {
+      id: groupMrListRuleId,
+      priority: 2,
+      action: { type: 'allow' },
+      condition: condition(groupMrListPath),
+    }] : [],
   };
 }
 

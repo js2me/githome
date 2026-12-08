@@ -8,6 +8,52 @@ vi.mock('@/shared/api/gitlab/queries/projects/cache', () => ({
 }));
 
 describe('openGitLabLink', () => {
+  it('opens the project MR list on the matching account with its filters', async () => {
+    const connection = {
+      id: 'corp',
+      gitlabUrl: 'https://gitlab.example.com',
+      gitToken: 'fixture',
+    };
+    const open = vi.fn();
+    const beforeNavigate = vi.fn();
+    const signal = new AbortController().signal;
+    const workspace = {
+      stores: { settings: { activeId: null, connections: [connection] } },
+      navigation: { mergeRequests: { rememberReviewPosition: vi.fn() } },
+      routes: { mergeRequests: { open } },
+    } as unknown as Workspace;
+    vi.mocked(fetchCachedProject).mockResolvedValue({ id: 31 } as Awaited<
+      ReturnType<typeof fetchCachedProject>
+    >);
+
+    await openGitLabLink(
+      workspace,
+      `${connection.gitlabUrl}/team/sub/project/-/merge_requests?state=opened&assignee_username%5B%5D=alice&author_username=bob&search=fix+menu`,
+      signal,
+      beforeNavigate,
+    );
+
+    expect(fetchCachedProject).toHaveBeenCalledWith(
+      connection,
+      'team/sub/project',
+      signal,
+    );
+    expect(beforeNavigate).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledWith(
+      { projectId: '31' },
+      {
+        mergeQuery: false,
+        query: {
+          account: 'corp',
+          state: 'opened',
+          q: 'fix menu',
+          author: 'bob',
+          assignee: 'alice',
+        },
+      },
+    );
+  });
+
   it('opens the commit details in the repository on the matching GitLab account', async () => {
     const connection = {
       id: 'corp',

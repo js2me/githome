@@ -44,6 +44,7 @@ describe("system link routing", () => {
     expect(await router.shouldOpenGitlabLink(mr)).toBe(false);
     expect(await router.setEnabled(true)).toEqual({ available: true, enabled: true });
     expect(await router.shouldOpenGitlabLink(`${mr}/diffs?view=parallel#note_6`)).toBe(true);
+    expect(await router.shouldOpenGitlabLink(mr.replace('/155', '?state=opened'))).toBe(true);
     const environment = mr.replace("merge_requests/155", "environments/462497?tab=deployment-history");
     expect(await router.shouldOpenGitlabLink(environment)).toBe(true);
     for (const url of [
