@@ -227,26 +227,7 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
 
     const layout = this.parentViewModel;
     const repo = layout.repositoryBreadcrumb?.path_with_namespace;
-    const shortcuts: Option[] = [
-      {
-        id: 'home',
-        kind: 'home',
-        title: t('palette.home'),
-        run: layout.openHome,
-      },
-      {
-        id: 'settings',
-        kind: 'settings',
-        title: t('settings.title'),
-        run: () => layout.openSettings(),
-      },
-      {
-        id: 'accounts',
-        kind: 'team',
-        title: t('settings.accounts'),
-        run: layout.openAccountsSettings,
-      },
-    ];
+    const shortcuts: Option[] = [];
     if (
       (routes.repository.isOpened || routes.repository.hasOpenedChildren) &&
       layout.projectIdParam
@@ -310,6 +291,27 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
         },
       );
     }
+
+    shortcuts.push(
+      {
+        id: 'home',
+        kind: 'home',
+        title: t('palette.home'),
+        run: layout.openHome,
+      },
+      {
+        id: 'settings',
+        kind: 'settings',
+        title: t('settings.title'),
+        run: () => layout.openSettings(),
+      },
+      {
+        id: 'accounts',
+        kind: 'team',
+        title: t('settings.accounts'),
+        run: layout.openAccountsSettings,
+      },
+    );
 
     const projectGroup: OptionGroup = {
       title: term ? 'home.projects' : 'home.starred',
