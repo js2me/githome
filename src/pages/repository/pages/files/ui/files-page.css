@@ -10,6 +10,11 @@
   top: var(--workbench-header-height);
 }
 
+/* Keep highlight repaints in the file layer, separate from the surrounding UI. */
+.repository-file-header:has([data-file-find-panel]) + .repository-file-content {
+  will-change: transform;
+}
+
 @media (width >= 64rem) {
   .repository-file-header {
     top: calc(var(--workbench-header-height) + 1rem);

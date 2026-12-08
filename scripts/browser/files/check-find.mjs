@@ -15,6 +15,33 @@ export async function checkFileFind({ page, base, check, filePath }) {
     await page.waitForSelector('[data-source-line-code="1"] span');
     await page.click('main button[aria-label="Найти в файле"]');
     await page.waitForFunction(selector => document.activeElement === document.querySelector(selector), {}, input);
+    check('An open file search isolates source painting from the rest of the page',
+      await page.$eval('.repository-file-content', content => getComputedStyle(content).willChange === 'transform'));
+
+    await page.type(input, 't');
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent.startsWith('1/'), {}, output);
+    const activeMatch = await page.$eval(input, field => {
+      const scrollBy = window.scrollBy;
+      let scrolls = 0;
+      window.scrollBy = (...args) => {
+        scrolls++;
+        scrollBy.apply(window, args);
+      };
+      try {
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        return {
+          scrolls,
+          line: [...CSS.highlights.get('githome-file-find-current')][0]
+            .startContainer.parentElement.closest('[data-source-line-code]')?.dataset.sourceLineCode,
+        };
+      } finally {
+        window.scrollBy = scrollBy;
+      }
+    });
+    check('Moving between visible file matches does not request a page scroll',
+      activeMatch.line === '1' && activeMatch.scrolls === 0, JSON.stringify(activeMatch));
+
+    await page.locator(input).fill('');
     await page.type(input, 'platform.set');
     await waitForCount('1/2');
     await page.keyboard.press('Enter');
@@ -51,12 +78,14 @@ export async function checkFileFind({ page, base, check, filePath }) {
     await waitForCount('2501/2501');
     check('File search counts and navigates all matches while bounding the painted ranges',
       await page.evaluate(() =>
-        CSS.highlights.get('githome-file-find').size < 2501 &&
+        CSS.highlights.get('githome-file-find').size <= 128 &&
         [...CSS.highlights.get('githome-file-find-current')][0].toString() === 'zz'));
 
     await page.keyboard.press('Escape');
     check('File search clears highlights on Escape',
       !await page.$(input) && await page.evaluate(() => !CSS.highlights.has('githome-file-find')));
+    check('Closing file search releases the separate paint layer',
+      await page.$eval('.repository-file-content', content => getComputedStyle(content).willChange === 'auto'));
   } catch (error) {
     check('File search with an inline Codex thread', false, String(error));
   } finally {

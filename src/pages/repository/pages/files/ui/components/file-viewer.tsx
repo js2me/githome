@@ -90,7 +90,7 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
       }
     >
       <div
-        className="min-h-0 flex-1 overflow-auto overscroll-x-contain bg-white px-1 py-3 lg:p-4 dark:bg-gray-900"
+        className="repository-file-content min-h-0 flex-1 overflow-auto overscroll-x-contain bg-white px-1 py-3 lg:p-4 dark:bg-gray-900"
         ref={model.fileViewerContent}
       >
         {model.isFileContentLoading && (

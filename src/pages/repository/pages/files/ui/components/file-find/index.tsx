@@ -25,7 +25,10 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
         {label}
       </button>
       {model.isOpen && (
-        <div className="glass-overlay absolute inset-x-2 top-full z-10 mt-1 flex flex-wrap items-center gap-2 rounded-lg p-2 sm:start-auto">
+        <div
+          className="glass-overlay absolute inset-x-2 top-full z-10 mt-1 flex flex-wrap items-center gap-2 rounded-lg p-2 sm:start-auto"
+          data-file-find-panel=""
+        >
           <input
             aria-label={label}
             className="glass-input w-36 rounded-md px-2 py-1 text-sm"

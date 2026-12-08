@@ -132,37 +132,41 @@ export function findTextMatches(
 
 export function scrollToMatch(range: Range) {
   const scrollingElement = document.scrollingElement;
+  let match = range.getBoundingClientRect();
   let parent = range.startContainer.parentElement;
   while (parent && parent !== scrollingElement) {
     const { overflowX, overflowY } = getComputedStyle(parent);
-    const scrollX =
-      /auto|scroll/.test(overflowX) && parent.scrollWidth > parent.clientWidth;
-    const scrollY =
-      /auto|scroll/.test(overflowY) &&
-      parent.scrollHeight > parent.clientHeight;
-    if (scrollX || scrollY) {
-      const match = range.getBoundingClientRect();
+    const clipsX = /^(auto|scroll)$/.test(overflowX);
+    const clipsY = /^(auto|scroll)$/.test(overflowY);
+    if (clipsX || clipsY) {
       const box = parent.getBoundingClientRect();
-      if (scrollX && (match.left < box.left || match.right > box.right)) {
-        parent.scrollLeft += match.left - box.left - parent.clientWidth / 4;
-      }
-      if (scrollY && (match.top < box.top || match.bottom > box.bottom)) {
-        parent.scrollTop += match.top - box.top - parent.clientHeight / 2;
+      const left =
+        clipsX &&
+        (match.left < box.left || match.right > box.right) &&
+        parent.scrollWidth > parent.clientWidth
+          ? match.left - box.left - parent.clientWidth / 4
+          : 0;
+      const top =
+        clipsY &&
+        (match.top < box.top || match.bottom > box.bottom) &&
+        parent.scrollHeight > parent.clientHeight
+          ? match.top - box.top - parent.clientHeight / 2
+          : 0;
+      if (left || top) {
+        parent.scrollBy({ left, top, behavior: 'instant' });
+        match = range.getBoundingClientRect();
       }
     }
     parent = parent.parentElement;
   }
 
-  const rect = range.getBoundingClientRect();
-  window.scrollBy({
-    top:
-      rect.top < 85 || rect.bottom > window.innerHeight - 24
-        ? rect.top - window.innerHeight / 2
-        : 0,
-    left:
-      rect.left < 0 || rect.right > window.innerWidth
-        ? rect.left - window.innerWidth / 4
-        : 0,
-    behavior: 'instant',
-  });
+  const top =
+    match.top < 85 || match.bottom > window.innerHeight - 24
+      ? match.top - window.innerHeight / 2
+      : 0;
+  const left =
+    match.left < 0 || match.right > window.innerWidth
+      ? match.left - window.innerWidth / 4
+      : 0;
+  if (left || top) window.scrollBy({ left, top, behavior: 'instant' });
 }

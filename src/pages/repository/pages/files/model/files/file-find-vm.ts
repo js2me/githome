@@ -13,8 +13,8 @@ import {
 const allMatches = 'githome-file-find';
 const currentMatch = 'githome-file-find-current';
 const searchDelay = 120;
-// Large highlight sets make Chromium repaint the entire matching document.
-const highlightBatchSize = 1000;
+// Chromium revalidates the registered ranges when the active highlight changes.
+const highlightBatchSize = 128;
 
 interface FileFindPayload {
   content: () => HTMLDivElement | null;
@@ -106,7 +106,7 @@ export class FileFindVM extends VM<FileFindPayload> {
     this.isOpen = true;
     cancelAnimationFrame(this.focusFrame);
     this.focusFrame = requestAnimationFrame(() => {
-      this.input.current?.focus();
+      this.input.current?.focus({ preventScroll: true });
       this.input.current?.select();
     });
   }
@@ -170,6 +170,8 @@ export class FileFindVM extends VM<FileFindPayload> {
       return;
     }
     const match = results.rangeAt(this.index);
+    // Read the match geometry before changing the document's highlights.
+    scrollToMatch(match);
     if (CSS.highlights) {
       const batch = Math.floor(this.index / highlightBatchSize);
       if (batch !== this.highlightedBatch) {
@@ -184,6 +186,5 @@ export class FileFindVM extends VM<FileFindPayload> {
       highlight.priority = 1;
       CSS.highlights.set(currentMatch, highlight);
     }
-    scrollToMatch(match);
   }
 }
