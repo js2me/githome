@@ -44,7 +44,8 @@ export interface AppUpdateState {
 export interface AppUpdateApi {
   getState(): Promise<AppUpdateState>;
   check(): Promise<void>;
-  downgrade(): Promise<void>;
+  listRollbackVersions(): Promise<string[]>;
+  downgrade(version: string): Promise<void>;
   download(): Promise<void>;
   install(): Promise<void>;
   subscribe(listener: (state: AppUpdateState) => void): () => void;

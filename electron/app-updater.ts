@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from "electron";
 import updater from "electron-updater";
 import type { AppUpdateState } from "../src/shared/lib/app-update/types";
-import { findPreviousRelease, githubFeed } from "./app-update/previous-release";
+import { githubFeed, listRollbackReleases } from "./app-update/rollback-releases";
 
 export function setupAppUpdater(getAppOrigin: () => string | undefined) {
   const autoUpdater = process.platform === "linux" && process.env.APPIMAGE
@@ -9,18 +9,22 @@ export function setupAppUpdater(getAppOrigin: () => string | undefined) {
     : updater.autoUpdater;
   const version = app.getVersion();
   const canDowngrade = app.isPackaged;
+  const manifest = process.platform === "linux"
+    ? `latest-linux${process.arch === "x64" ? "" : `-${process.arch}`}.yml`
+    : process.platform === "darwin" ? "latest-mac.yml" : "latest.yml";
+  let rollbackFeeds = new Map<string, string>();
   let state: AppUpdateState = { status: "idle", version, canDowngrade };
 
   const isAppUrl = (url: string) =>
     URL.canParse(url) && new URL(url).origin === getAppOrigin();
 
-  const handle = (name: string, callback: () => AppUpdateState | void | Promise<void>) => {
-    ipcMain.handle(`app-update:${name}`, (event: IpcMainInvokeEvent) => {
+  const handle = <T>(name: string, callback: (argument: unknown) => T) => {
+    ipcMain.handle(`app-update:${name}`, (event: IpcMainInvokeEvent, argument: unknown) => {
       const frame = event.senderFrame;
       if (!frame || frame !== event.sender.mainFrame || !isAppUrl(frame.url)) {
         throw new Error("App updates are only available in the GitHome window.");
       }
-      return callback();
+      return callback(argument);
     });
   };
 
@@ -78,24 +82,19 @@ export function setupAppUpdater(getAppOrigin: () => string | undefined) {
     }
   };
 
-  const check = async (isDowngrade: boolean) => {
+  const check = async (target?: { version: string; feedUrl: string }) => {
     if (["checking", "downloading", "ready", "installing"].includes(state.status)) return;
     if (!app.isPackaged) {
       setState({ status: "manual", messageKey: "updates.desktopPackagedOnly" });
       return;
     }
 
+    const isDowngrade = target !== undefined;
     setState({ status: "checking", isDowngrade });
     try {
-      const previous = isDowngrade ? await findPreviousRelease(version) : undefined;
-      if (isDowngrade && !previous) {
-        setState({ status: "manual", messageKey: "updates.noPreviousRelease" });
-        return;
-      }
+      const result = await checkFeed(target?.feedUrl);
 
-      const result = await checkFeed(previous?.feedUrl);
-
-      if (previous && (!result?.isUpdateAvailable || result.updateInfo.version !== previous.version)) {
+      if (target && (!result?.isUpdateAvailable || result.updateInfo.version !== target.version)) {
         setState({ status: "manual", messageKey: "updates.noPreviousRelease" });
         return;
       }
@@ -112,8 +111,18 @@ export function setupAppUpdater(getAppOrigin: () => string | undefined) {
   };
 
   handle("get-state", () => state);
-  handle("check", () => check(false));
-  handle("downgrade", () => check(true));
+  handle("check", () => check());
+  handle("rollback-versions", async () => {
+    if (!app.isPackaged) return [];
+    const releases = await listRollbackReleases(version, manifest);
+    rollbackFeeds = new Map(releases.map(({ version, feedUrl }) => [version, feedUrl]));
+    return [...rollbackFeeds.keys()];
+  });
+  handle("downgrade", (target) => {
+    const feedUrl = typeof target === "string" ? rollbackFeeds.get(target) : undefined;
+    if (typeof target !== "string" || !feedUrl) throw new Error("Unavailable rollback version.");
+    return check({ version: target, feedUrl });
+  });
 
   handle("download", async () => {
     if (state.status !== "available") return;

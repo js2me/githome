@@ -16,6 +16,7 @@ export const Select = withPropsViewModel(SelectVM, ({ model }) => {
     primaryAction,
     feedback,
     className,
+    triggerClassName,
     size = 'm',
     disabled = false,
     menuAlign = 'end',
@@ -70,12 +71,16 @@ export const Select = withPropsViewModel(SelectVM, ({ model }) => {
           tabIndex={disabled ? -1 : undefined}
           title={primaryAction ? menuLabel : undefined}
           className={cn(
-            'glass-control flex list-none items-center justify-center font-medium text-xs [&::-webkit-details-marker]:hidden',
-            compact
-              ? 'min-w-5 gap-1 py-0.5 group-open/select:border-[var(--glass-accent)] group-open/select:bg-[var(--glass-selected)] group-open/select:text-[var(--glass-accent)]'
-              : 'min-h-7 min-w-7 gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11',
+            'glass-control flex list-none items-center justify-center [&::-webkit-details-marker]:hidden',
+            triggerClassName ??
+              cn(
+                'font-medium text-xs',
+                compact
+                  ? 'min-w-5 gap-1 py-0.5 group-open/select:border-[var(--glass-accent)] group-open/select:bg-[var(--glass-selected)] group-open/select:text-[var(--glass-accent)]'
+                  : 'min-h-7 min-w-7 gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11',
+                primaryAction ? 'rounded-e-md border-s-0' : 'rounded-md px-2',
+              ),
             disabled && 'cursor-not-allowed opacity-50',
-            primaryAction ? 'rounded-e-md border-s-0' : 'rounded-md px-2',
           )}
           ref={model.trigger}
           onClick={model.onTriggerClick}

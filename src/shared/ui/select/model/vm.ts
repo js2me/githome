@@ -41,6 +41,7 @@ type SelectPayload = {
   openOnHover?: boolean;
   feedback?: string;
   className?: string;
+  triggerClassName?: string;
 };
 
 export class SelectVM extends VM<SelectPayload> {

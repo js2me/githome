@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { releasesUrl } from '@/shared/lib/app-update/github-release';
 import type { AppUpdateStatus } from '@/shared/lib/app-update/types';
 import { type MessageKey, t } from '@/shared/lib/i18n';
+import { Select } from '@/shared/ui/select/ui';
 import type { AppUpdates } from '../../model/app-updates';
 
 const updateActions: Partial<Record<AppUpdateStatus, MessageKey>> = {
@@ -23,6 +24,31 @@ export const AppUpdatePanel = observer(({ model }: { model: AppUpdates }) => {
     canDowngrade,
     isDowngrade,
   } = model.state;
+  const { rollbackVersions } = model;
+  const rollbackOptions =
+    typeof rollbackVersions !== 'string' && rollbackVersions.length > 0
+      ? rollbackVersions.map((target) => ({
+          id: target,
+          label: target,
+          selected: isDowngrade && nextVersion === target,
+          onSelect: () => void model.downgrade(target),
+        }))
+      : [
+          {
+            id: 'status',
+            label: (
+              <span role="status" className="max-w-36 whitespace-normal">
+                {t(
+                  rollbackVersions === 'error'
+                    ? 'updates.downgradeFetchFailed'
+                    : rollbackVersions === 'loading'
+                      ? 'updates.checkingGithubReleases'
+                      : 'updates.noPreviousRelease',
+                )}
+              </span>
+            ),
+          },
+        ];
   const statusText = messageKey
     ? t(messageKey)
     : {
@@ -108,15 +134,16 @@ export const AppUpdatePanel = observer(({ model }: { model: AppUpdates }) => {
                   ? t('updates.downloadPreviousVersion')
                   : t(updateActions[status] ?? 'updates.checkForUpdates')}
             </button>
-            {canDowngrade && status !== 'ready' && !isDowngrade && (
-              <button
-                type="button"
+            {canDowngrade && status !== 'ready' && (
+              <Select
+                menuLabel={t('updates.downgrade')}
+                menuAlign="start"
+                size="s"
+                triggerClassName="gap-1.5 rounded-lg px-3.5 py-2 font-semibold text-sm"
                 disabled={model.isBusy}
-                onClick={() => void model.downgrade()}
-                className="glass-control rounded-lg px-3.5 py-2 font-semibold text-sm"
-              >
-                {t('updates.downgrade')}
-              </button>
+                onOpenChange={model.loadRollbackVersions}
+                options={rollbackOptions}
+              />
             )}
             <a
               href={releasesUrl}

@@ -7,10 +7,11 @@ interface Release {
   tag_name: string;
   draft: boolean;
   prerelease: boolean;
+  assets: { name: string }[];
 }
 
-export async function findPreviousRelease(version: string) {
-  let previousTag: string | undefined;
+export async function listRollbackReleases(version: string, manifest: string) {
+  const tags = new Map<string, string>();
   for (let page = 1; ; page++) {
     const response = await fetch(
       `https://api.github.com/repos/${repository}/releases?per_page=100&page=${page}`,
@@ -26,19 +27,20 @@ export async function findPreviousRelease(version: string) {
       if (
         !release.draft && !release.prerelease &&
         compareStableVersions(tag, version) === -1 &&
-        (!previousTag || compareStableVersions(tag, previousTag) === 1)
+        release.assets.some(({ name }) => name === manifest)
       ) {
-        previousTag = tag;
+        tags.set(tag.replace(/^v/, ""), tag);
       }
     }
 
     if (!response.headers.get("link")?.includes('rel="next"')) break;
   }
 
-  if (previousTag) {
-    return {
-      version: previousTag.replace(/^v/, ""),
-      feedUrl: `https://github.com/${repository}/releases/download/${previousTag}/`,
-    };
-  }
+  return [...tags]
+    .sort(([left], [right]) => compareStableVersions(right, left) ?? 0)
+    .slice(0, 10)
+    .map(([version, tag]) => ({
+      version,
+      feedUrl: `https://github.com/${repository}/releases/download/${tag}/`,
+    }));
 }

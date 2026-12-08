@@ -39,6 +39,10 @@ export class AppUpdates {
   };
   @observable accessor isInitializing = true;
   @observable accessor isInvoking = false;
+  @observableRef accessor rollbackVersions:
+    | 'loading'
+    | 'error'
+    | readonly string[] = [];
 
   readonly isAndroid =
     Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
@@ -93,12 +97,12 @@ export class AppUpdates {
     if (this.isBusy) return;
     const { status, version, nextVersion } = this.state;
     if (this.desktop) {
-      return this.performDesktop(
+      return this.performDesktop((desktop) =>
         status === 'ready'
-          ? 'install'
+          ? desktop.install()
           : status === 'available'
-            ? 'download'
-            : 'check',
+            ? desktop.download()
+            : desktop.check(),
       );
     }
     this.isInvoking = true;
@@ -168,22 +172,45 @@ export class AppUpdates {
   }
 
   @actionBound
-  async downgrade() {
+  async loadRollbackVersions(open: boolean) {
+    const desktop = this.desktop;
+    if (
+      !open ||
+      !desktop ||
+      !this.state.canDowngrade ||
+      this.rollbackVersions === 'loading'
+    )
+      return;
+
+    this.rollbackVersions = 'loading';
+    try {
+      const versions = await desktop.listRollbackVersions();
+      runInAction(() => {
+        this.rollbackVersions = versions;
+      });
+    } catch {
+      runInAction(() => {
+        this.rollbackVersions = 'error';
+      });
+    }
+  }
+
+  @actionBound
+  async downgrade(version: string) {
     if (this.isBusy || !this.state.canDowngrade) return;
-    await this.performDesktop('downgrade');
+    await this.performDesktop((desktop) => desktop.downgrade(version), true);
   }
 
   private async performDesktop(
-    command: keyof Pick<
-      AppUpdateApi,
-      'check' | 'downgrade' | 'download' | 'install'
-    >,
+    operation: (desktop: AppUpdateApi) => Promise<void>,
+    rollback = false,
   ) {
-    if (!this.desktop) return;
+    const desktop = this.desktop;
+    if (!desktop) return;
     this.isInvoking = true;
     try {
-      await this.desktop[command]();
-      this.setState(await this.desktop.getState());
+      await operation(desktop);
+      this.setState(await desktop.getState());
     } catch {
       const { version, canDowngrade, isDowngrade } = this.state;
       this.setState({
@@ -191,7 +218,7 @@ export class AppUpdates {
         version,
         canDowngrade,
         messageKey:
-          command === 'downgrade' || isDowngrade
+          rollback || isDowngrade
             ? 'updates.downgradeFetchFailed'
             : 'updates.couldNotUpdateGithomeCheckYourConnection',
       });
