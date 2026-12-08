@@ -8,6 +8,7 @@ import {
   FORGE_PULL_REQUEST_NAV_KIND,
   type ForgePullRequestNavItem,
   type ForgePullRequestTarget,
+  type ForgeRepositoryTabTarget,
   isForgePullRequestNavItem,
 } from '../workspace-tab';
 
@@ -150,7 +151,7 @@ export class ForgeNavAdapter {
     );
   }
 
-  selectRepository({ connectionId, owner, repo }: ForgePullRequestTarget) {
+  selectRepository({ connectionId, owner, repo }: ForgeRepositoryTabTarget) {
     void this.workspace.routes.forgeRepository.open(
       { connectionId, owner, repo },
       { mergeQuery: false },

@@ -670,7 +670,8 @@ try {
       await draft.fill('A draft for PR #7');
       await openGithub('octo/demo#8');
       await byText('//main//h1', 'Second review').wait();
-      assert.equal(await page.$$eval('.workbench-tabs .workbench-item-tab', (tabs) => tabs.length), 2);
+      assert.equal(await page.$$eval('.workbench-tabs .workbench-item-tab', (tabs) => tabs.length), 3);
+      await page.waitForSelector('.workbench-tab-target[title="octo/demo · Files"]:not([aria-current])');
       assert.equal(await page.$('.mr-overview-content textarea'), null);
       await page.keyboard.down('Control');
       await page.keyboard.down('Shift');
@@ -976,7 +977,8 @@ try {
   await page.waitForFunction(() => location.pathname.endsWith('/octo/demo/pull-requests/7'));
   await openProviderTab('team/demo');
   await page.waitForFunction(() => location.pathname.endsWith('/team/demo/pull-requests/7'));
-  assert.equal(await page.$$eval('.workbench-item-tab', (tabs) => tabs.length), 2);
+  assert.equal(await page.$$eval('.workbench-item-tab', (tabs) => tabs.length), 3);
+  await page.waitForSelector('.workbench-tab-target[title$="octo/demo · Files"]');
   console.log('✓ GitHub and Bitbucket tabs remain visible and switch across accounts');
   const originals = await page.evaluate(() => {
     const settings = JSON.parse(localStorage.getItem('githome:connections'));

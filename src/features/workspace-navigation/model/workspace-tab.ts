@@ -6,6 +6,7 @@ export const FORGE_PULL_REQUEST_NAV_KIND = 'forge-pull-request';
 export const MERGE_REQUEST_NAV_KIND = 'merge-request';
 export const ISSUE_NAV_KIND = 'issue';
 export const PIPELINES_NAV_KIND = 'pipelines';
+export const FILES_NAV_KIND = 'files';
 
 export type MergeRequestStatus = Pick<
   GitLabMergeRequestDC,
@@ -37,10 +38,13 @@ export interface IssueTabTarget extends RepositoryTabTarget {
 }
 
 export type IssueNavItem = NavTreeItem<typeof ISSUE_NAV_KIND, IssueTabTarget>;
-export interface ForgePullRequestTarget {
+export interface ForgeRepositoryTabTarget {
   connectionId: string;
   owner: string;
   repo: string;
+}
+
+export interface ForgePullRequestTarget extends ForgeRepositoryTabTarget {
   number: number;
 }
 export type ForgePullRequestNavItem = NavTreeItem<
@@ -52,8 +56,19 @@ export const isForgePullRequestNavItem = (
   item: NavTreeItem,
 ): item is ForgePullRequestNavItem => item.kind === FORGE_PULL_REQUEST_NAV_KIND;
 
+type ForgeFilesNavItem = NavTreeItem<
+  typeof FILES_NAV_KIND,
+  ForgeRepositoryTabTarget
+>;
+export type FilesNavItem =
+  | NavTreeItem<typeof FILES_NAV_KIND, RepositoryTabTarget>
+  | ForgeFilesNavItem;
+
+export type ForgeWorkspaceTab = ForgePullRequestNavItem | ForgeFilesNavItem;
+
 export type WorkspaceTab =
   | ForgePullRequestNavItem
+  | FilesNavItem
   | MergeRequestNavItem
   | PipelinesNavItem
   | IssueNavItem;
@@ -69,8 +84,16 @@ export const isPipelinesNavItem = (
   item: NavTreeItem,
 ): item is PipelinesNavItem => item.kind === PIPELINES_NAV_KIND;
 
+export const isFilesNavItem = (item: NavTreeItem): item is FilesNavItem =>
+  item.kind === FILES_NAV_KIND;
+
+export const isForgeWorkspaceTab = (
+  item: WorkspaceTab,
+): item is ForgeWorkspaceTab => 'owner' in item.payload;
+
 export const isWorkspaceTab = (item: NavTreeItem): item is WorkspaceTab =>
   isForgePullRequestNavItem(item) ||
+  isFilesNavItem(item) ||
   isMergeRequestNavItem(item) ||
   isPipelinesNavItem(item) ||
   isIssueNavItem(item);
@@ -78,26 +101,32 @@ export const isWorkspaceTab = (item: NavTreeItem): item is WorkspaceTab =>
 export function selectWorkspaceTab(workspace: Workspace, item: WorkspaceTab) {
   if (item.id !== activeWorkspaceTabId(workspace))
     workspace.navigation.tabState.rememberPosition();
-  const { mergeRequests, pipelines, issues, forge } = workspace.navigation;
+  const { mergeRequests, pipelines, issues, forge, files } =
+    workspace.navigation;
   if (isForgePullRequestNavItem(item)) forge.select(item);
+  else if (isFilesNavItem(item)) files.select(item);
   else if (isPipelinesNavItem(item)) pipelines.select(item);
   else if (isIssueNavItem(item)) issues.select(item);
   else mergeRequests.select(item);
 }
 
 export function activeWorkspaceTabId(workspace: Workspace) {
-  const { pipelines, issues, mergeRequests, forge } = workspace.navigation;
+  const { pipelines, issues, mergeRequests, forge, files } =
+    workspace.navigation;
   return (
     issues.activeItemId ??
     pipelines.activeItemId ??
     mergeRequests.activeItemId ??
-    forge.activeItemId
+    forge.activeItemId ??
+    files.activeItemId
   );
 }
 
 export function dismissWorkspaceTab(workspace: Workspace, item: WorkspaceTab) {
-  const { pipelines, issues, mergeRequests, forge } = workspace.navigation;
+  const { pipelines, issues, mergeRequests, forge, files } =
+    workspace.navigation;
   if (isForgePullRequestNavItem(item)) forge.close(item);
+  else if (isFilesNavItem(item)) files.close(item);
   else if (isPipelinesNavItem(item)) pipelines.close(item);
   else if (isIssueNavItem(item)) issues.close(item);
   else mergeRequests.close(item);

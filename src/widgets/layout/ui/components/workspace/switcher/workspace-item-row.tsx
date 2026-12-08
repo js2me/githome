@@ -1,15 +1,16 @@
-import { CircleExclamation, Timeline } from '@gravity-ui/icons';
+import { CircleExclamation, Code, Timeline } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import {
   activeWorkspaceTabId,
   dismissWorkspaceTab,
-  isForgePullRequestNavItem,
+  isFilesNavItem,
+  isForgeWorkspaceTab,
   isIssueNavItem,
   isMergeRequestNavItem,
   isPipelinesNavItem,
   selectWorkspaceTab,
   type WorkspaceTab,
-} from '@/features/workspace-navigation';
+} from '@/features/workspace-navigation/model/workspace-tab';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import type { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
@@ -35,7 +36,7 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
     accounts.length > 1
       ? accounts.find(({ id }) => id === item.payload.connectionId)?.label
       : undefined;
-  const label = isForgePullRequestNavItem(item)
+  const label = isForgeWorkspaceTab(item)
     ? `${item.payload.owner}/${item.payload.repo} · ${title}`
     : title;
   return (
@@ -60,6 +61,9 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
         }}
       >
         {isPipelines && <Timeline className="size-3.5 shrink-0" aria-hidden />}
+        {isFilesNavItem(item) && (
+          <Code className="size-3.5 shrink-0" aria-hidden />
+        )}
         {isIssue && (
           <CircleExclamation className="size-3.5 shrink-0" aria-hidden />
         )}

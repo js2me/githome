@@ -24,7 +24,8 @@ export class WorkspaceTabState {
         if (
           previous?.id &&
           previous.id !== id &&
-          (id || accountId !== previous.accountId)
+          ((id && id !== this.workspace.navigation.files.activeItemId) ||
+            accountId !== previous.accountId)
         )
           this.rememberPosition(previous.id);
       },

@@ -4,8 +4,8 @@ import {
   type RepositoryNavGroup,
 } from './repository-nav-group';
 import {
-  type ForgePullRequestNavItem,
-  isForgePullRequestNavItem,
+  type ForgeWorkspaceTab,
+  isForgeWorkspaceTab,
   isWorkspaceTab,
   type WorkspaceTab,
 } from './workspace-tab';
@@ -31,7 +31,7 @@ interface ForgeProjectBranch {
   kind: 'forge-project';
   id: string;
   label: string;
-  items: ForgePullRequestNavItem[];
+  items: ForgeWorkspaceTab[];
 }
 
 export type WorkspaceBranch =
@@ -41,7 +41,7 @@ export type WorkspaceBranch =
 
 function appendForgeProject(
   projects: Map<string, ForgeProjectBranch>,
-  item: ForgePullRequestNavItem,
+  item: ForgeWorkspaceTab,
 ) {
   const { connectionId, owner, repo } = item.payload;
   const label = `${owner}/${repo}`;
@@ -63,7 +63,7 @@ function groupWorkspaceItems(items: NavTreeStore['items']) {
   const itemsByGroup = new Map<string, WorkspaceTab[]>();
   for (const item of items) {
     if (!isWorkspaceTab(item)) continue;
-    if (isForgePullRequestNavItem(item)) {
+    if (isForgeWorkspaceTab(item)) {
       appendForgeProject(forgeProjects, item);
       continue;
     }

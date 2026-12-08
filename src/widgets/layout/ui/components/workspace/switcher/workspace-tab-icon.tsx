@@ -1,18 +1,18 @@
 import {
   CircleExclamation,
+  Code,
   CodePullRequest,
   Timeline,
 } from '@gravity-ui/icons';
+import { getMergeRequestState } from '@/entities/gitlab-merge-requests/model/state';
+import { getMergeRequestStateColor } from '@/entities/gitlab-merge-requests/ui/components/mr-state-color';
 import {
-  getMergeRequestState,
-  getMergeRequestStateColor,
-} from '@/entities/gitlab-merge-requests';
-import {
+  isFilesNavItem,
   isIssueNavItem,
   isMergeRequestNavItem,
   isPipelinesNavItem,
   type WorkspaceTab,
-} from '@/features/workspace-navigation';
+} from '@/features/workspace-navigation/model/workspace-tab';
 import { cn } from '@/shared/lib/cn';
 import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 
@@ -25,6 +25,8 @@ export function WorkspaceTabIcon({
 }) {
   if (agentBusy)
     return <AiAgentIcon className="size-4 shrink-0 text-accent-blue" active />;
+  if (isFilesNavItem(item))
+    return <Code className="size-4 text-brand" aria-hidden />;
   if (isPipelinesNavItem(item))
     return <Timeline className="size-4 text-brand" aria-hidden />;
   if (isIssueNavItem(item))

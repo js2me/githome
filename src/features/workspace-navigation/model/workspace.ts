@@ -1,5 +1,5 @@
 import type { AnyViewModel, AnyViewModelSimple } from 'mobx-view-model';
-import type { Repository } from '@/entities/gitlab-repositories';
+import type { Repository } from '@/entities/gitlab-repositories/model/repository';
 import type { NavTreeStore } from '@/shared/lib/navigation/nav-tree';
 import type { Router } from '@/shared/lib/navigation/router';
 import { VM } from '@/shared/lib/view-models/vm';
@@ -7,7 +7,7 @@ import type { Globals } from '@/shared/model/globals';
 import type { IssueNavAdapter } from './issues/issue-nav';
 import type { MergeRequestNavAdapter } from './merge-requests/merge-request-nav';
 import type { PipelinesNavAdapter } from './pipelines/pipelines-nav';
-
+import type { FilesNavAdapter } from './tabs/files-nav';
 import type { ForgeNavAdapter } from './tabs/forge-nav';
 import type { WorkspaceTabState } from './tabs/tab-state';
 
@@ -19,6 +19,7 @@ export interface Workspace extends Pick<Router, 'routes' | 'query'>, Globals {
   readonly navigation: {
     readonly issues: IssueNavAdapter;
     readonly forge: ForgeNavAdapter;
+    readonly files: FilesNavAdapter;
     readonly tabState: WorkspaceTabState;
     readonly mergeRequests: MergeRequestNavAdapter;
     readonly pipelines: PipelinesNavAdapter;

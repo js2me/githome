@@ -1,11 +1,11 @@
 import { actionBound, computed, reaction } from 'mobx';
+import { isRepositoryNavGroup } from '@/features/workspace-navigation/model/repository-nav-group';
+import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import {
-  isForgePullRequestNavItem,
-  isRepositoryNavGroup,
+  isForgeWorkspaceTab,
   isWorkspaceTab,
   selectWorkspaceTab,
-  WorkspaceVM,
-} from '@/features/workspace-navigation';
+} from '@/features/workspace-navigation/model/workspace-tab';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { WorkbenchTabFocus } from '@/shared/ui/workbench/model/tab-focus';
 import { WorkspaceTabMenu } from './workspace-tab-menu';
@@ -61,7 +61,7 @@ export class WorkspaceTabsVM extends WorkspaceVM {
     this.tabMenu.close(true);
     const { navigation, routes } = this.globals;
     navigation.tabState.rememberPosition();
-    if (isForgePullRequestNavItem(tab)) {
+    if (isForgeWorkspaceTab(tab)) {
       navigation.forge.selectRepository(tab.payload);
       return;
     }

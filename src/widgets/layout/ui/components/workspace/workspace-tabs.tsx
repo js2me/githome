@@ -2,11 +2,13 @@ import { withViewModel } from 'mobx-view-model-react';
 import {
   activeWorkspaceTabId,
   dismissWorkspaceTab,
+  isFilesNavItem,
   isForgePullRequestNavItem,
+  isForgeWorkspaceTab,
   isMergeRequestNavItem,
   isPipelinesNavItem,
   selectWorkspaceTab,
-} from '@/features/workspace-navigation';
+} from '@/features/workspace-navigation/model/workspace-tab';
 import { t } from '@/shared/lib/i18n';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { WorkbenchTabs } from '@/shared/ui/workbench/ui';
@@ -49,12 +51,11 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
         onHome={model.openHome}
         items={items.map((item) => {
           const current = item.id === activeItemId;
-          const isPipelines = isPipelinesNavItem(item);
           const isMergeRequest = isMergeRequestNavItem(item);
           const { connectionId } = item.payload;
           const account =
             accounts.size > 1 ? accounts.get(connectionId) : undefined;
-          const isForge = isForgePullRequestNavItem(item);
+          const isForge = isForgeWorkspaceTab(item);
           const projectId = isForge ? null : item.payload.projectId;
           const repository = repositoriesByGroupId.get(item.groupId);
           const repositoryPath = isForge
@@ -62,10 +63,11 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
             : repository?.title ||
               (isMergeRequest ? item.payload.projectPath : `#${projectId}`);
           const pageTitle = workspaceTabTitle(item);
-          const title = isPipelines
-            ? `${pageTitle} · ${repositoryPath.split('/').at(-1)}`
-            : pageTitle;
-          const label = isForge
+          const title =
+            isPipelinesNavItem(item) || isFilesNavItem(item)
+              ? `${pageTitle} · ${repositoryPath.split('/').at(-1)}`
+              : pageTitle;
+          const label = isForgePullRequestNavItem(item)
             ? `${repositoryPath}#${item.payload.number} · ${pageTitle}`
             : repositoryPath
               ? `${repositoryPath} · ${pageTitle}`

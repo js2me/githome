@@ -1,13 +1,12 @@
 import { compareShallow, reaction } from 'mobx';
-import { Repository } from '@/entities/gitlab-repositories';
-import type { Workspace } from '@/features/workspace-navigation';
-import {
-  ForgeNavAdapter,
-  IssueNavAdapter,
-  MergeRequestNavAdapter,
-  PipelinesNavAdapter,
-  WorkspaceTabState,
-} from '@/features/workspace-navigation';
+import { Repository } from '@/entities/gitlab-repositories/model/repository';
+import { IssueNavAdapter } from '@/features/workspace-navigation/model/issues/issue-nav';
+import { MergeRequestNavAdapter } from '@/features/workspace-navigation/model/merge-requests/merge-request-nav';
+import { PipelinesNavAdapter } from '@/features/workspace-navigation/model/pipelines/pipelines-nav';
+import { FilesNavAdapter } from '@/features/workspace-navigation/model/tabs/files-nav';
+import { ForgeNavAdapter } from '@/features/workspace-navigation/model/tabs/forge-nav';
+import { WorkspaceTabState } from '@/features/workspace-navigation/model/tabs/tab-state';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { SettingsStore } from '@/shared/lib/gitlab/connection/settings';
 import {
   ACCOUNT_QUERY,
@@ -56,6 +55,7 @@ export class AppWorkspace extends Router implements Workspace {
 
     this.navigation = {
       forge: new ForgeNavAdapter(this),
+      files: new FilesNavAdapter(this),
       tabState: new WorkspaceTabState(this),
       issues: new IssueNavAdapter(this),
       mergeRequests: new MergeRequestNavAdapter(this),
@@ -65,6 +65,7 @@ export class AppWorkspace extends Router implements Workspace {
     this.navigation.mergeRequests.start();
     this.navigation.pipelines.start();
     this.navigation.forge.start();
+    this.navigation.files.start();
     this.navigation.tabState.start();
     resumeWorkspaceTab(this);
 
