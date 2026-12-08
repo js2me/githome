@@ -11,7 +11,10 @@ export const changeFileCategories = [
 ] as const;
 
 export type PresetFileCategory = (typeof changeFileCategories)[number];
-export type EditablePresetFileCategory = Exclude<PresetFileCategory, 'implementation'>;
+export type EditablePresetFileCategory = Exclude<
+  PresetFileCategory,
+  'implementation'
+>;
 export type CustomFileCategory = `custom:${string}`;
 export type ChangeFileCategory = PresetFileCategory | CustomFileCategory;
 

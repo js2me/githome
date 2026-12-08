@@ -1,5 +1,8 @@
 import { withViewModel } from 'mobx-view-model-react';
-import { reviewFileGroups } from '@/shared/lib/file-tree/grouping/preferences';
+import {
+  getFileGroupId,
+  reviewFileGroups,
+} from '@/shared/lib/file-tree/grouping/preferences';
 import { t } from '@/shared/lib/i18n';
 import { ReviewFileGroupsSettingsVM } from '../model/vm';
 import { FileGroupEditor } from './components/editor';
@@ -36,8 +39,7 @@ export const ReviewFileGroupsSettings = withViewModel(
 
         <ol className="mt-3 space-y-2">
           {groups.map((group, index) => {
-            const custom = typeof group === 'string' ? undefined : group;
-            const id = typeof group === 'string' ? group : group.id;
+            const id = getFileGroupId(group);
             return (
               <li
                 key={id}
@@ -47,11 +49,13 @@ export const ReviewFileGroupsSettings = withViewModel(
                   group={group}
                   canMoveUp={index > 0}
                   canMoveDown={index < groups.length - 1}
-                  onEdit={custom ? () => model.startEditing(custom) : undefined}
+                  onEdit={
+                    id !== 'implementation'
+                      ? () => model.startEditing(group)
+                      : undefined
+                  }
                 />
-                {custom && model.editing === id && (
-                  <FileGroupEditor model={model} />
-                )}
+                {model.editing === id && <FileGroupEditor model={model} />}
               </li>
             );
           })}

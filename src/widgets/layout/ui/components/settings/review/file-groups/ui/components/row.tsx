@@ -1,8 +1,11 @@
 import { ChevronDown, ChevronUp, Pencil } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import { presetFileRules } from '@/shared/lib/file-tree/change-file-category';
+import { isCustomFileCategory } from '@/shared/lib/file-tree/change-file-category';
 import {
   type FileGroup,
+  getFileGroupId,
+  getFileGroupPatterns,
+  getReviewFileGroupLabel,
   reviewFileGroups,
 } from '@/shared/lib/file-tree/grouping/preferences';
 import { t } from '@/shared/lib/i18n';
@@ -21,16 +24,9 @@ export const FileGroupRow = observer(
     canMoveDown: boolean;
     onEdit?: () => void;
   }) => {
-    const custom = typeof group === 'string' ? undefined : group;
-    const id = typeof group === 'string' ? group : group.id;
-    const name =
-      typeof group === 'string' ? t(`review.fileGroup.${group}`) : group.name;
-    const rules = presetFileRules.filter((rule) => rule.category === id);
-    const patterns = [
-      ...new Set(
-        custom?.patterns ?? rules.flatMap((rule) => rule.patterns.map(String)),
-      ),
-    ];
+    const id = getFileGroupId(group);
+    const name = getReviewFileGroupLabel(id);
+    const patterns = [...new Set(getFileGroupPatterns(group))];
     const moveUp = t('settings.reviewFileGroupsMoveUp', { group: name });
     const moveDown = t('settings.reviewFileGroupsMoveDown', { group: name });
     const edit = t('settings.reviewFileGroupsEdit', { group: name });
@@ -42,7 +38,7 @@ export const FileGroupRow = observer(
             <span className="font-medium">{name}</span>{' '}
             <span className="text-fg-muted text-xs">
               {t(
-                custom
+                isCustomFileCategory(id)
                   ? 'settings.reviewFileGroupsCustom'
                   : 'settings.reviewFileGroupsPreset',
               )}
@@ -62,9 +58,14 @@ export const FileGroupRow = observer(
               {t('settings.reviewFileGroupsFallback')}
             </p>
           )}
-          {rules.some((rule) => rule.generated) && (
+          {id === 'generated' && (
             <p className="mt-1 text-fg-muted text-xs">
               {t('settings.reviewFileGroupsGenerated')}
+            </p>
+          )}
+          {id !== 'implementation' && !patterns.length && (
+            <p className="text-fg-muted text-xs">
+              {t('settings.reviewFileGroupsNoPatterns')}
             </p>
           )}
         </details>

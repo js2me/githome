@@ -20,7 +20,8 @@ it('combines custom expressions with OR, before the built-in matcher', async () 
   );
   reviewFileGroups.save('API', ['^src/api/', '\\.graphql$']);
   const [custom] = reviewFileGroups.items.slice(-1);
-  if (typeof custom === 'string') throw new Error('Expected a custom group');
+  if (typeof custom === 'string' || !('name' in custom))
+    throw new Error('Expected a custom group');
 
   const changes = ['README.md', 'src/api/client.test.ts', 'schema.graphql'].map(
     (path) => ({
@@ -61,7 +62,12 @@ it('saves group order and gives the first matching custom group priority', async
   reviewFileGroups.save('First', ['^src/']);
   reviewFileGroups.save('Second', ['\\.ts$']);
   const [first, second] = reviewFileGroups.items.slice(-2);
-  if (typeof first === 'string' || typeof second === 'string')
+  if (
+    typeof first === 'string' ||
+    !('name' in first) ||
+    typeof second === 'string' ||
+    !('name' in second)
+  )
     throw new Error('Expected custom groups');
 
   expect(reviewFileGroups.grouping.classify('src/index.ts')).toBe(first.id);
@@ -98,4 +104,70 @@ it('rejects invalid patterns without dropping the preset', async () => {
     'tests',
   );
   expect(reviewFileGroups.grouping.classify('docs/logo.svg')).toBe('docs');
+});
+
+it('persists an edited preset and restores the original rules after reset', async () => {
+  const { reviewFileGroups } = await import('./preferences');
+  reviewFileGroups.savePreset('tests', ['\\.feature$']);
+  expect(reviewFileGroups.grouping.classify('checkout.feature')).toBe('tests');
+  expect(reviewFileGroups.grouping.classify('checkout.spec.ts')).not.toBe(
+    'tests',
+  );
+
+  reviewFileGroups.savePreset('tests', ['[']);
+  vi.resetModules();
+  const reopened = (await import('./preferences')).reviewFileGroups;
+  expect(reopened.grouping.classify('checkout.feature')).toBe('tests');
+
+  reopened.resetPreset('tests');
+  expect(reopened.grouping.classify('checkout.feature')).toBe('implementation');
+  expect(reopened.grouping.classify('checkout.spec.ts')).toBe('tests');
+});
+
+it('persists preset pattern edits and restores the original without moving the group', async () => {
+  const { reviewFileGroups } = await import('./preferences');
+  reviewFileGroups.move('generated', -1);
+  reviewFileGroups.savePreset('generated', ['^src/api/']);
+
+  expect(reviewFileGroups.grouping.classify('SRC/API/client.ts')).toBe(
+    'generated',
+  );
+  expect(reviewFileGroups.grouping.classify('dist/client.ts')).toBe(
+    'implementation',
+  );
+  expect(reviewFileGroups.grouping.classify('client.ts', true)).toBe(
+    'generated',
+  );
+
+  vi.resetModules();
+  const reopened = (await import('./preferences')).reviewFileGroups;
+  expect(reopened.grouping.classify('src/api/client.ts')).toBe('generated');
+  expect(reopened.grouping.order.slice(-2)).toEqual(['generated', 'assets']);
+
+  reopened.resetPreset('generated');
+  expect(reopened.grouping.classify('src/api/client.ts')).toBe(
+    'implementation',
+  );
+  expect(reopened.grouping.classify('dist/client.ts')).toBe('generated');
+  expect(reopened.grouping.order.slice(-2)).toEqual(['generated', 'assets']);
+});
+
+it('allows clearing preset patterns and preserves priority for unchanged rules', async () => {
+  const { getFileGroupPatterns, reviewFileGroups } = await import(
+    './preferences'
+  );
+  reviewFileGroups.savePreset('docs', [
+    ...getFileGroupPatterns('docs'),
+    '\\.guide$',
+  ]);
+  expect(reviewFileGroups.grouping.classify('docs/example.test.ts')).toBe(
+    'tests',
+  );
+  expect(reviewFileGroups.grouping.classify('example.guide')).toBe('docs');
+  reviewFileGroups.savePreset('docs', ['[']);
+  expect(reviewFileGroups.grouping.classify('example.guide')).toBe('docs');
+  reviewFileGroups.savePreset('docs', []);
+  expect(reviewFileGroups.grouping.classify('README.md')).toBe(
+    'implementation',
+  );
 });
