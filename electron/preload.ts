@@ -5,6 +5,13 @@ import type { AppUpdateState } from "../src/shared/lib/app-update/types";
 
 contextBridge.exposeInMainWorld("githomeDesktop", {
   platform: process.platform,
+  ...(process.platform === "darwin" && {
+    subscribeToSwipe: (listener: (direction: -1 | 1) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, direction: -1 | 1) => listener(direction);
+      ipcRenderer.on("history:swipe", handler);
+      return () => ipcRenderer.removeListener("history:swipe", handler);
+    },
+  }),
   systemLinks: {
     getState: () => ipcRenderer.invoke("system-links:state"),
     setEnabled: (enabled: boolean) => ipcRenderer.invoke("system-links:enable", enabled),

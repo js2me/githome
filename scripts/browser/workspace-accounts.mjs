@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
+import { swipeHistory } from './history-gestures.mjs';
 import { mockProxy } from './mock-proxy.mjs';
 
 const base = process.env.BASE ?? 'http://localhost:1420';
@@ -33,6 +34,7 @@ try {
     const pending = [];
     const listeners = new Set();
     window.githomeDesktop = {
+      platform: 'linux',
       systemLinks: {
         getState: async () => ({ available: true, enabled: true }),
         syncGitlabs: async () => {},
@@ -506,17 +508,11 @@ try {
 
   stage = 'switch MR tabs and use trackpad history gestures';
   await waitDraft(draft, 'Draft for alpha');
-  const swipeHistory = async (deltaX) => {
-    for (let packet = 0; packet < 4; packet++) {
-      await page.mouse.wheel({ deltaX });
-    }
-  };
-  await page.mouse.move(30, 500);
-  await swipeHistory(-35);
+  await swipeHistory(page, -35);
   await heading('Review beta');
   await waitDraft(draft, 'Draft for beta');
   await new Promise(resolve => setTimeout(resolve, 250));
-  await swipeHistory(35);
+  await swipeHistory(page, 35);
   await heading('Review alpha');
   await waitDraft(draft, 'Draft for alpha');
 
@@ -533,7 +529,10 @@ try {
   });
   await page.mouse.move(120, 480);
   await new Promise(resolve => setTimeout(resolve, 450));
-  await swipeHistory(-35);
+  await swipeHistory(page, -35, '#gesture-scroll-fixture');
+  for (let packet = 0; packet < 4; packet++) {
+    await page.mouse.wheel({ deltaX: -35 });
+  }
   await page.waitForFunction(() => document.querySelector('#gesture-scroll-fixture').scrollLeft === 0);
   assert.equal(page.url(), url(reviewPath, 'alpha'));
   await page.$eval('#gesture-scroll-fixture', node => node.remove());

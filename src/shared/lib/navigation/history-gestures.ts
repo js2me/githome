@@ -2,6 +2,14 @@ const gestureGap = 180;
 const intentDistance = 12;
 const swipeDistance = 90;
 const horizontalBias = 1.5;
+// Chromium truncates legacy wheel ticks to integers. Do not mistake a
+// subpixel physical delta with truncated ticks for an inertial packet.
+const minimumMomentumDelta = 4;
+
+type ChromiumWheelEvent = WheelEvent & {
+  wheelDeltaX?: number;
+  wheelDeltaY?: number;
+};
 
 export interface HistoryGesturePreview {
   direction: -1 | 1;
@@ -33,13 +41,18 @@ const keepsHorizontalScroll = (path: EventTarget[]) =>
     );
   });
 
+interface HistoryGestureOptions {
+  canNavigate?: (direction: -1 | 1) => boolean;
+  preview?: (state: HistoryGesturePreview | null) => void;
+}
+
+type NativeSwipe = (listener: (direction: -1 | 1) => void) => () => void;
+
 export function connectHistoryGestures(
   target: EventTarget,
   navigate: (direction: -1 | 1) => void,
-  options?: {
-    canNavigate?: (direction: -1 | 1) => boolean;
-    preview?: (state: HistoryGesturePreview | null) => void;
-  },
+  source: 'linux-wheel' | NativeSwipe,
+  options?: HistoryGestureOptions,
 ) {
   let lastEventAt = -Infinity;
   let axis: 'pending' | 'horizontal' | 'blocked' = 'pending';
@@ -54,15 +67,40 @@ export function connectHistoryGestures(
     dismissTimer = undefined;
     options?.preview?.(null);
   };
-  const showPreview = (state: HistoryGesturePreview) => {
-    if (!options?.preview) return;
-    clearTimeout(dismissTimer);
-    options.preview(state);
-    dismissTimer = setTimeout(hidePreview, gestureGap);
+  const commit = (direction: -1 | 1) => {
+    if (options?.canNavigate?.(direction) === false) return;
+    if (options?.preview) {
+      clearTimeout(dismissTimer);
+      options.preview({ direction, progress: 1, committed: true });
+      dismissTimer = setTimeout(hidePreview, gestureGap);
+    }
+    navigate(direction);
+  };
+
+  if (typeof source === 'function') {
+    const unsubscribe = source(commit);
+    return () => {
+      hidePreview();
+      unsubscribe();
+    };
+  }
+
+  const finishGesture = (event: ChromiumWheelEvent) => {
+    if (Math.abs(event.deltaX) < minimumMomentumDelta) return;
+    const direction = horizontal < 0 ? -1 : 1;
+    const canCommit =
+      axis === 'horizontal' &&
+      packets >= 3 &&
+      Math.abs(horizontal) >= swipeDistance &&
+      Math.sign(event.deltaX) === direction &&
+      Math.abs(event.deltaX) > Math.abs(event.deltaY) * horizontalBias &&
+      !keepsHorizontalScroll(event.composedPath());
+    axis = 'blocked';
+    if (canCommit) commit(direction);
   };
 
   const onWheel = (input: Event) => {
-    const event = input as WheelEvent;
+    const event = input as ChromiumWheelEvent;
     if (event.timeStamp - lastEventAt >= gestureGap) {
       hidePreview();
       axis = 'pending';
@@ -85,6 +123,18 @@ export function connectHistoryGestures(
       return;
     }
 
+    // On Linux Chromium gives physical scroll packets wheel ticks, including
+    // continuous trackball scrolling. Its touchpad fling has deltas but no
+    // ticks. Wait for that confirmation rather than navigating while scrolling.
+    if (event.wheelDeltaX === 0 && event.wheelDeltaY === 0) {
+      finishGesture(event);
+      return;
+    }
+    if (event.wheelDeltaX === undefined || event.wheelDeltaY === undefined) {
+      axis = 'blocked';
+      return;
+    }
+
     horizontal += event.deltaX;
     vertical += Math.abs(event.deltaY);
     if (Math.abs(event.deltaX) > Math.abs(event.deltaY) * horizontalBias) {
@@ -103,26 +153,6 @@ export function connectHistoryGestures(
         ? 'blocked'
         : 'horizontal';
     }
-
-    if (axis !== 'horizontal' || distance < intentDistance) {
-      hidePreview();
-      return;
-    }
-    const direction = horizontal < 0 ? -1 : 1;
-    if (options?.canNavigate?.(direction) === false) {
-      hidePreview();
-      return;
-    }
-    const committed = packets >= 3 && distance >= swipeDistance;
-    showPreview({
-      direction,
-      progress: Math.min(distance / swipeDistance, 1),
-      committed,
-    });
-    if (!committed) return;
-    // Momentum wheel events belong to the same gesture, even after navigation.
-    axis = 'blocked';
-    navigate(direction);
   };
 
   target.addEventListener('wheel', onWheel, { passive: true });

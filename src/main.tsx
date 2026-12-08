@@ -26,8 +26,11 @@ const disconnectHistoryShortcuts = connectHistoryShortcuts(
   navigateHistory,
 );
 // The browser supplies its own trackpad gestures. Android Back uses Capacitor.
-const disconnectHistoryGestures = window.githomeDesktop
-  ? connectHistoryGestures(window, navigateHistory, {
+const desktop = window.githomeDesktop;
+const historyGestureSource =
+  desktop?.platform === 'linux' ? 'linux-wheel' : desktop?.subscribeToSwipe;
+const disconnectHistoryGestures = historyGestureSource
+  ? connectHistoryGestures(window, navigateHistory, historyGestureSource, {
       canNavigate: (direction) =>
         workspace.historyGesture.canNavigate(direction),
       preview: workspace.historyGesture.setPreview,

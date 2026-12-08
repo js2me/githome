@@ -93,6 +93,15 @@ const createWindow = async () => {
     mainWindow = null;
   });
 
+  if (process.platform === "darwin") {
+    const contents = mainWindow.webContents;
+    mainWindow.on("swipe", (_event, direction) => {
+      if (direction === "left" || direction === "right") {
+        contents.send("history:swipe", direction === "right" ? -1 : 1);
+      }
+    });
+  }
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void (linkRouter?.openInBrowser(url) ?? shell.openExternal(url)).catch(showLinkError);
     return { action: "deny" };
