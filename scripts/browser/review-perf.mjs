@@ -1,18 +1,12 @@
 import assert from 'node:assert/strict';
 import { checkFallbackPriority } from './review/perf/fallback-priority.mjs';
+import { measureReviewStress, reviewPatch as patch } from './review/perf/stress.mjs';
 import { measureReviewWheel } from './review/perf/wheel.mjs';
 import { measureFallbackDiff } from './review/fallback-perf.mjs';
 import { measureDiffScroll } from './review/scroll-perf.mjs';
 
 const row = '.changes-file-tree__nav [data-changes-file-id]';
 const card = (path) => `diff-file-${encodeURIComponent(`${path}\0${path}`)}`;
-const patch = (pairs) =>
-  [
-    `@@ -1,${pairs} +1,${pairs} @@`,
-    ...Array.from({ length: pairs }, (_, i) => `-export const line${i} = "before one two";`),
-    ...Array.from({ length: pairs }, (_, i) => `+export const line${i} = "after two one";`),
-  ].join('\n');
-
 const fixture = (count, discussionCount = 0, longFiles = 0, pairs = 1) => {
   const shortPatch = patch(1);
   const longPatch = longFiles ? patch(pairs) : shortPatch;
@@ -43,6 +37,10 @@ const summary = (samples) => {
 };
 
 export const runReviewPerf = async ({ page, base, setFixture }) => {
+  if (process.env.GITHOME_REVIEW_PERF_STRESS === '1') {
+    await measureReviewStress({ page, base, setFixture, row, card });
+    return;
+  }
   const runs = Number(process.env.GITHOME_REVIEW_PERF_RUNS ?? 20);
   await page.setViewport({ width: 1280, height: 800 });
   await page.evaluateOnNewDocument((rowSelector) => {

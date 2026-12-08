@@ -1141,6 +1141,11 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
   const url = req.url();
   if (url.includes('/git-proxy/')) {
     const requestUrl = new URL(url);
+    const stressResponse = perfFixture?.paginate?.(requestUrl);
+    if (stressResponse) {
+      await req.respond(stressResponse);
+      return;
+    }
     if (reviewRefreshGate && requestUrl.pathname.endsWith('/merge_requests/159')) {
       await reviewRefreshGate.promise;
     }
