@@ -1,5 +1,6 @@
 import {
   actionBound,
+  compareShallow,
   computed,
   observableRef,
   reaction,
@@ -52,7 +53,11 @@ export class HighlightedSourceCodeVM extends VM<HighlightedSourceCodePayload> {
       () => {
         void this.highlight();
       },
-      { fireImmediately: true, signal: this.unmountSignal },
+      {
+        equals: compareShallow,
+        fireImmediately: true,
+        signal: this.unmountSignal,
+      },
     );
   }
 

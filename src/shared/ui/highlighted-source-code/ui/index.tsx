@@ -34,6 +34,7 @@ export const HighlightedSourceCode = withPropsViewModel(
 
     return (
       <pre
+        data-source-code-block=""
         className={cn(
           'm-0 overflow-auto font-mono text-slate-800 leading-relaxed dark:text-slate-300',
           wrapSourceCodeKey.value

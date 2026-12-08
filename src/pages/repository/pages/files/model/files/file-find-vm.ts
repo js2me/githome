@@ -1,18 +1,20 @@
-import {
-  actionBound,
-  observable,
-  observableRef,
-  reaction,
-  runInAction,
-} from 'mobx';
+import { actionBound, compareShallow, observable, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import { registerFindShortcutHandler } from '@/shared/lib/find-shortcut';
 import type { FileSearchTarget } from '@/shared/lib/repository-files/selection';
 import { VM } from '@/shared/lib/view-models/vm';
-import { findTextRanges, indexFileText, scrollToMatch } from './file-find';
+import {
+  affectsSourceText,
+  findTextMatches,
+  indexFileText,
+  scrollToMatch,
+} from './file-find';
 
 const allMatches = 'githome-file-find';
 const currentMatch = 'githome-file-find-current';
+const searchDelay = 120;
+// Large highlight sets make Chromium repaint the entire matching document.
+const highlightBatchSize = 1000;
 
 interface FileFindPayload {
   content: () => HTMLDivElement | null;
@@ -29,13 +31,19 @@ export class FileFindVM extends VM<FileFindPayload> {
   @observable accessor query = '';
   @observable accessor index = 0;
   @observable accessor matchCount = 0;
+  @observable accessor isSearching = false;
   @observable private accessor startLine = 1;
 
-  private ranges: Range[] = [];
+  private results?: ReturnType<typeof findTextMatches>;
+  private highlightedBatch = -1;
   private observer?: MutationObserver;
   private focusFrame = 0;
-  @observableRef private accessor textIndex: ReturnType<typeof indexFileText> =
-    null;
+  private searchTimer?: number;
+  private textIndex: ReturnType<typeof indexFileText> = null;
+
+  private get root() {
+    return this.isOpen && this.payload.ready ? this.payload.content() : null;
+  }
 
   willMount() {
     registerFindShortcutHandler(this.open);
@@ -53,17 +61,15 @@ export class FileFindVM extends VM<FileFindPayload> {
     );
 
     reaction(
-      () => (this.isOpen && this.payload.ready ? this.payload.content() : null),
-      (root) => {
+      () => [this.root, this.payload.isMarkdown] as const,
+      ([root, isMarkdown]) => {
         this.observer?.disconnect();
-        this.textIndex = root
-          ? indexFileText(root, this.payload.isMarkdown)
-          : null;
+        this.textIndex = null;
         if (root) {
-          this.observer = new MutationObserver(() => {
-            runInAction(() => {
-              this.textIndex = indexFileText(root, this.payload.isMarkdown);
-            });
+          this.observer = new MutationObserver((mutations) => {
+            if (!isMarkdown && !mutations.some(affectsSourceText)) return;
+            this.textIndex = null;
+            this.scheduleSearch();
           });
           this.observer.observe(root, {
             subtree: true,
@@ -71,21 +77,22 @@ export class FileFindVM extends VM<FileFindPayload> {
             characterData: true,
           });
         }
+        this.scheduleSearch();
       },
-      options,
+      { ...options, equals: compareShallow },
     );
 
-    reaction(
-      () => [this.textIndex, this.query, this.startLine] as const,
-      this.updateMatches,
-      options,
-    );
+    reaction(() => [this.query, this.startLine] as const, this.scheduleSearch, {
+      ...options,
+      equals: compareShallow,
+    });
   }
 
   didUnmount() {
     registerFindShortcutHandler(null);
     this.observer?.disconnect();
     cancelAnimationFrame(this.focusFrame);
+    window.clearTimeout(this.searchTimer);
     CSS.highlights?.delete(allMatches);
     CSS.highlights?.delete(currentMatch);
   }
@@ -121,37 +128,58 @@ export class FileFindVM extends VM<FileFindPayload> {
   }
 
   @actionBound move(step: number) {
+    if (this.isSearching) this.updateMatches(false);
     if (!this.matchCount) return;
     this.index = (this.index + step + this.matchCount) % this.matchCount;
     this.showCurrentMatch();
   }
 
-  @actionBound private updateMatches() {
-    const { ranges, initialIndex } =
-      this.isOpen && this.textIndex && this.query.trim()
-        ? findTextRanges(this.textIndex, this.query, this.startLine)
-        : { ranges: [], initialIndex: 0 };
-
-    this.ranges = ranges;
-    this.matchCount = ranges.length;
-    this.index = initialIndex;
-    if (CSS.highlights && ranges.length) {
-      const highlight = new Highlight();
-      for (const range of ranges) highlight.add(range);
-      CSS.highlights.set(allMatches, highlight);
-    } else {
-      CSS.highlights?.delete(allMatches);
+  @actionBound private scheduleSearch() {
+    window.clearTimeout(this.searchTimer);
+    if (!this.root || !this.query.trim()) {
+      this.updateMatches();
+      return;
     }
-    this.showCurrentMatch();
+    this.isSearching = true;
+    this.searchTimer = window.setTimeout(this.updateMatches, searchDelay);
+  }
+
+  @actionBound private updateMatches(scroll = true) {
+    window.clearTimeout(this.searchTimer);
+    this.isSearching = false;
+    const root = this.root;
+    if (root && this.query.trim()) {
+      this.textIndex ??= indexFileText(root, this.payload.isMarkdown);
+    }
+    this.results =
+      root && this.textIndex && this.query.trim()
+        ? findTextMatches(this.textIndex, this.query, this.startLine)
+        : undefined;
+
+    this.highlightedBatch = -1;
+    this.matchCount = this.results?.count ?? 0;
+    this.index = this.results?.initialIndex ?? 0;
+    if (scroll || !this.matchCount) this.showCurrentMatch();
   }
 
   private showCurrentMatch() {
-    const match = this.ranges[this.index];
-    if (!match) {
+    const { results } = this;
+    if (!results?.count) {
+      CSS.highlights?.delete(allMatches);
       CSS.highlights?.delete(currentMatch);
       return;
     }
+    const match = results.rangeAt(this.index);
     if (CSS.highlights) {
+      const batch = Math.floor(this.index / highlightBatchSize);
+      if (batch !== this.highlightedBatch) {
+        this.highlightedBatch = batch;
+        const start = batch * highlightBatchSize;
+        const end = Math.min(start + highlightBatchSize, results.count);
+        const highlight = new Highlight();
+        for (let i = start; i < end; i++) highlight.add(results.rangeAt(i));
+        CSS.highlights.set(allMatches, highlight);
+      }
       const highlight = new Highlight(match);
       highlight.priority = 1;
       CSS.highlights.set(currentMatch, highlight);

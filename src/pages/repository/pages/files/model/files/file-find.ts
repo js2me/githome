@@ -1,7 +1,6 @@
 export function findMatches(text: string, query: string, startLine = 1) {
   const matches: Array<{ start: number; end: number }> = [];
-  let initialIndex = 0;
-  if (!query.trim()) return { matches, initialIndex };
+  if (!query.trim()) return { matches, initialIndex: 0 };
 
   let lineStart = 0;
   for (let line = 1; line < startLine; line++) {
@@ -14,20 +13,45 @@ export function findMatches(text: string, query: string, startLine = 1) {
     query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
     'giu',
   );
-  for (const match of text.matchAll(pattern)) {
-    matches.push({ start: match.index, end: match.index + match[0].length });
+  let initialIndex = -1;
+  let match = pattern.exec(text);
+  while (match) {
+    if (initialIndex < 0 && match.index >= lineStart) {
+      initialIndex = matches.length;
+    }
+    matches.push({ start: match.index, end: pattern.lastIndex });
+    match = pattern.exec(text);
   }
 
-  const index = matches.findIndex((match) => match.start >= lineStart);
-  if (index >= 0) initialIndex = index;
-  else if (matches.length) initialIndex = matches.length - 1;
+  return {
+    matches,
+    initialIndex:
+      initialIndex < 0 ? Math.max(0, matches.length - 1) : initialIndex,
+  };
+}
 
-  return { matches, initialIndex };
+const sourceLine = '[data-source-line-code]';
+const plainSource = '[data-source-code-block]';
+const searchableSource = `${sourceLine},${plainSource}`;
+
+export function affectsSourceText(mutation: MutationRecord) {
+  const { target, addedNodes, removedNodes } = mutation;
+  const container = target instanceof Element ? target : target.parentElement;
+  if (container?.closest(searchableSource)) return true;
+
+  // An annotation or editor is a sibling of the source lines, not searchable text.
+  const containsSource = (node: Node) =>
+    node instanceof Element &&
+    (node.matches(searchableSource) || node.querySelector(searchableSource));
+  return (
+    Array.from(addedNodes).some(containsSource) ||
+    Array.from(removedNodes).some(containsSource)
+  );
 }
 
 export function indexFileText(root: HTMLElement, isMarkdown: boolean) {
-  const reviewLines = root.querySelectorAll('[data-source-line-code]');
-  const content = isMarkdown ? root : root.querySelector('pre');
+  const reviewLines = root.querySelectorAll(sourceLine);
+  const content = isMarkdown ? root : root.querySelector(plainSource);
   if (!reviewLines.length && !content) return null;
 
   const blocks = 'p,li,td,th,pre,blockquote,h1,h2,h3,h4,h5,h6';
@@ -71,36 +95,39 @@ export function indexFileText(root: HTMLElement, isMarkdown: boolean) {
   return { nodes, text: chunks.join(''), document: root.ownerDocument };
 }
 
-export function findTextRanges(
+export function findTextMatches(
   content: NonNullable<ReturnType<typeof indexFileText>>,
   query: string,
   startLine: number,
 ) {
   const { nodes, text } = content;
   const { matches, initialIndex } = findMatches(text, query, startLine);
-  let nodeIndex = 0;
   const seek = (position: number, includeEnd: boolean) => {
-    while (nodeIndex + 1 < nodes.length) {
-      const { offset, text } = nodes[nodeIndex];
+    let left = 0;
+    let right = nodes.length - 1;
+    while (left < right) {
+      const middle = (left + right) >>> 1;
+      const { offset, text } = nodes[middle];
       const end = offset + text.length;
-      if (position < end || (position === end && includeEnd)) break;
-      nodeIndex++;
+      if (position < end || (position === end && includeEnd)) right = middle;
+      else left = middle + 1;
     }
-    const { offset, text } = nodes[nodeIndex];
+    const { offset, text } = nodes[left];
     return [
       text,
       Math.max(0, Math.min(text.length, position - offset)),
     ] as const;
   };
 
-  const ranges = matches.map(({ start, end }) => {
+  const rangeAt = (index: number) => {
+    const { start, end } = matches[index];
     const range = content.document.createRange();
     range.setStart(...seek(start, false));
     range.setEnd(...seek(end, true));
     return range;
-  });
+  };
 
-  return { ranges, initialIndex };
+  return { count: matches.length, initialIndex, rangeAt };
 }
 
 export function scrollToMatch(range: Range) {

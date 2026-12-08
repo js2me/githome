@@ -13,7 +13,7 @@
  *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
  *         GITHOME_JOB_DISCUSSION=1 runs only the AI job log check
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
- *         GITHOME_FILES=1 runs only the file toolbar and tree checks
+ *         GITHOME_FILES=1 runs only the file toolbar, tree and search checks
  *         GITHOME_REVIEW_CARD=1 runs only the responsive review card checks
  *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
  *         GITHOME_HOME_KEYBOARD=1 runs only the dashboard keyboard, merge-readiness and activity checks
@@ -61,6 +61,7 @@
 import puppeteer from 'puppeteer-core';
 import { checkDiscussion } from './browser/discussion/check.mjs';
 import { checkCompactDiscussion } from './browser/discussion/compact-check.mjs';
+import { checkFileFind } from './browser/files/check-find.mjs';
 import { checkRepositoryPalette } from './browser/files/check-palette.mjs';
 import { checkFilesTree } from './browser/files/check-tree.mjs';
 import { checkGroupTreeColumns } from './browser/group/check-tree-columns.mjs';
@@ -1412,6 +1413,7 @@ if (filesOnly) {
   try {
     await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
     await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
+    await checkFileFind({ page, base: BASE, check, filePath: tsxChange.new_path });
     check('Files has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } finally {
     await browser.close();
@@ -2939,6 +2941,7 @@ try {
 
 await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
 await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
+await checkFileFind({ page, base: BASE, check, filePath: tsxChange.new_path });
 
 try {
   await page.setViewport({ width: 1280, height: 800 });

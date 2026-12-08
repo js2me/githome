@@ -48,6 +48,7 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
           />
           <output className="text-fg-muted text-xs" aria-live="polite">
             {model.payload.ready &&
+              !model.isSearching &&
               model.query.trim() &&
               (model.matchCount
                 ? `${model.index + 1}/${model.matchCount}`
@@ -57,7 +58,7 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
             aria-label={t('diff.previousMatchShiftEnter')}
             title={t('diff.previousMatchShiftEnter')}
             className={buttonClass}
-            disabled={!model.matchCount}
+            disabled={model.isSearching || !model.matchCount}
             onClick={() => model.move(-1)}
             type="button"
           >
@@ -67,7 +68,7 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
             aria-label={t('diff.nextMatchEnter')}
             title={t('diff.nextMatchEnter')}
             className={buttonClass}
-            disabled={!model.matchCount}
+            disabled={model.isSearching || !model.matchCount}
             onClick={() => model.move(1)}
             type="button"
           >
