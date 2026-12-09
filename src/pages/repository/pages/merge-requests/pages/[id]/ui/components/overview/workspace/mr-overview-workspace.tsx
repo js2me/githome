@@ -23,6 +23,7 @@ export const MrOverviewWorkspace = observer(
     const { mergeRequest } = detail;
     const { commits } = model;
     const { selected, selectedId } = commits;
+    const codeRef = selectedId || detail.headRef || mergeRequest.sha;
     const description = mergeRequest.description?.trim();
     const commitList = (
       <MrCommitList model={commits} onSelect={model.selectCommit} />
@@ -41,7 +42,7 @@ export const MrOverviewWorkspace = observer(
         filesPane={model.filesPane}
         onAttach={model.attachReviewWorkspace}
         count={selectedId ? commits.changes.length : detail.changes.length}
-        codeHref={selectedId ? commits.filesHref(selectedId) : undefined}
+        codeHref={codeRef ? commits.filesHref(codeRef) : undefined}
         loading={
           selectedId
             ? commits.query.isLoading || commits.diffQuery.isLoading

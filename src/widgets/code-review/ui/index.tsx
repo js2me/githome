@@ -37,9 +37,9 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
   ) : null;
   const tree = (
     <>
-      {treeData && (
+      {(treeData?.changes.length || treeHeaderAction) && (
         <ChangesFileTree
-          changes={treeData.changes}
+          changes={treeData?.changes ?? []}
           discussionIndex={model.treeDiscussionIndex}
           naturalWidthLimit={treeNaturalWidthLimit}
           activeFile={navigation.activeFile}

@@ -40,10 +40,6 @@ export const ChangesFileTree = withPropsViewModel(
       overscan: 8,
     });
 
-    if (changes.length === 0) {
-      return null;
-    }
-
     return (
       <aside
         className="changes-file-tree flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--file-tree-border)] bg-[var(--file-tree-bg)]"
@@ -55,68 +51,74 @@ export const ChangesFileTree = withPropsViewModel(
           {headerAction}
         </div>
 
-        <label className="changes-file-tree__search">
-          <Magnifier width={16} height={16} />
-          <input
-            className="changes-file-tree__search-input"
-            placeholder={t('review.searchEGVue')}
-            type="search"
-            value={searchQuery}
-            onChange={(event) => model.search(event.target.value)}
-          />
-        </label>
+        {changes.length > 0 && (
+          <>
+            <label className="changes-file-tree__search">
+              <Magnifier width={16} height={16} />
+              <input
+                className="changes-file-tree__search-input"
+                placeholder={t('review.searchEGVue')}
+                type="search"
+                value={searchQuery}
+                onChange={(event) => model.search(event.target.value)}
+              />
+            </label>
 
-        <div className="changes-file-tree__scroll">
-          <nav
-            ref={model.getNavRef(virtualizer)}
-            className="changes-file-tree__nav"
-            aria-label={t('common.files')}
-            tabIndex={0}
-          >
-            <div
-              className="changes-file-tree__items relative"
-              style={{ height: virtualizer.getTotalSize() }}
-            >
-              {virtualizer.getVirtualItems().map((item) => {
-                const { node, depth, key } = rows[item.index];
-                const category =
-                  node.type === 'folder' ? node.category : undefined;
-                return (
-                  <div
-                    key={item.key}
-                    className="absolute inset-x-0 top-0"
-                    style={{ transform: `translateY(${item.start}px)` }}
-                  >
-                    {category && node.type === 'folder' ? (
-                      <CategoryRow
-                        category={category}
-                        count={node.fileCount}
-                        expanded={!collapsedPaths.has(key)}
-                        hidden={hiddenCategories?.has(category) ?? false}
-                        onToggleExpanded={() => model.toggleFolder(key)}
-                        onToggleVisibility={() => onToggleCategory(category)}
-                      />
-                    ) : (
-                      <TreeNodeView
-                        node={node}
-                        rowKey={key}
-                        depth={depth}
-                        expanded={!collapsedPaths.has(key)}
-                        isActive={item.index === activeIndex}
-                        hasDiscussions={
-                          node.type === 'file' &&
-                          fileKeysWithDiscussions.has(node.id)
-                        }
-                        onToggleFolder={model.toggleFolder}
-                        onSelectFile={onSelectFile}
-                      />
-                    )}
-                  </div>
-                );
-              })}
+            <div className="changes-file-tree__scroll">
+              <nav
+                ref={model.getNavRef(virtualizer)}
+                className="changes-file-tree__nav"
+                aria-label={t('common.files')}
+                tabIndex={0}
+              >
+                <div
+                  className="changes-file-tree__items relative"
+                  style={{ height: virtualizer.getTotalSize() }}
+                >
+                  {virtualizer.getVirtualItems().map((item) => {
+                    const { node, depth, key } = rows[item.index];
+                    const category =
+                      node.type === 'folder' ? node.category : undefined;
+                    return (
+                      <div
+                        key={item.key}
+                        className="absolute inset-x-0 top-0"
+                        style={{ transform: `translateY(${item.start}px)` }}
+                      >
+                        {category && node.type === 'folder' ? (
+                          <CategoryRow
+                            category={category}
+                            count={node.fileCount}
+                            expanded={!collapsedPaths.has(key)}
+                            hidden={hiddenCategories?.has(category) ?? false}
+                            onToggleExpanded={() => model.toggleFolder(key)}
+                            onToggleVisibility={() =>
+                              onToggleCategory(category)
+                            }
+                          />
+                        ) : (
+                          <TreeNodeView
+                            node={node}
+                            rowKey={key}
+                            depth={depth}
+                            expanded={!collapsedPaths.has(key)}
+                            isActive={item.index === activeIndex}
+                            hasDiscussions={
+                              node.type === 'file' &&
+                              fileKeysWithDiscussions.has(node.id)
+                            }
+                            onToggleFolder={model.toggleFolder}
+                            onSelectFile={onSelectFile}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </nav>
             </div>
-          </nav>
-        </div>
+          </>
+        )}
       </aside>
     );
   },

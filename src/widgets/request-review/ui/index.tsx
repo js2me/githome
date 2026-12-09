@@ -16,6 +16,9 @@ import type { CodeReviewProps } from '@/widgets/code-review/model/props';
 import { CodeReview } from '@/widgets/code-review/ui';
 import { RequestDescription } from './components/description/request-description';
 
+const codeControlClass =
+  'glass-control shrink-0 rounded-md px-2 py-0.5 text-xs';
+
 interface RequestReviewProps {
   diff: Omit<
     CodeReviewProps,
@@ -73,13 +76,18 @@ export const RequestReview = observer(
     <CodeReview
       {...diff}
       treeHeaderAction={
-        codeHref && (
-          <Link
-            href={codeHref}
-            className="glass-control shrink-0 rounded-md px-2 py-0.5 text-xs"
-          >
+        codeHref ? (
+          <Link href={codeHref} className={codeControlClass}>
             {t('common.code')}
           </Link>
+        ) : (
+          <button
+            type="button"
+            className={`${codeControlClass} opacity-50`}
+            disabled
+          >
+            {t('common.code')}
+          </button>
         )
       }
       treeNaturalWidthLimit={filesPane.autoTreeWidthLimit}

@@ -24,6 +24,7 @@ export const GithubReviewWorkspace = observer(
     const review = model.githubReview;
     const { commits } = review;
     const { selectedSha } = commits;
+    const codeRef = selectedSha ?? request.revision?.head;
     const props = selectedSha
       ? getGithubCommitProps(commits)
       : getGithubReviewProps(review, tab);
@@ -52,9 +53,7 @@ export const GithubReviewWorkspace = observer(
           count={
             selectedSha ? loadedCount : (request.changedFiles ?? loadedCount)
           }
-          codeHref={
-            selectedSha ? review.commitFilesHref(selectedSha) : undefined
-          }
+          codeHref={codeRef ? review.commitFilesHref(codeRef) : undefined}
           loading={changesQuery.isLoading}
           filters={
             request.revision && (

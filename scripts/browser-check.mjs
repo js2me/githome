@@ -2848,6 +2848,11 @@ if (firstMrTab) {
   await firstMrTab.click();
   await sleep(1000);
   check('first MR tab becomes active', new URL(page.url()).pathname.endsWith('/repository/1/merge-requests/1'));
+  check('the Code control stays visible when the MR has no changed files',
+    await page.$eval('.mr-files-sidebar .changes-file-tree__header', header =>
+      header.querySelector('.changes-file-tree__count')?.textContent === '0' &&
+      Array.from(header.querySelectorAll('a')).some(link =>
+        link.textContent === 'Код' && new URL(link.href).searchParams.get('commit') === 'abc123')));
 
   const activeMrTab = '.workbench-tab-target[title$="Mock MR #1"][aria-current="page"]';
   await page.click(activeMrTab, { button: 'middle' });
@@ -4355,17 +4360,21 @@ try {
     !await page.$('[data-diff-review-toggle]'));
   const filters = '.mr-files-sidebar .mr-files-filters';
   const commitPicker = `${filters} .mr-commit-picker`;
-  check('the Code control opens Files at the selected commit',
-    await page.$eval('.mr-files-sidebar .changes-file-tree__header a::-p-text(Код)', link => {
+  const codeOpensFilesAt = (ref) =>
+    page.$eval('.mr-files-sidebar .changes-file-tree__header a::-p-text(Код)', (link, ref) => {
       const url = new URL(link.href);
       return url.pathname === '/repository/1/files' &&
-        url.searchParams.get('commit') === 'a'.repeat(40);
-    }));
+        url.searchParams.get('commit') === ref;
+    }, ref);
+  check('the Code control opens Files at the selected commit',
+    await codeOpensFilesAt('a'.repeat(40)));
   const versionPicker = `${filters} .mr-version-select summary`;
   await page.click(`${commitPicker} summary`);
   await page.click(`${commitPicker} button::-p-text(Все изменения)`);
   await page.waitForFunction(() => document.querySelectorAll('.mr-overview-changes .git-diff > article').length === 3);
   check('all three file diffs are present directly in the overview', true);
+  check('the Code control opens Files at the MR head without a selected commit',
+    await codeOpensFilesAt(imageMrDiffRefs.head_sha));
   await page.click(versionPicker);
   await page.click(`${filters} .mr-version-select li:nth-child(2) button`);
   await page.waitForFunction(path =>
@@ -4373,6 +4382,8 @@ try {
     !!document.querySelector(`.changes-file-tree__nav [title="${path}"]`),
   { timeout: 5000 }, generatedChange.new_path);
   check('the version picker above the tree switches both files and diffs in place', true);
+  check('the Code control opens Files at the historical diff version',
+    await codeOpensFilesAt('previous-head-sha'));
   await page.click(`${commitPicker} summary`);
   check('the commit picker offers one action per row with a plain hash beside the date',
     await page.$eval(`${commitPicker} .mr-commit-list li`, row =>
