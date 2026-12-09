@@ -3323,16 +3323,16 @@ try {
   await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.changes-file-tree__nav [data-changes-file-id]');
   const initialSidebar = await sidebarWidth();
-  check('the file pane stays at 355px for short names and caps long paths at 380px', shortWidth === 355 && initialSidebar === 380);
+  check('the file pane stays at 400px for short names and caps long paths at 425px', shortWidth === 400 && initialSidebar === 425);
   const initialContent = await contentWidth();
-  await dragSplitter(120);
+  await dragSplitter(80);
   const wide = await sidebarWidth();
   check('dragging the file divider right widens the tree and shrinks the diff',
-    wide > initialSidebar + 110 && await contentWidth() < initialContent - 110);
-  await dragSplitter(-80);
+    wide === initialSidebar + 80 && await contentWidth() === initialContent - 80);
+  await dragSplitter(-64);
   const narrower = await sidebarWidth();
   check('dragging the file divider left narrows the tree and expands the diff',
-    narrower < wide - 70 && await contentWidth() > initialContent - 60);
+    narrower === wide - 64 && await contentWidth() === initialContent - 16);
 
   await page.focus(splitter);
   await page.keyboard.press('ArrowRight');
@@ -3350,7 +3350,7 @@ try {
   await page.keyboard.press('End');
   const max = await page.$eval(splitter, el => Number(el.getAttribute('aria-valuemax')));
   check('the separator clamps to its minimum and maximum width',
-    smallest === 355 && min === smallest && min < keyboardWidth && max > keyboardWidth && await sidebarWidth() === max);
+    smallest === 400 && min === smallest && min < keyboardWidth && max > keyboardWidth && await sidebarWidth() === max);
 
   await page.setViewport({ width: 390, height: 844 });
   check('mobile review keeps the existing file drawer without the divider',
@@ -5042,6 +5042,19 @@ async function checkPipelineJobTrace() {
     if (path.includes('/merge-requests/')) {
       const branch = 'section[aria-label="Пайплайн ветки"]';
       await page.waitForSelector(`${branch} button[aria-label="Скопировать ссылку"]`);
+      await page.focus('.mr-files-resizer');
+      await page.keyboard.press('Home');
+      check('version, commits and pipeline fit in one row at the minimum file pane width',
+        await page.$eval(trigger, pipeline => {
+          const sidebar = pipeline.closest('.mr-files-sidebar');
+          const bounds = sidebar.getBoundingClientRect();
+          const buttons = [sidebar.querySelector('.mr-version-select summary'),
+            sidebar.querySelector('.mr-commit-picker summary'), pipeline];
+          const positions = buttons.map(button => button.getBoundingClientRect());
+          return bounds.width === 400 && positions.every(({ top, bottom, left, right }) =>
+            Math.abs((top + bottom) / 2 - (positions[0].top + positions[0].bottom) / 2) <= 1 &&
+            left >= bounds.left && right <= bounds.right);
+        }));
       check('MR and branch show separate statuses', await page.evaluate(() =>
         document.querySelector('section[aria-label="Пайплайн MR"]')?.textContent.includes('Успешно') &&
         document.querySelector('section[aria-label="Пайплайн ветки"]')?.textContent.includes('Ошибка')));

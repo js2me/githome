@@ -2,13 +2,13 @@ import { actionBound, observable } from 'mobx';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
 const MAX_WIDTH = 520;
-const MAX_AUTO_WIDTH = 380;
+const MAX_AUTO_WIDTH = 425;
 const PANE_GUTTER = 19; // Aside border and padding around the file tree.
 const MAX_SHARE = 0.42;
 const KEYBOARD_STEP = 16;
 
 export class MrFilesPane {
-  readonly minWidth = 355;
+  readonly minWidth = 400;
   @observable accessor width = this.minWidth;
   @observable accessor maxWidth = MAX_WIDTH;
   @observable accessor resizing = false;

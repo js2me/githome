@@ -18,7 +18,11 @@ export const ReviewCommitPicker = withPropsViewModel(
           className="mr-commit-picker"
           size="s"
           menuAlign="start"
-          menuLabel={t('workbench.commits')}
+          menuLabel={
+            selected
+              ? (selected.label ?? selected.sha.slice(0, 8))
+              : t('workbench.commits')
+          }
           menuIcon={<CodeCommits className="size-3.5" />}
           onOpenChange={model.setOpen}
           popup={{
@@ -67,11 +71,6 @@ export const ReviewCommitPicker = withPropsViewModel(
             ),
           }}
         />
-        {selected && (
-          <code className="text-fg-muted text-xs" title={selected.sha}>
-            {selected.label ?? selected.sha.slice(0, 8)}
-          </code>
-        )}
       </div>
     );
   },

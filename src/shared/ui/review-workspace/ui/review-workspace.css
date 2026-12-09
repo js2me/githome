@@ -43,7 +43,7 @@ html[data-review-workspace] .workbench-main {
 }
 
 .mr-overview-workspace {
-  --mr-tree-width: var(--mr-tree-custom-width, 355px);
+  --mr-tree-width: var(--mr-tree-custom-width, 400px);
   --mr-overview-padding: clamp(14px, 2.4vw, 30px);
   --diff-sticky-top: var(--workbench-header-height);
   display: grid;
@@ -323,9 +323,14 @@ button.mr-commit-row:hover {
   z-index: 1;
   display: flex;
   flex: none;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 5px;
   margin: 4px 3px;
+}
+
+.mr-files-filters .mr-version-select {
+  flex-shrink: 1;
+  min-width: 0;
 }
 
 .mr-commit-picker {
@@ -544,7 +549,7 @@ button.mr-commit-row:hover {
   }
 
   .mr-files-filters {
-    align-items: center;
+    flex-wrap: wrap;
   }
 
   .mr-commit-menu {
