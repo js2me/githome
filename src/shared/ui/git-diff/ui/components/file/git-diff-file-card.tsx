@@ -1,4 +1,9 @@
-import { ArrowUpRightFromSquare, Check, Comment } from '@gravity-ui/icons';
+import {
+  ArrowUpRightFromSquare,
+  Check,
+  Comment,
+  LayoutSplitColumns,
+} from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { Link } from 'mobx-route/react';
 import { cva } from 'yummies/css';
@@ -217,6 +222,18 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
                 icon={<CopyContentIcon />}
                 getValue={content.copyFileContent}
               />
+            )}
+            {!meta.isImage && (
+              <button
+                type="button"
+                className="glass-control inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md"
+                title={t('diff.openSideBySide')}
+                aria-label={t('diff.openSideBySide')}
+                aria-haspopup="dialog"
+                onClick={model.comparison.open}
+              >
+                <LayoutSplitColumns className="size-4" aria-hidden />
+              </button>
             )}
             {openInFilesHref && (
               <Link

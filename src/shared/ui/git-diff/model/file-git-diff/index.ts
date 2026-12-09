@@ -3,6 +3,7 @@ import { codexEnabledKey } from '@/shared/lib/ai/preferences';
 import { FileReviewDraft } from '@/shared/lib/diff/review-session/drafts';
 import { FileReviewState } from '@/shared/ui/review-file-button/model/vm';
 import { FileAiDiscussions } from '../../ai/model/file-discussions';
+import { FileDiffComparison } from '../side-by-side/comparison';
 import type { GitDiffVM } from '../vm';
 import { FileGitDiffContent } from './content/content';
 import { FileGitDiffContextExpand } from './content/context-expand';
@@ -18,6 +19,7 @@ import { FileGitDiffRows } from './rows';
 export class FileGitDiff {
   readonly meta: FileGitDiffMeta;
   readonly content: FileGitDiffContent;
+  readonly comparison: FileDiffComparison;
   readonly viewport: FileDiffViewport;
 
   constructor(
@@ -26,6 +28,7 @@ export class FileGitDiff {
   ) {
     this.meta = new FileGitDiffMeta(this, change);
     this.content = new FileGitDiffContent(this);
+    this.comparison = new FileDiffComparison(this);
     this.viewport = new FileDiffViewport(this);
   }
 
@@ -130,6 +133,7 @@ export class FileGitDiff {
   }
 
   dispose() {
+    this.comparison.close();
     this.parent.cancelCollapsedExpand(this.content);
     this.reviewState?.dispose();
     this.content.dispose();

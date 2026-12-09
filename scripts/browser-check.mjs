@@ -2247,6 +2247,35 @@ const checkDiffRowSeams = async () => {
   await page.setViewport({ width: 1280, height: 800 });
 };
 
+const checkSplitDiff = async () => {
+  const splitButton = '.git-diff-file-header button[aria-haspopup="dialog"]';
+  const splitDialog = 'dialog:modal';
+  for (const width of [1280, 320]) {
+    await page.setViewport({ width, height: 800 });
+    await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(splitButton, { visible: true });
+    check(`Side-by-side action sits before Files at ${width}px`, await page.$eval(splitButton, button => {
+      const next = button.nextElementSibling;
+      const header = button.closest('header');
+      return next?.tagName === 'A' && new URL(next.href).pathname.endsWith('/files') &&
+        header.scrollWidth <= header.clientWidth + 1;
+    }));
+    await page.click(splitButton);
+    await page.waitForSelector(`${splitDialog} table`, { visible: true });
+    check(`Side-by-side aligns the replacement on screen at ${width}px`, await page.$eval(splitDialog, dialog => {
+      const row = [...dialog.querySelectorAll('tbody tr')].find(tr => tr.textContent.includes('state="draft"'));
+      const [before, after] = row?.cells ?? [];
+      const left = before?.getBoundingClientRect();
+      const right = after?.getBoundingClientRect();
+      return Boolean(after?.textContent.includes('state="ready"') && left.right <= right.left && right.right <= innerWidth);
+    }));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(splitDialog, { hidden: true });
+    check(`Escape returns focus to the Side-by-side action at ${width}px`,
+      await page.$eval(splitButton, button => document.activeElement === button));
+  }
+};
+
 if (diffSearchOnly) {
   try {
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
@@ -2308,6 +2337,7 @@ if (diffSearchOnly) {
     await checkLongDiffSearch();
     await checkProgressiveDiffs();
     await checkTouchDiffSearch();
+    await checkSplitDiff();
     check('diff search has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {
     check('diff search', false, [error.stack ?? String(error), ...pageErrors, ...consoleErrors].join('\n'));

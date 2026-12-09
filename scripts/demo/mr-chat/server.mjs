@@ -27,6 +27,8 @@ async function mockRequest(request, response, url) {
     }
     chunks.push(chunk);
   }
+  const ref = Object.keys(revisions).find(key => revisions[key] === url.searchParams.get('ref'));
+  if (ref) url.searchParams.set('ref', ref);
   await fixture.handle({
     url: () => url.href,
     method: () => request.method,

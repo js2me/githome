@@ -20,12 +20,14 @@ export const DiffExpandRow = observer(
     isLoading,
     onExpand,
     hunkHeader,
+    split = false,
   }: {
     gap: DiffExpandGap;
     expandState: DiffExpandState;
     isLoading: boolean;
     onExpand: (gap: DiffExpandGap, mode: DiffExpandMode) => void;
     hunkHeader?: string;
+    split?: boolean;
   }) => {
     const isBetweenGap = gap.id.startsWith('between:');
     const showUp = gap.direction === 'up' || isBetweenGap;
@@ -37,6 +39,7 @@ export const DiffExpandRow = observer(
           diffGridClassName,
           'git-diff-expand-row',
           hunkHeader && 'git-diff-expand-row--collapsed-hunk',
+          split && 'git-diff-expand-row--split',
         )}
       >
         <div className="git-diff-expand-gutter">

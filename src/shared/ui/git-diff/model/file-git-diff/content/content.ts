@@ -4,7 +4,7 @@ import {
   buildNewFileUnifiedDiff,
 } from '@/shared/lib/diff/build-synthetic-diff';
 import { parseUnifiedDiff } from '@/shared/lib/diff/parse-unified-diff';
-import { buildModifiedPatch } from '@/shared/lib/diff/synthesis/modified-patch';
+import { reconstructFilePatch } from '@/shared/lib/diff/synthesis/reconstruct-file-patch';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { FileGitDiff } from '..';
 import { DisposableModel } from '../disposable';
@@ -73,12 +73,13 @@ export class FileGitDiffContent extends DisposableModel {
 
   @computed
   get effectiveDiff() {
+    return this.file.meta.isDiffContentHidden ? '' : this.availableDiff;
+  }
+
+  @computed
+  get availableDiff() {
     const { meta } = this.file;
-
-    if (meta.isImage || meta.isDiffContentHidden) {
-      return '';
-    }
-
+    if (meta.isImage) return '';
     return meta.change.diff || this.expandedDiff || this.resolvedDiff || '';
   }
 
@@ -89,7 +90,12 @@ export class FileGitDiffContent extends DisposableModel {
 
   @computed
   get parsed() {
-    const patch = this.effectiveDiff;
+    return this.file.meta.isDiffContentHidden ? null : this.parsedForComparison;
+  }
+
+  @computed
+  get parsedForComparison() {
+    const patch = this.availableDiff;
     if (!patch) return null;
     if (this.parsedCache?.patch === patch) return this.parsedCache.value;
     const value = parseUnifiedDiff(patch);
@@ -122,7 +128,7 @@ export class FileGitDiffContent extends DisposableModel {
   }
 
   @actionBound
-  async expandCollapsedFile(priority = false) {
+  async expandCollapsedFile(priority = false, { expandInline = true } = {}) {
     const { change } = this.file.meta;
     const { headRef, baseRef, loadFileContent } = this.file.parent.payload;
 
@@ -131,8 +137,10 @@ export class FileGitDiffContent extends DisposableModel {
     }
 
     if (change.diff?.trim()) {
-      this.isFileExpanded = true;
-      this.file.parent.invalidateSearch();
+      if (expandInline) {
+        this.isFileExpanded = true;
+        this.file.parent.invalidateSearch();
+      }
       return;
     }
 
@@ -150,38 +158,18 @@ export class FileGitDiffContent extends DisposableModel {
     this.patchAbort = new AbortController();
     const { signal } = this.patchAbort;
     try {
-      let patch: string | undefined;
-      if (change.new_file && headRef) {
-        const content = await loadFileContent(
-          change.new_path,
-          headRef,
-          priority,
-        );
-        if (signal.aborted) return;
-        patch = buildNewFileUnifiedDiff(change.new_path, content);
-      } else if (change.deleted_file && baseRef) {
-        const content = await loadFileContent(
-          change.old_path,
-          baseRef,
-          priority,
-        );
-        if (signal.aborted) return;
-        patch = buildDeletedFileUnifiedDiff(change.old_path, content);
-      } else if (headRef && baseRef) {
-        const [oldContent, newContent] = await Promise.all([
-          loadFileContent(change.old_path, baseRef, priority),
-          loadFileContent(change.new_path, headRef, priority),
-        ]);
-        patch = await buildModifiedPatch(
-          [change.old_path, change.new_path, oldContent, newContent],
-          signal,
-        );
-      }
+      const patch = await reconstructFilePatch(
+        change,
+        baseRef,
+        headRef,
+        (path, ref) => loadFileContent(path, ref, priority),
+        signal,
+      );
 
       if (signal.aborted) return;
       runInAction(() => {
         if (patch !== undefined) this.expandedDiff = patch;
-        this.isFileExpanded = true;
+        if (expandInline) this.isFileExpanded = true;
         this.file.parent.invalidateSearch();
       });
     } catch (error) {

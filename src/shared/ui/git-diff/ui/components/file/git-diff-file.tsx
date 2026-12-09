@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { codeFontSizeKey } from '@/shared/lib/code-view-preferences';
 import { getDiffFileElementId } from '@/shared/lib/diff/diff-search';
 import type { FileGitDiff } from '../../../model/file-git-diff';
+import { SplitDiffDialog } from '../side-by-side/split-diff-dialog';
 import { GitDiffFileCard } from './git-diff-file-card';
 
 export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
@@ -45,6 +46,7 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
       }}
     >
       {show && <GitDiffFileCard model={model} />}
+      {model.comparison.isOpen && <SplitDiffDialog model={model} />}
     </article>
   );
 });

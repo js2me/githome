@@ -410,6 +410,19 @@
   border-bottom: 1px solid var(--diff-border);
 }
 
+.git-diff-expand-row--split {
+  grid-template-columns: max(4ch, 2.25rem) minmax(0, 1fr);
+}
+
+.git-diff-expand-row--split > .git-diff-expand-gutter {
+  grid-column: 1;
+}
+
+.git-diff-expand-row--split > :is(.git-diff-expand-hunk, .git-diff-expand-label) {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
 .git-diff-expand-gutter {
   grid-column: span 2;
   display: flex;

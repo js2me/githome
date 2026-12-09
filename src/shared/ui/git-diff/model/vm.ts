@@ -40,6 +40,7 @@ import { FileGitDiff } from './file-git-diff';
 import type { FileGitDiffContent } from './file-git-diff/content/content';
 import type { DiffImageLoader } from './file-git-diff/content/images';
 import { DiffExpansionQueue } from './patch-loading/expansion-queue';
+import type { DiffVersionHistory } from './side-by-side/comparison';
 
 const BACKGROUND_EXPANDS = 2;
 
@@ -68,6 +69,7 @@ export interface GitDiffProps {
   autoReviewEnabled?: boolean;
   mergeRequestIid?: number;
   mergeRequestVersionId?: number;
+  diffVersionHistory?: DiffVersionHistory;
   openFileHref?: (change: ReviewFileChange) => string | null;
   headBranch?: string | null;
   headRef?: string | null;

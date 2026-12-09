@@ -95,7 +95,7 @@ const patch = (oldPath, lines) => ({
   a_mode: '100644', b_mode: '100644', old_path: oldPath, new_path: filePath,
   renamed_file: oldPath !== filePath, diff: lines.join('\n'),
 });
-const diffs = [patch(filePath, [
+const currentChange = patch(filePath, [
   '@@ -178,6 +198,8 @@',
   ' // earlier current context',
   ' // setup',
@@ -105,15 +105,15 @@ const diffs = [patch(filePath, [
   ' return currentSession;',
   ' }',
   ' // after current session',
-])];
-const historicalDiffs = [patch(oldFilePath, [
+]);
+const historicalChange = patch(oldFilePath, [
   '@@ -17,4 +25,4 @@',
   ' // historical context',
   '-skipLegacySessionChecks();',
   '+allowHistoricalSession();',
   ' auditHistoricalSession();',
   ' }',
-])];
+]);
 const versions = [
   [41, refs.current],
   [40, refs.historical],
@@ -121,6 +121,39 @@ const versions = [
   id, created_at: date, state: 'collected',
   base_commit_sha: ref.base_sha, start_commit_sha: ref.start_sha, head_commit_sha: ref.head_sha,
 }));
+
+const fixtureFile = (change, label, oldStart, newStart, insertAfter) => {
+  const lines = change.diff.split('\n').slice(1);
+  const prefix = [
+    `// ${label} file start`,
+    ...Array.from({ length: oldStart - 2 }, (_, index) => `// setup line ${index + 2}`),
+  ];
+  const extra = Array.from({ length: newStart - oldStart }, (_, index) => `// extra setup ${index + 1}`);
+  const suffix = [
+    ...Array.from({ length: 410 }, (_, index) => `// continued context ${index + 1}`),
+    `// ${label} file end`,
+    '',
+  ];
+  return {
+    change: { ...change, diff: [
+      `@@ -${insertAfter},0 +${insertAfter + 1},${extra.length} @@`,
+      ...extra.map(line => `+${line}`),
+      change.diff,
+    ].join('\n') },
+    before: [...prefix, ...lines.filter(line => !line.startsWith('+')).map(line => line.slice(1)), ...suffix].join('\n'),
+    after: [...prefix.slice(0, insertAfter), ...extra, ...prefix.slice(insertAfter), ...lines.filter(line => !line.startsWith('-')).map(line => line.slice(1)), ...suffix].join('\n'),
+  };
+};
+const currentContents = fixtureFile(currentChange, 'current', 178, 198, 100);
+const historicalContents = fixtureFile(historicalChange, 'historical', 17, 25, 6);
+const diffs = [currentContents.change];
+const historicalDiffs = [historicalContents.change];
+const rawFiles = new Map([
+  [`${refs.current.base_sha}:${filePath}`, currentContents.before],
+  [`${refs.current.head_sha}:${filePath}`, currentContents.after],
+  [`${refs.historical.base_sha}:${oldFilePath}`, historicalContents.before],
+  [`${refs.historical.head_sha}:${filePath}`, historicalContents.after],
+]);
 
 export const createFixture = () => {
   const current = thread(91, body.current, position('current', {
@@ -218,6 +251,10 @@ export const createFixture = () => {
         const historical = searchParams.get('diff_id') === '40';
         if (historical) historyReads.push(path);
         result = { diff_files: historical ? historicalDiffs : diffs };
+      } else if (path.startsWith(`/api/v4/projects/${projectId}/repository/files/`) && path.endsWith('/raw')) {
+        const file = decodeURIComponent(path.split('/').at(-2));
+        const content = rawFiles.get(`${searchParams.get('ref')}:${file}`);
+        return request.respond({ status: content === undefined ? 404 : 200, contentType: 'text/plain', body: content ?? '' });
       } else if (path === `${mrApiPath}/diffs`) result = diffs;
       else if (path === `${mrApiPath}/approvals`) result = { approved_by: [], approvals_left: 0 };
       else if (path === '/api/graphql') result = { data: {} };
