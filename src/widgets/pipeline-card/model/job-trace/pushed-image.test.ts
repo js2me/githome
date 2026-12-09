@@ -26,6 +26,30 @@ describe('findPushedImage', () => {
     ).toBe(image);
   });
 
+  it('extracts the pushed image from timestamped GitLab Runner output', () => {
+    const image = 'registry.example.org/team/frontend/manager:feat-39518506';
+    const trace = [
+      '2026-12-09T08:57:17.339391Z 00O Using Docker executor with image registry.example.org/ci/podman:stable ...',
+      `2026-12-09T09:09:44.087102Z 01O Successfully tagged ${image}`,
+      `2026-12-09T09:09:44.101508Z 01O Pushing image ${image}`,
+      '2026-12-09T09:09:44.243408Z 01O The push refers to repository [registry.example.org/team/frontend/manager]',
+    ].join('\n');
+
+    expect(findPushedImage(formatJobTrace(trace))).toBe(image);
+  });
+
+  it('accepts GitLab continuation lines with ANSI-colored stderr output', () => {
+    const image = 'registry.example.org/team/service:latest';
+
+    expect(
+      findPushedImage(
+        formatJobTrace(
+          `2026-12-09T09:09:44.101508Z 01E+\x1b[32mPushing image ${image}\x1b[0m\r\n`,
+        ),
+      ),
+    ).toBe(image);
+  });
+
   it('supports BuildKit push lines and keeps the digest', () => {
     const image = `registry.example.org/team/service:latest@sha256:${'a'.repeat(64)}`;
 
@@ -39,6 +63,7 @@ describe('findPushedImage', () => {
       findPushedImage(
         [
           '$ echo Pushing image team/service:latest',
+          '2026-12-09T09:09:44.101508Z 01O $ echo Pushing image team/service:latest',
           'Successfully tagged team/service:latest',
           'The push refers to repository [team/service]',
           'Pushing image',
