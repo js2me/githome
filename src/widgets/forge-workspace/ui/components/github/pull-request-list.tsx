@@ -107,6 +107,14 @@ export const GithubPullRequestList = observer(
             {items?.map((pr) => (
               <RequestRow
                 key={pr.number}
+                href={
+                  model.parent.repository
+                    ? model.parent.resourceHref(
+                        model.parent.repository,
+                        pr.number,
+                      )
+                    : undefined
+                }
                 statusId={`pr-list-status-${pr.number}`}
                 label={`#${pr.number} ${pr.title}`}
                 number={`#${pr.number}`}

@@ -3,6 +3,7 @@ import type { ViewModelParams } from 'mobx-view-model';
 import { createRef } from 'yummies/mobx';
 import type { Workspace } from '@/features/workspace-navigation';
 import { WorkspaceVM } from '@/features/workspace-navigation';
+import { connectPageLinks } from '@/features/workspace-navigation/model/tabs/page-tab';
 import {
   type CloudCredentials,
   type ForgeConnection,
@@ -75,6 +76,7 @@ export class LayoutVM extends WorkspaceVM {
   }
 
   willMount() {
+    connectPageLinks(this.globals, this.unmountSignal);
     void this.appSettings.updates.connect(this.unmountSignal);
     this.appSettings.connectSystemLinks(this.unmountSignal);
     this.refreshShortcut.connect(window, this.unmountSignal);
@@ -168,26 +170,66 @@ export class LayoutVM extends WorkspaceVM {
     return this.openMergeRequestsPreview.data?.length;
   }
 
+  sectionHref(route: Pick<Workspace['routes']['repository'], 'createUrl'>) {
+    return route.createUrl(
+      { projectId: this.projectIdParam },
+      undefined,
+      false,
+    );
+  }
+
   @computed
   get currentSection() {
     const { routes } = this.globals;
     if (routes.mergeRequests.isOpened || this.isMergeRequestDetailOpen) {
-      return { label: t('common.mergeRequests'), open: this.openMergeRequests };
+      return {
+        label: t('common.mergeRequests'),
+        open: this.openMergeRequests,
+        href: this.sectionHref(routes.mergeRequests),
+      };
     }
     if (routes.issue.isOpened || routes.issues.isOpened)
-      return { label: t('issues.title'), open: this.openIssues };
+      return {
+        label: t('issues.title'),
+        open: this.openIssues,
+        href: this.sectionHref(routes.issues),
+      };
     if (routes.files.isOpened)
-      return { label: t('common.files'), open: this.openFiles };
+      return {
+        label: t('common.files'),
+        open: this.openFiles,
+        href: this.sectionHref(routes.files),
+      };
     if (routes.versions.isOpened)
-      return { label: t('versions.title'), open: this.openVersions };
+      return {
+        label: t('versions.title'),
+        open: this.openVersions,
+        href: this.sectionHref(routes.versions),
+      };
     if (routes.environments.isOpened || routes.environment.isOpened)
-      return { label: t('environments.title'), open: this.openEnvironments };
+      return {
+        label: t('environments.title'),
+        open: this.openEnvironments,
+        href: this.sectionHref(routes.environments),
+      };
     if (routes.pipelines.isOpened)
-      return { label: t('pipelines.pipelines'), open: this.openPipelines };
+      return {
+        label: t('pipelines.pipelines'),
+        open: this.openPipelines,
+        href: this.sectionHref(routes.pipelines),
+      };
     if (routes.team.isOpened)
-      return { label: t('team.title'), open: this.openTeam };
+      return {
+        label: t('team.title'),
+        open: this.openTeam,
+        href: this.sectionHref(routes.team),
+      };
     if (routes.analytics.isOpened)
-      return { label: t('analytics.analytics'), open: this.openAnalytics };
+      return {
+        label: t('analytics.analytics'),
+        open: this.openAnalytics,
+        href: this.sectionHref(routes.analytics),
+      };
     return null;
   }
 

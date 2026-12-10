@@ -54,6 +54,7 @@ export const GithubInbox = observer(
               }) => (
                 <HomeReviewRow
                   key={`${repository}#${number}`}
+                  href={model.parent.resourceHref(repository, number)}
                   title={title}
                   reference={`#${number}`}
                   path={repository}

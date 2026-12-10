@@ -71,6 +71,7 @@ export const AppBreadcrumbs = observer(() => {
             type="button"
             title={project.path_with_namespace}
             aria-current={section ? undefined : 'page'}
+            data-workspace-href={model.sectionHref(routes.repository)}
             onClick={model.openRepository}
             className={`flex cursor-pointer items-center gap-1.5 ${linkClass}`}
           >
@@ -87,13 +88,16 @@ export const AppBreadcrumbs = observer(() => {
       {section && (
         <>
           <ChevronRight className="size-3 shrink-0" aria-hidden />
-          <button
-            type="button"
-            onClick={section.open}
+          <Link
+            href={section.href}
+            onClick={(event) => {
+              event.preventDefault();
+              section.open();
+            }}
             className="shrink-0 cursor-pointer rounded-md px-1.5 py-1 text-fg-default hover:bg-[var(--glass-hover)]"
           >
             {section.label}
-          </button>
+          </Link>
         </>
       )}
       {model.showMergeRequestBreadcrumb && (

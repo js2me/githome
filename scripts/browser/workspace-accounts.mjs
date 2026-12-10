@@ -416,11 +416,46 @@ try {
     process.exit(0);
   }
 
+  stage = 'open workspace links with the middle mouse button';
+  {
+    const list = url('/repository/77/merge-requests', 'alpha');
+    await page.goto(list);
+    const initialPages = (await browser.pages()).length;
+    for (const [selector, path] of [
+      ['.workbench-breadcrumbs a', '/group/team'],
+      ['.workbench-sections button[title="Team"]', '/repository/77/team'],
+      ['[data-mr-list-rows] button[aria-haspopup="dialog"]', '/users/21'],
+      ['[data-mr-list-rows] button[aria-describedby]', reviewPath],
+    ]) {
+      await page.waitForSelector(selector);
+      await page.click(selector, { button: 'middle' });
+      assert.equal(page.url(), list);
+      const target = '.workbench-item-tab:last-child .workbench-tab-target';
+      await page.waitForSelector(target);
+      await page.click(target);
+      await page.waitForFunction(expected => location.href === expected, {}, url(path, 'alpha'));
+      const selected = '.workbench-item-tab[data-current="true"] .workbench-tab-target';
+      await page.waitForSelector(selected);
+      await page.click(selected, { button: 'middle' });
+      await page.goto(list);
+    }
+    await page.goto(url('/', 'alpha'));
+    const project = '.home-project-row[data-workspace-href]';
+    await page.waitForSelector(project);
+    const projectUrl = await page.$eval(project, button => new URL(button.dataset.workspaceHref, location.href).href);
+    await page.click(project, { button: 'middle' });
+    assert.equal(page.url(), url('/', 'alpha'));
+    await page.click('.workbench-item-tab:last-child .workbench-tab-target');
+    await page.waitForFunction(expected => location.href === expected, {}, projectUrl);
+    await page.click('.workbench-item-tab[data-current="true"] .workbench-tab-target', { button: 'middle' });
+    assert.equal((await browser.pages()).length, initialPages);
+  }
+
   stage = 'open the legacy MR URL';
   await page.goto(`${base}${reviewPath}`);
   await heading('Review alpha');
   assert.equal(page.url(), url(reviewPath, 'alpha'));
-  await page.waitForSelector('main header a[href="/repository/77/merge-requests?account=alpha"]');
+  await page.waitForSelector('.workbench-breadcrumbs a[href="/repository/77/merge-requests?account=alpha"]');
   await selectDiscussion();
   await page.locator(draft).fill('Draft for alpha');
 

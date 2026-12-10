@@ -14,12 +14,14 @@ export const GithubRepositoryNavigation = observer(
         label: t('forge.pullRequests'),
         icon: CodePullRequest,
         current: !model.isFiles,
+        href: model.parent.resourceHref(repository, null),
         open: () => model.setView('pulls'),
       },
       {
         label: t('common.files'),
         icon: Code,
         current: model.isFiles,
+        href: model.parent.resourceHref(repository, null, 'files'),
         open: () => model.setView('files'),
       },
     ] as const;

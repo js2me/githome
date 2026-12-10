@@ -3,6 +3,7 @@ import { accountQuery } from '@/shared/lib/navigation/account-location';
 import type { Router } from '@/shared/lib/navigation/router';
 import type { Workspace } from '../workspace';
 import { activeWorkspaceTabId } from '../workspace-tab';
+import { currentPageTabId, isPageTab } from './page-tab';
 
 type TabQuery = Router['query']['data'];
 
@@ -12,6 +13,31 @@ export class WorkspaceTabState {
   constructor(private readonly workspace: Workspace) {}
 
   start() {
+    reaction(
+      () => this.workspace.stores.settings.allConnections.map(({ id }) => id),
+      (ids) => {
+        const { navTree } = this.workspace.stores;
+        const removed = navTree.items
+          .filter(isPageTab)
+          .filter((tab) => !ids.includes(tab.payload.connectionId));
+        if (removed.length)
+          navTree.removeItems(new Set(removed.map((tab) => tab.id)));
+      },
+      { fireImmediately: true },
+    );
+    // Detail routes register their own richer tab once visited.
+    reaction(
+      () => {
+        const page = currentPageTabId(this.workspace);
+        return page && activeWorkspaceTabId(this.workspace) !== page
+          ? page
+          : null;
+      },
+      (id) => {
+        if (id) this.workspace.stores.navTree.removeItem(id);
+      },
+      { fireImmediately: true },
+    );
     reaction(
       () => ({
         id: activeWorkspaceTabId(this.workspace),

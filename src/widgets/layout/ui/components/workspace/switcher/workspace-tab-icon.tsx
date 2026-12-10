@@ -2,6 +2,7 @@ import {
   CircleExclamation,
   Code,
   CodePullRequest,
+  File,
   Timeline,
 } from '@gravity-ui/icons';
 import { getMergeRequestState } from '@/entities/gitlab-merge-requests/model/state';
@@ -23,6 +24,8 @@ export function WorkspaceTabIcon({
   item: WorkspaceTab;
   agentBusy?: boolean;
 }) {
+  if (item.kind === 'page')
+    return <File className="size-4 text-brand" aria-hidden />;
   if (agentBusy)
     return <AiAgentIcon className="size-4 shrink-0 text-accent-blue" active />;
   if (isFilesNavItem(item))

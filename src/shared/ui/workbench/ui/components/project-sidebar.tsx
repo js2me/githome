@@ -9,6 +9,7 @@ export const WorkbenchProjectSidebar = ({
     icon: ComponentType<SVGProps<SVGSVGElement>>;
     count?: number;
     current: boolean;
+    href?: string;
     open: () => void;
   }[];
 }) => (
@@ -17,12 +18,13 @@ export const WorkbenchProjectSidebar = ({
       aria-label={t('repository.projectSections')}
       className="workbench-sections"
     >
-      {sections.map(({ label, icon: Icon, count, current, open }) => (
+      {sections.map(({ label, icon: Icon, count, current, href, open }) => (
         <button
           type="button"
           key={label}
           title={label}
           aria-current={current ? 'page' : undefined}
+          data-workspace-href={href}
           onClick={open}
         >
           <Icon className="size-4 shrink-0" aria-hidden />

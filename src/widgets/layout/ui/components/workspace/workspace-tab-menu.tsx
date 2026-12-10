@@ -22,6 +22,7 @@ export const WorkspaceTabMenu = observer(
           type="button"
           role="menuitem"
           tabIndex={-1}
+          disabled={tabMenu.context.tab.kind === 'page'}
           onClick={model.openTabRepository}
         >
           <Folder className="size-4 shrink-0" aria-hidden />

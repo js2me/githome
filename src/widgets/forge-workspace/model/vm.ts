@@ -149,6 +149,18 @@ export class ForgeWorkspaceVM extends WorkspaceVM<{ session: ForgeSession }> {
     };
   }
 
+  resourceHref(repository: string, number: number | null, view?: 'files') {
+    const [owner, repo] = repository.split('/');
+    const params = { connectionId: this.payload.session.id, owner, repo };
+    return number === null
+      ? this.globals.routes.forgeRepository.createUrl(params, { view }, false)
+      : this.globals.routes.forgePullRequest.createUrl(
+          { ...params, number: String(number) },
+          undefined,
+          false,
+        );
+  }
+
   @actionBound openGithubResource(
     repository: string,
     number: number | null,

@@ -38,6 +38,11 @@ export const ProjectExplorer = observer(({ model }: { model: HomePageVM }) => (
       id: project.data.id,
       name: project.name,
       path: project.data.path_with_namespace,
+      href: model.globals.routes.repository.createUrl(
+        { projectId: String(project.data.id) },
+        undefined,
+        false,
+      ),
       open: () => model.openProject(project),
       avatar: (
         <ProjectAvatar
@@ -53,6 +58,11 @@ export const ProjectExplorer = observer(({ model }: { model: HomePageVM }) => (
             v1: project.data.path_with_namespace,
           }),
           icon: <CodePullRequest className="size-4" aria-hidden />,
+          href: model.globals.routes.mergeRequests.createUrl(
+            { projectId: String(project.data.id) },
+            undefined,
+            false,
+          ),
           open: () => model.openProjectMergeRequests(project),
         },
         {
@@ -60,6 +70,11 @@ export const ProjectExplorer = observer(({ model }: { model: HomePageVM }) => (
             v1: project.data.path_with_namespace,
           }),
           icon: <Timeline className="size-4" aria-hidden />,
+          href: model.globals.routes.pipelines.createUrl(
+            { projectId: String(project.data.id) },
+            undefined,
+            false,
+          ),
           open: () => model.openProjectPipelines(project),
         },
       ],

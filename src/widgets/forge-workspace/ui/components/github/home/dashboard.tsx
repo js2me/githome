@@ -34,6 +34,7 @@ export const GithubDashboard = observer(
             const reference = `${owner}/${repo}#${number}`;
             return {
               id: item.id,
+              href: model.parent.resourceHref(`${owner}/${repo}`, number),
               title: item.title || reference,
               reference,
               open: () => model.parent.globals.navigation.forge.select(item),

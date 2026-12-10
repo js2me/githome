@@ -4,7 +4,6 @@ import {
   dismissWorkspaceTab,
   isFilesNavItem,
   isForgePullRequestNavItem,
-  isForgeWorkspaceTab,
   isMergeRequestNavItem,
   isPipelinesNavItem,
   selectWorkspaceTab,
@@ -14,7 +13,10 @@ import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { WorkbenchTabs } from '@/shared/ui/workbench/ui';
 import { WorkbenchItemTab } from '@/shared/ui/workbench/ui/components/item-tab';
 import type { TabCommitUpdates } from '../../../model/workspace/tab-commit-updates';
-import { workspaceTabTitle } from '../../../model/workspace/workspace-tab-title';
+import {
+  workspaceRepositoryPath,
+  workspaceTabTitle,
+} from '../../../model/workspace/workspace-tab-title';
 import { WorkspaceTabsVM } from '../../../model/workspace/workspace-tabs';
 import { WorkspacePicker } from './switcher/workspace-picker';
 import { WorkspaceTabIcon } from './switcher/workspace-tab-icon';
@@ -55,13 +57,13 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
           const { connectionId } = item.payload;
           const account =
             accounts.size > 1 ? accounts.get(connectionId) : undefined;
-          const isForge = isForgeWorkspaceTab(item);
-          const projectId = isForge ? null : item.payload.projectId;
+          const projectId =
+            'projectId' in item.payload ? item.payload.projectId : null;
           const repository = repositoriesByGroupId.get(item.groupId);
-          const repositoryPath = isForge
-            ? `${item.payload.owner}/${item.payload.repo}`
-            : repository?.title ||
-              (isMergeRequest ? item.payload.projectPath : `#${projectId}`);
+          const repositoryPath = workspaceRepositoryPath(
+            item,
+            repository?.title,
+          );
           const pageTitle = workspaceTabTitle(item);
           const title =
             isPipelinesNavItem(item) || isFilesNavItem(item)

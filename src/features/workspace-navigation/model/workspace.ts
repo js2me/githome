@@ -11,7 +11,9 @@ import type { FilesNavAdapter } from './tabs/files-nav';
 import type { ForgeNavAdapter } from './tabs/forge-nav';
 import type { WorkspaceTabState } from './tabs/tab-state';
 
-export interface Workspace extends Pick<Router, 'routes' | 'query'>, Globals {
+export interface Workspace
+  extends Pick<Router, 'routes' | 'query' | 'history'>,
+    Globals {
   readonly stores: Globals['stores'] & {
     readonly repository: Repository;
     readonly navTree: NavTreeStore;

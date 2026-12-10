@@ -1,8 +1,8 @@
 .mr-merge-dialog {
   --merge-gutter: clamp(0.85rem, 3.5vw, 1.5rem);
   width: min(40rem, calc(100% - 1.5rem));
-  max-height: min(
-    50rem,
+  height: min(
+    43rem,
     calc(100dvh - max(0.75rem, var(--app-safe-top)) - max(0.75rem, var(--app-safe-bottom)))
   );
   overflow: hidden;
@@ -70,6 +70,7 @@
   gap: 1rem;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: 1rem var(--merge-gutter);
 }
 

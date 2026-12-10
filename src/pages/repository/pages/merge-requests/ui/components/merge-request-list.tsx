@@ -1,10 +1,8 @@
 import { Comment } from '@gravity-ui/icons';
 import { withPropsViewModel } from 'mobx-view-model-react';
-import {
-  MrStateBadge,
-  RequestRow,
-  ReviewStatuses,
-} from '@/entities/gitlab-merge-requests';
+import { MrStateBadge } from '@/entities/gitlab-merge-requests/ui/components/mr-state-badge';
+import { RequestRow } from '@/entities/gitlab-merge-requests/ui/components/request-row';
+import { ReviewStatuses } from '@/entities/gitlab-merge-requests/ui/components/review-statuses';
 import { t } from '@/shared/lib/i18n';
 import { MrListPageVM } from '../../model/mr-list-page';
 import { MrListReactions } from './mr-list-reactions';
@@ -23,10 +21,16 @@ export const MergeRequestListRows = withPropsViewModel(
         {mergeRequests.map((mr) => (
           <RequestRow
             key={mr.id}
+            href={
+              projectId
+                ? `/repository/${projectId}/merge-requests/${mr.iid}`
+                : undefined
+            }
             statusId={`mr-list-status-${mr.id}`}
             label={t('review.open3', { v1: mr.iid, v2: mr.title })}
             number={`!${mr.iid}`}
             title={mr.title}
+            labels={mr.labels}
             author={mr.author}
             authorName={
               mr.author?.name ??

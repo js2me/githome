@@ -2,7 +2,7 @@ import { Pencil, Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { LabelChip, type RequestLabel } from './label-chip';
+import { LabelChip, type RequestLabel } from '@/shared/ui/label-chip/ui';
 import './label-section.css';
 
 export const RequestLabels = observer(

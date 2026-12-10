@@ -62,6 +62,8 @@ export const MrMergeAction = observer(
             aria-describedby={hint ? warningId : undefined}
             title={hint}
             disabled={!merge.canOpen}
+            onPointerEnter={merge.preload}
+            onFocus={merge.preload}
             onClick={merge.open}
           >
             {isMerging ? (

@@ -18,7 +18,7 @@ export async function checkMergeDialog({ page, browser, base, check, screenshotD
       !mock.optionReads.includes(String(iid)) && !mock.commitReads.some(([readIid]) => readIid === String(iid)) &&
       await page.$eval(tab, button => button.getAttribute('aria-pressed') === 'false'));
     if (iid === 175) {
-      const indicator = `${header} button[title="Слияние заблокировано: не пройдены 2 проверки"] svg.text-orange-500`;
+      const indicator = `${header} button[title="Слияние заблокировано: не пройдены 2 проверки"][data-merge-tone="warning"] svg`;
       check('the trigger warns about failed checks before opening', Boolean(await page.waitForSelector(indicator)));
     }
     await page.locator(action('Смержить')).click();
@@ -51,8 +51,25 @@ export async function checkMergeDialog({ page, browser, base, check, screenshotD
     check('Escape closes the dialog and restores focus to the merge trigger',
       await page.$eval(action('Смержить'), button => document.activeElement === button));
 
-    await openMerge(173, 3);
+    const options = Promise.withResolvers();
+    mock.holdOptions(options.promise);
+    let initialHeight;
+    try {
+      await openMerge(173, 3);
+      initialHeight = await page.$eval(dialog, element => element.offsetHeight);
+    } finally {
+      options.resolve();
+      mock.holdOptions(undefined);
+    }
     await page.locator(confirm).wait();
+    check('the dialog opens before options arrive and keeps its height when fields appear',
+      await page.$eval(dialog, element => element.offsetHeight) === initialHeight);
+    await page.keyboard.press('Escape');
+    await waitClosed();
+    await page.locator(action('Смержить')).click();
+    await page.locator(confirm).wait();
+    check('a quick reopen reuses the prepared merge options',
+      mock.optionReads.filter(iid => iid === '173').length === 1);
     const initialMessage = await page.$eval(mergeMessage, field => field.value);
     if (screenshotDir) {
       await screenshotTheme('light');
@@ -111,6 +128,8 @@ export async function checkMergeDialog({ page, browser, base, check, screenshotD
       !mock.commitReads.some(([iid]) => iid === '173') && !await page.$(rows));
     await page.locator(control('3 коммита')).click();
     await waitForRows(2);
+    check('expanding squash settings and commits keeps the dialog height stable',
+      await page.$eval(dialog, element => element.offsetHeight) === initialHeight);
     check('the count expands a paginated preview without switching tabs or touching the draft',
       await page.$eval(control('3 коммита'), button => button.getAttribute('aria-expanded') === 'true') &&
       new URL(page.url()).pathname.endsWith('/merge-requests/173') &&

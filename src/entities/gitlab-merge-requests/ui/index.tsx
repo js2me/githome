@@ -12,6 +12,7 @@ export const GitLabReviewRows = withPropsViewModel(
     return rows.map((request) => (
       <HomeReviewRow
         key={request.id}
+        href={`/repository/${request.project_id}/merge-requests/${request.iid}`}
         title={request.title}
         reference={`!${request.iid}`}
         path={request.projectPath}

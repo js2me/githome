@@ -24,6 +24,7 @@ const formatUpdatedAt = (value: string) => {
 
 export const HomeReviewRow = ({
   title,
+  href,
   reference,
   path,
   author,
@@ -35,6 +36,7 @@ export const HomeReviewRow = ({
   onSelect,
 }: {
   title: string;
+  href: string;
   reference: string;
   path: string;
   author?: {
@@ -58,6 +60,7 @@ export const HomeReviewRow = ({
           className="home-request-open absolute inset-0 cursor-pointer"
           type="button"
           aria-label={`${reference} ${title} · ${path}`}
+          data-workspace-href={href}
           onClick={onSelect}
         />
         <span

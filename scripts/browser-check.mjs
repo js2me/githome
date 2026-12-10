@@ -485,6 +485,7 @@ const mergeOptionReads = [];
 const mergeInputs = [];
 let mergeRejection = '';
 let deferMergeCompletion = false;
+let mergeOptionGate;
 let mergeOptionRejection = '';
 const cancelMergeInputs = [];
 const closeWrites = [];
@@ -1146,6 +1147,10 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
       await req.respond(stressResponse);
       return;
     }
+    if (mergeOptionGate && requestUrl.pathname.endsWith('/api/graphql') &&
+        req.postData()?.includes('query GitHomeMergeOptions')) {
+      await mergeOptionGate;
+    }
     if (reviewRefreshGate && requestUrl.pathname.endsWith('/merge_requests/159')) {
       await reviewRefreshGate.promise;
     }
@@ -1467,6 +1472,7 @@ const runMergeDialog = async () => {
   try {
     await checkMergeDialog({ page, browser, base: BASE, check, screenshotDir, mock: {
       optionReads: mergeOptionReads,
+      holdOptions: promise => { mergeOptionGate = promise; },
       commitReads: mergeCommitReads,
       inputs: mergeInputs,
       cancelInputs: cancelMergeInputs,

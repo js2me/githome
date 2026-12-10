@@ -1,6 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
+import { userProfileHref } from '@/shared/lib/navigation/user-profile';
 import { GitlabUserProfile } from '@/shared/ui/gitlab-user-profile/ui';
 import { Popup } from '@/shared/ui/popup/ui';
 import { UserPopoverVM } from '../../model/vm';
@@ -18,6 +19,7 @@ export const ConnectedUserPopover = withPropsViewModel(
             <button
               {...rest}
               ref={ref}
+              data-workspace-href={userProfileHref(connection.id, target)}
               type="button"
               className={cn(
                 'cursor-pointer text-start hover:underline',

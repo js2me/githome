@@ -735,7 +735,13 @@ export class MrInfoModel {
         return true;
       }
 
-      await this.invalidateMergeRequestView();
+      const refresh = this.invalidateMergeRequestView();
+      if (action === 'merge' || action === 'cancelMerge') {
+        // The mutation already updated the MR cache. Refresh related panels in the background.
+        void refresh.catch(() => undefined);
+      } else {
+        await refresh;
+      }
       return true;
     } catch (error) {
       runInAction(() => {

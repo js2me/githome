@@ -77,6 +77,7 @@ export const GithubRepositories = observer(
             id,
             name,
             path,
+            href: model.parent.resourceHref(id, null),
             open: () => model.parent.openGithubResource(id, null),
             avatar:
               numericId == null ? (
@@ -96,11 +97,13 @@ export const GithubRepositories = observer(
               {
                 label: t('forge.pullRequestsFor', { repository: path }),
                 icon: <CodePullRequest className="size-4" aria-hidden />,
+                href: model.parent.resourceHref(id, null),
                 open: () => model.parent.openGithubResource(id, null),
               },
               {
                 label: t('forge.filesFor', { repository: path }),
                 icon: <Code className="size-4" aria-hidden />,
+                href: model.parent.resourceHref(id, null, 'files'),
                 open: () => model.parent.openGithubResource(id, null, 'files'),
               },
             ],

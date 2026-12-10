@@ -8,7 +8,13 @@ export const HomeRecentRequests = ({
 }: {
   title: string;
   empty: string;
-  items: { id: string; title: string; reference: string; open: () => void }[];
+  items: {
+    id: string;
+    href: string;
+    title: string;
+    reference: string;
+    open: () => void;
+  }[];
 }) => {
   const id = useId();
   return (
@@ -26,6 +32,7 @@ export const HomeRecentRequests = ({
               <button
                 className="home-recent-row"
                 type="button"
+                data-workspace-href={item.href}
                 onClick={item.open}
               >
                 <span className="min-w-0">

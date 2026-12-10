@@ -26,6 +26,8 @@ export const mergingLabels = [
   'review.mergeStitching',
 ] as const satisfies readonly MessageKey[];
 
+const mergeStateFreshMs = 10_000;
+
 type MergeDraft = {
   scope: string;
   head: string;
@@ -57,19 +59,25 @@ export class MrMerge {
   @observableRef private accessor failedChecksResult: {
     scope: string;
     identifiers: readonly string[];
+    fetchedAt: number;
   } | null = null;
   private checksRequest?: AbortController;
   private optionsRequest?: AbortController;
+  private preparedOptions?: {
+    expiresAt: number;
+    promise: Promise<GitLabMergeOptions>;
+  };
   private savedDraft?: MergeDraft;
   @observable private accessor scope = '';
 
   constructor(
     private readonly info: MrInfoModel,
-    signal: AbortSignal,
+    private readonly signal: AbortSignal,
   ) {
     reaction(
       () => [this.currentScope, this.info.mergeRequestDetail] as const,
       () => {
+        this.preparedOptions = undefined;
         this.checksRequest?.abort();
         this.checksRequest = undefined;
         const state = this.info.mergeRequestDetail?.state;
@@ -257,7 +265,11 @@ export class MrMerge {
       );
       if (!request.signal.aborted && scope === this.currentScope)
         runInAction(() => {
-          this.failedChecksResult = { scope, identifiers };
+          this.failedChecksResult = {
+            scope,
+            identifiers,
+            fetchedAt: Date.now(),
+          };
         });
     } catch {
       // Older GitLab instances may not expose mergeabilityChecks.
@@ -283,6 +295,33 @@ export class MrMerge {
     );
   }
 
+  private prepareOptions(context: NonNullable<MrInfoModel['mergeContext']>) {
+    if (this.preparedOptions && Date.now() < this.preparedOptions.expiresAt)
+      return this.preparedOptions.promise;
+
+    const promise = gitlabApi.getMergeOptions(
+      context.connection,
+      context.project.path_with_namespace,
+      context.mergeRequestIid,
+      this.signal,
+    );
+    this.preparedOptions = {
+      promise,
+      expiresAt: Date.now() + mergeStateFreshMs,
+    };
+    void promise.catch(() => {
+      if (this.preparedOptions?.promise === promise)
+        this.preparedOptions = undefined;
+    });
+    return promise;
+  }
+
+  @actionBound
+  preload() {
+    const context = this.info.mergeContext;
+    if (this.canOpen && context) void this.prepareOptions(context);
+  }
+
   @actionBound
   async open() {
     if (!this.canOpen) return;
@@ -294,14 +333,20 @@ export class MrMerge {
   async refresh() {
     if (this.busy) return;
     this.rememberDraft();
-    await this.load();
+    this.preparedOptions = undefined;
+    await this.load(true);
   }
 
-  private async load() {
+  private async load(force = false) {
     const context = this.info.mergeContext;
     if (!context || this.busy) return;
 
-    void this.refreshChecks();
+    if (
+      force ||
+      !this.failedChecksResult ||
+      Date.now() - this.failedChecksResult.fetchedAt >= mergeStateFreshMs
+    )
+      void this.refreshChecks();
     this.optionsRequest?.abort();
     const request = new AbortController();
     const draft = this.savedDraft;
@@ -314,12 +359,7 @@ export class MrMerge {
     this.info.clearMergeActionError();
     this.isLoading = true;
     try {
-      const options = await gitlabApi.getMergeOptions(
-        context.connection,
-        context.project.path_with_namespace,
-        context.mergeRequestIid,
-        request.signal,
-      );
+      const options = await this.prepareOptions(context);
       if (request.signal.aborted || this.scope !== this.currentScope) return;
       runInAction(() => {
         this.savedDraft = undefined;
@@ -407,6 +447,7 @@ export class MrMerge {
     const { options, mode } = this;
     const scope = this.scope;
     if (!options || this.busy || scope !== this.currentScope) return;
+    this.preparedOptions = undefined;
     if (options.autoMergeEnabled) {
       if (await this.info.cancelMerge()) this.complete(scope, 'cancelled');
       return;

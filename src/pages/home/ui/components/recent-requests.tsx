@@ -9,6 +9,14 @@ export const RecentRequests = observer(({ model }: { model: HomePageVM }) => (
     empty={t('home.noRecentMergeRequests')}
     items={model.recentMergeRequests.map((item) => ({
       id: item.id,
+      href: model.globals.routes.mergeRequest.createUrl(
+        {
+          projectId: String(item.payload.projectId),
+          mergeRequestIid: String(item.payload.mergeRequestIid),
+        },
+        undefined,
+        false,
+      ),
       title: item.title,
       reference: `${item.payload.projectPath}!${item.payload.mergeRequestIid}`,
       open: () => model.openRecentRequest(item),

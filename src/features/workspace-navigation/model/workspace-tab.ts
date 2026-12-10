@@ -1,5 +1,6 @@
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
 import type { NavTreeItem } from '@/shared/lib/navigation/nav-tree';
+import { currentPageTabId, isPageTab, type PageTab } from './tabs/page-tab';
 import type { Workspace } from './workspace';
 
 export const FORGE_PULL_REQUEST_NAV_KIND = 'forge-pull-request';
@@ -67,6 +68,7 @@ export type FilesNavItem =
 export type ForgeWorkspaceTab = ForgePullRequestNavItem | ForgeFilesNavItem;
 
 export type WorkspaceTab =
+  | PageTab
   | ForgePullRequestNavItem
   | FilesNavItem
   | MergeRequestNavItem
@@ -92,6 +94,7 @@ export const isForgeWorkspaceTab = (
 ): item is ForgeWorkspaceTab => 'owner' in item.payload;
 
 export const isWorkspaceTab = (item: NavTreeItem): item is WorkspaceTab =>
+  isPageTab(item) ||
   isForgePullRequestNavItem(item) ||
   isFilesNavItem(item) ||
   isMergeRequestNavItem(item) ||
@@ -103,7 +106,10 @@ export function selectWorkspaceTab(workspace: Workspace, item: WorkspaceTab) {
     workspace.navigation.tabState.rememberPosition();
   const { mergeRequests, pipelines, issues, forge, files } =
     workspace.navigation;
-  if (isForgePullRequestNavItem(item)) forge.select(item);
+  if (isPageTab(item)) {
+    if (currentPageTabId(workspace) !== item.id)
+      workspace.history.push(item.payload.href);
+  } else if (isForgePullRequestNavItem(item)) forge.select(item);
   else if (isFilesNavItem(item)) files.select(item);
   else if (isPipelinesNavItem(item)) pipelines.select(item);
   else if (isIssueNavItem(item)) issues.select(item);
@@ -118,14 +124,19 @@ export function activeWorkspaceTabId(workspace: Workspace) {
     pipelines.activeItemId ??
     mergeRequests.activeItemId ??
     forge.activeItemId ??
-    files.activeItemId
+    files.activeItemId ??
+    currentPageTabId(workspace)
   );
 }
 
 export function dismissWorkspaceTab(workspace: Workspace, item: WorkspaceTab) {
   const { pipelines, issues, mergeRequests, forge, files } =
     workspace.navigation;
-  if (isForgePullRequestNavItem(item)) forge.close(item);
+  if (isPageTab(item))
+    closeWorkspaceTab(workspace, item, activeWorkspaceTabId(workspace), () =>
+      workspace.navigation.tabState.openHome(item.payload.connectionId),
+    );
+  else if (isForgePullRequestNavItem(item)) forge.close(item);
   else if (isFilesNavItem(item)) files.close(item);
   else if (isPipelinesNavItem(item)) pipelines.close(item);
   else if (isIssueNavItem(item)) issues.close(item);

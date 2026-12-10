@@ -1,7 +1,9 @@
 import {
   isFilesNavItem,
   isForgePullRequestNavItem,
+  isForgeWorkspaceTab,
   isIssueNavItem,
+  isMergeRequestNavItem,
   isPipelinesNavItem,
   type WorkspaceTab,
 } from '@/features/workspace-navigation/model/workspace-tab';
@@ -15,4 +17,19 @@ export function workspaceTabTitle(item: WorkspaceTab) {
   if (isIssueNavItem(item))
     return `#${item.payload.issueIid}${item.title ? ` · ${item.title}` : ''}`;
   return item.title || t('common.mergeRequest');
+}
+
+export function workspaceRepositoryPath(
+  item: WorkspaceTab,
+  groupTitle?: string,
+) {
+  if (isForgeWorkspaceTab(item))
+    return `${item.payload.owner}/${item.payload.repo}`;
+  if (item.kind === 'page') return '';
+  return (
+    groupTitle ||
+    (isMergeRequestNavItem(item)
+      ? item.payload.projectPath
+      : `#${item.payload.projectId}`)
+  );
 }

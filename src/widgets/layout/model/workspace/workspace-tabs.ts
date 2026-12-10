@@ -57,7 +57,7 @@ export class WorkspaceTabsVM extends WorkspaceVM {
   @actionBound
   openTabRepository() {
     const tab = this.tabMenu.context?.tab;
-    if (!tab) return;
+    if (!tab || tab.kind === 'page') return;
     this.tabMenu.close(true);
     const { navigation, routes } = this.globals;
     navigation.tabState.rememberPosition();

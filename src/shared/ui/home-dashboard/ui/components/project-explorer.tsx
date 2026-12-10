@@ -33,11 +33,17 @@ export const HomeProjectExplorer = ({
   onFilterChange: (value: string) => void;
   projects: {
     id: string | number;
+    href: string;
     name: string;
     path: string;
     avatar: ReactNode;
     open: () => void;
-    actions: { label: string; icon: ReactNode; open: () => void }[];
+    actions: {
+      href: string;
+      label: string;
+      icon: ReactNode;
+      open: () => void;
+    }[];
   }[];
   loading: boolean;
   loadingMore: boolean;
@@ -109,6 +115,7 @@ export const HomeProjectExplorer = ({
                       className="home-project-row"
                       type="button"
                       title={project.path}
+                      data-workspace-href={project.href}
                       onClick={project.open}
                     >
                       {project.avatar}
@@ -121,13 +128,14 @@ export const HomeProjectExplorer = ({
                         </span>
                       </span>
                     </button>
-                    {project.actions.map(({ label, icon, open }) => (
+                    {project.actions.map(({ label, icon, href, open }) => (
                       <button
                         key={label}
                         className="home-project-action"
                         type="button"
                         aria-label={label}
                         title={label}
+                        data-workspace-href={href}
                         onClick={open}
                       >
                         {icon}

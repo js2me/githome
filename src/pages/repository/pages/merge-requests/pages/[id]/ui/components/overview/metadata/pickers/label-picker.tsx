@@ -1,7 +1,7 @@
 import { Check } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import { LabelChip } from '@/widgets/request-review/ui/components/metadata/label-chip';
+import { LabelChip } from '@/shared/ui/label-chip/ui';
 import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
 import { CreateLabelForm } from './create-label-form';
 import { MetadataPopup } from './metadata-popup';

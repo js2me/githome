@@ -6,10 +6,14 @@ import { getLocale, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 
+import { LabelChip } from '@/shared/ui/label-chip/ui';
+
 interface Props {
+  href?: string;
   label: string;
   number: string;
   title: string;
+  labels?: readonly string[];
   authorName: string;
   author?: { id?: number; username?: string | null };
   avatarUrl?: string | null;
@@ -43,18 +47,22 @@ export const RequestRow = observer((props: Props) => {
       <button
         className="absolute inset-0 cursor-pointer focus-visible:-outline-offset-2"
         type="button"
+        data-workspace-href={props.href}
         aria-label={props.label}
         aria-describedby={statusId}
         onClick={props.onSelect}
       />
       <div className="min-w-0 basis-full sm:flex-1">
-        <div className="flex items-baseline gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="shrink-0 font-medium font-mono text-fg-muted text-xs">
             {number}
           </span>
           <span className="min-w-0 font-semibold text-[15px] leading-snug [overflow-wrap:anywhere]">
             {title}
           </span>
+          {props.labels?.map((name) => (
+            <LabelChip key={name} label={{ name }} />
+          ))}
         </div>
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-fg-muted text-xs">
           <GitlabUserPopover
