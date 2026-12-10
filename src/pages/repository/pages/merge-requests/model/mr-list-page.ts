@@ -1,7 +1,11 @@
+import { computed } from 'mobx';
 import type {
   GitLabMergeRequestDC,
   GitLabProjectDC,
 } from '@/shared/api/gitlab';
+import { getIssueLabels } from '@/shared/api/gitlab/endpoints/issues/issues';
+import { createGitlabApiQuery } from '@/shared/api/gitlab/queries/core/create-query';
+import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
 import {
   createMrListApprovalSummariesQuery,
   createMrListDiscussionSummariesQuery,
@@ -17,6 +21,33 @@ interface MrListPagePayload {
 }
 
 export class MrListPageVM extends VM<MrListPagePayload> {
+  private readonly labelCatalog = createGitlabApiQuery({
+    globals: this.globals,
+    abortSignal: this.unmountSignal,
+    params: () => {
+      const { projectId, mergeRequests } = this.payload;
+      return projectId && mergeRequests.some((mr) => mr.labels?.length)
+        ? { projectId }
+        : null;
+    },
+    queryKey: ({ connection, projectId }) => [
+      'project-labels',
+      ...gitlabConnectionKey(connection),
+      projectId,
+    ],
+    queryFn: ({ connection, projectId, signal }) =>
+      getIssueLabels(connection, projectId, signal),
+    queryOptions: { staleTime: 60_000 },
+  });
+
+  @computed private get labelsByName() {
+    return new Map(this.labelCatalog.data?.map((label) => [label.name, label]));
+  }
+
+  labelsFor(mr: GitLabMergeRequestDC) {
+    return mr.labels?.map((name) => this.labelsByName.get(name) ?? { name });
+  }
+
   readonly approvals = createMrListApprovalSummariesQuery(
     this.globals,
     this.unmountSignal,

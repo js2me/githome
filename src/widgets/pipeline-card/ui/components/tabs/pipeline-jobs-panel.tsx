@@ -19,6 +19,7 @@ export const PipelineJobsPanel = observer(
     const error = [
       isRelated ? related.error : model.payload.error,
       historyError,
+      model.scheduledPlayError,
     ]
       .filter(Boolean)
       .join('\n');

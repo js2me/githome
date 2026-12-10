@@ -27,7 +27,9 @@ export const PipelineJobAction = observer(
     const { Icon, key } = actions[action];
     const label =
       'job' in target
-        ? t('pipelines.job', { v1: t(key), v2: target.job })
+        ? action === 'cancel'
+          ? t('pipelines.cancelJob', { name: target.job })
+          : t('pipelines.job', { v1: t(key), v2: target.job })
         : 'pipeline' in target
           ? t('pipelines.pipeline', { v1: t(key), v2: target.pipeline })
           : t('pipelines.runStage', { stage: target.stage });

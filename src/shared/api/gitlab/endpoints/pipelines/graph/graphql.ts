@@ -1,4 +1,5 @@
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import type { StatusActionNode } from './status-action';
 
 interface PageInfo {
   endCursor: string | null;
@@ -14,14 +15,7 @@ export interface NamedNode {
   name: string | null;
 }
 
-export interface StatusActionNode {
-  path?: string | null;
-  icon?: string | null;
-  method?: string | null;
-  confirmationMessage?: string | null;
-}
-
-export interface DetailedStatusNode {
+interface DetailedStatusNode {
   action?: StatusActionNode | null;
 }
 

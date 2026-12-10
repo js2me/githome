@@ -5,7 +5,7 @@ import { setupAgentProxy } from "./agent-proxy/ipc";
 import { setupAi } from "./ai/ipc";
 import { setupAppUpdater } from "./app-updater";
 import { keepAppOrigin } from "./app-server/origin";
-import { APP_ORIGIN, startAppServer } from "./app-server/server";
+import { startAppServer } from "./app-server/server";
 import {
   readExplicitGitHomeLink,
   readGitHomeLink,
@@ -51,10 +51,13 @@ const resolvePageUrl = async (): Promise<string> => {
 
   if (!appServer) {
     appServer = await startAppServer(getDistPath(), app.getVersion());
+    appServer.scheduledPlays.onIdle = () => {
+      if (process.platform !== "darwin" && !BrowserWindow.getAllWindows().length) app.quit();
+    };
     keepAppOrigin(session.defaultSession, appServer.url);
   }
 
-  return APP_ORIGIN;
+  return appServer.url;
 };
 
 const createWindow = async () => {
@@ -254,7 +257,7 @@ if (gotSingleInstanceLock) {
 }
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
+  if (process.platform !== "darwin" && !appServer?.scheduledPlays.active) {
     app.quit();
   }
 });

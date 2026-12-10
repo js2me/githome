@@ -1,13 +1,10 @@
 import type {
-  GitLabJobActionDC,
   GitLabJobDC,
   GitLabPipelineRelationDC,
 } from '../../../data-contracts';
-import type {
-  GraphJobNode,
-  PipelineRelationNode,
-  StatusActionNode,
-} from './graphql';
+import type { GraphJobNode, PipelineRelationNode } from './graphql';
+
+import { statusAction } from './status-action';
 
 export const globalIdNumber = (value?: string | null) => {
   const match = value?.match(/^gid:\/\/gitlab\/[^/]+\/([1-9]\d*)$/);
@@ -25,27 +22,6 @@ const webUrl = (baseUrl: string, path?: string | null) => {
   )
     return;
   return url.href;
-};
-
-const actionTypes: readonly GitLabJobActionDC[] = [
-  'play',
-  'retry',
-  'cancel',
-  'unschedule',
-];
-
-export const statusAction = (action?: StatusActionNode | null) => {
-  if (!action || (action.method && action.method.toLowerCase() !== 'post'))
-    return null;
-  const pathAction = action.path?.match(
-    /\/(play|retry|cancel|unschedule|play_manual)(?:\.json)?(?:[?#].*)?$/,
-  )?.[1];
-  if (pathAction === 'play_manual') return 'play';
-  if (action.path && !pathAction) return null;
-  const value = pathAction ?? action.icon;
-  if (value === 'stop') return 'play';
-  if (value === 'time-out') return 'unschedule';
-  return actionTypes.find((type) => type === value) ?? null;
 };
 
 export const normalizePipelineRelation = (

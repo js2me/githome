@@ -24,6 +24,13 @@ export const PipelineJobItem = observer(
     const pending = controls?.pendingAction(job.id);
     const action =
       pending ?? pipelineJobAction(job, controls?.allowStatusFallback);
+    const schedule = controls && model.playSchedule(job);
+    const scheduleLabel = t(
+      schedule?.queued
+        ? 'pipelines.cancelScheduledPlay'
+        : 'pipelines.schedulePlay',
+      { name: job.name },
+    );
     return (
       <PipelineJobRow
         job={job}
@@ -49,15 +56,65 @@ export const PipelineJobItem = observer(
           )
         }
         actions={
-          controls &&
-          action && (
-            <PipelineJobAction
-              action={action}
-              target={{ job: job.name }}
-              busy={Boolean(pending)}
-              disabled={controls.blocked || Boolean(pending)}
-              onRun={() => void controls.run([job])}
-            />
+          (schedule || (controls && action)) && (
+            <div className="pipeline-job-actions flex shrink-0 items-center gap-1">
+              {schedule && (
+                <button
+                  type="button"
+                  className="pipeline-graph-action"
+                  aria-pressed={schedule.queued}
+                  title={scheduleLabel}
+                  aria-label={scheduleLabel}
+                  disabled={
+                    schedule.busy ||
+                    (!schedule.queued &&
+                      (controls?.blocked || Boolean(pending)))
+                  }
+                  onClick={schedule.toggle}
+                >
+                  <svg
+                    className="block size-4"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    aria-hidden
+                  >
+                    <circle cx="8" cy="8" r="6.25" />
+                    <path d="M5.75 6.25 8 8" />
+                    <path
+                      className={
+                        schedule.queued
+                          ? 'origin-center [animation-duration:3s] motion-safe:animate-spin'
+                          : undefined
+                      }
+                      d="M8 8V4"
+                    />
+                    <circle
+                      cx="8"
+                      cy="8"
+                      r="1"
+                      fill="currentColor"
+                      stroke="none"
+                    />
+                  </svg>
+                </button>
+              )}
+              {controls && action && (
+                <PipelineJobAction
+                  action={action}
+                  target={{ job: job.name }}
+                  busy={Boolean(pending)}
+                  disabled={
+                    controls.blocked ||
+                    Boolean(pending) ||
+                    (action === 'play' && schedule?.queued)
+                  }
+                  onRun={() => void controls.run([job])}
+                />
+              )}
+            </div>
           )
         }
       />

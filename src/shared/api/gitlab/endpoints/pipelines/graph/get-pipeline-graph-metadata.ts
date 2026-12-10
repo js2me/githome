@@ -13,11 +13,9 @@ import {
   jobNeedsQuery,
   nextCursor,
 } from './graphql';
-import {
-  normalizeGraphJob,
-  normalizePipelineRelation,
-  statusAction,
-} from './normalize';
+import { normalizeGraphJob, normalizePipelineRelation } from './normalize';
+
+import { statusAction } from './status-action';
 
 const getAllNeeds = async (
   connection: GitLabConnection,

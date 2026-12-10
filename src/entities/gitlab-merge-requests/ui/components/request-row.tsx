@@ -6,14 +6,14 @@ import { getLocale, t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 
-import { LabelChip } from '@/shared/ui/label-chip/ui';
+import { LabelChip, type RequestLabel } from '@/shared/ui/label-chip/ui';
 
 interface Props {
   href?: string;
   label: string;
   number: string;
   title: string;
-  labels?: readonly string[];
+  labels?: readonly RequestLabel[];
   authorName: string;
   author?: { id?: number; username?: string | null };
   avatarUrl?: string | null;
@@ -60,8 +60,8 @@ export const RequestRow = observer((props: Props) => {
           <span className="min-w-0 font-semibold text-[15px] leading-snug [overflow-wrap:anywhere]">
             {title}
           </span>
-          {props.labels?.map((name) => (
-            <LabelChip key={name} label={{ name }} />
+          {props.labels?.map((label) => (
+            <LabelChip key={label.name} label={label} />
           ))}
         </div>
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-fg-muted text-xs">

@@ -5,6 +5,8 @@ import path from "node:path";
 import { createForgeProxyHandler } from "../forge-proxy";
 import { handleGitlabProxyRequest } from "../gitlab-proxy";
 
+import { ScheduledPlayServer } from "./scheduled-plays";
+
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -55,11 +57,12 @@ const resolveStaticPath = (distPath: string, requestPath: string) => {
 };
 
 export const startAppServer = async (distPath: string, version: string) => {
+  const scheduledPlays = new ScheduledPlayServer();
   const handleForgeProxyRequest = createForgeProxyHandler(version);
   const server = createServer((req, res) => {
     const url = req.url ?? "/";
 
-    if (handleForgeProxyRequest(req, res, url) || handleGitlabProxyRequest(req, res, url)) {
+    if (scheduledPlays.handle(req, res, url) || handleForgeProxyRequest(req, res, url) || handleGitlabProxyRequest(req, res, url)) {
       return;
     }
 
@@ -87,9 +90,11 @@ export const startAppServer = async (distPath: string, version: string) => {
     throw new Error("Could not determine the GitHome server port");
   }
   return {
+    scheduledPlays,
     url: `http://${APP_SERVER_HOST}:${address.port}`,
     close: () =>
       new Promise<void>((resolve, reject) => {
+        scheduledPlays.close();
         server.close((error) => (error ? reject(error) : resolve()));
       }),
   };

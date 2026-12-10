@@ -158,8 +158,9 @@
   margin-inline: 0.125rem;
 }
 
-.pipeline-graph-stage .pipeline-graph-job > .pipeline-graph-action {
-  margin-block-start: var(--graph-job-inset);
+.pipeline-graph-stage .pipeline-job-actions {
+  flex-direction: column;
+  margin-block: var(--graph-job-inset);
 }
 
 .pipeline-graph-job-name:hover,
@@ -186,6 +187,15 @@
 .pipeline-graph-action:not(:disabled):hover {
   background: var(--glass-hover);
   cursor: pointer;
+}
+
+.pipeline-graph-action[aria-pressed="true"] {
+  background: var(--color-pipeline-waiting);
+  color: var(--color-brand-on);
+}
+
+.pipeline-graph-action[aria-pressed="true"]:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-pipeline-waiting) 90%, var(--color-brand-on));
 }
 
 .pipeline-graph-action:disabled:not([aria-busy="true"]) {

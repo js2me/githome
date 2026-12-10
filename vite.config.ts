@@ -8,15 +8,19 @@ import { defineConfig, type Plugin } from 'vite';
 import electron from 'vite-plugin-electron/simple';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { createForgeProxyHandler } from './electron/forge-proxy';
+import { ScheduledPlayServer } from './electron/app-server/scheduled-plays';
 import { handleGitlabProxyRequest } from './electron/gitlab-proxy';
 
 const gitProxyPlugin = (version: string): Plugin => ({
   name: 'git-provider-proxy',
   configureServer(server) {
+    const scheduledPlays = new ScheduledPlayServer();
+    server.httpServer?.once('close', () => scheduledPlays.close());
     const handleForgeProxyRequest = createForgeProxyHandler(version);
     server.middlewares.use((req, res, next) => {
       const url = req.url ?? '';
       if (
+        scheduledPlays.handle(req, res, url) ||
         handleForgeProxyRequest(req, res, url) ||
         handleGitlabProxyRequest(
           req as IncomingMessage,

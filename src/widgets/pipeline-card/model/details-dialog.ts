@@ -2,8 +2,17 @@ import { actionBound, computed, observable, reaction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
+import {
+  BackgroundJobPlays,
+  hasPlayServer,
+} from '@/entities/gitlab-pipelines/model/background-job-plays';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import type { PipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
+import {
+  canSchedulePlay,
+  playScope,
+  scheduledJobPlays,
+} from '@/entities/gitlab-pipelines/model/scheduled-job-plays';
 import type {
   GitLabJobDC,
   GitLabPipelineRelationDC,
@@ -96,6 +105,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   readonly testReportSummary;
   readonly jobHistory;
   readonly related: RelatedPipelineRun;
+  readonly backgroundPlays: BackgroundJobPlays;
   @observable private accessor selectedJobId: number | null = null;
   @observable private accessor selectedAttemptId: number | null = null;
   @observable accessor tab: PipelineDetailsTab = 'pipeline';
@@ -185,11 +195,93 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
     return jobControls && { ...jobControls, run: this.runJobs };
   }
 
+  @computed private get playTarget() {
+    const settings = this.globals.stores.settings;
+    const connection = settings.activeConnection;
+    if (!connection || !this.projectId || !this.projectPath) return null;
+    return {
+      connection,
+      projectId: this.projectId,
+      projectPath: this.projectPath,
+      pipelineId: this.pipelineId,
+      currentConnection: () => settings.activeConnection,
+    };
+  }
+
+  @computed get scheduledPlayError() {
+    if (!this.playTarget) return null;
+    if (hasPlayServer) return this.backgroundPlays.error(this.playTarget);
+    const scope = playScope(this.playTarget);
+    return [
+      scheduledJobPlays.readErrors.get(scope),
+      scheduledJobPlays.runner.errorMessage(scope),
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  playSchedule(job: GitLabJobDC) {
+    const target = this.playTarget;
+    if (!target) return;
+    const scope = playScope(target);
+    const queued = hasPlayServer
+      ? !!this.backgroundPlays.entry(job.id)
+      : scheduledJobPlays.has(scope, job.id);
+    if (
+      !queued &&
+      !(
+        canSchedulePlay(job) &&
+        this.graphMetadata.data?.jobs[job.id] &&
+        (this.jobControls?.allowStatusFallback || job.action === 'cancel')
+      )
+    )
+      return;
+    if (hasPlayServer)
+      return {
+        queued,
+        busy: this.backgroundPlays.busy(target, job.id),
+        toggle: () =>
+          this.backgroundPlays.change(
+            target,
+            job.id,
+            queued ? 'cancel' : 'add',
+          ),
+      };
+    return {
+      queued,
+      busy: !!scheduledJobPlays.runner.pendingAction(scope, job.id),
+      toggle: () =>
+        queued
+          ? scheduledJobPlays.cancel(scope, job.id)
+          : scheduledJobPlays.add(target, job),
+    };
+  }
+
   @actionBound
   async runJobs(jobs: readonly GitLabJobDC[]) {
     const key = this.runKey;
-    if (this.related.target) await this.related.runJobs(jobs);
-    else await this.payload.jobControls?.run(jobs);
+    const scope = this.playTarget && playScope(this.playTarget);
+    const availableJobs = scope
+      ? jobs.filter(
+          (job) => !scheduledJobPlays.runner.pendingAction(scope, job.id),
+        )
+      : jobs;
+    if (!availableJobs.length) return;
+    if (hasPlayServer && this.playTarget) {
+      const target = this.playTarget;
+      for (const job of availableJobs) {
+        if (
+          this.backgroundPlays.entry(job.id) &&
+          !(await this.backgroundPlays.change(target, job.id, 'cancel'))
+        )
+          return;
+      }
+      if (key !== this.runKey) return;
+    } else if (scope) {
+      for (const job of availableJobs) scheduledJobPlays.cancel(scope, job.id);
+    }
+    if (this.related.target) await this.related.runJobs(availableJobs);
+    else await this.payload.jobControls?.run(availableJobs);
     if (key === this.runKey) {
       this.refreshGraph();
       if (this.projectPath && this.shouldLoadJobHistory)
@@ -278,6 +370,10 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   ) {
     super(globals, params);
     this.related = new RelatedPipelineRun(globals, this.unmountSignal);
+    this.backgroundPlays = new BackgroundJobPlays(
+      () => this.playTarget,
+      this.unmountSignal,
+    );
     this.graphMetadata = createPipelineGraphMetadataQuery({
       globals,
       abortSignal: this.unmountSignal,

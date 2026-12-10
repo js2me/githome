@@ -131,6 +131,23 @@ export const PipelineStatus = observer(
         >
           {spinning ? (
             spinner
+          ) : StatusIcon === Clock ? (
+            <svg
+              viewBox="0 0 16 16"
+              className="block size-full"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <path d="M8 8l3 2" />
+              <path
+                d="M8 8V3.5"
+                className="origin-center motion-safe:animate-[spin_12s_linear_infinite]"
+              />
+              <circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />
+            </svg>
           ) : paused ? (
             <svg
               viewBox="0 0 12 12"
