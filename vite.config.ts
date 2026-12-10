@@ -66,6 +66,12 @@ export default defineConfig(({ mode, command }) => {
             src: 'node_modules/material-icon-theme/LICENSE',
             dest: 'file-icons',
           },
+          {
+            src: 'node_modules/@fontsource{,-variable}/*/LICENSE',
+            dest: 'licenses/fonts',
+            rename: (_name, _ext, src) =>
+              `${path.basename(path.dirname(src))}.txt`,
+          },
         ],
       }),
       tailwindcss(),

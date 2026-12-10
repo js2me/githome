@@ -1,11 +1,7 @@
+import { readFontFamilies } from '@/shared/lib/typography/model/font-metrics';
 import type { ChangesTreeNode } from './build-changes-tree';
 import type { ChangeFileCategory } from './change-file-category';
 
-const LABEL_FONT =
-  '13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
-const GROUP_FONT = `600 ${LABEL_FONT}`;
-const STATS_FONT =
-  '600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const GUTTER = 12;
 const INDENT = 16;
 const GAP = 6;
@@ -34,7 +30,11 @@ export const estimateChangesFileTreeWidth = (
   measure: MeasureText = measureText,
   limit = Infinity,
 ): number => {
-  let max = measure(searchPlaceholder, LABEL_FONT) + 48;
+  const { sans, mono } = readFontFamilies();
+  const labelFont = `13px ${sans}`;
+  const groupFont = `600 ${labelFont}`;
+  const statsFont = `600 12px ${mono}`;
+  let max = measure(searchPlaceholder, labelFont) + 48;
 
   const walk = (nodes: ChangesTreeNode[], depth: number) => {
     for (const node of nodes) {
@@ -42,7 +42,7 @@ export const estimateChangesFileTreeWidth = (
       if (node.type === 'folder' && node.category) {
         max = Math.max(
           max,
-          measure(groupName(node.category), GROUP_FONT) + GROUP_CONTROLS_WIDTH,
+          measure(groupName(node.category), groupFont) + GROUP_CONTROLS_WIDTH,
         );
         walk(node.children, depth + 1);
         continue;
@@ -53,16 +53,16 @@ export const estimateChangesFileTreeWidth = (
         ROW_PADDING +
         ICON_WIDTH +
         GAP +
-        measure(node.name, LABEL_FONT);
+        measure(node.name, labelFont);
       if (node.type === 'folder') {
         walk(node.children, depth + 1);
       } else {
         width += GAP + STATUS_WIDTH;
         if (fileKeysWithDiscussions.has(node.id)) width += GAP + STATUS_WIDTH;
         if (node.additions)
-          width += GAP + measure(`+${node.additions}`, STATS_FONT);
+          width += GAP + measure(`+${node.additions}`, statsFont);
         if (node.deletions)
-          width += GAP + measure(`−${node.deletions}`, STATS_FONT);
+          width += GAP + measure(`−${node.deletions}`, statsFont);
       }
       max = Math.max(max, width);
     }

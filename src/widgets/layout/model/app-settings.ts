@@ -29,6 +29,10 @@ import {
 } from '@/shared/lib/storage';
 import type { SystemLinksState } from '@/shared/lib/system-links/types';
 import type { ThemePreference } from '@/shared/lib/theme/theme-manager';
+import {
+  getCodeFont,
+  setCodeFont,
+} from '@/shared/lib/typography/model/code-font';
 import type { Globals } from '@/shared/model/globals';
 import { AppUpdates } from './app-updates';
 import { AgentProxySettings } from './integrations/agent-proxy-settings';
@@ -155,6 +159,16 @@ export class AppSettings {
   @actionBound
   setThemePreference(id: ThemePreference) {
     this.globals.stores.theme.setPreference(id);
+  }
+
+  @computed
+  get codeFont() {
+    return getCodeFont().id;
+  }
+
+  @actionBound
+  setCodeFont(id: string) {
+    setCodeFont(id);
   }
 
   @computed

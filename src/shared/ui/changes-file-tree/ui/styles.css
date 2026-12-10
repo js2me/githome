@@ -259,8 +259,7 @@
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
 }

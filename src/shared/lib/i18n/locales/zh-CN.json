@@ -1124,6 +1124,7 @@
   "settings.colorSchemeForDarkTheme": "深色主题的配色方案",
   "settings.colorSchemeForLightTheme": "浅色主题的配色方案",
   "settings.dark": "深色",
+  "settings.codeFont": "代码字体",
   "settings.fontSize": "字号",
   "settings.interfaceTheme": "界面主题",
   "settings.integrations": "集成",

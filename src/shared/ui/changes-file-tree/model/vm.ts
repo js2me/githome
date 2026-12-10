@@ -22,6 +22,7 @@ import {
 } from '@/shared/lib/file-tree/build-changes-tree';
 import type { ChangeFileCategory } from '@/shared/lib/file-tree/change-file-category';
 import { estimateChangesFileTreeWidth } from '@/shared/lib/file-tree/changes-file-tree-width';
+import { fontMetricsRevision } from '@/shared/lib/typography/model/font-metrics';
 import {
   getReviewFileGroupLabel,
   reviewFileGroups,
@@ -285,6 +286,7 @@ export class ChangesFileTreeVM extends VM<{
       () => {
         const report = this.payload.onNaturalWidthChange;
         if (!report || !this.tree.length) return null;
+        fontMetricsRevision.get();
         const width = estimateChangesFileTreeWidth(
           this.tree,
           t('review.searchEGVue'),

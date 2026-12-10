@@ -8,7 +8,9 @@ import '@/app/styles.css';
 import { connectHistoryGestures } from '@/shared/lib/navigation/history-gestures';
 import { connectHistoryShortcuts } from '@/shared/lib/navigation/history-shortcuts';
 import { syntaxHighlighter } from '@/shared/lib/syntax-highlight/syntax-highlighter';
+import { connectTypography } from '@/shared/lib/typography/model/font-metrics';
 
+const disconnectTypography = connectTypography(document);
 syntaxHighlighter.preload();
 
 const workspace = new AppWorkspace();
@@ -37,6 +39,7 @@ const disconnectHistoryGestures = historyGestureSource
     })
   : undefined;
 import.meta.hot?.dispose(() => {
+  disconnectTypography();
   disconnectAgentProxy?.();
   disconnectHistoryShortcuts();
   disconnectHistoryGestures?.();

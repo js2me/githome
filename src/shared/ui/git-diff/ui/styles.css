@@ -235,8 +235,7 @@
   overflow: visible;
   padding: 0 10px 0 5px;
   text-align: right;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco,
-    Consolas, "Liberation Mono", "Courier New", monospace);
+  font-family: var(--font-mono);
   font-size: var(--diff-code-font-size);
   line-height: var(--diff-code-line-height);
   color: var(--diff-line-num-text);
@@ -264,8 +263,7 @@
   border-radius: 4px;
   background: var(--diff-canvas);
   padding: 0;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco,
-    Consolas, "Liberation Mono", "Courier New", monospace);
+  font-family: var(--font-mono);
   font-size: 15px;
   font-weight: 400;
   line-height: 1;
@@ -318,8 +316,7 @@
 .git-diff-prefix {
   user-select: none;
   text-align: center;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco,
-    Consolas, "Liberation Mono", "Courier New", monospace);
+  font-family: var(--font-mono);
   font-size: var(--diff-code-font-size);
   font-weight: 600;
   line-height: var(--diff-code-line-height);
@@ -341,8 +338,7 @@
   overflow: visible;
   user-select: text;
   padding: 0 1.5em 0 0;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco,
-    Consolas, "Liberation Mono", "Courier New", monospace);
+  font-family: var(--font-mono);
   font-size: var(--diff-code-font-size);
   line-height: var(--diff-code-line-height);
   color: var(--diff-source-text, var(--diff-code-text));
@@ -398,8 +394,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding: 0 12px;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco,
-    Consolas, "Liberation Mono", "Courier New", monospace);
+  font-family: var(--font-mono);
   font-size: var(--diff-code-font-size);
   line-height: var(--diff-code-line-height);
   color: var(--diff-hunk-text);
@@ -445,8 +440,7 @@
   grid-column: 3 / -1;
   overflow: hidden;
   padding: 0 12px;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco,
-    Consolas, "Liberation Mono", "Courier New", monospace);
+  font-family: var(--font-mono);
   font-size: var(--diff-code-font-size);
   line-height: var(--diff-code-line-height);
   display: flex;

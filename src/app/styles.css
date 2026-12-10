@@ -1,9 +1,12 @@
 @import "./colors.css";
+@import "./typography.css";
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--code-font-family, "JetBrains Mono Variable"), "JetBrains Mono Variable", ui-monospace, monospace;
   --container-page: 90rem;
 }
 
@@ -100,6 +103,10 @@
   textarea,
   select {
     font: inherit;
+  }
+
+  :where(code, kbd, pre, samp) {
+    font-family: var(--font-mono);
   }
 
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {

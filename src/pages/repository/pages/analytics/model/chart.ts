@@ -6,6 +6,7 @@ import { CanvasRenderer } from 'echarts/renderers';
 import { computed, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import { t } from '@/shared/lib/i18n';
+import { readFontFamilies } from '@/shared/lib/typography/model/font-metrics';
 import { VM } from '@/shared/lib/view-models/vm';
 import { formatDate } from './format';
 import type { AnalyticsPageVM } from './vm';
@@ -27,8 +28,10 @@ export class AnalyticsChartVM extends VM<{}, AnalyticsPageVM> {
     const isDark = this.globals.stores.theme.isDark;
     const textColor = isDark ? '#a6a3a0' : '#5e5a55';
     const lineColor = isDark ? '#343437' : '#e0ddd8';
+    const fontFamily = readFontFamilies().sans;
     const { activityBuckets: buckets, activityGrouping } = this.parentViewModel;
     return {
+      textStyle: { fontFamily },
       animationDuration: 200,
       grid: { top: 12, right: 16, bottom: 8, left: 6, containLabel: true },
       tooltip: {
@@ -38,7 +41,7 @@ export class AnalyticsChartVM extends VM<{}, AnalyticsPageVM> {
         axisPointer: { type: 'shadow' },
         backgroundColor: isDark ? '#232325' : '#fff',
         borderColor: lineColor,
-        textStyle: { color: isDark ? '#efedeb' : '#242322' },
+        textStyle: { color: isDark ? '#efedeb' : '#242322', fontFamily },
       },
       xAxis: {
         type: 'category',

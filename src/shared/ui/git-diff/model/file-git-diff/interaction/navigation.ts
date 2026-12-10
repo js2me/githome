@@ -10,6 +10,7 @@ import {
   type DiffRevealRow,
   scrollToDiffFile,
 } from '@/shared/lib/diff/navigation/scroll-to-diff-file';
+import { fontMetricsRevision } from '@/shared/lib/typography/model/font-metrics';
 import type { FileGitDiff } from '..';
 import { DiffRowScroll } from '../scroll/observe-offset';
 
@@ -118,7 +119,11 @@ export class FileGitDiffNavigation {
       });
     };
     const stop = reaction(
-      () => [codeFontSizeKey.value, wrapSourceCodeKey.value] as const,
+      () => [
+        codeFontSizeKey.value,
+        wrapSourceCodeKey.value,
+        fontMetricsRevision.get(),
+      ] as const,
       remeasure,
     );
     // Mounted rows can change the intrinsic width without resizing the viewport.

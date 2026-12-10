@@ -15,6 +15,7 @@ import {
   codeSyntaxThemeSettings,
 } from '@/shared/lib/code-view-preferences';
 import { getLanguage, languages, setLanguage, t } from '@/shared/lib/i18n';
+import { codeFonts } from '@/shared/lib/typography/model/code-font';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import type { LayoutVM } from '../../model/vm';
 import { AppUpdatePanel } from './app-update-panel';
@@ -207,6 +208,22 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
                     {t('settings.theseSettingsApplyToRepositoryFilesAnd')}
                   </p>
                   <div className="glass-panel divide-y divide-border-default rounded-xl">
+                    <label className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 font-semibold text-sm">
+                      {t('settings.codeFont')}
+                      <select
+                        className="glass-input rounded-lg px-2.5 py-1.5 text-sm"
+                        value={appSettings.codeFont}
+                        onChange={(event) =>
+                          appSettings.setCodeFont(event.target.value)
+                        }
+                      >
+                        {codeFonts.map(({ id, label }) => (
+                          <option key={id} value={id}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <label className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 font-semibold text-sm">
                       {t('settings.fontSize')}
                       <select

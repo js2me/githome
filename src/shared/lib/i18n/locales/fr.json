@@ -1132,6 +1132,7 @@
   "settings.colorSchemeForDarkTheme": "Palette pour le thème sombre",
   "settings.colorSchemeForLightTheme": "Palette pour le thème clair",
   "settings.dark": "Sombre",
+  "settings.codeFont": "Police du code",
   "settings.fontSize": "Taille de police",
   "settings.interfaceTheme": "Thème de l’interface",
   "settings.integrations": "Intégrations",

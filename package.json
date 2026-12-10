@@ -44,6 +44,13 @@
   "dependencies": {
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.5.2",
+    "@fontsource-variable/cascadia-code": "^5.3.1",
+    "@fontsource-variable/fira-code": "^5.3.1",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/iosevka": "^5.3.1",
+    "@fontsource/monaspace-neon": "^5.3.1",
     "@gravity-ui/icons": "^2.18.0",
     "@shikijs/langs": "^4.2.0",
     "@tanstack/query-core": "^5.101.0",

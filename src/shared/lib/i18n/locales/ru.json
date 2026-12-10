@@ -1145,6 +1145,7 @@
   "settings.colorSchemeForDarkTheme": "Цветовая схема для тёмной темы",
   "settings.colorSchemeForLightTheme": "Цветовая схема для светлой темы",
   "settings.dark": "Тёмная",
+  "settings.codeFont": "Шрифт кода",
   "settings.fontSize": "Размер шрифта",
   "settings.interfaceTheme": "Тема интерфейса",
   "settings.integrations": "Интеграции",

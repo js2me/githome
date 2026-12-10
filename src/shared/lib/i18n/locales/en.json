@@ -1131,6 +1131,7 @@
   "settings.colorSchemeForDarkTheme": "Color scheme for dark theme",
   "settings.colorSchemeForLightTheme": "Color scheme for light theme",
   "settings.dark": "Dark",
+  "settings.codeFont": "Code font",
   "settings.fontSize": "Font size",
   "settings.interfaceTheme": "Interface theme",
   "settings.integrations": "Integrations",
