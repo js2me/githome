@@ -19,9 +19,28 @@ export const MrLifecycleActions = observer(
     const action = info.actionInProgress;
     const busy = action !== null || model.merge.isMerging;
 
+    const draft = mr.draft || mr.work_in_progress;
+
     return (
       <>
         <MrMergeAction model={model} />
+        {mr.state === 'opened' && model.metadata.canUpdate && (
+          <label
+            className={cn(
+              actionClass,
+              busy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+            )}
+          >
+            <input
+              type="checkbox"
+              className="size-3.5 accent-accent-blue"
+              checked={Boolean(draft)}
+              disabled={busy}
+              onChange={info.toggleDraft}
+            />
+            {t('review.draft')}
+          </label>
+        )}
         <button
           type="button"
           className={actionClass}

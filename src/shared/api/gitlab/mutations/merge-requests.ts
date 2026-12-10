@@ -13,6 +13,7 @@ import {
   cancelAutoMerge,
   mergeMergeRequest,
 } from '../endpoints/merge-requests/lifecycle/merge-merge-request';
+import { setMergeRequestDraft } from '../endpoints/merge-requests/lifecycle/set-merge-request-draft';
 import {
   changeMergeRequestLabel,
   createProjectLabel,
@@ -60,6 +61,10 @@ export const mergeRequestMutations = {
   closeMergeRequest: defineGitlabMutation(
     'closeMergeRequest',
     closeMergeRequest,
+  ),
+  setMergeRequestDraft: defineGitlabMutation(
+    'setMergeRequestDraft',
+    setMergeRequestDraft,
   ),
   cancelAutoMerge: defineGitlabMutation('cancelAutoMerge', cancelAutoMerge),
   mergeMergeRequest: defineGitlabMutation(

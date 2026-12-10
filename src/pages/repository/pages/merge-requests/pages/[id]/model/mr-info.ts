@@ -50,7 +50,12 @@ export type MrReviewAction =
   | 'requestChanges'
   | 'cancelRequestChanges';
 
-export type MrAction = MrReviewAction | 'close' | 'merge' | 'cancelMerge';
+export type MrAction =
+  | MrReviewAction
+  | 'close'
+  | 'merge'
+  | 'cancelMerge'
+  | 'draft';
 
 export type MrInfoModelContext = {
   project: GitLabProjectDC;
@@ -136,6 +141,7 @@ export class MrInfoModel {
 
   get reviewActionError() {
     return this.failedAction === 'close' ||
+      this.failedAction === 'draft' ||
       this.failedAction === 'merge' ||
       this.failedAction === 'cancelMerge'
       ? ''
@@ -143,7 +149,7 @@ export class MrInfoModel {
   }
 
   get lifecycleActionError() {
-    return this.failedAction === 'close'
+    return this.failedAction === 'close' || this.failedAction === 'draft'
       ? (this.actionErrorValue?.message ?? '')
       : '';
   }
@@ -801,6 +807,23 @@ export class MrInfoModel {
         context.connection,
         context.project.id,
         context.mergeRequestIid,
+      ),
+    );
+  }
+
+  @actionBound
+  async toggleDraft() {
+    const context = this.mergeContext;
+    const mr = this.mergeRequestDetail;
+    if (!context || mr?.state !== 'opened') return false;
+
+    return this.runMrAction('draft', () =>
+      gitlabApi.setMergeRequestDraft(
+        context.connection,
+        context.project.id,
+        context.mergeRequestIid,
+        mr.title,
+        !(mr.draft || mr.work_in_progress),
       ),
     );
   }
