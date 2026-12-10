@@ -167,7 +167,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   @computed get jobFixPrompt() {
     if (this.failedJobs.length !== 1) return undefined;
     const [job] = this.failedJobs;
-    const prompt = `Fix the failing CI job "${job.name}".`;
+    const prompt = `Fix the failing CI job "${job.name}". Run relevant local checks, then commit only the fix and push it to the remote source branch for this CI run. Confirm the push succeeded, or report what blocked it.`;
     const url = job.web_url || this.pipeline?.web_url;
     return url ? `${prompt}\n${url}` : `${prompt} (Job #${job.id})`;
   }
