@@ -41,7 +41,8 @@ const hasNextPage = (headers: Headers, page: number, count: number) => {
   );
 };
 
-export const fetchPaginatedItems = async <T extends { id: string | number }>(
+export const fetchPaginatedItemsByKey = async <T>(
+  keyOf: (item: T) => string | number | undefined,
   connection: GitLabConnection,
   path: string,
   query: Record<string, string | number | boolean>,
@@ -49,7 +50,7 @@ export const fetchPaginatedItems = async <T extends { id: string | number }>(
   onProgress?: (items: Iterable<T>) => void,
   cache?: RequestCache,
 ): Promise<T[]> => {
-  const items = new Map<T['id'], T>();
+  const items = new Map<string | number, T>();
 
   for (let page = 1; ; page++) {
     signal?.throwIfAborted();
@@ -66,9 +67,9 @@ export const fetchPaginatedItems = async <T extends { id: string | number }>(
 
     const previousSize = items.size;
     for (const item of batch) {
-      if (!item?.id)
-        throw new LocalizedError('gitlab.missingIdInTheGitlabResponse');
-      items.set(item.id, item);
+      const key = item == null ? undefined : keyOf(item);
+      if (!key) throw new LocalizedError('gitlab.missingIdInTheGitlabResponse');
+      items.set(key, item);
     }
     if (page > 1 && batch.length && items.size === previousSize) {
       throw new LocalizedError('gitlab.gitlabReturnedADuplicatePage');
@@ -80,3 +81,21 @@ export const fetchPaginatedItems = async <T extends { id: string | number }>(
     onProgress?.(items.values());
   }
 };
+
+export const fetchPaginatedItems = <T extends { id: string | number }>(
+  connection: GitLabConnection,
+  path: string,
+  query: Record<string, string | number | boolean>,
+  signal?: AbortSignal,
+  onProgress?: (items: Iterable<T>) => void,
+  cache?: RequestCache,
+): Promise<T[]> =>
+  fetchPaginatedItemsByKey(
+    (item: T) => item.id,
+    connection,
+    path,
+    query,
+    signal,
+    onProgress,
+    cache,
+  );
