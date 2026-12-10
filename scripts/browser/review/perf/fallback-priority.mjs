@@ -10,6 +10,7 @@ export const checkFallbackPriority = async ({ page, goto, data, setFixture, card
   const [first, second, target] = data.files.map(file => file.new_path);
   const background = new Set();
   const baseGate = Promise.withResolvers();
+  const headGate = Promise.withResolvers();
   const otherGate = Promise.withResolvers();
   data.files = data.files.map(file => ({ ...file, diff: '', collapsed: true, added_lines: 1, removed_lines: 1 }));
   setFixture({
@@ -17,10 +18,15 @@ export const checkFallbackPriority = async ({ page, goto, data, setFixture, card
     rawFile: async (path, ref) => {
       if (path === first || path === second) {
         background.add(`${path}:${ref}`);
-        await (path === first && ref === 'base-sha' ? baseGate.promise : otherGate.promise);
+        const gate = path !== first ? otherGate : ref === 'base-sha' ? baseGate : headGate;
+        await gate.promise;
+        if (ref === 'head-sha') {
+          return Array.from({ length: 30 }, (_, i) => `export const background${i} = ${i};\n`).join('');
+        }
       } else if (path !== target) return;
-      return ref === 'base-sha' ? 'export const priorityBefore = 1;\n'
-        : 'export const priorityAfter = 2;\n';
+      if (ref === 'base-sha') return 'export const priorityBefore = 1;\n';
+      return 'export const priorityAfter = 2;\n' + Array.from({ length: 100 }, (_, i) =>
+        `export const selected${i} = ${i};\n`).join('');
     },
   });
 
@@ -40,8 +46,43 @@ export const checkFallbackPriority = async ({ page, goto, data, setFixture, card
       document.getElementById(id).textContent.includes('priorityAfter'),
     { timeout: 10000 }, card(target));
     console.log('Selected patch rendered while background fetches were blocked');
+
+    // Deliver the patches above the selected file after the old 300 ms jump window.
+    await delay(400);
+    const position = (id) => page.evaluate(id => {
+      const top = document.getElementById(id).getBoundingClientRect().top;
+      return { top, documentTop: top + scrollY };
+    }, id);
+    const targetId = card(target);
+    const releaseAndCheck = async (gate, path) => {
+      const before = await position(targetId);
+      gate.resolve();
+      await page.waitForFunction(id =>
+        document.getElementById(id)?.textContent.includes('background29'),
+      { timeout: 10000 }, card(path));
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const after = await position(targetId);
+      assert.ok(after.documentTop - before.documentTop > 300, 'the patch above displaced the selected file in the document');
+      assert.ok(Math.abs(after.top - before.top) < 2, `selected file moved by ${after.top - before.top}px in the viewport`);
+      assert.equal(await page.$eval(targetRow, button => button.getAttribute('aria-current')), 'true');
+    };
+    await releaseAndCheck(headGate, first);
+
+    const beforeReading = await page.evaluate(() => scrollY);
+    await page.mouse.move(1050, 500);
+    await page.mouse.wheel({ deltaY: 250 });
+    await page.waitForFunction(previous => scrollY > previous + 200, { timeout: 5000 }, beforeReading);
+    await releaseAndCheck(otherGate, second);
+
+    const previousScrollY = await page.evaluate(() => scrollY);
+    await page.mouse.wheel({ deltaY: -900 });
+    await page.waitForFunction((previous, selector) => scrollY < previous - 300 &&
+      document.querySelector(selector)?.getAttribute('aria-current') !== 'true',
+    { timeout: 5000 }, previousScrollY, targetRow);
+    console.log('Late patches preserve the tree jump position without blocking manual scrolling');
   } finally {
     baseGate.resolve();
+    headGate.resolve();
     otherGate.resolve();
   }
 };

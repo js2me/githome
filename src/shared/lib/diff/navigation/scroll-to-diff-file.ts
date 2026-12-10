@@ -33,11 +33,14 @@ export const revealDiffFile = (fileKey: string) => {
   return element && revealDiffFileElement(element);
 };
 
+export const getDiffFileScrollOffset = (element: HTMLElement) =>
+  parseFloat(getComputedStyle(element).scrollMarginTop) || 16;
+
 export const scrollToDiffFile = (fileKey: string) => {
   const element = revealDiffFile(fileKey);
   if (!element) return false;
 
-  const offset = parseFloat(getComputedStyle(element).scrollMarginTop) || 16;
+  const offset = getDiffFileScrollOffset(element);
   const top = element.getBoundingClientRect().top + window.scrollY - offset;
   window.scrollTo({ top, behavior: 'instant' });
   return true;

@@ -13,6 +13,7 @@
  *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
  *         GITHOME_JOB_DISCUSSION=1 runs only the AI job log check
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
+ *         GITHOME_REVIEW_UPDATE=1 checks scroll preservation on an MR revision update
  *         GITHOME_FILES=1 runs only the file toolbar, tree and search checks
  *         GITHOME_REVIEW_CARD=1 runs only the responsive review card checks
  *         GITHOME_AUTO_REVIEW_COMMENTS=1 runs only the comment/viewed-state checks
@@ -88,7 +89,8 @@ const pipelineParityOnly = process.env.GITHOME_PIPELINE_PARITY === '1';
 const pipelineKeyboardOnly = process.env.GITHOME_PIPELINE_KEYBOARD === '1';
 const jobTraceOnly = process.env.GITHOME_JOB_TRACE === '1';
 const jobDiscussionOnly = process.env.GITHOME_JOB_DISCUSSION === '1';
-const diffSearchOnly = process.env.GITHOME_DIFF_SEARCH === '1';
+const reviewUpdateOnly = process.env.GITHOME_REVIEW_UPDATE === '1';
+const diffSearchOnly = reviewUpdateOnly || process.env.GITHOME_DIFF_SEARCH === '1';
 const filesOnly = process.env.GITHOME_FILES === '1';
 const reviewCardOnly = process.env.GITHOME_REVIEW_CARD === '1';
 const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
@@ -333,6 +335,7 @@ const largeMrChanges = Array.from({ length: 255 }, (_, index) => {
 });
 
 let progressiveDiffGate;
+let pushedDiffGate;
 
 let inlineThreadLayout = false;
 const withWideCodeLine = file => ({
@@ -727,6 +730,12 @@ const route = (url, postData, token, method) => {
         : [{ ...tsxChange, diff: reviewPatch }, ...(reviewIncludeGenerated ? [generatedChange] : [])],
     };
     if (p.includes('/159/')) return { diff_files: [longDiffChange] };
+    if (p.includes('/171/')) return {
+      diff_files: pushedDiffGate ? [
+        { ...longDiffChange, old_path: 'added-before.ts', new_path: 'added-before.ts' },
+        { ...longDiffChange, diff: longDiffChange.diff.replace('virtualSearchTarget', 'updatedSearchTarget') },
+      ] : [longDiffChange],
+    };
     if (p.includes('/160/')) return { diff_files: [tsxChange, generatedChange] };
     return { diff_files: p.includes('/156/') ? imageMrChanges : [] };
   }
@@ -828,6 +837,14 @@ const route = (url, postData, token, method) => {
     return {
       ...mr(159, 'Long diff', AUTHORS[0]),
       diff_refs: { base_sha: 'base-sha', start_sha: 'start-sha', head_sha: 'head-sha' },
+    };
+  }
+  if (p.endsWith('/merge_requests/171')) {
+    const head = pushedDiffGate ? 'pushed-head' : 'old-head';
+    return {
+      ...mr(171, pushedDiffGate ? 'Updated review diff' : 'Original review diff', AUTHORS[0]),
+      sha: head,
+      diff_refs: { base_sha: 'base-sha', start_sha: 'start-sha', head_sha: head },
     };
   }
   if (p.endsWith('/merge_requests/160')) {
@@ -1167,6 +1184,15 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
     }
     if (reviewRefreshGate && requestUrl.pathname.endsWith('/merge_requests/159')) {
       await reviewRefreshGate.promise;
+    }
+    if (pushedDiffGate && requestUrl.pathname.endsWith('/171/diffs_batch.json')) {
+      const gate = pushedDiffGate;
+      const body = JSON.stringify(route(url, req.postData(), req.headers()['private-token'], req.method()));
+      gate.requested.resolve();
+      void gate.release.promise.then(() => req.respond({
+        status: 200, contentType: 'application/json', body,
+      })).catch(() => {});
+      return;
     }
     const gate = progressiveDiffGate;
     if (gate && requestUrl.pathname.endsWith('/155/diffs_batch.json')) {
@@ -2296,6 +2322,61 @@ const checkSplitDiff = async () => {
   }
 };
 
+const checkReviewUpdatePosition = async () => {
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.goto(`${BASE}/repository/1/merge-requests/171?file=long-diff.ts`, { waitUntil: 'domcontentloaded' });
+  const row = '.git-diff > article [data-index="70"]';
+  await page.waitForSelector('.git-diff .diff-viewport [data-index="0"]');
+  await page.evaluate(() => {
+    const file = document.querySelector('.git-diff > article');
+    window.scrollTo({ top: scrollY + file.getBoundingClientRect().top + 1280, behavior: 'instant' });
+  });
+  await page.waitForSelector(row);
+  const old = await page.$eval(row, el => ({ top: el.getBoundingClientRect().top, scroll: scrollY }));
+  pushedDiffGate = { requested: Promise.withResolvers(), release: Promise.withResolvers() };
+  try {
+    await page.keyboard.down('Control');
+    await page.keyboard.press('KeyR');
+    await page.keyboard.up('Control');
+    await Promise.race([
+      pushedDiffGate.requested.promise,
+      sleep(5000).then(() => { throw new Error('GitLab did not request the updated patch'); }),
+    ]);
+    await page.waitForFunction(() => document.body.textContent.includes('Updated review diff'));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    check('a new MR revision keeps the old diff visible while its patch loads',
+      (await page.evaluate(() => scrollY)) === old.scroll && Boolean(await page.$(row)));
+
+    pushedDiffGate.release.resolve();
+    await page.waitForFunction(() => document.querySelectorAll('.git-diff > article').length === 2);
+    const newRow = '.git-diff > article:last-child [data-index="70"]';
+    await page.waitForFunction((selector, oldTop) => {
+      const row = document.querySelector(selector);
+      return row && Math.abs(row.getBoundingClientRect().top - oldTop) < 4;
+    }, { timeout: 5000 }, newRow, old.top);
+    await sleep(450);
+    check('replacing the MR diff preserves the line being read, including after a file deep link',
+      await page.$eval(newRow, (el, before) =>
+        Math.abs(el.getBoundingClientRect().top - before.top) < 4 && scrollY > before.scroll + 1000,
+      old));
+  } finally {
+    pushedDiffGate.release.resolve();
+    pushedDiffGate = undefined;
+  }
+};
+
+if (reviewUpdateOnly) {
+  try {
+    await checkReviewUpdatePosition();
+    check('MR revision update has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
+  } catch (error) {
+    check('MR revision update', false, error.stack ?? String(error));
+  } finally {
+    await browser.close();
+  }
+  process.exit(failures.length ? 1 : 0);
+}
+
 if (diffSearchOnly) {
   try {
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
@@ -2354,6 +2435,7 @@ if (diffSearchOnly) {
     check('back to top drops to the lower-right corner when refresh ends', await atBottom());
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.emulateMediaFeatures([]);
+    await checkReviewUpdatePosition();
     await checkLongDiffSearch();
     await checkProgressiveDiffs();
     await checkTouchDiffSearch();

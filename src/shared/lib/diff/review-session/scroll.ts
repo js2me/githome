@@ -87,10 +87,14 @@ const findAnchorFile = (workspace: HTMLElement, anchor: Anchor) => {
   return revealDiffFileElement(file, anchor.target);
 };
 
-const scrollToPosition = (workspace: HTMLElement, saved: Position) => {
+const scrollToPosition = (
+  workspace: HTMLElement,
+  saved: Position,
+  waitForFile: boolean,
+) => {
   const { anchor } = saved;
   const file = anchor && findAnchorFile(workspace, anchor);
-  if (anchor && !file) return false;
+  if (anchor && !file && waitForFile) return false;
 
   let top = saved.pageTop;
   let anchorReady = true;
@@ -122,6 +126,7 @@ export class ReviewTabScroll {
   private workspace?: HTMLElement;
   private position?: Position;
   private stop?: () => void;
+  private restoreFrame = 0;
   private restoring = false;
   private restoreOnReturn = false;
 
@@ -129,10 +134,8 @@ export class ReviewTabScroll {
     private readonly setTreeRestoring: (restoring: boolean) => void,
   ) {}
 
-  private remember() {
-    const workspace = this.workspace;
-    if (!workspace?.isConnected || this.restoring) return;
-    this.position = {
+  private capture(workspace: HTMLElement): Position {
+    return {
       pageTop: window.scrollY,
       treeTop:
         workspace.querySelector('.changes-file-tree__nav')?.scrollTop ?? 0,
@@ -141,8 +144,56 @@ export class ReviewTabScroll {
   }
 
   rememberForSwitch() {
-    this.remember();
+    const workspace = this.workspace;
+    if (workspace?.isConnected && !this.restoring)
+      this.position = this.capture(workspace);
     this.restoreOnReturn = true;
+  }
+
+  preserveBeforeUpdate() {
+    const workspace = this.workspace;
+    if (workspace?.isConnected && !this.restoring)
+      this.restore(workspace, this.capture(workspace), false);
+  }
+
+  private stopRestore = () => {
+    if (!this.restoring) return;
+    cancelAnimationFrame(this.restoreFrame);
+    this.restoring = false;
+    this.setTreeRestoring(false);
+  };
+
+  private restore(
+    workspace: HTMLElement,
+    saved: Position,
+    waitForFile: boolean,
+  ) {
+    if (!saved.pageTop && !saved.treeTop && !saved.anchor) return;
+    this.restoring = true;
+    this.setTreeRestoring(true);
+    const deadline = performance.now() + 3_000;
+    let readySince: number | undefined;
+    const restoreFrame = (now: number) => {
+      if (scrollToPosition(workspace, saved, waitForFile)) readySince ??= now;
+      else readySince = undefined;
+      // Allow virtual rows and deferred diff bodies to settle.
+      if (
+        now < deadline &&
+        (readySince === undefined || now - readySince < 350)
+      ) {
+        this.restoreFrame = requestAnimationFrame(restoreFrame);
+      } else {
+        if (
+          waitForFile &&
+          saved.anchor &&
+          !findAnchorFile(workspace, saved.anchor)
+        ) {
+          window.scrollTo({ top: saved.pageTop, behavior: 'instant' });
+        }
+        this.stopRestore();
+      }
+    };
+    this.restoreFrame = requestAnimationFrame(restoreFrame);
   }
 
   attach(workspace: HTMLElement | null, restore: boolean) {
@@ -156,41 +207,13 @@ export class ReviewTabScroll {
     // Do not override file deep links or navigation such as returning from Files.
     const saved = restore && this.restoreOnReturn ? this.position : undefined;
     this.restoreOnReturn = false;
-    let frame = 0;
-    const stopRestore = () => {
-      cancelAnimationFrame(frame);
-      this.restoring = false;
-      this.setTreeRestoring(false);
-    };
     for (const type of INPUT_EVENTS)
-      window.addEventListener(type, stopRestore, options);
+      window.addEventListener(type, this.stopRestore, options);
     this.stop = () => {
       controller.abort();
-      stopRestore();
+      this.stopRestore();
     };
 
-    if (saved && (saved.pageTop || saved.treeTop || saved.anchor)) {
-      this.restoring = true;
-      this.setTreeRestoring(true);
-      const deadline = performance.now() + 3_000;
-      let readySince: number | undefined;
-      const restoreFrame = (now: number) => {
-        if (scrollToPosition(workspace, saved)) readySince ??= now;
-        else readySince = undefined;
-        // Allow virtual rows and deferred diff bodies to settle.
-        if (
-          now < deadline &&
-          (readySince === undefined || now - readySince < 350)
-        ) {
-          frame = requestAnimationFrame(restoreFrame);
-        } else {
-          if (saved.anchor && !findAnchorFile(workspace, saved.anchor)) {
-            window.scrollTo({ top: saved.pageTop, behavior: 'instant' });
-          }
-          stopRestore();
-        }
-      };
-      frame = requestAnimationFrame(restoreFrame);
-    }
+    if (saved) this.restore(workspace, saved, true);
   }
 }

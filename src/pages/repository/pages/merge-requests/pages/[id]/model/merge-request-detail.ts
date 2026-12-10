@@ -479,42 +479,54 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     );
     reaction(
       () => {
-        const { file } = this.parentViewModel.globals.query.data;
-        const detail = info.detailView;
+        const { file, version } = this.parentViewModel.globals.query.data;
         const changes = this.commits.selectedId
           ? this.commits.changes
-          : detail?.changes;
-        return file
+          : info.gitDiff.reviewDiff?.changes;
+        const change = file
           ? changes?.find(
               (item) =>
                 (item.deleted_file ? item.old_path : item.new_path) === file,
             )
           : undefined;
+        return [
+          change && getDiffFileKey(change.old_path, change.new_path),
+          version,
+          this.commits.selectedId,
+        ] as const;
       },
-      (change) => {
-        if (change) {
-          this.scheduleScroll(() =>
-            this.fileNavigation.jumpToFile(
-              getDiffFileKey(change.old_path, change.new_path),
-            ),
-          );
-        }
+      ([fileKey]) => {
+        if (fileKey)
+          this.scheduleScroll(() => this.fileNavigation.jumpToFile(fileKey));
       },
       {
         fireImmediately: true,
         signal: this.unmountSignal,
+        equals: compareShallow,
       },
     );
     reaction(
-      () =>
-        [
-          this.commits.selectedId,
-          this.commits.selectedId
-            ? this.commits.changes
-            : info.gitDiff.displayChanges,
-          info.gitDiff.revision,
-        ] as const,
-      ([, changes]) => this.fileNavigation.track(changes ?? []),
+      () => {
+        const commit = this.commits.selectedId;
+        const diff = info.gitDiff.reviewDiff;
+        const { version } = this.parentViewModel.globals.query.data;
+        return [
+          commit ? this.commits.changes : diff?.changes,
+          commit ?? diff?.revision,
+          !commit && !version && info.selectedDiffVersionId === null,
+        ] as const;
+      },
+      ([changes, revision, latest], previous) => {
+        if (
+          latest &&
+          previous?.[2] &&
+          revision &&
+          previous[1] &&
+          revision !== previous[1]
+        )
+          this.reviewSession.scroll.preserveBeforeUpdate();
+        this.fileNavigation.track(changes ?? []);
+      },
       {
         fireImmediately: true,
         signal: this.unmountSignal,

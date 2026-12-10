@@ -4,7 +4,10 @@ import {
   getDiffFileElementId,
   getDiffFileKey,
 } from '@/shared/lib/diff/diff-search';
-import { scrollToDiffFile } from '@/shared/lib/diff/navigation/scroll-to-diff-file';
+import {
+  getDiffFileScrollOffset,
+  scrollToDiffFile,
+} from '@/shared/lib/diff/navigation/scroll-to-diff-file';
 
 const ACTIVE_FILE_MARKER_PX = 128;
 const SCROLLED_TO_BOTTOM_THRESHOLD_PX = 48;
@@ -53,17 +56,23 @@ export class ActiveDiffFile {
   readonly activeFile = observable.box<string | null>(null);
   private selectedScrollY: number | null = null;
   private stopTracking?: () => void;
-  private stopSettlingJump?: () => void;
+  private stopAnchoringJump?: () => void;
 
   @actionBound
   selectActiveFile(fileKey: string) {
+    // Row navigation can explicitly scroll and reselect the same file.
+    if (
+      this.activeFile.get() !== fileKey ||
+      this.selectedScrollY !== window.scrollY
+    )
+      this.stopAnchoringJump?.();
     this.selectedScrollY = window.scrollY;
     this.activeFile.set(fileKey);
   }
 
   @actionBound
   jumpToFile(fileKey: string) {
-    this.stopSettlingJump?.();
+    this.stopAnchoringJump?.();
     if (!scrollToDiffFile(fileKey)) return;
     this.selectActiveFile(fileKey);
 
@@ -71,34 +80,54 @@ export class ActiveDiffFile {
     const list = file?.parentElement;
     if (!file || !list || typeof ResizeObserver === 'undefined') return;
 
-    // Nearby deferred diffs can resize just after a jump. Keep the file aligned
-    // while they mount, without overriding any subsequent user scroll.
-    const observer = new ResizeObserver(() => {
-      if (
-        !file.isConnected ||
-        this.activeFile.get() !== fileKey ||
-        this.selectedScrollY !== window.scrollY
-      ) {
+    let offset = getDiffFileScrollOffset(file);
+    const align = () => {
+      const { top, bottom, height } = file.getBoundingClientRect();
+      if (!file.isConnected || !height) {
         stop();
         return;
       }
-      scrollToDiffFile(fileKey);
+      const scrollY = window.scrollY;
+      const maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      // A shrinking document can clamp scrollY without any user input.
+      if (scrollY !== Math.min(this.selectedScrollY ?? scrollY, maxScroll)) {
+        if (top > ACTIVE_FILE_MARKER_PX || bottom <= ACTIVE_FILE_MARKER_PX) {
+          stop();
+          return;
+        }
+        // Keep the new reading position when scrolling within the same file.
+        offset = top;
+      }
+      const target = Math.max(0, Math.min(scrollY + top - offset, maxScroll));
+      if (Math.abs(target - scrollY) >= 1)
+        window.scrollTo({ top: target, behavior: 'instant' });
       this.selectedScrollY = window.scrollY;
-    });
+    };
+    // Late patches can change the layout well after the initial jump.
+    const observer = new ResizeObserver(align);
+    const onScroll = () => {
+      if (window.scrollY !== this.selectedScrollY) align();
+    };
     const stop = () => {
       observer.disconnect();
-      clearTimeout(timeout);
-      this.stopSettlingJump = undefined;
+      window.removeEventListener('scroll', onScroll);
+      this.stopAnchoringJump = undefined;
     };
-    const timeout = setTimeout(stop, 300);
-    this.stopSettlingJump = stop;
-    observer.observe(list);
+    this.stopAnchoringJump = stop;
+    window.addEventListener('scroll', onScroll, { passive: true });
+    observer.observe(file, { box: 'border-box' });
+    observer.observe(list, { box: 'border-box' });
   }
 
   track(changes: ReviewFileChange[]) {
-    this.dispose();
-    this.selectedScrollY = null;
+    this.stopTracking?.();
+    this.stopTracking = undefined;
     if (!changes.length) {
+      this.stopAnchoringJump?.();
+      this.selectedScrollY = null;
       this.activeFile.set(null);
       return;
     }
@@ -109,6 +138,15 @@ export class ActiveDiffFile {
         return [getDiffFileElementId(key), key];
       }),
     );
+    const activeKey = this.activeFile.get();
+    if (
+      !this.stopAnchoringJump ||
+      !activeKey ||
+      !keysById.has(getDiffFileElementId(activeKey))
+    ) {
+      this.stopAnchoringJump?.();
+      this.selectedScrollY = null;
+    }
     let frame: number | null = null;
     let list: HTMLElement | null = null;
     let files: DiffFileAnchor[] | null = null;
@@ -182,7 +220,7 @@ export class ActiveDiffFile {
   }
 
   dispose() {
-    this.stopSettlingJump?.();
+    this.stopAnchoringJump?.();
     this.stopTracking?.();
     this.stopTracking = undefined;
   }

@@ -23,7 +23,9 @@ export const MrOverviewWorkspace = observer(
     const { mergeRequest } = detail;
     const { commits } = model;
     const { selected, selectedId } = commits;
-    const codeRef = selectedId || detail.headRef || mergeRequest.sha;
+    const displayed = mrInfo.gitDiff.reviewDiff;
+    const codeRef =
+      selectedId || displayed?.headRef || detail.headRef || mergeRequest.sha;
     const description = mergeRequest.description?.trim();
     const commitList = (
       <MrCommitList model={commits} onSelect={model.selectCommit} />
@@ -41,7 +43,9 @@ export const MrOverviewWorkspace = observer(
         mobileFiles={model.mobileFiles}
         filesPane={model.filesPane}
         onAttach={model.attachReviewWorkspace}
-        count={selectedId ? commits.changes.length : detail.changes.length}
+        count={
+          selectedId ? commits.changes.length : (displayed?.changes.length ?? 0)
+        }
         codeHref={codeRef ? commits.filesHref(codeRef) : undefined}
         loading={
           selectedId

@@ -73,6 +73,7 @@ describe('merge request info', () => {
   let discussions: GitLabDiscussionDC[];
   let paginatedDiscussions: boolean;
   let fullProjectAvailable: boolean;
+  let hasDiffRefs: boolean;
 
   const getDiscussionsResponse = (url: URL) => {
     if (!paginatedDiscussions) {
@@ -102,6 +103,7 @@ describe('merge request info', () => {
     discussions = [];
     paginatedDiscussions = false;
     fullProjectAvailable = true;
+    hasDiffRefs = true;
     const storage = new Map<string, string>();
     vi.stubGlobal('window', {});
     vi.stubGlobal('localStorage', {
@@ -135,11 +137,14 @@ describe('merge request info', () => {
           return Response.json({
             title,
             updated_at: `${title}-${latestId}`,
-            diff_refs: {
-              base_sha: 'base',
-              start_sha: 'start',
-              head_sha: `head-${latestId}`,
-            },
+            sha: `head-${latestId}`,
+            diff_refs: hasDiffRefs
+              ? {
+                  base_sha: 'base',
+                  start_sha: 'start',
+                  head_sha: `head-${latestId}`,
+                }
+              : undefined,
           });
         }
         switch (path.split('/').at(-1)) {
@@ -353,12 +358,35 @@ describe('merge request info', () => {
       diffVersions: [{ id: 3 }, { id: 2 }, { id: 1 }],
     });
     expect(model.detailView?.diffRevision).not.toBe(initialRevision);
+    expect(model.gitDiff.reviewDiff).toMatchObject({
+      revision: initialRevision,
+      headRef: 'head-2',
+      changes: [{ diff: '+version 2' }],
+    });
     expect(diffRequests).toEqual([2, 3]);
 
     pending.resolve(makeDiff(3));
     await vi.advanceTimersByTimeAsync(0);
     expect(model.detailView?.changes[0]?.diff).toBe('+version 3');
     expect(model.detailView?.canCommentOnDiff).toBe(true);
+    expect(model.gitDiff.reviewDiff).toMatchObject({
+      revision: model.detailView?.diffRevision,
+      headRef: 'head-3',
+      changes: [{ diff: '+version 3' }],
+    });
+  });
+
+  it('keeps the same diff for metadata updates when GitLab supplies only the head SHA', async () => {
+    hasDiffRefs = false;
+    const model = await openMr();
+    const revision = model.gitDiff.reviewDiff?.revision;
+    expect(revision).toBeTruthy();
+
+    title = 'New title';
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(model.detailView?.mergeRequest.title).toBe('New title');
+    expect(model.gitDiff.reviewDiff?.revision).toBe(revision);
+    expect(diffRequests).toEqual([2]);
   });
 
   it('keeps an explicitly selected historical diff while GitLab returns a new latest version', async () => {

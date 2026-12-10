@@ -1,5 +1,6 @@
 import {
   type GitLabDiscussionDC,
+  type GitLabMergeRequestDC,
   type GitLabProjectDC,
   gitlabApi,
 } from '@/shared/api/gitlab';
@@ -19,6 +20,7 @@ import { getDiffVersionHistory } from '../../../model/changes/diff-version-histo
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 
 const emptyDiscussions: GitLabDiscussionDC[] = [];
+const ignoreStaleComment = async () => false;
 
 function getAiReviewLoaders(
   connection: GitLabConnection | null | undefined,
@@ -45,6 +47,65 @@ function getAiReviewLoaders(
   };
 }
 
+function getAiCommentValidator(
+  model: MergeRequestDetailVM,
+  connection: GitLabConnection | null | undefined,
+  project: GitLabProjectDC | null | undefined,
+  mergeRequest: GitLabMergeRequestDC,
+) {
+  const page = model.parentViewModel;
+  const info = page.mrInfo;
+  if (!project || !connection || info.selectedDiffVersionId !== null) return;
+  const reviewHeadKey = gitlabReviewHeadKey(mergeRequest);
+  return async (signal: AbortSignal) => {
+    const isCurrent = () => {
+      const currentConnection = model.globals.stores.settings.activeConnection;
+      const currentMr = info.mergeRequestDetail;
+      return (
+        !signal.aborted &&
+        currentConnection?.id === connection.id &&
+        currentConnection.credentialsRevision ===
+          connection.credentialsRevision &&
+        page.project?.id === project.id &&
+        info.selectedDiffVersionId === null &&
+        currentMr?.iid === mergeRequest.iid &&
+        gitlabReviewHeadKey(currentMr) === reviewHeadKey
+      );
+    };
+    if (!isCurrent()) return false;
+    const latest = await gitlabApi.getMergeRequestDetail(
+      connection,
+      project,
+      mergeRequest.iid,
+      signal,
+    );
+    return (
+      isCurrent() &&
+      gitlabReviewHeadKey(latest) === reviewHeadKey &&
+      (!latest.sha || latest.sha === latest.diff_refs?.head_sha)
+    );
+  };
+}
+
+function getReviewStatus(
+  error: string | false | null,
+  saveError: { path: string; message: string } | null,
+  preparing: boolean,
+) {
+  return (
+    <>
+      {error && <StatusMessage error>{error}</StatusMessage>}
+      {saveError && (
+        <StatusMessage error>
+          {saveError.path} {t('review.couldNotSaveViewedStatus')}{' '}
+          {saveError.message}
+        </StatusMessage>
+      )}
+      {preparing && <StatusMessage>{t('review.preparingDiff')}</StatusMessage>}
+    </>
+  );
+}
+
 export const getGitlabReviewProps = (
   model: MergeRequestDetailVM,
 ): CodeReviewProps => {
@@ -57,54 +118,27 @@ export const getGitlabReviewProps = (
   const repository = page.parentViewModel;
   const project = page.project;
   const connection = model.globals.stores.settings.activeConnection;
+  const { mergeRequest, changesError, isPreparingDiffs, discussions } = detail;
+  const displayed = info.gitDiff.reviewDiff;
+  const changes = displayed?.changes ?? [];
   const {
-    mergeRequest,
-    changes,
-    changesError,
-    diffRevision,
-    isPreparingDiffs,
+    revision: diffRevision,
     headRef,
     baseRef,
-    discussions,
-  } = detail;
+  } = displayed ?? {
+    revision: detail.diffRevision,
+    headRef: detail.headRef,
+    baseRef: detail.baseRef,
+  };
+  const isStale = diffRevision !== detail.diffRevision;
   const projectLoadError = !project && repository.errorMessage;
   const preparing = isPreparingDiffs || (!project && repository.isLoading);
   const treeData = { changes, discussions: discussions ?? emptyDiscussions };
-  const reviewHeadKey = gitlabReviewHeadKey(mergeRequest);
-  const validateAiComment =
-    project && connection && detail.selectedDiffVersionId === null
-      ? async (signal: AbortSignal) => {
-          const isCurrent = () => {
-            const currentConnection =
-              model.globals.stores.settings.activeConnection;
-            const currentMr = info.mergeRequestDetail;
-            return (
-              !signal.aborted &&
-              currentConnection?.id === connection.id &&
-              currentConnection.credentialsRevision ===
-                connection.credentialsRevision &&
-              page.project?.id === project.id &&
-              info.selectedDiffVersionId === null &&
-              currentMr?.iid === mergeRequest.iid &&
-              gitlabReviewHeadKey(currentMr) === reviewHeadKey
-            );
-          };
-          if (!isCurrent()) return false;
-          const latest = await gitlabApi.getMergeRequestDetail(
-            connection,
-            project,
-            mergeRequest.iid,
-            signal,
-          );
-          return (
-            isCurrent() &&
-            gitlabReviewHeadKey(latest) === reviewHeadKey &&
-            (!latest.sha || latest.sha === latest.diff_refs?.head_sha)
-          );
-        }
-      : undefined;
+  const validateAiComment = isStale
+    ? undefined
+    : getAiCommentValidator(model, connection, project, mergeRequest);
 
-  return {
+  const props: CodeReviewProps = {
     revision: diffRevision,
     navigation: model.fileNavigation,
     onSelectFile: model.selectFile,
@@ -113,89 +147,80 @@ export const getGitlabReviewProps = (
       store: review,
       head: headRef ?? '',
       base: baseRef ?? null,
-      autoReview: model.autoReview,
+      autoReview: isStale ? undefined : model.autoReview,
     },
-    status: (
-      <>
-        {(changesError || projectLoadError) && (
-          <StatusMessage error>
-            {changesError || projectLoadError}
-          </StatusMessage>
-        )}
-        {review.error && (
-          <StatusMessage error>
-            {review.error.path} {t('review.couldNotSaveViewedStatus')}{' '}
-            {review.error.message}
-          </StatusMessage>
-        )}
-        {preparing && !changes.length && (
-          <StatusMessage>{t('review.preparingDiff')}</StatusMessage>
-        )}
-      </>
+    status: getReviewStatus(
+      changesError || projectLoadError,
+      review.error,
+      preparing && !changes.length,
     ),
     footer: preparing && changes.length > 0 && (
       <StatusMessage>{t('review.preparingDiff')}</StatusMessage>
     ),
-    diff:
-      changes.length > 0 || (!preparing && !changesError && !projectLoadError)
-        ? {
-            ...treeData,
-            aiReview:
-              (project &&
-                createAiReviewContext({
-                  connection,
-                  repository: project.path_with_namespace,
-                  projectId: project.id,
-                  number: mergeRequest.iid,
-                  revision: headRef,
-                  baseRevision: baseRef,
-                  title: mergeRequest.title,
-                  description: mergeRequest.description,
-                  reviewUrl: mergeRequest.web_url,
-                })) ||
-              undefined,
-            ...getAiReviewLoaders(
+  };
+  if (!changes.length && (preparing || changesError || projectLoadError))
+    return props;
+  return {
+    ...props,
+    diff: {
+      ...treeData,
+      aiReview:
+        (project &&
+          createAiReviewContext({
+            connection,
+            repository: project.path_with_namespace,
+            projectId: project.id,
+            number: mergeRequest.iid,
+            revision: headRef,
+            baseRevision: baseRef,
+            title: mergeRequest.title,
+            description: mergeRequest.description,
+            reviewUrl: mergeRequest.web_url,
+          })) ||
+        undefined,
+      ...getAiReviewLoaders(
+        connection,
+        project,
+        mergeRequest.iid,
+        () =>
+          info.selectedDiffVersionId === null &&
+          info.gitDiff.revision === diffRevision,
+      ),
+      validateAiComment,
+      drafts: model.reviewSession.drafts(diffRevision),
+      viewportLayout: model.reviewSession.layout(diffRevision),
+      markdownScope: model.markdownScope,
+      canComment: !isStale && detail.canCommentOnDiff,
+      isSubmittingComment: info.isSubmittingDiffComment,
+      submitCommentError: info.submitDiffCommentError,
+      onAddComment: isStale ? ignoreStaleComment : info.submitDiffComment,
+      onClearSubmitError: info.clearSubmitDiffCommentError,
+      mergeRequestIid: mergeRequest.iid,
+      mergeRequestVersionId: detail.selectedDiffVersionId ?? undefined,
+      diffVersionHistory:
+        project && connection && detail.diffVersions.length > 1
+          ? getDiffVersionHistory(
               connection,
               project,
-              mergeRequest.iid,
-              () => info.selectedDiffVersionId === null,
-            ),
-            validateAiComment,
-            drafts: model.reviewSession.drafts(diffRevision),
-            viewportLayout: model.reviewSession.layout(diffRevision),
-            markdownScope: model.markdownScope,
-            canComment: detail.canCommentOnDiff,
-            isSubmittingComment: info.isSubmittingDiffComment,
-            submitCommentError: info.submitDiffCommentError,
-            onAddComment: info.submitDiffComment,
-            onClearSubmitError: info.clearSubmitDiffCommentError,
-            mergeRequestIid: mergeRequest.iid,
-            mergeRequestVersionId: detail.selectedDiffVersionId ?? undefined,
-            diffVersionHistory:
-              project && connection && detail.diffVersions.length > 1
-                ? getDiffVersionHistory(
-                    connection,
-                    project,
-                    mergeRequest,
-                    detail.diffVersions,
-                    detail.selectedDiffVersionId,
-                  )
-                : undefined,
-            headBranch: mergeRequest.source_branch ?? null,
-            headRef: headRef ?? null,
-            baseRef: baseRef ?? null,
-            loadFileContent: info.loadDiffFileContent,
-            loadFileImage: info.gitDiff.loadFileImage,
-            onResolveThread: info.resolveDiscussion,
-            resolvingDiscussionId: info.resolvingDiscussionId,
-            getThreadVersionHint: model.getThreadVersionHint,
-            onReplyThread: info.replyToDiscussion,
-            replyingDiscussionId: info.replyingDiscussionId || null,
-            replyErrorDiscussionId: info.replyDiscussionErrorKey || null,
-            replyError: info.replyDiscussionError || null,
-            onClearReplyError: info.clearReplyDiscussionError,
-            ...model.noteActions,
-          }
-        : undefined,
+              mergeRequest,
+              detail.diffVersions,
+              detail.selectedDiffVersionId,
+            )
+          : undefined,
+      headBranch: mergeRequest.source_branch ?? null,
+      headRef: headRef ?? null,
+      baseRef: baseRef ?? null,
+      loadFileContent: info.loadDiffFileContent,
+      loadFileImage: info.gitDiff.loadFileImage,
+      onResolveThread: info.resolveDiscussion,
+      resolvingDiscussionId: info.resolvingDiscussionId,
+      getThreadVersionHint: model.getThreadVersionHint,
+      onReplyThread: info.replyToDiscussion,
+      replyingDiscussionId: info.replyingDiscussionId || null,
+      replyErrorDiscussionId: info.replyDiscussionErrorKey || null,
+      replyError: info.replyDiscussionError || null,
+      onClearReplyError: info.clearReplyDiscussionError,
+      ...model.noteActions,
+    },
   };
 };

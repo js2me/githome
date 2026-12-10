@@ -29,6 +29,15 @@ export interface MergeRequestGitDiffParams {
   readonly getRequestedVersionId?: () => number | null;
 }
 
+interface ReviewDiffSnapshot {
+  revision: string;
+  scope: string;
+  changes: GitLabMergeRequestChangeDC[];
+  complete: boolean;
+  headRef?: string;
+  baseRef?: string;
+}
+
 export class MergeRequestGitDiff {
   changesQuery;
   private readonly diffStatsQuery;
@@ -38,6 +47,8 @@ export class MergeRequestGitDiff {
     scope: string;
     version: GitLabMergeRequestVersionDC;
   } | null = null;
+  @observableRef
+  private accessor previousLatestDiff: ReviewDiffSnapshot | null = null;
 
   constructor(private readonly options: MergeRequestGitDiffParams) {
     this.versionsQuery = createMergeRequestVersionsQuery({
@@ -84,8 +95,16 @@ export class MergeRequestGitDiff {
       () => this.scope,
       () => {
         this.selection = null;
+        this.previousLatestDiff = null;
       },
       { signal: options.abortSignal },
+    );
+    reaction(
+      () => (this.isLatestSelected ? this.currentReviewDiff : null),
+      (snapshot) => {
+        if (snapshot?.complete) this.previousLatestDiff = snapshot;
+      },
+      { fireImmediately: true, signal: options.abortSignal },
     );
   }
 
@@ -114,7 +133,40 @@ export class MergeRequestGitDiff {
     const refs = detail.diff_refs;
     return refs?.head_sha
       ? JSON.stringify([refs.base_sha, refs.start_sha, refs.head_sha])
-      : detail.updated_at;
+      : detail.sha || detail.updated_at;
+  }
+
+  private get isLatestSelected() {
+    return !this.selectedVersion && !this.options.getRequestedVersionId?.();
+  }
+
+  @computed private get currentReviewDiff(): ReviewDiffSnapshot | null {
+    const snapshot = this.changesQuery.data;
+    if (!snapshot || !this.revision) return null;
+    const version = this.selectedVersion;
+    const refs = this.options.getMergeRequestDetail()?.diff_refs;
+    return {
+      ...snapshot,
+      revision: this.revision,
+      scope: this.scope,
+      headRef: version ? version.head_commit_sha : refs?.head_sha,
+      baseRef: version
+        ? version.base_commit_sha || version.start_commit_sha
+        : refs?.base_sha || refs?.start_sha,
+    };
+  }
+
+  @computed get reviewDiff() {
+    const current = this.currentReviewDiff;
+    const previous = this.previousLatestDiff;
+    // Keep the complete readable diff until the new revision can replace it.
+    // The underlying queries still expose only current data to review actions.
+    return this.isLatestSelected &&
+      !current?.complete &&
+      previous?.scope === this.scope &&
+      previous.revision !== this.revision
+      ? previous
+      : current;
   }
 
   @computed
