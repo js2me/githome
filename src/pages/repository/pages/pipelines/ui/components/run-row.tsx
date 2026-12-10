@@ -5,7 +5,7 @@ import {
   CodePullRequest,
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import { durationLabel, PipelineStatus } from '@/entities/gitlab-pipelines';
+import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
@@ -13,6 +13,7 @@ import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
+import { JobBattery } from './job-battery/battery';
 import { MergeRequestLink } from './links/merge-request-link';
 import { RunAction } from './run-action';
 import type { RunProps } from './run-presentation';
@@ -87,9 +88,7 @@ export const RunRow = observer(({ model, run }: RunProps) => {
           </>
         )}
       </div>
-      <div className="pipeline-status" id={statusId}>
-        <PipelineStatus status={run.status} />
-      </div>
+      <JobBattery model={model} run={run} statusId={statusId} />
       <div className="pipeline-activity">
         <DateTime value={run.updated_at || run.created_at} />
         {duration && <span className="text-fg-muted text-xs">{duration}</span>}

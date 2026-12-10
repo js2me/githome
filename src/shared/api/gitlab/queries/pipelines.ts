@@ -8,6 +8,10 @@ import type {
   GitLabPipelineUserDC,
 } from '@/shared/api/gitlab/data-contracts';
 import {
+  getPipelineJobSummaries,
+  type PipelineJobSummaries,
+} from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-job-summaries';
+import {
   getPipelineStageStatuses,
   type PipelineStageStatus,
 } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-statuses';
@@ -18,6 +22,21 @@ import {
   defineInfiniteGitlabQuery,
 } from '@/shared/api/gitlab/queries/core/define-query';
 import { gitlabConnectionKey } from './core/keys';
+
+export const createPipelineJobSummariesQuery = defineGitlabApiQuery<
+  PipelineJobSummaries,
+  { projectPath: string; pipelineIds: number[] }
+>({
+  queryKey: ({ connection, projectPath, pipelineIds }) => [
+    'pipeline-job-summaries',
+    ...gitlabConnectionKey(connection),
+    projectPath,
+    pipelineIds,
+  ],
+  queryFn: ({ connection, projectPath, pipelineIds, signal }) =>
+    getPipelineJobSummaries(connection, projectPath, pipelineIds, signal),
+  queryOptions: { staleTime: 10_000, retry: false },
+});
 
 export const createPipelineJobsQuery = defineGitlabApiQuery<
   GitLabJobDC[],

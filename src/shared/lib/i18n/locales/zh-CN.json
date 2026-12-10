@@ -754,6 +754,7 @@
   "pipelines.loadMore": "加载更多（{{v1}}）",
   "pipelines.loadMoreOf": "加载更多（{{v1}} / {{v2}}）",
   "pipelines.loadingJobs": "正在加载作业…",
+  "pipelines.lastSuccessfulJob": "最近成功的作业 — {{name}}",
   "pipelines.loadingLog": "正在加载日志…",
   "pipelines.loadingPipelines": "正在加载流水线…",
   "pipelines.log": "日志",

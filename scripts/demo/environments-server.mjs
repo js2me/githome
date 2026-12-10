@@ -1,9 +1,11 @@
 import { createServer } from 'vite';
 import { host, mockEnvironments, projectId } from './environments-fixtures.mjs';
+import { mockPipelines } from './pipelines/fixtures.mjs';
 
-const port = Number(process.env.GITHOME_DEMO_PORT ?? '18430');
+const pipelineDemo = process.argv.includes('--pipelines');
+const port = Number(process.env.GITHOME_DEMO_PORT ?? (pipelineDemo ? '18438' : '18430'));
 const origin = `http://127.0.0.1:${port}`;
-const start = `/repository/${projectId}/environments`;
+const start = `/repository/${projectId}/${pipelineDemo ? 'pipelines' : 'environments'}`;
 const prefix = `/git-proxy/${host}`;
 const storage = {
   activeId: 'demo-gitlab',
@@ -25,7 +27,7 @@ async function readBody(request) {
 }
 
 const server = await createServer({
-  mode: 'environments-demo',
+  mode: pipelineDemo ? 'pipelines-demo' : 'environments-demo',
   server: { host: '127.0.0.1', port, strictPort: true },
   plugins: [{
     name: 'local-environments-demo',
@@ -56,10 +58,15 @@ const server = await createServer({
         endpoint.pathname = url.pathname.slice(prefix.length);
         endpoint.search = url.search;
         void readBody(request).then((body) => {
-          const result = mockEnvironments(request.method, endpoint, body, response);
+          const pipelineResult = pipelineDemo
+            ? mockPipelines(request.method, endpoint, body, response)
+            : undefined;
+          const result = pipelineResult === undefined
+            ? mockEnvironments(request.method, endpoint, body, response)
+            : pipelineResult;
           if (typeof result === 'string') {
             response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end(result);
-          } else send(response, result === null ? 404 : 200, result);
+          } else send(response, result === null ? 404 : response.statusCode, result);
         }).catch(() => send(response, 400, { message: 'Invalid demo request' }));
       });
     },
@@ -76,4 +83,4 @@ const server = await createServer({
   }],
 });
 await server.listen();
-console.log(`GitHome environments demo: ${origin}${start}`);
+console.log(`GitHome ${pipelineDemo ? 'pipelines' : 'environments'} demo: ${origin}${start}`);

@@ -15,8 +15,10 @@ import type {
   GitLabProjectDC,
 } from '@/shared/api/gitlab';
 import { gitlabApi } from '@/shared/api/gitlab';
+import type { PipelineJobSummaries } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-job-summaries';
 import { createConnectionProfileQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import {
+  createPipelineJobSummariesQuery,
   createPipelineMergeRequestDetailsQuery,
   createPipelineUsersQuery,
   createProjectPipelinesQuery,
@@ -75,6 +77,7 @@ export class PipelineList {
   readonly pipelinesQuery;
   readonly mergeRequestDetailsQuery;
   readonly pipelineUsersQuery;
+  readonly pipelineJobSummariesQuery;
   private readonly profileQuery;
   @observable accessor busyPipelineId: number | null = null;
   readonly jobRunner = new PipelineJobRunner();
@@ -166,6 +169,35 @@ export class PipelineList {
         return projectPath && pipelineIds.length > 0
           ? { projectPath, pipelineIds }
           : false;
+      },
+    });
+
+    this.pipelineJobSummariesQuery = createPipelineJobSummariesQuery({
+      globals: params.globals,
+      abortSignal: params.abortSignal,
+      params: () => {
+        const projectPath = params.project()?.path_with_namespace;
+        const pipelineIds = this.pipelines.map((run) => run.id);
+        return params.globals.routes.pipelines.isOpened &&
+          projectPath &&
+          pipelineIds.length > 0
+          ? { projectPath, pipelineIds }
+          : false;
+      },
+      queryOptions: {
+        refetchInterval: ({ state }) => {
+          if (state.error) return 60_000;
+          const active = this.pipelines.some((run) =>
+            isPipelineActive(run.status),
+          );
+          const data = state.data as PipelineJobSummaries | undefined;
+          return active ||
+            Object.values(data ?? {}).some((jobs) =>
+              jobs?.some((job) => isPipelineActive(job.status)),
+            )
+            ? 5000
+            : 30_000;
+        },
       },
     });
   }
@@ -367,6 +399,7 @@ export class PipelineList {
       return;
     }
     void this.pipelinesQuery.refetch();
+    void this.pipelineJobSummariesQuery.refetch();
   }
 
   @actionBound
@@ -430,7 +463,10 @@ export class PipelineList {
         );
       }
 
-      await this.pipelinesQuery.refetch();
+      await Promise.all([
+        this.pipelinesQuery.refetch(),
+        this.pipelineJobSummariesQuery.refetch(),
+      ]);
     } catch (error) {
       runInAction(() => {
         this.actionErrorValue =

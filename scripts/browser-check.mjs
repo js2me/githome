@@ -1029,6 +1029,20 @@ const route = (url, postData, token, method) => {
       return { data: { project: Object.fromEntries(runs.map(([key, id]) =>
         [key, { user: users[id] ?? null }])) } };
     }
+    if (query?.includes('query PipelineJobSummaries') && variables.path === 'group/alpha') {
+      const runs = Object.entries(variables).filter(([key]) => key.startsWith('run'));
+      return { data: { project: Object.fromEntries(runs.map(([key, id]) => [
+        key, { jobs: {
+          nodes: [
+            { id: 'gid://gitlab/Ci::Build/401', name: 'lint', status: 'SUCCESS', finishedAt: '2026-12-10T13:00:00Z' },
+            { id: 'gid://gitlab/Ci::Build/402', name: 'deploy-dev', status: 'MANUAL', stage: { name: 'deploy-front' } },
+            { id: 'gid://gitlab/Ci::Build/403', name: 'deploy-prod', status: id.endsWith('/4821') ? 'SUCCESS' : 'MANUAL', finishedAt: '2026-12-10T12:00:00Z' },
+            { id: 'gid://gitlab/Ci::Build/404', name: 'verify-prod', status: 'SKIPPED', stage: { name: 'verify' } },
+          ],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        } },
+      ])) } };
+    }
     if ((query?.includes('PipelineStageOrder') || query?.includes('PipelineGraphMetadata')) &&
       variables.id === 'gid://gitlab/Ci::Pipeline/4821' && !testDeploymentActions) {
       return { data: { project: { pipeline: { stages: {

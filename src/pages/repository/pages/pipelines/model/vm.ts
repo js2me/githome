@@ -205,6 +205,7 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
         const selected = this.selectedPipeline?.id === run.id;
         await Promise.all([
           this.pipelineList.pipelinesQuery.refetch(),
+          this.pipelineList.pipelineJobSummariesQuery.refetch(),
           selected && this.jobs.refetch(),
           selected &&
             this.linkedPipelineId === run.id &&

@@ -15,6 +15,26 @@ export async function checkPipelineKeyboard({ page, base, check }) {
     await page.setViewport({ width: 1280, height: 350 });
     await page.goto(`${base}/repository/1/pipelines`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.pipeline-run:nth-child(2) .pipeline-open', options);
+    const battery = '.pipeline-run:first-child .pipeline-job-battery';
+    const segments = `${battery} .pipeline-job-battery-segment`;
+    await page.waitForSelector(`${segments}[data-tone="neutral"]`, options);
+    assert.deepEqual(await page.$$eval(segments, items =>
+      items.map(item => [item.getAttribute('data-tone'), item.style.flexGrow])),
+    [['success', '2'], ['manual', '1'], ['neutral', '1']]);
+    const widths = await page.$$eval(segments, items => items.map(item => item.getBoundingClientRect().width));
+    assert.ok(Math.abs(widths[0] - 2 * widths[1]) < 1, 'segment widths should follow job counts');
+    assert.ok(Math.abs(widths[1] - widths[2]) < 1);
+    assert.equal(await page.$eval(`${battery} .pipeline-job-battery-last-success`, element =>
+      element.textContent.trim()), 'lint');
+    assert.ok(await page.$eval(`${battery} .pipeline-job-battery-strip`, element =>
+      element.getBoundingClientRect().height <= 8));
+    await page.click(battery);
+    await page.waitForSelector(dialog, options);
+    assert.match(await page.$eval(`${dialog} h2`, title => title.textContent), /#4821/);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(dialog, { hidden: true, timeout: 5000 });
+    await page.evaluate(() => document.activeElement?.blur());
+    check('the compact job battery shows proportional segments and opens its pipeline', true);
     await expectRowFocus('ArrowDown', 0);
     await expectRowFocus('ArrowUp', 0);
     await expectRowFocus('ArrowDown', 1);

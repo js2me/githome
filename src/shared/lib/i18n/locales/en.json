@@ -759,6 +759,7 @@
   "pipelines.loadMore": "Load more ({{v1}})",
   "pipelines.loadMoreOf": "Load more ({{v1}} of {{v2}})",
   "pipelines.loadingJobs": "Loading jobs…",
+  "pipelines.lastSuccessfulJob": "Last successful job — {{name}}",
   "pipelines.loadingLog": "Loading log…",
   "pipelines.loadingPipelines": "Loading pipelines…",
   "pipelines.log": "Log",

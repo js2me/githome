@@ -769,6 +769,7 @@
   "pipelines.loadMore": "Загрузить ещё ({{v1}})",
   "pipelines.loadMoreOf": "Загрузить ещё ({{v1}} из {{v2}})",
   "pipelines.loadingJobs": "Загружаем задания…",
+  "pipelines.lastSuccessfulJob": "Последняя успешная задача — {{name}}",
   "pipelines.loadingLog": "Загружаем лог…",
   "pipelines.loadingPipelines": "Загружаем пайплайны…",
   "pipelines.log": "Лог",

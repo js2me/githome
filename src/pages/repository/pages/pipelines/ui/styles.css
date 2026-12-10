@@ -15,7 +15,7 @@
 .pipeline-run,
 .pipeline-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, 12rem) minmax(7rem, 9.5rem) 8.25rem 9rem 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 12rem) minmax(7rem, 15rem) 8.25rem 9rem 1rem;
   align-items: center;
   gap: .85rem;
   padding-inline: 1.25rem;

@@ -46,7 +46,7 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
             <div className="pipeline-columns" aria-hidden>
               <span>{t('pipelines.run2')}</span>
               <span>{t('pipelines.author')}</span>
-              <span>{t('pipelines.status')}</span>
+              <span>{t('pipelines.jobs')}</span>
               <span>{t('common.updated')}</span>
             </div>
             <ul
