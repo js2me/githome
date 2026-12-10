@@ -1,12 +1,9 @@
 import { type CSSProperties, memo, type ReactNode } from 'react';
-import { cn } from '@/shared/lib/cn';
 import type { WordDiffSegment } from '@/shared/lib/diff/compute-word-diff';
 import { mapTokensToGitlabDiffSyntax } from '@/shared/lib/gitlab/syntax/diff-syntax';
-import type { SyntaxToken } from '@/shared/lib/syntax-highlight/shiki-highlighter';
-import {
-  type RowSearchHighlightState,
-  renderSearchHighlightedText,
-} from './diff-search';
+import type { SyntaxToken } from '@/shared/lib/syntax-highlight/syntax-highlighter';
+import type { RowSearchHighlightState } from '../../model/search-highlights';
+import { renderSearchHighlightedText } from './diff-search/search-highlighted-text';
 
 const wordChangeClasses = {
   add: 'git-diff-inline-added',
@@ -44,8 +41,34 @@ export const HighlightedCode = memo(
     let tokenEnd = syntax?.[0]?.content.length ?? Infinity;
     let wordEnd = wordDiffSegments?.[0]?.text.length ?? Infinity;
 
-    // Search matches have their own contrast colors. Between them, combine the
-    // syntax foreground and the word-diff background at their shared boundaries.
+    const appendSyntax = (start: number, end: number, nodes: ReactNode[]) => {
+      while (start < end) {
+        while (tokenEnd <= start) {
+          tokenIndex += 1;
+          tokenEnd += syntax?.[tokenIndex]?.content.length ?? Infinity;
+        }
+        const next = Math.min(end, tokenEnd);
+        const token = syntax?.[tokenIndex];
+        const content = text.slice(start, next);
+        nodes.push(
+          token ? (
+            <span
+              key={start}
+              style={tokenStyle(token)}
+              className={token.color ? 'git-diff-token' : undefined}
+            >
+              {content}
+            </span>
+          ) : (
+            content
+          ),
+        );
+        start = next;
+      }
+    };
+
+    // Keep a change's outline continuous across syntax tokens. Search matches
+    // are rendered separately and keep their own contrast colors.
     return renderSearchHighlightedText(
       { text, ...searchHighlight },
       (start, end) => {
@@ -53,36 +76,25 @@ export const HighlightedCode = memo(
           return text.slice(start, end);
         const nodes: ReactNode[] = [];
         while (start < end) {
-          while (tokenEnd <= start) {
-            tokenIndex += 1;
-            tokenEnd += syntax?.[tokenIndex]?.content.length ?? Infinity;
-          }
           while (wordEnd <= start) {
             wordIndex += 1;
             wordEnd += wordDiffSegments?.[wordIndex]?.text.length ?? Infinity;
           }
 
-          const next = Math.min(end, tokenEnd, wordEnd);
-          const token = syntax?.[tokenIndex];
+          const fragmentEnd = Math.min(end, wordEnd);
           const wordChange = wordDiffSegments?.[wordIndex]?.highlight;
-          const content = text.slice(start, next);
-          if (token || wordChange) {
+          if (wordChange) {
+            const fragments: ReactNode[] = [];
+            appendSyntax(start, fragmentEnd, fragments);
             nodes.push(
-              <span
-                key={start}
-                style={tokenStyle(token)}
-                className={cn(
-                  token?.color && 'git-diff-token',
-                  wordChange && wordChangeClasses[wordChange],
-                )}
-              >
-                {content}
+              <span key={start} className={wordChangeClasses[wordChange]}>
+                {fragments}
               </span>,
             );
           } else {
-            nodes.push(content);
+            appendSyntax(start, fragmentEnd, nodes);
           }
-          start = next;
+          start = fragmentEnd;
         }
         return nodes;
       },

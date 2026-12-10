@@ -210,6 +210,55 @@ it('keeps old and new template strings separate when only the patch is available
   }
 });
 
+it.each(['old', 'new'] as const)(
+  'colors shared split context with only the %s grammar',
+  async (side) => {
+    const theme = 'tokyo-night-light';
+    const line = 'const value = 1;';
+    const before = ['/*', line, '*/'];
+    const after = ['// Start', line, '// End'];
+    const parsed = parseUnifiedDiff(
+      [
+        '@@ -1,3 +1,3 @@',
+        '-/*',
+        '+// Start',
+        ` ${line}`,
+        '-*/',
+        '+// End',
+      ].join('\n'),
+    );
+    const sharedLine = parsed.hunks[0].lines[2];
+    const model = new FileDiffHighlighting({
+      parsed: () => parsed,
+      paths: () => ['file.ts'],
+      theme: () => theme,
+      side,
+    });
+    const ref = model.lineRef(sharedLine, null);
+    model.attach({ parentElement: {} } as HTMLDivElement);
+    try {
+      ref({} as HTMLSpanElement);
+      const { request, receive } = nextSyntax(model);
+      const expectedLines = side === 'old' ? before : after;
+      expect(request.lines).toEqual(expectedLines);
+      const highlighter = new SyntaxHighlighter();
+      const { tokens } = await highlighter.tokenizeDiffChunk(
+        request.lines,
+        request.language,
+        request.theme,
+      );
+      receive({ type: 'syntax', tokens });
+      expect(model.getTokens(sharedLine)).toEqual(tokens[1]);
+      expect(model.getTokens(sharedLine)?.length).toSatisfy((count: number) =>
+        side === 'old' ? count === 1 : count > 1,
+      );
+    } finally {
+      ref(null);
+      model.attach(null);
+    }
+  },
+);
+
 it('highlights deletions using the old template state before the hunk', async () => {
   const theme = 'tokyo-night-light';
   const opening = 'const script = `';

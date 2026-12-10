@@ -5,6 +5,7 @@ import { codeFontSizeKey } from '@/shared/lib/code-view-preferences';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import type { FileGitDiff } from '../../../model/file-git-diff';
+import { DiffSyntaxHighlightProvider } from '../diff-syntax-highlight';
 import { DiffSplitHunk } from './diff-split-hunk';
 import { SplitDiffGap } from './split-diff-gap';
 import { SplitDiffStatus } from './split-diff-status';
@@ -61,56 +62,62 @@ export const SplitDiffDialog = observer(({ model }: { model: FileGitDiff }) => {
             aria-labelledby={titleId}
             tabIndex={0}
           >
-            <table className="w-full table-fixed border-separate border-spacing-0">
-              <thead className="sticky top-0 bg-[var(--diff-header-bg)] text-sm">
-                <tr>
-                  <th
-                    scope="col"
-                    className="border-[var(--diff-border)] border-r border-b p-2"
-                  >
-                    {t('diff.before')}
-                  </th>
-                  <th
-                    scope="col"
-                    className="border-[var(--diff-border)] border-b p-2"
-                  >
-                    {t('diff.after')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody
-                className="font-mono text-[var(--diff-code-text)] leading-[var(--diff-code-line-height)]"
-                style={
-                  {
-                    fontSize,
-                    '--diff-code-font-size': `${fontSize}px`,
-                  } as CSSProperties
-                }
-              >
-                {hunks.map(({ header, rows }, index) => {
-                  const id = index === 0 ? 'top' : `between:${index - 1}`;
-                  const section = context.sections.get(id);
-                  const embedHeader =
-                    section?.collapsed &&
-                    !section.startRows.length &&
-                    !section.endRows.length;
-                  return (
-                    <Fragment key={header}>
-                      <SplitDiffGap
-                        model={context}
-                        id={id}
-                        header={embedHeader ? header : undefined}
-                      />
-                      <DiffSplitHunk
-                        header={embedHeader ? undefined : header}
-                        rows={rows}
-                      />
-                    </Fragment>
-                  );
-                })}
-                <SplitDiffGap model={context} id="bottom" />
-              </tbody>
-            </table>
+            <DiffSyntaxHighlightProvider
+              highlighting={comparison.highlighting}
+              previousHighlighting={comparison.previousHighlighting}
+              attach={comparison.attachHighlighting}
+            >
+              <table className="w-full table-fixed border-separate border-spacing-0">
+                <thead className="sticky top-0 bg-[var(--diff-header-bg)] text-sm">
+                  <tr>
+                    <th
+                      scope="col"
+                      className="border-[var(--diff-border)] border-r border-b p-2"
+                    >
+                      {t('diff.before')}
+                    </th>
+                    <th
+                      scope="col"
+                      className="border-[var(--diff-border)] border-b p-2"
+                    >
+                      {t('diff.after')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody
+                  className="font-mono text-[var(--diff-code-text)] leading-[var(--diff-code-line-height)]"
+                  style={
+                    {
+                      fontSize,
+                      '--diff-code-font-size': `${fontSize}px`,
+                    } as CSSProperties
+                  }
+                >
+                  {hunks.map(({ header, rows }, index) => {
+                    const id = index === 0 ? 'top' : `between:${index - 1}`;
+                    const section = context.sections.get(id);
+                    const embedHeader =
+                      section?.collapsed &&
+                      !section.startRows.length &&
+                      !section.endRows.length;
+                    return (
+                      <Fragment key={header}>
+                        <SplitDiffGap
+                          model={context}
+                          id={id}
+                          header={embedHeader ? header : undefined}
+                        />
+                        <DiffSplitHunk
+                          header={embedHeader ? undefined : header}
+                          rows={rows}
+                        />
+                      </Fragment>
+                    );
+                  })}
+                  <SplitDiffGap model={context} id="bottom" />
+                </tbody>
+              </table>
+            </DiffSyntaxHighlightProvider>
           </div>
         ) : (
           <SplitDiffStatus model={comparison} />

@@ -9,6 +9,7 @@ import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import { parseUnifiedDiff } from '@/shared/lib/diff/parse-unified-diff';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { FileGitDiff } from '../file-git-diff';
+import { FileDiffHighlighting } from '../file-git-diff/content/highlighting';
 import { getChangePath } from '../file-git-diff/helpers';
 import { alignSplitDiffLines } from './align-lines';
 import { SplitDiffContext } from './context';
@@ -42,8 +43,46 @@ export class FileDiffComparison {
   @observable private accessor fetching = false;
   @observableRef private accessor fetchError: Error | undefined;
   private request?: AbortController;
+  private highlightModel?: FileDiffHighlighting;
+  private previousHighlightModel?: FileDiffHighlighting;
 
   constructor(private readonly file: FileGitDiff) {}
+
+  get highlighting() {
+    this.highlightModel ??= this.createHighlighting('new');
+    return this.highlightModel;
+  }
+
+  get previousHighlighting() {
+    this.previousHighlightModel ??= this.createHighlighting('old');
+    return this.previousHighlightModel;
+  }
+
+  attachHighlighting = (element: HTMLDivElement | null) => {
+    if (element) {
+      this.highlighting.attach(element);
+      this.previousHighlighting.attach(element);
+    } else {
+      this.highlightModel?.attach(null);
+      this.previousHighlightModel?.attach(null);
+    }
+  };
+
+  private createHighlighting(side: 'old' | 'new') {
+    return new FileDiffHighlighting({
+      side,
+      parsed: () => this.parsed,
+      theme: () => this.file.parent.globals.stores.theme.syntaxTheme,
+      paths: () => {
+        const { old_path, new_path } = this.source?.change ?? this.file.change;
+        return side === 'old' ? [old_path, new_path] : [new_path, old_path];
+      },
+      source: () => {
+        const lines = this.context.fileLines(side);
+        return lines ? { lines, side } : undefined;
+      },
+    });
+  }
 
   private get source(): DiffFileSource | undefined {
     if (this.selectedId !== undefined) return this.versionSource;

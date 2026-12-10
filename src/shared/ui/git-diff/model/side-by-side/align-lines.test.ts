@@ -29,3 +29,32 @@ it('keeps the missing-newline marker on its own side of a replacement', () => {
   expect(before?.noNewline).toBe(marker);
   expect(after?.noNewline).toBeUndefined();
 });
+
+it('aligns matching statements after new lines and leaves unrelated changes unpaired', () => {
+  const rows = alignPatch(`@@ -3,3 +5,5 @@
+-const modal = new ModalBase(this, params);
+-this.attach(modal.id, modal as Modal);
+-removeFromStack(previousWindow);
++// Обычное окно принадлежит области.
++const signal = this.getScopeSignal();
++const modal = new ModalBase(this, params, () => signal);
++this.attach(modal.id, modal, signal);
++notifySubscribers(currentScope);`);
+
+  expect(
+    rows.map(([before, after]) => [before?.line.oldLine, after?.line.newLine]),
+  ).toEqual([
+    [undefined, 5],
+    [undefined, 6],
+    [3, 7],
+    [4, 8],
+    [5, 9],
+  ]);
+  const [before, after] = rows[2];
+  expect(before?.pairedLine).toBe(after?.line);
+  expect(after?.pairedLine).toBe(before?.line);
+  expect(rows[4].map((cell) => cell?.pairedLine)).toEqual([
+    undefined,
+    undefined,
+  ]);
+});

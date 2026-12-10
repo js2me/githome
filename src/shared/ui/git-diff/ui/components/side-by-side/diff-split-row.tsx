@@ -1,5 +1,6 @@
 import { cn } from '@/shared/lib/cn';
 import type { SplitDiffRow } from '../../../model/side-by-side/align-lines';
+import { DiffLineContent } from '../diff-rows/lines/diff-line-content';
 
 export const DiffSplitRow = ({
   row: [before, after],
@@ -38,12 +39,16 @@ export const DiffSplitRow = ({
               >
                 {removed ? '−' : added ? '+' : ''}
               </span>
-              <code className="wrap-anywhere min-w-0 whitespace-pre-wrap pr-2">
-                {line.text}
+              <div className="wrap-anywhere min-w-0 whitespace-pre-wrap pr-2 text-[var(--diff-source-text,var(--diff-code-text))] [&_:is(.git-diff-inline-added,.git-diff-inline-removed)]:box-decoration-clone">
+                <DiffLineContent
+                  line={line}
+                  pairedLine={cell.pairedLine ?? null}
+                  syntaxSide={side === 'before' ? 'old' : 'new'}
+                />
                 {cell.noNewline && (
                   <span className="block text-fg-muted">{cell.noNewline}</span>
                 )}
-              </code>
+              </div>
             </div>
           )}
         </td>

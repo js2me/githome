@@ -9,12 +9,14 @@ export const DiffLineContent = observer(
     line,
     pairedLine,
     rowId,
+    syntaxSide,
   }: {
     line: DiffDisplayLine;
     pairedLine: DiffDisplayLine | null;
     rowId?: string;
+    syntaxSide?: 'old' | 'new';
   }) => {
-    const syntax = useDiffSyntaxHighlight();
+    const syntax = useDiffSyntaxHighlight(syntaxSide);
     const searchHighlight = useRowSearchHighlight(rowId);
     return (
       <code ref={syntax?.lineRef(line, pairedLine)}>

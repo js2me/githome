@@ -42,6 +42,10 @@ export class SplitDiffContext {
     return failure && { id: failure.id, message: failure.error.message };
   }
 
+  fileLines(side: 'old' | 'new') {
+    return side === 'old' ? this.contents?.oldLines : this.contents?.newLines;
+  }
+
   @computed get gaps(): ReadonlyMap<string, SplitContextGap> {
     const source = this.getSource();
     const parsed = this.getParsed();

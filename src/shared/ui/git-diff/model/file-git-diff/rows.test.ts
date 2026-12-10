@@ -10,11 +10,18 @@ import { indexDiffRows } from './rows';
 const change: ReviewFileChange = {
   old_path: 'file.ts',
   new_path: 'file.ts',
-  diff: '@@ -1 +1 @@\n-before\n+after',
+  diff: '@@ -1 +1 @@\n-const currentVersion = before();\n+const currentVersion = after();',
   new_file: false,
   deleted_file: false,
   renamed_file: false,
 };
+
+const buildPatchLines = (diff: string) =>
+  buildDiffVirtualRows({
+    change: { ...change, diff },
+    parsed: parseUnifiedDiff(diff),
+    threadIndex: new Map(),
+  }).filter((row) => row.type === 'line');
 
 it('places the form after its line threads without adding it to the virtual row order', () => {
   const inline = {
@@ -44,8 +51,49 @@ it('places the form after its line threads without adding it to the virtual row 
   expect(formAfter.get('file.ts:new:1')).not.toBe(byId.get('thread:orphan'));
   const first = rows[1];
   if (first.type !== 'line') throw new Error('Expected a deleted line');
-  expect(first.pairedLine?.text).toBe('after');
+  expect(first.pairedLine?.text).toBe('const currentVersion = after();');
   expect(first).not.toHaveProperty('wordDiffSegments');
+});
+
+it('pairs modified calls with their replacements after inserted lines', () => {
+  const rows = buildPatchLines(`@@ -138,2 +150,4 @@
+-    const modal = new ModalBase(this, params);
+-    this.attach(modal.id, modal as Modal<AnyObject, any>);
++    // Обычное окно принадлежит области, в которой его создали.
++    const signal = this.getScopeSignal();
++    const modal = new ModalBase(this, params, () => signal);
++    this.attach(modal.id, modal, signal);`);
+  expect(rows.map(({ prefix }) => prefix)).toEqual([
+    '-',
+    '-',
+    '+',
+    '+',
+    '+',
+    '+',
+  ]);
+
+  const [oldModal, oldAttach, comment, signal, newModal, newAttach] = rows;
+  expect(oldModal.pairedLine).toBe(newModal.line);
+  expect(newModal.pairedLine).toBe(oldModal.line);
+  expect(oldAttach.pairedLine).toBe(newAttach.line);
+  expect(newAttach.pairedLine).toBe(oldAttach.line);
+  expect(comment.pairedLine).toBeNull();
+  expect(signal.pairedLine).toBeNull();
+});
+
+it('keeps unrelated statements unpaired even when they share an identifier', () => {
+  const rows = buildPatchLines(`@@ -17 +20 @@
+-    return mfHostRuntime.ensureMfRenderGate(platform, gate);
++    if (platform.scope?.signal.aborted)`);
+  expect(rows.map(({ pairedLine }) => pairedLine)).toEqual([null, null]);
+});
+
+it('preserves pairing for a property rename in an action map', () => {
+  const [previous, next] = buildPatchLines(`@@ -76 +76 @@
+-      connectMfHostRemote: action,
++      connect: action,`);
+  expect(previous.pairedLine).toBe(next.line);
+  expect(next.pairedLine).toBe(previous.line);
 });
 
 it('reuses raw patch stats while invalidating a changed patch under the same key', () => {

@@ -357,6 +357,11 @@
   background: var(--diff-line-removed);
 }
 
+:is(.git-diff-inline-added, .git-diff-inline-removed) {
+  border-radius: 3px;
+  --diff-effective-token-lightness: var(--diff-inline-token-lightness);
+}
+
 .git-diff-inline-added {
   background: var(--diff-inline-added);
   border-bottom: 1px solid var(--diff-prefix-added);
@@ -379,10 +384,6 @@
       var(--diff-token-chroma, c)
       h
     );
-  }
-
-  .git-diff-token:is(.git-diff-inline-added, .git-diff-inline-removed) {
-    --diff-effective-token-lightness: var(--diff-inline-token-lightness);
   }
 }
 

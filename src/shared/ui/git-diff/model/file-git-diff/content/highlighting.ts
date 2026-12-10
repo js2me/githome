@@ -39,6 +39,7 @@ interface FileDiffHighlightingInput {
   theme: () => SyntaxTheme;
   paths: () => readonly string[];
   source?: () => FileSyntaxSource | undefined;
+  side?: FileSyntaxSource['side'];
 }
 
 type SyntaxLineKey = DiffDisplayLine | number;
@@ -52,13 +53,14 @@ interface SyntaxStream {
 const indexPatchSyntax = (
   parsed: ParsedFileDiff,
   source?: FileSyntaxSource,
+  side?: FileSyntaxSource['side'],
 ) => {
   const positions = new Map<
     DiffDisplayLine,
     { stream: SyntaxStream; index: number }
   >();
   const oldLines =
-    source?.side === 'new' && parsed.deletions > 0
+    !side && source?.side === 'new' && parsed.deletions > 0
       ? restoreOldLines(parsed, source.lines)
       : undefined;
   const removedLines: (DiffDisplayLine | undefined)[] = [];
@@ -71,13 +73,11 @@ const indexPatchSyntax = (
   const addSide = (
     id: string,
     lines: DiffDisplayLine[],
-    side: 'old' | 'new',
+    includeContext: boolean,
   ) => {
-    // Shared context feeds both grammars but renders with the new side's tokens.
-    const patchLines =
-      side === 'new'
-        ? lines
-        : lines.map((line) => (line.newLine === null ? line : undefined));
+    const patchLines = includeContext
+      ? lines
+      : lines.map((line) => (line.newLine === null ? line : undefined));
     const stream = { id, lines: lines.map(({ text }) => text), patchLines };
     for (const [index, line] of patchLines.entries()) {
       if (line) positions.set(line, { stream, index });
@@ -85,11 +85,14 @@ const indexPatchSyntax = (
   };
 
   for (const [index, { lines }] of parsed.hunks.entries()) {
-    addSide(
-      `${index}:new`,
-      lines.filter(({ newLine }) => newLine !== null),
-      'new',
-    );
+    if (side !== 'old') {
+      addSide(
+        `${index}:new`,
+        lines.filter(({ newLine }) => newLine !== null),
+        true,
+      );
+    }
+    if (side === 'new') continue;
     if (oldStream) {
       for (const line of lines) {
         if (line.type !== 'delete' || line.oldLine === null) continue;
@@ -98,12 +101,14 @@ const indexPatchSyntax = (
         positions.set(line, { stream: oldStream, index });
       }
     } else if (
+      side === 'old' ||
       lines.some(({ oldLine, newLine }) => oldLine !== null && newLine === null)
     ) {
+      // Unified context uses new-side tokens. Split views render both sides.
       addSide(
         `${index}:old`,
         lines.filter(({ oldLine }) => oldLine !== null),
-        'old',
+        side === 'old',
       );
     }
   }
@@ -155,7 +160,11 @@ export class FileDiffHighlighting implements DiffDecorationSource {
   }
 
   private patchPosition(parsed: ParsedFileDiff, line: DiffDisplayLine) {
-    this.patchPositions ??= indexPatchSyntax(parsed, this.source);
+    this.patchPositions ??= indexPatchSyntax(
+      parsed,
+      this.source,
+      this.input.side,
+    );
     return this.patchPositions.get(line);
   }
 

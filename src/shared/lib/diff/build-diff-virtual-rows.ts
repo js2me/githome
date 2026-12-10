@@ -8,11 +8,11 @@ import {
   shouldEmbedHunkHeaderInExpandBar,
   shouldShowGapExpandBar,
 } from '@/shared/lib/diff/expand-diff-context';
-import {
-  type DiffDisplayLine,
-  groupDiffLinesForWordDiff,
-  type ParsedFileDiff,
+import type {
+  DiffDisplayLine,
+  ParsedFileDiff,
 } from '@/shared/lib/diff/parse-unified-diff';
+import { buildWordDiffPairMap } from '@/shared/lib/diff/word-diff/pair-changed-lines';
 import {
   collectThreadsForLine,
   getLineKeyFromDiffLine,
@@ -87,19 +87,6 @@ const getLinePrefix = (line: DiffDisplayLine): '+' | '-' | ' ' => {
   }
 
   return ' ';
-};
-
-const buildPairMap = (lines: DiffDisplayLine[]) => {
-  const pairMap = new Map<DiffDisplayLine, DiffDisplayLine>();
-
-  for (const pair of groupDiffLinesForWordDiff(lines)) {
-    if (pair.deleteLine && pair.addLine) {
-      pairMap.set(pair.deleteLine, pair.addLine);
-      pairMap.set(pair.addLine, pair.deleteLine);
-    }
-  }
-
-  return pairMap;
 };
 
 const estimateThreadHeight = (thread: InlineDiffThread) =>
@@ -181,7 +168,7 @@ const pushContextLines = ({
   idPrefix: string;
   placedDiscussionIds: Set<string>;
 }) => {
-  const pairMap = buildPairMap(lines);
+  const pairMap = buildWordDiffPairMap(lines);
 
   for (const [lineIndex, line] of lines.entries()) {
     const lineKey = getLineKeyFromDiffLine(
@@ -329,7 +316,7 @@ const pushHunkLines = ({
     });
   }
 
-  const pairMap = buildPairMap(hunk.lines);
+  const pairMap = buildWordDiffPairMap(hunk.lines);
 
   for (const [lineIndex, line] of hunk.lines.entries()) {
     const lineKey = getLineKeyFromDiffLine(
