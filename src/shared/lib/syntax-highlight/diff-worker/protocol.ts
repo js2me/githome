@@ -1,10 +1,12 @@
 import type { WordDiffSegment } from '@/shared/lib/diff/compute-word-diff';
+import type { DiffEngine } from '@/shared/lib/diff/engines/options';
 import type { SyntaxLanguage } from '../languages/supported-languages';
 import type { SyntaxTheme, SyntaxToken } from '../syntax-highlighter';
 
 export type DiffDecorationRequest =
   | {
       type: 'words';
+      engine: DiffEngine;
       pairs: { oldText: string; newText: string; variant: 'delete' | 'add' }[];
     }
   | {

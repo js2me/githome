@@ -1,3 +1,4 @@
+import { defaultDiffEngine } from '@/shared/lib/diff/engines/options';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
 import { buildWordDiffPairMap } from '@/shared/lib/diff/word-diff/pair-changed-lines';
 
@@ -12,9 +13,13 @@ export type SplitDiffRow = [before?: SplitDiffCell, after?: SplitDiffCell];
 export const getSplitDiffRowKey = ([before, after]: SplitDiffRow) =>
   `${before?.line.oldLine}:${after?.line.newLine}`;
 
-export const alignSplitDiffLines = (lines: DiffDisplayLine[]) => {
+export const alignSplitDiffLines = (
+  lines: DiffDisplayLine[],
+  engine = defaultDiffEngine,
+  path?: string,
+) => {
   const rows: SplitDiffRow[] = [];
-  const pairs = buildWordDiffPairMap(lines);
+  const pairs = buildWordDiffPairMap(lines, engine, path);
   let before: SplitDiffCell[] = [];
   let after: SplitDiffCell[] = [];
   let previous: SplitDiffCell | undefined;

@@ -6,6 +6,7 @@ import {
   runInAction,
 } from 'mobx';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
+import { getDiffEngine } from '@/shared/lib/diff/engines/preference';
 import { parseUnifiedDiff } from '@/shared/lib/diff/parse-unified-diff';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { FileGitDiff } from '../file-git-diff';
@@ -159,9 +160,10 @@ export class FileDiffComparison {
 
   @computed
   get hunks() {
+    const engine = getDiffEngine();
     return this.parsed?.hunks.map(({ header, lines }) => ({
       header,
-      rows: alignSplitDiffLines(lines),
+      rows: alignSplitDiffLines(lines, engine, this.filePath),
     }));
   }
 

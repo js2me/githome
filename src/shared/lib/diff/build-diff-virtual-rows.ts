@@ -1,4 +1,8 @@
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
+import {
+  type DiffEngine,
+  defaultDiffEngine,
+} from '@/shared/lib/diff/engines/options';
 import type {
   DiffExpandGap,
   DiffExpandState,
@@ -168,15 +172,12 @@ const pushContextLines = ({
   idPrefix: string;
   placedDiscussionIds: Set<string>;
 }) => {
-  const pairMap = buildWordDiffPairMap(lines);
-
   for (const [lineIndex, line] of lines.entries()) {
     const lineKey = getLineKeyFromDiffLine(
       change.old_path,
       change.new_path,
       line,
     );
-    const pairedLine = pairMap.get(line) ?? null;
     const threads = collectThreadsForLine(
       change.old_path,
       change.new_path,
@@ -188,7 +189,7 @@ const pushContextLines = ({
       rows,
       change,
       line,
-      pairedLine,
+      pairedLine: null,
       lineKey,
       threads,
 
@@ -297,6 +298,7 @@ const pushHunkLines = ({
 
   placedDiscussionIds,
   skipHeader = false,
+  engine,
 }: {
   rows: VirtualDiffRow[];
   change: GitLabMergeRequestChangeDC;
@@ -306,6 +308,7 @@ const pushHunkLines = ({
 
   placedDiscussionIds: Set<string>;
   skipHeader?: boolean;
+  engine: DiffEngine;
 }) => {
   if (!skipHeader) {
     rows.push({
@@ -316,7 +319,11 @@ const pushHunkLines = ({
     });
   }
 
-  const pairMap = buildWordDiffPairMap(hunk.lines);
+  const pairMap = buildWordDiffPairMap(
+    hunk.lines,
+    engine,
+    change.new_path || change.old_path,
+  );
 
   for (const [lineIndex, line] of hunk.lines.entries()) {
     const lineKey = getLineKeyFromDiffLine(
@@ -378,12 +385,14 @@ export const buildDiffVirtualRows = ({
   threadIndex,
 
   expand,
+  engine = defaultDiffEngine,
 }: {
   change: GitLabMergeRequestChangeDC;
   parsed: ParsedFileDiff;
   threadIndex: Map<string, InlineDiffThread[]>;
 
   expand?: DiffExpandRenderContext;
+  engine?: DiffEngine;
 }): VirtualDiffRow[] => {
   const rows: VirtualDiffRow[] = [];
   const placedDiscussionIds = new Set<string>();
@@ -435,6 +444,7 @@ export const buildDiffVirtualRows = ({
 
       // A collapsed gap displays its own hunk header.
       skipHeader: Boolean(gap),
+      engine,
       placedDiscussionIds,
     });
   }

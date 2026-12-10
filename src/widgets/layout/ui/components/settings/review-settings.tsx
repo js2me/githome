@@ -1,4 +1,9 @@
 import { observer } from 'mobx-react-lite';
+import { diffEngineOptions } from '@/shared/lib/diff/engines/options';
+import {
+  getDiffEngine,
+  setDiffEngine,
+} from '@/shared/lib/diff/engines/preference';
 import { t } from '@/shared/lib/i18n';
 import type { AppSettings } from '../../../model/app-settings';
 import { ReviewFileGroupsSettings } from './review/file-groups/ui';
@@ -9,6 +14,32 @@ export const ReviewSettings = observer(({ model }: { model: AppSettings }) => (
     <h3 id="settings-review" className="mb-4 font-semibold text-lg">
       {t('review.review')}
     </h3>
+    <label className="glass-panel mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-4">
+      <span>
+        <span className="block font-semibold text-sm">
+          {t('settings.diffEngine')}
+        </span>
+        <span
+          id="settings-diff-engine-description"
+          className="mt-1 block text-fg-muted text-sm"
+        >
+          {t('settings.diffEngineDescription')}
+        </span>
+      </span>
+      <select
+        aria-label={t('settings.diffEngine')}
+        aria-describedby="settings-diff-engine-description"
+        className="glass-input h-10 max-w-full rounded-lg px-3 text-sm"
+        value={getDiffEngine()}
+        onChange={(event) => setDiffEngine(event.target.value)}
+      >
+        {diffEngineOptions.map(({ id, label }) => (
+          <option key={id} value={id}>
+            {t(label)}
+          </option>
+        ))}
+      </select>
+    </label>
     <label className="glass-panel flex items-center justify-between gap-3 rounded-xl px-4 py-4">
       <span>
         <span className="block font-semibold text-sm">

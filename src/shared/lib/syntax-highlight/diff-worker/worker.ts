@@ -1,5 +1,6 @@
 import type { GrammarState } from 'shiki/core';
 import { computeWordDiffSegments } from '@/shared/lib/diff/compute-word-diff';
+import { computeVSCodeInlineSegments } from '@/shared/lib/diff/engines/vscode-inline';
 import { syntaxHighlighter } from '../syntax-highlighter';
 import type { DiffDecorationRequest, DiffDecorationResponse } from './protocol';
 
@@ -9,10 +10,14 @@ const run = async (
   request: DiffDecorationRequest,
 ): Promise<DiffDecorationResponse> => {
   if (request.type === 'words') {
+    const compute =
+      request.engine === 'classic'
+        ? computeWordDiffSegments
+        : computeVSCodeInlineSegments;
     return {
       type: 'words',
       words: request.pairs.map(({ oldText, newText, variant }) =>
-        computeWordDiffSegments(oldText, newText, variant),
+        compute(oldText, newText, variant),
       ),
     };
   }

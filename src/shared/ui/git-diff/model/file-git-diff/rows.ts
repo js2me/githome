@@ -14,6 +14,7 @@ import {
   getSelectionEndKey,
   getSelectionLineRangeLabel,
 } from '@/shared/lib/diff/diff-line-selection';
+import { getDiffEngine } from '@/shared/lib/diff/engines/preference';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import type { FileGitDiff } from '.';
 import { createDiffRenderRange } from './render-range';
@@ -144,6 +145,7 @@ export class FileGitDiffRows {
       parsed: content.parsed,
       threadIndex: meta.threadIndex,
       expand: this.expandConfig,
+      engine: getDiffEngine(),
     });
   }
 

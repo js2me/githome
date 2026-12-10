@@ -1,5 +1,6 @@
 import { observable, runInAction } from 'mobx';
 import { expect, it, vi } from 'vitest';
+import { setDiffEngine } from '@/shared/lib/diff/engines/preference';
 import { buildContextLines } from '@/shared/lib/diff/expand-diff-context';
 import { parseUnifiedDiff } from '@/shared/lib/diff/parse-unified-diff';
 import {
@@ -7,6 +8,15 @@ import {
   type SyntaxTheme,
 } from '@/shared/lib/syntax-highlight/syntax-highlighter';
 import { FileDiffHighlighting } from './highlighting';
+
+vi.mock('@/shared/lib/diff/engines/preference', async () => {
+  const { observable, runInAction } = await import('mobx');
+  const engine = observable.box('vscode');
+  return {
+    getDiffEngine: () => engine.get(),
+    setDiffEngine: (value: string) => runInAction(() => engine.set(value)),
+  };
+});
 
 vi.mock('@/shared/lib/syntax-highlight/diff-worker/queue', () => ({
   requestDiffDecoration: vi.fn(),
@@ -387,4 +397,52 @@ it('drops a worker response after the preview is detached', () => {
   });
   expect(model.getTokens(line)).toBeUndefined();
   expect(model.nextTask()).toBeUndefined();
+});
+
+it('redecorates already mounted lines after changing the diff engine or pair', () => {
+  const parsed = parseUnifiedDiff(`@@ -1,2 +1 @@
+-old pairing
+-original
++replacement`);
+  const [oldPair, newPair, added] = parsed.hunks[0].lines;
+  const model = new FileDiffHighlighting({
+    parsed: () => parsed,
+    paths: () => ['file.ts'],
+    theme: () => 'dracula-official',
+  });
+  const element = {} as HTMLElement;
+  model.attach({ parentElement: {} } as HTMLDivElement);
+  try {
+    const previousRef = model.lineRef(added, oldPair);
+    previousRef(element);
+    const previous = model.nextTask();
+    expect(previous?.request).toMatchObject({
+      type: 'words',
+      engine: 'vscode',
+    });
+
+    setDiffEngine('classic');
+    const changedEngine = model.nextTask();
+    expect(changedEngine?.request).toMatchObject({
+      type: 'words',
+      engine: 'classic',
+    });
+    const segments = [{ text: 'replacement', highlight: 'add' }] as const;
+    previous?.receive({ type: 'words', words: [[...segments]] });
+    expect(model.getWords(added, oldPair)).toBeNull();
+    changedEngine?.receive({ type: 'words', words: [[...segments]] });
+    expect(model.getWords(added, oldPair)).toEqual(segments);
+
+    previousRef(null);
+    model.lineRef(added, newPair)(element);
+    expect(model.getWords(added, newPair)).toBeNull();
+    expect(model.nextTask()?.request).toMatchObject({
+      type: 'words',
+      engine: 'classic',
+      pairs: [{ oldText: 'original' }],
+    });
+  } finally {
+    model.attach(null);
+    setDiffEngine('vscode');
+  }
 });

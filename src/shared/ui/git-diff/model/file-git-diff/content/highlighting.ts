@@ -6,6 +6,8 @@ import {
   runInAction,
 } from 'mobx';
 import type { WordDiffSegment } from '@/shared/lib/diff/compute-word-diff';
+import type { DiffEngine } from '@/shared/lib/diff/engines/options';
+import { getDiffEngine } from '@/shared/lib/diff/engines/preference';
 import type {
   DiffDisplayLine,
   ParsedFileDiff,
@@ -134,10 +136,10 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     [],
     { deep: false },
   );
-  private readonly words = observable.map<DiffDisplayLine, WordDiffSegment[]>(
-    [],
-    { deep: false },
-  );
+  private readonly words = observable.map<
+    DiffDisplayLine,
+    { pair: DiffDisplayLine; engine: DiffEngine; segments: WordDiffSegment[] }
+  >([], { deep: false });
 
   constructor(private readonly input: FileDiffHighlightingInput) {}
 
@@ -168,24 +170,30 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     return this.patchPositions.get(line);
   }
 
-  getWords(line: DiffDisplayLine) {
-    return this.words.get(line) ?? null;
+  getWords(line: DiffDisplayLine, pair: DiffDisplayLine | null) {
+    const cached = this.words.get(line);
+    return cached && cached.pair === pair && cached.engine === getDiffEngine()
+      ? cached.segments
+      : null;
   }
 
   private readonly lineRefs = new WeakMap<
     DiffDisplayLine,
-    (element: HTMLElement | null) => void
+    {
+      pair: DiffDisplayLine | null;
+      ref: (element: HTMLElement | null) => void;
+    }
   >();
 
-  lineRef(line: DiffDisplayLine, pairedLine: DiffDisplayLine | null) {
-    let ref = this.lineRefs.get(line);
-    if (!ref) {
-      ref = (element) => {
-        if (element) this.request(line, pairedLine);
-        else this.requests.delete(line);
-      };
-      this.lineRefs.set(line, ref);
-    }
+  lineRef(line: DiffDisplayLine, pair: DiffDisplayLine | null) {
+    const previous = this.lineRefs.get(line);
+    if (previous?.pair === pair) return previous.ref;
+
+    const ref = (element: HTMLElement | null) => {
+      if (element) this.request(line, pair);
+      else if (this.requests.get(line) === pair) this.requests.delete(line);
+    };
+    this.lineRefs.set(line, { pair, ref });
     return ref;
   }
 
@@ -228,12 +236,15 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     const stop = autorun(() => {
       const language =
         this.input.paths().map(getLanguageFromPath).find(Boolean) ?? null;
+      // Requeue visible lines on engine changes without resetting syntax state.
+      getDiffEngine();
       this.setContent(
         this.input.parsed(),
         this.input.theme(),
         language,
         this.input.source?.(),
       );
+      if (this.visible) requestDiffDecoration(this);
     });
     this.detach = () => {
       attached = false;
@@ -267,23 +278,26 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     this.syntax.clear();
     this.patchPositions = undefined;
     if (changed) this.words.clear();
-    if (this.visible) requestDiffDecoration(this);
   }
 
   nextTask(): ReturnType<DiffDecorationSource['nextTask']> {
     if (!this.visible || !this.requests.size) return;
     const gen = this.generation;
+    const engine = getDiffEngine();
     const pairs: {
       line: DiffDisplayLine;
+      pair: DiffDisplayLine;
       oldText: string;
       newText: string;
       variant: 'delete' | 'add';
     }[] = [];
     for (const [line, pair] of this.requests) {
-      if (!pair || pair.text === line.text || this.words.has(line)) continue;
+      if (!pair || pair.text === line.text || this.getWords(line, pair))
+        continue;
       if (line.type === 'add')
         pairs.push({
           line,
+          pair,
           oldText: pair.text,
           newText: line.text,
           variant: 'add',
@@ -291,6 +305,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
       if (line.type === 'delete')
         pairs.push({
           line,
+          pair,
           oldText: line.text,
           newText: pair.text,
           variant: 'delete',
@@ -301,6 +316,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
       return {
         request: {
           type: 'words',
+          engine,
           pairs: pairs.map(({ oldText, newText, variant }) => ({
             oldText,
             newText,
@@ -309,12 +325,21 @@ export class FileDiffHighlighting implements DiffDecorationSource {
         },
         receive: (result) =>
           runInAction(() => {
-            if (!this.root || gen !== this.generation) return;
-            for (const [index, { line }] of pairs.entries())
-              this.words.set(
-                line,
-                result.type === 'words' ? (result.words[index] ?? []) : [],
-              );
+            if (
+              !this.root ||
+              gen !== this.generation ||
+              getDiffEngine() !== engine
+            )
+              return;
+            for (const [index, { line, pair }] of pairs.entries()) {
+              if (this.requests.get(line) !== pair) continue;
+              this.words.set(line, {
+                pair,
+                engine,
+                segments:
+                  result.type === 'words' ? (result.words[index] ?? []) : [],
+              });
+            }
             this.trim(this.words, this.requests);
           }),
       };

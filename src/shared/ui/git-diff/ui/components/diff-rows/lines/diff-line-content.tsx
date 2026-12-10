@@ -23,7 +23,7 @@ export const DiffLineContent = observer(
         <HighlightedCode
           text={line.text}
           tokens={syntax?.getTokens(line)}
-          wordDiffSegments={syntax?.getWords(line) ?? null}
+          wordDiffSegments={syntax?.getWords(line, pairedLine) ?? null}
           searchHighlight={searchHighlight}
         />
       </code>
