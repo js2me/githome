@@ -711,6 +711,8 @@
   "pipelines.checkTheVariableFormat": "请检查变量格式",
   "pipelines.clearFilters": "清除筛选",
   "pipelines.closePipelineDetails": "关闭流水线详情",
+  "pipelines.fixPromptLabel": "修复提示词",
+  "pipelines.copyJobFixPrompt": "复制任务修复提示词",
   "pipelines.copyJobLink": "复制作业链接",
   "pipelines.aiSuggestedQuestion": "这个任务中发生了什么？请根据日志解释结果。",
   "pipelines.copyJobLog": "复制日志",

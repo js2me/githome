@@ -726,6 +726,8 @@
   "pipelines.checkTheVariableFormat": "Проверьте формат переменных",
   "pipelines.clearFilters": "Сбросить фильтры",
   "pipelines.closePipelineDetails": "Закрыть детали пайплайна",
+  "pipelines.fixPromptLabel": "промт фикс",
+  "pipelines.copyJobFixPrompt": "Скопировать промпт для исправления джобы",
   "pipelines.copyJobLink": "Скопировать ссылку на задачу",
   "pipelines.aiSuggestedQuestion": "Что произошло в этой задаче? Объясни результат по логу.",
   "pipelines.copyJobLog": "Скопировать лог",

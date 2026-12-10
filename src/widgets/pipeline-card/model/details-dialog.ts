@@ -164,6 +164,14 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
     );
   }
 
+  @computed get jobFixPrompt() {
+    if (this.failedJobs.length !== 1) return undefined;
+    const [job] = this.failedJobs;
+    const prompt = `Fix the failing CI job "${job.name}".`;
+    const url = job.web_url || this.pipeline?.web_url;
+    return url ? `${prompt}\n${url}` : `${prompt} (Job #${job.id})`;
+  }
+
   @computed get jobsCount() {
     return this.graphMetadata.data?.totalJobs ?? this.allJobs.length;
   }

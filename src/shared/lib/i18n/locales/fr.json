@@ -716,6 +716,8 @@
   "pipelines.checkTheVariableFormat": "Vérifiez le format des variables",
   "pipelines.clearFilters": "Réinitialiser les filtres",
   "pipelines.closePipelineDetails": "Fermer les détails du pipeline",
+  "pipelines.fixPromptLabel": "Consigne de correction",
+  "pipelines.copyJobFixPrompt": "Copier la consigne de correction de la tâche",
   "pipelines.copyJobLink": "Copier le lien de la tâche",
   "pipelines.aiSuggestedQuestion": "Que s’est-il passé dans cette tâche ? Explique le résultat à partir du journal.",
   "pipelines.copyJobLog": "Copier le journal",

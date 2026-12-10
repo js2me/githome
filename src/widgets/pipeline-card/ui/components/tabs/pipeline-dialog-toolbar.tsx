@@ -10,6 +10,7 @@ import {
 import { observer } from 'mobx-react-lite';
 import { PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 
 export const PipelineDialogToolbar = observer(
@@ -99,11 +100,21 @@ export const PipelineDialogToolbar = observer(
               onClick={model.copyPipelineLink}
             >
               <CopyIcon className="size-4" aria-hidden />
-              {copyFeedback || copyLabel}
+              {copyFeedback || t('review.link')}
               <span className="sr-only" role="status">
                 {copyFeedback}
               </span>
             </button>
+          )}
+          {model.jobFixPrompt && (
+            <CopyButton
+              key={model.runKey}
+              className="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
+              value={model.jobFixPrompt}
+              label={t('pipelines.fixPromptLabel')}
+              ariaLabel={t('pipelines.copyJobFixPrompt')}
+              icon={<span aria-hidden>🤖</span>}
+            />
           )}
         </div>
       </>

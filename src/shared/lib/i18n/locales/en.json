@@ -716,6 +716,8 @@
   "pipelines.checkTheVariableFormat": "Check the variable format",
   "pipelines.clearFilters": "Clear filters",
   "pipelines.closePipelineDetails": "Close pipeline details",
+  "pipelines.fixPromptLabel": "Fix prompt",
+  "pipelines.copyJobFixPrompt": "Copy job fix prompt",
   "pipelines.copyJobLink": "Copy job link",
   "pipelines.aiSuggestedQuestion": "What happened in this job? Explain the result using the log.",
   "pipelines.copyJobLog": "Copy log",
