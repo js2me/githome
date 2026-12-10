@@ -24,6 +24,7 @@ const job: GitLabJobDC = {
   stage: 'deploy',
   status: 'created',
   kind: 'build',
+  manual: true,
   action: 'cancel',
 };
 const graph = (
@@ -40,6 +41,14 @@ const graph = (
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+it.each([false, undefined])('skips a created job with manual=%s', (manual) => {
+  const queue = new ScheduledJobPlays();
+  const read = vi.spyOn(gitlabApi, 'getPipelineGraphMetadata');
+  queue.add(target, { ...job, manual });
+  expect(queue.has(playScope(target), job.id)).toBe(false);
+  expect(read).not.toHaveBeenCalled();
 });
 
 it('waits for GitLab Play and runs the selected attempt once', async () => {

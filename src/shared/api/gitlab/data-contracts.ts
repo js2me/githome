@@ -133,6 +133,7 @@ export interface GitLabJobDC {
   retried?: boolean;
   action?: GitLabJobActionDC | null;
   manual_confirmation?: string;
+  manual?: boolean;
   downstream_pipeline?: GitLabPipelineRelationDC | null;
   needs?: string[];
   scheduling_type?: string;
@@ -154,6 +155,7 @@ export interface GitLabPipelineGraphMetadataDC {
       GitLabJobDC,
       | 'action'
       | 'manual_confirmation'
+      | 'manual'
       | 'needs'
       | 'scheduling_type'
       | 'downstream_pipeline'

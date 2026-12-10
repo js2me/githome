@@ -13,7 +13,11 @@ import {
   jobNeedsQuery,
   nextCursor,
 } from './graphql';
-import { normalizeGraphJob, normalizePipelineRelation } from './normalize';
+import {
+  globalIdNumber,
+  normalizeGraphJob,
+  normalizePipelineRelation,
+} from './normalize';
 
 import { statusAction } from './status-action';
 
@@ -120,6 +124,9 @@ export const getPipelineGraphMetadata = async (
     upstream: null,
   };
   let jobsAfter: string | null = null;
+  let manualAfter: string | null = null;
+  const manualCursors = new Set<string>();
+  const manualIds = new Set<number>();
   let stagesAfter: string | null = null;
   let firstPage = true;
   let withConfirmation = true;
@@ -138,6 +145,8 @@ export const getPipelineGraphMetadata = async (
           ...variables,
           jobsAfter,
           stagesAfter,
+          manualAfter,
+          fetchManual: firstPage || Boolean(manualAfter),
           fetchJobs: firstPage || Boolean(jobsAfter),
           fetchStages: firstPage || Boolean(stagesAfter),
           firstPage,
@@ -169,10 +178,19 @@ export const getPipelineGraphMetadata = async (
       signal,
     );
 
+    for (const node of pipeline.manualJobs?.nodes ?? []) {
+      const id = globalIdNumber(node?.id);
+      if (id) manualIds.add(id);
+    }
+    manualAfter = nextCursor(pipeline.manualJobs, manualCursors);
     firstPage = false;
     jobsAfter = nextCursor(pipeline.jobs, jobCursors);
     stagesAfter = nextCursor(pipeline.stages, stageCursors);
-  } while (firstPage || jobsAfter || stagesAfter);
+  } while (firstPage || jobsAfter || stagesAfter || manualAfter);
 
+  for (const job of result.graphJobs) {
+    job.manual = manualIds.has(job.id);
+    result.jobs[job.id].manual = job.manual;
+  }
   return result;
 };

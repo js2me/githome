@@ -29,6 +29,7 @@ export const playScope = (target: PlayTarget) =>
   ]);
 
 export const canSchedulePlay = (job: GitLabJobDC) =>
+  job.manual === true &&
   job.status === 'created' &&
   !job.retried &&
   (job.kind == null || job.kind === 'build') &&

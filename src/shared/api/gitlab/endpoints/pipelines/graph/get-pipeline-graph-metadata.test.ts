@@ -67,6 +67,7 @@ describe('getPipelineGraphMetadata', () => {
             ],
             'job-2',
           ),
+          manualJobs: connectionPage([], 'manual-2'),
           upstream: {
             ...relation(405, 'group/parent', 25),
             cancelable: false,
@@ -95,6 +96,7 @@ describe('getPipelineGraphMetadata', () => {
       )
       .mockResolvedValueOnce(
         graphPage({
+          manualJobs: connectionPage([{ id: 'gid://gitlab/Ci::Bridge/101' }]),
           stages: connectionPage([
             { name: 'test', detailedStatus: { action: null } },
           ]),
@@ -154,6 +156,7 @@ describe('getPipelineGraphMetadata', () => {
     ]);
     expect(result.jobs[101]).toEqual({
       action: 'play',
+      manual: true,
       manual_confirmation: 'Deploy now?',
       needs: ['build', 'verify'],
       scheduling_type: 'dag',
@@ -168,6 +171,11 @@ describe('getPipelineGraphMetadata', () => {
         action: 'cancel',
       }),
     });
+    expect(result.graphJobs.map((job) => job.manual)).toEqual([
+      true,
+      false,
+      false,
+    ]);
     expect(result.jobs[7]?.action).toBeNull();
     expect(result.jobs[8]?.action).toBe('unschedule');
     expect(result.upstream).toEqual(
@@ -183,7 +191,7 @@ describe('getPipelineGraphMetadata', () => {
       expect(init?.signal).toBe(signal);
       return JSON.parse(String(init?.body));
     });
-    expect(requests[0].query).toContain('retried: false');
+    expect(requests[0].query).toContain('whenExecuted: ["manual"]');
     expect(requests[1].query).toContain('PipelineGraphJobNeeds');
     expect(requests[1].variables).toMatchObject({
       job: 'gid://gitlab/Ci::Bridge/101',
@@ -191,6 +199,7 @@ describe('getPipelineGraphMetadata', () => {
     });
     expect(requests[2].variables).toMatchObject({
       jobsAfter: 'job-2',
+      manualAfter: 'manual-2',
       stagesAfter: 'stage-2',
       firstPage: false,
     });

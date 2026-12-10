@@ -230,7 +230,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
 
   playSchedule(job: GitLabJobDC) {
     const target = this.playTarget;
-    if (!target) return;
+    if (!target || !job.manual) return;
     const scope = playScope(target);
     const queued = hasPlayServer
       ? !!this.backgroundPlays.entry(job.id)

@@ -64,6 +64,7 @@ export interface GraphPage {
   project?: {
     pipeline?: {
       jobs?: ConnectionPage<GraphJobNode> | null;
+      manualJobs?: ConnectionPage<{ id: string }> | null;
       stages?: ConnectionPage<StageNode> | null;
       upstream?: PipelineRelationNode | null;
       sourceJob?: NamedNode | null;
@@ -100,12 +101,18 @@ export const graphQuery = (confirmation: boolean) => `
     $id: CiPipelineID!,
     $jobsAfter: String,
     $stagesAfter: String,
+    $manualAfter: String,
+    $fetchManual: Boolean!,
     $fetchJobs: Boolean!,
     $fetchStages: Boolean!,
     $firstPage: Boolean!
   ) {
     project(fullPath: $path) {
       pipeline(id: $id) {
+        manualJobs: jobs(first: 100, after: $manualAfter, whenExecuted: ["manual"], retried: false) @include(if: $fetchManual) {
+          nodes { id }
+          ${connectionFields}
+        }
         stages(first: 100, after: $stagesAfter) @include(if: $fetchStages) {
           nodes { name detailedStatus { action { path icon method } } }
           ${connectionFields}

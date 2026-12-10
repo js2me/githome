@@ -8,7 +8,7 @@ const endpoint = '/githome-api/scheduled-plays';
 const query = `query PipelineGraphMetadataForScheduledPlay($path: ID!, $id: CiPipelineID!, $after: String) {
   project(fullPath: $path) {
     pipeline(id: $id) {
-      jobs(first: 100, after: $after, retried: false) {
+      jobs(first: 100, after: $after, whenExecuted: ["manual"], retried: false) {
         nodes { id kind status detailedStatus { action { method path icon confirmationMessage } } }
         pageInfo { hasNextPage endCursor }
       }
