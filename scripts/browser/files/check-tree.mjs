@@ -109,7 +109,6 @@ export async function checkFilesTree({ page, base, check, filePath }) {
         top: bounds.top,
         bottom: bounds.bottom,
         height: bounds.height,
-        header: document.querySelector('.workbench-header').getBoundingClientRect().bottom,
         fits: bounds.bottom <= innerHeight - 15,
         scrollable: nav.scrollHeight > nav.clientHeight,
         page: scrollY,
@@ -117,18 +116,20 @@ export async function checkFilesTree({ page, base, check, filePath }) {
     });
     const initial = await measureTree();
     await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
-    await page.waitForFunction(selector => {
-      const panel = document.querySelector(selector);
+    await page.waitForFunction((treeSelector, fileHeaderSelector) => {
+      const panel = document.querySelector(treeSelector);
       const bounds = panel.getBoundingClientRect();
-      const header = document.querySelector('.workbench-header').getBoundingClientRect();
-      return Math.abs(bounds.top - header.bottom - 16) < 1 &&
+      const tabs = document.querySelector('.workbench-header').getBoundingClientRect();
+      const file = document.querySelector(fileHeaderSelector).getBoundingClientRect();
+      return Math.abs(bounds.top - tabs.bottom) < 1 &&
+        Math.abs(file.top - tabs.bottom) < 1 &&
         Math.abs(bounds.bottom - (innerHeight - 16)) < 2;
-    }, { timeout: 5000 }, tree);
+    }, { timeout: 5000 }, tree, fileHeader);
     const stuck = await measureTree();
     await page.hover(list);
     await page.mouse.wheel({ deltaY: 240 });
     await page.waitForFunction(selector => document.querySelector(selector).scrollTop > 0, {}, list);
-    check('Files tree stays under the header, fits the window and scrolls independently',
+    check('Files tree and file header dock flush below the tabs, with independent tree scrolling',
       initial.fits && initial.scrollable && initial.top > stuck.top &&
       stuck.fits && stuck.height > initial.height && (await measureTree()).page === stuck.page);
     await page.setViewport({ width: 1280, height: 470 });

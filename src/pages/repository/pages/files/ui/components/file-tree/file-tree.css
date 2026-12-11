@@ -1,13 +1,12 @@
 @media (width >= 64rem) {
   .repository-files-tree {
-    --files-tree-offset: calc(var(--workbench-header-height) + 1rem);
     position: sticky;
-    top: var(--files-tree-offset);
+    top: var(--workbench-header-height);
     width: min(100%, 320px);
     max-height: max(
       0px,
       calc(
-        100dvh - max(var(--files-tree-offset), var(--files-tree-viewport-top, 0px)) -
+        100dvh - max(var(--workbench-header-height), var(--files-tree-viewport-top, 0px)) -
           var(--app-safe-bottom) - 1rem
       )
     );

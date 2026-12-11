@@ -15,12 +15,6 @@
   will-change: transform;
 }
 
-@media (width >= 64rem) {
-  .repository-file-header {
-    top: calc(var(--workbench-header-height) + 1rem);
-  }
-}
-
 @media (width <= 380px) {
   .repository-file-select {
     position: static;
