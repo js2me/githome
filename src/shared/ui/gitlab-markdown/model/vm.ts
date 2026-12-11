@@ -16,6 +16,7 @@ import {
   postProcessGitLabHtml,
   sanitizeGitlabCodeBlocks,
 } from '@/shared/lib/gitlab/markdown/post-process-html';
+import { renderMermaidDiagrams } from '@/shared/lib/markdown/mermaid/render-diagrams';
 import { enhanceMarkdownCodeBlocks } from '@/shared/lib/syntax-highlight/rendering/enhance-markdown-code-blocks';
 import { VM } from '@/shared/lib/view-models/vm';
 
@@ -110,9 +111,10 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
         hydrateGitlabUserLinks(fragment, connection);
         container.replaceChildren(fragment);
 
-        let cancelled = false;
-        const signal = this.unmountSignal;
+        const controller = new AbortController();
+        const { signal } = controller;
         const theme = this.globals.stores.theme.syntaxTheme;
+        const isDark = this.globals.stores.theme.isDark;
 
         const frame = requestAnimationFrame(() => {
           if (
@@ -123,12 +125,9 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
             return;
           }
 
-          void enhanceMarkdownCodeBlocks(container, theme).catch(() => {
-            if (
-              !cancelled &&
-              !signal.aborted &&
-              this.container.current === container
-            ) {
+          renderMermaidDiagrams(container, isDark, signal);
+          void enhanceMarkdownCodeBlocks(container, theme, signal).catch(() => {
+            if (!signal.aborted && this.container.current === container) {
               for (const pre of container.querySelectorAll('pre')) {
                 pre.classList.add('gitlab-markdown-plain-code');
               }
@@ -137,7 +136,7 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
         });
 
         this.releaseRender = () => {
-          cancelled = true;
+          controller.abort();
           cancelAnimationFrame(frame);
           cleanupImages();
           cleanupVideos?.();

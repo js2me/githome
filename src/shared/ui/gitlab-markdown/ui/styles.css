@@ -201,6 +201,13 @@
   background-color: var(--markdown-img-bg);
 }
 
+.gitlab-markdown img.markdown-mermaid-diagram {
+  display: block;
+  height: auto;
+  margin-bottom: 16px;
+  background: transparent;
+}
+
 .gitlab-markdown details {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--markdown-border);

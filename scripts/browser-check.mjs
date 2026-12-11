@@ -63,6 +63,7 @@ import puppeteer from 'puppeteer-core';
 import { checkDiscussion } from './browser/discussion/check.mjs';
 import { checkCompactDiscussion } from './browser/discussion/compact-check.mjs';
 import { checkFileFind } from './browser/files/check-find.mjs';
+import { checkFileMermaid, mermaidFilePath, mermaidGitLabHtml, mermaidMarkdown } from './browser/files/check-mermaid.mjs';
 import { checkRepositoryPalette } from './browser/files/check-palette.mjs';
 import { checkFilesTree } from './browser/files/check-tree.mjs';
 import { checkGroupTreeColumns } from './browser/group/check-tree-columns.mjs';
@@ -401,6 +402,7 @@ const fileSource = [
 const repositorySearchRequests = [];
 let testVideoAttachment = false;
 let testReadmeImages = false;
+let markdownFallback = false;
 const readmeImageText = '# README with private images';
 const readmeImageUpload = '/uploads/0123456789abcdef0123456789abcdef/readme.png';
 const imageRequests = [];
@@ -654,6 +656,7 @@ const route = (url, postData, token, method) => {
   }
   if (p === '/api/v4/markdown') {
     const { text = '', project, gfm } = JSON.parse(postData ?? '{}');
+    if (text === mermaidMarkdown) return { html: mermaidGitLabHtml };
     if (text === descriptionFixture) return { html: descriptionFixtureHtml };
     if (text === videoAttachmentBody) return { html: videoAttachmentHtml };
     if (text === readmeImageText) return { html:
@@ -1409,6 +1412,15 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
       return;
     }
     const imagePath = requestUrl.pathname.match(/\/repository\/files\/([^/]+)\/raw$/)?.[1];
+    if (imagePath === mermaidFilePath) {
+      req.respond({ status: 200, contentType: 'text/plain', body: mermaidMarkdown });
+      return;
+    }
+    if (markdownFallback && requestUrl.pathname.endsWith('/api/v4/markdown') &&
+      JSON.parse(req.postData() ?? '{}').text === mermaidMarkdown) {
+      req.respond({ status: 403, contentType: 'application/json', body: '{}' });
+      return;
+    }
     if (imagePath && perfFixture?.rawFile) {
       const body = await perfFixture.rawFile(decodeURIComponent(imagePath), requestUrl.searchParams.get('ref'));
       if (body !== undefined) {
@@ -1468,6 +1480,7 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
 
 if (filesOnly) {
   try {
+    await checkFileMermaid({ page, base: BASE, check, useMarkdownFallback: value => { markdownFallback = value; } });
     await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
     await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
     await checkFileFind({ page, base: BASE, check, filePath: tsxChange.new_path });
@@ -3163,6 +3176,13 @@ try {
   await page.setViewport(filesNavigationViewport);
 }
 
+try {
+  await checkFileMermaid({ page, base: BASE, check, useMarkdownFallback: value => { markdownFallback = value; } });
+} catch (error) {
+  check('Mermaid in repository Markdown files', false, String(error));
+} finally {
+  markdownFallback = false;
+}
 await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
 await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
 await checkFileFind({ page, base: BASE, check, filePath: tsxChange.new_path });
