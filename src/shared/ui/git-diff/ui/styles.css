@@ -428,7 +428,12 @@
 }
 
 .git-diff-grid--split .git-diff-line-num {
+  position: relative;
   width: auto;
+}
+
+.git-diff-grid--split .git-diff-comment-button {
+  top: calc(var(--diff-code-font-size) * var(--diff-code-line-height) / 2);
 }
 
 .git-diff-grid--split > .git-diff-code {

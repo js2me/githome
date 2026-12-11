@@ -114,7 +114,7 @@ interface GitDiffPayload extends GitDiffProps {
 
 export class GitDiffVM extends VM<GitDiffPayload> {
   readonly aiDiscussions = new ReviewAiDiscussions(this);
-  @observable accessor sideBySide = false;
+  @observable accessor sideBySide = true;
 
   @actionBound toggleSideBySide() {
     this.sideBySide = !this.sideBySide;

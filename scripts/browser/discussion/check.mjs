@@ -451,7 +451,6 @@ export async function checkDiscussion({ browser, base, check }) {
 
     step = 'reveal context in the inline Side-by-side view';
     const urlBeforeComparison = page.url();
-    await clickButton(page, 'Side-by-side');
     const split = '[data-split-diff]';
     assert.equal(await page.$('dialog:modal'), null);
     const waitForSplitCode = text => page.waitForFunction(
