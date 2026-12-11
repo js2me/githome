@@ -188,6 +188,7 @@ export const getGitlabReviewProps = (
       validateAiComment,
       drafts: model.reviewSession.drafts(diffRevision),
       viewportLayout: model.reviewSession.layout(diffRevision),
+      sideBySideScope: model.sideBySideScope,
       markdownScope: model.markdownScope,
       canComment: !isStale && detail.canCommentOnDiff,
       isSubmittingComment: info.isSubmittingDiffComment,

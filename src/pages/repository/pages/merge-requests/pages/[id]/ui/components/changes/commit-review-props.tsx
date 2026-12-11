@@ -66,6 +66,7 @@ export const getGitlabCommitProps = (
         ? {
             changes,
             viewportLayout: model.reviewSession.layout(selected.id),
+            sideBySideScope: model.sideBySideScope,
             discussions: [],
             canComment: false,
             isSubmittingComment: false,

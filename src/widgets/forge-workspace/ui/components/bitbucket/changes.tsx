@@ -39,6 +39,12 @@ export const BitbucketChanges = observer(
           changes.data
             ? {
                 changes: changes.data,
+                sideBySideScope: [
+                  'bitbucket',
+                  scope.session.id,
+                  scope.resource.repositoryId,
+                  scope.resource.number,
+                ],
                 aiReview:
                   request &&
                   createAiReviewContext({

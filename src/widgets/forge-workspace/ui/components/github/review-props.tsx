@@ -93,6 +93,14 @@ export function getGithubReviewProps(
               : undefined,
           drafts: tab.drafts(diffRevision),
           viewportLayout: tab.layout(diffRevision),
+          sideBySideScope: scope
+            ? [
+                'github',
+                scope.session.id,
+                scope.resource.repositoryId,
+                scope.resource.number,
+              ]
+            : undefined,
           discussions: model.discussions,
           canComment: model.canComment,
           isSubmittingComment: model.pending !== null,

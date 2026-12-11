@@ -418,6 +418,14 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
       : discussions;
   }
 
+  @computed get sideBySideScope() {
+    const { connection, projectId } = this.markdownScope;
+    const { mergeRequestIid } = this.parentViewModel;
+    return connection && projectId > 0 && mergeRequestIid !== null
+      ? (['gitlab', connection.id, projectId, mergeRequestIid] as const)
+      : undefined;
+  }
+
   @computed
   get markdownScope() {
     const page = this.parentViewModel;

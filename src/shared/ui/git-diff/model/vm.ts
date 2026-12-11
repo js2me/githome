@@ -23,6 +23,10 @@ import {
 import type { ReviewDiffDrafts } from '@/shared/lib/diff/review-session/drafts';
 import type { ReviewDiffLayout } from '@/shared/lib/diff/review-session/layout';
 import {
+  type ReviewDiffScope,
+  reviewSideBySideKey,
+} from '@/shared/lib/diff/review-session/side-by-side';
+import {
   createReviewDiscussionIndex,
   emptyReviewDiscussionIndex,
   type ReviewDiscussionIndex,
@@ -55,6 +59,7 @@ export interface GitDiffProps {
   validateAiComment?: (signal: AbortSignal) => Promise<boolean>;
   drafts?: ReviewDiffDrafts;
   viewportLayout?: ReviewDiffLayout;
+  sideBySideScope?: ReviewDiffScope;
   discussions: ReviewDiscussion[];
   discussionIndex?: ReviewDiscussionIndex;
   canComment: boolean;
@@ -114,13 +119,23 @@ interface GitDiffPayload extends GitDiffProps {
 
 export class GitDiffVM extends VM<GitDiffPayload> {
   readonly aiDiscussions = new ReviewAiDiscussions(this);
-  @observable accessor sideBySide = true;
+  @observable private accessor localSideBySide = false;
+
+  @computed private get sideBySidePreference() {
+    const scope = this.payload.sideBySideScope;
+    return scope && reviewSideBySideKey(scope);
+  }
+
+  @computed get sideBySide() {
+    return this.sideBySidePreference
+      ? this.sideBySidePreference.value === true
+      : this.localSideBySide;
+  }
 
   @actionBound toggleSideBySide() {
-    this.sideBySide = !this.sideBySide;
-    if (!this.sideBySide) {
-      for (const file of this.filesGitDiffs) file.resetComparison();
-    }
+    const preference = this.sideBySidePreference;
+    if (preference) preference.value = !this.sideBySide;
+    else this.localSideBySide = !this.localSideBySide;
   }
 
   private readonly fileModelCache = new Map<string, FileGitDiff>();
@@ -407,9 +422,12 @@ export class GitDiffVM extends VM<GitDiffPayload> {
 
   willMount() {
     reaction(
-      () => [this.payload.baseRef, this.payload.headRef] as const,
-      () => {
-        for (const file of this.filesGitDiffs) file.resetComparison();
+      () =>
+        [this.payload.baseRef, this.payload.headRef, this.sideBySide] as const,
+      ([base, head, split], [previousBase, previousHead]) => {
+        if (!split || base !== previousBase || head !== previousHead) {
+          for (const file of this.filesGitDiffs) file.resetComparison();
+        }
       },
       { equals: compareShallow, signal: this.unmountSignal },
     );
