@@ -1,58 +1,45 @@
-import { cn } from '@/shared/lib/cn';
+import { observer } from 'mobx-react-lite';
+import type { FileGitDiff } from '../../../model/file-git-diff';
 import type { SplitDiffRow } from '../../../model/side-by-side/align-lines';
-import { DiffLineContent } from '../diff-rows/lines/diff-line-content';
+import { getSplitReviewLineKey } from '../../../model/side-by-side/review-rows';
+import { DiffSplitCell } from './diff-split-cell';
+import { SplitReviewDetails } from './split-review-details';
 
-export const DiffSplitRow = ({
-  row: [before, after],
-}: {
-  row: SplitDiffRow;
-}) => (
-  <tr>
-    {(['before', 'after'] as const).map((side) => {
-      const cell = side === 'before' ? before : after;
-      const line = cell?.line;
-      const removed = line?.type === 'delete';
-      const added = line?.type === 'add';
-      return (
-        <td
-          key={side}
-          className={cn(
-            'align-top',
-            side === 'before' && 'border-[var(--diff-border)] border-r',
-            removed && 'bg-[var(--diff-line-removed)]',
-            added && 'bg-[var(--diff-line-added)]',
-            !cell && 'bg-[var(--diff-hunk-bg)]',
-          )}
-        >
-          {line && (
-            <div className="flex">
-              <span className="min-w-[4ch] shrink-0 select-none px-1 text-right text-[var(--diff-line-num-text)] sm:min-w-[6ch] sm:px-2">
-                {side === 'before' ? line.oldLine : line.newLine}
-              </span>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'w-[1.5ch] shrink-0 select-none',
-                  removed && 'text-[var(--diff-prefix-removed)]',
-                  added && 'text-[var(--diff-prefix-added)]',
-                )}
-              >
-                {removed ? '−' : added ? '+' : ''}
-              </span>
-              <div className="wrap-anywhere min-w-0 whitespace-pre-wrap pr-2 text-[var(--diff-source-text,var(--diff-code-text))] [&_:is(.git-diff-inline-added,.git-diff-inline-removed)]:box-decoration-clone">
-                <DiffLineContent
-                  line={line}
-                  pairedLine={cell.pairedLine ?? null}
-                  syntaxSide={side === 'before' ? 'old' : 'new'}
-                />
-                {cell.noNewline && (
-                  <span className="block text-fg-muted">{cell.noNewline}</span>
-                )}
-              </div>
-            </div>
-          )}
-        </td>
-      );
-    })}
-  </tr>
+export const DiffSplitRow = observer(
+  ({
+    row: [before, after],
+    file,
+  }: {
+    row: SplitDiffRow;
+    file: FileGitDiff;
+  }) => {
+    const reviewLines = file.comparison.reviewRows.lines;
+    const oldReview =
+      before && before.line.type !== 'context'
+        ? reviewLines.get(getSplitReviewLineKey(before.line))
+        : undefined;
+    const newReview = after
+      ? reviewLines.get(getSplitReviewLineKey(after.line))
+      : undefined;
+    return (
+      <>
+        <tr>
+          <DiffSplitCell
+            side="old"
+            cell={before}
+            review={oldReview}
+            file={file}
+          />
+          <DiffSplitCell
+            side="new"
+            cell={after}
+            review={newReview}
+            file={file}
+          />
+        </tr>
+        {oldReview && <SplitReviewDetails line={oldReview} file={file} />}
+        {newReview && <SplitReviewDetails line={newReview} file={file} />}
+      </>
+    );
+  },
 );

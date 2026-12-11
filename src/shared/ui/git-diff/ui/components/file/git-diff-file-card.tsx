@@ -72,7 +72,7 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
     content,
     comments,
     viewport,
-    parent: { payload },
+    parent: { payload, sideBySide, toggleSideBySide },
   } = model;
 
   const {
@@ -226,11 +226,11 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
             {!meta.isImage && (
               <button
                 type="button"
-                className="glass-control inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md"
-                title={t('diff.openSideBySide')}
-                aria-label={t('diff.openSideBySide')}
-                aria-haspopup="dialog"
-                onClick={model.comparison.open}
+                className="glass-control git-diff-split-toggle inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md"
+                title={t('diff.sideBySide')}
+                aria-label={t('diff.sideBySide')}
+                aria-pressed={sideBySide}
+                onClick={toggleSideBySide}
               >
                 <LayoutSplitColumns className="size-4" aria-hidden />
               </button>

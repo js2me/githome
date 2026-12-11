@@ -8,6 +8,7 @@ import { t } from '@/shared/lib/i18n';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import { DiffSyntaxHighlightProvider } from '../diff-syntax-highlight';
 import { DiffImages } from '../images/diff-images';
+import { SplitDiffBody } from '../side-by-side/split-diff-body';
 import { DiffBody } from '../virtual-diff-body/virtual-diff-body';
 import { DiffFileCollapseBanner } from './diff-file-collapse-banner';
 
@@ -29,6 +30,13 @@ export const DiffFileContent = observer(({ model }: { model: FileGitDiff }) => {
 
   if (isContentCollapsed) return null;
   if (images) return <DiffImages images={images} />;
+  if (
+    model.parent.sideBySide &&
+    !isDiffContentHidden &&
+    content.parsed?.hunks.length
+  ) {
+    return <SplitDiffBody model={model} />;
+  }
 
   const renderDiffContent = () => {
     if (showTooLargeBanner) {

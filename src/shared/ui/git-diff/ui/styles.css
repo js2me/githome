@@ -2,6 +2,12 @@
   border-color: var(--diff-border);
 }
 
+.git-diff-split-toggle[aria-pressed='true'] {
+  border-color: var(--color-accent-blue);
+  background-color: var(--color-accent-blue-ring);
+  color: var(--color-fg-default);
+}
+
 .git-diff-file[data-diff-active] {
   border-color: var(--color-accent-blue);
   box-shadow: 0 0 0 2px var(--color-accent-blue-ring);
@@ -399,6 +405,46 @@
   line-height: var(--diff-code-line-height);
   color: var(--diff-hunk-text);
   background: var(--diff-hunk-bg);
+}
+
+.git-diff-split-placeholder {
+  /* Repeat exactly twice per code line to join adjacent gaps. */
+  --diff-stripe-size: calc(var(--diff-code-font-size) * var(--diff-code-line-height) / 2);
+  --diff-stripe-color: oklch(from var(--diff-line-num-text) calc(l + 0.27) 0 0 / 30%);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 7% 43%,
+    var(--diff-stripe-color) 43% 57%
+  );
+  background-size: var(--diff-stripe-size) var(--diff-stripe-size);
+  background-origin: content-box;
+  background-clip: content-box;
+}
+
+.git-diff-grid.git-diff-grid--split {
+  --diff-code-white-space: pre-wrap;
+  --diff-code-break: anywhere;
+  grid-template-columns: var(--diff-split-number-width) 1.5ch minmax(0, 1fr);
+}
+
+.git-diff-grid--split .git-diff-line-num {
+  width: auto;
+}
+
+.git-diff-grid--split > .git-diff-code {
+  padding-inline-end: 0.5rem;
+}
+
+.git-diff-grid--split > .git-diff-line-thread-avatars {
+  left: 0;
+}
+
+:is(.git-diff-split-placeholder, .git-diff-split-marker) {
+  padding-inline-start: calc(var(--diff-split-number-width) + 1.5ch);
+}
+
+.dark .git-diff-split-placeholder {
+  --diff-stripe-color: oklch(from var(--diff-line-num-text) l 0 0 / 24%);
 }
 
 .git-diff-expand-row {

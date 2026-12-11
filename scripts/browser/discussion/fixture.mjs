@@ -155,7 +155,14 @@ const rawFiles = new Map([
   [`${refs.historical.head_sha}:${filePath}`, historicalContents.after],
 ]);
 
-export const createFixture = () => {
+export const createFixture = ({ secondFile = false } = {}) => {
+  const settingsPath = 'src/features/session/settings.ts';
+  const currentDiffs = secondFile ? [...diffs, {
+    ...currentChange,
+    old_path: settingsPath,
+    new_path: settingsPath,
+    diff: '@@ -1 +1,2 @@\n export const settings = {};\n+export const expires = true;',
+  }] : diffs;
   const current = thread(91, body.current, position('current', {
     new_line: 202,
     line_range: {
@@ -246,16 +253,16 @@ export const createFixture = () => {
       else if (path === `${mrApiPath}/versions/40`) {
         historyReads.push(path);
         result = { ...versions[1], diffs: historicalDiffs };
-      } else if (path === `${mrApiPath}/versions/41`) result = { ...versions[0], diffs };
+      } else if (path === `${mrApiPath}/versions/41`) result = { ...versions[0], diffs: currentDiffs };
       else if (path.endsWith('/diffs_batch.json')) {
         const historical = searchParams.get('diff_id') === '40';
         if (historical) historyReads.push(path);
-        result = { diff_files: historical ? historicalDiffs : diffs };
+        result = { diff_files: historical ? historicalDiffs : currentDiffs };
       } else if (path.startsWith(`/api/v4/projects/${projectId}/repository/files/`) && path.endsWith('/raw')) {
         const file = decodeURIComponent(path.split('/').at(-2));
         const content = rawFiles.get(`${searchParams.get('ref')}:${file}`);
         return request.respond({ status: content === undefined ? 404 : 200, contentType: 'text/plain', body: content ?? '' });
-      } else if (path === `${mrApiPath}/diffs`) result = diffs;
+      } else if (path === `${mrApiPath}/diffs`) result = currentDiffs;
       else if (path === `${mrApiPath}/approvals`) result = { approved_by: [], approvals_left: 0 };
       else if (path === '/api/graphql') result = { data: {} };
       else if (path === '/api/v4/markdown') {

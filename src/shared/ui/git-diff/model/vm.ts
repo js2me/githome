@@ -3,6 +3,7 @@ import {
   compareShallow,
   computed,
   type IObservableValue,
+  observable,
   observableRef,
   reaction,
   runInAction,
@@ -40,7 +41,6 @@ import { FileGitDiff } from './file-git-diff';
 import type { FileGitDiffContent } from './file-git-diff/content/content';
 import type { DiffImageLoader } from './file-git-diff/content/images';
 import { DiffExpansionQueue } from './patch-loading/expansion-queue';
-import type { DiffVersionHistory } from './side-by-side/comparison';
 
 const BACKGROUND_EXPANDS = 2;
 
@@ -69,7 +69,6 @@ export interface GitDiffProps {
   autoReviewEnabled?: boolean;
   mergeRequestIid?: number;
   mergeRequestVersionId?: number;
-  diffVersionHistory?: DiffVersionHistory;
   openFileHref?: (change: ReviewFileChange) => string | null;
   headBranch?: string | null;
   headRef?: string | null;
@@ -115,6 +114,15 @@ interface GitDiffPayload extends GitDiffProps {
 
 export class GitDiffVM extends VM<GitDiffPayload> {
   readonly aiDiscussions = new ReviewAiDiscussions(this);
+  @observable accessor sideBySide = false;
+
+  @actionBound toggleSideBySide() {
+    this.sideBySide = !this.sideBySide;
+    if (!this.sideBySide) {
+      for (const file of this.filesGitDiffs) file.resetComparison();
+    }
+  }
+
   private readonly fileModelCache = new Map<string, FileGitDiff>();
   private readonly collapsedExpands = new DiffExpansionQueue(
     (content: FileGitDiffContent, priority) =>
@@ -398,6 +406,13 @@ export class GitDiffVM extends VM<GitDiffPayload> {
   }
 
   willMount() {
+    reaction(
+      () => [this.payload.baseRef, this.payload.headRef] as const,
+      () => {
+        for (const file of this.filesGitDiffs) file.resetComparison();
+      },
+      { equals: compareShallow, signal: this.unmountSignal },
+    );
     reaction(
       () => [this.payload.searchRegistration, this.visibleFiles] as const,
       ([search, files]) => {

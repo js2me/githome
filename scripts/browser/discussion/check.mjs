@@ -449,38 +449,31 @@ export async function checkDiscussion({ browser, base, check }) {
     }, {}, filePath);
     await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('skipLegacySessionChecks'));
 
-    step = 'switch versions in the Side-by-side dialog without changing Changes';
+    step = 'reveal context in the inline Side-by-side view';
     const urlBeforeComparison = page.url();
-    await clickButton(page, 'Open side-by-side diff');
-    const dialog = 'dialog:modal';
-    const previous = `${dialog} button[aria-label="Previous version"]`;
-    const next = `${dialog} button[aria-label="Next version"]`;
+    await clickButton(page, 'Side-by-side');
+    const split = '[data-split-diff]';
+    assert.equal(await page.$('dialog:modal'), null);
     const waitForSplitCode = text => page.waitForFunction(
       (selector, code) => document.querySelector(`${selector} table`)?.textContent.includes(code),
-      {}, dialog, text,
+      {}, split, text,
     );
     await waitForSplitCode('skipLegacySessionChecks');
-    assert.equal(await page.$eval(previous, button => button.disabled), true);
-    const topGap = `${dialog} [data-split-diff-gap="top"] button`;
-    const bottomGap = `${dialog} [data-split-diff-gap="bottom"] button`;
+    const topGap = `${split} [data-split-diff-gap="top"] button`;
+    const bottomGap = `${split} [data-split-diff-gap="bottom"] button`;
     await page.locator(topGap).click();
     await waitForSplitCode('// historical file start');
-    assert.deepEqual(await page.$eval(`${dialog} tbody tr`, row =>
+    assert.deepEqual(await page.$eval(`${split} tbody tr`, row =>
       [...row.cells].map(cell => cell.textContent.trim()),
     ), ['1// historical file start', '1// historical file start']);
     await page.locator(bottomGap).click();
     await waitForSplitCode('// continued context 20');
-    assert.doesNotMatch(await page.$eval(dialog, element => element.textContent), /continued context 21/);
-    await page.click(next);
-    assert.equal(await page.$eval(next, button => button.disabled), true);
-    await waitForSplitCode('useCurrentSession');
-    await page.click(previous);
-    await waitForSplitCode('skipLegacySessionChecks');
-    await page.keyboard.press('Escape');
-    await page.waitForSelector(dialog, { hidden: true });
+    assert.doesNotMatch(await page.$eval(split, element => element.textContent), /continued context 21/);
+    await clickButton(page, 'Side-by-side');
+    await page.waitForSelector(split, { hidden: true });
     assert.equal(page.url(), urlBeforeComparison);
     assert.match(await page.$eval('.git-diff', element => element.innerText), /skipLegacySessionChecks/);
-    check('Side-by-side reveals context in chunks and switches versions inside the modal', true);
+    check('Side-by-side reveals context in chunks inline', true);
 
     await openDiscussion();
     assert.match((await snippet(await inspect(body.current, selectedRow)))[0].code, /useCurrentSession/);

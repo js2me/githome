@@ -1,3 +1,4 @@
+import type { FileGitDiff } from '../../../model/file-git-diff';
 import {
   getSplitDiffRowKey,
   type SplitDiffRow,
@@ -7,9 +8,11 @@ import { DiffSplitRow } from './diff-split-row';
 export const DiffSplitHunk = ({
   header,
   rows,
+  file,
 }: {
   header?: string;
   rows: SplitDiffRow[];
+  file: FileGitDiff;
 }) => (
   <>
     {header && (
@@ -23,7 +26,7 @@ export const DiffSplitHunk = ({
       </tr>
     )}
     {rows.map((row) => (
-      <DiffSplitRow key={getSplitDiffRowKey(row)} row={row} />
+      <DiffSplitRow key={getSplitDiffRowKey(row)} row={row} file={file} />
     ))}
   </>
 );

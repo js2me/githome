@@ -13,10 +13,12 @@ export const DiffRowFrame = observer(
     row,
     index,
     file,
+    hideRow,
   }: {
     row: VirtualDiffRow;
     index: number;
     file: FileGitDiff;
+    hideRow?: boolean;
   }) => {
     const form = file.rows.commentForm;
     const ai = row.type === 'line' ? file.ai : undefined;
@@ -26,12 +28,14 @@ export const DiffRowFrame = observer(
     const discussions = file.parent.aiDiscussions;
     return (
       <>
-        <div
-          className={getDiffRowLayoutClassName(row)}
-          data-diff-row-id={row.id}
-        >
-          <VirtualDiffRowView row={row} file={file} />
-        </div>
+        {!hideRow && (
+          <div
+            className={getDiffRowLayoutClassName(row)}
+            data-diff-row-id={row.id}
+          >
+            <VirtualDiffRowView row={row} file={file} />
+          </div>
+        )}
         {showAi && thread && ai && (
           <div className="w-full min-w-full">
             <DiffAiThread

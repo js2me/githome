@@ -42,6 +42,11 @@ const getLineSurfaceClasses = (type: DiffDisplayLine['type']) => {
   }
 };
 
+const getAiActionLabel = (isOpen?: boolean, hasThread?: boolean) => {
+  if (isOpen) return t('ai.close');
+  return t(hasThread ? 'ai.openThread' : 'ai.discuss');
+};
+
 export const DiffLineRow = observer(
   ({
     line,
@@ -57,6 +62,7 @@ export const DiffLineRow = observer(
     isSelectionStart,
     isSelectionEnd,
     pairedLine,
+    splitSide,
     onCommentClick,
     onDiscussClick,
     hasAiThread,
@@ -78,6 +84,7 @@ export const DiffLineRow = observer(
     isSelectionStart: boolean;
     isSelectionEnd: boolean;
     pairedLine: DiffDisplayLine | null;
+    splitSide?: 'old' | 'new';
     onCommentClick: (shiftKey: boolean) => void;
     onDiscussClick?: () => void;
     hasAiThread?: boolean;
@@ -88,15 +95,10 @@ export const DiffLineRow = observer(
   }) => {
     const surface = getLineSurfaceClasses(line.type);
     const isCommentable = canComment && lineKey;
-    const aiAction =
-      onDiscussClick &&
-      t(
-        isDiscussionOpen
-          ? 'ai.close'
-          : hasAiThread
-            ? 'ai.openThread'
-            : 'ai.discuss',
-      );
+    const aiAction = getAiActionLabel(isDiscussionOpen, hasAiThread);
+    const edgeClassName =
+      (isSelectionStart || isSelectionEnd) &&
+      'shadow-[inset_2px_0_0_0_var(--color-accent-blue-emphasis)]';
     const collapsedThreads = threads.filter(
       (thread) => !(isThreadExpanded?.(thread) ?? !thread.resolved),
     );
@@ -126,6 +128,7 @@ export const DiffLineRow = observer(
         className={cn(
           'group relative items-start overflow-visible',
           diffGridClassName,
+          splitSide && 'git-diff-grid--split',
           hasThreads && 'git-diff-line--has-thread',
           hasVisibleThreads && 'git-diff-line--has-visible-thread',
           isSelected && 'git-diff-line--selected',
@@ -149,19 +152,17 @@ export const DiffLineRow = observer(
         )}
         <div
           className={cn(
-            'git-diff-line-num git-diff-line-num--old-border',
-            surface.oldNum,
+            'git-diff-line-num',
+            !splitSide && 'git-diff-line-num--old-border',
+            splitSide === 'new' ? surface.newNum : surface.oldNum,
             selectionClassName,
             lineNumInteractionClassName,
-            isSelectionStart &&
-              'shadow-[inset_2px_0_0_0_var(--color-accent-blue-emphasis)]',
-            isSelectionEnd &&
-              'shadow-[inset_2px_0_0_0_var(--color-accent-blue-emphasis)]',
+            edgeClassName,
           )}
           onMouseDown={handleLineNumMouseDown}
           onClick={handleLineNumClick}
         >
-          {line.oldLine ?? ''}
+          {(splitSide === 'new' ? line.newLine : line.oldLine) ?? ''}
           {onDiscussClick && (
             <button
               className={cn(
@@ -202,22 +203,21 @@ export const DiffLineRow = observer(
             </button>
           )}
         </div>
-        <div
-          className={cn(
-            'git-diff-line-num',
-            surface.newNum,
-            selectionClassName,
-            lineNumInteractionClassName,
-            isSelectionStart &&
-              'shadow-[inset_2px_0_0_0_var(--color-accent-blue-emphasis)]',
-            isSelectionEnd &&
-              'shadow-[inset_2px_0_0_0_var(--color-accent-blue-emphasis)]',
-          )}
-          onMouseDown={handleLineNumMouseDown}
-          onClick={handleLineNumClick}
-        >
-          {line.newLine ?? ''}
-        </div>
+        {!splitSide && (
+          <div
+            className={cn(
+              'git-diff-line-num',
+              surface.newNum,
+              selectionClassName,
+              lineNumInteractionClassName,
+              edgeClassName,
+            )}
+            onMouseDown={handleLineNumMouseDown}
+            onClick={handleLineNumClick}
+          >
+            {line.newLine ?? ''}
+          </div>
+        )}
         <div
           className={cn('git-diff-prefix', surface.prefix, selectionClassName)}
           aria-hidden="true"
@@ -233,7 +233,12 @@ export const DiffLineRow = observer(
               'shadow-[inset_0_0_0_1px_var(--color-accent-blue-emphasis)]',
           )}
         >
-          <DiffLineContent line={line} pairedLine={pairedLine} rowId={rowId} />
+          <DiffLineContent
+            line={line}
+            pairedLine={pairedLine}
+            rowId={rowId}
+            syntaxSide={splitSide}
+          />
         </div>
       </div>
     );

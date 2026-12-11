@@ -16,7 +16,6 @@ import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { CodeReviewProps } from '@/widgets/code-review/model/props';
-import { getDiffVersionHistory } from '../../../model/changes/diff-version-history';
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 
 const emptyDiscussions: GitLabDiscussionDC[] = [];
@@ -197,16 +196,6 @@ export const getGitlabReviewProps = (
       onClearSubmitError: info.clearSubmitDiffCommentError,
       mergeRequestIid: mergeRequest.iid,
       mergeRequestVersionId: detail.selectedDiffVersionId ?? undefined,
-      diffVersionHistory:
-        project && connection && detail.diffVersions.length > 1
-          ? getDiffVersionHistory(
-              connection,
-              project,
-              mergeRequest,
-              detail.diffVersions,
-              detail.selectedDiffVersionId,
-            )
-          : undefined,
       headBranch: mergeRequest.source_branch ?? null,
       headRef: headRef ?? null,
       baseRef: baseRef ?? null,

@@ -19,7 +19,6 @@ import { FileGitDiffRows } from './rows';
 export class FileGitDiff {
   readonly meta: FileGitDiffMeta;
   readonly content: FileGitDiffContent;
-  readonly comparison: FileDiffComparison;
   readonly viewport: FileDiffViewport;
 
   constructor(
@@ -28,7 +27,6 @@ export class FileGitDiff {
   ) {
     this.meta = new FileGitDiffMeta(this, change);
     this.content = new FileGitDiffContent(this);
-    this.comparison = new FileDiffComparison(this);
     this.viewport = new FileDiffViewport(this);
   }
 
@@ -46,6 +44,16 @@ export class FileGitDiff {
   private commentModel?: FileGitDiffComments;
   private fileDraft?: FileReviewDraft;
   private aiDiscussions?: FileAiDiscussions;
+  private comparisonModel?: FileDiffComparison;
+
+  get comparison() {
+    this.comparisonModel ??= new FileDiffComparison(this);
+    return this.comparisonModel;
+  }
+
+  resetComparison() {
+    this.comparisonModel?.reset();
+  }
 
   get ai() {
     if (
@@ -129,11 +137,12 @@ export class FileGitDiff {
   }
 
   syncChange(change: GitLabMergeRequestChangeDC) {
+    if (change.diff !== this.change.diff) this.resetComparison();
     this.meta.syncChange(change);
   }
 
   dispose() {
-    this.comparison.close();
+    this.resetComparison();
     this.parent.cancelCollapsedExpand(this.content);
     this.reviewState?.dispose();
     this.content.dispose();

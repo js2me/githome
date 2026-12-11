@@ -10,7 +10,15 @@ import {
 } from '../diff-rows';
 
 export const VirtualDiffRowView = observer(
-  ({ row, file }: { row: VirtualDiffRow; file: FileGitDiff }) => {
+  ({
+    row,
+    file,
+    splitSide,
+  }: {
+    row: VirtualDiffRow;
+    file: FileGitDiff;
+    splitSide?: 'old' | 'new';
+  }) => {
     const payload = file.parent.payload;
     if (row.type === 'expand') {
       return (
@@ -56,6 +64,7 @@ export const VirtualDiffRowView = observer(
             row.lineKey && selected?.endKey === row.lineKey,
           )}
           pairedLine={row.pairedLine}
+          splitSide={splitSide}
           onDiscussClick={
             ai && lineKey ? () => ai.toggleLine(lineKey) : undefined
           }

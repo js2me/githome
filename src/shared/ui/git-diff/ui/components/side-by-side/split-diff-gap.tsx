@@ -1,5 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
+import type { FileGitDiff } from '../../../model/file-git-diff';
 import { getSplitDiffRowKey } from '../../../model/side-by-side/align-lines';
 import type { SplitDiffContext } from '../../../model/side-by-side/context';
 import { DiffExpandRow } from '../diff-rows/lines/diff-expand-row';
@@ -10,10 +11,12 @@ export const SplitDiffGap = observer(
     model,
     id,
     header,
+    file,
   }: {
     model: SplitDiffContext;
     id: string;
     header?: string;
+    file: FileGitDiff;
   }) => {
     const section = model.sections.get(id);
     if (!section) return null;
@@ -21,7 +24,7 @@ export const SplitDiffGap = observer(
     return (
       <>
         {section.startRows.map((row) => (
-          <DiffSplitRow key={getSplitDiffRowKey(row)} row={row} />
+          <DiffSplitRow key={getSplitDiffRowKey(row)} row={row} file={file} />
         ))}
         {section.collapsed && (
           <tr data-split-diff-gap={id}>
@@ -43,7 +46,7 @@ export const SplitDiffGap = observer(
           </tr>
         )}
         {section.endRows.map((row) => (
-          <DiffSplitRow key={getSplitDiffRowKey(row)} row={row} />
+          <DiffSplitRow key={getSplitDiffRowKey(row)} row={row} file={file} />
         ))}
       </>
     );
