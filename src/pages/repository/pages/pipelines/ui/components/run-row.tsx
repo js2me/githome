@@ -13,10 +13,10 @@ import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
-import { JobBattery } from './job-battery/battery';
 import { MergeRequestLink } from './links/merge-request-link';
 import { RunAction } from './run-action';
 import type { RunProps } from './run-presentation';
+import { RunStageChain } from './run-stage-chain/chain';
 
 export const RunRow = observer(({ model, run }: RunProps) => {
   const list = model.pipelineList;
@@ -88,7 +88,7 @@ export const RunRow = observer(({ model, run }: RunProps) => {
           </>
         )}
       </div>
-      <JobBattery model={model} run={run} statusId={statusId} />
+      <RunStageChain model={model} run={run} statusId={statusId} />
       <div className="pipeline-activity">
         <DateTime value={run.updated_at || run.created_at} />
         {duration && <span className="text-fg-muted text-xs">{duration}</span>}

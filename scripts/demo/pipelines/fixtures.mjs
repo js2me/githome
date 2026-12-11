@@ -44,10 +44,13 @@ const jobsByRun = new Map(runs.map((run, index) => {
   ];
   return [run.id, specs.map(([stage, name, status], jobIndex) => {
     const id = run.id * 100 + jobIndex;
+    const end = Date.parse(run.updated_at) - (specs.length - 1 - jobIndex) * 10_000;
+    const completed = status === 'success' || status === 'failed';
     return {
       id, stage, name, status, ref: run.ref, user: run.user, pipeline: run,
       created_at: run.created_at,
-      finished_at: status === 'success' || status === 'failed' ? run.updated_at : null,
+      started_at: completed || status === 'running' ? new Date(end - 30_000).toISOString() : null,
+      finished_at: completed ? new Date(end).toISOString() : null,
       web_url: `${web}/-/jobs/${id}`,
     };
   })];
@@ -68,7 +71,7 @@ const graphJobs = (jobs) => jobs.map((job) => ({
   name: job.name, kind: 'BUILD', status: job.status.toUpperCase(),
   stage: { name: job.stage }, retried: false,
   webPath: `/${path}/-/jobs/${job.id}`,
-  createdAt: job.created_at, finishedAt: job.finished_at,
+  createdAt: job.created_at, startedAt: job.started_at, finishedAt: job.finished_at,
   schedulingType: job.status === 'manual' ? 'MANUAL' : null,
   detailedStatus: {
     action: job.status === 'manual'
@@ -80,12 +83,14 @@ const graphJobs = (jobs) => jobs.map((job) => ({
 function graphResponse(body) {
   const { query = '', variables = {} } = body;
   if (query.includes('query PipelineJobSummaries')) {
-    const first = Number(query.match(/jobs\(first: (\d+)/)?.[1] ?? 100);
+    const first = Number(query.match(/(?:jobs|stages)\(first: (\d+)/)?.[1] ?? 100);
     const entries = Object.entries(variables).filter(([key]) => /^run\d+$/.test(key));
     return { data: { project: Object.fromEntries(entries.map(([key, gid]) => {
       const jobs = jobsByRun.get(numberFromGid(gid));
       return [key, jobs ? {
         jobs: page(graphJobs(jobs), first, Number(variables[`after${key.slice(3)}`] ?? 0)),
+        stages: page([...new Set(jobs.map((job) => job.stage))].map((name) => ({ name })),
+          first, Number(variables[`stagesAfter${key.slice(3)}`] ?? 0)),
       } : null];
     })) } };
   }

@@ -15,7 +15,7 @@
 .pipeline-run,
 .pipeline-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, 12rem) minmax(7rem, 15rem) 8.25rem 9rem 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 12rem) minmax(11.5rem, 15rem) 8.25rem 9rem 1rem;
   align-items: center;
   gap: .85rem;
   padding-inline: 1.25rem;
@@ -208,4 +208,13 @@
   .pipeline-ref-icon { display: none; }
   .pipeline-activity { flex-wrap: wrap; align-items: flex-start; gap: .125rem; }
   .pipeline-row-actions { justify-content: flex-end; }
+}
+
+@container (max-width: 23rem) {
+  .pipeline-run {
+    grid-template-areas: "identity identity" "summary summary" "date actions";
+  }
+  .pipeline-run:has(.pipeline-author:not(:empty)) {
+    grid-template-areas: "identity identity" "author author" "summary summary" "date actions";
+  }
 }

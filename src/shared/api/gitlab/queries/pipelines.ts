@@ -28,7 +28,7 @@ export const createPipelineJobSummariesQuery = defineGitlabApiQuery<
   { projectPath: string; pipelineIds: number[] }
 >({
   queryKey: ({ connection, projectPath, pipelineIds }) => [
-    'pipeline-job-summaries',
+    'pipeline-stage-job-summaries',
     ...gitlabConnectionKey(connection),
     projectPath,
     pipelineIds,

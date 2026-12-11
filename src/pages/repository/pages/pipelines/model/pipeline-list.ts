@@ -192,8 +192,8 @@ export class PipelineList {
           );
           const data = state.data as PipelineJobSummaries | undefined;
           return active ||
-            Object.values(data ?? {}).some((jobs) =>
-              jobs?.some((job) => isPipelineActive(job.status)),
+            Object.values(data ?? {}).some((run) =>
+              run?.jobs.some((job) => isPipelineActive(job.status)),
             )
             ? 5000
             : 30_000;

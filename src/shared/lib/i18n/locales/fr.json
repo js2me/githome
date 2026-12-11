@@ -759,7 +759,6 @@
   "pipelines.loadMore": "Charger la suite ({{v1}})",
   "pipelines.loadMoreOf": "Charger la suite ({{v1}} sur {{v2}})",
   "pipelines.loadingJobs": "Chargement des tâches…",
-  "pipelines.lastSuccessfulJob": "Dernière tâche réussie — {{name}}",
   "pipelines.loadingLog": "Chargement du journal…",
   "pipelines.loadingPipelines": "Chargement des pipelines…",
   "pipelines.log": "Journal",

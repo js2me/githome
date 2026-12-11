@@ -15,26 +15,55 @@ export async function checkPipelineKeyboard({ page, base, check }) {
     await page.setViewport({ width: 1280, height: 350 });
     await page.goto(`${base}/repository/1/pipelines`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.pipeline-run:nth-child(2) .pipeline-open', options);
-    const battery = '.pipeline-run:first-child .pipeline-job-battery';
-    const segments = `${battery} .pipeline-job-battery-segment`;
-    await page.waitForSelector(`${segments}[data-tone="neutral"]`, options);
-    assert.deepEqual(await page.$$eval(segments, items =>
-      items.map(item => [item.getAttribute('data-tone'), item.style.flexGrow])),
-    [['success', '2'], ['manual', '1'], ['neutral', '1']]);
-    const widths = await page.$$eval(segments, items => items.map(item => item.getBoundingClientRect().width));
-    assert.ok(Math.abs(widths[0] - 2 * widths[1]) < 1, 'segment widths should follow job counts');
-    assert.ok(Math.abs(widths[1] - widths[2]) < 1);
-    assert.equal(await page.$eval(`${battery} .pipeline-job-battery-last-success`, element =>
-      element.textContent.trim()), 'lint');
-    assert.ok(await page.$eval(`${battery} .pipeline-job-battery-strip`, element =>
-      element.getBoundingClientRect().height <= 8));
-    await page.click(battery);
+    const chain = '.pipeline-run:first-child .pipeline-stage-chain';
+    const nodes = `${chain} .pipeline-stage-chain-node`;
+    const overflow = `${chain} .pipeline-stage-chain-overflow`;
+    await page.waitForSelector(overflow, options);
+    assert.deepEqual(await page.$$eval(nodes, items => items.map(item => item.title.split(' — ')[0])),
+      ['test', 'deploy-front', 'verify', 'package', '+2 (publish, notify)']);
+    assert.equal(await page.$eval(overflow, node => node.textContent.trim()), '+2');
+    assert.match(await page.$eval(overflow, node => node.style.background), /conic-gradient\(var\(--compact-stage-waiting\) 0% 50%, var\(--compact-stage-failed\) 50% 100%\)/);
+    assert.match(await page.$eval(nodes, node => node.style.background), /conic-gradient\(var\(--compact-stage-success\) 0% 66\.666\d+%, var\(--compact-stage-manual\) 66\.666\d+% 100%\)/);
+    assert.equal(await page.$eval(`${nodes}:nth-child(2)`, node => node.style.background), 'var(--compact-stage-waiting)');
+    assert.match(await page.$eval(nodes, node => node.style.getPropertyValue('--stage-blend')),
+      /color-mix\(in oklab, var\(--compact-stage-success\), var\(--compact-stage-manual\) 33\.333\d+%\)/);
+    assert.equal(await page.$eval(overflow, node => node.style.getPropertyValue('--stage-blend')),
+      'color-mix(in oklab, var(--compact-stage-waiting), var(--compact-stage-failed) 50%)');
+    const outlines = await page.$$eval(nodes, items => items.map(node => getComputedStyle(node).boxShadow));
+    assert.ok(outlines.every(outline => outline.includes('2px inset')));
+    assert.notEqual(outlines[0], outlines[1]);
+    const animations = () => page.$$eval(nodes, items =>
+      items.map(node => getComputedStyle(node, '::after').animationName));
+    assert.deepEqual(await animations(), ['none', 'none', 'none', 'ping', 'none']);
+    assert.equal(await page.$eval(`${nodes}[data-running]`, node => getComputedStyle(node, '::after').animationDuration),
+      '1s');
+    const runningOverflow = '.pipeline-run:nth-child(2) .pipeline-stage-chain-overflow[data-running]';
+    await page.waitForSelector(runningOverflow, options);
+    assert.equal(await page.$eval(runningOverflow, node => getComputedStyle(node, '::after').animationName),
+      'ping');
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    assert.deepEqual(await animations(), ['none', 'none', 'none', 'none', 'none']);
+    await page.emulateMediaFeatures([]);
+    await page.setViewport({ width: 390, height: 700 });
+    assert.ok(await page.$$eval(nodes, items => {
+      const rects = items.map(item => item.getBoundingClientRect());
+      return rects.every((rect, index) =>
+        rect.width === rect.height && rect.y + rect.height / 2 === rects[0].y + rects[0].height / 2 &&
+        (!index || rect.x > rects[index - 1].right));
+    }), 'nodes should stay circular and horizontal on mobile');
+    await page.setViewport({ width: 1280, height: 350 });
+    for (const selector of [chain, '.pipeline-run:nth-child(2) .pipeline-stage-chain']) {
+      assert.deepEqual(await page.$$eval(`${selector} .pipeline-stage-chain-job`, items =>
+        items.map(item => [item.textContent.trim(), item.style.color])),
+      [['package', 'var(--compact-stage-running)']]);
+    }
+    await page.click(chain);
     await page.waitForSelector(dialog, options);
     assert.match(await page.$eval(`${dialog} h2`, title => title.textContent), /#4821/);
     await page.keyboard.press('Escape');
     await page.waitForSelector(dialog, { hidden: true, timeout: 5000 });
     await page.evaluate(() => document.activeElement?.blur());
-    check('the compact job battery shows proportional segments and opens its pipeline', true);
+    check('the stage chain shows proportional sectors in stage order and opens its pipeline', true);
     await expectRowFocus('ArrowDown', 0);
     await expectRowFocus('ArrowUp', 0);
     await expectRowFocus('ArrowDown', 1);

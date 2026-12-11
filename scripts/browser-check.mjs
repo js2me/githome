@@ -1049,12 +1049,19 @@ const route = (url, postData, token, method) => {
     if (query?.includes('query PipelineJobSummaries') && variables.path === 'group/alpha') {
       const runs = Object.entries(variables).filter(([key]) => key.startsWith('run'));
       return { data: { project: Object.fromEntries(runs.map(([key, id]) => [
-        key, { jobs: {
+        key, { stages: {
+          nodes: ['test', 'deploy-front', 'verify', 'package', 'publish', 'notify'].map(name => ({ name })),
+          pageInfo: { hasNextPage: false, endCursor: null },
+        }, jobs: {
           nodes: [
-            { id: 'gid://gitlab/Ci::Build/401', name: 'lint', status: 'SUCCESS', finishedAt: '2026-12-10T13:00:00Z' },
-            { id: 'gid://gitlab/Ci::Build/402', name: 'deploy-dev', status: 'MANUAL', stage: { name: 'deploy-front' } },
-            { id: 'gid://gitlab/Ci::Build/403', name: 'deploy-prod', status: id.endsWith('/4821') ? 'SUCCESS' : 'MANUAL', finishedAt: '2026-12-10T12:00:00Z' },
             { id: 'gid://gitlab/Ci::Build/404', name: 'verify-prod', status: 'SKIPPED', stage: { name: 'verify' } },
+            { id: 'gid://gitlab/Ci::Build/401', name: 'lint', status: 'SUCCESS', finishedAt: '2026-12-10T13:00:00Z', stage: { name: 'test' } },
+            { id: 'gid://gitlab/Ci::Build/402', name: 'deploy-dev', status: 'MANUAL', stage: { name: 'test' } },
+            { id: 'gid://gitlab/Ci::Build/403', name: 'deploy-prod', status: id.endsWith('/4821') ? 'SUCCESS' : 'MANUAL', finishedAt: '2026-12-10T12:00:00Z', stage: { name: 'test' } },
+            { id: 'gid://gitlab/Ci::Build/405', name: 'publish', status: 'PENDING', stage: { name: 'deploy-front' } },
+            { id: 'gid://gitlab/Ci::Build/406', name: 'package', status: 'RUNNING', startedAt: '2026-12-10T13:15:00Z', stage: { name: 'package' } },
+            { id: 'gid://gitlab/Ci::Build/407', name: 'publish-artifact', status: 'PENDING', stage: { name: 'publish' } },
+            { id: 'gid://gitlab/Ci::Build/408', name: 'notify', status: id.endsWith('/4821') ? 'FAILED' : 'RUNNING', startedAt: '2026-12-10T13:10:00Z', finishedAt: id.endsWith('/4821') ? '2026-12-10T13:20:00Z' : null, stage: { name: 'notify' } },
           ],
           pageInfo: { hasNextPage: false, endCursor: null },
         } },

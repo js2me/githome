@@ -11,29 +11,29 @@ import {
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { type MessageKey, t } from '@/shared/lib/i18n';
+import {
+  pipelineStatusColors,
+  pipelineStatusTone,
+} from '../model/pipeline-status-tone';
 
 interface StatusAppearance {
   labelKey: MessageKey;
   icon: typeof Clock;
-  color?: string;
 }
 
-const waiting = { icon: Clock, color: 'text-[var(--color-pipeline-waiting)]' };
+const waiting = { icon: Clock };
 const statuses: Record<string, StatusAppearance> = {
   success: {
     labelKey: 'pipelines.passed',
     icon: CircleCheckFill,
-    color: 'text-[var(--color-success-fg)]',
   },
   failed: {
     labelKey: 'pipelines.failed',
     icon: CircleXmarkFill,
-    color: 'text-[var(--color-danger-fg)]',
   },
   running: {
     labelKey: 'pipelines.running',
     icon: CircleDashed,
-    color: 'text-[var(--color-accent-blue)]',
   },
   canceled: {
     labelKey: 'pipelines.canceled',
@@ -50,12 +50,10 @@ const statuses: Record<string, StatusAppearance> = {
   manual: {
     labelKey: 'pipelines.manual',
     icon: CirclePause,
-    color: 'text-[var(--color-pipeline-manual)]',
   },
   blocked: {
     labelKey: 'pipelines.blocked',
     icon: CirclePause,
-    color: 'text-[var(--color-pipeline-blocked)]',
   },
   created: {
     labelKey: 'pipelines.created',
@@ -106,8 +104,8 @@ export const PipelineStatus = observer(
     compact?: boolean;
   }) => {
     const appearance = statuses[status];
-    const { icon: Icon = CircleDashed, color = 'text-fg-muted' } =
-      appearance ?? {};
+    const Icon = appearance?.icon ?? CircleDashed;
+    const color = pipelineStatusColors[pipelineStatusTone(status)];
     const label = pipelineStatusLabel(status);
 
     const spinning = status === 'running' || status === 'canceling';
@@ -127,7 +125,8 @@ export const PipelineStatus = observer(
           role="img"
           aria-label={label}
           title={label}
-          className={`grid shrink-0 place-items-center rounded-full bg-current/10 ${color} ${compact ? 'size-3.5' : 'size-6'} ${spinning ? '' : `${borderWidth} border-current`}`}
+          className={`grid shrink-0 place-items-center rounded-full bg-current/10 ${compact ? 'size-3.5' : 'size-6'} ${spinning ? '' : `${borderWidth} border-current`}`}
+          style={{ color }}
         >
           {spinning ? (
             spinner
@@ -170,7 +169,8 @@ export const PipelineStatus = observer(
 
     return (
       <span
-        className={`inline-flex min-w-0 items-center gap-1.5 font-semibold text-xs ${color}`}
+        className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-xs"
+        style={{ color }}
       >
         {spinning ? (
           <span className="grid size-4 shrink-0">{spinner}</span>
