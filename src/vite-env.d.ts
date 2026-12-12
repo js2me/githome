@@ -10,6 +10,8 @@ interface ImportMeta {
 }
 
 interface GithomeDesktopApi {
+  localCloning?: import('./shared/lib/local-copies/clone').LocalCloningApi;
+  localCopies?: import('./shared/lib/local-copies/types').LocalCopiesApi;
   platform: NodeJS.Platform;
   subscribeToSwipe?: (listener: (direction: -1 | 1) => void) => () => void;
   systemLinks?: import('./shared/lib/system-links/types').SystemLinksApi;

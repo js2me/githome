@@ -18,7 +18,7 @@ import type { AiLatestReview } from '@/shared/lib/ai/review-snapshot';
 import type { AiReviewContext } from '@/shared/lib/ai/types';
 import {
   getDiffFileElementId,
-  getDiffFileKey,
+  getReviewFileKey,
 } from '@/shared/lib/diff/diff-search';
 import type { ReviewDiffDrafts } from '@/shared/lib/diff/review-session/drafts';
 import type { ReviewDiffLayout } from '@/shared/lib/diff/review-session/layout';
@@ -514,9 +514,7 @@ export class GitDiffVM extends VM<GitDiffPayload> {
     const activeKeys = new Set<string>();
 
     const models = changes.map((change) => {
-      const key = getDiffFileElementId(
-        getDiffFileKey(change.old_path, change.new_path),
-      );
+      const key = getDiffFileElementId(getReviewFileKey(change));
       activeKeys.add(key);
 
       let model = this.fileModelCache.get(key);

@@ -13,6 +13,8 @@ import { AiDiscussionThread } from '@/shared/ui/git-diff/ai/model/thread';
 import { ReviewTabSession } from '../review-tab-session';
 
 export class MergeRequestTabSession extends ReviewTabSession {
+  localCopyId: string | null = null;
+
   @observableRef private accessor chat:
     | { scope: string; thread: AiDiscussionThread }
     | undefined;

@@ -2,6 +2,7 @@ import {
   CircleArrowDown,
   Code,
   CodePullRequestCheck,
+  Folder,
   Gear,
   Palette,
   Persons,
@@ -21,6 +22,7 @@ import type { LayoutVM } from '../../model/vm';
 import { AppUpdatePanel } from './app-update-panel';
 import { AccountsSettings } from './settings/accounts-settings';
 import { AgentProxySetting } from './settings/agent-proxy/agent-proxy-setting';
+import { CloneDirectorySetting } from './settings/clone-directory-setting';
 import { CodexCliSetting } from './settings/codex-cli-setting';
 import { ReviewSettings } from './settings/review-settings';
 import { SystemLinksSetting } from './settings/system-links-setting';
@@ -46,6 +48,7 @@ const sections = [
     labelKey: 'settings.accounts',
     Icon: Persons,
   },
+  { id: 'localCopies', labelKey: 'localCopies.title', Icon: Folder },
   {
     id: 'integrations',
     labelKey: 'settings.integrations',
@@ -118,6 +121,11 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
               className="grid shrink-0 grid-cols-2 gap-1 border-border-default border-b bg-[var(--glass-control)] p-2 sm:flex sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3 min-[430px]:grid-cols-3"
             >
               {sections
+                .filter(
+                  ({ id }) =>
+                    id !== 'localCopies' ||
+                    appSettings.cloneDirectory.available,
+                )
                 .filter(
                   ({ id }) =>
                     id !== 'integrations' ||
@@ -296,6 +304,10 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
               {section === 'review' && <ReviewSettings model={appSettings} />}
 
               {section === 'accounts' && <AccountsSettings model={model} />}
+
+              {section === 'localCopies' && (
+                <CloneDirectorySetting model={appSettings.cloneDirectory} />
+              )}
 
               {section === 'integrations' && appSettings.codex.available && (
                 <CodexCliSetting model={appSettings.codex} />

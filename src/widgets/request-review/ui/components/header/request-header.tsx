@@ -73,6 +73,7 @@ export const RequestHeader = observer(function RequestHeader({
   provider,
   projectPath,
   actions,
+  branchActions,
   reactions,
   diffStats,
 }: {
@@ -82,6 +83,7 @@ export const RequestHeader = observer(function RequestHeader({
   jira?: JiraLinks;
   projectPath?: ReactNode;
   actions?: ReactNode;
+  branchActions?: ReactNode;
   reactions?: ReactNode;
   diffStats?: ReactNode;
 }) {
@@ -202,6 +204,7 @@ export const RequestHeader = observer(function RequestHeader({
                 label={t('review.copyTargetBranch')}
               />
             </div>
+            {branchActions}
             {jira?.branchIssues.map(({ key, url }) => (
               <a
                 key={key}

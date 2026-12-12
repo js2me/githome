@@ -1,4 +1,5 @@
 import { observer } from 'mobx-react-lite';
+import { LocalChangeCopyControls } from '@/features/local-changes/ui/components/copy-controls';
 import { t } from '@/shared/lib/i18n';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { ReviewCommitPicker } from '@/shared/ui/review-commit-picker/ui';
@@ -21,7 +22,7 @@ export const MrOverviewWorkspace = observer(
     const detail = mrInfo.detailView;
     if (!detail) return null;
     const { mergeRequest } = detail;
-    const { commits } = model;
+    const { commits, localChanges } = model;
     const { selected, selectedId } = commits;
     const displayed = mrInfo.gitDiff.reviewDiff;
     const codeRef =
@@ -33,56 +34,87 @@ export const MrOverviewWorkspace = observer(
 
     return (
       <RequestReview
-        diff={{
-          ...(selectedId
-            ? getGitlabCommitProps(model)
-            : getGitlabReviewProps(model)),
-          fileTreeState: model.reviewSession.fileTree,
-          inlineSearchOnTouch: true,
-        }}
+        diff={
+          localChanges.active
+            ? {
+                revision: `local:${localChanges.selectedId}`,
+                fileTreeState: localChanges.fileTreeState,
+                onSelectFile: model.selectDiffFile,
+                inlineSearchOnTouch: true,
+                diff: {
+                  changes: localChanges.changes,
+                  discussions: [],
+                  canComment: false,
+                  isSubmittingComment: false,
+                  submitCommentError: null,
+                  onAddComment: async () => false,
+                  onClearSubmitError: () => {},
+                },
+              }
+            : {
+                ...(selectedId
+                  ? getGitlabCommitProps(model)
+                  : getGitlabReviewProps(model)),
+                fileTreeState: model.reviewSession.fileTree,
+                inlineSearchOnTouch: true,
+              }
+        }
         mobileFiles={model.mobileFiles}
         filesPane={model.filesPane}
         onAttach={model.attachReviewWorkspace}
         count={
-          selectedId ? commits.changes.length : (displayed?.changes.length ?? 0)
+          localChanges.active
+            ? localChanges.fileCount
+            : selectedId
+              ? commits.changes.length
+              : (displayed?.changes.length ?? 0)
         }
-        codeHref={codeRef ? commits.filesHref(codeRef) : undefined}
+        codeHref={
+          !localChanges.active && codeRef
+            ? commits.filesHref(codeRef)
+            : undefined
+        }
         loading={
-          selectedId
+          !localChanges.active &&
+          (selectedId
             ? commits.query.isLoading || commits.diffQuery.isLoading
-            : detail.isPreparingDiffs
+            : detail.isPreparingDiffs)
         }
         filters={
-          <>
-            <DiffVersionPicker
-              versions={detail.diffVersions}
-              selectedVersionId={detail.selectedDiffVersionId}
-              onSelectVersion={model.selectVersion}
-            />
-            <div className="inline-flex items-center gap-[5px]">
-              <ReviewCommitPicker
-                pickerRef={model.commitPicker}
-                query={commits.query}
-                selected={
-                  selectedId
-                    ? {
-                        sha: selectedId,
-                        label: selected?.short_id,
-                      }
-                    : null
-                }
-                onOpen={() => commits.load()}
-                onReset={() => model.selectCommit(null)}
-              >
-                <MrCommitList
-                  model={commits}
-                  onSelect={model.selectCommit}
-                  inPicker
-                />
-              </ReviewCommitPicker>
-              <MrPipelineLabel model={model.pipelines} />
-            </div>
-          </>
+          localChanges.active ? (
+            <LocalChangeCopyControls model={localChanges} />
+          ) : (
+            <>
+              <DiffVersionPicker
+                versions={detail.diffVersions}
+                selectedVersionId={detail.selectedDiffVersionId}
+                onSelectVersion={model.selectVersion}
+              />
+              <div className="inline-flex items-center gap-[5px]">
+                <ReviewCommitPicker
+                  pickerRef={model.commitPicker}
+                  query={commits.query}
+                  selected={
+                    selectedId
+                      ? {
+                          sha: selectedId,
+                          label: selected?.short_id,
+                        }
+                      : null
+                  }
+                  onOpen={() => commits.load()}
+                  onReset={() => model.selectCommit(null)}
+                >
+                  <MrCommitList
+                    model={commits}
+                    onSelect={model.selectCommit}
+                    inPicker
+                  />
+                </ReviewCommitPicker>
+                <MrPipelineLabel model={model.pipelines} />
+              </div>
+            </>
+          )
         }
         header={<MergeRequestHeader model={model} />}
         panel={model.overviewPanel}

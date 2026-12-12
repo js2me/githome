@@ -1,7 +1,9 @@
 import { BookOpen } from '@gravity-ui/icons';
 import { RouteView, RouteViewGroup } from 'mobx-route/react';
 import { withViewModel } from 'mobx-view-model-react';
+import { LocalCopies } from '@/features/local-copies/ui';
 import { t } from '@/shared/lib/i18n';
+import { localCopiesApi } from '@/shared/lib/local-copies/platform';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
@@ -12,7 +14,7 @@ import { AnalyticsPage } from './components/routes/analytics-page';
 import { EnvironmentPage } from './components/routes/environments/environment-page';
 import { EnvironmentsPage } from './components/routes/environments/environments-page';
 import { ProjectResourcePage } from './components/routes/environments/project-resource-page';
-import { FilesPage } from './components/routes/files-page';
+import { FilesPage, LocalFiles } from './components/routes/files-page';
 import { IssuePage, IssuesPage } from './components/routes/issues-pages';
 import { MergeRequestPage } from './components/routes/merge-request-page';
 import { MergeRequestsPage } from './components/routes/merge-requests-page';
@@ -25,6 +27,15 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
   const connection = model.globals.stores.settings.activeConnection;
   const projectPath = project?.path_with_namespace ?? '';
   const readme = model.readme;
+  const localCopy = localCopiesApi() && model.globals.query.data.localCopy;
+  const localFiles =
+    typeof localCopy === 'string' && connection && model.projectId !== null
+      ? {
+          id: localCopy,
+          connectionId: connection.id,
+          projectId: model.projectId,
+        }
+      : null;
   const copyProjectLink = project?.web_url && (
     <CopyControl
       key={project.web_url}
@@ -36,7 +47,16 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
 
   return (
     <RouteViewGroup suspense fallback={null}>
-      <RouteView route={model.globals.routes.files} view={FilesPage} />
+      <RouteView
+        route={model.globals.routes.files}
+        {...(localFiles
+          ? {
+              children: (
+                <LocalFiles key={JSON.stringify(localFiles)} {...localFiles} />
+              ),
+            }
+          : { view: FilesPage })}
+      />
       <RouteView route={model.globals.routes.versions} view={VersionsPage} />
       <RouteView
         route={model.globals.routes.mergeRequests}
@@ -111,7 +131,16 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                 </article>
               )}
             </div>
-            <RecentActivity />
+            <div className="grid min-w-0 gap-4">
+              {localCopiesApi() && connection && (
+                <LocalCopies
+                  key={`${connection.id}:${project.id}`}
+                  connection={connection}
+                  project={project}
+                />
+              )}
+              <RecentActivity />
+            </div>
           </div>
         )}
       </section>

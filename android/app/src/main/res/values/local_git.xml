@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_git_repository_folder">Repository folder</string>
+    <string name="local_git_folder_prompt">Choose a folder name inside GitHome storage.</string>
+    <string name="local_git_choose_copy">Choose a local copy</string>
+    <string name="local_git_no_copies">Clone a project to add a copy here.</string>
+</resources>

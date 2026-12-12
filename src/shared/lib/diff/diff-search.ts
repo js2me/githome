@@ -1,3 +1,5 @@
+import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
+
 export interface DiffSearchLineEntry {
   rowId: string;
   text: string;
@@ -22,6 +24,11 @@ export interface TextRange {
 
 export const getDiffFileKey = (oldPath: string, newPath: string) =>
   `${oldPath}\0${newPath}`;
+
+export const getReviewFileKey = (change: ReviewFileChange) => {
+  const key = getDiffFileKey(change.old_path, change.new_path);
+  return change.localGroup ? `${change.localGroup}\0${key}` : key;
+};
 
 export const getDiffFileElementId = (fileKey: string) =>
   `diff-file-${encodeURIComponent(fileKey)}`;

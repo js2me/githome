@@ -14,6 +14,8 @@ export interface ReviewFileChange {
   added_lines?: number;
   removed_lines?: number;
   file_hash?: string;
+  localGroup?: 'staged' | 'unstaged';
+  localPreview?: 'loading' | 'conflict' | 'binary' | 'tooLarge' | 'unavailable';
 }
 
 export interface ReviewNoteLinePoint {

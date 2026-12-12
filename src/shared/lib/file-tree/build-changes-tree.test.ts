@@ -17,6 +17,20 @@ const makeChange = (
   ...overrides,
 });
 
+it('keeps staged and unstaged changes to the same file independently selectable', () => {
+  const path = 'cart.ts';
+  const change = { old_path: path, new_path: path };
+  expect(
+    buildChangesTree([
+      makeChange({ ...change, localGroup: 'staged' }),
+      makeChange({ ...change, localGroup: 'unstaged' }),
+    ]),
+  ).toMatchObject([
+    { id: 'staged\0cart.ts\0cart.ts', path },
+    { id: 'unstaged\0cart.ts\0cart.ts', path },
+  ]);
+});
+
 describe('grouped changes tree', () => {
   it('groups files by purpose in review order', () => {
     const paths = [

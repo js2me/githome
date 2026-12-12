@@ -13,6 +13,8 @@ export interface GitLabProjectDC {
   name: string;
   path_with_namespace: string;
   web_url: string;
+  ssh_url_to_repo?: string;
+  forked_from_project?: { id: number } | null;
   avatar_url?: string | null;
   description?: string | null;
   visibility?: GitLabVisibility;

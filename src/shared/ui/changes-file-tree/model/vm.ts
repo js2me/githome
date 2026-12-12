@@ -12,7 +12,7 @@ import type {
   ReviewDiscussion,
   ReviewFileChange,
 } from '@/shared/api/forge/review-contracts';
-import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
+import { getReviewFileKey } from '@/shared/lib/diff/diff-search';
 import { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';
 import {
   buildChangesTree,
@@ -22,7 +22,6 @@ import {
 } from '@/shared/lib/file-tree/build-changes-tree';
 import type { ChangeFileCategory } from '@/shared/lib/file-tree/change-file-category';
 import { estimateChangesFileTreeWidth } from '@/shared/lib/file-tree/changes-file-tree-width';
-import { fontMetricsRevision } from '@/shared/lib/typography/model/font-metrics';
 import {
   getReviewFileGroupLabel,
   reviewFileGroups,
@@ -32,6 +31,7 @@ import {
   type ReviewDiscussionIndex,
 } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
+import { fontMetricsRevision } from '@/shared/lib/typography/model/font-metrics';
 import { VM } from '@/shared/lib/view-models/vm';
 import { changesTreeGrouping } from './grouping-preference';
 import { mountChangesScrollbar } from './scrollbar';
@@ -196,8 +196,7 @@ export class ChangesFileTreeVM extends VM<{
     const index = this.discussionIndex;
     const keys = new Set<string>();
     for (const change of this.payload.changes) {
-      if (index.hasChange(change))
-        keys.add(getDiffFileKey(change.old_path, change.new_path));
+      if (index.hasChange(change)) keys.add(getReviewFileKey(change));
     }
     return keys;
   }

@@ -60,13 +60,22 @@ export const TreeNodeView = observer(
         data-changes-file-id={getChangesTreeFileDataId(node.id)}
         aria-current={isActive || undefined}
         style={style}
-        title={node.path}
+        title={
+          node.change.localGroup
+            ? `${node.path} · ${t(`localCopies.${node.change.localGroup}`)}`
+            : node.path
+        }
         onClick={() => onSelectFile(node.id)}
       >
         <span className="changes-file-tree__row-icon">
           <FileTypeIcon path={node.path} />
         </span>
         <span className="changes-file-tree__row-label">{node.name}</span>
+        {node.change.localGroup && (
+          <span className="shrink-0 text-fg-muted text-xs">
+            {t(`localCopies.group.${node.change.localGroup}`)}
+          </span>
+        )}
         <span className="changes-file-tree__row-stats">
           {node.additions > 0 && (
             <span className="changes-file-tree__stat-added">

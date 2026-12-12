@@ -1,5 +1,5 @@
 import { computed, reaction } from 'mobx';
-import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
+import { getReviewFileKey } from '@/shared/lib/diff/diff-search';
 import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
 import { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';
 import { getChangeCategory } from '@/shared/lib/file-tree/build-changes-tree';
@@ -50,7 +50,7 @@ export class CodeReviewVM extends VM<CodeReviewProps> {
         .filter((change) =>
           this.hiddenCategories.has(getChangeCategory(change, grouping)),
         )
-        .map(({ old_path, new_path }) => getDiffFileKey(old_path, new_path)),
+        .map(getReviewFileKey),
     );
   }
 

@@ -7,6 +7,7 @@ import {
   reaction,
 } from 'mobx';
 import { createRef } from 'yummies/mobx';
+import { LocalChanges } from '@/features/local-changes/model/vm';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import type { GitLabNoteDC, GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { invalidateProjectMergeRequests } from '@/shared/api/gitlab/queries/merge-requests/cache';
@@ -94,6 +95,18 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     this.parentViewModel.globals.navigation.mergeRequests.reviewSession(
       this.reviewTabId,
     );
+  readonly localChanges = new LocalChanges(
+    () => {
+      const { project, mrInfo } = this.parentViewModel;
+      const connection = this.globals.stores.settings.activeConnection;
+      const request = mrInfo.mergeRequestDetail;
+      return project && connection && request
+        ? { project, connection, request }
+        : null;
+    },
+    this.reviewSession,
+    this.unmountSignal,
+  );
   readonly chat = new MrCodexChat(this);
   readonly discussionDiffs = new MergeRequestDiscussionDiffs({
     gitDiff: this.parentViewModel.mrInfo.gitDiff,
@@ -164,16 +177,21 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
 
   @actionBound
   selectFile(fileKey: string) {
+    this.selectDiffFile(fileKey, this.fileNavigation.jumpToFile);
+  }
+
+  @actionBound selectDiffFile(fileKey: string, jump: (key: string) => void) {
     if (!this.mobileFiles.isOpen) {
-      this.fileNavigation.jumpToFile(fileKey);
+      jump(fileKey);
       return;
     }
     this.mobileFiles.close();
-    this.scheduleScroll(() => this.fileNavigation.jumpToFile(fileKey));
+    this.scheduleScroll(() => jump(fileKey));
   }
 
   @actionBound
   selectCommit(commit: string | null) {
+    this.localChanges.deactivate();
     if (this.commitPicker.current) this.commitPicker.current.open = false;
     this.parentViewModel.globals.query.update(
       { view: null, file: null, commit },
@@ -184,6 +202,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
 
   @actionBound
   selectVersion(version: number | null) {
+    this.localChanges.deactivate();
     if (this.commitPicker.current) this.commitPicker.current.open = false;
     this.parentViewModel.globals.query.update(
       { view: null, file: null, commit: null, version },
@@ -194,6 +213,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
 
   @actionBound
   openDiscussionFile(file: string, version: number | null) {
+    this.localChanges.deactivate();
     const { globals } = this.parentViewModel;
     const {
       file: currentFile,
@@ -446,6 +466,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   }
 
   willMount() {
+    this.localChanges.start();
     this.chat.start(this.unmountSignal);
     const info = this.parentViewModel.mrInfo;
     connectReviewShortcuts(document, this.unmountSignal, {

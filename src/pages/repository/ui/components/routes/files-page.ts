@@ -5,3 +5,9 @@ export const FilesPage = lazy(() =>
     default: module.FilesPage,
   })),
 );
+
+export const LocalFiles = lazy(() =>
+  import('../../../pages/local-files/ui').then((module) => ({
+    default: module.LocalFiles,
+  })),
+);

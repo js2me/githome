@@ -1,5 +1,5 @@
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
-import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
+import { getReviewFileKey } from '@/shared/lib/diff/diff-search';
 import { getChangePatchStats } from '@/shared/lib/diff/parse-unified-diff';
 import { isImageChange } from '@/shared/lib/gitlab/diff/is-image-change';
 import {
@@ -181,7 +181,7 @@ export const buildChangesTree = (
 
     current.children.push({
       type: 'file',
-      id: getDiffFileKey(change.old_path, change.new_path),
+      id: getReviewFileKey(change),
       name: fileName,
       path: filePath,
       status: getChangeFileStatus(change),

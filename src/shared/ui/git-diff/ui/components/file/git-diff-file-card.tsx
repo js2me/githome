@@ -194,6 +194,11 @@ export const GitDiffFileCard = observer(({ model }: { model: FileGitDiff }) => {
         </div>
 
         <div className="git-diff-file-meta">
+          {meta.change.localGroup && (
+            <span className="shrink-0 text-fg-muted text-xs">
+              {t(`localCopies.${meta.change.localGroup}`)}
+            </span>
+          )}
           {Math.max(additions, deletions) > 0 && (
             <span className="flex shrink-0 items-center gap-2 font-bold font-mono text-xs">
               {additions > 0 && (

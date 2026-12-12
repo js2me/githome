@@ -170,6 +170,7 @@ export class MergeRequestNavAdapter {
     >,
     mergeRequestIid: number,
     title: string,
+    options?: { localCopyId: string },
   ) {
     const target = { connectionId, projectId: project.id, mergeRequestIid };
     const existing = this.findItem(target);
@@ -187,6 +188,9 @@ export class MergeRequestNavAdapter {
       project.namespace?.kind,
       project.avatar_url,
     );
+    if (options)
+      this.reviewSession(createMergeRequestNavItemId(target)).localCopyId =
+        options.localCopyId;
     this.navigate(payload);
   }
 

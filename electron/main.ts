@@ -11,6 +11,7 @@ import {
   readGitHomeLink,
   isSupportedGitlabLink,
 } from "./system-links/arguments";
+import { setupLocalCopies } from "./local-copies/ipc";
 import { setupSystemLinks } from "./system-links/ipc";
 import { createLinkPlatform } from "./system-links/platform";
 import { SystemLinkRouter } from "./system-links/router";
@@ -208,6 +209,7 @@ if (gotSingleInstanceLock) {
       (url) => shell.openExternal(url),
     );
     linkRouter = router;
+    setupLocalCopies(path.join(app.getPath("userData"), "local-copies.json"), () => mainWindow, () => appOrigin);
     const enqueue = setupSystemLinks(router, () => mainWindow, () => appOrigin);
     const startedWithLink = startupLinks.length > 0;
     let dispatch = Promise.resolve();

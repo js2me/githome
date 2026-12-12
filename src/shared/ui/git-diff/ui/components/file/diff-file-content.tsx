@@ -39,6 +39,15 @@ export const DiffFileContent = observer(({ model }: { model: FileGitDiff }) => {
   }
 
   const renderDiffContent = () => {
+    if (change.localPreview) {
+      const message =
+        change.localPreview === 'loading'
+          ? 'diff.loadingDiff'
+          : change.localPreview === 'conflict'
+            ? 'localCopies.conflictPreview'
+            : (`localCopies.file.${change.localPreview}` as const);
+      return <p className="p-3.5 text-fg-muted text-sm">{t(message)}</p>;
+    }
     if (showTooLargeBanner) {
       return (
         <DiffFileCollapseBanner

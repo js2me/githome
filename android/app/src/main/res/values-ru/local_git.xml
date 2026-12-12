@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_git_repository_folder">Папка для репозиториев</string>
+    <string name="local_git_folder_prompt">Введите имя папки внутри хранилища GitHome.</string>
+    <string name="local_git_choose_copy">Выберите локальную копию</string>
+    <string name="local_git_no_copies">Клонируйте проект, чтобы добавить копию.</string>
+</resources>

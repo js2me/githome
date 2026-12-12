@@ -2,7 +2,7 @@ import { action, actionBound, observable } from 'mobx';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import {
   getDiffFileElementId,
-  getDiffFileKey,
+  getReviewFileKey,
 } from '@/shared/lib/diff/diff-search';
 import {
   getDiffFileScrollOffset,
@@ -133,8 +133,8 @@ export class ActiveDiffFile {
     }
 
     const keysById = new Map(
-      changes.map(({ old_path, new_path }) => {
-        const key = getDiffFileKey(old_path, new_path);
+      changes.map((change) => {
+        const key = getReviewFileKey(change);
         return [getDiffFileElementId(key), key];
       }),
     );

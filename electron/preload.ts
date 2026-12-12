@@ -3,7 +3,28 @@ import type { GitHomeAgentProxyApi } from "../src/shared/lib/agent-proxy/types";
 import type { AiTurnEvent, GitHomeAiApi } from "../src/shared/lib/ai/types";
 import type { AppUpdateState } from "../src/shared/lib/app-update/types";
 
+import type { LocalCloningApi } from "../src/shared/lib/local-copies/clone";
+import type { LocalCopiesApi } from "../src/shared/lib/local-copies/types";
+
+const localCopies: LocalCopiesApi = {
+  choose: (scope) => ipcRenderer.invoke("local-copies:choose", scope),
+  remember: (id) => ipcRenderer.invoke("local-copies:remember", id),
+  forget: (id) => ipcRenderer.invoke("local-copies:forget", id),
+  list: (scope) => ipcRenderer.invoke("local-copies:list", scope),
+  inspect: (id) => ipcRenderer.invoke("local-copies:inspect", id),
+  files: (id) => ipcRenderer.invoke("local-copies:files", id),
+  readFile: (id, path) => ipcRenderer.invoke("local-copies:readFile", id, path),
+  changes: (id) => ipcRenderer.invoke("local-copies:changes", id),
+  diff: (id, change, checkout) => ipcRenderer.invoke("local-copies:diff", id, change, checkout),
+};
+
 contextBridge.exposeInMainWorld("githomeDesktop", {
+  localCopies,
+  localCloning: {
+    getDirectory: () => ipcRenderer.invoke("local-copies:getCloneDirectory"),
+    chooseDirectory: () => ipcRenderer.invoke("local-copies:chooseCloneDirectory"),
+    clone: (request) => ipcRenderer.invoke("local-copies:cloneRepository", request),
+  } satisfies LocalCloningApi,
   platform: process.platform,
   ...(process.platform === "darwin" && {
     subscribeToSwipe: (listener: (direction: -1 | 1) => void) => {

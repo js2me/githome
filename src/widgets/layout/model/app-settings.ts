@@ -36,6 +36,7 @@ import {
 import type { Globals } from '@/shared/model/globals';
 import { AppUpdates } from './app-updates';
 import { AgentProxySettings } from './integrations/agent-proxy-settings';
+import { CloneDirectorySettings } from './integrations/clone-directory-settings';
 import { CodexCliSettings } from './integrations/codex-cli-settings';
 
 export type SettingsSection =
@@ -43,6 +44,7 @@ export type SettingsSection =
   | 'code'
   | 'review'
   | 'accounts'
+  | 'localCopies'
   | 'integrations'
   | 'updates';
 
@@ -55,6 +57,7 @@ export class AppSettings {
     if (this.section === 'integrations' && section !== this.section)
       this.agentProxy.close();
     this.section = section;
+    if (section === 'localCopies') void this.cloneDirectory.load();
     if (section === 'integrations') {
       void this.codex.check();
       void this.codex.workspaceCleanup.load();
@@ -137,6 +140,7 @@ export class AppSettings {
   readonly updates = new AppUpdates();
   readonly codex = new CodexCliSettings();
   readonly agentProxy: AgentProxySettings;
+  readonly cloneDirectory = new CloneDirectorySettings();
   readonly themeOptions: {
     id: ThemePreference;
     labelKey: MessageKey;

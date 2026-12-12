@@ -1,6 +1,6 @@
 import { actionBound, compareShallow, computed, observableRef } from 'mobx';
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
-import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
+import { getReviewFileKey } from '@/shared/lib/diff/diff-search';
 import {
   getChangePatchStats,
   getUnifiedDiffStats,
@@ -50,7 +50,7 @@ export class FileGitDiffMeta {
 
   @computed
   get isImage() {
-    return isImageChange(this.change);
+    return !this.change.localGroup && isImageChange(this.change);
   }
 
   @actionBound
@@ -58,6 +58,7 @@ export class FileGitDiffMeta {
     const prev = this.change;
 
     if (
+      !change.localGroup &&
       prev.old_path === change.old_path &&
       prev.new_path === change.new_path &&
       prev.diff?.trim() &&
@@ -72,7 +73,7 @@ export class FileGitDiffMeta {
 
   @computed
   get fileKey() {
-    return getDiffFileKey(this.change.old_path, this.change.new_path);
+    return getReviewFileKey(this.change);
   }
 
   @computed
