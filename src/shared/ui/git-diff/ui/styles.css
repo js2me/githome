@@ -642,9 +642,55 @@
   }
 
   .git-diff-body-scroll {
+    --diff-row-gutter: 0px;
     --diff-old-line-width: 32px;
     --diff-new-line-width: 32px;
     --diff-prefix-width: 14px;
+  }
+
+  /* Share the number cell so stacked avatars contribute to the row height. */
+  .git-diff-body-scroll .git-diff-line-thread-avatars {
+    position: static;
+    grid-area: 1 / 1;
+    place-self: center;
+    transform: none;
+  }
+
+  .git-diff-body-scroll .git-diff-line-thread-avatars + .git-diff-line-num {
+    grid-area: 1 / 1;
+    color: transparent;
+  }
+
+  .git-diff-body-scroll[data-diff-side='new'] .git-diff-line-thread-avatars {
+    grid-column: 2;
+  }
+
+  .git-diff-body-scroll[data-diff-side='new']
+    .git-diff-line-thread-avatars + .git-diff-line-num + .git-diff-line-num {
+    grid-area: 1 / 2;
+    color: transparent;
+  }
+
+  .git-diff-body-scroll:not([data-diff-side]) .git-diff-line-thread-avatars + .git-diff-line-num {
+    --diff-action-offset: var(--diff-old-line-width);
+  }
+
+  /* New and deleted files only have one number column. */
+  .git-diff-body-scroll[data-diff-side] .git-diff-line-thread-avatars:has(+ .git-diff-line-num .git-diff-comment-button) {
+    padding-bottom: 22px;
+  }
+
+  .git-diff-body-scroll[data-diff-side] .git-diff-line-thread-avatars + .git-diff-line-num .git-diff-comment-button {
+    top: calc(100% - 10px);
+  }
+
+  .git-diff-body-scroll .git-diff-comment-button {
+    right: auto;
+    left: calc(var(--diff-action-offset, 0px) + 22px);
+  }
+
+  .git-diff-body-scroll .git-diff-ai-button {
+    left: var(--diff-action-offset, 0px);
   }
 
   .git-diff-body-scroll[data-diff-side='new'] {

@@ -44,6 +44,7 @@ export const DiffRenderWindow = memo(
       const measure =
         wrap ||
         row.type !== 'line' ||
+        row.threadsCount > 0 ||
         index === formIndex ||
         (aiAnchor !== undefined && row.lineKey === aiAnchor) ||
         virtualizer.itemSizeCache.has(key);
