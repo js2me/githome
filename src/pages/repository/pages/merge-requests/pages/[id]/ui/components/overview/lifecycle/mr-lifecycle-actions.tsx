@@ -1,4 +1,3 @@
-import { Xmark } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { useId } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -41,16 +40,6 @@ export const MrLifecycleActions = observer(
             {t('review.draft')}
           </label>
         )}
-        <button
-          type="button"
-          className={actionClass}
-          aria-haspopup="dialog"
-          disabled={busy}
-          onClick={model.showCloseMrDialog}
-        >
-          <Xmark aria-hidden className="size-3.5" />
-          {t(action === 'close' ? 'review.closing' : 'common.close')}
-        </button>
         <GlassDialog
           ref={model.closeMrDialog}
           aria-labelledby={titleId}

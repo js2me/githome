@@ -62,7 +62,6 @@ interface JiraLinks {
     url?: string;
     offset: number;
   }[];
-  jiraProjects: ReadonlyMap<string, string>;
   branchIssues: readonly { key: string; url: string }[];
 }
 
@@ -73,6 +72,7 @@ export const RequestHeader = observer(function RequestHeader({
   provider,
   projectPath,
   actions,
+  trailingActions,
   branchActions,
   reactions,
   diffStats,
@@ -83,6 +83,7 @@ export const RequestHeader = observer(function RequestHeader({
   jira?: JiraLinks;
   projectPath?: ReactNode;
   actions?: ReactNode;
+  trailingActions?: ReactNode;
   branchActions?: ReactNode;
   reactions?: ReactNode;
   diffStats?: ReactNode;
@@ -103,7 +104,7 @@ export const RequestHeader = observer(function RequestHeader({
 
   const toolbarReactions = provider === 'GitLab' ? reactions : null;
   const toolbar =
-    toolbarReactions || actions || mr.web_url || jira?.jiraProjects.size ? (
+    toolbarReactions || actions || trailingActions || mr.web_url ? (
       <div className="flex max-w-full flex-wrap items-center gap-1.5">
         {toolbarReactions && (
           <div className="me-2.5 min-w-0">{toolbarReactions}</div>
@@ -117,27 +118,6 @@ export const RequestHeader = observer(function RequestHeader({
             showLabel={provider === 'GitLab'}
           />
         )}
-        {Array.from(jira?.jiraProjects ?? [], ([url, projectKey]) => (
-          <a
-            key={url}
-            className={cn(actionClass, 'max-w-full no-underline')}
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={t('review.openProjectInJira', {
-              v1: projectKey,
-            })}
-            title={t('review.openProjectInJira', { v1: projectKey })}
-          >
-            <span className="truncate">Jira · {projectKey}</span>
-            <ArrowUpRightFromSquare
-              aria-hidden="true"
-              width={14}
-              height={14}
-              className="shrink-0"
-            />
-          </a>
-        ))}
         {provider === 'GitHub' && mr.web_url && (
           <a
             className={cn(actionClass, 'no-underline')}
@@ -151,6 +131,7 @@ export const RequestHeader = observer(function RequestHeader({
             <ArrowUpRightFromSquare aria-hidden="true" width={14} height={14} />
           </a>
         )}
+        {trailingActions}
       </div>
     ) : null;
 

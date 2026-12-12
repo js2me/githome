@@ -13,6 +13,7 @@ import { VM } from '@/shared/lib/view-models/vm';
 export type SelectOption = {
   id: string;
   label: ReactNode;
+  ariaLabel?: string;
   icon?: ReactNode;
   selected?: boolean;
   separatorBefore?: boolean;

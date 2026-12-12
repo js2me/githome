@@ -414,6 +414,14 @@ const branchIssue = 'NOVASUP-1216';
 const unlinkedIssue = 'NOVASUP-1217';
 const unlinkedTitle = `${unlinkedIssue}: Refresh the preview`;
 const issueUrl = key => jiraBrowseUrl + key;
+
+async function openMrActions(page, header) {
+  const trigger = `${header} summary::-p-text(Действия)`;
+  await page.waitForSelector(trigger, { visible: true, timeout: 5000 });
+  await page.focus(trigger);
+  if (!await page.$eval(trigger, summary => summary.parentElement.open))
+    await page.keyboard.press('Enter');
+}
 const externalIssueHtml = key =>
   `<a data-reference-type="external_issue" data-external-issue="${key}" href="${issueUrl(key)}">${key}</a>`;
 const imageMr = {
@@ -4425,14 +4433,14 @@ try {
     `${overview} a[href="${issueUrl(branchIssue)}"]`,
     `${overview} a[href="${jiraProjectUrl}"]`,
   ];
-  await Promise.all(links.map(selector => page.waitForSelector(selector, { visible: true, timeout: 5000 })));
+  await Promise.all(links.slice(0, 2).map(selector => page.waitForSelector(selector, { visible: true, timeout: 5000 })));
   check('MR heading preserves the title and links only its Jira issue key',
     await page.$eval(links[0], (link, issue, title) =>
       link.innerText.trim() === issue && link.closest('h1').innerText.trim() === title, titleIssue, imageMr.title));
-  check('branch-only Jira issue and project have separate links in the overview',
+  check('the branch Jira issue stays inline while the project link is in Actions',
     await page.$eval(links[1], (link, issue) =>
-      link.innerText.includes(issue) && !link.closest('h1, button'), branchIssue) &&
-    await page.$eval(links[2], link => !link.closest('h1, button')));
+      link.innerText.includes(issue) && !link.closest('h1, button, details'), branchIssue) &&
+    await page.$eval(links[2], link => link.closest('details')?.open === false));
 
   const controls = await page.$$(`${overview} :is(a[href], button:enabled)`);
   await controls[0].focus();
@@ -4442,9 +4450,15 @@ try {
     const focused = await page.evaluate(selectors =>
       selectors.find(selector => document.activeElement?.matches(selector)), links);
     if (focused) visited.add(focused);
-    if (visited.size === links.length) break;
+    if (visited.size === 2) break;
   }
-  check('Tab reaches the Jira links in the title and overview', visited.size === links.length);
+  check('Tab reaches the Jira issue links in the title and branch row', visited.size === 2);
+  await openMrActions(page, overview);
+  await page.waitForSelector(links[2], { visible: true, timeout: 5000 });
+  await page.keyboard.press('Tab');
+  check('the Jira project link is keyboard accessible in Actions',
+    await page.evaluate(selector => document.activeElement?.matches(selector), links[2]));
+  await page.keyboard.press('Escape');
 
   for (const [label, branch] of [
     ['Скопировать исходную ветку', imageMr.source_branch],
@@ -4461,6 +4475,7 @@ try {
   const viewport = page.viewport();
   try {
     await page.setViewport({ ...viewport, width: 320 });
+    await openMrActions(page, overview);
     check('MR state and actions including Jira fit without overlap at 320px',
       await page.$eval(overview, (header, projectUrl) => {
         const title = header.querySelector('[data-mr-state="opened"]');
@@ -4483,6 +4498,7 @@ try {
             (rect.left >= label.right || rect.right <= label.left || rect.top >= label.bottom || rect.bottom <= label.top);
         });
       }, jiraProjectUrl));
+    await page.keyboard.press('Escape');
   } finally {
     await page.setViewport(viewport);
   }
@@ -5969,7 +5985,8 @@ try {
   { timeout: 5000 }, header, state);
 
   await page.goto(BASE + '/repository/1/merge-requests/11', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector(close);
+  await openMrActions(page, header);
+  await page.waitForSelector(close, { visible: true });
   check('draft stripe spans the repository path, title, and branch row',
     await page.$eval(`${header} [data-mr-state="draft"]`, title => {
       const label = title.querySelector('[data-mr-status-label]');
@@ -5992,6 +6009,7 @@ try {
   await page.locator(`${header} dialog ::-p-aria([name="Отмена"][role="button"])`).click();
   await page.waitForSelector(`${header} dialog[open]`, { hidden: true });
   check('Cancel does not close the MR', closeWrites.length === 0);
+  await openMrActions(page, header);
   await page.click(close);
   await page.locator(`${header} dialog ::-p-aria([name="Закрыть мерж-реквест"][role="button"])`).click();
   await waitForState('Закрыт');

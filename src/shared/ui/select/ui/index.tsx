@@ -145,6 +145,7 @@ export const Select = withPropsViewModel(SelectVM, ({ model }) => {
                   {'href' in option ? (
                     <a
                       className={controlClass}
+                      aria-label={option.ariaLabel}
                       aria-current={option.selected || undefined}
                       href={option.href}
                       target={option.target}

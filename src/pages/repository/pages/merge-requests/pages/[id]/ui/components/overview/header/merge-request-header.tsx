@@ -1,12 +1,11 @@
 import { observer } from 'mobx-react-lite';
 import { LocalChangesToggle } from '@/features/local-changes/ui';
-import { CloneMergeRequest } from '@/features/local-cloning/ui';
-import { localCloningApi } from '@/shared/lib/local-copies/platform';
 import { RequestHeader } from '@/widgets/request-review/ui/components/header/request-header';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrLifecycleActions } from '../lifecycle/mr-lifecycle-actions';
 import { MergeRequestDiffStats } from './merge-request-diff-stats';
 import { MergeRequestReactions } from './merge-request-reactions';
+import { MrActionsMenu } from './mr-actions-menu';
 
 export const MergeRequestHeader = observer(
   ({ model }: { model: MergeRequestDetailVM }) => {
@@ -31,23 +30,18 @@ export const MergeRequestHeader = observer(
         }
         branchActions={<LocalChangesToggle model={model.localChanges} />}
         actions={
-          <>
-            {localCloningApi() &&
-              project &&
-              connection &&
-              mergeRequest.source_project_id !== null && (
-                <CloneMergeRequest
-                  key={`${connection.id}:${project.id}:${mergeRequest.iid}`}
-                  project={project}
-                  connection={connection}
-                  request={mergeRequest}
-                />
-              )}
-            <MrLifecycleActions
-              key={`lifecycle-${mergeRequest.web_url}`}
-              model={model}
-            />
-          </>
+          <MrLifecycleActions
+            key={`lifecycle-${mergeRequest.web_url}`}
+            model={model}
+          />
+        }
+        trailingActions={
+          <MrActionsMenu
+            key={`${connection?.id}:${model.parentViewModel.projectId}:${mergeRequest.iid}`}
+            context={project && connection ? { project, connection } : null}
+            detail={model}
+            request={mergeRequest}
+          />
         }
       />
     );
