@@ -108,7 +108,7 @@ jobs:
 
       - name: Package desktop app
         if: matrix.platform != 'mac'
-        run: pnpm package:${{ matrix.platform }}
+        run: pnpm package:${{ matrix.platform }} --x64 --arm64
 
       - name: Package macOS app
         if: matrix.platform == 'mac'

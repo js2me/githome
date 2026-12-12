@@ -34,9 +34,9 @@
 
 | Платформа | Файл |
 | --- | --- |
-| Linux | `.deb` для Debian и Ubuntu или `.AppImage` |
-| macOS | `.dmg` |
-| Windows | `.exe` |
+| Linux | `.deb` для Debian и Ubuntu или `.AppImage`. Для ARM64 выберите файл с `arm64` в имени |
+| macOS | Универсальный `.dmg` для Intel и Apple Silicon |
+| Windows | Один `.exe` для x64 и ARM64 |
 | Android 7.0 и новее | `.apk` |
 
 ## Первый запуск
