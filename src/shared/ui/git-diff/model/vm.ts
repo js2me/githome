@@ -345,14 +345,18 @@ export class GitDiffVM extends VM<GitDiffPayload> {
       return true;
     });
 
-  placeReviewedStack(fileKey: string) {
+  placeReviewedStack(fileKey: string, keepNextFilePosition = false) {
     this.reviewedStackAnchor = fileKey;
     const file = document.getElementById(getDiffFileElementId(fileKey));
-    const rect = file?.querySelector('header')?.getBoundingClientRect();
+    const header = file?.querySelector('header');
+    const rect = header?.getBoundingClientRect();
     const top =
       rect && rect.bottom > 0 && rect.top < window.innerHeight
         ? Math.max(0, rect.top)
         : null;
+    const stickyTop = header
+      ? parseFloat(getComputedStyle(header).top) || 0
+      : 0;
     const transferFocus = file?.contains(document.activeElement);
     const previousStack =
       file?.parentElement?.querySelector<HTMLDetailsElement>(
@@ -370,13 +374,21 @@ export class GitDiffVM extends VM<GitDiffPayload> {
       const summary = stack?.querySelector('summary');
       // The user can reopen an existing stack before the next frame.
       if (!stack || !summary || stack.open) return;
-      const offset =
-        top === null ? 0 : summary.getBoundingClientRect().top - top;
-      if (offset) {
-        window.scrollBy({
-          top: offset,
-          behavior: 'instant',
-        });
+      if (top !== null) {
+        const summaryTop = summary.getBoundingClientRect().top;
+        const nextFile = keepNextFilePosition
+          ? stack.parentElement?.querySelector<HTMLElement>(
+              ':scope > [data-diff-reviewed-stack] ~ article:not([data-diff-in-reviewed-stack])',
+            )
+          : null;
+        // Keep the next header in place while leaving the summary below the toolbar.
+        const offset = nextFile
+          ? Math.min(
+              nextFile.getBoundingClientRect().top + nextFile.clientTop - top,
+              summaryTop - stickyTop,
+            )
+          : summaryTop - top;
+        if (offset) window.scrollBy({ top: offset, behavior: 'instant' });
       }
       if (transferFocus) summary.focus({ preventScroll: true });
     });

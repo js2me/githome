@@ -50,7 +50,7 @@ export class FileGitDiffContent extends DisposableModel {
       (source || !this.file.comments.isEditingComment)
     ) {
       if (source === true)
-        this.file.parent.placeReviewedStack(this.file.fileKey);
+        this.file.parent.placeReviewedStack(this.file.fileKey, true);
       this.moveToReviewedStack();
     } else if (!reviewed && this.isInReviewedStack) {
       this.isInReviewedStack = false;
