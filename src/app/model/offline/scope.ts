@@ -2,6 +2,7 @@ import type { QueryKey } from '@tanstack/query-core';
 import type { ForgeConnection } from '@/shared/api/forge/connection';
 
 const gitlabResources = new Set([
+  'gitlab-avatar',
   'gitlab-markdown',
   'gitlab-current-user',
   'gitlab-project-details',

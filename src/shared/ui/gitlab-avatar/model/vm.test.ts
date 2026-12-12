@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { onlineManager } from '@tanstack/query-core';
+import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import type { Globals } from '@/shared/model/globals';
@@ -28,11 +31,17 @@ const mount = (payload: Partial<GitlabAvatarPayload>) => {
 };
 
 beforeEach(() => {
+  queryClient.mount();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
 });
 afterEach(() => {
   model?.unmount();
+  queryClient.unmount();
+  queryClient.clear();
+  onlineManager.setOnline(true);
+  vi.restoreAllMocks();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -114,4 +123,58 @@ describe('GitLab account avatars', () => {
     model.handleImageError();
     expect(model.displaySrc).toBeNull();
   });
+});
+
+it('shares GitLab avatars on Android and shows them again without a connection', async () => {
+  vi.stubEnv('DEV', false);
+  vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+  fetchMock.mockResolvedValueOnce(
+    new Response(new Blob(['photo'], { type: 'image/png' })),
+  );
+  mount({});
+  await vi.waitFor(() => expect(model.displaySrc).toMatch(/^blob:/));
+  const previous = model.displaySrc;
+  model.unmount();
+  onlineManager.setOnline(false);
+  mount({});
+  expect(model.displaySrc).toMatch(/^blob:/);
+  expect(model.displaySrc).not.toBe(previous);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('reloads a failed GitLab avatar when connectivity returns without remounting', async () => {
+  vi.stubEnv('DEV', true);
+  fetchMock
+    .mockResolvedValueOnce(
+      new Response('<html>sign in</html>', {
+        headers: { 'Content-Type': 'text/html' },
+      }),
+    )
+    .mockResolvedValueOnce(new Response(new Blob(['photo'])));
+  mount({});
+  await vi.waitFor(() =>
+    expect(model.displaySrc).toBe('https://git.test/uploads/avatar.png'),
+  );
+  model.handleImageError();
+  expect(model.displaySrc).toBeNull();
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+  await vi.waitFor(() => expect(model.displaySrc).toMatch(/^blob:/));
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it('retries a failed public image once and on reconnect without sending credentials', () => {
+  vi.useFakeTimers();
+  const avatarUrl = 'https://cdn.test/avatar.png';
+  mount({ avatarUrl });
+  model.handleImageError();
+  vi.advanceTimersByTime(5000);
+  expect(model.displaySrc).toBe(avatarUrl);
+  model.handleImageError();
+  vi.advanceTimersByTime(60000);
+  expect(model.displaySrc).toBeNull();
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+  expect(model.displaySrc).toBe(avatarUrl);
+  expect(fetchMock).not.toHaveBeenCalled();
 });

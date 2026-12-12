@@ -856,6 +856,7 @@ const route = (url, postData, token, method) => {
     const head = pushedDiffGate ? 'pushed-head' : 'old-head';
     return {
       ...mr(171, pushedDiffGate ? 'Updated review diff' : 'Original review diff', AUTHORS[0]),
+      ...(offlineOnly && { author: profile(currentUser) }),
       sha: head,
       diff_refs: { base_sha: 'base-sha', start_sha: 'start-sha', head_sha: head },
     };
@@ -2358,6 +2359,9 @@ const checkReviewUpdatePosition = async () => {
   if (offlineOnly) {
     await page.waitForSelector('.git-diff .diff-viewport [data-index="0"]');
     await page.waitForNetworkIdle();
+    const avatarLoaded = () => Array.from(document.querySelectorAll('img[title="Test User"]'))
+      .some(image => image.naturalWidth === 4 && image.getBoundingClientRect().width > 0);
+    await page.waitForFunction(avatarLoaded, { timeout: 5000 });
     await page.setOfflineMode(true);
     await page.waitForFunction(() => document.body.textContent.includes('Нет сети'));
     check('disconnecting keeps the open patch readable', Boolean(await page.$('.git-diff > article')));
@@ -2376,6 +2380,7 @@ const checkReviewUpdatePosition = async () => {
       document.body.textContent.includes('Original review diff'));
     await page.waitForSelector('.git-diff .diff-viewport [data-index="0"]');
     await page.waitForNetworkIdle();
+    check('offline reload restores the private author avatar', await page.evaluate(avatarLoaded));
     check('offline reload restores MR details and patch without requests', !requests.length, requests.join('\n'));
   }
   const row = '.git-diff > article [data-index="70"]';
