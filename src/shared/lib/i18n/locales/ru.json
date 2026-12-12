@@ -1,4 +1,7 @@
 {
+  "connection.diffNotCached": "Изменения этой версии недоступны без сети.",
+  "connection.notCached": "Этот МР ещё не сохранён. Он загрузится, когда появится сеть.",
+  "connection.offline": "Нет сети · Доступны только сохранённые данные",
   "ai.cancel": "Остановить",
   "ai.chat": "Чат",
   "ai.chatTitle": "Чат с Codex",

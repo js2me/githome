@@ -12,6 +12,7 @@ import {
   defineGitlabApiQuery,
   defineInfiniteGitlabQuery,
 } from '@/shared/api/gitlab/queries/core/define-query';
+import { gitlabConnectionKey } from '../core/keys';
 
 export const createMergeRequestVersionsQuery = defineGitlabApiQuery<
   GitLabMergeRequestVersionDC[],
@@ -20,8 +21,9 @@ export const createMergeRequestVersionsQuery = defineGitlabApiQuery<
     scope: string;
   }
 >({
-  queryKey: ({ scope, revision }) => [
+  queryKey: ({ connection, scope, revision }) => [
     'merge-request-versions',
+    ...gitlabConnectionKey(connection),
     scope,
     revision,
   ],
@@ -43,7 +45,11 @@ export const createMergeRequestDiffStatsQuery = defineGitlabApiQuery<
     version: GitLabMergeRequestVersionDC | null;
   }
 >({
-  queryKey: ({ revision }) => ['merge-request-diff-stats', revision],
+  queryKey: ({ connection, revision }) => [
+    'merge-request-diff-stats',
+    ...gitlabConnectionKey(connection),
+    revision,
+  ],
   queryFn: ({ connection, project, mergeRequestIid, version, signal }) =>
     getMergeRequestDiffStats(
       connection,
@@ -59,8 +65,15 @@ interface MergeRequestChangeSnapshot {
   complete: boolean;
 }
 
-const mergeRequestChangesKey = (revision: string) =>
-  ['merge-request-changes', revision] as const;
+const mergeRequestChangesKey = (
+  connection: Parameters<typeof gitlabConnectionKey>[0],
+  revision: string,
+) =>
+  [
+    'merge-request-changes',
+    ...gitlabConnectionKey(connection),
+    revision,
+  ] as const;
 
 export const createMergeRequestChangesQuery = defineGitlabApiQuery<
   MergeRequestChangeSnapshot,
@@ -71,7 +84,8 @@ export const createMergeRequestChangesQuery = defineGitlabApiQuery<
   }
 >({
   queryOptions: { retry: 1 },
-  queryKey: ({ revision }) => mergeRequestChangesKey(revision),
+  queryKey: ({ connection, revision }) =>
+    mergeRequestChangesKey(connection, revision),
   queryFn: async ({
     connection,
     project,
@@ -81,7 +95,7 @@ export const createMergeRequestChangesQuery = defineGitlabApiQuery<
     detail,
     signal,
   }) => {
-    const key = mergeRequestChangesKey(revision);
+    const key = mergeRequestChangesKey(connection, revision);
     const changes = await gitlabApi.getMergeRequestChanges(
       connection,
       project,

@@ -1,4 +1,7 @@
 {
+  "connection.diffNotCached": "Changes for this revision are unavailable offline.",
+  "connection.notCached": "This merge request hasn’t been saved yet. It will load when you reconnect.",
+  "connection.offline": "Offline · Only saved data is available",
   "ai.cancel": "Stop",
   "ai.chat": "Chat",
   "ai.chatTitle": "Chat with Codex",

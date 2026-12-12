@@ -13,6 +13,7 @@
  *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
  *         GITHOME_JOB_DISCUSSION=1 runs only the AI job log check
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
+ *         GITHOME_OFFLINE=1 checks offline MR reload and reconnect with a new revision
  *         GITHOME_REVIEW_UPDATE=1 checks scroll preservation on an MR revision update
  *         GITHOME_FILES=1 runs only the file toolbar, tree and search checks
  *         GITHOME_REVIEW_CARD=1 runs only the responsive review card checks
@@ -90,7 +91,8 @@ const pipelineParityOnly = process.env.GITHOME_PIPELINE_PARITY === '1';
 const pipelineKeyboardOnly = process.env.GITHOME_PIPELINE_KEYBOARD === '1';
 const jobTraceOnly = process.env.GITHOME_JOB_TRACE === '1';
 const jobDiscussionOnly = process.env.GITHOME_JOB_DISCUSSION === '1';
-const reviewUpdateOnly = process.env.GITHOME_REVIEW_UPDATE === '1';
+const offlineOnly = process.env.GITHOME_OFFLINE === '1';
+const reviewUpdateOnly = offlineOnly || process.env.GITHOME_REVIEW_UPDATE === '1';
 const diffSearchOnly = reviewUpdateOnly || process.env.GITHOME_DIFF_SEARCH === '1';
 const filesOnly = process.env.GITHOME_FILES === '1';
 const reviewCardOnly = process.env.GITHOME_REVIEW_CARD === '1';
@@ -2353,6 +2355,29 @@ const checkSplitDiff = async () => {
 const checkReviewUpdatePosition = async () => {
   await page.setViewport({ width: 1280, height: 800 });
   await page.goto(`${BASE}/repository/1/merge-requests/171?file=long-diff.ts`, { waitUntil: 'domcontentloaded' });
+  if (offlineOnly) {
+    await page.waitForSelector('.git-diff .diff-viewport [data-index="0"]');
+    await page.waitForNetworkIdle();
+    await page.setOfflineMode(true);
+    await page.waitForFunction(() => document.body.textContent.includes('Нет сети'));
+    check('disconnecting keeps the open patch readable', Boolean(await page.$('.git-diff > article')));
+    // Keep the local renderer available, as in Electron, while disconnecting GitLab.
+    await page.evaluateOnNewDocument(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    });
+    const requests = [];
+    page.on('request', request => {
+      if (request.url().includes('/git-proxy/')) requests.push(request.url());
+    });
+    await page.goto('about:blank');
+    await page.setOfflineMode(false);
+    await page.goto(`${BASE}/repository/1/merge-requests/171?file=long-diff.ts`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.body.textContent.includes('Нет сети') &&
+      document.body.textContent.includes('Original review diff'));
+    await page.waitForSelector('.git-diff .diff-viewport [data-index="0"]');
+    await page.waitForNetworkIdle();
+    check('offline reload restores MR details and patch without requests', !requests.length, requests.join('\n'));
+  }
   const row = '.git-diff > article [data-index="70"]';
   await page.waitForSelector('.git-diff .diff-viewport [data-index="0"]');
   await page.evaluate(() => {
@@ -2363,9 +2388,16 @@ const checkReviewUpdatePosition = async () => {
   const old = await page.$eval(row, el => ({ top: el.getBoundingClientRect().top, scroll: scrollY }));
   pushedDiffGate = { requested: Promise.withResolvers(), release: Promise.withResolvers() };
   try {
-    await page.keyboard.down('Control');
-    await page.keyboard.press('KeyR');
-    await page.keyboard.up('Control');
+    if (offlineOnly) {
+      await page.evaluate(() => {
+        delete navigator.onLine;
+        window.dispatchEvent(new Event('online'));
+      });
+    } else {
+      await page.keyboard.down('Control');
+      await page.keyboard.press('KeyR');
+      await page.keyboard.up('Control');
+    }
     await Promise.race([
       pushedDiffGate.requested.promise,
       sleep(5000).then(() => { throw new Error('GitLab did not request the updated patch'); }),

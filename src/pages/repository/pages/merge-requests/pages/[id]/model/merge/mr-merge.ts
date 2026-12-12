@@ -13,6 +13,7 @@ import { getFailedMergeChecks } from '@/shared/api/gitlab/endpoints/merge-reques
 import type { GitLabMergeOptions } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-options';
 import type { MessageKey } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isOnline } from '@/shared/lib/query/connectivity';
 import type { MrInfoModel } from '../mr-info';
 import { mergeActionTone } from './action-tone';
 import { mergeMode } from './strategy';
@@ -75,7 +76,8 @@ export class MrMerge {
     private readonly signal: AbortSignal,
   ) {
     reaction(
-      () => [this.currentScope, this.info.mergeRequestDetail] as const,
+      () =>
+        [this.currentScope, this.info.mergeRequestDetail, isOnline()] as const,
       () => {
         this.preparedOptions = undefined;
         this.checksRequest?.abort();
@@ -248,6 +250,7 @@ export class MrMerge {
     const context = this.info.mergeContext;
     if (
       !context ||
+      !isOnline() ||
       this.checksRequest ||
       this.info.mergeRequestDetail?.state !== 'opened'
     )

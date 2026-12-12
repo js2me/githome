@@ -1,4 +1,7 @@
 {
+  "connection.diffNotCached": "Les modifications de cette version sont indisponibles hors ligne.",
+  "connection.notCached": "Cette demande de fusion sera chargée au retour de la connexion.",
+  "connection.offline": "Hors ligne · Seules les données enregistrées sont disponibles",
   "ai.cancel": "Arrêter",
   "ai.chat": "Chat",
   "ai.chatTitle": "Chat avec Codex",

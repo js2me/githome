@@ -1,4 +1,5 @@
 import { actionBound, computed, observableRef, reaction } from 'mobx';
+import { queryClient } from 'mobx-tanstack-query/preset';
 import type {
   GitLabMergeRequestChangeDC,
   GitLabMergeRequestDC,
@@ -6,6 +7,7 @@ import type {
   GitLabProjectDC,
 } from '@/shared/api/gitlab';
 import { gitlabApi } from '@/shared/api/gitlab';
+import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
 import {
   createMergeRequestChangesQuery,
   createMergeRequestDiffStatsQuery,
@@ -13,6 +15,7 @@ import {
 } from '@/shared/api/gitlab/queries/merge-requests/diff';
 import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isOnline } from '@/shared/lib/query/connectivity';
 import type { Globals } from '@/shared/model/globals';
 import { getMrDiffStats } from './mr-diff-stats';
 
@@ -57,7 +60,7 @@ export class MergeRequestGitDiff {
       queryOptions: {
         retry: 1,
         placeholderData: (previousVersions, previousQuery) =>
-          previousQuery?.queryKey[1] === this.scope
+          previousQuery?.queryKey.at(-2) === this.scope
             ? previousVersions
             : undefined,
       },
@@ -233,6 +236,7 @@ export class MergeRequestGitDiff {
   @computed
   get isLoading() {
     return (
+      isOnline() &&
       this.changes === null &&
       (this.changesQuery.isPending || this.changesQuery.isFetching)
     );
@@ -240,6 +244,8 @@ export class MergeRequestGitDiff {
 
   @computed
   get errorMessage() {
+    if (!isOnline() && this.changes === null)
+      return t('connection.diffNotCached');
     const error = this.changesQuery.error;
     if (!error) {
       return null;
@@ -266,14 +272,25 @@ export class MergeRequestGitDiff {
       throw new LocalizedError('review.noRepositorySelected');
     }
 
-    return gitlabApi.getRepositoryFileContent(
-      connection,
-      mr.project.id,
-      filePath,
-      ref,
-      this.options.abortSignal,
-      priority,
-    );
+    return queryClient.ensureQueryData({
+      queryKey: [
+        'merge-request-file',
+        ...gitlabConnectionKey(connection),
+        mr.project.id,
+        ref,
+        filePath,
+        'Content',
+      ],
+      queryFn: () =>
+        gitlabApi.getRepositoryFileContent(
+          connection,
+          mr.project.id,
+          filePath,
+          ref,
+          this.options.abortSignal,
+          priority,
+        ),
+    });
   }
 
   @actionBound
@@ -285,13 +302,24 @@ export class MergeRequestGitDiff {
       throw new LocalizedError('review.noRepositorySelected');
     }
 
-    return gitlabApi.getRepositoryFileImage(
-      connection,
-      mr.project.id,
-      filePath,
-      ref,
-      AbortSignal.any([signal, this.options.abortSignal]),
-    );
+    return queryClient.ensureQueryData({
+      queryKey: [
+        'merge-request-file',
+        ...gitlabConnectionKey(connection),
+        mr.project.id,
+        ref,
+        filePath,
+        'Image',
+      ],
+      queryFn: () =>
+        gitlabApi.getRepositoryFileImage(
+          connection,
+          mr.project.id,
+          filePath,
+          ref,
+          AbortSignal.any([signal, this.options.abortSignal]),
+        ),
+    });
   }
 
   invalidate() {

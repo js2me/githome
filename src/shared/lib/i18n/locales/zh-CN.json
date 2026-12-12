@@ -1,4 +1,7 @@
 {
+  "connection.diffNotCached": "离线时无法查看此版本的更改。",
+  "connection.notCached": "此合并请求尚未保存。网络恢复后会自动加载。",
+  "connection.offline": "当前离线，仅可查看已保存的数据",
   "ai.cancel": "停止",
   "ai.chat": "聊天",
   "ai.chatTitle": "与 Codex 聊天",

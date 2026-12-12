@@ -5,6 +5,7 @@ import type {
   ForgePullRequestRef,
 } from '@/shared/api/forge/contracts';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isOnline } from '@/shared/lib/query/connectivity';
 import { forgePostedCommentsKey } from './keys';
 
 type CreateCommentVariables = {
@@ -17,6 +18,7 @@ export const createForgeCommentMutation = (abortSignal: AbortSignal) =>
   createMutation<ForgeComment, CreateCommentVariables>(
     async ({ session, ref, body }) => {
       abortSignal.throwIfAborted();
+      if (!isOnline()) throw new LocalizedError('connection.offline');
       if (!body.trim()) throw new LocalizedError('review.enterAComment');
       return session.adapter.createComment(ref, body.trim(), abortSignal);
     },

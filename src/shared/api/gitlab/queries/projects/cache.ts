@@ -1,5 +1,6 @@
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { isOnline } from '@/shared/lib/query/connectivity';
 import { getProject } from '../../endpoints/projects/get-project';
 import { gitlabConnectionKey } from '../core/keys';
 
@@ -61,12 +62,15 @@ export async function fetchCachedProject(
     });
   });
   try {
-    const request = queryClient.fetchQuery({
+    const options = {
       queryKey: gitlabProjectKey(connection, projectId),
-      queryFn: ({ signal }) =>
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
         loadProjectDetails(connection, projectId, signal),
       retry: false,
-    });
+    };
+    const request = isOnline()
+      ? queryClient.fetchQuery(options)
+      : queryClient.ensureQueryData(options);
     return await Promise.race([request, aborted]);
   } finally {
     listener.abort();

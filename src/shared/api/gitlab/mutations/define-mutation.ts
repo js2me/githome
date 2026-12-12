@@ -1,5 +1,7 @@
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isOnline } from '@/shared/lib/query/connectivity';
 
 export const defineGitlabMutation =
   <TArgs extends unknown[], TResult>(
@@ -7,6 +9,7 @@ export const defineGitlabMutation =
     mutate: (connection: GitLabConnection, ...args: TArgs) => Promise<TResult>,
   ) =>
   async (connection: GitLabConnection, ...args: TArgs): Promise<TResult> => {
+    if (!isOnline()) throw new LocalizedError('connection.offline');
     const cache = queryClient.getMutationCache();
     const mutation = cache.build<TResult, Error, void, unknown>(queryClient, {
       mutationKey: [

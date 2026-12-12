@@ -19,6 +19,7 @@ const getCacheKey = (
 ) =>
   [
     connection.id,
+    connection.credentialsRevision ?? '',
     normalizeGitlabBaseUrl(connection.gitlabUrl),
     projectId,
     ref,

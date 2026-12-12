@@ -6,6 +6,7 @@ import {
 } from '@/shared/api/gitlab';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isOnline } from '@/shared/lib/query/connectivity';
 import {
   getFileReviewFingerprint,
   getReviewedFilePath,
@@ -73,6 +74,7 @@ export class ReviewedFiles {
       ? JSON.stringify([
           connection.id,
           connection.gitlabUrl,
+          connection.credentialsRevision,
           mr.project.id,
           mr.mergeRequestIid,
           this.info.currentUserId,
@@ -108,7 +110,8 @@ export class ReviewedFiles {
   get isReady() {
     const discussions = this.info.mergeRequestDiscussionsQuery;
     return Boolean(
-      this.scope &&
+      isOnline() &&
+        this.scope &&
         this.info.currentUserId !== null &&
         discussions.data &&
         !discussions.hasNextPage &&

@@ -1,6 +1,7 @@
 import '@/app/bootstrap/base';
 import { createRoot } from 'react-dom/client';
 import { connectAgentProxyConnections } from '@/app/bootstrap/agent-proxy-connections';
+import { startOfflineCache } from '@/app/bootstrap/offline';
 import { connectAndroidBack } from '@/app/model/android-back';
 import { AppWorkspace } from '@/app/model/app-workspace';
 import { App } from '@/app/ui';
@@ -13,39 +14,41 @@ import { connectTypography } from '@/shared/lib/typography/model/font-metrics';
 const disconnectTypography = connectTypography(document);
 syntaxHighlighter.preload();
 
-const workspace = new AppWorkspace();
-const disconnectAgentProxy = connectAgentProxyConnections(
-  workspace.stores.settings,
-  window.githomeAgentProxy,
-);
-const disconnectAndroidBack = connectAndroidBack(workspace);
-const navigateHistory = (direction: -1 | 1) => {
-  workspace.navigation.mergeRequests.rememberReviewPosition();
-  workspace.history.go(direction);
-};
-const disconnectHistoryShortcuts = connectHistoryShortcuts(
-  window,
-  navigateHistory,
-);
-// The browser supplies its own trackpad gestures. Android Back uses Capacitor.
-const desktop = window.githomeDesktop;
-const historyGestureSource =
-  desktop?.platform === 'linux' ? 'linux-wheel' : desktop?.subscribeToSwipe;
-const disconnectHistoryGestures = historyGestureSource
-  ? connectHistoryGestures(window, navigateHistory, historyGestureSource, {
-      canNavigate: (direction) =>
-        workspace.historyGesture.canNavigate(direction),
-      preview: workspace.historyGesture.setPreview,
-    })
-  : undefined;
-import.meta.hot?.dispose(() => {
-  disconnectTypography();
-  disconnectAgentProxy?.();
-  disconnectHistoryShortcuts();
-  disconnectHistoryGestures?.();
-  disconnectAndroidBack?.();
-});
+void startOfflineCache().then(() => {
+  const workspace = new AppWorkspace();
+  const disconnectAgentProxy = connectAgentProxyConnections(
+    workspace.stores.settings,
+    window.githomeAgentProxy,
+  );
+  const disconnectAndroidBack = connectAndroidBack(workspace);
+  const navigateHistory = (direction: -1 | 1) => {
+    workspace.navigation.mergeRequests.rememberReviewPosition();
+    workspace.history.go(direction);
+  };
+  const disconnectHistoryShortcuts = connectHistoryShortcuts(
+    window,
+    navigateHistory,
+  );
+  // The browser supplies its own trackpad gestures. Android Back uses Capacitor.
+  const desktop = window.githomeDesktop;
+  const historyGestureSource =
+    desktop?.platform === 'linux' ? 'linux-wheel' : desktop?.subscribeToSwipe;
+  const disconnectHistoryGestures = historyGestureSource
+    ? connectHistoryGestures(window, navigateHistory, historyGestureSource, {
+        canNavigate: (direction) =>
+          workspace.historyGesture.canNavigate(direction),
+        preview: workspace.historyGesture.setPreview,
+      })
+    : undefined;
+  import.meta.hot?.dispose(() => {
+    disconnectTypography();
+    disconnectAgentProxy?.();
+    disconnectHistoryShortcuts();
+    disconnectHistoryGestures?.();
+    disconnectAndroidBack?.();
+  });
 
-createRoot(document.getElementById('root')!).render(
-  <App globals={workspace} />,
-);
+  createRoot(document.getElementById('root')!).render(
+    <App globals={workspace} />,
+  );
+});

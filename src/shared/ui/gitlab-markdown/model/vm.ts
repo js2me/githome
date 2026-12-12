@@ -1,16 +1,14 @@
+import { onlineManager } from '@tanstack/query-core';
 import DOMPurify from 'dompurify';
 import { actionBound, observable, reaction, runInAction } from 'mobx';
+import { queryClient } from 'mobx-tanstack-query/preset';
 import { createRef } from 'yummies/mobx';
 import { gitlabApi } from '@/shared/api/gitlab';
+import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { hydrateGitlabImages } from '@/shared/lib/gitlab/markdown/hydrate-gitlab-images';
 import { hydrateGitlabVideos } from '@/shared/lib/gitlab/markdown/hydrate-gitlab-videos';
 import { hydrateGitlabUserLinks } from '@/shared/lib/gitlab/markdown/links/user-links';
-import {
-  getCachedGitLabMarkdown,
-  getGitLabMarkdownCacheKey,
-  setCachedGitLabMarkdown,
-} from '@/shared/lib/gitlab/markdown/markdown-cache';
 import type { RepositoryMarkdownFile } from '@/shared/lib/gitlab/markdown/media/repository-image';
 import {
   postProcessGitLabHtml,
@@ -50,11 +48,11 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
       return null;
     }
 
-    return getGitLabMarkdownCacheKey(
-      this.payload.connection!.id,
+    return JSON.stringify([
+      ...gitlabConnectionKey(this.payload.connection!),
       this.payload.projectPath,
       this.payload.text,
-    );
+    ]);
   }
 
   willMount() {
@@ -163,16 +161,8 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
     }
 
     const cacheKey = this.cacheKey!;
-    const cached = getCachedGitLabMarkdown(cacheKey);
-
-    if (cached) {
-      this.html = cached;
-      this.hasError = false;
-      return;
-    }
-
     this.html = null;
-    this.hasError = false;
+    this.hasError = !onlineManager.isOnline();
     void this.fetchMarkdown(cacheKey);
   }
 
@@ -182,29 +172,37 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
       return;
     }
 
-    const requestText = text;
     const signal = this.unmountSignal;
 
     try {
-      const renderedHtml = await gitlabApi.renderMarkdown(connection, {
-        text: requestText,
-        projectPath,
+      const processedHtml = await queryClient.ensureQueryData({
+        queryKey: [
+          'gitlab-markdown',
+          ...gitlabConnectionKey(connection),
+          projectPath,
+          text,
+        ],
+        queryFn: async ({ signal }) => {
+          const html = await gitlabApi.renderMarkdown(connection, {
+            text,
+            projectPath,
+            signal,
+          });
+          return sanitizeGitlabCodeBlocks(
+            postProcessGitLabHtml(html, connection),
+          );
+        },
       });
 
       if (signal.aborted || cacheKey !== this.cacheKey) {
         return;
       }
 
-      const processedHtml = sanitizeGitlabCodeBlocks(
-        postProcessGitLabHtml(renderedHtml, connection),
-      );
-
       runInAction(() => {
         if (cacheKey !== this.cacheKey) {
           return;
         }
 
-        setCachedGitLabMarkdown(cacheKey, processedHtml);
         this.html = processedHtml;
         this.hasError = false;
       });
