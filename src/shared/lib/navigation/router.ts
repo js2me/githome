@@ -32,6 +32,7 @@ const defineRoutes = () => {
   const projectResource = repository.extend('/details/:resource/:value', {
     exact: true,
   });
+  const projectSettings = repository.extend('/settings', { exact: true });
   const analytics = repository.extend('/analytics', { exact: true });
 
   const forgeRepository = createRoute('/forge/:connectionId/:owner/:repo', {
@@ -60,6 +61,7 @@ const defineRoutes = () => {
     environment,
     projectResource,
     analytics,
+    projectSettings,
     notFound: createVirtualRoute(),
   };
 };

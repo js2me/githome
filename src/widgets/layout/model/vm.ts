@@ -106,6 +106,7 @@ export class LayoutVM extends WorkspaceVM {
   get projectId(): number | null {
     const {
       analytics,
+      projectSettings,
       files,
       issue,
       issues,
@@ -121,6 +122,7 @@ export class LayoutVM extends WorkspaceVM {
       issues.params?.projectId ??
       mergeRequest.params?.projectId ??
       mergeRequests.params?.projectId ??
+      projectSettings.params?.projectId ??
       analytics.params?.projectId ??
       pipelines.params?.projectId ??
       files.params?.projectId ??
@@ -223,6 +225,12 @@ export class LayoutVM extends WorkspaceVM {
         label: t('team.title'),
         open: this.openTeam,
         href: this.sectionHref(routes.team),
+      };
+    if (routes.projectSettings.isOpened)
+      return {
+        label: t('settings.title'),
+        open: this.openProjectSettings,
+        href: this.sectionHref(routes.projectSettings),
       };
     if (routes.analytics.isOpened)
       return {
@@ -469,6 +477,16 @@ export class LayoutVM extends WorkspaceVM {
     if (!projectId) return;
     this.globals.navigation.mergeRequests.rememberReviewPosition();
     void this.globals.routes.team.open({ projectId }, { mergeQuery: false });
+  }
+
+  @actionBound
+  openProjectSettings() {
+    const projectId = this.projectIdParam;
+    if (projectId)
+      void this.globals.routes.projectSettings.open(
+        { projectId },
+        { mergeQuery: false },
+      );
   }
 
   @actionBound

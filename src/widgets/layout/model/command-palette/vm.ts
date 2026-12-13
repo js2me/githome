@@ -356,6 +356,13 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
           detail: repo,
           run: layout.openAnalytics,
         },
+        {
+          id: 'projectSettings',
+          kind: 'settings',
+          title: t('settings.title'),
+          detail: repo,
+          run: layout.openProjectSettings,
+        },
       );
     }
 

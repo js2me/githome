@@ -1,6 +1,7 @@
 import { BookOpen } from '@gravity-ui/icons';
 import { RouteView, RouteViewGroup } from 'mobx-route/react';
 import { withViewModel } from 'mobx-view-model-react';
+import { lazy } from 'react';
 import { LocalCopies } from '@/features/local-copies/ui';
 import { t } from '@/shared/lib/i18n';
 import { localCopiesApi } from '@/shared/lib/local-copies/platform';
@@ -21,6 +22,12 @@ import { MergeRequestsPage } from './components/routes/merge-requests-page';
 import { PipelinesPage } from './components/routes/pipelines-page';
 import { TeamPage } from './components/routes/team-page';
 import { VersionsPage } from './components/routes/versions-page';
+
+const ProjectSettingsPage = lazy(() =>
+  import('../pages/settings/ui').then((module) => ({
+    default: module.ProjectSettingsPage,
+  })),
+);
 
 export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
   const project = model.project;
@@ -81,6 +88,10 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
       <RouteView
         route={model.globals.routes.projectResource}
         view={ProjectResourcePage}
+      />
+      <RouteView
+        route={model.globals.routes.projectSettings}
+        view={ProjectSettingsPage}
       />
       <RouteView route={model.globals.routes.analytics} view={AnalyticsPage} />
       <section aria-label={t('workbench.overview')}>

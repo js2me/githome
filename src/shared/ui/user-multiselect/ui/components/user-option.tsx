@@ -1,25 +1,32 @@
 import { ArrowsRotateRight, Check, Plus } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import type { GitLabUserDC } from '@/shared/api/gitlab';
+import type { GitLabUserDC } from '@/shared/api/gitlab/data-contracts';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
-import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
+export interface UserControls {
+  busy: boolean;
+  canUpdate: boolean;
+  selfId?: number;
+  toggle: (user: GitLabUserDC) => void;
+  rereview?: (user: GitLabUserDC) => void;
+}
 
-export const ReviewerOption = observer(
+export const UserOption = observer(
   ({
-    model,
+    controls,
+    selected,
     user,
     approvalRules,
     onKeyboardToggle,
   }: {
-    model: MrMetadataEditor;
+    controls: UserControls;
+    selected: boolean;
     user: GitLabUserDC;
     approvalRules?: string[];
     onKeyboardToggle: (button: HTMLButtonElement) => void;
   }) => {
-    const selected = model.hasReviewer(user.id);
-    const self = model.profile.data?.id === user.id;
+    const self = controls.selfId === user.id;
     const rule = approvalRules?.[0];
     const remaining = (approvalRules?.length ?? 0) - 1;
     const hint =
@@ -32,14 +39,14 @@ export const ReviewerOption = observer(
         <button
           type="button"
           aria-pressed={selected}
-          disabled={model.busy || !model.canUpdate}
+          disabled={controls.busy || !controls.canUpdate}
           className={cn(
             'flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[var(--glass-hover)] disabled:opacity-60',
             selected && 'bg-[var(--glass-hover)]',
           )}
           onClick={(event) => {
             if (event.detail === 0) onKeyboardToggle(event.currentTarget);
-            void model.toggleReviewer(user);
+            void controls.toggle(user);
           }}
         >
           <GitlabAvatar
@@ -83,14 +90,14 @@ export const ReviewerOption = observer(
             )}
           </span>
         </button>
-        {selected && model.canUpdate && !self && (
+        {selected && controls.canUpdate && !self && controls.rereview && (
           <button
             type="button"
             className="glass-control grid size-8 shrink-0 place-items-center rounded-lg"
-            disabled={model.busy}
+            disabled={controls.busy}
             aria-label={t('mrMetadata.requestRereview', { name: user.name })}
             title={t('mrMetadata.requestRereview', { name: user.name })}
-            onClick={() => void model.rereview(user)}
+            onClick={() => void controls.rereview?.(user)}
           >
             <ArrowsRotateRight className="size-4" aria-hidden />
           </button>

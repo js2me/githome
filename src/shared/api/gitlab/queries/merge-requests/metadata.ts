@@ -24,7 +24,7 @@ export const createMergeRequestMetadataQuery = defineGitlabApiQuery<
   queryFn: ({ connection, projectPath, iid, signal }) =>
     getMergeRequestMetadata(connection, projectPath, iid, signal),
   queryOptions: {
-    staleTime: 20_000,
+    staleTime: 0,
     retry: false,
     refetchInterval: 30_000,
   },

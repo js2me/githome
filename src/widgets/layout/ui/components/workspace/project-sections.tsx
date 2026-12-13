@@ -4,6 +4,7 @@ import {
   CircleExclamation,
   Code,
   CodePullRequest,
+  Gear,
   Layers,
   Persons,
   Tag,
@@ -87,6 +88,13 @@ export const ProjectSections = observer(() => {
       current: routes.analytics.isOpened,
       href: model.sectionHref(routes.analytics),
       open: model.openAnalytics,
+    },
+    {
+      label: t('settings.title'),
+      icon: Gear,
+      current: routes.projectSettings.isOpened,
+      href: model.sectionHref(routes.projectSettings),
+      open: model.openProjectSettings,
     },
   ];
 
