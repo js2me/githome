@@ -98,7 +98,8 @@ const indexParents = (
 interface ChangesTreeRow {
   key: string;
   node: ChangesTreeNode;
-  depth: number;
+  // Each level records whether another sibling follows at that depth.
+  guides: readonly boolean[];
 }
 
 const flattenVisibleRows = (
@@ -107,16 +108,20 @@ const flattenVisibleRows = (
   hiddenCategories: ReadonlySet<ChangeFileCategory> | undefined,
   rows: ChangesTreeRow[],
   indices: Map<string, number>,
-  depth = 0,
+  parentGuides?: readonly boolean[],
   category?: ChangeFileCategory,
 ): ChangesTreeRow[] => {
   for (const node of nodes) {
     const key = node.type === 'folder' ? getFolderKey(node, category) : node.id;
     if (!indices.has(key)) indices.set(key, rows.length);
+    const guides =
+      parentGuides !== undefined
+        ? [...parentGuides, node !== nodes.at(-1)]
+        : [];
     rows.push({
       key,
       node,
-      depth,
+      guides,
     });
     if (
       node.type === 'folder' &&
@@ -129,7 +134,7 @@ const flattenVisibleRows = (
         hiddenCategories,
         rows,
         indices,
-        depth + 1,
+        guides,
         node.category ?? category,
       );
     }

@@ -1,4 +1,12 @@
-export function trackFileTreePanel(panel: HTMLElement) {
+export function createFileTreePanelRef() {
+  let stopTracking: (() => void) | undefined;
+  return (panel: HTMLElement | null) => {
+    stopTracking?.();
+    stopTracking = panel ? trackFileTreePanel(panel) : undefined;
+  };
+}
+
+function trackFileTreePanel(panel: HTMLElement) {
   const controller = new AbortController();
   let frame: number | undefined;
   const sync = () => {
@@ -14,6 +22,7 @@ export function trackFileTreePanel(panel: HTMLElement) {
   window.addEventListener('scroll', schedule, { passive: true, signal });
   window.addEventListener('resize', schedule, { signal });
   const observer = new ResizeObserver(schedule);
+  if (panel.parentElement) observer.observe(panel.parentElement);
   const toolbar = panel.parentElement?.previousElementSibling;
   if (toolbar) observer.observe(toolbar);
   sync();

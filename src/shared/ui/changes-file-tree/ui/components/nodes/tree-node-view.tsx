@@ -12,7 +12,7 @@ export const TreeNodeView = observer(
   ({
     node,
     rowKey,
-    depth,
+    guides,
     isActive,
     expanded,
     hasDiscussions,
@@ -21,13 +21,30 @@ export const TreeNodeView = observer(
   }: {
     node: ChangesTreeNode;
     rowKey: string;
-    depth: number;
+    guides: readonly boolean[];
     isActive: boolean;
     expanded: boolean;
     hasDiscussions: boolean;
     onToggleFolder: (key: string) => void;
     onSelectFile: (fileKey: string) => void;
   }) => {
+    const depth = guides.length;
+    const lines = guides.map((continues, level) =>
+      continues || level === depth - 1 ? (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: Each guide is identified by its indentation level.
+          key={level}
+          className="changes-file-tree__guide"
+          style={
+            {
+              '--tree-level': level,
+              bottom: continues ? 0 : '50%',
+            } as CSSProperties
+          }
+          aria-hidden="true"
+        />
+      ) : null,
+    );
     const className = cn(
       'changes-file-tree__row',
       depth > 0 && 'changes-file-tree__row--branch',
@@ -45,6 +62,7 @@ export const TreeNodeView = observer(
           aria-expanded={expanded}
           onClick={() => onToggleFolder(rowKey)}
         >
+          {lines}
           <span className="changes-file-tree__row-icon">
             <FileTypeIcon path={node.path} folder expanded={expanded} />
           </span>
@@ -67,6 +85,7 @@ export const TreeNodeView = observer(
         }
         onClick={() => onSelectFile(node.id)}
       >
+        {lines}
         <span className="changes-file-tree__row-icon">
           <FileTypeIcon path={node.path} />
         </span>

@@ -1,6 +1,8 @@
 import { actionBound, observable } from 'mobx';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
+import { createFileTreePanelRef } from '@/shared/lib/file-tree/track-file-tree-panel';
+
 const MAX_WIDTH = 520;
 const MAX_AUTO_WIDTH = 425;
 const PANE_GUTTER = 19; // Aside border and padding around the file tree.
@@ -8,6 +10,7 @@ const MAX_SHARE = 0.42;
 const KEYBOARD_STEP = 16;
 
 export class MrFilesPane {
+  readonly attachPanel = createFileTreePanelRef();
   readonly minWidth = 400;
   @observable accessor width = this.minWidth;
   @observable accessor maxWidth = MAX_WIDTH;

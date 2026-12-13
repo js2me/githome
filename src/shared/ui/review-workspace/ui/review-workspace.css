@@ -313,9 +313,12 @@ button.mr-commit-row:hover {
   position: sticky;
   top: var(--diff-sticky-top);
   display: flex;
-  max-height: calc(100dvh - var(--diff-sticky-top) - var(--app-safe-bottom));
+  max-height: calc(
+    100dvh - max(var(--diff-sticky-top), var(--files-tree-viewport-top, 0px)) -
+      var(--app-safe-bottom)
+  );
   flex-direction: column;
-  padding: 4px 9px 9px;
+  padding: 4px 9px 0;
 }
 
 .mr-files-filters {

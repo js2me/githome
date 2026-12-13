@@ -9,7 +9,7 @@ import './styles.css';
 import { CategoryRow } from './components/nodes/category-row';
 import { TreeNodeView } from './components/nodes/tree-node-view';
 
-const FILE_ROW_HEIGHT = 32;
+const FILE_ROW_HEIGHT = 26;
 
 export const ChangesFileTree = withPropsViewModel(
   ChangesFileTreeVM,
@@ -76,7 +76,7 @@ export const ChangesFileTree = withPropsViewModel(
                   style={{ height: virtualizer.getTotalSize() }}
                 >
                   {virtualizer.getVirtualItems().map((item) => {
-                    const { node, depth, key } = rows[item.index];
+                    const { node, guides, key } = rows[item.index];
                     const category =
                       node.type === 'folder' ? node.category : undefined;
                     return (
@@ -100,7 +100,7 @@ export const ChangesFileTree = withPropsViewModel(
                           <TreeNodeView
                             node={node}
                             rowKey={key}
-                            depth={depth}
+                            guides={guides}
                             expanded={!collapsedPaths.has(key)}
                             isActive={item.index === activeIndex}
                             hasDiscussions={

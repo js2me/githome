@@ -7,13 +7,13 @@ import {
   reaction,
   runInAction,
 } from 'mobx';
+import { createFileTreePanelRef } from '@/shared/lib/file-tree/track-file-tree-panel';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { RepositoryEntry } from '@/shared/lib/repository-files/contracts';
 import { cacheRepositoryFolder } from '@/shared/lib/repository-files/folder-cache';
 import type { FilesQueryOptions } from '@/shared/lib/repository-files/queries';
 import type { FileSearchTarget } from '@/shared/lib/repository-files/selection';
 import { sortRepositoryTreeItems } from './files/repository-tree-utils';
-import { trackFileTreePanel } from './files/track-file-tree-panel';
 
 export interface RepositoryTreeParams extends FilesQueryOptions {
   ref: () => string | null | undefined;
@@ -32,12 +32,7 @@ export class RepositoryTreeModel {
   @observableRef accessor fileSearchTarget: FileSearchTarget | null = null;
 
   private revision = 0;
-  private stopTrackingPanel?: () => void;
-
-  readonly attachPanel = (panel: HTMLElement | null) => {
-    this.stopTrackingPanel?.();
-    this.stopTrackingPanel = panel ? trackFileTreePanel(panel) : undefined;
-  };
+  readonly attachPanel = createFileTreePanelRef();
 
   constructor(private readonly params: RepositoryTreeParams) {
     reaction(

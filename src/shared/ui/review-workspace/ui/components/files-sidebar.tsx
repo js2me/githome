@@ -48,6 +48,7 @@ export const ReviewFilesSidebar = observer(
           onClick={mobileFiles.dismiss}
         />
         <div
+          ref={filesPane.attachPanel}
           id="mr-files-pane"
           className="mr-files-inner"
           data-mobile-open={isOpen}

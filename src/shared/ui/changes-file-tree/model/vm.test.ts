@@ -78,6 +78,9 @@ it('reveals newly active files without jumping back on background tree updates',
 
     const folder = model.rows.find(({ node }) => node.path === 'src/nested');
     if (!folder) throw new Error('Expected nested folder');
+    expect(model.rows.find(({ node }) => node.path === second)?.guides).toEqual(
+      [true, false],
+    );
     model.toggleFolder(folder.key);
     runInAction(() => activeFile.set(getDiffFileKey(second, second)));
     const newActiveIndex = model.activeIndex;
@@ -162,6 +165,7 @@ it('persists grouping, filters real paths and keeps same-named folders independe
       'main.test.ts',
     ]);
 
+    expect(model.rows[model.activeIndex].guides).toEqual([false, false]);
     runInAction(() => hiddenCategories.add('tests'));
     expect(model.rows.map(({ node }) => node.name)).toEqual(['tests']);
     expect(model.activeIndex).toBe(-1);

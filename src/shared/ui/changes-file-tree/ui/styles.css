@@ -178,7 +178,6 @@
 
 .changes-file-tree__category-visibility {
   flex: 0 0 28px;
-  height: 28px;
   justify-content: center;
 }
 
@@ -195,17 +194,12 @@
   outline-offset: -2px;
 }
 
-.changes-file-tree__row--branch::before {
-  content: "";
+.changes-file-tree__guide {
   position: absolute;
-  inset-block: 0;
-  left: 14px;
-  width: calc((var(--tree-depth) - 1) * var(--file-row-level-padding) + 1px);
-  background: repeating-linear-gradient(
-    to right,
-    var(--file-tree-border) 0 1px,
-    transparent 1px var(--file-row-level-padding)
-  );
+  top: 0;
+  left: calc(var(--tree-level) * var(--file-row-level-padding) + 14px);
+  width: 1px;
+  background: var(--file-tree-border);
   pointer-events: none;
 }
 

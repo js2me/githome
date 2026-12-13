@@ -3610,6 +3610,9 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.git-diff > article').length === 255);
   const tree = '.changes-file-tree__nav';
   await page.waitForSelector(`${tree} [data-changes-file-id]`);
+  check('the files tree reaches the viewport bottom before scrolling the MR',
+    await page.$eval(tree, nav => Math.abs(nav.getBoundingClientRect().bottom - window.innerHeight) <= 1),
+  );
   const mountedRows = await page.$$eval(`${tree} .changes-file-tree__row`, rows => rows.length);
   check('large MR mounts only nearby tree rows', mountedRows < 60, `${mountedRows} rows in the DOM`);
   const copyPath = 'button[aria-label="копировать путь"]';
