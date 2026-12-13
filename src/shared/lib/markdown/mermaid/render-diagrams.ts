@@ -1,5 +1,6 @@
 import mermaidScript from 'mermaid/dist/mermaid.min.js?url&no-inline';
 import bootstrap from './frame.js?raw';
+import sequenceLayout from './sequence-layout.js?raw';
 
 const mermaidSelector = [
   'pre.js-render-mermaid',
@@ -41,7 +42,7 @@ export const renderMermaidDiagrams = (
   frame.srcdoc = `<!doctype html><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
     <script nonce="${nonce}" src="${scriptUrl}"></script>
-    <script nonce="${nonce}">${bootstrap}</script><body></body>`;
+    <script nonce="${nonce}">${sequenceLayout}\n${bootstrap}</script><body></body>`;
 
   const entries = [...blocks];
   const cleanup = () => {
@@ -60,6 +61,8 @@ export const renderMermaidDiagrams = (
       const diagram = diagrams[index];
       if (!root.contains(pre) || typeof diagram?.svg !== 'string') return;
 
+      const viewport = document.createElement('div');
+      viewport.className = 'markdown-mermaid-viewport';
       const image = document.createElement('img');
       image.className = 'markdown-mermaid-diagram';
       image.alt =
@@ -68,12 +71,15 @@ export const renderMermaidDiagrams = (
           : 'Mermaid';
       if (Number.isFinite(diagram.width) && diagram.width > 0) {
         image.width = diagram.width;
+        // Keep labels legible when the Markdown column is narrow.
+        image.style.minWidth = `${Math.round(diagram.width * 0.8)}px`;
       }
+      viewport.append(image);
       image.src = `data:image/svg+xml,${encodeURIComponent(diagram.svg)}`;
       image.addEventListener(
         'load',
         () => {
-          if (!signal.aborted && root.contains(pre)) pre.replaceWith(image);
+          if (!signal.aborted && root.contains(pre)) pre.replaceWith(viewport);
         },
         { once: true },
       );

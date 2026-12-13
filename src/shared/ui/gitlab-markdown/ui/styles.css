@@ -201,10 +201,23 @@
   background-color: var(--markdown-img-bg);
 }
 
+.gitlab-markdown .markdown-mermaid-viewport {
+  overflow-x: auto;
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid var(--markdown-border);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.dark .gitlab-markdown .markdown-mermaid-viewport {
+  background: #202225;
+}
+
 .gitlab-markdown img.markdown-mermaid-diagram {
   display: block;
   height: auto;
-  margin-bottom: 16px;
+  margin-inline: auto;
   background: transparent;
 }
 
