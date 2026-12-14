@@ -1,6 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { createInterface } from "node:readline";
+import { version } from "../../../package.json";
 
 const REQUEST_TIMEOUT_MS = 25_000;
 
@@ -72,7 +73,7 @@ export class CodexRpc {
 
   async initialize(): Promise<void> {
     await this.request("initialize", {
-      clientInfo: { name: "githome", title: "GitHome", version: "0.1.0" },
+      clientInfo: { name: "githome", title: "GitHome", version },
       capabilities: { experimentalApi: true },
     });
     this.write({ method: "initialized" });

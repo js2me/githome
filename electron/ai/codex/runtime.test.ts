@@ -4,6 +4,7 @@ import { realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { version } from "../../../package.json";
 import { getDeveloperInstructions } from "../prompt";
 import { CodexRuntime } from "./index";
 
@@ -234,6 +235,7 @@ describe("CodexRuntime", () => {
       result: { decision: "decline" },
     });
     expect(mock.requests.find((r) => r.method === "initialize")?.params).toMatchObject({
+      clientInfo: { name: "githome", version },
       capabilities: { experimentalApi: true },
     });
     await expect(mock.clientResponse("unavailable")).resolves.toMatchObject({

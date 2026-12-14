@@ -122,13 +122,14 @@ pnpm build
 
 Workflow `.github/workflows/release.yml` запускается при каждом push в `main` (и вручную через **Actions → Release → Run workflow**):
 
-1. **build-app** (один раз на Ubuntu) — `tsc` + Vite: `dist/` и `dist-electron/`
-2. **package** (matrix) — скачивает bundle и собирает installers:
+1. **version** — определяет общую версию приложения и расширения Chrome. Версия в `package.json` задаёт начало серии. Если в серии `1.7.x` ещё нет тегов, первой версией будет `1.7.1`. Дальше сборка увеличивает последнее число в старшем стабильном теге серии.
+2. **build-app** (один раз на Ubuntu) — `tsc` + Vite: `dist/` и `dist-electron/`
+3. **package** (matrix) — скачивает bundle и собирает installers:
    - Ubuntu → `.AppImage`, `.deb`
    - Windows → `.exe`
    - macOS → универсальные `.dmg` и `.zip`
-3. **android** — собирает APK с возрастающим `versionCode` по номеру workflow.
-4. **release** — публикует установщики и метаданные с тегом `v0.1.<github.run_number>`.
+4. **android** — собирает APK с возрастающим `versionCode` по номеру workflow.
+5. **release** — проверяет версию в `githome-chrome.zip` и публикует архив, установщики и метаданные с общим тегом вида `v1.7.1`.
 
 Для создания релизов в репозитории нужны права **Settings → Actions → General → Workflow permissions → Read and write permissions**.
 

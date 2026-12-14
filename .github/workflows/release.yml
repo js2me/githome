@@ -6,19 +6,44 @@ on:
       - main
   workflow_dispatch:
 
-env:
-  GITHOME_RELEASE_VERSION: 0.1.${{ github.run_number }}
-
 concurrency:
-  group: release-${{ github.workflow }}-${{ github.ref }}
+  group: release-${{ github.workflow }}
   cancel-in-progress: true
 
 jobs:
+  version:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: next
+        shell: bash
+        run: |
+          base=$(jq -er '.version' package.json)
+          [[ "$base" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          series=${base%.*}
+          patch=${base##*.}
+          tags=$(git ls-remote --tags --refs origin "v$series.*")
+          while read -r _ ref; do
+            previous=${ref#refs/tags/v"$series".}
+            if [[ "$previous" =~ ^(0|[1-9][0-9]*)$ ]] && (( previous >= patch )); then
+              patch=$((previous + 1))
+            fi
+          done <<< "$tags"
+          echo "version=$series.$patch" >> "$GITHUB_OUTPUT"
+
   build-app:
+    needs: version
     permissions:
       contents: read
     runs-on: ubuntu-22.04
     env:
+      GITHOME_RELEASE_VERSION: ${{ needs.version.outputs.version }}
       CI: true
       ELECTRON: "1"
     steps:
@@ -55,10 +80,11 @@ jobs:
             dist-electron
 
   package:
-    needs: build-app
+    needs: [version, build-app]
     permissions:
       contents: read
     env:
+      GITHOME_RELEASE_VERSION: ${{ needs.version.outputs.version }}
       CI: true
       ELECTRON: "1"
     strategy:
@@ -143,6 +169,9 @@ jobs:
             release/*.blockmap
 
   android:
+    needs: version
+    env:
+      GITHOME_RELEASE_VERSION: ${{ needs.version.outputs.version }}
     permissions:
       contents: read
     runs-on: ubuntu-22.04
@@ -207,7 +236,9 @@ jobs:
           path: android-release/githome-android.apk
 
   release:
-    needs: [package, android]
+    needs: [version, package, android]
+    env:
+      GITHOME_RELEASE_VERSION: ${{ needs.version.outputs.version }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
