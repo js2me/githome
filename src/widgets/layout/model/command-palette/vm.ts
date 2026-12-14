@@ -3,6 +3,7 @@ import {
   compareShallow,
   computed,
   observable,
+  observableRef,
   reaction,
   runInAction,
 } from 'mobx';
@@ -64,14 +65,13 @@ type OptionGroup = {
 export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
   readonly dialog = createRef<HTMLDialogElement>();
   readonly input = createRef<HTMLInputElement>();
-  private request?: AbortController;
+  @observableRef private accessor request: AbortController | undefined;
   @observable accessor link = '';
   @observable private accessor currentError: Error | null = null;
 
   @observable accessor opened = false;
   @observable accessor scope: PaletteScope = 'all';
   @observable private accessor activeId = '';
-  @observable accessor pending = false;
 
   readonly search = new CommandPaletteSearch(
     this.globals,
@@ -104,6 +104,11 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
     return (
       isRepositorySearchScope(this.scope) && this.repositorySearch.available
     );
+  }
+
+  @computed
+  get pending() {
+    return Boolean(this.request);
   }
 
   @computed
@@ -603,6 +608,8 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
 
   @actionBound
   setLink(link: string) {
+    this.request?.abort();
+    this.request = undefined;
     this.link = link;
     this.currentError = null;
     this.activeId = '';
@@ -611,9 +618,6 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
 
   @actionBound
   reset() {
-    this.request?.abort();
-    this.request = undefined;
-    this.pending = false;
     this.opened = !!this.dialog.current?.open;
     this.scope = 'all';
     this.setLink('');
@@ -629,7 +633,6 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
     if (this.pending || !link) return;
     const request = new AbortController();
     this.request = request;
-    this.pending = true;
     this.currentError = null;
 
     try {
@@ -647,7 +650,7 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
     } finally {
       if (!request.signal.aborted)
         runInAction(() => {
-          this.pending = false;
+          this.request = undefined;
         });
     }
   }

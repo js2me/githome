@@ -734,6 +734,7 @@
   "navigation.couldNotOpenTheMergeRequestHttp": "Could not open the merge request (HTTP {{v1}}). Check the link and your project access.",
   "navigation.couldNotReachGitlabCheckYourConnection": "Could not reach GitLab. Check your connection.",
   "navigation.githomeHome": "GitHome — Home",
+  "navigation.gitlabLinkTimedOut": "GitLab didn’t respond in time. Try opening the link again.",
   "navigation.gitlabMergeRequestLink": "GitLab merge request link",
   "navigation.gitlabPipelineLink": "GitLab pipeline link",
   "navigation.gitlabProjectLink": "GitLab project link",

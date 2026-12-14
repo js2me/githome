@@ -14,6 +14,7 @@
  *         GITHOME_JOB_DISCUSSION=1 runs only the AI job log check
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
  *         GITHOME_OFFLINE=1 checks offline MR reload, reconnect and proxy outages during a push
+ *         GITHOME_PALETTE=1 checks keyboard navigation, search and GitLab links
  *         GITHOME_REVIEW_UPDATE=1 checks scroll preservation on an MR revision update
  *         GITHOME_FILES=1 runs only the file toolbar, tree and search checks
  *         GITHOME_REVIEW_CARD=1 runs only the responsive review card checks
@@ -1197,6 +1198,8 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
   const url = req.url();
   if (url.includes('/git-proxy/')) {
     const requestUrl = new URL(url);
+    // Keep this lookup pending until the user edits the link.
+    if (requestUrl.pathname.endsWith('/projects/group%2Falpha/merge_requests/61')) return;
     if (outage.mode && (outage.mode === 'all' || !/\/merge_requests\/(171|159)$/.test(requestUrl.pathname))) {
       await req.respond({ status: 502, contentType: 'text/plain', body: 'GitLab proxy error' });
       return;
@@ -4840,13 +4843,16 @@ async function checkPalette() {
     await page.keyboard.press('ArrowDown');
     check('Down wraps back to the first result', first === await activeOption());
     await page.keyboard.press('ArrowLeft');
+    check('Left wraps to Contents in a repository', await page.$eval(
+      palette + ' [role="radio"][aria-checked="true"]', el => el.textContent === 'Содержимое'));
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
     check('Left switches to Actions and hides project and MR groups',
       await page.$eval(palette, dialog =>
-        dialog.querySelector('[role="radio"]:last-child').getAttribute('aria-checked') === 'true' &&
+        dialog.querySelector('[role="radio"][aria-checked="true"]').textContent === 'Действия' &&
         dialog.querySelectorAll('[role="group"]').length === 1 &&
         Boolean(dialog.querySelector('#palette-option-pipelines'))));
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
     check('Right switches to Projects without leaving the search field',
       await page.$eval(input, el =>
         document.activeElement === el &&
@@ -4901,7 +4907,14 @@ async function checkPalette() {
     await page.setViewport(paletteViewport);
 
     await pressCtrlK();
-    await page.type(input, 'group/alpha!159');
+    await page.type(input, 'https://gitlab.mock/group/alpha/-/merge_requests/61');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector(palette + ' #palette-option-link:disabled', { timeout: 3000 });
+    await replaceQuery('group/alpha!159');
+    check('editing a stalled link immediately allows opening another MR',
+      await page.$eval(input, el => el.value === 'group/alpha!159' &&
+        !document.querySelector('#palette-option-link').disabled &&
+        !document.querySelector('#palette-status').textContent));
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => location.pathname === '/repository/1/merge-requests/159', { timeout: 5000 });
     check('project!IID shorthand opens the MR', true);

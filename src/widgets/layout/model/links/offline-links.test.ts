@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import { gitlabProjectKey } from '@/shared/api/gitlab/queries/projects/cache';
+import { t } from '@/shared/lib/i18n';
 import { gitlabFilesSource } from '@/shared/lib/repository-files/gitlab';
 import { repositoryFilesKey } from '@/shared/lib/repository-files/queries';
 import { openGitLabLink } from './open-gitlab-link';
@@ -19,7 +20,9 @@ const mr = { project_id: 1, iid: 12, title: 'Read offline' };
 const signal = new AbortController().signal;
 
 function start() {
-  const fetch = vi.fn(async () => new Response(null, { status: 502 }));
+  const fetch = vi.fn<typeof globalThis.fetch>(
+    async () => new Response(null, { status: 502 }),
+  );
   vi.stubGlobal('fetch', fetch);
   const open = vi.fn();
   const workspace = {
@@ -42,6 +45,7 @@ function start() {
 afterEach(() => {
   queryClient.clear();
   onlineManager.setOnline(true);
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -95,4 +99,74 @@ it('does not use a saved MR for a denied link or another MR', async () => {
   ).rejects.toThrow();
   expect(open).not.toHaveBeenCalled();
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+it('stops waiting for a stalled MR, allows a retry and ignores the late response', async () => {
+  vi.useFakeTimers();
+  const { fetch, open, workspace } = start();
+  const delayed = Promise.withResolvers<Response>();
+  const retry = { ...mr, iid: 61, title: 'Retry' };
+  const key = mergeRequestDetailKey(connection, project.id, retry.iid);
+  const link = `${base}/merge_requests/61`;
+  const beforeNavigate = vi.fn();
+  fetch
+    .mockReturnValueOnce(delayed.promise)
+    .mockResolvedValueOnce(Response.json(retry));
+
+  const opening = openGitLabLink(workspace, link, signal, beforeNavigate);
+  const failure = expect(opening).rejects.toThrow(
+    t('navigation.gitlabLinkTimedOut'),
+  );
+  const request = fetch.mock.calls[0][1]?.signal;
+  await vi.advanceTimersByTimeAsync(9_999);
+  expect(request?.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  await failure;
+  expect(request?.aborted).toBe(true);
+  expect(beforeNavigate).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+
+  await openGitLabLink(workspace, link, signal, beforeNavigate);
+  delayed.resolve(Response.json({ ...retry, title: 'Late response' }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(beforeNavigate).toHaveBeenCalledOnce();
+  expect(open).toHaveBeenCalledOnce();
+  expect(open).toHaveBeenCalledWith(
+    connection.id,
+    project,
+    retry.iid,
+    retry.title,
+  );
+  expect(queryClient.getQueryData(key)).toEqual(retry);
+});
+
+it('opens a saved MR on timeout without marking it fresh', async () => {
+  vi.useFakeTimers();
+  const { fetch, open, workspace, key, updatedAt } = start();
+  fetch.mockReturnValueOnce(new Promise(() => {}));
+  const opening = openGitLabLink(
+    workspace,
+    `${base}/merge_requests/12`,
+    signal,
+  );
+  await vi.advanceTimersByTimeAsync(10_000);
+  await opening;
+  expect(open).toHaveBeenCalledWith(connection.id, project, mr.iid, mr.title);
+  expect(queryClient.getQueryState(key)?.dataUpdatedAt).toBe(updatedAt);
+});
+
+it('cancels a stalled lookup immediately without opening the saved MR', async () => {
+  vi.useFakeTimers();
+  const { fetch, open, workspace } = start();
+  const controller = new AbortController();
+  fetch.mockReturnValueOnce(new Promise(() => {}));
+  const opening = openGitLabLink(
+    workspace,
+    `${base}/merge_requests/12`,
+    controller.signal,
+  );
+  controller.abort();
+  await opening;
+  expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  expect(open).not.toHaveBeenCalled();
 });

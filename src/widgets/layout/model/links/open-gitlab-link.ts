@@ -1,12 +1,12 @@
 import { resolveMergeRequestLink } from '@/features/merge-requests/model/merge-request-link';
 import { resolveProjectTarget } from '@/features/workspace-navigation/model/links/resolve-project-target';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
-import { gitlabApi } from '@/shared/api/gitlab';
 import { GitLabApiError } from '@/shared/api/gitlab/client';
 import type {
   GitLabMergeRequestDC,
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
+import { getMergeRequestDetail } from '@/shared/api/gitlab/endpoints/merge-requests/get-merge-request-detail';
 import { seedMergeRequestDetail } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import { gitlabProjectKey } from '@/shared/api/gitlab/queries/projects/cache';
@@ -27,6 +27,7 @@ import { isOnline } from '@/shared/lib/query/connectivity';
 import { readSavedQuery } from '@/shared/lib/query/read-saved-query';
 import { isTransportError } from '@/shared/lib/query/transport-error';
 import { resolveBlobTarget } from './resolve-blob-target';
+import { withLinkTimeout } from './with-link-timeout';
 
 const fileLineQuery = (blob: ReturnType<typeof parseBlobLocation>) =>
   blob?.lines ? `L${blob.lines.start}-${blob.lines.end}` : null;
@@ -36,13 +37,11 @@ async function loadLinkedMergeRequest(
   signal: AbortSignal,
 ) {
   signal.throwIfAborted();
+  let transportError: unknown;
   if (isOnline()) {
     try {
-      const mr = await gitlabApi.getMergeRequestDetail(
-        connection,
-        projectPath,
-        iid,
-        signal,
+      const mr = await withLinkTimeout(signal, (request) =>
+        getMergeRequestDetail(connection, projectPath, iid, request),
       );
       signal.throwIfAborted();
       if (!mr.project_id || mr.iid !== iid)
@@ -54,6 +53,7 @@ async function loadLinkedMergeRequest(
     } catch (error) {
       signal.throwIfAborted();
       if (!isTransportError(error)) throw error;
+      transportError = error;
     }
   }
   const project = readSavedQuery<GitLabProjectDC>(
@@ -64,12 +64,10 @@ async function loadLinkedMergeRequest(
     readSavedQuery<GitLabMergeRequestDC>(
       mergeRequestDetailKey(connection, project.id, iid),
     );
-  if (!mr?.project_id || mr.project_id !== project?.id || mr.iid !== iid)
-    throw new LocalizedError(
-      isOnline()
-        ? 'navigation.couldNotReachGitlabCheckYourConnection'
-        : 'connection.offline',
-    );
+  if (!mr?.project_id || mr.project_id !== project?.id || mr.iid !== iid) {
+    if (isOnline() && transportError) throw transportError;
+    throw new LocalizedError('connection.offline');
+  }
   return { projectId: mr.project_id, title: mr.title };
 }
 
@@ -103,15 +101,25 @@ export async function openGitLabLink(
   const { settings } = workspace.stores;
   try {
     if (project) {
-      const target = await resolveProjectTarget(workspace, project, signal);
-      const file = blob
-        ? await resolveBlobTarget(
-            target.connection,
-            target.project.id,
-            blob,
-            signal,
-          )
-        : undefined;
+      const { target, file } = await withLinkTimeout(
+        signal,
+        async (request) => {
+          const target = await resolveProjectTarget(
+            workspace,
+            project,
+            request,
+          );
+          const file = blob
+            ? await resolveBlobTarget(
+                target.connection,
+                target.project.id,
+                blob,
+                request,
+              )
+            : undefined;
+          return { target, file };
+        },
+      );
       if (signal.aborted) return;
       beforeNavigate?.();
       workspace.navigation.mergeRequests.rememberReviewPosition();
@@ -200,21 +208,23 @@ export async function openGitLabLink(
 }
 
 function localizeLinkError(error: unknown, projectError?: MessageKey) {
+  if (error instanceof Error && error.name === 'TimeoutError')
+    return new LocalizedError('navigation.gitlabLinkTimedOut');
   if (
     projectError &&
     (error instanceof GitLabApiError || error instanceof TypeError)
   ) {
     return new LocalizedError(projectError);
   }
+  if (error instanceof TypeError || isTransportError(error)) {
+    return new LocalizedError(
+      'navigation.couldNotReachGitlabCheckYourConnection',
+    );
+  }
   if (error instanceof GitLabApiError) {
     return new LocalizedError('navigation.couldNotOpenTheMergeRequestHttp', {
       v1: error.status,
     });
-  }
-  if (error instanceof TypeError) {
-    return new LocalizedError(
-      'navigation.couldNotReachGitlabCheckYourConnection',
-    );
   }
   return error;
 }

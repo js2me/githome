@@ -36,7 +36,7 @@ describe('openGitLabLink', () => {
     expect(fetchCachedProject).toHaveBeenCalledWith(
       connection,
       'team/sub/project',
-      signal,
+      expect.any(AbortSignal),
     );
     expect(beforeNavigate).toHaveBeenCalledOnce();
     expect(open).toHaveBeenCalledWith(
@@ -92,12 +92,39 @@ describe('openGitLabLink', () => {
     expect(fetchCachedProject).toHaveBeenCalledWith(
       connection,
       projectPath,
-      signal,
+      expect.any(AbortSignal),
     );
     expect(beforeNavigate).toHaveBeenCalledOnce();
     expect(open).toHaveBeenCalledWith(
       { projectId: '31', resource: 'commit', value: sha },
       { mergeQuery: false, query: { account: 'corp' } },
     );
+  });
+
+  it('propagates cancellation to a pending project lookup without navigating', async () => {
+    const connection = {
+      id: 'corp',
+      gitlabUrl: 'https://gitlab.example.com',
+      gitToken: 'fixture',
+    };
+    const workspace = {
+      stores: { settings: { activeId: null, connections: [connection] } },
+    } as unknown as Workspace;
+    const beforeNavigate = vi.fn();
+    const controller = new AbortController();
+    const lookup = vi.mocked(fetchCachedProject);
+    lookup.mockReturnValueOnce(new Promise(() => {}));
+    const opening = openGitLabLink(
+      workspace,
+      `${connection.gitlabUrl}/team/project`,
+      controller.signal,
+      beforeNavigate,
+    );
+    const request = lookup.mock.lastCall?.[2];
+    expect(request?.aborted).toBe(false);
+    controller.abort();
+    await opening;
+    expect(request?.aborted).toBe(true);
+    expect(beforeNavigate).not.toHaveBeenCalled();
   });
 });

@@ -729,6 +729,7 @@
   "navigation.couldNotOpenTheMergeRequestHttp": "无法打开合并请求（HTTP {{v1}}）。请检查链接和项目访问权限。",
   "navigation.couldNotReachGitlabCheckYourConnection": "无法连接到 GitLab。请检查网络连接。",
   "navigation.githomeHome": "GitHome — 首页",
+  "navigation.gitlabLinkTimedOut": "GitLab 未及时响应。请尝试重新打开链接。",
   "navigation.gitlabMergeRequestLink": "GitLab 合并请求链接",
   "navigation.gitlabPipelineLink": "GitLab 流水线链接",
   "navigation.gitlabProjectLink": "GitLab 项目链接",

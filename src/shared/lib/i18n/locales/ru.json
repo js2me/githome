@@ -744,6 +744,7 @@
   "navigation.couldNotOpenTheMergeRequestHttp": "Не удалось открыть MR (HTTP {{v1}}). Проверьте ссылку и доступ к проекту.",
   "navigation.couldNotReachGitlabCheckYourConnection": "Не удалось связаться с GitLab. Проверьте подключение.",
   "navigation.githomeHome": "GitHome — на главную",
+  "navigation.gitlabLinkTimedOut": "GitLab не ответил вовремя. Попробуйте открыть ссылку ещё раз.",
   "navigation.gitlabMergeRequestLink": "Ссылка на MR в GitLab",
   "navigation.gitlabPipelineLink": "Ссылка на пайплайн GitLab",
   "navigation.gitlabProjectLink": "Ссылка на проект GitLab",

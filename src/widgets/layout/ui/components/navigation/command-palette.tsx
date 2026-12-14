@@ -95,7 +95,6 @@ export const CommandPalette = observer(
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            readOnly={model.pending}
             value={model.link}
             placeholder={t(
               model.scope === 'files'

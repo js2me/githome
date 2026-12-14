@@ -734,6 +734,7 @@
   "navigation.couldNotOpenTheMergeRequestHttp": "Impossible d’ouvrir la demande de fusion (HTTP {{v1}}). Vérifiez le lien et vos droits d’accès au projet.",
   "navigation.couldNotReachGitlabCheckYourConnection": "Impossible de joindre GitLab. Vérifiez votre connexion.",
   "navigation.githomeHome": "GitHome — Accueil",
+  "navigation.gitlabLinkTimedOut": "GitLab n’a pas répondu à temps. Réessayez d’ouvrir le lien.",
   "navigation.gitlabMergeRequestLink": "Lien de la demande de fusion GitLab",
   "navigation.gitlabPipelineLink": "Lien du pipeline GitLab",
   "navigation.gitlabProjectLink": "Lien du projet GitLab",
