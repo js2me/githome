@@ -1,7 +1,9 @@
-import { computed, type IReactionDisposer, reaction } from 'mobx';
+import { computed, reaction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
-import type { Workspace } from '@/features/workspace-navigation';
-import { WorkspaceVM } from '@/features/workspace-navigation';
+import {
+  type Workspace,
+  WorkspaceVM,
+} from '@/features/workspace-navigation/model/workspace';
 import { createMergeRequestJiraLinksQuery } from '@/shared/api/gitlab/queries/merge-requests/detail';
 import {
   extractJiraLinks,
@@ -15,8 +17,6 @@ import { MrInfoModel } from './mr-info';
 export class MergeRequestPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   mrInfo;
   private readonly jiraLinksQuery;
-  private disposeTabDetailsReaction: IReactionDisposer | null = null;
-  private disposeReviewActionReaction: IReactionDisposer | null = null;
 
   get projectId() {
     return this.parentViewModel.projectId;
@@ -126,7 +126,7 @@ export class MergeRequestPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
       },
     });
 
-    this.disposeReviewActionReaction = reaction(
+    reaction(
       () => ({
         connectionId: this.globals.stores.settings.activeId,
         projectId: this.projectId,
@@ -141,9 +141,14 @@ export class MergeRequestPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
           this.mrInfo.resetMrAction();
         }
       },
+      { signal: this.unmountSignal },
     );
+  }
 
-    this.disposeTabDetailsReaction = reaction(
+  protected override willMount() {
+    // A restored MR has details immediately. Update the workspace tabs only
+    // after React commits the page, outside the render that creates this VM.
+    reaction(
       () => ({
         connectionId: this.globals.stores.settings.activeId,
         projectId: this.projectId,
@@ -180,14 +185,7 @@ export class MergeRequestPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
           },
         );
       },
-      { fireImmediately: true },
+      { fireImmediately: true, signal: this.unmountSignal },
     );
-  }
-
-  willUnmount() {
-    this.disposeTabDetailsReaction?.();
-    this.disposeTabDetailsReaction = null;
-    this.disposeReviewActionReaction?.();
-    this.disposeReviewActionReaction = null;
   }
 }

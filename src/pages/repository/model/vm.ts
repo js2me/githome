@@ -1,12 +1,15 @@
 import { actionBound, computed } from 'mobx';
-import type { Workspace } from '@/features/workspace-navigation';
-import { WorkspaceVM } from '@/features/workspace-navigation';
+import {
+  type Workspace,
+  WorkspaceVM,
+} from '@/features/workspace-navigation/model/workspace';
 import type {
   GitLabProjectDC,
   GitLabProjectReadmeDC,
-} from '@/shared/api/gitlab';
+} from '@/shared/api/gitlab/data-contracts';
 import { createProjectQuery } from '@/shared/api/gitlab/queries/projects';
 import { t } from '@/shared/lib/i18n';
+import { isReadUnavailable } from '@/shared/lib/query/transport-error';
 import { ProjectReadmeModel } from './project-readme';
 
 export class RepositoryPageVM extends WorkspaceVM {
@@ -122,7 +125,14 @@ export class RepositoryPageVM extends WorkspaceVM {
   }
 
   @computed
+  get projectUnavailable() {
+    return isReadUnavailable(this.projectQuery);
+  }
+
+  @computed
   get errorMessage() {
+    if (this.projectUnavailable)
+      return this.project ? null : t('connection.notSaved');
     const error = this.projectQuery.error;
     if (!error) {
       return null;

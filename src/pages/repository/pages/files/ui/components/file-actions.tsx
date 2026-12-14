@@ -21,7 +21,7 @@ export const FileActions = observer(
     const fileContent =
       !model.isImageFile &&
       !model.isFileContentLoading &&
-      !model.fileContentErrorMessage
+      !model.fileContentStatus
         ? model.fileContent
         : null;
     const copy = (

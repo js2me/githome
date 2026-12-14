@@ -102,7 +102,10 @@ export async function checkDiscussion({ browser, base, check }) {
     step = 'show context and the selected lines for a current multiline review';
     const current = await inspect(body.current, selectedRow);
     step = 'pin the desktop sidebar below the workbench header while discussion scrolls';
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => window.scrollTo({
+      top: document.querySelector('.workbench-breadcrumbs')?.getBoundingClientRect().height ?? 0,
+      behavior: 'instant',
+    }));
     const sidebarTop = await page.$eval('.mr-context-panel', panel => panel.getBoundingClientRect().top);
     await page.evaluate(() => window.scrollBy({ top: 180, behavior: 'instant' }));
     await page.waitForFunction(top => {

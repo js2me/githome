@@ -1,16 +1,20 @@
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { RepositoryEntry, RepositoryFilesSource } from './contracts';
+import { createFilesQuery, repositoryFilesKey } from './queries';
 
-const folderKey = (source: RepositoryFilesSource, ref: string) =>
-  ['repository-files', ...source.key, 'folder', ref] as const;
-
-export function cacheRepositoryFolder(
+export function createFolderQuery(
   source: RepositoryFilesSource,
   ref: string,
   path: string,
-  items: RepositoryEntry[],
+  abortSignal: AbortSignal,
 ) {
-  queryClient.setQueryData([...folderKey(source, ref), path], items);
+  return createFilesQuery(
+    { source: () => source, abortSignal },
+    'folder',
+    () => [ref, path],
+    (source, [ref, path], signal) => source.loadFolder(ref, path, signal),
+    { staleTime: 30_000, retry: false },
+  );
 }
 
 export function cachedRepositoryFolders(
@@ -18,6 +22,6 @@ export function cachedRepositoryFolders(
   ref: string,
 ) {
   return queryClient.getQueriesData<RepositoryEntry[]>({
-    queryKey: folderKey(source, ref),
+    queryKey: repositoryFilesKey(source, 'folder', ref),
   });
 }

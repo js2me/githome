@@ -4,6 +4,7 @@ import { t } from '@/shared/lib/i18n';
 import logo from '../../../../../../resources/githome-mark.svg';
 import type { LayoutVM } from '../../../model/vm';
 import { SettingsDialog } from '../settings-dialog';
+import { OfflineStatus } from './offline-status';
 
 export const AppNav = observer(
   ({
@@ -30,6 +31,7 @@ export const AppNav = observer(
           </button>
           {tabs}
           <div className="workbench-tools">
+            <OfflineStatus model={model} />
             {command}
             <SettingsDialog model={model} />
           </div>

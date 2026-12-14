@@ -20,6 +20,11 @@ export const MergeRequestDiffStats = observer(
         </span>
         <span className="text-[var(--diff-stats-added)]">+{additions}</span>
         <span className="text-[var(--diff-stats-removed)]">−{deletions}</span>
+        {diff.showingPreviousDiff && (
+          <span className="rounded bg-canvas-muted px-1.5 py-0.5 font-medium min-[851px]:hidden">
+            {t('connection.savedDiff')}
+          </span>
+        )}
         {partial && (
           <span
             className="rounded bg-canvas-muted px-1.5 py-0.5 font-medium"

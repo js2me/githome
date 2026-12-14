@@ -13,6 +13,7 @@ import {
   defineInfiniteGitlabQuery,
 } from '@/shared/api/gitlab/queries/core/define-query';
 import { gitlabConnectionKey } from '../core/keys';
+import { mergeRequestChangesKey } from './diff-key';
 
 export const createMergeRequestVersionsQuery = defineGitlabApiQuery<
   GitLabMergeRequestVersionDC[],
@@ -65,16 +66,6 @@ interface MergeRequestChangeSnapshot {
   complete: boolean;
 }
 
-const mergeRequestChangesKey = (
-  connection: Parameters<typeof gitlabConnectionKey>[0],
-  revision: string,
-) =>
-  [
-    'merge-request-changes',
-    ...gitlabConnectionKey(connection),
-    revision,
-  ] as const;
-
 export const createMergeRequestChangesQuery = defineGitlabApiQuery<
   MergeRequestChangeSnapshot,
   { project: GitLabProjectDC; mergeRequestIid: number } & {
@@ -111,10 +102,14 @@ export const createMergeRequestChangesQuery = defineGitlabApiQuery<
           queryClient.setQueryData<MergeRequestChangeSnapshot>(
             key,
             (previous) =>
-              previous?.complete ? previous : { changes, complete: false },
+              previous?.complete ||
+              (previous && previous.changes.length >= changes.length)
+                ? undefined
+                : { changes, complete: false },
           );
         }
       },
+      queryClient.getQueryData<MergeRequestChangeSnapshot>(key)?.changes.length,
     );
     return { changes, complete: true };
   },

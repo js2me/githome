@@ -62,9 +62,12 @@ export const MrPipelines = observer(
           />
         )}
         loading={historyLoading}
-        empty={!history.length}
+        empty={!history.length && !manager.unavailable}
         error={hasError}
       >
+        {!history.length && !hasError && manager.unavailable && (
+          <p className="text-fg-muted text-xs">{t('connection.notSaved')}</p>
+        )}
         {selected && (
           <PipelineRunDialog
             projectId={selected.projectId}

@@ -1,12 +1,16 @@
 import { actionBound, computed, observable } from 'mobx';
-import type { Workspace } from '@/features/workspace-navigation';
-import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
+import type { GitLabMergeRequestDC } from '@/shared/api/gitlab/data-contracts';
 import { pipelineProjectPath } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
 import {
   createBranchPipelinesQuery,
   createMergeRequestPipelinesQuery,
   createPipelineStageStatusesQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
+import {
+  isReadUnavailable,
+  isTransportError,
+} from '@/shared/lib/query/transport-error';
 import { MergeRequestEnvironments } from './merge-request-environments';
 import {
   mergeRequestHeadSha,
@@ -228,6 +232,15 @@ export class MergeRequestPipelines {
 
   @computed
   get hasError() {
-    return Boolean(this.mrRuns.error || this.branchRuns.error);
+    return [this.mrRuns, this.branchRuns].some(
+      ({ error }) => error && !isTransportError(error),
+    );
+  }
+
+  @computed
+  get unavailable() {
+    return [this.mrRuns, this.branchRuns].some(
+      (query) => !query.data && isReadUnavailable(query),
+    );
   }
 }

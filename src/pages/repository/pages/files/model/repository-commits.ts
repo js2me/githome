@@ -1,10 +1,10 @@
 import { actionBound, computed, observable, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
-import { t } from '@/shared/lib/i18n';
 import type { RepositoryCommit } from '@/shared/lib/repository-files/contracts';
 import {
   createFilesCommitsQuery,
   type FilesQueryOptions,
+  filesQueryStatus,
 } from '@/shared/lib/repository-files/queries';
 
 export interface RepositoryCommitsParams extends FilesQueryOptions {
@@ -59,21 +59,16 @@ export class RepositoryCommitsModel {
   }
 
   @computed
-  get errorMessage() {
-    const error = this.commitsQuery.error;
-    if (!error) {
-      return null;
-    }
-
-    return error instanceof Error
-      ? error.message
-      : t('files.couldNotLoadCommits');
+  get status() {
+    return filesQueryStatus(this.commitsQuery, 'files.couldNotLoadCommits');
   }
 
   @computed
   get canLoadMore() {
     return (
       this.commitsQuery.hasNextPage &&
+      !this.commitsQuery.error &&
+      !this.commitsQuery.isPaused &&
       !this.isLoading &&
       !this.isFetchingNextPage
     );

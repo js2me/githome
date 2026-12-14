@@ -38,6 +38,8 @@ export const MrReviewActions = observer(
     const reviewActionInProgress = info.actionInProgress;
 
     const isBusy = reviewActionInProgress !== null;
+    const actionDisabled = (retracting = false) =>
+      isBusy || (!retracting && !info.canReviewCurrentHead);
     const userApproved = approvals?.current_user_approved;
     const userRequestedChanges = approvals?.current_user_requested_changes;
     const approvalAction = userApproved ? 'unapprove' : 'approve';
@@ -88,7 +90,7 @@ export const MrReviewActions = observer(
                   type="button"
                   className="mr-review-button"
                   data-primary={!userApproved || undefined}
-                  disabled={isBusy}
+                  disabled={actionDisabled(userApproved)}
                   onClick={userApproved ? info.unapprove : info.approve}
                 >
                   <ApprovalIcon className="size-4 shrink-0" aria-hidden />
@@ -104,7 +106,7 @@ export const MrReviewActions = observer(
               <button
                 type="button"
                 className="mr-review-button"
-                disabled={isBusy}
+                disabled={actionDisabled(userRequestedChanges)}
                 onClick={
                   userRequestedChanges
                     ? info.cancelRequestChanges

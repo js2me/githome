@@ -16,7 +16,7 @@ export const ReviewFilesSidebar = observer(
   }: {
     mobileFiles: MobileFilesPane;
     filesPane: MrFilesPane;
-    count: number;
+    count: number | null;
     filters: ReactNode;
     tree: ReactNode;
   }) => {
@@ -37,7 +37,7 @@ export const ReviewFilesSidebar = observer(
         >
           <Files className="size-4" aria-hidden />
           {t('common.files')}
-          <span className="text-fg-muted">{count}</span>
+          {count !== null && <span className="text-fg-muted">{count}</span>}
         </button>
         <button
           type="button"

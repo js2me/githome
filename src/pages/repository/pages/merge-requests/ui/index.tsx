@@ -132,6 +132,12 @@ export const MergeRequestsPage = withViewModel(
             </p>
           )}
 
+          {mrList.notCached && (
+            <StatusMessage className="m-4">
+              {t('connection.notSaved')}
+            </StatusMessage>
+          )}
+
           {mrList.showEmptyListMessage && (
             <div
               role="status"

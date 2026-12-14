@@ -2,7 +2,7 @@ import { withPropsViewModel } from 'mobx-view-model-react';
 import { ChangesFileTree } from '@/shared/ui/changes-file-tree/ui';
 import { ChangesFileGroupingToggle } from '@/shared/ui/changes-file-tree/ui/components/grouping-toggle';
 import { GitDiff } from '@/shared/ui/git-diff/ui';
-import { DiffSearchProvider } from '@/shared/ui/git-diff/ui/components/diff-search';
+import { DiffSearchProvider } from '@/shared/ui/git-diff/ui/components/diff-search/diff-search-provider';
 import { CodeReviewVM } from '../model/vm';
 import { AutoReviewToggle } from './components/auto-review-toggle';
 
@@ -40,6 +40,7 @@ export const CodeReview = withPropsViewModel(CodeReviewVM, ({ model }) => {
       {(treeData?.changes.length || treeHeaderAction) && (
         <ChangesFileTree
           changes={treeData?.changes ?? []}
+          hideCount={!treeData}
           discussionIndex={model.treeDiscussionIndex}
           naturalWidthLimit={treeNaturalWidthLimit}
           activeFile={navigation.activeFile}

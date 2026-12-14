@@ -1,4 +1,6 @@
-import type { QueryClient } from '@tanstack/query-core';
+import type { Query, QueryClient } from '@tanstack/query-core';
+import { savedReviewDiff } from '@/shared/api/gitlab/queries/merge-requests/diff-key';
+import { isTransportError } from '@/shared/lib/query/transport-error';
 import type { Snapshot } from './database';
 import { queryScope } from './scope';
 
@@ -46,29 +48,27 @@ export function connectCache(
     else remove(entry.hash);
   }
 
-  const cache = client.getQueryCache();
-  const dispose = cache.subscribe((event) => {
-    const { query } = event;
+  const restore = (query: Query) => {
     const { queryHash: hash, state, queryKey } = query;
-    // Restore on demand, including after TanStack garbage-collects an inactive tab.
-    if (event.type === 'added') {
-      const entry = snapshots.get(hash);
-      if (
-        entry &&
-        state.data === undefined &&
-        entry.scope === queryScope(queryKey)
-      ) {
-        if (Date.now() - entry.updatedAt >= maxAge) return remove(hash);
-        query.setState({
-          data: entry.data,
-          dataUpdatedAt: entry.updatedAt,
-          dataUpdateCount: 1,
-          status: 'success',
-        });
-      }
+    const entry = snapshots.get(hash);
+    if (
+      !entry ||
+      state.data !== undefined ||
+      entry.scope !== queryScope(queryKey) ||
+      (state.error && !isTransportError(state.error))
+    )
       return;
-    }
-    if (event.type !== 'updated' || event.action.type !== 'success') return;
+    if (Date.now() - entry.updatedAt >= maxAge) return remove(hash);
+    // A failed read must remain eligible for retry even if disk data arrives later.
+    query.setState({
+      data: entry.data,
+      dataUpdatedAt: entry.updatedAt,
+      dataUpdateCount: 1,
+      status: state.error ? 'error' : 'success',
+    });
+  };
+  const save = (query: Query) => {
+    const { queryHash: hash, state, queryKey } = query;
     const scope = queryScope(queryKey);
     if (!scope || !scopes.has(scope)) return;
     const data = state.data;
@@ -93,9 +93,34 @@ export function connectCache(
     } catch {
       // Non-serializable results remain available in the query client.
     }
+  };
+
+  const cache = client.getQueryCache();
+  const dispose = cache.subscribe((event) => {
+    if (event.type === 'added') restore(event.query);
+    if (event.type === 'updated' && event.action.type === 'success')
+      save(event.query);
   });
+  // IndexedDB can finish after the UI starts. Fill missing reads and persist
+  // responses that arrived in the meantime, without replacing live data.
+  for (const query of cache.getAll()) {
+    if (query.state.data === undefined) restore(query);
+    else save(query);
+  }
   return {
     dispose,
+    // A background tab can refresh the MR head before its patch arrives.
+    // Look up the last complete patch only on opening a review. Reuse the
+    // retained data so eviction and credential rotation apply here too.
+    latestDiff(scope: string) {
+      const cutoff = Date.now() - maxAge;
+      for (const entry of [...snapshots.values()].reverse()) {
+        if (entry.updatedAt <= cutoff) continue;
+        const diff = savedReviewDiff(entry.hash, entry.data);
+        if (diff?.scope === scope) return diff;
+      }
+      return null;
+    },
     updateScopes(next: Set<string>) {
       scopes = next;
       for (const [hash, entry] of snapshots) {

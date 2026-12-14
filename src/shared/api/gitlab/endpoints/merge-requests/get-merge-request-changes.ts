@@ -1,10 +1,12 @@
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { buildUnifiedDiffFromGitlabLines } from '@/shared/lib/gitlab/diff/build-unified-diff-from-gitlab-lines';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isTransportError } from '@/shared/lib/query/transport-error';
 import {
   buildGitlabPath,
   buildMergeRequestWebPath,
   fetchGitlabJson,
+  GitLabApiError,
   gitlabFetch,
   gitlabWebFetch,
 } from '../../client';
@@ -285,7 +287,9 @@ const fetchMergeRequestChangesViaCompare = async (
     throw new LocalizedError('review.theGitlabComparisonTimedOut');
   }
 
-  return (payload.diffs ?? []).map(mapCompareDiffToChange);
+  if (!Array.isArray(payload.diffs))
+    throw new LocalizedError('review.gitlabDidNotReturnDiffsForThis');
+  return payload.diffs.map(mapCompareDiffToChange);
 };
 
 export const getMergeRequestChanges = async (
@@ -297,9 +301,36 @@ export const getMergeRequestChanges = async (
   signal?: AbortSignal,
   detail?: GitLabMergeRequestDC,
   onProgress?: DiffProgress,
+  cachedFileCount = 0,
 ): Promise<GitLabMergeRequestChangeDC[]> => {
   signal?.throwIfAborted();
   const resolvedVersionId = versionId ?? undefined;
+  let permissionError: GitLabApiError | undefined;
+  let transportError: unknown;
+  let knownFiles =
+    cachedFileCount ||
+    (Number.parseInt(detail?.changes_count ?? '', 10) > 0 ? 1 : 0);
+  const progress = (changes: GitLabMergeRequestChangeDC[]) => {
+    knownFiles = Math.max(knownFiles, changes.length);
+    onProgress?.(changes);
+  };
+  const failed = (error: unknown) => {
+    signal?.throwIfAborted();
+    if (
+      error instanceof GitLabApiError &&
+      (error.status === 401 || error.status === 403)
+    )
+      permissionError = error;
+    // Keep trying alternate endpoints, but retain a retryable failure if
+    // none succeeds. Otherwise Wi-Fi outages never trigger a diff refetch.
+    if (isTransportError(error)) transportError = error;
+  };
+  // A shorter fallback after an interrupted page must not replace the patch
+  // already available for this exact revision.
+  const checkFallback = (changes: GitLabMergeRequestChangeDC[]) => {
+    if (transportError && changes.length < knownFiles) throw transportError;
+    return changes;
+  };
 
   // 1. diffs_batch.json — web UI, совпадает с поведением GitLab (collapsed/generated)
   try {
@@ -309,25 +340,26 @@ export const getMergeRequestChanges = async (
       mergeRequestIid,
       resolvedVersionId,
       signal,
-      onProgress,
+      progress,
     );
-  } catch {
-    signal?.throwIfAborted();
+  } catch (error) {
+    failed(error);
     // endpoint может отсутствовать или требовать browser session
   }
 
   // 2. REST /diffs или /versions/:id — метаданные generated_file/collapsed
   try {
-    return await fetchAllMergeRequestDiffs(
+    const changes = await fetchAllMergeRequestDiffs(
       connection,
       project,
       mergeRequestIid,
       resolvedVersionId,
       signal,
-      onProgress,
+      progress,
     );
-  } catch {
-    signal?.throwIfAborted();
+    return checkFallback(changes);
+  } catch (error) {
+    failed(error);
     // может не работать на некоторых инстансах
   }
 
@@ -367,6 +399,7 @@ export const getMergeRequestChanges = async (
         'no-store',
       );
 
+      checkFallback(changes);
       onProgress?.(changes);
       return enrichChangesFromDiffsApi(
         connection,
@@ -376,8 +409,8 @@ export const getMergeRequestChanges = async (
         changes,
         signal,
       );
-    } catch {
-      signal?.throwIfAborted();
+    } catch (error) {
+      failed(error);
       // target branch ref may be unresolvable or compare may time out
     }
   }
@@ -392,6 +425,7 @@ export const getMergeRequestChanges = async (
         signal,
       );
 
+      checkFallback(changes);
       onProgress?.(changes);
       return enrichChangesFromDiffsApi(
         connection,
@@ -401,11 +435,15 @@ export const getMergeRequestChanges = async (
         changes,
         signal,
       );
-    } catch {
-      signal?.throwIfAborted();
+    } catch (error) {
+      failed(error);
       // compare can time out on very large diffs
     }
   }
 
-  throw new LocalizedError('review.couldNotLoadMergeRequestChanges');
+  throw (
+    permissionError ??
+    transportError ??
+    new LocalizedError('review.couldNotLoadMergeRequestChanges')
+  );
 };

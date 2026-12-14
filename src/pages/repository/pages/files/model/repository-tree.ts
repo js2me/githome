@@ -5,13 +5,13 @@ import {
   observableRef,
   observableShallow,
   reaction,
-  runInAction,
 } from 'mobx';
 import { createFileTreePanelRef } from '@/shared/lib/file-tree/track-file-tree-panel';
-import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import type { RepositoryEntry } from '@/shared/lib/repository-files/contracts';
-import { cacheRepositoryFolder } from '@/shared/lib/repository-files/folder-cache';
-import type { FilesQueryOptions } from '@/shared/lib/repository-files/queries';
+import { createFolderQuery } from '@/shared/lib/repository-files/folder-cache';
+import {
+  type FilesQueryOptions,
+  filesQueryStatus,
+} from '@/shared/lib/repository-files/queries';
 import type { FileSearchTarget } from '@/shared/lib/repository-files/selection';
 import { sortRepositoryTreeItems } from './files/repository-tree-utils';
 
@@ -20,18 +20,16 @@ export interface RepositoryTreeParams extends FilesQueryOptions {
 }
 
 export class RepositoryTreeModel {
-  @observableShallow accessor folderContents = new Map<
+  @observableShallow private accessor folders = new Map<
     string,
-    RepositoryEntry[]
+    ReturnType<typeof createFolderQuery>
   >();
   @observableShallow accessor expandedPaths = new Set<string>();
-  @observableShallow accessor loadingFolders = new Set<string>();
-  @observableShallow accessor folderErrors = new Map<string, Error>();
   @observable accessor selectedFilePath: string | null = null;
 
   @observableRef accessor fileSearchTarget: FileSearchTarget | null = null;
 
-  private revision = 0;
+  private revision = new AbortController();
   readonly attachPanel = createFileTreePanelRef();
 
   constructor(private readonly params: RepositoryTreeParams) {
@@ -54,7 +52,7 @@ export class RepositoryTreeModel {
         }
 
         if (repositoryChanged) {
-          void this.loadFolder('');
+          this.loadFolder('');
         }
 
         if (filePath && (repositoryChanged || previous.filePath !== filePath)) {
@@ -72,16 +70,16 @@ export class RepositoryTreeModel {
 
   @computed
   get isRootLoading() {
-    return this.loadingFolders.has('');
+    return this.isFolderLoading('');
   }
 
   @computed
-  get rootErrorMessage() {
-    return this.folderErrors.get('')?.message ?? null;
+  get rootStatus() {
+    return this.getFolderStatus('');
   }
 
   getFolderItems(path: string) {
-    const items = this.folderContents.get(path);
+    const items = this.folders.get(path)?.data;
     return items ? sortRepositoryTreeItems(items) : [];
   }
 
@@ -90,21 +88,23 @@ export class RepositoryTreeModel {
   }
 
   isFolderLoading(path: string) {
-    return this.loadingFolders.has(path);
+    return this.folders.get(path)?.isLoading ?? false;
   }
 
-  getFolderError(path: string) {
-    return this.folderErrors.get(path)?.message ?? null;
+  getFolderStatus(path: string) {
+    const query = this.folders.get(path);
+    return query
+      ? filesQueryStatus(query, 'files.couldNotLoadTheFolderContents')
+      : null;
   }
 
   @actionBound
   private reset() {
-    this.revision += 1;
+    this.revision.abort();
+    this.revision = new AbortController();
     this.fileSearchTarget = null;
-    this.folderContents.clear();
+    this.folders.clear();
     this.expandedPaths.clear();
-    this.loadingFolders.clear();
-    this.folderErrors.clear();
   }
 
   @actionBound
@@ -132,24 +132,25 @@ export class RepositoryTreeModel {
       current = current ? `${current}/${segments[index]}` : segments[index];
 
       this.expandedPaths.add(current);
-      void this.loadFolder(current);
+      this.loadFolder(current);
     }
   }
 
   @actionBound
-  async toggleFolder(path: string) {
+  toggleFolder(path: string) {
     if (this.expandedPaths.has(path)) {
       this.expandedPaths.delete(path);
       return;
     }
 
     this.expandedPaths.add(path);
-    await this.loadFolder(path);
+    this.loadFolder(path);
   }
 
-  @actionBound
-  async loadFolder(path: string) {
-    if (this.folderContents.has(path) || this.loadingFolders.has(path)) {
+  private loadFolder(path: string) {
+    const existing = this.folders.get(path);
+    if (existing) {
+      if (existing.isError && !existing.isFetching) void existing.refetch();
       return;
     }
 
@@ -160,38 +161,10 @@ export class RepositoryTreeModel {
       return;
     }
 
-    const revision = this.revision;
-    this.loadingFolders.add(path);
-    this.folderErrors.delete(path);
-
-    try {
-      const items = await source.loadFolder(ref, path, this.params.abortSignal);
-      if (this.params.abortSignal.aborted) return;
-      cacheRepositoryFolder(source, ref, path, items);
-
-      runInAction(() => {
-        if (revision === this.revision) {
-          this.folderContents.set(path, items);
-        }
-      });
-    } catch (error) {
-      runInAction(() => {
-        if (revision !== this.revision || this.params.abortSignal.aborted)
-          return;
-
-        this.folderErrors.set(
-          path,
-          error instanceof Error
-            ? error
-            : new LocalizedError('files.couldNotLoadTheFolderContents'),
-        );
-      });
-    } finally {
-      runInAction(() => {
-        if (revision === this.revision) {
-          this.loadingFolders.delete(path);
-        }
-      });
-    }
+    const signal = AbortSignal.any([
+      this.params.abortSignal,
+      this.revision.signal,
+    ]);
+    this.folders.set(path, createFolderQuery(source, ref, path, signal));
   }
 }

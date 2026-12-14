@@ -95,12 +95,14 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
       />
       <RouteView route={model.globals.routes.analytics} view={AnalyticsPage} />
       <section aria-label={t('workbench.overview')}>
-        {model.isLoading && !project && (
+        {model.isLoading && !model.projectUnavailable && !project && (
           <StatusMessage>{t('files.loadingRepository')}</StatusMessage>
         )}
 
         {model.errorMessage && !project && (
-          <StatusMessage error>{model.errorMessage}</StatusMessage>
+          <StatusMessage error={!model.projectUnavailable}>
+            {model.errorMessage}
+          </StatusMessage>
         )}
 
         {project && (

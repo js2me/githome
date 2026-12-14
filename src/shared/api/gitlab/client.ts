@@ -19,6 +19,19 @@ export class GitLabGraphqlError extends Error {
   }
 }
 
+class GitLabResponseError extends LocalizedError {
+  constructor(
+    key:
+      | 'gitlab.gitlabAssetError'
+      | 'gitlab.gitlabGraphqlError'
+      | 'gitlab.gitlabWebApiError',
+    readonly status: number,
+    detail?: string,
+  ) {
+    super(key, { v1: status }, detail);
+  }
+}
+
 export const GIT_PROXY_PREFIX = '/git-proxy';
 
 export { normalizeGitlabBaseUrl };
@@ -175,9 +188,7 @@ const requestGitlabAsset = async (
   });
 
   if (!response.ok) {
-    throw new LocalizedError('gitlab.gitlabAssetError', {
-      v1: response.status,
-    });
+    throw new GitLabResponseError('gitlab.gitlabAssetError', response.status);
   }
 
   return response.blob();
@@ -272,9 +283,7 @@ export const gitlabGraphql = async <T>(
         throw new GitLabGraphqlError(payload.errors);
       }
     }
-    throw new LocalizedError('gitlab.gitlabGraphqlError', {
-      v1: response.status,
-    });
+    throw new GitLabResponseError('gitlab.gitlabGraphqlError', response.status);
   }
 
   const payload = (await response.json()) as GraphQLResponse<T>;
@@ -484,9 +493,7 @@ export const gitlabWebFetch = async (
   }
 
   if (!response.ok) {
-    throw new LocalizedError('gitlab.gitlabWebApiError', {
-      v1: response.status,
-    });
+    throw new GitLabResponseError('gitlab.gitlabWebApiError', response.status);
   }
 
   return response;
@@ -536,9 +543,9 @@ export const fetchGitlabWebResponse = async (
 
   if (!response.ok) {
     const errorBody = await response.text();
-    throw new LocalizedError(
+    throw new GitLabResponseError(
       'gitlab.gitlabWebApiError',
-      { v1: response.status },
+      response.status,
       errorBody.slice(0, 200),
     );
   }

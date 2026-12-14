@@ -1,21 +1,27 @@
 import { actionBound, computed, observableRef, reaction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
+import { gitlabApi } from '@/shared/api/gitlab';
 import type {
   GitLabMergeRequestChangeDC,
   GitLabMergeRequestDC,
   GitLabMergeRequestVersionDC,
   GitLabProjectDC,
-} from '@/shared/api/gitlab';
-import { gitlabApi } from '@/shared/api/gitlab';
+} from '@/shared/api/gitlab/data-contracts';
 import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
 import {
   createMergeRequestChangesQuery,
   createMergeRequestDiffStatsQuery,
   createMergeRequestVersionsQuery,
 } from '@/shared/api/gitlab/queries/merge-requests/diff';
+import {
+  mergeRequestDiffScope,
+  type ReviewDiffSnapshot,
+} from '@/shared/api/gitlab/queries/merge-requests/diff-key';
 import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { isOnline } from '@/shared/lib/query/connectivity';
+import { requireSavedQuery } from '@/shared/lib/query/read-saved-query';
+import { hasTransportFailure } from '@/shared/lib/query/transport-error';
 import type { Globals } from '@/shared/model/globals';
 import { getMrDiffStats } from './mr-diff-stats';
 
@@ -28,17 +34,11 @@ export interface MergeRequestGitDiffParams {
   globals: Globals;
   readonly abortSignal: AbortSignal;
   readonly params: () => MergeRequestGitDiffContext | false;
+  readonly target?: () =>
+    | { projectId: number; mergeRequestIid: number }
+    | false;
   readonly getMergeRequestDetail: () => GitLabMergeRequestDC | null;
   readonly getRequestedVersionId?: () => number | null;
-}
-
-interface ReviewDiffSnapshot {
-  revision: string;
-  scope: string;
-  changes: GitLabMergeRequestChangeDC[];
-  complete: boolean;
-  headRef?: string;
-  baseRef?: string;
 }
 
 export class MergeRequestGitDiff {
@@ -112,17 +112,20 @@ export class MergeRequestGitDiff {
   }
 
   @computed
-  private get scope(): string {
+  private get target() {
+    if (this.options.target) return this.options.target();
     const mr = this.options.params();
+    return (
+      mr && { projectId: mr.project.id, mergeRequestIid: mr.mergeRequestIid }
+    );
+  }
+
+  @computed
+  private get scope(): string {
+    const mr = this.target;
     const connection = this.options.globals.stores.settings.activeConnection;
     return mr && connection
-      ? JSON.stringify([
-          connection.id,
-          connection.gitlabUrl,
-          connection.credentialsRevision ?? null,
-          mr.project.id,
-          mr.mergeRequestIid,
-        ])
+      ? mergeRequestDiffScope(connection, mr.projectId, mr.mergeRequestIid)
       : '';
   }
 
@@ -147,12 +150,15 @@ export class MergeRequestGitDiff {
     const snapshot = this.changesQuery.data;
     if (!snapshot || !this.revision) return null;
     const version = this.selectedVersion;
-    const refs = this.options.getMergeRequestDetail()?.diff_refs;
+    const detail = this.options.getMergeRequestDetail();
+    const refs = detail?.diff_refs;
     return {
       ...snapshot,
       revision: this.revision,
       scope: this.scope,
-      headRef: version ? version.head_commit_sha : refs?.head_sha,
+      headRef: version
+        ? version.head_commit_sha
+        : refs?.head_sha || detail?.sha,
       baseRef: version
         ? version.base_commit_sha || version.start_commit_sha
         : refs?.base_sha || refs?.start_sha,
@@ -161,15 +167,19 @@ export class MergeRequestGitDiff {
 
   @computed get reviewDiff() {
     const current = this.currentReviewDiff;
-    const previous = this.previousLatestDiff;
+    if (!this.isLatestSelected || current?.complete || !this.scope)
+      return current;
     // Keep the complete readable diff until the new revision can replace it.
     // The underlying queries still expose only current data to review actions.
-    return this.isLatestSelected &&
-      !current?.complete &&
-      previous?.scope === this.scope &&
-      previous.revision !== this.revision
-      ? previous
-      : current;
+    const previous =
+      this.previousLatestDiff ??
+      this.options.globals.offline?.latestDiff(this.scope);
+    return previous?.scope === this.scope ? previous : current;
+  }
+
+  @computed get showingPreviousDiff() {
+    const displayed = this.reviewDiff;
+    return Boolean(displayed && displayed.revision !== this.revision);
   }
 
   @computed
@@ -202,10 +212,13 @@ export class MergeRequestGitDiff {
 
   @computed
   get diffStats() {
+    const displayed = this.reviewDiff;
+    if (displayed && displayed.revision !== this.revision)
+      return getMrDiffStats(displayed.changes);
     const stats = this.diffStatsQuery.data;
     if (stats) return stats;
 
-    const changes = this.changes;
+    const changes = displayed?.complete ? displayed.changes : null;
     if (!changes) return null;
     return getMrDiffStats(
       changes,
@@ -233,21 +246,41 @@ export class MergeRequestGitDiff {
     return this.selectedVersion?.id ?? null;
   }
 
+  private get activeQuery() {
+    return this.options.getRequestedVersionId?.() && !this.selectedVersion
+      ? this.versionsQuery
+      : this.changesQuery;
+  }
+
+  @computed
+  get connectionFailed() {
+    return hasTransportFailure(this.activeQuery);
+  }
+
+  @computed
+  get unavailable() {
+    return !isOnline() || this.connectionFailed;
+  }
+
   @computed
   get isLoading() {
     return (
-      isOnline() &&
-      this.changes === null &&
-      (this.changesQuery.isPending || this.changesQuery.isFetching)
+      !this.unavailable && this.changes === null && this.activeQuery.isFetching
     );
   }
 
   @computed
   get errorMessage() {
-    if (!isOnline() && this.changes === null)
-      return t('connection.diffNotCached');
-    const error = this.changesQuery.error;
+    if (this.unavailable)
+      return this.reviewDiff?.complete ? null : t('connection.diffNotCached');
+    const error = this.activeQuery.error;
     if (!error) {
+      if (
+        this.activeQuery === this.versionsQuery &&
+        this.versionsQuery.isSuccess &&
+        !this.isLoading
+      )
+        return t('review.couldNotLoadChanges');
       return null;
     }
 
@@ -266,25 +299,27 @@ export class MergeRequestGitDiff {
   @actionBound
   async loadFileContent(filePath: string, ref: string, priority = false) {
     const connection = this.options.globals.stores.settings.activeConnection;
-    const mr = this.options.params();
+    const mr = this.target;
 
     if (!connection || !mr) {
       throw new LocalizedError('review.noRepositorySelected');
     }
 
+    const queryKey = [
+      'merge-request-file',
+      ...gitlabConnectionKey(connection),
+      mr.projectId,
+      ref,
+      filePath,
+      'Content',
+    ];
+    if (!isOnline()) return requireSavedQuery<string>(queryKey);
     return queryClient.ensureQueryData({
-      queryKey: [
-        'merge-request-file',
-        ...gitlabConnectionKey(connection),
-        mr.project.id,
-        ref,
-        filePath,
-        'Content',
-      ],
+      queryKey,
       queryFn: () =>
         gitlabApi.getRepositoryFileContent(
           connection,
-          mr.project.id,
+          mr.projectId,
           filePath,
           ref,
           this.options.abortSignal,
@@ -296,25 +331,27 @@ export class MergeRequestGitDiff {
   @actionBound
   async loadFileImage(filePath: string, ref: string, signal: AbortSignal) {
     const connection = this.options.globals.stores.settings.activeConnection;
-    const mr = this.options.params();
+    const mr = this.target;
 
     if (!connection || !mr) {
       throw new LocalizedError('review.noRepositorySelected');
     }
 
+    const queryKey = [
+      'merge-request-file',
+      ...gitlabConnectionKey(connection),
+      mr.projectId,
+      ref,
+      filePath,
+      'Image',
+    ];
+    if (!isOnline()) return requireSavedQuery<Blob>(queryKey);
     return queryClient.ensureQueryData({
-      queryKey: [
-        'merge-request-file',
-        ...gitlabConnectionKey(connection),
-        mr.project.id,
-        ref,
-        filePath,
-        'Image',
-      ],
+      queryKey,
       queryFn: () =>
         gitlabApi.getRepositoryFileImage(
           connection,
-          mr.project.id,
+          mr.projectId,
           filePath,
           ref,
           AbortSignal.any([signal, this.options.abortSignal]),

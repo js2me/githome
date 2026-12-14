@@ -1,14 +1,29 @@
 import { onlineManager, type QueryClient } from '@tanstack/query-core';
-import { queryScope } from './scope';
-
-function isTransportError(error: unknown) {
-  if (error instanceof TypeError)
-    return /fetch|network|load failed/i.test(error.message);
-  if (!(error instanceof Error) || !('status' in error)) return false;
-  return error.status === 502 || error.status === 503 || error.status === 504;
-}
+import { observable, runInAction } from 'mobx';
+import type { ForgeConnection } from '@/shared/api/forge/connection';
+import { isTransportError } from '@/shared/lib/query/transport-error';
+import { accountScope, queryScope } from './scope';
 
 export function watchConnection(client: QueryClient) {
+  // An upstream failure belongs to one account. Leave the online manager
+  // running so other accounts and retries still work.
+  const failures = observable.map<string, string>();
+  const stopTracking = client.getQueryCache().subscribe((event) => {
+    const { query } = event;
+    const { queryHash, state } = query;
+    if (event.type === 'removed' || !query.isActive()) {
+      if (failures.has(queryHash))
+        runInAction(() => failures.delete(queryHash));
+      return;
+    }
+    if (event.type !== 'updated' && event.type !== 'observerAdded') return;
+    if (isTransportError(state.fetchFailureReason ?? state.error)) {
+      const scope = queryScope(query.queryKey);
+      if (scope) runInAction(() => failures.set(queryHash, scope));
+    } else if (state.fetchStatus === 'idle' && failures.has(queryHash)) {
+      runInAction(() => failures.delete(queryHash));
+    }
+  });
   // Invalidate before the client's normal reconnect pass, including fresh lists.
   const unsubscribe = onlineManager.subscribe((online) => {
     if (online) void client.invalidateQueries({ refetchType: 'none' });
@@ -27,8 +42,14 @@ export function watchConnection(client: QueryClient) {
       { cancelRefetch: false },
     );
   }, 30_000);
-  return () => {
-    clearInterval(timer);
-    unsubscribe();
+  return {
+    hasFailedReads(account: ForgeConnection) {
+      return Array.from(failures.values()).includes(accountScope(account));
+    },
+    dispose() {
+      clearInterval(timer);
+      unsubscribe();
+      stopTracking();
+    },
   };
 }

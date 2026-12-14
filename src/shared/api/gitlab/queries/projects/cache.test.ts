@@ -169,6 +169,41 @@ it('isolates cached project details by account and credential revision', async (
   }
 });
 
+it('uses stale project data on a proxy outage without renewing it or hiding a permission error', async () => {
+  const key = gitlabProjectKey(connection, project.id);
+  const updatedAt = Date.now() - 61 * minute;
+  queryClient.setQueryData(key, project, { updatedAt });
+  const { signal } = createLifecycle();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 502 }))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }));
+  vi.stubGlobal('fetch', fetch);
+  await expect(
+    fetchCachedProject(connection, project.id, signal),
+  ).resolves.toEqual(project);
+  expect(queryClient.getQueryState(key)?.dataUpdatedAt).toBe(updatedAt);
+  await expect(
+    fetchCachedProject(connection, project.id, signal),
+  ).rejects.toMatchObject({ status: 403 });
+});
+
+it('finishes offline lookups for both cached and unknown projects without waiting for reconnect', async () => {
+  const { signal } = createLifecycle();
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  onlineManager.setOnline(false);
+  queryClient.setQueryData(gitlabProjectKey(connection, project.id), project);
+  await expect(
+    fetchCachedProject(connection, project.id, signal),
+  ).resolves.toEqual(project);
+  await expect(fetchCachedProject(connection, 80, signal)).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(
+    queryClient.getQueryState(gitlabProjectKey(connection, 80))?.fetchStatus,
+  ).toBe('idle');
+});
+
 it('does not cancel a shared lookup when one caller leaves', async () => {
   const response = Promise.withResolvers<Response>();
   const fetch = vi.fn(() => response.promise);

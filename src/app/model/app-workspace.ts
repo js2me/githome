@@ -31,7 +31,7 @@ export class AppWorkspace extends Router implements Workspace {
   readonly navigation: Workspace['navigation'];
   readonly historyGesture = new HistoryGestureFeedback();
 
-  constructor() {
+  constructor(readonly offline: Workspace['offline']) {
     let settings: SettingsStore | undefined;
     super({ gitlabConnectionId: () => settings?.activeId ?? null });
     settings = new SettingsStore(() => accountLocation(this.history.location));

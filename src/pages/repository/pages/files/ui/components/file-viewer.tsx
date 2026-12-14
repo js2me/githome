@@ -97,8 +97,10 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
           <StatusMessage>{t('files.loadingFile')}</StatusMessage>
         )}
 
-        {model.fileContentErrorMessage && !model.isFileContentLoading && (
-          <StatusMessage error>{model.fileContentErrorMessage}</StatusMessage>
+        {model.fileContentStatus && !model.isFileContentLoading && (
+          <StatusMessage error={model.fileContentStatus.error}>
+            {model.fileContentStatus.message}
+          </StatusMessage>
         )}
 
         {model.fileContent &&

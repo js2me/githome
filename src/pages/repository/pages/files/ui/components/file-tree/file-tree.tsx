@@ -1,4 +1,5 @@
 import { observer } from 'mobx-react-lite';
+import { cn } from '@/shared/lib/cn';
 import type { ChangeFileStatus } from '@/shared/lib/file-tree/build-changes-tree';
 import { t } from '@/shared/lib/i18n';
 import { Card } from '@/shared/ui/card/ui';
@@ -32,14 +33,21 @@ export const FileTree = observer(
             </p>
           )}
 
-          {treeModel.rootErrorMessage && !treeModel.isRootLoading && (
-            <p className="px-2 py-2 text-rose-600 text-sm dark:text-rose-400">
-              {treeModel.rootErrorMessage}
+          {treeModel.rootStatus && !treeModel.isRootLoading && (
+            <p
+              className={cn(
+                'px-2 py-2 text-sm',
+                treeModel.rootStatus.error
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-fg-muted',
+              )}
+            >
+              {treeModel.rootStatus.message}
             </p>
           )}
 
           {!treeModel.isRootLoading &&
-            !treeModel.rootErrorMessage &&
+            !treeModel.rootStatus &&
             treeModel.rootItems.length === 0 && (
               <p className="px-2 py-2 text-slate-500 text-sm">
                 {t('files.noFilesFound')}

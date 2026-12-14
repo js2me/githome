@@ -25,7 +25,7 @@ export const TreeNode = observer(
       const isExpanded = treeModel.isFolderExpanded(item.path);
       const isLoading = treeModel.isFolderLoading(item.path);
       const children = isExpanded ? treeModel.getFolderItems(item.path) : [];
-      const errorMessage = treeModel.getFolderError(item.path);
+      const status = treeModel.getFolderStatus(item.path);
 
       return (
         <div>
@@ -52,12 +52,17 @@ export const TreeNode = observer(
             )}
           </button>
 
-          {errorMessage && isExpanded && (
+          {status && isExpanded && (
             <p
-              className="px-2 py-1 text-rose-600 text-xs dark:text-rose-400"
+              className={cn(
+                'px-2 py-1 text-xs',
+                status.error
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-fg-muted',
+              )}
               style={{ paddingLeft: `${(depth + 1) * 12 + 8}px` }}
             >
-              {errorMessage}
+              {status.message}
             </p>
           )}
 

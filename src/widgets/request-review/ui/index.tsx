@@ -30,7 +30,7 @@ interface RequestReviewProps {
   filesPane: MrFilesPane;
   mobileFiles: MobileFilesPane;
   onAttach: (node: HTMLDivElement | null) => void;
-  count: number;
+  count: number | null;
   codeHref?: string;
   loading: boolean;
   filters: ReactNode;

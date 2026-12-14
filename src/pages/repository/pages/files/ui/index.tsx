@@ -46,8 +46,8 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
           </div>
         </div>
       ) : (
-        <StatusMessage error={Boolean(model.repositoryErrorMessage)}>
-          {model.repositoryErrorMessage ??
+        <StatusMessage error={model.repositoryStatus?.error}>
+          {model.repositoryStatus?.message ??
             (model.project || model.projectPath
               ? t('files.loadingBranch')
               : t('files.loadingRepository'))}

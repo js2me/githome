@@ -8,7 +8,7 @@ export function ReviewChangesPane({
   loading,
   content,
 }: {
-  count: number;
+  count: number | null;
   loading: boolean;
   content: ReactNode;
 }) {
@@ -17,7 +17,7 @@ export function ReviewChangesPane({
     <section className="mr-overview-changes" aria-labelledby="mr-files-heading">
       <div className="mr-overview-changes-head">
         <h2 id="mr-files-heading">
-          {loading
+          {loading || count === null
             ? t('review.changes')
             : t('workbench.filesChanged', { count })}
         </h2>

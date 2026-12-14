@@ -26,9 +26,11 @@ export const ProjectExplorer = observer(({ model }: { model: HomePageVM }) => (
     loadingMore={model.showProjectsLoadingMore}
     error={model.showProjectsError && model.gitlabProjectsList.errorMessage}
     empty={
-      model.showProjectsEmpty
-        ? t('home.noProjectsFor', { connection: model.connectionLabel })
-        : undefined
+      model.gitlabProjectsList.notCached
+        ? t('connection.notSaved')
+        : model.showProjectsEmpty
+          ? t('home.noProjectsFor', { connection: model.connectionLabel })
+          : undefined
     }
     noMatches={t('workbench.noMatchingProjects')}
     showList={model.showProjectsList}

@@ -119,11 +119,12 @@ export class FileGitDiffNavigation {
       });
     };
     const stop = reaction(
-      () => [
-        codeFontSizeKey.value,
-        wrapSourceCodeKey.value,
-        fontMetricsRevision.get(),
-      ] as const,
+      () =>
+        [
+          codeFontSizeKey.value,
+          wrapSourceCodeKey.value,
+          fontMetricsRevision.get(),
+        ] as const,
       remeasure,
     );
     // Mounted rows can change the intrinsic width without resizing the viewport.

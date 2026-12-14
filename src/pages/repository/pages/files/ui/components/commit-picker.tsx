@@ -62,16 +62,23 @@ export const CommitPicker = observer(({ model }: { model: FilesPageVM }) => {
             </p>
           )}
 
-          {commitsModel.errorMessage &&
+          {commitsModel.status &&
             !commitsModel.isLoading &&
             commitsModel.commits.length === 0 && (
-              <p className="px-3 py-2 text-rose-600 text-sm dark:text-rose-400">
-                {commitsModel.errorMessage}
+              <p
+                className={cn(
+                  'px-3 py-2 text-sm',
+                  commitsModel.status.error
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-fg-muted',
+                )}
+              >
+                {commitsModel.status.message}
               </p>
             )}
 
           {!commitsModel.isLoading &&
-            !commitsModel.errorMessage &&
+            !commitsModel.status &&
             commitsModel.commits.length === 0 && (
               <p className="px-3 py-2 text-slate-500 text-sm">
                 {t('files.noCommitsFound')}

@@ -111,6 +111,11 @@ describe('getMergeRequestDiffStats', () => {
     await expect(request()).resolves.toBeNull();
   });
 
+  it('keeps a proxy outage distinct from missing metadata', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 502 }));
+    await expect(request()).rejects.toMatchObject({ status: 502 });
+  });
+
   it('does not treat a cancelled request as missing metadata', async () => {
     const controller = new AbortController();
     controller.abort();

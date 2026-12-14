@@ -19,7 +19,7 @@ export const ReviewInbox = observer(
         select: () => reviewInbox.setScope(scope),
       }))}
       loadMore={
-        !reviewInbox.error && reviewInbox.resultQuery.hasNextPage
+        reviewInbox.canLoadMore
           ? {
               load: reviewInbox.loadMore,
               busy: reviewInbox.resultQuery.isFetching,
@@ -31,11 +31,18 @@ export const ReviewInbox = observer(
       {reviewInbox.scope === 'author' && (
         <MergeReadinessSummary inbox={reviewInbox} />
       )}
-      {reviewInbox.isLoading && !reviewInbox.hasRequests && (
-        <p className="home-empty-state" role="status">
-          {t('home.loadingMergeRequests')}
-        </p>
+      {reviewInbox.notCached && (
+        <StatusMessage className="m-4">
+          {t('connection.notSaved')}
+        </StatusMessage>
       )}
+      {!reviewInbox.notCached &&
+        reviewInbox.isLoading &&
+        !reviewInbox.hasRequests && (
+          <p className="home-empty-state" role="status">
+            {t('home.loadingMergeRequests')}
+          </p>
+        )}
       {reviewInbox.hasRequests && (
         <ul className="home-inbox-list">
           {reviewInbox.pages.map((page) => (
@@ -59,7 +66,8 @@ export const ReviewInbox = observer(
           </button>
         </StatusMessage>
       ) : null}
-      {!reviewInbox.isLoading &&
+      {!reviewInbox.notCached &&
+        !reviewInbox.isLoading &&
         !reviewInbox.error &&
         !reviewInbox.hasRequests && (
           <div className="home-empty-state" role="status">

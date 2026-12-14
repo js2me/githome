@@ -14,8 +14,8 @@ import { connectTypography } from '@/shared/lib/typography/model/font-metrics';
 const disconnectTypography = connectTypography(document);
 syntaxHighlighter.preload();
 
-void startOfflineCache().then(() => {
-  const workspace = new AppWorkspace();
+void startOfflineCache().then((offline) => {
+  const workspace = new AppWorkspace(offline);
   const disconnectAgentProxy = connectAgentProxyConnections(
     workspace.stores.settings,
     window.githomeAgentProxy,

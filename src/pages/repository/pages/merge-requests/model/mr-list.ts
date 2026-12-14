@@ -10,6 +10,7 @@ import {
   createProjectMergeRequestListQuery,
 } from '@/shared/api/gitlab/queries/merge-requests/list';
 import { t } from '@/shared/lib/i18n';
+import { isReadUnavailable } from '@/shared/lib/query/transport-error';
 import { MrListKeyboard } from './list-keyboard';
 import { MrListSwipe } from './list-swipe';
 
@@ -217,7 +218,15 @@ export class MrList {
 
   @computed
   get isLoading() {
-    return this.mergeRequestsQuery.isLoading;
+    return this.mergeRequestsQuery.isLoading && !this.notCached;
+  }
+
+  @computed
+  get notCached() {
+    return (
+      !this.mergeRequestsQuery.data &&
+      isReadUnavailable(this.mergeRequestsQuery)
+    );
   }
 
   @computed
@@ -232,13 +241,17 @@ export class MrList {
 
   @computed
   get canLoadMore() {
-    return this.mergeRequestsQuery.hasNextPage && !this.isLoading;
+    return (
+      this.mergeRequestsQuery.hasNextPage &&
+      !this.isLoading &&
+      !isReadUnavailable(this.mergeRequestsQuery)
+    );
   }
 
   @computed
   get errorMessage() {
     const error = this.mergeRequestsQuery.error;
-    if (!error) {
+    if (!error || isReadUnavailable(this.mergeRequestsQuery)) {
       return null;
     }
 
@@ -260,7 +273,10 @@ export class MrList {
   @computed
   get showEmptyListMessage() {
     return (
-      !this.isLoading && !this.errorMessage && this.mergeRequests.length === 0
+      !this.notCached &&
+      !this.isLoading &&
+      !this.errorMessage &&
+      this.mergeRequests.length === 0
     );
   }
 

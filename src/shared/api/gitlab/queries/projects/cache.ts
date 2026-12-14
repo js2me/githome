@@ -1,6 +1,9 @@
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { isOnline } from '@/shared/lib/query/connectivity';
+import { requireSavedQuery } from '@/shared/lib/query/read-saved-query';
+import { isTransportError } from '@/shared/lib/query/transport-error';
+import type { GitLabProjectDC } from '../../data-contracts';
 import { getProject } from '../../endpoints/projects/get-project';
 import { gitlabConnectionKey } from '../core/keys';
 
@@ -53,6 +56,8 @@ export async function fetchCachedProject(
   signal: AbortSignal,
 ) {
   signal.throwIfAborted();
+  const queryKey = gitlabProjectKey(connection, projectId);
+  if (!isOnline()) return requireSavedQuery<GitLabProjectDC>(queryKey);
   // Cancel this caller's wait without interrupting other consumers of the query.
   const listener = new AbortController();
   const aborted = new Promise<never>((_, reject) => {
@@ -62,16 +67,18 @@ export async function fetchCachedProject(
     });
   });
   try {
-    const options = {
-      queryKey: gitlabProjectKey(connection, projectId),
+    const request = queryClient.fetchQuery({
+      queryKey,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         loadProjectDetails(connection, projectId, signal),
       retry: false,
-    };
-    const request = isOnline()
-      ? queryClient.fetchQuery(options)
-      : queryClient.ensureQueryData(options);
+    });
     return await Promise.race([request, aborted]);
+  } catch (error) {
+    signal.throwIfAborted();
+    const saved = queryClient.getQueryData<GitLabProjectDC>(queryKey);
+    if (saved && isTransportError(error)) return saved;
+    throw error;
   } finally {
     listener.abort();
   }

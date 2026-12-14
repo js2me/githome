@@ -56,7 +56,11 @@ const resolveStaticPath = (distPath: string, requestPath: string) => {
   return existsSync(indexFallback) ? indexFallback : null;
 };
 
-export const startAppServer = async (distPath: string, version: string) => {
+export const startAppServer = async (
+  distPath: string,
+  version: string,
+  port = APP_SERVER_PORT,
+) => {
   const scheduledPlays = new ScheduledPlayServer();
   const handleForgeProxyRequest = createForgeProxyHandler(version);
   const server = createServer((req, res) => {
@@ -78,7 +82,7 @@ export const startAppServer = async (distPath: string, version: string) => {
   });
 
   try {
-    await listen(server, APP_SERVER_PORT);
+    await listen(server, port);
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
     if (code !== "EADDRINUSE" && code !== "EACCES") throw error;

@@ -1,11 +1,15 @@
 import { actionBound, computed, observable } from 'mobx';
-import { GitlabProjectInfo } from '@/entities/gitlab-projects';
+import { GitlabProjectInfo } from '@/entities/gitlab-projects/model/gitlab-project-info';
 import { createConnectionUserIdQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import {
   createAccountProjectCountQuery,
   createAccountProjectsQuery,
 } from '@/shared/api/gitlab/queries/projects';
 import { t } from '@/shared/lib/i18n';
+import {
+  isReadUnavailable,
+  isTransportError,
+} from '@/shared/lib/query/transport-error';
 import type { Globals } from '@/shared/model/globals';
 import {
   PROJECT_LIST_TABS,
@@ -84,7 +88,22 @@ export class GitlabProjectsList {
 
   @computed
   get isInitialLoading() {
-    return this.currentUserQuery.isLoading || this.projectsQuery.isLoading;
+    return (
+      !this.notCached &&
+      (this.projectsQuery.isLoading ||
+        (this.activeTab === 'contributed' && this.currentUserQuery.isLoading))
+    );
+  }
+
+  @computed
+  get notCached() {
+    return (
+      !this.projectsQuery.data &&
+      (isReadUnavailable(this.projectsQuery) ||
+        (this.activeTab === 'contributed' &&
+          !this.currentUserQuery.data &&
+          isReadUnavailable(this.currentUserQuery)))
+    );
   }
 
   @computed
@@ -99,8 +118,10 @@ export class GitlabProjectsList {
 
   @computed
   get errorMessage() {
-    const error = this.projectsQuery.error ?? this.currentUserQuery.error;
-    if (!error) {
+    const error =
+      this.projectsQuery.error ??
+      (this.activeTab === 'contributed' && this.currentUserQuery.error);
+    if (!error || isTransportError(error)) {
       return null;
     }
 
@@ -112,7 +133,10 @@ export class GitlabProjectsList {
   @computed
   get canLoadMore() {
     return (
-      this.hasNextPage && !this.isInitialLoading && !this.isFetchingNextPage
+      this.hasNextPage &&
+      !this.isInitialLoading &&
+      !this.isFetchingNextPage &&
+      !isReadUnavailable(this.projectsQuery)
     );
   }
 

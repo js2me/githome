@@ -1,11 +1,15 @@
 import { actionBound, computed, observable } from 'mobx';
-import type { Workspace } from '@/features/workspace-navigation';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { createConnectionUserIdQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import {
   createInboxRequestsQuery,
   type InboxRequest,
   type InboxScope,
 } from '@/shared/api/gitlab/queries/merge-requests/review/inbox';
+import {
+  isReadUnavailable,
+  isTransportError,
+} from '@/shared/lib/query/transport-error';
 import { appStorage } from '@/shared/lib/storage';
 import {
   type MergeReadiness,
@@ -162,11 +166,32 @@ export class ReviewInbox {
   }
 
   @computed
-  get error() {
+  get notCached() {
     return (
-      this.resultQuery.error ||
-      (this.scope === 'reviewer' && this.userQuery.error)
+      !this.resultQuery.data &&
+      !this.hasRequests &&
+      (isReadUnavailable(this.resultQuery) ||
+        (this.scope === 'reviewer' &&
+          !this.userQuery.data &&
+          isReadUnavailable(this.userQuery)))
     );
+  }
+
+  @computed
+  get canLoadMore() {
+    return (
+      !this.error &&
+      this.resultQuery.hasNextPage &&
+      !isReadUnavailable(this.resultQuery)
+    );
+  }
+
+  @computed
+  get error() {
+    const error =
+      this.resultQuery.error ||
+      (this.scope === 'reviewer' && this.userQuery.error);
+    return isTransportError(error) ? null : error;
   }
 
   @actionBound

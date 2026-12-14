@@ -1,6 +1,5 @@
 import { withViewModel } from 'mobx-view-model-react';
 import { t } from '@/shared/lib/i18n';
-import { isOnline } from '@/shared/lib/query/connectivity';
 import { LoadingState } from '@/shared/ui/loading-state/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MergeRequestPageVM } from '../model/vm';
@@ -10,15 +9,17 @@ export const MergeRequestPage = withViewModel(
   MergeRequestPageVM,
   ({ model }) => {
     const detailView = model.mrInfo.detailView;
-    const showRefresh = Boolean(detailView && model.mrInfo.isRefreshing);
+    const showRefresh = Boolean(
+      detailView && !model.mrInfo.connectionFailed && model.mrInfo.isRefreshing,
+    );
     return (
       <section
         className={showRefresh ? '[--mr-back-to-top-offset:48px]' : undefined}
       >
-        {!isOnline() && !detailView && (
+        {model.mrInfo.notCached && (
           <StatusMessage>{t('connection.notCached')}</StatusMessage>
         )}
-        {isOnline() && model.mrInfo.isLoading && !detailView && (
+        {!model.mrInfo.notCached && model.mrInfo.isLoading && !detailView && (
           <LoadingState>{t('review.loadingMergeRequest')}</LoadingState>
         )}
 

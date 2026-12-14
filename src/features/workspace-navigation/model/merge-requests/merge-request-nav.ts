@@ -1,5 +1,5 @@
 import { compareShallow, observable, reaction } from 'mobx';
-import type { GitLabProjectDC } from '@/shared/api/gitlab';
+import type { GitLabProjectDC } from '@/shared/api/gitlab/data-contracts';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import type {
   NavTreeItem,
@@ -290,6 +290,8 @@ export class MergeRequestNavAdapter {
 
     const navTree = this.globals.stores.navTree;
     const tab = { connectionId, projectId, mergeRequestIid };
+    // Tabs observe the session. Create it before a cached review can render.
+    this.reviewSession(createMergeRequestNavItemId(tab));
     const item = this.findItem(tab);
     if (item) {
       this.touch(item);

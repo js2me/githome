@@ -26,7 +26,10 @@ export const MrOverviewWorkspace = observer(
     const { selected, selectedId } = commits;
     const displayed = mrInfo.gitDiff.reviewDiff;
     const codeRef =
-      selectedId || displayed?.headRef || detail.headRef || mergeRequest.sha;
+      selectedId ||
+      displayed?.headRef ||
+      (!mrInfo.gitDiff.showingPreviousDiff &&
+        (detail.headRef || mergeRequest.sha));
     const description = mergeRequest.description?.trim();
     const commitList = (
       <MrCommitList model={commits} onSelect={model.selectCommit} />
@@ -67,7 +70,7 @@ export const MrOverviewWorkspace = observer(
             ? localChanges.fileCount
             : selectedId
               ? commits.changes.length
-              : (displayed?.changes.length ?? 0)
+              : (displayed?.changes.length ?? null)
         }
         codeHref={
           !localChanges.active && codeRef
@@ -78,7 +81,7 @@ export const MrOverviewWorkspace = observer(
           !localChanges.active &&
           (selectedId
             ? commits.query.isLoading || commits.diffQuery.isLoading
-            : detail.isPreparingDiffs)
+            : !displayed?.complete && detail.isPreparingDiffs)
         }
         filters={
           localChanges.active ? (
@@ -86,6 +89,7 @@ export const MrOverviewWorkspace = observer(
           ) : (
             <>
               <DiffVersionPicker
+                saved={mrInfo.gitDiff.showingPreviousDiff}
                 versions={detail.diffVersions}
                 selectedVersionId={detail.selectedDiffVersionId}
                 onSelectVersion={model.selectVersion}

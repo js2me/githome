@@ -6,18 +6,17 @@ import {
   reaction,
   runInAction,
 } from 'mobx';
-import {
-  CreateMrComment,
-  MergeRequestGitDiff,
-} from '@/features/merge-requests';
+import { CreateMrComment } from '@/features/merge-requests/model/create-mr-comment';
+import { MergeRequestGitDiff } from '@/features/merge-requests/model/mr-git-diff';
+import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
+import { gitlabApi } from '@/shared/api/gitlab';
 import type {
   GitLabDiscussionDC,
   GitLabMergeRequestChangeDC,
   GitLabMergeRequestDC,
   GitLabMergeRequestVersionDC,
   GitLabProjectDC,
-} from '@/shared/api/gitlab';
-import { gitlabApi } from '@/shared/api/gitlab';
+} from '@/shared/api/gitlab/data-contracts';
 import { getCurrentUserId } from '@/shared/api/gitlab/endpoints/get-current-user';
 import type { GitLabMergeInput } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-merge-request';
 import { createConnectionUserIdQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
@@ -28,7 +27,6 @@ import {
   createMergeRequestDiscussionsQuery,
   createMergeRequestReviewersQuery,
 } from '@/shared/api/gitlab/queries/merge-requests/detail';
-import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
 import {
   canToggleDiscussionResolution,
   isDiscussionResolved,
@@ -39,6 +37,11 @@ import {
 } from '@/shared/lib/gitlab/merge-request-approval-view';
 import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isOnline } from '@/shared/lib/query/connectivity';
+import {
+  hasTransportFailure,
+  isTransportError,
+} from '@/shared/lib/query/transport-error';
 import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
 import type { Globals } from '@/shared/model/globals';
 import { ReviewedFiles } from './changes/reviewed-files/reviewed-files';
@@ -79,6 +82,10 @@ const MR_POLL_INTERVAL_MS = 20_000;
 const MR_POLL_QUERY_OPTIONS = {
   refetchInterval: MR_POLL_INTERVAL_MS,
 } as const;
+
+function availableData<T>(query: { data: T | undefined; error: unknown }) {
+  return query.error && !isTransportError(query.error) ? undefined : query.data;
+}
 
 const sortMergeRequestDiscussions = (
   discussions: GitLabDiscussionDC[],
@@ -187,6 +194,7 @@ export class MrInfoModel {
     });
 
     this.gitDiff = new MergeRequestGitDiff({
+      target: options.target,
       getRequestedVersionId: options.getRequestedVersionId,
       globals: options.globals,
       abortSignal: options.abortSignal,
@@ -224,17 +232,17 @@ export class MrInfoModel {
       },
     });
 
+    const discussions = this.mergeRequestDiscussionsQuery;
     reaction(
-      () => ({
-        hasNextPage: this.mergeRequestDiscussionsQuery.hasNextPage,
-        isFetchingNextPage:
-          this.mergeRequestDiscussionsQuery.isFetchingNextPage,
-      }),
-      ({ hasNextPage, isFetchingNextPage }) => {
-        if (hasNextPage && !isFetchingNextPage) {
-          void this.mergeRequestDiscussionsQuery.fetchNextPage();
-        }
+      () =>
+        isOnline() &&
+        discussions.hasNextPage &&
+        !discussions.isFetching &&
+        !discussions.error,
+      (loadMore) => {
+        if (loadMore) void discussions.fetchNextPage();
       },
+      { fireImmediately: true, signal: options.abortSignal },
     );
 
     this.currentUserQuery = createConnectionUserIdQuery(
@@ -355,9 +363,7 @@ export class MrInfoModel {
 
   @computed
   get currentUserId(): number | null {
-    return this.currentUserQuery.error
-      ? null
-      : (this.currentUserQuery.data ?? null);
+    return availableData(this.currentUserQuery) ?? null;
   }
 
   @computed
@@ -374,12 +380,8 @@ export class MrInfoModel {
 
     return buildMergeRequestApprovalView(
       this.currentUserId,
-      this.mergeRequestApprovalsQuery.error
-        ? null
-        : (this.mergeRequestApprovalsQuery.data ?? null),
-      this.mergeRequestReviewersQuery.error
-        ? []
-        : (this.mergeRequestReviewersQuery.data ?? []),
+      availableData(this.mergeRequestApprovalsQuery) ?? null,
+      availableData(this.mergeRequestReviewersQuery) ?? [],
     );
   }
 
@@ -388,6 +390,41 @@ export class MrInfoModel {
     return (
       !this.mergeRequestDetailQuery.isFetched &&
       this.mergeRequestDetailQuery.isPending
+    );
+  }
+
+  @computed
+  get connectionFailed() {
+    return (
+      this.viewQueries.some(hasTransportFailure) ||
+      this.gitDiff.connectionFailed
+    );
+  }
+
+  @computed
+  get canReviewCurrentHead() {
+    return (
+      isOnline() &&
+      !this.gitDiff.showingPreviousDiff &&
+      !this.mergeRequestDetailQuery.error &&
+      !(this.gitDiff.connectionFailed && !this.gitDiff.changes) &&
+      !hasTransportFailure(this.mergeRequestDetailQuery)
+    );
+  }
+
+  @computed
+  get notCached() {
+    return (
+      !this.mergeRequestDetail &&
+      (!isOnline() || hasTransportFailure(this.mergeRequestDetailQuery))
+    );
+  }
+
+  @computed
+  get discussionsUnavailable() {
+    return (
+      !this.mergeRequestDiscussionsQuery.data &&
+      (!isOnline() || hasTransportFailure(this.mergeRequestDiscussionsQuery))
     );
   }
 
@@ -411,7 +448,7 @@ export class MrInfoModel {
       this.mergeRequestDiscussionsQuery,
     ]) {
       const error = query.error;
-      if (!error) {
+      if (!error || isTransportError(error)) {
         continue;
       }
 
@@ -452,7 +489,9 @@ export class MrInfoModel {
       diffRevision: this.gitDiff.revision,
       isPreparingDiffs: this.gitDiff.isLoading,
       canCommentOnDiff:
-        this.gitDiff.displayChanges !== null && this.diffComment.canComment,
+        !this.gitDiff.showingPreviousDiff &&
+        this.gitDiff.displayChanges !== null &&
+        this.diffComment.canComment,
     };
   }
 
@@ -486,7 +525,8 @@ export class MrInfoModel {
 
   @actionBound
   async submitDiffComment(input: CreateDiffCommentInput, signal?: AbortSignal) {
-    return this.gitDiff.displayChanges === null
+    return this.gitDiff.showingPreviousDiff ||
+      this.gitDiff.displayChanges === null
       ? false
       : this.diffComment.submit(input, signal);
   }
@@ -781,6 +821,7 @@ export class MrInfoModel {
     const mr = this.mergeRequestDetail;
     if (
       !context ||
+      !this.canReviewCurrentHead ||
       mr?.state !== 'opened' ||
       mr.draft ||
       mr.work_in_progress ||
@@ -846,6 +887,7 @@ export class MrInfoModel {
 
   @actionBound
   async approve() {
+    if (!this.canReviewCurrentHead) return false;
     const connection = this.options.globals.stores.settings.activeConnection;
     const mr = this.options.params();
     const headSha = this.mergeRequestDetail?.diff_refs?.head_sha ?? null;
@@ -942,6 +984,7 @@ export class MrInfoModel {
 
   @actionBound
   async requestChanges() {
+    if (!this.canReviewCurrentHead) return false;
     const connection = this.options.globals.stores.settings.activeConnection;
     const mr = this.options.params();
 

@@ -1,14 +1,18 @@
-import { environmentManager, isServer } from '@tanstack/query-core';
+import {
+  environmentManager,
+  isServer,
+  onlineManager,
+} from '@tanstack/query-core';
 import { runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { gitlabApi } from '@/shared/api/gitlab';
 import type {
   GitLabDiscussionDC,
   GitLabMergeRequestDC,
   GitLabMergeRequestVersionDC,
   GitLabProjectDC,
-} from '@/shared/api/gitlab';
-import { gitlabApi } from '@/shared/api/gitlab';
+} from '@/shared/api/gitlab/data-contracts';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import { t } from '@/shared/lib/i18n';
 import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
@@ -167,17 +171,23 @@ describe('merge request info', () => {
   afterEach(() => {
     abortController.abort();
     queryClient.clear();
+    onlineManager.setOnline(true);
     environmentManager.setIsServer(() => isServer);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
-  const openMr = async () => {
+  const openMr = async (
+    offline?: Globals['offline'],
+    requestedVersion?: number,
+  ) => {
     const model = new MrInfoModel({
       globals: {
         stores: { settings: { activeConnection: connection } },
+        offline,
       } as Globals,
+      getRequestedVersionId: () => requestedVersion ?? null,
       abortSignal: abortController.signal,
       target: () => ({ projectId: project.id, mergeRequestIid: 13 }),
       params: () => fullProjectAvailable && { project, mergeRequestIid: 13 },
@@ -185,6 +195,124 @@ describe('merge request info', () => {
     await vi.advanceTimersByTimeAsync(0);
     return model;
   };
+
+  it('keeps cached review data on proxy failures but surfaces a permission error', async () => {
+    discussions = [makeDiscussion('cached')];
+    approvalsResponse = Promise.resolve(
+      Response.json({ approvals_required: 2, approved_by: [] }),
+    );
+    const model = await openMr();
+    const before = model.detailView;
+    let status = 502;
+    vi.stubGlobal('fetch', async () => new Response(null, { status }));
+    const refresh = async () => {
+      const result = queryClient.refetchQueries({ type: 'active' });
+      await vi.advanceTimersByTimeAsync(8_000);
+      await result;
+    };
+    await refresh();
+    expect(model.connectionFailed).toBe(true);
+    expect(model.showLoadError).toBe(false);
+    expect(model.detailView).toEqual(before);
+    expect(model.currentUserId).toBe(1);
+    expect(model.gitDiff.reviewDiff?.changes[0].diff).toBe('+version 2');
+    expect(model.canReviewCurrentHead).toBe(false);
+
+    status = 403;
+    await refresh();
+    expect(model.connectionFailed).toBe(false);
+    expect(model.showLoadError).toBe(true);
+    expect(model.errorMessage).toContain('403');
+    expect(model.currentUserId).toBeNull();
+  });
+
+  it('restores a previous patch for reading even without project metadata, never for another version or for approval', async () => {
+    const first = await openMr();
+    const saved = first.gitDiff.reviewDiff!;
+    const detail = first.mergeRequestDetail!;
+    const offline = { latestDiff: () => saved, hasFailedReads: () => false };
+    abortController.abort();
+    abortController = new AbortController();
+    queryClient.clear();
+    onlineManager.setOnline(false);
+    fullProjectAvailable = false;
+    queryClient.setQueryData(
+      mergeRequestDetailKey(connection, project.id, 13),
+      {
+        ...detail,
+        sha: 'head-3',
+        diff_refs: { ...detail.diff_refs, head_sha: 'head-3' },
+      },
+    );
+    const reopened = await openMr(offline);
+    expect(reopened.gitDiff.reviewDiff).toEqual(saved);
+    expect(reopened.gitDiff.showingPreviousDiff).toBe(true);
+    expect(reopened.mergeRequestChanges).toBeNull();
+    expect(reopened.detailView).toMatchObject({
+      changesError: null,
+      canCommentOnDiff: false,
+      isPreparingDiffs: false,
+    });
+    const approve = vi.spyOn(gitlabApi, 'approveMergeRequest');
+    const requestChanges = vi.spyOn(gitlabApi, 'requestMergeRequestChanges');
+    await expect(reopened.approve()).resolves.toBe(false);
+    await expect(reopened.requestChanges()).resolves.toBe(false);
+    expect(approve).not.toHaveBeenCalled();
+    expect(requestChanges).not.toHaveBeenCalled();
+    const history = await openMr(offline, 1);
+    expect(history.gitDiff.reviewDiff).toBeNull();
+    expect(history.changesErrorMessage).toBe(t('connection.diffNotCached'));
+  });
+
+  it('distinguishes a failed first diff fetch from a loading or empty diff', async () => {
+    latestDiff = Promise.resolve(new Response(null, { status: 502 }));
+    const fetch = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: string, options?: RequestInit) =>
+      /\/diffs\?|\/repository\/compare/.test(input)
+        ? Promise.resolve(new Response(null, { status: 502 }))
+        : fetch(input, options),
+    );
+    const model = await openMr();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(model.gitDiff.reviewDiff).toBeNull();
+    expect(model.canReviewCurrentHead).toBe(false);
+    expect(model.detailView?.isPreparingDiffs).toBe(false);
+    expect(model.changesErrorMessage).toBe(t('connection.diffNotCached'));
+    vi.stubGlobal('fetch', fetch);
+    latestDiff = undefined;
+    await queryClient.refetchQueries({ type: 'active' });
+    expect(model.gitDiff.reviewDiff?.changes[0].diff).toBe('+version 2');
+    expect(model.changesErrorMessage).toBeNull();
+  });
+
+  it('reads saved source and image content offline and ends an uncached expansion immediately', async () => {
+    const model = await openMr();
+    const source = vi
+      .spyOn(gitlabApi, 'getRepositoryFileContent')
+      .mockResolvedValue('');
+    const blob = new Blob(['image']);
+    const image = vi
+      .spyOn(gitlabApi, 'getRepositoryFileImage')
+      .mockResolvedValue(blob);
+    const { signal } = abortController;
+    await model.loadDiffFileContent('file.ts', 'head');
+    await model.gitDiff.loadFileImage('file.png', 'head', signal);
+    onlineManager.setOnline(false);
+    await expect(model.loadDiffFileContent('file.ts', 'head')).resolves.toBe(
+      '',
+    );
+    await expect(
+      model.gitDiff.loadFileImage('file.png', 'head', signal),
+    ).resolves.toBe(blob);
+    await expect(model.loadDiffFileContent('file.ts', 'other')).rejects.toThrow(
+      t('connection.offline'),
+    );
+    await expect(
+      model.gitDiff.loadFileImage('other.png', 'head', signal),
+    ).rejects.toThrow(t('connection.offline'));
+    expect(source).toHaveBeenCalledOnce();
+    expect(image).toHaveBeenCalledOnce();
+  });
 
   it('resolves only open, resolvable threads started by the approving user', async () => {
     resolveOwnThreadsOnApprovalKey.value = true;

@@ -11,7 +11,9 @@ export const MrDiscussionPanel = observer(
     const { markdownScope, visibleActivityDiscussions } = model;
     return (
       <div ref={model.discussionPanel} className="grid min-w-0 gap-4">
-        {info.mergeRequestDiscussions === null ? (
+        {info.discussionsUnavailable ? (
+          <StatusMessage>{t('connection.discussionsNotCached')}</StatusMessage>
+        ) : info.mergeRequestDiscussions === null ? (
           <StatusMessage>{t('common.loading')}</StatusMessage>
         ) : visibleActivityDiscussions.length ? (
           <MergeRequestDiscussions

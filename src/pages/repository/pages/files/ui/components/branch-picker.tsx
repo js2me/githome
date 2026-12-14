@@ -51,14 +51,21 @@ export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
           </p>
         )}
 
-        {model.branchesErrorMessage && !model.isBranchesLoading && (
-          <p className="px-3 py-2 text-rose-600 text-sm dark:text-rose-400">
-            {model.branchesErrorMessage}
+        {model.branchesStatus && !model.isBranchesLoading && (
+          <p
+            className={cn(
+              'px-3 py-2 text-sm',
+              model.branchesStatus.error
+                ? 'text-rose-600 dark:text-rose-400'
+                : 'text-fg-muted',
+            )}
+          >
+            {model.branchesStatus.message}
           </p>
         )}
 
         {!model.isBranchesLoading &&
-          !model.branchesErrorMessage &&
+          !model.branchesStatus &&
           model.branchOptions.length === 0 && (
             <p className="px-3 py-2 text-slate-500 text-sm">
               {t('files.noBranchesFound')}

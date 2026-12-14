@@ -13,7 +13,7 @@
  *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
  *         GITHOME_JOB_DISCUSSION=1 runs only the AI job log check
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
- *         GITHOME_OFFLINE=1 checks offline MR reload and reconnect with a new revision
+ *         GITHOME_OFFLINE=1 checks offline MR reload, reconnect and proxy outages during a push
  *         GITHOME_REVIEW_UPDATE=1 checks scroll preservation on an MR revision update
  *         GITHOME_FILES=1 runs only the file toolbar, tree and search checks
  *         GITHOME_REVIEW_CARD=1 runs only the responsive review card checks
@@ -73,6 +73,7 @@ import { checkHistoryGestures } from './browser/history-gestures.mjs';
 import { checkHomeActivity } from './browser/home/check-activity.mjs';
 import { checkHomeKeyboard } from './browser/home/check-keyboard.mjs';
 import { checkHomeMergeReadiness } from './browser/home/check-merge-readiness.mjs';
+import { checkOfflineRecovery } from './browser/offline/check.mjs';
 import { mockProxy } from './browser/mock-proxy.mjs';
 import { checkPipelineEnvironments, createEnvironmentFixture } from './browser/pipeline-environments.mjs';
 import { checkPipelineParity, createPipelineParityFixture } from './browser/pipeline-parity.mjs';
@@ -339,6 +340,7 @@ const largeMrChanges = Array.from({ length: 255 }, (_, index) => {
 
 let progressiveDiffGate;
 let pushedDiffGate;
+const outage = { mode: false, head: undefined };
 
 let inlineThreadLayout = false;
 const withWideCodeLine = file => ({
@@ -853,7 +855,7 @@ const route = (url, postData, token, method) => {
     };
   }
   if (p.endsWith('/merge_requests/171')) {
-    const head = pushedDiffGate ? 'pushed-head' : 'old-head';
+    const head = outage.head ?? (pushedDiffGate ? 'pushed-head' : 'old-head');
     return {
       ...mr(171, pushedDiffGate ? 'Updated review diff' : 'Original review diff', AUTHORS[0]),
       ...(offlineOnly && { author: profile(currentUser) }),
@@ -927,6 +929,7 @@ const route = (url, postData, token, method) => {
       'packages/feature-14': [[tsxChange.new_path, 'blob']],
     };
     const entries = items[path] ?? [];
+    if (offlineOnly && !path) entries.push(['unopened.ts', 'blob']);
     if (!path && searchParams.get('ref') === 'sticky-tree') {
       entries.push(...Array.from({ length: 40 }, (_, index) => [`file-${index}.ts`, 'blob']));
     }
@@ -1194,6 +1197,10 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
   const url = req.url();
   if (url.includes('/git-proxy/')) {
     const requestUrl = new URL(url);
+    if (outage.mode && (outage.mode === 'all' || !/\/merge_requests\/(171|159)$/.test(requestUrl.pathname))) {
+      await req.respond({ status: 502, contentType: 'text/plain', body: 'GitLab proxy error' });
+      return;
+    }
     const stressResponse = perfFixture?.paginate?.(requestUrl);
     if (stressResponse) {
       await req.respond(stressResponse);
@@ -2366,20 +2373,23 @@ const checkReviewUpdatePosition = async () => {
     await page.waitForFunction(() => document.body.textContent.includes('Нет сети'));
     check('disconnecting keeps the open patch readable', Boolean(await page.$('.git-diff > article')));
     // Keep the local renderer available, as in Electron, while disconnecting GitLab.
-    await page.evaluateOnNewDocument(() => {
+    const override = await page.evaluateOnNewDocument(() => {
       Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     });
     const requests = [];
-    page.on('request', request => {
-      if (request.url().includes('/git-proxy/')) requests.push(request.url());
-    });
+    const capture = request => {
+      if (request.url().includes('/git-proxy/')) requests.push(new URL(request.url()).pathname);
+    };
+    page.on('request', capture);
     await page.goto('about:blank');
     await page.setOfflineMode(false);
     await page.goto(`${BASE}/repository/1/merge-requests/171?file=long-diff.ts`, { waitUntil: 'domcontentloaded' });
+    await page.removeScriptToEvaluateOnNewDocument(override.identifier);
     await page.waitForFunction(() => document.body.textContent.includes('Нет сети') &&
       document.body.textContent.includes('Original review diff'));
     await page.waitForSelector('.git-diff .diff-viewport [data-index="0"]');
     await page.waitForNetworkIdle();
+    page.off('request', capture);
     check('offline reload restores the private author avatar', await page.evaluate(avatarLoaded));
     check('offline reload restores MR details and patch without requests', !requests.length, requests.join('\n'));
   }
@@ -2433,6 +2443,9 @@ const checkReviewUpdatePosition = async () => {
 if (reviewUpdateOnly) {
   try {
     await checkReviewUpdatePosition();
+    if (offlineOnly) {
+      await checkOfflineRecovery({ page, base: BASE, check, outage, screenshotDir, filePath: tsxChange.new_path });
+    }
     check('MR revision update has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {
     check('MR revision update', false, error.stack ?? String(error));
@@ -2520,26 +2533,6 @@ const avatarTitles = () =>
       .map((el) => el.getAttribute('title'))
       .filter((t) => names.includes(t)),
   AUTHORS);
-
-const clickByText = async (text) =>
-  page.evaluate((t) => {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
-    let best = null;
-    while (walker.nextNode()) {
-      const el = walker.currentNode;
-      if (el.childElementCount === 0 && el.textContent?.trim() === t) best = el;
-    }
-    if (!best) return false;
-    let target = best;
-    while (target && target !== document.body) {
-      if (target.matches('a,button,[role="link"],[role="button"],[class*="cursor-pointer"]')) break;
-      target = target.parentElement;
-    }
-    (target && target !== document.body ? target : best).dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true }),
-    );
-    return true;
-  }, text);
 
 const checkMrList = async (label) => {
   const titles = await avatarTitles();
@@ -2666,7 +2659,7 @@ try {
     await page.waitForFunction((expected) => Object.entries(expected).every(([iid, statuses]) => {
       const row = document.querySelector(`main button[aria-label^="Открыть !${iid} "]`);
       const summary = document.getElementById(row?.getAttribute('aria-describedby') ?? '');
-      if (!summary || !row.contains(summary)) return false;
+      if (!summary || !row.closest('li')?.contains(summary)) return false;
       const visible = [...summary.children]
         .map(badge => badge.innerText.trim().replace(/\s+/g, ' '))
         .filter(text => /^(?:Одобрено|Решено|Не решено|Одобрений)(?:\s|$)/.test(text));
@@ -2679,7 +2672,7 @@ try {
     check(`Long MR title wraps beside its number at ${width}px`, await page.$eval(
       'main button[aria-label^="Открыть !4 "]',
       (row, expectedTitle) => {
-        const number = row.querySelector('span');
+        const number = row.closest('li')?.querySelector('span');
         const title = number?.nextElementSibling;
         if (number?.textContent !== '!4' || title?.textContent !== expectedTitle) return false;
         const range = document.createRange();
@@ -2695,8 +2688,8 @@ try {
     ));
   }
   check('MR list displays open and draft states in Russian',
-    await page.$eval('main button[aria-label^="Открыть !1 "]', row => row.innerText.includes('Открыт')) &&
-    await page.$eval('main button[aria-label^="Открыть !11 "]', row => row.innerText.includes('Черновик')));
+    await page.$eval('main button[aria-label^="Открыть !1 "]', row => row.closest('li').innerText.includes('Открыт')) &&
+    await page.$eval('main button[aria-label^="Открыть !11 "]', row => row.closest('li').innerText.includes('Черновик')));
 } catch (error) {
   check('review statuses in the MR list', false, String(error));
 } finally {
@@ -2776,10 +2769,8 @@ const openMrFromProject = async (projectId, iid) => {
     waitUntil: 'domcontentloaded',
     timeout: 30000,
   });
-  await sleep(3500);
   const title = `Mock MR #${iid}`;
-  const clicked = await clickByText(title);
-  if (!clicked) return false;
+  await page.locator(`main button[aria-label^="Открыть !${iid} "]`).click();
   const detailPath = `/repository/${projectId}/merge-requests/${iid}`;
   await page.waitForFunction((path, expectedTitle) => location.pathname === path &&
     [...document.querySelectorAll('main h1')].some(heading => heading.textContent === expectedTitle),

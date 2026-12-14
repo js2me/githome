@@ -41,18 +41,28 @@ export const proxyGitlabRequest = (
     },
     (proxyRes) => {
       res.writeHead(proxyRes.statusCode ?? 502, proxyRes.headers);
+      // An interrupted response cannot be turned into a 502 after headers.
+      // Close the client stream so fetch rejects instead of waiting forever.
+      proxyRes.on("error", () => res.destroy());
       proxyRes.pipe(res);
     },
   );
 
   proxyReq.on("error", (error) => {
-    if (!res.headersSent) {
+    if (res.destroyed) return;
+    if (res.headersSent) {
+      res.destroy();
+    } else {
       res.statusCode = 502;
       res.end(`GitLab proxy error: ${error.message}`);
     }
   });
 
   if (req.method === "GET" || req.method === "HEAD") {
+    res.on("close", () => {
+      if (!res.writableFinished) proxyReq.destroy();
+    });
+    proxyReq.setTimeout(60_000, () => proxyReq.destroy(new Error("GitLab read timed out")));
     proxyReq.end();
     return;
   }

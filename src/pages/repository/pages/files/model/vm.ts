@@ -1,18 +1,22 @@
 import { actionBound, computed, observable, reaction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
 import { createRef } from 'yummies/mobx';
-import type { Workspace } from '@/features/workspace-navigation';
-import { WorkspaceVM } from '@/features/workspace-navigation';
+import {
+  type Workspace,
+  WorkspaceVM,
+} from '@/features/workspace-navigation/model/workspace';
 import type { ForgeSession } from '@/shared/api/forge/adapter';
 import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { parseBlobLineRange } from '@/shared/lib/gitlab/links/blob';
-import { t } from '@/shared/lib/i18n';
 import { isImagePath } from '@/shared/lib/image-path';
 import { onAppBack } from '@/shared/lib/navigation/app-back';
 import { githubCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import { githubFilesSource } from '@/shared/lib/repository-files/github';
 import { gitlabFilesSource } from '@/shared/lib/repository-files/gitlab';
-import { createFilesQuery } from '@/shared/lib/repository-files/queries';
+import {
+  createFilesQuery,
+  filesQueryStatus,
+} from '@/shared/lib/repository-files/queries';
 import {
   type FileSearchTarget,
   fileSelection,
@@ -93,6 +97,12 @@ export class FilesPageVM extends WorkspaceVM<
       (source, _args, signal) =>
         source.loadDefaultBranch?.(signal) ?? Promise.resolve(null),
     );
+    this.branchesQuery = createFilesQuery(
+      options,
+      'branches',
+      () => [],
+      (source, _args, signal) => source.loadBranches(signal),
+    );
     this.commitsModel = new RepositoryCommitsModel({
       ...options,
       branchRef: () => this.branchRef,
@@ -102,13 +112,6 @@ export class FilesPageVM extends WorkspaceVM<
       ...options,
       ref: () => this.ref,
     });
-
-    this.branchesQuery = createFilesQuery(
-      options,
-      'branches',
-      () => [],
-      (source, _args, signal) => source.loadBranches(signal),
-    );
 
     this.fileContentQuery = createFilesQuery(
       options,
@@ -303,7 +306,8 @@ export class FilesPageVM extends WorkspaceVM<
     return (
       (this.payload.github
         ? this.defaultBranchQuery.data
-        : this.project?.default_branch
+        : (this.project?.default_branch ??
+          this.branchesQuery.data?.find((branch) => branch.default)?.name)
       )?.trim() || null
     );
   }
@@ -405,8 +409,16 @@ export class FilesPageVM extends WorkspaceVM<
   }
 
   @computed
-  get repositoryErrorMessage() {
-    return this.defaultBranchQuery.error?.message ?? null;
+  get repositoryStatus() {
+    if (this.payload.github)
+      return filesQueryStatus(
+        this.defaultBranchQuery,
+        'files.couldNotLoadBranches',
+      );
+    const { errorMessage, projectUnavailable } = this.parentViewModel;
+    return errorMessage
+      ? { message: errorMessage, error: !projectUnavailable }
+      : null;
   }
 
   @computed
@@ -429,19 +441,12 @@ export class FilesPageVM extends WorkspaceVM<
 
   @computed
   get isBranchesLoading() {
-    return this.branchesQuery.isLoading || this.branchesQuery.isFetching;
+    return this.branchesQuery.isLoading;
   }
 
   @computed
-  get branchesErrorMessage() {
-    const error = this.branchesQuery.error;
-    if (!error) {
-      return null;
-    }
-
-    return error instanceof Error
-      ? error.message
-      : t('files.couldNotLoadBranches');
+  get branchesStatus() {
+    return filesQueryStatus(this.branchesQuery, 'files.couldNotLoadBranches');
   }
 
   @computed
@@ -463,19 +468,15 @@ export class FilesPageVM extends WorkspaceVM<
 
   @computed
   get isFileContentLoading() {
-    return this.fileContentQuery.isLoading || this.fileContentQuery.isFetching;
+    return this.fileContentQuery.isLoading;
   }
 
   @computed
-  get fileContentErrorMessage() {
-    const error = this.fileContentQuery.error;
-    if (!error) {
-      return null;
-    }
-
-    return error instanceof Error
-      ? error.message
-      : t('files.couldNotLoadTheFileContents');
+  get fileContentStatus() {
+    return filesQueryStatus(
+      this.fileContentQuery,
+      'files.couldNotLoadTheFileContents',
+    );
   }
 
   @computed

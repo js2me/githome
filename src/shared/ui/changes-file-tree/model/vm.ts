@@ -144,6 +144,7 @@ const flattenVisibleRows = (
 
 export class ChangesFileTreeVM extends VM<{
   changes: ReviewFileChange[];
+  hideCount?: boolean;
   discussions?: ReviewDiscussion[];
   discussionIndex?: ReviewDiscussionIndex;
   activeFile: IObservableValue<string | null>;

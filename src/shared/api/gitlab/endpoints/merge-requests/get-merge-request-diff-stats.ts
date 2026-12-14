@@ -1,4 +1,5 @@
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { isTransportError } from '@/shared/lib/query/transport-error';
 import {
   buildGitlabPath,
   buildMergeRequestWebPath,
@@ -63,8 +64,9 @@ export const getMergeRequestDiffStats = async (
       deletions: metadata.removed_lines,
       partial: filesCapped || metadata.render_overflow_warning === true,
     };
-  } catch {
+  } catch (error) {
     signal.throwIfAborted();
+    if (isTransportError(error)) throw error;
     return null;
   }
 };

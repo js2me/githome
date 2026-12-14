@@ -3,7 +3,13 @@ import { resolveProjectTarget } from '@/features/workspace-navigation/model/link
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { gitlabApi } from '@/shared/api/gitlab';
 import { GitLabApiError } from '@/shared/api/gitlab/client';
+import type {
+  GitLabMergeRequestDC,
+  GitLabProjectDC,
+} from '@/shared/api/gitlab/data-contracts';
 import { seedMergeRequestDetail } from '@/shared/api/gitlab/queries/merge-requests/cache';
+import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
+import { gitlabProjectKey } from '@/shared/api/gitlab/queries/projects/cache';
 import { parseBlobLocation } from '@/shared/lib/gitlab/links/blob';
 import { parseCommitLocation } from '@/shared/lib/gitlab/links/commits/commit';
 import {
@@ -17,10 +23,55 @@ import { parseProjectLocation } from '@/shared/lib/gitlab/links/project';
 import type { MessageKey } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
+import { isOnline } from '@/shared/lib/query/connectivity';
+import { readSavedQuery } from '@/shared/lib/query/read-saved-query';
+import { isTransportError } from '@/shared/lib/query/transport-error';
 import { resolveBlobTarget } from './resolve-blob-target';
 
 const fileLineQuery = (blob: ReturnType<typeof parseBlobLocation>) =>
   blob?.lines ? `L${blob.lines.start}-${blob.lines.end}` : null;
+
+async function loadLinkedMergeRequest(
+  { connection, projectPath, iid }: ReturnType<typeof resolveMergeRequestLink>,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  if (isOnline()) {
+    try {
+      const mr = await gitlabApi.getMergeRequestDetail(
+        connection,
+        projectPath,
+        iid,
+        signal,
+      );
+      signal.throwIfAborted();
+      if (!mr.project_id || mr.iid !== iid)
+        throw new LocalizedError(
+          'navigation.gitlabReturnedIncompleteMergeRequestData',
+        );
+      seedMergeRequestDetail(connection, mr.project_id, mr);
+      return { projectId: mr.project_id, title: mr.title };
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!isTransportError(error)) throw error;
+    }
+  }
+  const project = readSavedQuery<GitLabProjectDC>(
+    gitlabProjectKey(connection, projectPath),
+  );
+  const mr =
+    project &&
+    readSavedQuery<GitLabMergeRequestDC>(
+      mergeRequestDetailKey(connection, project.id, iid),
+    );
+  if (!mr?.project_id || mr.project_id !== project?.id || mr.iid !== iid)
+    throw new LocalizedError(
+      isOnline()
+        ? 'navigation.couldNotReachGitlabCheckYourConnection'
+        : 'connection.offline',
+    );
+  return { projectId: mr.project_id, title: mr.title };
+}
 
 export async function openGitLabLink(
   workspace: Workspace,
@@ -127,28 +178,18 @@ export async function openGitLabLink(
       return;
     }
 
-    const { connection, projectPath, iid } = resolveMergeRequestLink(
+    const target = resolveMergeRequestLink(
       link,
       settings.connections,
       settings.activeId,
     );
-    const mr = await gitlabApi.getMergeRequestDetail(
-      connection,
-      projectPath,
-      iid,
-      signal,
-    );
+    const { connection, projectPath, iid } = target;
+    const mr = await loadLinkedMergeRequest(target, signal);
     if (signal.aborted) return;
-    if (!mr.project_id || mr.iid !== iid) {
-      throw new LocalizedError(
-        'navigation.gitlabReturnedIncompleteMergeRequestData',
-      );
-    }
-    seedMergeRequestDetail(connection, mr.project_id, mr);
     beforeNavigate?.();
     workspace.navigation.mergeRequests.open(
       connection.id,
-      { id: mr.project_id, path_with_namespace: projectPath },
+      { id: mr.projectId, path_with_namespace: projectPath },
       iid,
       mr.title,
     );

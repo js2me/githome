@@ -1,9 +1,9 @@
-import {
-  type GitLabDiscussionDC,
-  type GitLabMergeRequestDC,
-  type GitLabProjectDC,
-  gitlabApi,
-} from '@/shared/api/gitlab';
+import { gitlabApi } from '@/shared/api/gitlab';
+import type {
+  GitLabDiscussionDC,
+  GitLabMergeRequestDC,
+  GitLabProjectDC,
+} from '@/shared/api/gitlab/data-contracts';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import {
   gitlabReviewHeadKey,
@@ -90,10 +90,11 @@ function getReviewStatus(
   error: string | false | null,
   saveError: { path: string; message: string } | null,
   preparing: boolean,
+  unavailable: boolean,
 ) {
   return (
     <>
-      {error && <StatusMessage error>{error}</StatusMessage>}
+      {error && <StatusMessage error={!unavailable}>{error}</StatusMessage>}
       {saveError && (
         <StatusMessage error>
           {saveError.path} {t('review.couldNotSaveViewedStatus')}{' '}
@@ -129,9 +130,14 @@ export const getGitlabReviewProps = (
     headRef: detail.headRef,
     baseRef: detail.baseRef,
   };
-  const isStale = diffRevision !== detail.diffRevision;
-  const projectLoadError = !project && repository.errorMessage;
-  const preparing = isPreparingDiffs || (!project && repository.isLoading);
+  const isStale = info.gitDiff.showingPreviousDiff;
+  const projectLoadError = !project && !displayed && repository.errorMessage;
+  const unavailable =
+    info.gitDiff.unavailable || (!project && repository.projectUnavailable);
+  const preparing =
+    !unavailable &&
+    !displayed?.complete &&
+    (isPreparingDiffs || (!project && repository.isLoading));
   const treeData = { changes, discussions: discussions ?? emptyDiscussions };
   const validateAiComment = isStale
     ? undefined
@@ -141,7 +147,6 @@ export const getGitlabReviewProps = (
     revision: diffRevision,
     navigation: model.fileNavigation,
     onSelectFile: model.selectFile,
-    treeData,
     fileReview: {
       store: review,
       head: headRef ?? '',
@@ -152,13 +157,13 @@ export const getGitlabReviewProps = (
       changesError || projectLoadError,
       review.error,
       preparing && !changes.length,
+      unavailable,
     ),
     footer: preparing && changes.length > 0 && (
       <StatusMessage>{t('review.preparingDiff')}</StatusMessage>
     ),
   };
-  if (!changes.length && (preparing || changesError || projectLoadError))
-    return props;
+  if (!displayed) return props;
   return {
     ...props,
     diff: {
@@ -190,7 +195,7 @@ export const getGitlabReviewProps = (
       viewportLayout: model.reviewSession.layout(diffRevision),
       sideBySideScope: model.sideBySideScope,
       markdownScope: model.markdownScope,
-      canComment: !isStale && detail.canCommentOnDiff,
+      canComment: detail.canCommentOnDiff,
       isSubmittingComment: info.isSubmittingDiffComment,
       submitCommentError: info.submitDiffCommentError,
       onAddComment: isStale ? ignoreStaleComment : info.submitDiffComment,

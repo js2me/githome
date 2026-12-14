@@ -44,7 +44,8 @@ it.each(['play', 'cancel', 'confirm'] as const)(
     });
     upstream.listen(0, '127.0.0.1');
     await once(upstream, 'listening');
-    const app = await startAppServer('resources', 'test');
+    // Do not reuse a pooled connection to the previous scenario's closed server.
+    const app = await startAppServer('resources', 'test', 0);
     const change = async (operation: string, token = 'demo') => {
       const res = await fetch(
         new URL('/githome-api/scheduled-plays', app.url),

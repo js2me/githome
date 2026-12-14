@@ -47,7 +47,9 @@ export const ChangesFileTree = withPropsViewModel(
       >
         <div className="changes-file-tree__header">
           <span>{t('common.files')}</span>
-          <span className="changes-file-tree__count">{changes.length}</span>
+          {!model.payload.hideCount && (
+            <span className="changes-file-tree__count">{changes.length}</span>
+          )}
           {headerAction}
         </div>
 

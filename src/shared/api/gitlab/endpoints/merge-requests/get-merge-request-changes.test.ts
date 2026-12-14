@@ -44,6 +44,116 @@ describe('getMergeRequestChanges', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([502, 503, 504])(
+    'keeps HTTP %i retryable after exhausting all diff endpoints',
+    async (status) => {
+      fetchMock.mockImplementation(async () => new Response(null, { status }));
+      const detail = {
+        state: 'opened',
+        target_branch: 'main',
+        diff_refs: { start_sha: 'base', head_sha: 'head' },
+      } as GitLabMergeRequestDC;
+      await expect(
+        getMergeRequestChanges(
+          connection,
+          project,
+          13,
+          null,
+          null,
+          undefined,
+          detail,
+        ),
+      ).rejects.toMatchObject({ status });
+    },
+  );
+
+  it('preserves the network failure if the fallback compare returns no diff field', async () => {
+    const error = new TypeError('Failed to fetch');
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(Response.json({}));
+    const detail = {
+      diff_refs: { start_sha: 'base', head_sha: 'head' },
+    } as GitLabMergeRequestDC;
+    await expect(
+      getMergeRequestChanges(
+        connection,
+        project,
+        13,
+        null,
+        null,
+        undefined,
+        detail,
+      ),
+    ).rejects.toBe(error);
+  });
+
+  it('does not replace an interrupted page with an empty fallback result', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({
+          diff_files: [firstDiff],
+          pagination: { total_pages: 2 },
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 502 }))
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json({ diffs: [] }));
+    const progress = vi.fn();
+    const detail = {
+      diff_refs: { start_sha: 'base', head_sha: 'head' },
+    } as GitLabMergeRequestDC;
+    await expect(
+      getMergeRequestChanges(
+        connection,
+        project,
+        13,
+        null,
+        null,
+        undefined,
+        detail,
+        progress,
+      ),
+    ).rejects.toMatchObject({ status: 502 });
+    expect(progress).toHaveBeenCalledOnce();
+    expect(progress).toHaveBeenCalledWith([expect.objectContaining(firstDiff)]);
+  });
+
+  it('accepts a complete REST fallback after a web outage, but not a shorter one for the same head', async () => {
+    const load = () =>
+      getMergeRequestChanges(
+        connection,
+        project,
+        13,
+        null,
+        null,
+        undefined,
+        {} as GitLabMergeRequestDC,
+        undefined,
+        2,
+      );
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json([firstDiff]))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json([firstDiff, secondDiff]));
+    await expect(load()).rejects.toMatchObject({ status: 503 });
+    await expect(load()).resolves.toEqual([firstDiff, secondDiff]);
+  });
+
+  it.each([401, 403])(
+    'surfaces a REST permission error %i even after a web outage',
+    async (status) => {
+      fetchMock
+        .mockResolvedValueOnce(new Response(null, { status: 502 }))
+        .mockResolvedValueOnce(new Response(null, { status }));
+      await expect(
+        getMergeRequestChanges(connection, project, 13, 8),
+      ).rejects.toMatchObject({ status });
+    },
+  );
+
   it('requests the latest web diffs without HTTP cache and reads all JSON pages', async () => {
     fetchMock
       .mockResolvedValueOnce(

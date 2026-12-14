@@ -203,6 +203,7 @@ export class MrMerge {
   get canOpen() {
     return Boolean(
       this.info.mergeContext &&
+        (this.scheduled || this.info.canReviewCurrentHead) &&
         this.info.mergeRequestDetail?.state === 'opened' &&
         !this.busy &&
         !this.isMerging &&
