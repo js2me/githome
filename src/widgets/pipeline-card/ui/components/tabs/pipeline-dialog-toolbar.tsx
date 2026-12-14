@@ -17,6 +17,7 @@ export const PipelineDialogToolbar = observer(
   ({ model }: { model: PipelineDetailsDialogVM }) => {
     const { kindLabel, manager, description, actions } = model.payload;
     const { related, pipeline, pipelineId } = model;
+    const isMrManager = manager && model.payload.projectId != null;
     const isRelated = Boolean(related.target);
     const refreshing = isRelated
       ? related.refreshing
@@ -68,18 +69,20 @@ export const PipelineDialogToolbar = observer(
             )}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            className="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
-            type="button"
-            aria-label={t('pipelines.refresh')}
-            aria-busy={refreshing}
-            disabled={refreshing}
-            onClick={model.refresh}
-          >
-            <ArrowsRotateRight className="size-4" aria-hidden />
-            {t('pipelines.refresh')}
-          </button>
+        <div className="flex flex-wrap items-center gap-2 empty:hidden">
+          {!isMrManager && (
+            <button
+              className="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
+              type="button"
+              aria-label={t('pipelines.refresh')}
+              aria-busy={refreshing}
+              disabled={refreshing}
+              onClick={model.refresh}
+            >
+              <ArrowsRotateRight className="size-4" aria-hidden />
+              {t('pipelines.refresh')}
+            </button>
+          )}
           {!isRelated && actions}
           {isRelated && related.pipelineAction && (
             <button

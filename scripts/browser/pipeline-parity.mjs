@@ -206,6 +206,8 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
       document.querySelector(meta)?.textContent.includes(current) &&
       document.querySelector(row)?.textContent.includes(previous),
     { timeout: 5000 }, commitInfo, previousRun, currentCommitSubject, previousCommitSubject);
+    check('the MR pipeline manager has no manual refresh button',
+      !await page.$(`${manager} button[aria-label="Обновить"]`));
     check('history links the short SHA to Files with the full commit', await page.$eval(
       `${previousRun} a[href*="commit="]`, link =>
         link.textContent === 'previous' &&
