@@ -4,7 +4,7 @@ import type { GitLabJobDC } from '@/shared/api/gitlab/data-contracts';
 import { gitlabApi } from '@/shared/api/gitlab/index';
 import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import { PipelineJobRunner } from './pipeline-job-runner';
+import { PipelineJobRunner } from '../pipeline-job-runner';
 
 export interface PlayTarget {
   connection: GitLabConnection;
@@ -21,10 +21,9 @@ interface Watch {
 
 export const playScope = (target: PlayTarget) =>
   JSON.stringify([
-    target.connection.id,
-    target.connection.gitlabUrl,
-    target.connection.credentialsRevision,
+    ...gitlabConnectionKey(target.connection),
     target.projectId,
+    target.projectPath,
     target.pipelineId,
   ]);
 
@@ -34,6 +33,28 @@ export const canSchedulePlay = (job: GitLabJobDC) =>
   !job.retried &&
   (job.kind == null || job.kind === 'build') &&
   job.action !== 'play';
+
+export function refreshPlayTarget(target: PlayTarget) {
+  const { projectId, projectPath, pipelineId, connection } = target;
+  return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: [
+        'pipeline-jobs',
+        ...gitlabConnectionKey(connection),
+        projectId,
+        pipelineId,
+      ],
+    }),
+    queryClient.invalidateQueries({
+      queryKey: [
+        'pipeline-graph-metadata',
+        ...gitlabConnectionKey(connection),
+        projectPath,
+        pipelineId,
+      ],
+    }),
+  ]);
+}
 
 export class ScheduledJobPlays {
   private readonly watches = observable.map<string, Watch>({}, { deep: false });
@@ -110,25 +131,7 @@ export class ScheduledJobPlays {
               connection,
               signal,
               allowStatusFallback: false,
-              refresh: () =>
-                Promise.all([
-                  queryClient.invalidateQueries({
-                    queryKey: [
-                      'pipeline-jobs',
-                      ...gitlabConnectionKey(connection),
-                      projectId,
-                      pipelineId,
-                    ],
-                  }),
-                  queryClient.invalidateQueries({
-                    queryKey: [
-                      'pipeline-graph-metadata',
-                      ...gitlabConnectionKey(connection),
-                      projectPath,
-                      pipelineId,
-                    ],
-                  }),
-                ]),
+              refresh: () => refreshPlayTarget(target),
             });
           }
           runInAction(() => watch.ids.delete(id));

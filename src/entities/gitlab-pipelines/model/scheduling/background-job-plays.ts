@@ -1,47 +1,14 @@
 import { actionBound, observable, runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
-import { type PlayTarget, playScope } from './scheduled-job-plays';
-
-export const hasPlayServer =
-  import.meta.env.DEV || import.meta.env.VITE_ELECTRON === true;
-
-interface QueueState {
-  jobs: { id: number; playing: boolean }[];
-  errors: string[];
-}
+import {
+  type PlayTarget,
+  playScope,
+  refreshPlayTarget,
+} from './scheduled-job-plays';
+import { hasBackgroundPlays, type QueueState, requestPlays } from './transport';
 
 const key = (target: PlayTarget) => ['scheduled-plays', playScope(target)];
-
-async function request(
-  target: PlayTarget,
-  operation: 'list' | 'add' | 'cancel',
-  jobId?: number,
-  signal?: AbortSignal,
-): Promise<QueueState> {
-  const { projectId, projectPath, pipelineId, connection } = target;
-  const response = await fetch('/githome-api/scheduled-plays', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'PRIVATE-TOKEN': connection.gitToken,
-    },
-    body: JSON.stringify({
-      operation,
-      projectId,
-      projectPath,
-      pipelineId,
-      jobId,
-      gitlabUrl: connection.gitlabUrl,
-      account: connection.id,
-    }),
-    keepalive: operation !== 'list',
-    redirect: 'error',
-    signal,
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
-}
 
 export class BackgroundJobPlays {
   readonly query;
@@ -51,11 +18,28 @@ export class BackgroundJobPlays {
   constructor(getTarget: () => PlayTarget | null, signal: AbortSignal) {
     this.query = createScopedQuery({
       abortSignal: signal,
-      scope: () => hasPlayServer && getTarget(),
+      scope: () => hasBackgroundPlays && getTarget(),
       disabledKey: ['scheduled-plays', null],
       queryKey: key,
-      queryFn: (target, signal) => request(target, 'list', undefined, signal),
-      queryOptions: { refetchInterval: 5000, retry: false },
+      queryFn: async (target, signal) => {
+        const state = await requestPlays(target, 'list', undefined, signal);
+        signal.throwIfAborted();
+        const previous = queryClient.getQueryData<QueueState>(key(target));
+        if (
+          previous?.jobs.some(
+            ({ id }) => !state.jobs.some((job) => job.id === id),
+          )
+        )
+          void refreshPlayTarget(target);
+        return state;
+      },
+      queryOptions: {
+        // Listing and cancelling pending jobs work locally even when GitLab is offline.
+        networkMode: 'always',
+        refetchOnWindowFocus: 'always',
+        refetchInterval: 5000,
+        retry: false,
+      },
     });
   }
 
@@ -90,7 +74,7 @@ export class BackgroundJobPlays {
     this.pending.add(jobKey);
     this.errors.delete(scope);
     try {
-      const data = await request(target, operation, id);
+      const data = await requestPlays(target, operation, id);
       await queryClient.cancelQueries({ queryKey: key(target), exact: true });
       queryClient.setQueryData(key(target), data);
       return true;

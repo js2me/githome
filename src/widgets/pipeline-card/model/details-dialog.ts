@@ -2,17 +2,15 @@ import { actionBound, computed, observable, reaction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
-import {
-  BackgroundJobPlays,
-  hasPlayServer,
-} from '@/entities/gitlab-pipelines/model/background-job-plays';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import type { PipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
+import { BackgroundJobPlays } from '@/entities/gitlab-pipelines/model/scheduling/background-job-plays';
 import {
   canSchedulePlay,
   playScope,
   scheduledJobPlays,
-} from '@/entities/gitlab-pipelines/model/scheduled-job-plays';
+} from '@/entities/gitlab-pipelines/model/scheduling/scheduled-job-plays';
+import { hasBackgroundPlays } from '@/entities/gitlab-pipelines/model/scheduling/transport';
 import type {
   GitLabJobDC,
   GitLabPipelineRelationDC,
@@ -218,7 +216,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
 
   @computed get scheduledPlayError() {
     if (!this.playTarget) return null;
-    if (hasPlayServer) return this.backgroundPlays.error(this.playTarget);
+    if (hasBackgroundPlays) return this.backgroundPlays.error(this.playTarget);
     const scope = playScope(this.playTarget);
     return [
       scheduledJobPlays.readErrors.get(scope),
@@ -230,9 +228,9 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
 
   playSchedule(job: GitLabJobDC) {
     const target = this.playTarget;
-    if (!target || !job.manual) return;
+    if (!target) return;
     const scope = playScope(target);
-    const queued = hasPlayServer
+    const queued = hasBackgroundPlays
       ? !!this.backgroundPlays.entry(job.id)
       : scheduledJobPlays.has(scope, job.id);
     if (
@@ -244,7 +242,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
       )
     )
       return;
-    if (hasPlayServer)
+    if (hasBackgroundPlays)
       return {
         queued,
         busy: this.backgroundPlays.busy(target, job.id),
@@ -275,7 +273,7 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
         )
       : jobs;
     if (!availableJobs.length) return;
-    if (hasPlayServer && this.playTarget) {
+    if (hasBackgroundPlays && this.playTarget) {
       const target = this.playTarget;
       for (const job of availableJobs) {
         if (

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, dialog, session, shell } from "electron";
+import { app, BrowserWindow, Menu, dialog, powerSaveBlocker, session, shell } from "electron";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { setupAgentProxy } from "./agent-proxy/ipc";
@@ -52,8 +52,14 @@ const resolvePageUrl = async (): Promise<string> => {
 
   if (!appServer) {
     appServer = await startAppServer(getDistPath(), app.getVersion());
+    let blocker: number | undefined;
+    appServer.scheduledPlays.onActive = () => {
+      blocker = powerSaveBlocker.start("prevent-app-suspension");
+    };
     appServer.scheduledPlays.onIdle = () => {
-      if (process.platform !== "darwin" && !BrowserWindow.getAllWindows().length) app.quit();
+      if (blocker !== undefined) powerSaveBlocker.stop(blocker);
+      blocker = undefined;
+      if (appServer && process.platform !== "darwin" && !BrowserWindow.getAllWindows().length) app.quit();
     };
     keepAppOrigin(session.defaultSession, appServer.url);
   }
@@ -267,5 +273,7 @@ app.on("window-all-closed", () => {
 app.on("before-quit", () => {
   disposeAgentProxy?.();
   disposeAi?.();
-  void appServer?.close();
+  const server = appServer;
+  appServer = null;
+  void server?.close();
 });

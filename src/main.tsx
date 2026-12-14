@@ -6,6 +6,7 @@ import { connectAndroidBack } from '@/app/model/android-back';
 import { AppWorkspace } from '@/app/model/app-workspace';
 import { App } from '@/app/ui';
 import '@/app/styles.css';
+import { connectScheduledPlays } from '@/entities/gitlab-pipelines/model/scheduling/transport';
 import { connectHistoryGestures } from '@/shared/lib/navigation/history-gestures';
 import { connectHistoryShortcuts } from '@/shared/lib/navigation/history-shortcuts';
 import { syntaxHighlighter } from '@/shared/lib/syntax-highlight/syntax-highlighter';
@@ -16,6 +17,9 @@ syntaxHighlighter.preload();
 
 void startOfflineCache().then((offline) => {
   const workspace = new AppWorkspace(offline);
+  const disconnectScheduledPlays = connectScheduledPlays(
+    workspace.stores.settings,
+  );
   const disconnectAgentProxy = connectAgentProxyConnections(
     workspace.stores.settings,
     window.githomeAgentProxy,
@@ -42,6 +46,7 @@ void startOfflineCache().then((offline) => {
     : undefined;
   import.meta.hot?.dispose(() => {
     disconnectTypography();
+    disconnectScheduledPlays?.();
     disconnectAgentProxy?.();
     disconnectHistoryShortcuts();
     disconnectHistoryGestures?.();

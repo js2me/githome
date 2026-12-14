@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { statusAction, type StatusActionNode } from '../../src/shared/api/gitlab/endpoints/pipelines/graph/status-action';
+import {
+  statusAction,
+  type StatusActionNode,
+} from '../../src/shared/api/gitlab/endpoints/pipelines/graph/status-action';
 
 const endpoint = '/githome-api/scheduled-plays';
 const query = `query PipelineGraphMetadataForScheduledPlay($path: ID!, $id: CiPipelineID!, $after: String) {
@@ -22,6 +25,7 @@ interface Target {
   pipelineId: number;
   jobId: number;
   host: string;
+  basePath: string;
   protocol: string;
   token: string;
   localPort: number;
@@ -42,6 +46,15 @@ class RequestError extends Error {
   }
 }
 
+function isTemporary(error: unknown) {
+  return (
+    error instanceof TypeError ||
+    (error instanceof Error && error.name === 'TimeoutError') ||
+    (error instanceof RequestError &&
+      (error.status >= 500 || error.status === 408 || error.status === 429))
+  );
+}
+
 async function gitlab(
   target: Target,
   path: string,
@@ -49,10 +62,10 @@ async function gitlab(
   signal: AbortSignal,
 ) {
   const response = await fetch(
-    `http://127.0.0.1:${target.localPort}/git-proxy/${encodeURIComponent(target.host)}${path}`,
+    `http://127.0.0.1:${target.localPort}/git-proxy/${encodeURIComponent(target.host)}${target.basePath}${path}`,
     {
       method: 'POST',
-      redirect: 'error',
+      redirect: 'manual',
       headers: {
         'Content-Type': 'application/json',
         'PRIVATE-TOKEN': target.token,
@@ -62,7 +75,12 @@ async function gitlab(
       signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
     },
   );
-  if (!response.ok) throw new RequestError(response.status);
+  if (!response.ok || path !== '/api/graphql') {
+    // Once Play is accepted, a missing/truncated response body is not a reason to resend.
+    await response.body?.cancel().catch(() => {});
+    if (!response.ok) throw new RequestError(response.status);
+    return;
+  }
   return response.json();
 }
 
@@ -88,11 +106,13 @@ async function lookup(
     );
     if (result.errors?.length) throw new Error(result.errors[0].message);
     const jobs = result.data?.project?.pipeline?.jobs;
-    const job = jobs?.nodes?.find(
+    if (!Array.isArray(jobs?.nodes))
+      throw new Error('GitLab pipeline unavailable');
+    const job = jobs.nodes.find(
       (entry: JobNode | null) =>
         entry?.id === `gid://gitlab/Ci::Build/${target.jobId}`,
     );
-    if (job || !jobs?.pageInfo?.hasNextPage) return job;
+    if (job || !jobs.pageInfo?.hasNextPage) return job;
     after = jobs.pageInfo.endCursor;
     if (!after || cursors.has(after))
       throw new Error('Invalid GitLab pagination');
@@ -109,7 +129,12 @@ export class ScheduledPlayServer {
   get active() {
     return this.entries.size > 0;
   }
+  onActive?: () => void;
   onIdle?: () => void;
+
+  private remove(key: string) {
+    if (this.entries.delete(key) && !this.active) this.onIdle?.();
+  }
 
   private async watch(
     key: string,
@@ -119,40 +144,33 @@ export class ScheduledPlayServer {
     const { signal } = entry.controller;
     try {
       while (!signal.aborted) {
-        let job: JobNode | undefined;
         try {
-          job = await lookup(target, signal);
+          const job = await lookup(target, signal);
+          signal.throwIfAborted();
+          if (job?.kind !== 'BUILD') return;
+          if (job.status === 'CREATED') {
+            await delay(5000, undefined, { signal });
+            continue;
+          }
+          const action = job.detailedStatus?.action;
+          if (job.status !== 'MANUAL' || statusAction(action) !== 'play')
+            return;
+          if (action?.confirmationMessage)
+            throw new Error(action.confirmationMessage);
+          entry.playing = true;
+          await gitlab(
+            target,
+            `/api/v4/projects/${target.projectId}/jobs/${target.jobId}/play`,
+            {},
+            signal,
+          );
+          return;
         } catch (error) {
-          if (
-            !(
-              error instanceof TypeError ||
-              (error instanceof Error && error.name === 'TimeoutError') ||
-              (error instanceof RequestError &&
-                (error.status >= 500 || error.status === 429))
-            )
-          )
-            throw error;
+          if (!isTemporary(error)) throw error;
+          // The POST may have reached GitLab. Check the exact build again before retrying.
+          entry.playing = false;
           await delay(10_000, undefined, { signal });
-          continue;
         }
-        signal.throwIfAborted();
-        if (job?.kind !== 'BUILD') return;
-        if (job.status === 'CREATED') {
-          await delay(5000, undefined, { signal });
-          continue;
-        }
-        const action = job.detailedStatus?.action;
-        if (job.status !== 'MANUAL' || statusAction(action) !== 'play') return;
-        if (action?.confirmationMessage)
-          throw new Error(action.confirmationMessage);
-        entry.playing = true;
-        await gitlab(
-          target,
-          `/api/v4/projects/${target.projectId}/jobs/${target.jobId}/play`,
-          {},
-          signal,
-        );
-        return;
       }
     } catch (error) {
       if (!signal.aborted)
@@ -161,8 +179,7 @@ export class ScheduledPlayServer {
           error instanceof Error ? error.message : String(error),
         );
     } finally {
-      if (this.entries.get(key) === entry) this.entries.delete(key);
-      if (!this.active) this.onIdle?.();
+      if (this.entries.get(key) === entry) this.remove(key);
     }
   }
 
@@ -204,7 +221,29 @@ export class ScheduledPlayServer {
       !['https:', 'http:'].includes(upstream.protocol) ||
       upstream.username ||
       upstream.password ||
+      upstream.search ||
+      upstream.hash ||
       typeof account !== 'string' ||
+      !account
+    )
+      throw new RequestError(400);
+    const basePath = upstream.pathname.replace(/\/+$/, '');
+    const accountPrefix =
+      createHash('sha256')
+        .update(JSON.stringify([upstream.origin, basePath, token, account]))
+        .digest('hex') + '/';
+    if (operation === 'forget') {
+      for (const [key, entry] of this.entries) {
+        if (!key.startsWith(accountPrefix)) continue;
+        entry.controller.abort();
+        this.remove(key);
+      }
+      for (const key of this.errors.keys())
+        if (key.startsWith(accountPrefix)) this.errors.delete(key);
+      this.sendState(res, accountPrefix);
+      return;
+    }
+    if (
       typeof projectPath !== 'string' ||
       !projectPath ||
       ![projectId, pipelineId, ...(operation === 'list' ? [] : [jobId])].every(
@@ -213,22 +252,14 @@ export class ScheduledPlayServer {
     )
       throw new RequestError(400);
     const scope =
-      createHash('sha256')
-        .update(
-          JSON.stringify([
-            upstream.origin,
-            token,
-            account,
-            projectId,
-            projectPath,
-            pipelineId,
-          ]),
-        )
-        .digest('hex') + '/';
+      accountPrefix +
+      JSON.stringify([projectId, projectPath, pipelineId]) +
+      '/';
     const key = scope + jobId;
     const entry = this.entries.get(key);
     if (operation === 'add' && !entry) {
       const next = { controller: new AbortController(), playing: false };
+      if (!this.active) this.onActive?.();
       this.entries.set(key, next);
       this.errors.delete(key);
       void this.watch(
@@ -239,6 +270,7 @@ export class ScheduledPlayServer {
           pipelineId,
           jobId,
           host: upstream.host,
+          basePath,
           protocol: upstream.protocol.slice(0, -1),
           token,
           localPort: req.socket.localPort!,
@@ -248,10 +280,14 @@ export class ScheduledPlayServer {
     } else if (operation === 'cancel') {
       if (entry?.playing) throw new RequestError(409);
       entry?.controller.abort();
-      this.entries.delete(key);
+      this.remove(key);
       this.errors.delete(key);
     } else if (operation !== 'list' && operation !== 'add')
       throw new RequestError(400);
+    this.sendState(res, scope);
+  }
+
+  private sendState(res: ServerResponse, scope: string) {
     const jobs = [...this.entries]
       .filter(([key]) => key.startsWith(scope))
       .map(([key, entry]) => ({
@@ -270,7 +306,12 @@ export class ScheduledPlayServer {
   }
 
   close() {
-    this.onIdle = undefined;
+    this.onActive = undefined;
     for (const entry of this.entries.values()) entry.controller.abort();
+    if (this.active) {
+      this.entries.clear();
+      this.onIdle?.();
+    }
+    this.onIdle = undefined;
   }
 }

@@ -2,6 +2,9 @@
   "appId": "com.js2me.githome",
   "appName": "GitHome",
   "webDir": "dist",
+  "android": {
+    "loggingBehavior": "none"
+  },
   "plugins": {
     "SystemBars": {
       "initialViewportFitValueHint": "cover"

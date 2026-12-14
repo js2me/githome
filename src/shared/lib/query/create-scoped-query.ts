@@ -26,7 +26,7 @@ interface ScopeOptions<TScope> {
 type QueryOptions<TQueryFnData, TData> = FetchQueryDynamicOptions<TData> &
   Pick<
     QueryObserverOptions<TQueryFnData, DefaultError, TData>,
-    'placeholderData'
+    'placeholderData' | 'networkMode'
   >;
 
 export const createScopedQuery = <TQueryFnData, TScope, TData = TQueryFnData>(
