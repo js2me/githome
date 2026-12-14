@@ -41,13 +41,45 @@ export class SettingsVM extends VM<{ scope: Scope }> {
   @observableRef accessor original: Rule | undefined;
   @observable accessor busy = false;
   @observable accessor error = '';
+  @observable accessor picker: Field | 'branch' | null = null;
+  @observable accessor showRoles = false;
   @observable accessor search = '';
-  @observableRef accessor userSearch: Record<Field, string> = {
-    merge_access_levels: '',
-    push_access_levels: '',
-  };
-  @actionBound setUserSearch(field: Field, value: string) {
-    this.userSearch = { ...this.userSearch, [field]: value };
+  @observable accessor ruleQuery = '';
+  @observable accessor source = '';
+  @actionBound setRuleQuery(value: string) {
+    this.ruleQuery = value;
+  }
+  @actionBound setSource(value: string) {
+    this.source = value;
+  }
+  @computed get visibleRules() {
+    const query = this.ruleQuery.trim().toLowerCase();
+    return this.rules.filter(
+      (rule) =>
+        (!this.source ||
+          Boolean(rule.inherited) === (this.source === 'group')) &&
+        rule.name.toLowerCase().includes(query),
+    );
+  }
+  @actionBound closePicker() {
+    this.picker = null;
+    this.search = '';
+    this.showRoles = false;
+  }
+  @actionBound togglePicker(field: Field | 'branch') {
+    const open = this.picker !== field;
+    this.closePicker();
+    if (open) this.picker = field;
+  }
+  @actionBound setRoles(show: boolean) {
+    this.showRoles = show;
+  }
+  focusInput = (input: HTMLInputElement | null) =>
+    input?.focus({ preventScroll: true });
+  @actionBound chooseBranch(name: string) {
+    if (!this.choices.includes(name)) return;
+    this.change({ name });
+    this.closePicker();
   }
   readonly branches = createProjectBranchSuggestionsQuery({
     globals: this.globals,
@@ -68,7 +100,11 @@ export class SettingsVM extends VM<{ scope: Scope }> {
     );
   }
   @computed get choices() {
-    return availableBranches(this.branches.data ?? [], this.rules, this.search);
+    return availableBranches(
+      this.branches.data ?? [],
+      this.rules,
+      this.picker === 'branch' ? this.search : '',
+    );
   }
   @computed get groups() {
     return this.project?.shared_with_groups ?? [];
@@ -97,8 +133,7 @@ export class SettingsVM extends VM<{ scope: Scope }> {
     if (accessKey(a) === 'role-30') return `${t('team.developer')}+`;
     return a.access_level_description ?? accessKey(a);
   };
-  summary = (levels: Access[]) =>
-    levels.map(this.describe).join(', ') || t('protection.unset');
+
   protected override willMount() {
     void this.reload();
   }
@@ -153,9 +188,8 @@ export class SettingsVM extends VM<{ scope: Scope }> {
       this.unmountSignal.throwIfAborted();
       runInAction(() => {
         this.users = members.filter((m) => m.access_level >= 30);
-        this.userSearch = { merge_access_levels: '', push_access_levels: '' };
+        this.closePicker();
         this.original = rule;
-        this.search = '';
         this.draft = rule ?? {
           name: '',
           merge_access_levels: [{ access_level: 0 }],
@@ -166,14 +200,13 @@ export class SettingsVM extends VM<{ scope: Scope }> {
     });
   }
   @actionBound cancel() {
+    this.closePicker();
     this.draft = undefined;
     this.original = undefined;
     this.error = '';
   }
   @actionBound filter(search: string) {
     this.search = search;
-    if (this.draft && !this.choices.includes(this.draft.name))
-      this.change({ name: '' });
   }
   @actionBound change(values: Partial<Rule>) {
     if (this.draft) this.draft = { ...this.draft, ...values };
@@ -184,7 +217,11 @@ export class SettingsVM extends VM<{ scope: Scope }> {
   @computed get valid() {
     if (!this.draft || this.busy) return false;
     if (this.original) return !samePermissions(this.original, this.draft);
-    return !this.branches.error && this.choices.includes(this.draft.name);
+    return (
+      !this.branches.error &&
+      (this.branches.data ?? []).some((b) => b.name === this.draft?.name) &&
+      !this.rules.some((r) => r.name === this.draft?.name)
+    );
   }
   @actionBound save() {
     const { draft, original } = this;
@@ -222,6 +259,10 @@ export class SettingsVM extends VM<{ scope: Scope }> {
       }
       this.cancel();
       runInAction(() => {
+        if (!original) {
+          this.ruleQuery = '';
+          this.source = '';
+        }
         this.rules = [];
         this.project = undefined;
       });
