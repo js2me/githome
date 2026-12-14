@@ -1,3 +1,4 @@
+import { queryClient } from 'mobx-tanstack-query/preset';
 import { resolveMergeRequestLink } from '@/features/merge-requests/model/merge-request-link';
 import { resolveProjectTarget } from '@/features/workspace-navigation/model/links/resolve-project-target';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
@@ -26,6 +27,8 @@ import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { isOnline } from '@/shared/lib/query/connectivity';
 import { readSavedQuery } from '@/shared/lib/query/read-saved-query';
 import { isTransportError } from '@/shared/lib/query/transport-error';
+import { gitlabFilesSource } from '@/shared/lib/repository-files/gitlab';
+import { repositoryFilesKey } from '@/shared/lib/repository-files/queries';
 import { resolveBlobTarget } from './resolve-blob-target';
 import { withLinkTimeout } from './with-link-timeout';
 
@@ -126,6 +129,19 @@ export async function openGitLabLink(
       const connectionId = target.connection.id;
       const params = { projectId: String(target.project.id) };
       if (file) {
+        const { branch, file: path } = file;
+        // Reopening the same link doesn't remount the file viewer.
+        if (branch && isOnline()) {
+          const source = gitlabFilesSource(
+            target.connection,
+            target.project.id,
+          );
+          const queryKey = repositoryFilesKey(source, 'file', branch, path);
+          void queryClient.invalidateQueries(
+            { queryKey, exact: true },
+            { cancelRefetch: false },
+          );
+        }
         await workspace.routes.files.open(params, {
           mergeQuery: false,
           query: {

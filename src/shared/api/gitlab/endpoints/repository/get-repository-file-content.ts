@@ -1,3 +1,4 @@
+import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { gitlabFetch, normalizeGitlabBaseUrl } from '../../client';
 import { enqueueGitLabFileContentRequest } from '../../file-content-request-queue';
@@ -92,7 +93,10 @@ export const getRepositoryFileContent = async (
   priority = false,
 ): Promise<string> => {
   const cacheKey = getCacheKey(connection, projectId, filePath, ref);
-  const cached = readCachedContent(cacheKey);
+  // Only a full commit SHA identifies immutable content. Branches and tags
+  // can move between reads, even when the file path stays the same.
+  const immutable = isFullCommitSha(ref);
+  const cached = immutable ? readCachedContent(cacheKey) : null;
   if (cached !== null) {
     return cached;
   }
@@ -111,6 +115,7 @@ export const getRepositoryFileContent = async (
         connection,
         `/projects/${projectId}/repository/files/${encodedPath}/raw?ref=${encodeURIComponent(ref)}`,
         signal,
+        immutable ? undefined : { cache: 'no-store' },
       );
 
       return response.text();
@@ -119,7 +124,7 @@ export const getRepositoryFileContent = async (
     priority,
   )
     .then((content) => {
-      cacheContent(cacheKey, content);
+      if (immutable) cacheContent(cacheKey, content);
       return content;
     })
     .finally(() => {

@@ -35,6 +35,25 @@ export async function checkRepositoryPalette({ page, base, check, filePath }) {
     check('Repository Files scope opens the matching file',
       new URL(page.url()).searchParams.get('file') === filePath);
 
+    const branch = 'draft/vk-one-shell';
+    const link = `https://gitlab.mock/group/alpha/-/blob/${branch}/${filePath}`;
+    const openLinkedFile = async () => {
+      await open();
+      await page.type(input, link);
+      const response = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname.endsWith(`/repository/files/${encodeURIComponent(filePath)}/raw`) &&
+          url.searchParams.get('ref') === branch;
+      }, { timeout: 5000 });
+      await page.keyboard.press('Enter');
+      return response;
+    };
+    await openLinkedFile();
+    await page.waitForSelector(source);
+    const refreshed = await openLinkedFile();
+    check('Reopening the same GitLab branch link fetches the file again',
+      refreshed.ok() && !refreshed.fromCache());
+
     const mrPath = '/repository/1/merge-requests/157';
     await page.goto(base + mrPath, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('header .workbench-command');

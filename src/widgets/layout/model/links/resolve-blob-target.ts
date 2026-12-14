@@ -1,4 +1,5 @@
 import { fetchGitlabJson, GitLabApiError } from '@/shared/api/gitlab/client';
+import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import type { parseBlobLocation } from '@/shared/lib/gitlab/links/blob';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
@@ -38,7 +39,7 @@ export async function resolveBlobTarget(
 ) {
   signal.throwIfAborted();
   const first = parts[0];
-  if (!refType && /^(?:[\da-f]{40}|[\da-f]{64})$/i.test(first)) {
+  if (!refType && isFullCommitSha(first)) {
     return { commit: first, file: parts.slice(1).join('/') };
   }
 

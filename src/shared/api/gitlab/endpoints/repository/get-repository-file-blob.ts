@@ -1,3 +1,4 @@
+import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { getImageMimeType } from '@/shared/lib/image-path';
 import { gitlabFetch, normalizeGitlabBaseUrl } from '../../client';
@@ -19,6 +20,7 @@ export const getRepositoryFileImage = (
         connection,
         `/projects/${projectId}/repository/files/${encodedPath}/raw?${params}`,
         signal,
+        isFullCommitSha(ref) ? undefined : { cache: 'no-store' },
       );
       const blob = await response.blob();
       const mimeType = getImageMimeType(filePath);
