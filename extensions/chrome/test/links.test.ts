@@ -109,6 +109,22 @@ describe('GitHome Chrome links', () => {
     }
   });
 
+  it('keeps the Chrome regex compact and validates the full SHA length in GitHome', () => {
+    const prefix = `${origin}/group/project/-/commit/`;
+    for (const auto of [true, false]) {
+      const rule = navigationRules(origin, auto, '').addRules.find(({ id }) => id === 5)!;
+      expect(rule.condition.regexFilter).not.toContain('{7,64}');
+      const filter = new RegExp(rule.condition.regexFilter);
+      expect(filter.test(prefix + 'a'.repeat(6))).toBe(false);
+      for (const size of [7, 40, 64]) {
+        const url = prefix + 'a'.repeat(size);
+        expect(filter.test(url)).toBe(true);
+        expect(gitlabLinkKind(url, origin)).toBe('open-commit');
+      }
+    }
+    expect(gitlabLinkKind(prefix + 'a'.repeat(65), origin)).toBeNull();
+  });
+
   it('opens a commit on the configured GitLab in either redirect mode', () => {
     const url = 'https://gitlab.corp.mail.ru/oneui/frontend/microfrontends/global-search/-/commit/6cbd28c87b097daaf3653f776d7ffe77d4a8628a';
     const host = new URL(url).origin;

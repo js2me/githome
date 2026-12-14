@@ -60,6 +60,7 @@ describe("githome://", () => {
     for (const invalid of [
       commit.replace(/\/commit\/[^?]+/, "/commit/main"),
       commit.replace("/commit/", "/commits/"),
+      commit.replace(/\/commit\/[^?]+/, "/commit/" + "a".repeat(65)),
       commit.replace("group/nested/project", "group"),
       commit.replace("://", "://user@"),
       url,

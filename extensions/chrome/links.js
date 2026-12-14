@@ -5,13 +5,16 @@ const mrPath = '/(?:[^/?#]+/){2,}-/merge_requests/[1-9][0-9]*(?:/[^?#]*)?';
 const pipelinePath = '/(?:[^/?#]+/){2,}-/pipelines/[1-9][0-9]*/?';
 const blobPath = '/(?:[^/?#]+/){2,}-/blob/[^/?#]+(?:/[^/?#]+)+';
 const environmentPath = '/(?:[^/?#]+/){2,}-/environments(?:/[1-9][0-9]*|/folders/[^/?#]+)?/?';
-const commitPath = '/(?:[^/?#]+/){2,}-/commit/[0-9a-fA-F]{7,64}/?';
+// Chrome expands {7,64} past its 2 KB compiled regex limit. Both the
+// manual page and the desktop app enforce the upper bound before opening.
+const commitPrefix = '/(?:[^/?#]+/){2,}-/commit/[0-9a-fA-F]';
+const commitPath = commitPrefix + '{7,64}/?';
 const linkKinds = [
   { id: 1, action: 'open-mr', path: mrPath },
   { id: 2, action: 'open-pipeline', path: pipelinePath },
   { id: 3, action: 'open-file', path: blobPath },
   { id: 4, action: 'open-environment', path: environmentPath },
-  { id: 5, action: 'open-commit', path: commitPath },
+  { id: 5, action: 'open-commit', path: commitPath, rulePath: commitPrefix + '{7,}/?' },
   { id: 6, action: 'open-mr', path: mrListPath },
 ].map((kind) => ({ ...kind, pattern: new RegExp(`^${kind.path}$`) }));
 const groupMrListRuleId = 7;
@@ -54,7 +57,7 @@ export function navigationRules(origin, auto, bridge) {
   });
   return {
     removeRuleIds: [...linkKinds.map(({ id }) => id), groupMrListRuleId],
-    addRules: origin ? [...linkKinds.map(({ id, action, path }) => ({
+    addRules: origin ? [...linkKinds.map(({ id, action, path, rulePath }) => ({
       id,
       priority: 1,
       action: {
@@ -62,7 +65,7 @@ export function navigationRules(origin, auto, bridge) {
         // Chrome inserts the original URL verbatim, so the app reads everything after raw=.
         redirect: { regexSubstitution: auto ? `githome://${action}?raw=\\0` : `${bridge}?url=\\0` },
       },
-      condition: condition(path),
+      condition: condition(rulePath ?? path),
     })), {
       id: groupMrListRuleId,
       priority: 2,
