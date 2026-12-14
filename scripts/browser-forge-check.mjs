@@ -510,7 +510,7 @@ try {
       const filesTree = 'main .repository-files-tree';
       const palette = 'dialog.command-palette[open]';
       const searchRepository = async (scope, value, match) => {
-        await page.locator('header .workbench-command').click();
+        await page.locator('.workbench-toolbar .workbench-command').click();
         await page.locator(`${palette} [role="radio"]::-p-text(${scope})`).click();
         await page.locator(`${palette} input`).fill(value);
         await page.locator(`${palette} [role="option"]::-p-text(${match})`).click();
@@ -635,12 +635,14 @@ try {
       await page.$eval('.git-diff-file-header', (header) => header.click());
       await page.waitForSelector('.git-diff-file[data-diff-active]');
       assert.equal(await page.evaluate(() => {
-        const header = document.querySelector('.workbench-header').getBoundingClientRect();
+        const footer = document.querySelector('.workbench-footer').getBoundingClientRect();
         const toolbar = document.querySelector('.workbench-toolbar').getBoundingClientRect();
         const diff = document.querySelector('.git-diff-file[data-diff-active]');
         const bounds = diff.getBoundingClientRect();
-        return header.left === 0 && header.right === innerWidth &&
-          toolbar.left === 40 && toolbar.right === innerWidth - 16 && toolbar.top === 24 &&
+        return footer.left === 0 && footer.right === innerWidth && footer.bottom === innerHeight &&
+          toolbar.left === 40 && toolbar.right === innerWidth - 16 && toolbar.bottom === innerHeight &&
+          document.querySelector('.workbench-picker-button').getBoundingClientRect().bottom === innerHeight - 12 &&
+          document.querySelector('.workbench-body').getBoundingClientRect().top + scrollY === 24 &&
           bounds.left >= 40 && bounds.right <= innerWidth - 16 &&
           getComputedStyle(diff).boxShadow === 'none' &&
           getComputedStyle(document.querySelector('.mr-mobile-files')).display === 'flex' &&

@@ -2230,25 +2230,27 @@ const checkTouchDiffSearch = async () => {
       }));
   }
   await page.setViewport({ width: 390, height: 780, isMobile: true, hasTouch: true });
+  const safeTop = 24;
+  await page.evaluate(top => document.documentElement.style.setProperty('--safe-area-inset-top', top + 'px'), safeTop);
   const position = () => page.$eval(diffFindBar, bar => ({
     style: getComputedStyle(bar).position,
     y: bar.getBoundingClientRect().top,
-    headerBottom: document.querySelector('.workbench-header').getBoundingClientRect().bottom,
   }));
   const scroll = (top) => page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), top);
   const blur = () => page.$eval(diffFindInput, input => input.blur());
+  const crumbs = await page.$eval('.workbench-breadcrumbs', nav => nav.getBoundingClientRect().toJSON());
   const atTop = await position();
   await scroll(450);
   const whileIdle = await position();
-  check('empty touch search starts directly under the header and scrolls away', atTop.style === 'static' &&
-    Math.abs(atTop.y - atTop.headerBottom) < 1 && whileIdle.y < whileIdle.headerBottom);
+  check('touch search follows the breadcrumbs below the status bar and scrolls away', atTop.style === 'static' &&
+    crumbs.top === safeTop && Math.abs(atTop.y - crumbs.bottom) < 1 && whileIdle.y < safeTop);
 
   await scroll(0);
   await page.tap(diffFindInput);
   await scroll(450);
   const whileFocused = await position();
-  check('the empty touch search sticks under the header only while focused', whileFocused.style === 'sticky' &&
-    Math.abs(whileFocused.y - whileFocused.headerBottom) < 1);
+  check('the empty touch search sticks below the status bar only while focused', whileFocused.style === 'sticky' &&
+    Math.abs(whileFocused.y - safeTop) < 1);
   await blur();
   check('blurring an empty search unpins it', (await position()).style === 'static');
 
@@ -2259,7 +2261,7 @@ const checkTouchDiffSearch = async () => {
   await waitForDiffSearchLine('.diff-viewport [data-index="166"]');
   const withQuery = await position();
   check('touch search finds code and stays pinned after blur while the query is filled',
-    withQuery.style === 'sticky' && Math.abs(withQuery.y - withQuery.headerBottom) < 1);
+    withQuery.style === 'sticky' && Math.abs(withQuery.y - safeTop) < 1);
   await page.$eval(diffFindInput, input => {
     input.focus({ preventScroll: true });
     input.select();
@@ -2275,6 +2277,7 @@ const checkTouchDiffSearch = async () => {
     await page.$$eval(diffFindBar, bars => bars.length === 1));
   await page.keyboard.press('Escape');
 
+  await page.evaluate(() => document.documentElement.style.removeProperty('--safe-area-inset-top'));
   await page.setViewport({ width: 1180, height: 800, isMobile: true, hasTouch: true });
   await scroll(0);
   await page.waitForSelector(diffFindInput, { visible: true });
@@ -2335,10 +2338,10 @@ const checkDiffRowSeams = async () => {
 };
 
 const checkSplitDiff = async () => {
-  const splitButton = '.git-diff-file-header button[aria-haspopup="dialog"]';
-  const splitDialog = 'dialog:modal';
+  const splitButton = '.git-diff-file-header .git-diff-split-toggle';
+  const splitView = '[data-split-diff]';
   for (const width of [1280, 320]) {
-    await page.setViewport({ width, height: 800 });
+    await page.setViewport({ width, height: 800, isMobile: width === 320, hasTouch: width === 320 });
     await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(splitButton, { visible: true });
     check(`Side-by-side action sits before Files at ${width}px`, await page.$eval(splitButton, button => {
@@ -2348,18 +2351,20 @@ const checkSplitDiff = async () => {
         header.scrollWidth <= header.clientWidth + 1;
     }));
     await page.click(splitButton);
-    await page.waitForSelector(`${splitDialog} table`, { visible: true });
-    check(`Side-by-side aligns the replacement on screen at ${width}px`, await page.$eval(splitDialog, dialog => {
-      const row = [...dialog.querySelectorAll('tbody tr')].find(tr => tr.textContent.includes('state="draft"'));
+    await page.waitForSelector(`${splitView} table`, { visible: true });
+    check(`Side-by-side aligns the replacement on screen at ${width}px`, await page.$eval(splitView, view => {
+      const row = [...view.querySelectorAll('tbody tr')].find(tr => tr.textContent.includes('state="draft"'));
       const [before, after] = row?.cells ?? [];
       const left = before?.getBoundingClientRect();
       const right = after?.getBoundingClientRect();
-      return Boolean(after?.textContent.includes('state="ready"') && left.right <= right.left && right.right <= innerWidth);
+      const bottom = document.querySelector('.workbench-footer')?.getBoundingClientRect().top ?? innerHeight;
+      return Boolean(after?.textContent.includes('state="ready"') && left.right <= right.left &&
+        right.right <= innerWidth && right.bottom <= bottom);
     }));
-    await page.keyboard.press('Escape');
-    await page.waitForSelector(splitDialog, { hidden: true });
-    check(`Escape returns focus to the Side-by-side action at ${width}px`,
-      await page.$eval(splitButton, button => document.activeElement === button));
+    await page.click(splitButton);
+    await page.waitForSelector(splitView, { hidden: true });
+    check(`The inline Side-by-side action keeps focus at ${width}px`,
+      await page.$eval(splitButton, button => document.activeElement === button && button.getAttribute('aria-pressed') === 'false'));
   }
 };
 
@@ -5509,20 +5514,21 @@ await checkPipelineParity({ page, base: BASE, check, fixture: pipelineParityFixt
 try {
   const mrPath = '/repository/1/merge-requests/156';
   const pipelinesPath = '/repository/1/pipelines';
-  const pipelinesTab = '.workbench-tab-target[title="group/alpha · Пайплайны"]';
+  const pipelinesTab = '.workbench-tab-target[title$="group/alpha · Пайплайны"]';
   const card = '.mr-pipeline-card[aria-label="Пайплайн MR"]';
   const managerTrigger = `${card} button[aria-haspopup="dialog"]`;
   const manager = 'dialog.pipeline-manager[open]';
-  const settingsTrigger = '.workbench-header button[aria-label="Настройки"]';
+  const settingsTrigger = '.workbench-toolbar button[aria-label="Настройки"]';
   const settings = 'dialog[aria-labelledby="settings-title"][open]';
   await page.goto(BASE + pipelinesPath, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(`${pipelinesTab}[aria-current="page"]`, { timeout: 5000 });
 
-  for (const { width, tab, path } of [
+  for (const { width, tab, path, mobile = false } of [
     { width: 1280, tab: pipelinesTab, path: pipelinesPath },
-    { width: 320, tab: '.workbench-tab-home', path: '/' },
+    { width: 390, tab: '.workbench-tab-home', path: '/' },
+    { width: 320, tab: '.workbench-tab-home', path: '/', mobile: true },
   ]) {
-    await page.setViewport({ width, height: 640 });
+    await page.setViewport({ width, height: 640, isMobile: mobile, hasTouch: mobile });
     await page.goto(BASE + mrPath, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(managerTrigger, { visible: true, timeout: 5000 });
     const link = `${card} button[aria-label="Скопировать ссылку"]`;
@@ -5540,12 +5546,13 @@ try {
     await page.click(`${card} .mr-pipeline-card-icon`);
     const dialog = await page.waitForSelector(manager, { visible: true, timeout: 5000 });
     check(`clicking the pipeline card outside its arrow opens the manager at ${width}px`, true);
-    check(`the pipeline manager fits below the workspace header at ${width}px`,
-      await dialog.evaluate(pipelineDialog => {
-        const header = document.querySelector('.workbench-header').getBoundingClientRect();
+    check(`the pipeline manager leaves the workspace toolbar accessible at ${width}px`,
+      await dialog.evaluate((pipelineDialog, mobile) => {
+        const bar = document.querySelector(mobile ? '.workbench-footer' : '.workbench-header').getBoundingClientRect();
         const bounds = pipelineDialog.getBoundingClientRect();
-        return bounds.top >= header.bottom && bounds.bottom <= innerHeight;
-      }));
+        return mobile ? bounds.top >= 0 && bounds.bottom <= bar.top :
+          bounds.top >= bar.bottom && bounds.bottom <= innerHeight;
+      }, mobile));
 
     await page.click(settingsTrigger);
     await page.waitForSelector(settings, { visible: true, timeout: 3000 });
@@ -5554,14 +5561,15 @@ try {
     check(`settings open above the pipeline manager and Escape closes only settings at ${width}px`,
       await dialog.evaluate(pipelineDialog => pipelineDialog.open));
 
-    await page.click(tab);
-    await page.waitForSelector(`${tab}[aria-current="page"]`, { timeout: 5000 });
+    if (mobile) await page.tap('.workbench-brand');
+    else await page.click(tab);
+    await page.waitForSelector(`${tab}[aria-current="page"]`, { visible: true, timeout: 5000 });
     await page.waitForSelector(manager, { hidden: true, timeout: 3000 });
-    check(`the workspace tab is clickable while the pipeline manager is open at ${width}px`,
+    check(`workspace navigation works while the pipeline manager is open at ${width}px`,
       new URL(page.url()).pathname === path);
   }
 } catch (error) {
-  check('workspace header with the pipeline manager open', false, String(error));
+  check('workspace toolbar with the pipeline manager open', false, String(error));
 } finally {
   await page.setViewport(pipelineManagerViewport);
 }

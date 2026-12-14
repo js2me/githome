@@ -6,7 +6,7 @@ html:has(.workbench-picker[data-mobile][data-expanded="true"]) {
   overflow: hidden;
 }
 
-.workbench-header:has(.workbench-picker[data-mobile]:is([data-expanded="true"], [data-workspace-dragging])) {
+.workbench-footer:has(.workbench-picker[data-mobile]:is([data-expanded="true"], [data-workspace-dragging])) {
   z-index: 53;
 }
 
@@ -24,26 +24,140 @@ html:has(.workbench-picker[data-mobile][data-expanded="true"]) {
   inset: 0 0 0 auto;
   width: min(calc(26rem + var(--app-safe-right)), calc(100% - 36px - var(--app-safe-left)));
   margin: 0;
-  padding: 0 calc(8px + var(--app-safe-right))
-    calc(12px + var(--app-safe-bottom)) 8px;
+  overflow: hidden;
+  padding: var(--app-safe-top) calc(8px + var(--app-safe-right))
+    var(--app-safe-bottom) 8px;
   background-color: var(--color-canvas-overlay);
   touch-action: pan-y pinch-zoom;
   transform: translateX(var(--workspace-drawer-offset, 100%));
   transition: transform var(--workspace-drawer-duration) ease-out, visibility 0s var(--workspace-drawer-duration);
 }
 
+@media (orientation: portrait) {
+  .workbench-picker[data-mobile] > .workbench-picker-panel {
+    top: auto;
+    width: 100%;
+    max-height: min(80dvh, calc(100dvh - var(--app-safe-top) - 8px));
+    padding-top: 0;
+    padding-left: calc(8px + var(--app-safe-left));
+    border-radius: 18px 18px 0 0;
+  }
+
+  .workbench-picker[data-mobile]:not([data-workspace-swipe-x]) > .workbench-picker-panel {
+    transform: translateY(var(--workspace-drawer-offset, 100%));
+  }
+
+  .workspace-drawer-heading {
+    position: relative;
+    touch-action: none;
+  }
+
+  .workspace-drawer-heading::before {
+    position: absolute;
+    inset: 7px 0 auto;
+    width: 36px;
+    height: 4px;
+    margin-inline: auto;
+    border-radius: 4px;
+    background: var(--color-border-default);
+    content: "";
+  }
+}
+
 .workspace-drawer-heading {
-  position: sticky;
-  z-index: 1;
-  top: 0;
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   border-bottom: 1px solid var(--color-border-default);
-  background-color: inherit;
-  padding: calc(8px + var(--app-safe-top)) 4px 8px;
+  padding-block: 8px;
+  color: var(--color-fg-muted);
+  font-size: 14px;
+
+  @media (orientation: portrait) {
+    padding-top: 18px;
+  }
+}
+
+.workspace-drawer-heading [role="group"] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--color-canvas-muted);
+}
+
+.workspace-drawer-heading button {
+  display: flex;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 9px;
+}
+
+.workspace-drawer-heading [aria-pressed] {
+  flex: 1;
+  font-weight: 550;
+}
+
+.workspace-drawer-heading [aria-pressed="true"] {
+  background: var(--color-canvas-overlay);
+  color: var(--glass-accent);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 10%);
+}
+
+.workspace-drawer-count {
+  border-radius: 6px;
+  background: var(--glass-selected);
+  padding: 1px 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width < 360px) {
+  .workspace-drawer-heading [aria-pressed] svg {
+    display: none;
+  }
+}
+
+.workspace-drawer-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: 6px;
+}
+
+.workspace-drawer-search {
+  display: flex;
+  min-height: 44px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  margin: 4px 0 8px;
+  background: var(--color-canvas-muted);
+  padding-inline: 12px;
+  color: var(--color-fg-muted);
+}
+
+.workspace-drawer-search:focus-within {
+  border-color: var(--color-brand);
+}
+
+.workspace-drawer-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-fg-default);
+  font-size: 16px;
 }
 
 .workspace-drawer-backdrop {
@@ -60,8 +174,8 @@ html:has(.workbench-picker[data-mobile][data-expanded="true"]) {
   transition-delay: 0s;
 }
 
-.workbench-picker[data-mobile][data-expanded="true"] > .workbench-picker-panel {
-  transform: translateX(var(--workspace-drawer-offset, 0px));
+.workbench-picker[data-mobile][data-expanded="true"] {
+  --workspace-drawer-offset: 0px;
 }
 
 .workbench-picker[data-expanded="true"] > .workspace-drawer-backdrop {

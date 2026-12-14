@@ -1,7 +1,7 @@
 .pipeline-manager-layer {
   position: fixed;
   z-index: 49;
-  inset: var(--workbench-header-height) 0 var(--app-safe-bottom);
+  inset: var(--workbench-header-height) 0 var(--workbench-footer-height);
 }
 
 .pipeline-manager-layer:not(:has(> .pipeline-manager[open])) {
@@ -15,7 +15,7 @@
 }
 
 /* The dialog owns this state to avoid restyling the workbench on input. */
-body[data-pipeline-manager-open] .workbench > :not(.workbench-header) {
+body[data-pipeline-manager-open] .workbench > :not(.workbench-header, .workbench-footer) {
   interactivity: inert;
 }
 

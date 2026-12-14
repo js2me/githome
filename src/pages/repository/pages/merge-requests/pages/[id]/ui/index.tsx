@@ -34,7 +34,7 @@ export const MergeRequestPage = withViewModel(
         )}
 
         {showRefresh && (
-          <div className="pointer-events-none fixed right-[calc(16px+var(--app-safe-right))] bottom-[calc(16px+var(--app-safe-bottom))] z-50 rounded-full border border-slate-200 bg-canvas-overlay p-2 shadow-lg dark:border-slate-700">
+          <div className="pointer-events-none fixed right-[calc(16px+var(--app-safe-right))] bottom-[calc(16px+var(--workbench-footer-height))] z-50 rounded-full border border-slate-200 bg-canvas-overlay p-2 shadow-lg dark:border-slate-700">
             <div
               className="size-5 rounded-full border-2 border-brand border-r-transparent motion-safe:animate-spin"
               role="status"

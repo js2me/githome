@@ -17,7 +17,6 @@ import { AppNav } from './components/navigation/app-nav';
 import { CommandPalette } from './components/navigation/command-palette';
 import { RefreshNotice } from './components/refresh-notice';
 import { ProjectSections } from './components/workspace/project-sections';
-import { WorkspaceTabs } from './components/workspace/workspace-tabs';
 import './workbench.css';
 import './components/navigation/command-palette.css';
 
@@ -47,7 +46,6 @@ export const Layout = withViewModel(
               <WorkbenchCommandTrigger onClick={palette.open} />
             ))
           }
-          tabs={<WorkspaceTabs updates={model.tabCommitUpdates} />}
           onHome={onHome}
         />
         <RefreshNotice model={model.refreshShortcut} />

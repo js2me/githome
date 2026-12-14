@@ -1,14 +1,22 @@
 import { actionBound, observable, reaction } from 'mobx';
+import { viewportInfo } from 'mobx-web-api';
 import { createRef } from 'yummies/mobx';
 import { onAppBack } from '@/shared/lib/navigation/app-back';
-import { connectPickerSwipe, mobileWorkspacePickerQuery } from './picker-swipe';
+import { appStorage } from '@/shared/lib/storage';
+import { isMobileWorkbench } from './mobile-layout';
+import { connectPickerSwipe } from './picker-swipe';
 
+const mobileViewKey = appStorage.key<'tabs' | 'projects'>(
+  'mobile-workspace-view',
+  'tabs',
+);
 const rowSelector = '[data-workbench-row]';
 const optionSelector = 'button[data-workbench-option]:not(:disabled)';
 
 export class WorkbenchPickerModel {
   readonly root = createRef<HTMLElement>();
   readonly trigger = createRef<HTMLButtonElement>();
+  readonly list = createRef<HTMLDivElement>();
   private focusOnOpen = false;
   readonly navigation = createRef<HTMLElement>({
     onChange: (nav) => {
@@ -18,15 +26,60 @@ export class WorkbenchPickerModel {
     },
   });
   @observable accessor expanded = false;
-  private readonly mobileLayout = window.matchMedia(mobileWorkspacePickerQuery);
-  @observable accessor isMobile = this.mobileLayout.matches;
+  @observable accessor showProjects = mobileViewKey.value === 'projects';
+  @observable accessor filter = '';
+
+  get isMobile() {
+    return isMobileWorkbench();
+  }
+
+  get keyboardLayout() {
+    if (
+      !this.expanded ||
+      !this.isMobile ||
+      viewportInfo.scale !== 1 ||
+      !viewportInfo.isKeyboardLikeOverlay
+    )
+      return undefined;
+    // Mobile browsers can shrink just the visual viewport when the keyboard opens.
+    const { height, offsetTop } = viewportInfo;
+    return {
+      top: 'auto',
+      bottom: Math.max(0, window.innerHeight - height - offsetTop),
+      maxHeight: `calc(${height}px - var(--app-safe-top))`,
+      paddingBlock: 0,
+    };
+  }
+
+  @actionBound setFilter(value: string) {
+    this.filter = value;
+    this.list.current?.scrollTo(0, 0);
+  }
+
+  @actionBound setShowProjects(value: boolean) {
+    this.showProjects = value;
+    this.list.current?.scrollTo(0, 0);
+    try {
+      mobileViewKey.value = value ? 'projects' : 'tabs';
+    } catch {
+      // Keep switching views even when storage is full.
+    }
+  }
+
+  openFirstMatch() {
+    if (this.filter.trim()) {
+      this.list.current
+        ?.querySelector<HTMLButtonElement>('[data-workbench-option="tab"]')
+        ?.click();
+    }
+  }
 
   private readonly isMac = /Mac|iPad|iPhone/.test(navigator.platform);
   readonly keyShortcut = this.isMac ? 'Meta+Shift+E' : 'Control+Shift+E';
   readonly shortcutHint = this.isMac ? '⌘⇧E' : 'Ctrl+Shift+E';
 
   connect(count: () => number, signal: AbortSignal) {
-    this.mobileLayout.addEventListener('change', this.updateLayout, { signal });
+    reaction(isMobileWorkbench, () => this.setExpanded(false), { signal });
     connectPickerSwipe(
       {
         root: () => this.root.current,
@@ -83,7 +136,12 @@ export class WorkbenchPickerModel {
           else this.openAndFocus();
           return;
         }
-        if (!this.expanded) return;
+        if (!this.expanded || document.querySelector('dialog:modal')) return;
+        if (event.key === 'Escape' && this.filter) {
+          event.preventDefault();
+          this.setFilter('');
+          return;
+        }
         if (
           event.key === 'ArrowDown' ||
           event.key === 'ArrowUp' ||
@@ -93,7 +151,10 @@ export class WorkbenchPickerModel {
           this.moveFocus(event, event.key);
           return;
         }
-        if (event.key !== 'Escape' || document.querySelector('dialog[open]')) {
+        if (
+          event.key !== 'Escape' ||
+          (!this.isMobile && document.querySelector('dialog[open]'))
+        ) {
           return;
         }
         if (
@@ -106,11 +167,6 @@ export class WorkbenchPickerModel {
       },
       { signal },
     );
-  }
-
-  @actionBound private updateLayout(event: MediaQueryListEvent) {
-    this.isMobile = event.matches;
-    this.setExpanded(false);
   }
 
   private moveFocus(
@@ -212,21 +268,27 @@ export class WorkbenchPickerModel {
     if (!row) return;
 
     const { top, bottom } = row.getBoundingClientRect();
-    const panel = nav.getBoundingClientRect();
+    const scroller = this.list.current ?? nav;
+    const panel = scroller.getBoundingClientRect();
     // Client sizes are unscaled, even while the panel opens with a transform.
-    const scale = panel.height / nav.offsetHeight || 1;
-    const heading = this.isMobile
-      ? nav.querySelector<HTMLElement>('.workspace-drawer-heading')
-      : null;
-    const start =
-      panel.top + (nav.clientTop + (heading?.offsetHeight ?? 0) + 2) * scale;
-    const end = start + (nav.clientHeight - 4) * scale;
-    if (top < start) nav.scrollTop += (top - start) / scale;
-    else if (bottom > end) nav.scrollTop += (bottom - end) / scale;
+    const scale = panel.height / scroller.offsetHeight || 1;
+    const start = panel.top + (scroller.clientTop + 2) * scale;
+    const end =
+      panel.top + (scroller.clientTop + scroller.clientHeight - 2) * scale;
+    if (top < start) scroller.scrollTop += (top - start) / scale;
+    else if (bottom > end) scroller.scrollTop += (bottom - end) / scale;
+  }
+
+  @actionBound finishTransition() {
+    this.root.current?.removeAttribute('data-workspace-swipe-x');
+    // Keep the filtered sheet at its current height until it has slid away.
+    if (!this.expanded) this.filter = '';
   }
 
   @actionBound setExpanded(expanded: boolean) {
     if (!expanded) this.focusOnOpen = false;
+    // A reduced-motion or interrupted transition may not emit transitionend.
+    if (expanded && !this.expanded) this.filter = '';
     this.expanded = expanded;
   }
 

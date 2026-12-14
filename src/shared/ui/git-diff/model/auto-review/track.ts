@@ -1,3 +1,4 @@
+import { workbenchContentBottom } from '@/shared/ui/workbench/model/mobile-layout';
 import { ReviewExposure } from './exposure';
 
 const SAMPLE_MS = 150;
@@ -92,7 +93,12 @@ export const trackAutoReview = (
     }
   };
 
-  const sampleFile = (file: HTMLElement, now: number, atPageEnd: boolean) => {
+  const sampleFile = (
+    file: HTMLElement,
+    now: number,
+    bottom: number,
+    atPageEnd: boolean,
+  ) => {
     const target = getTarget(file);
     if (!target || target.suppressed || !file.getClientRects().length) {
       forget(file);
@@ -115,7 +121,6 @@ export const trackAutoReview = (
     }
 
     const top = parseFloat(getComputedStyle(file).scrollMarginTop) || 0;
-    const bottom = window.innerHeight;
     const rect = file.getBoundingClientRect();
     const onScreen = rect.bottom > top && rect.top < bottom;
     progress.sample(
@@ -149,13 +154,14 @@ export const trackAutoReview = (
     if (!visible.size && !ready.size) return;
 
     const now = performance.now();
+    const bottom = workbenchContentBottom();
     const atPageEnd =
       document.documentElement.scrollHeight -
         window.scrollY -
         window.innerHeight <=
       2;
     for (const file of new Set([...visible, ...ready])) {
-      sampleFile(file, now, atPageEnd);
+      sampleFile(file, now, bottom, atPageEnd);
     }
   };
 

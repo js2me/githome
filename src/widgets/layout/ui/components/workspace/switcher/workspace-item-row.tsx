@@ -17,18 +17,27 @@ import type { WorkspacePickerVM } from '../../../../model/workspace/workspace-pi
 import { workspaceTabTitle } from '../../../../model/workspace/workspace-tab-title';
 import { CloseIcon } from '../../close-icon';
 import { WorkspaceMrStatuses } from './workspace-mr-statuses';
+import { WorkspaceTabIcon } from './workspace-tab-icon';
 
 export const WorkspaceItemRow = observer(function WorkspaceItemRow({
   item,
+  details,
   model,
   onClose,
 }: {
   item: WorkspaceTab;
+  details?: string;
   model: WorkspacePickerVM;
   onClose: () => void;
 }) {
-  const isPipelines = isPipelinesNavItem(item);
-  const isIssue = isIssueNavItem(item);
+  const isList = details !== undefined;
+  const TreeIcon = isPipelinesNavItem(item)
+    ? Timeline
+    : isFilesNavItem(item)
+      ? Code
+      : isIssueNavItem(item)
+        ? CircleExclamation
+        : null;
   const isActive = activeWorkspaceTabId(model.globals) === item.id;
   const title = workspaceTabTitle(item);
   const accounts = model.globals.stores.settings.connectionOptions;
@@ -60,19 +69,25 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
           selectWorkspaceTab(model.globals, item);
         }}
       >
-        {isPipelines && <Timeline className="size-3.5 shrink-0" aria-hidden />}
-        {isFilesNavItem(item) && (
-          <Code className="size-3.5 shrink-0" aria-hidden />
-        )}
-        {isIssue && (
-          <CircleExclamation className="size-3.5 shrink-0" aria-hidden />
+        {isList ? (
+          <WorkspaceTabIcon
+            item={item}
+            agentBusy={
+              isMergeRequestNavItem(item) &&
+              model.globals.navigation.mergeRequests.isChatBusy(item.id)
+            }
+          />
+        ) : (
+          TreeIcon && <TreeIcon className="size-3.5 shrink-0" aria-hidden />
         )}
         <span className="workspace-tree-label contents">
           <span className="workspace-tree-title min-w-0 flex-1 truncate">
-            {label}
+            {isList ? title : label}
           </span>
+          {details && <span className="workspace-tab-details">{details}</span>}
           {isMergeRequestNavItem(item) && (
             <WorkspaceMrStatuses
+              compact={isList}
               status={item.payload.status}
               review={model.reviewFor(item.id)}
             />

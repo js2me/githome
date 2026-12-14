@@ -6,12 +6,14 @@ export function WorkbenchTabs({
   picker,
   items,
   homeCurrent,
+  currentPage,
   onHome,
   homeRef,
 }: {
   picker: ReactNode;
   items: ReactNode;
   homeCurrent: boolean;
+  currentPage?: string;
   onHome: () => void;
   homeRef: Ref<HTMLButtonElement>;
 }) {
@@ -33,6 +35,11 @@ export function WorkbenchTabs({
           <House className="size-4" aria-hidden />
           {t('workbench.home')}
         </button>
+        {currentPage && (
+          <span className="workbench-tab px-3" aria-current="page">
+            <span className="truncate">{currentPage}</span>
+          </span>
+        )}
         {items}
       </nav>
     </div>

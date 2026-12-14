@@ -1,4 +1,5 @@
 import { withViewModel } from 'mobx-view-model-react';
+import type { ReactNode } from 'react';
 import {
   activeWorkspaceTabId,
   dismissWorkspaceTab,
@@ -12,26 +13,28 @@ import { t } from '@/shared/lib/i18n';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { WorkbenchTabs } from '@/shared/ui/workbench/ui';
 import { WorkbenchItemTab } from '@/shared/ui/workbench/ui/components/item-tab';
-import type { TabCommitUpdates } from '../../../model/workspace/tab-commit-updates';
+import type { LayoutVM } from '../../../model/vm';
 import {
   workspaceRepositoryPath,
   workspaceTabTitle,
 } from '../../../model/workspace/workspace-tab-title';
 import { WorkspaceTabsVM } from '../../../model/workspace/workspace-tabs';
-import { WorkspacePicker } from './switcher/workspace-picker';
 import { WorkspaceTabIcon } from './switcher/workspace-tab-icon';
 import { WorkspaceTabMenu } from './workspace-tab-menu';
 
 type Props = {
   model: WorkspaceTabsVM;
-  updates: TabCommitUpdates;
+  layout: LayoutVM;
+  mobile: boolean;
+  picker: ReactNode;
 };
 
 export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
-  const { model, updates } = props;
+  const { model, layout, mobile, picker } = props;
   const { routes, stores } = model.globals;
   const activeItemId = activeWorkspaceTabId(model.globals);
   const { items, repositoriesByGroupId } = model;
+  const hasMobileTab = mobile && items.some((item) => item.id === activeItemId);
   const accounts = new Map(
     stores.settings.connectionOptions.map(({ id, label }) => [id, label]),
   );
@@ -47,9 +50,14 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
   return (
     <>
       <WorkbenchTabs
-        picker={<WorkspacePicker />}
+        picker={picker}
         homeRef={homeRef}
-        homeCurrent={routes.home.isOpened}
+        homeCurrent={routes.home.isOpened && !hasMobileTab}
+        currentPage={
+          mobile && !hasMobileTab && !routes.home.isOpened
+            ? layout.currentPageTitle
+            : undefined
+        }
         onHome={model.openHome}
         items={items.map((item) => {
           const current = item.id === activeItemId;
@@ -82,7 +90,7 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
               account={account}
               current={current}
               notice={
-                updates.hasUnread(item.id)
+                layout.tabCommitUpdates.hasUnread(item.id)
                   ? t('navigation.newCommits')
                   : undefined
               }
@@ -108,6 +116,7 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
                 restoreFocus(target);
               }}
               avatar={
+                !mobile &&
                 projectId !== null && (
                   <ProjectAvatar
                     id={projectId}

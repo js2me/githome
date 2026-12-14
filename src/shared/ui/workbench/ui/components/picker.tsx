@@ -1,9 +1,10 @@
-import { ChevronDown, Layers, Xmark } from '@gravity-ui/icons';
+import { ChevronDown, Layers } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { type ReactNode, useId } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import type { WorkbenchPickerModel } from '../../model/picker';
+import { MobilePicker } from './mobile-picker';
 import './picker.css';
 
 export const WorkbenchPicker = observer(function WorkbenchPicker({
@@ -84,13 +85,15 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
         >
           {count}
         </span>
-        <ChevronDown
-          className={cn(
-            'size-3 text-fg-muted motion-safe:transition-transform',
-            isExpanded && 'rotate-180',
-          )}
-          aria-hidden="true"
-        />
+        {!isMobile && (
+          <ChevronDown
+            className={cn(
+              'size-3 text-fg-muted motion-safe:transition-transform',
+              isExpanded && 'rotate-180',
+            )}
+            aria-hidden="true"
+          />
+        )}
       </button>
 
       {isMobile && (
@@ -106,31 +109,31 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
         <nav
           ref={isExpanded ? navigation : undefined}
           id={navigationId}
+          style={model.keyboardLayout}
           tabIndex={-1}
+          onTransitionEnd={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              event.propertyName === 'transform'
+            ) {
+              model.finishTransition();
+            }
+          }}
           aria-hidden={!isExpanded || undefined}
           aria-label={t('navigation.navigationTree')}
           className={cn(
-            'workbench-picker-panel glass-overlay flex flex-col gap-3 overflow-y-auto overflow-x-hidden overscroll-contain p-3',
+            'workbench-picker-panel glass-overlay flex flex-col overscroll-contain',
             !isMobile &&
-              'absolute top-full left-0 -mt-px max-h-[min(55dvh,24rem)] w-[26rem] max-w-[calc(100vw-3rem)] origin-top-left rounded-2xl rounded-tl-none motion-safe:starting:scale-y-95 motion-safe:starting:opacity-0 motion-safe:transition-[opacity,scale] motion-safe:duration-150',
+              'absolute top-full left-0 -mt-px max-h-[min(55dvh,24rem)] w-[26rem] max-w-[calc(100vw-3rem)] origin-top-left gap-3 overflow-y-auto overflow-x-hidden rounded-2xl rounded-tl-none p-3 motion-safe:starting:scale-y-95 motion-safe:starting:opacity-0 motion-safe:transition-[opacity,scale] motion-safe:duration-150',
           )}
         >
-          {isMobile && (
-            <div className="workspace-drawer-heading">
-              <span className="font-semibold text-sm">
-                {t('navigation.workspace')}
-              </span>
-              <button
-                type="button"
-                className="glass-control grid size-11 cursor-pointer place-items-center rounded-md"
-                aria-label={t('common.close')}
-                onClick={closeAndFocus}
-              >
-                <Xmark className="size-4" aria-hidden />
-              </button>
-            </div>
+          {isMobile ? (
+            <MobilePicker model={model} count={count}>
+              {renderTree(closeAndFocus)}
+            </MobilePicker>
+          ) : (
+            renderTree(closeAndFocus)
           )}
-          {renderTree(closeAndFocus)}
         </nav>
       )}
     </aside>

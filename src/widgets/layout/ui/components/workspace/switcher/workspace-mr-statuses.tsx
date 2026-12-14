@@ -16,9 +16,11 @@ import type { WorkspaceReview } from '../../../../model/workspace/review-query';
 export function WorkspaceMrStatuses({
   status,
   review,
+  compact,
 }: {
   status?: MergeRequestNavItem['payload']['status'];
   review?: WorkspaceReview;
+  compact?: boolean;
 }) {
   const badges = [];
   const positive = 'text-green-700 dark:text-green-300';
@@ -52,7 +54,7 @@ export function WorkspaceMrStatuses({
     });
   }
   const { approval, discussions } = review ?? {};
-  if (approval) {
+  if (approval && (!compact || approval.approved || approval.count > 0)) {
     const approved = approval.approved && !changesRequested;
     badges.push({
       Icon: approved ? CodePullRequestCheck : CodePullRequest,

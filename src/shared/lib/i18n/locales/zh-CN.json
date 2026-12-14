@@ -1448,6 +1448,8 @@
   "workbench.openTabRepository": "打开仓库",
   "workbench.closeOtherTabs": "关闭其他标签页",
   "workbench.openTabs": "打开的标签页",
+  "workbench.tabs": "标签页",
+  "workbench.findTab": "查找标签页",
   "workbench.openLink": "打开 GitLab 链接",
   "workbench.overview": "概览",
   "workbench.filterProjects": "筛选已加载的项目",

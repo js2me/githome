@@ -1456,6 +1456,8 @@
   "workbench.openTabRepository": "Ouvrir le dépôt",
   "workbench.closeOtherTabs": "Fermer les autres onglets",
   "workbench.openTabs": "Onglets ouverts",
+  "workbench.tabs": "Onglets",
+  "workbench.findTab": "Rechercher un onglet",
   "workbench.openLink": "Ouvrir un lien GitLab",
   "workbench.overview": "Vue d’ensemble",
   "workbench.filterProjects": "Filtrer les projets chargés",

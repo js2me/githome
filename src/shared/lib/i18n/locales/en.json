@@ -1455,6 +1455,8 @@
   "workbench.openTabRepository": "Open repository",
   "workbench.closeOtherTabs": "Close other tabs",
   "workbench.openTabs": "Open tabs",
+  "workbench.tabs": "Tabs",
+  "workbench.findTab": "Find a tab",
   "workbench.openLink": "Open a GitLab link",
   "workbench.overview": "Overview",
   "workbench.filterProjects": "Filter loaded projects",

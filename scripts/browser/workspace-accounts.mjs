@@ -142,7 +142,7 @@ try {
       web_url: `https://${host}/team/project-${projectId}`,
     }));
     let body = [];
-    if (path === '/user') body = user;
+    if (path === '/user' || path === '/users/21') body = user;
     else if (path.endsWith('/contributed_projects')) body = usageProjects;
     else if (pathname.endsWith('/api/graphql') && request.postData()?.includes('GitHomeFrecentProjects')) {
       body = id === 'alpha'
@@ -247,6 +247,38 @@ try {
   const workspaceTrigger = '.workbench-picker .workbench-picker-button';
   const workspacePopup = '.workbench-picker nav[aria-label="Navigation tree"]';
 
+  const visibleMobileTabs = () => page.$$eval('footer .workbench-tab', tabs =>
+    tabs.filter(tab => tab.getClientRects().length)
+      .map(tab => (tab.querySelector('.workbench-tab-title') ?? tab).textContent.trim()));
+
+  const checkMobileFooter = async () => {
+    const layout = await page.$eval('footer.workbench-footer', footer => {
+      const bounds = footer.getBoundingClientRect();
+      const toolbar = footer.querySelector('.workbench-toolbar');
+      const picker = footer.querySelector('.workbench-picker-button');
+      const tabs = footer.querySelector('.workbench-tab-scroll');
+      const brand = toolbar.querySelector('.workbench-brand').getBoundingClientRect();
+      const settings = toolbar.querySelector('button[aria-label="Settings"]').getBoundingClientRect();
+      const visible = [...tabs.children].filter(tab => tab.getClientRects().length);
+      const current = tabs.querySelector('[aria-current="page"]');
+      return {
+        atBottom: bounds.bottom === innerHeight && visible[0].getBoundingClientRect().bottom === innerHeight &&
+          picker.getBoundingClientRect().bottom === innerHeight - 16 && settings.bottom <= innerHeight - 16,
+        settingsAfterLogo: settings.left === brand.right && settings.right <= tabs.getBoundingClientRect().left,
+        pickerAtRight: picker.getBoundingClientRect().right === innerWidth,
+        onlyActive: visible.length === 1 && visible[0].contains(current),
+        fits: tabs.scrollWidth === tabs.clientWidth && toolbar.scrollWidth === toolbar.clientWidth,
+        touchTargets: [...toolbar.querySelectorAll(':scope > button, .workbench-tab-close, .workbench-tools > button, .workbench-picker-button')]
+          .filter(button => button.getClientRects().length)
+          .every(button => button.offsetHeight >= 44 && button.offsetWidth >= 44),
+        contentVisible: document.querySelector('main').getBoundingClientRect().bottom <= bounds.top + 1,
+      };
+    });
+    assert.deepEqual(layout, {
+      atBottom: true, settingsAfterLogo: true, pickerAtRight: true, onlyActive: true, fits: true, touchTargets: true, contentVisible: true,
+    });
+  };
+
   const createDrag = async () => {
     const input = await page.createCDPSession();
     return async (x, y, dx, dy, releaseDelay = 0, beforeRelease) => {
@@ -274,9 +306,12 @@ try {
     stage = 'open and dismiss the workspace drawer from the right edge on mobile';
     const workspaceExpanded = () => page.$eval(workspaceTrigger, trigger => trigger.getAttribute('aria-expanded') === 'true');
     const drawerHidden = () => page.waitForSelector(workspacePopup, { hidden: true });
-    const drawerOpen = () => page.waitForFunction(selector =>
-      Math.abs(document.querySelector(selector)?.getBoundingClientRect().right - innerWidth) < 1,
-    {}, workspacePopup);
+    const drawerOpen = () => page.waitForFunction(selector => {
+      const pane = document.querySelector(selector);
+      const bounds = pane?.getBoundingClientRect();
+      return bounds && !pane.getAnimations().length &&
+        Math.abs(bounds.right - innerWidth) < 1 && Math.abs(bounds.bottom - innerHeight) < 1;
+    }, {}, workspacePopup);
     await drag(205, 190, -105, 5);
     await drag(255, 190, -15, -100);
     await drag(325, 190, -30, 0);
@@ -300,7 +335,12 @@ try {
 
     await page.tap(workspaceTrigger);
     await drawerOpen();
-    await page.touchscreen.tap(16, 190);
+    await page.touchscreen.tap(16, 80);
+    await drawerHidden();
+    await page.tap(workspaceTrigger);
+    await drawerOpen();
+    const top = await page.$eval(workspacePopup, pane => pane.getBoundingClientRect().top);
+    await drag(190, Math.round(top + 10), 5, 95);
     await drawerHidden();
     await page.tap(workspaceTrigger);
     await drawerOpen();
@@ -308,14 +348,21 @@ try {
     await drawerHidden();
     assert.equal(page.url(), url(reviewPath, 'alpha'));
 
-    stage = 'fit the workspace tree and touch targets on a narrow phone';
+    stage = 'keep only the current tab and right-hand workspace switcher above the system gesture area';
     const viewport = page.viewport();
     try {
       await page.setViewport({ ...viewport, width: 320 });
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('--safe-area-inset-bottom', '16px');
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+      await checkMobileFooter();
+      stage = 'fit the workspace sheet and touch targets on a narrow phone';
       await page.tap(workspaceTrigger);
       await drawerOpen();
       const mobileLayout = await page.$eval(workspacePopup, pane => {
         const summary = pane.querySelector('.workspace-drawer-heading');
+        const list = pane.querySelector('.workspace-drawer-list');
         const title = pane.querySelector('[data-workbench-option="tab"] .workspace-tree-title');
         const originalTitle = title.textContent;
         const originalHeight = title.offsetHeight;
@@ -326,18 +373,46 @@ try {
         return {
           fits,
           wraps,
-          stickyHeading: getComputedStyle(summary).position === 'sticky',
-          touchTargets: Array.from(pane.querySelectorAll('button'), button =>
-            button.getBoundingClientRect())
-            .every(({ width, height }) => width >= 44 && height >= 44),
+          controlsOutsideScroll: summary.getBoundingClientRect().bottom <= list.getBoundingClientRect().top &&
+            list.getBoundingClientRect().bottom <= innerHeight - 16,
+          bottomSheet: pane.getBoundingClientRect().left === 0 && pane.getBoundingClientRect().top > 0,
+          touchTargets: [...pane.querySelectorAll('button')].every(button =>
+            button.offsetWidth >= 44 && button.offsetHeight >= 44),
         };
       });
-      assert.deepEqual(mobileLayout, { fits: true, wraps: true, stickyHeading: true, touchTargets: true });
-      await page.tap(`${workspacePopup} .workspace-drawer-heading button`);
+      assert.deepEqual(mobileLayout, { fits: true, wraps: true, controlsOutsideScroll: true, bottomSheet: true, touchTargets: true });
+      assert.equal(await page.$(`${workspacePopup} [data-workbench-option="branch"]`), null);
+      await page.tap(`${workspacePopup} .workspace-drawer-heading [aria-pressed="false"]`);
+      await page.waitForSelector(`${workspacePopup} [data-workbench-option="branch"]`, { visible: true });
+      await page.tap(`${workspacePopup} .workspace-drawer-heading > button`);
       await drawerHidden();
     } finally {
+      await page.evaluate(() => {
+        document.documentElement.style.removeProperty('--safe-area-inset-bottom');
+        window.scrollTo(0, 0);
+      });
       await page.setViewport(viewport);
     }
+
+    stage = 'remember the mobile Projects view after closing the drawer and reloading';
+    const projectBranch = `${workspacePopup} [data-workbench-option="branch"]`;
+    const drawerView = () => page.evaluate(() => localStorage.getItem('githome:mobile-workspace-view'));
+    await page.tap(workspaceTrigger);
+    await drawerOpen();
+    assert.ok(await page.$(projectBranch));
+    assert.equal(await drawerView(), 'projects');
+    await page.reload();
+    await heading('Review alpha');
+    await page.tap(workspaceTrigger);
+    await drawerOpen();
+    assert.ok(await page.$(projectBranch));
+
+    stage = 'remember switching the mobile workspace back to Tabs';
+    await page.tap(`${workspacePopup} .workspace-drawer-heading [aria-pressed="false"]`);
+    await page.waitForSelector(`${workspacePopup} .workspace-tab-list`, { visible: true });
+    assert.equal(await drawerView(), 'tabs');
+    await page.tap(`${workspacePopup} .workspace-drawer-heading > button`);
+    await drawerHidden();
   };
 
   const checkAndroidFileBack = async () => {
@@ -352,7 +427,7 @@ try {
     await page.evaluate(link => window.deliverDesktopLinks(link), alphaBlob);
     await page.waitForSelector(mobileFile, { visible: true });
     const openedFileUrl = page.url();
-    await page.locator('header button[aria-label="Settings"]').click();
+    await page.tap('footer button[aria-label="Settings"]');
     await page.waitForSelector('dialog[open]', { visible: true });
     await pressAndroidBack(true);
     await page.waitForSelector('dialog[open]', { hidden: true });
@@ -474,11 +549,13 @@ try {
   await page.locator(draft).fill('Draft for beta');
   assert.equal(await page.$$('.workbench-item-tab').then((tabs) => tabs.length), 2);
 
-  stage = 'truncate the GitLab address before the tab title on mobile';
+  stage = 'keep all tabs in the header in a narrow desktop window';
   const desktopViewport = page.viewport();
   try {
     for (const width of [390, 320]) {
       await page.setViewport({ ...desktopViewport, width, height: 760 });
+      assert.equal(await page.$$eval('header .workbench-tab', tabs =>
+        tabs.filter(tab => tab.getClientRects().length).length), 3);
       const layout = await activeTabLayout('Review beta');
       assert.ok(layout.titleWidth > 0 &&
         (width === 390 ? layout.titleWidth >= layout.titleTextWidth : layout.addressWidth === 0) &&
@@ -619,7 +696,7 @@ try {
     });
     const copyProjectLink = 'main article header button[aria-label="Copy repository link"]';
     await page.waitForSelector(copyProjectLink, { visible: true });
-    assert.match(await page.$eval(copyProjectLink, button => button.innerText), /Link/);
+    assert.equal(await page.$eval(copyProjectLink, button => button.innerText), 'Copy link');
     await page.locator(copyProjectLink).click();
     await page.waitForFunction(() => window.copiedRepositoryLink === 'https://beta.gitlab.test/team/demo');
     assert.equal(page.url(), url('/repository/77', 'beta'));
@@ -730,7 +807,7 @@ try {
   await page.$eval('#pull-to-refresh-spacer', spacer => spacer.remove());
 
   stage = 'navigate back from an MR through the Android bridge';
-  await page.locator('header button[aria-label="Settings"]').click();
+  await page.tap('footer button[aria-label="Settings"]');
   await page.waitForSelector('dialog[open]');
   await back(true, reviewPath);
   await page.waitForSelector('dialog[open]', { hidden: true });
@@ -761,14 +838,40 @@ try {
   assert.deepEqual(await openTabLabels(), savedTabs);
   assert.match(await page.$eval('.workbench-tab-target[aria-current]',
     tab => tab.title), /Review beta/);
+  assert.deepEqual(await visibleMobileTabs(), ['Review beta']);
+  stage = 'filter mobile tabs by account, project and merge request number';
+  await page.tap(workspaceTrigger);
+  const findTab = `${workspacePopup} input[aria-label="Find a tab"]`;
+  const matchingTabs = () => page.$$eval(`${workspacePopup} [data-workbench-option="tab"]`, tabs =>
+    tabs.map(tab => tab.querySelector('.workspace-tree-title').textContent));
+  await page.locator(findTab).fill('no such tab');
+  await page.waitForSelector(`${workspacePopup} [role="status"]`, { visible: true });
+  assert.deepEqual(await matchingTabs(), []);
+  await page.locator(findTab).fill('ALPHA.gitlab.test team/demo !7');
+  assert.deepEqual(await matchingTabs(), ['Review alpha']);
+  await page.locator(`${workspacePopup} [data-workbench-option="tab"][title^="Review alpha"]`).click();
+  await heading('Review alpha');
+  await page.waitForSelector('footer .workbench-tab-target[title$="Review alpha"]', { visible: true });
+  assert.deepEqual(await visibleMobileTabs(), ['Review alpha']);
+  assert.deepEqual(await openTabLabels(), savedTabs);
+  await page.tap(workspaceTrigger);
+  await page.waitForSelector(findTab, { visible: true });
+  assert.equal(await page.$eval(findTab, field => field.value), '');
+  assert.equal((await matchingTabs()).length, savedTabs.length);
+  await page.locator(findTab).fill('Review beta');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(workspacePopup, { hidden: true });
+  await heading('Review beta');
+  assert.deepEqual(await visibleMobileTabs(), ['Review beta']);
 
   stage = 'keep explicit launch links and respect an intentional return to Home';
   await page.goto(url(reviewPath, 'alpha'));
   await heading('Review alpha');
-  await page.locator('.workbench-tab-home').click();
+  await page.tap('footer .workbench-brand');
   await page.waitForFunction(() => location.pathname === '/');
   await page.goto(base + '/');
-  await page.waitForSelector('.workbench-tab-home[aria-current]');
+  await page.waitForSelector('footer .workbench-tab-home[aria-current]', { visible: true });
+  assert.deepEqual(await visibleMobileTabs(), ['Home']);
   assert.equal(new URL(page.url()).pathname, '/');
   assert.deepEqual(await openTabLabels(), savedTabs);
   await page.evaluate(() => sessionStorage.removeItem('test-android-only'));
@@ -785,11 +888,16 @@ try {
   const beforeHome = reads.length;
   await page.goto(url('/', 'beta'));
   await waitProjectOrder([80, 78, 79]);
+  // The list may already have been restored from the offline cache.
+  const projectListReads = () => reads.filter(({ id, path }) =>
+    id === 'beta' && path.endsWith('/contributed_projects')).length;
+  const initialListReads = projectListReads();
   const visit = async id => {
     await page.locator(`.home-project-row[title="team/project-${id}"]`).click();
     await page.waitForFunction(path => location.pathname === path, {}, `/repository/${id}`);
     await heading('README.md');
-    await page.locator('header .workbench-brand').click();
+    assert.deepEqual(await visibleMobileTabs(), [`Project ${id}`]);
+    await page.tap('footer .workbench-brand');
     await page.waitForFunction(() => location.pathname === '/');
   };
   stage = 'reuse project details and the home project list between visits';
@@ -800,7 +908,7 @@ try {
   const betaProjectReads = reads.slice(beforeHome).filter(({ id }) => id === 'beta');
   assert.equal(betaProjectReads.filter(({ path }) => path === '/projects/79').length, 1);
   assert.equal(betaProjectReads.filter(({ path }) => path === '/projects/78').length, 1);
-  assert.equal(betaProjectReads.filter(({ path }) => path.endsWith('/contributed_projects')).length, 2);
+  assert.equal(projectListReads(), initialListReads);
   stage = 'restore project ranking on reload';
   await page.reload();
   await waitProjectOrder([79, 78, 80]);
@@ -808,7 +916,7 @@ try {
   stage = 'open a GitLab blob with a short SHA and focus its highlighted line range';
   const blobLink = `https://beta.gitlab.test/team/demo/-/blob/${blobSha.slice(0, 10)}/${blobFile}`;
   const highlighted = '[data-source-linked-line]';
-  await page.locator('header .workbench-command').click();
+  await page.tap('footer .workbench-command');
   await page.locator('dialog[open] input').fill(`${blobLink}#L142-169`);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => {
@@ -832,6 +940,21 @@ try {
   await page.waitForFunction(() => !new URLSearchParams(location.search).has('lines') &&
     !document.querySelector('[data-source-linked-line]') &&
     Boolean(document.querySelector('[data-source-line-code="190"]')));
+
+  stage = 'reveal a file search match covered by the mobile toolbar';
+  await page.tap('main button[aria-label="Find in file"]');
+  const find = 'main input[aria-label="Find in file"]';
+  await page.waitForSelector(find, { visible: true });
+  await page.$eval('[data-source-line-code="100"]', line => {
+    const footer = document.querySelector('.workbench-footer').getBoundingClientRect();
+    window.scrollBy({ top: line.getBoundingClientRect().top - footer.top, behavior: 'instant' });
+  });
+  await page.locator(find).fill('line100');
+  await page.waitForFunction(() => {
+    const [match] = CSS.highlights.get('githome-file-find-current') ?? [];
+    return match?.getBoundingClientRect().bottom < document.querySelector('.workbench-footer').getBoundingClientRect().top;
+  });
+  await page.keyboard.press('Escape');
 
   stage = 'copy the file path, name, contents and links';
   await page.setViewport({ width: 1440, height: 900 });

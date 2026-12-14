@@ -1,3 +1,5 @@
+import { workbenchContentBottom } from '@/shared/ui/workbench/model/mobile-layout';
+
 export function findMatches(text: string, query: string, startLine = 1) {
   const matches: Array<{ start: number; end: number }> = [];
   if (!query.trim()) return { matches, initialIndex: 0 };
@@ -160,10 +162,9 @@ export function scrollToMatch(range: Range) {
     parent = parent.parentElement;
   }
 
+  const bottom = workbenchContentBottom();
   const top =
-    match.top < 85 || match.bottom > window.innerHeight - 24
-      ? match.top - window.innerHeight / 2
-      : 0;
+    match.top < 85 || match.bottom > bottom - 24 ? match.top - bottom / 2 : 0;
   const left =
     match.left < 0 || match.right > window.innerWidth
       ? match.left - window.innerWidth / 4

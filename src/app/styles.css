@@ -83,6 +83,13 @@
     --app-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
     --app-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
     --workbench-header-height: calc(36px + var(--app-safe-top));
+    --workbench-footer-height: var(--app-safe-bottom);
+  }
+
+  :root:has(.workbench-footer) {
+    --workbench-header-height: var(--app-safe-top);
+    --workbench-footer-height: calc(49px + var(--app-safe-bottom));
+    scroll-padding-bottom: var(--workbench-footer-height);
   }
 
   :root.dark {
@@ -91,11 +98,11 @@
 
   body {
     @apply m-0 min-h-screen min-w-80 bg-canvas-default font-sans text-fg-default antialiased;
-    padding: 0 var(--app-safe-right) var(--app-safe-bottom) var(--app-safe-left);
+    padding: 0 var(--app-safe-right) var(--workbench-footer-height) var(--app-safe-left);
   }
 
   #root {
-    min-height: calc(100dvh - var(--app-safe-bottom));
+    min-height: calc(100dvh - var(--workbench-footer-height));
   }
 
   button,

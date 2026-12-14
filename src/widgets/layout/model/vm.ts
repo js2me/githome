@@ -181,6 +181,19 @@ export class LayoutVM extends WorkspaceVM {
   }
 
   @computed
+  get currentPageTitle() {
+    const { routes } = this.globals;
+    return (
+      this.currentSection?.label ??
+      this.repository?.name ??
+      routes.group.params?.groupPath ??
+      routes.user.params?.userRef ??
+      routes.forgeRepository.params?.repo ??
+      t('workbench.overview')
+    );
+  }
+
+  @computed
   get currentSection() {
     const { routes } = this.globals;
     if (routes.mergeRequests.isOpened || this.isMergeRequestDetailOpen) {

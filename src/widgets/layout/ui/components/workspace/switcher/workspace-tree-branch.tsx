@@ -17,7 +17,8 @@ export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
   onClose: () => void;
 }) {
   const childrenId = useId();
-  const expanded = !model.collapsed.has(branch.id);
+  const expanded =
+    Boolean(model.picker.filter) || !model.collapsed.has(branch.id);
   const isNamespace = branch.kind === 'namespace';
   const path = isNamespace
     ? branch.path
@@ -49,6 +50,7 @@ export const WorkspaceTreeBranch = observer(function WorkspaceTreeBranch({
         <button
           aria-controls={childrenId}
           aria-expanded={expanded}
+          disabled={Boolean(model.picker.filter)}
           aria-label={t(
             expanded ? 'navigation.collapseBranch' : 'navigation.expandBranch',
             { v1: label },

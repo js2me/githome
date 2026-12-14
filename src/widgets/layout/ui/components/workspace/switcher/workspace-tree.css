@@ -34,3 +34,44 @@
   margin-left: 6px;
   padding-left: 4px;
 }
+
+.workspace-tab-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+
+.workspace-tab-list [data-workbench-option] {
+  gap: 12px;
+  padding: 10px 6px 10px 12px;
+}
+
+.workspace-tab-list [data-workbench-option] > svg {
+  flex: none;
+}
+
+.workspace-tab-list [aria-current] {
+  font-weight: 600;
+}
+
+.workspace-tab-list [data-workbench-option] .workspace-tree-label {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+}
+
+.workspace-tab-list .workspace-tree-title {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 15px;
+}
+
+.workspace-tab-details {
+  min-width: 0;
+  color: var(--color-fg-muted);
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}

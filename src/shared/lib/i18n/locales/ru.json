@@ -1469,6 +1469,8 @@
   "workbench.openTabRepository": "Открыть репозиторий",
   "workbench.closeOtherTabs": "Закрыть другие вкладки",
   "workbench.openTabs": "Открытые вкладки",
+  "workbench.tabs": "Вкладки",
+  "workbench.findTab": "Найти вкладку",
   "workbench.openLink": "Открыть ссылку GitLab",
   "workbench.overview": "Обзор",
   "workbench.filterProjects": "Фильтр по загруженным проектам",
