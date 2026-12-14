@@ -3,6 +3,7 @@ import {
   pipelineStatusTone,
 } from '@/entities/gitlab-pipelines/model/pipeline-status-tone';
 import type { PipelineJobSummary } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-job-summaries';
+import type { PipelineStageStatus } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-statuses';
 
 const tones = [
   'success',
@@ -19,6 +20,7 @@ const maxNodes = 5;
 
 type JobLabel = {
   name: string;
+  stage: string | null;
   status: 'running' | 'failed' | 'success';
 };
 
@@ -26,7 +28,7 @@ const latestJobLabel = (
   jobs: readonly PipelineJobSummary[],
 ): JobLabel | null => {
   let latest: { label: JobLabel; id: number; time: number } | null = null;
-  for (const { id, name, status, startedAt, finishedAt } of jobs) {
+  for (const { id, name, stage, status, startedAt, finishedAt } of jobs) {
     if (
       !name ||
       (status !== 'running' && status !== 'failed' && status !== 'success')
@@ -44,7 +46,7 @@ const latestJobLabel = (
       time > latest.time ||
       (time === latest.time && id > latest.id)
     ) {
-      latest = { label: { name, status }, id, time };
+      latest = { label: { name, stage, status }, id, time };
     }
   }
   return latest?.label ?? null;
@@ -90,7 +92,22 @@ export const buildRunStageChain = (
     addStatus(stageCounts, status, 1);
     grouped.set(job.stage, stageCounts);
   }
-  const populated = [...grouped].filter(([, counts]) => counts.size > 0);
+  return buildChain(
+    [...grouped].filter(([, counts]) => counts.size > 0),
+    latestJobLabel(uniqueJobs),
+  );
+};
+
+export const buildStageStatusChain = (stages: readonly PipelineStageStatus[]) =>
+  buildChain(
+    stages.map(({ name, status }) => [name, new Map([[status, 1]])]),
+    null,
+  );
+
+const buildChain = (
+  populated: [string | null, StatusCounts][],
+  jobLabel: JobLabel | null,
+) => {
   const hidden =
     populated.length > maxNodes ? populated.splice(maxNodes - 1) : [];
   const stages = populated.map(([name, counts]) => ({
@@ -108,5 +125,5 @@ export const buildRunStageChain = (
         segments: segmentsFor(overflowCounts),
       }
     : null;
-  return { stages, overflow, jobLabel: latestJobLabel(uniqueJobs) };
+  return { stages, overflow, jobLabel };
 };

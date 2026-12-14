@@ -197,7 +197,9 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
     await page.waitForFunction(() => window.copiedText === 'https://gitlab.mock/group/alpha/-/pipelines/4821',
       { timeout: 3000 });
     check('the MR pipeline card copies the URL without opening the manager', !await page.$(manager));
-    await page.click(trigger);
+    const stage = `${trigger} .pipeline-stage-chain-node`;
+    await page.waitForSelector(stage, { visible: true, timeout: 5000 });
+    await page.click(stage);
     await page.waitForSelector(manager, { visible: true, timeout: 5000 });
     const previousRun = `${manager} li:has([data-pipeline-id="4818"])`;
     const commitInfo = `${manager} .pipeline-manager-meta`;

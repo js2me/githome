@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pipelineStatusTone } from '@/entities/gitlab-pipelines/model/pipeline-status-tone';
-import { buildRunStageChain } from './run-stage-chain';
+import { buildRunStageChain, buildStageStatusChain } from './run-stage-chain';
 
 const job = (
   id: number,
@@ -110,7 +110,11 @@ describe('pipeline stage chain', () => {
       ],
       [],
     );
-    expect(jobLabel).toEqual({ name: 'job-1', status: 'running' });
+    expect(jobLabel).toEqual({
+      name: 'job-1',
+      stage: 'test',
+      status: 'running',
+    });
   });
 
   it.each(['failed', 'success'])(
@@ -131,7 +135,7 @@ describe('pipeline stage chain', () => {
         ],
         [],
       );
-      expect(jobLabel).toEqual({ name: 'job-1', status });
+      expect(jobLabel).toEqual({ name: 'job-1', stage: 'test', status });
     },
   );
 
@@ -139,6 +143,31 @@ describe('pipeline stage chain', () => {
     expect(
       buildRunStageChain([job(1, 'manual'), job(2, 'canceled')], []).jobLabel,
     ).toBeNull();
+  });
+
+  it('keeps the order and mixed overflow when GitLab only exposes stages', () => {
+    const summary = buildStageStatusChain([
+      { name: 'lint', status: 'success' },
+      { name: 'test', status: 'success' },
+      { name: 'build', status: 'success' },
+      { name: 'package', status: 'manual' },
+      { name: 'deploy', status: 'running' },
+      { name: 'notify', status: 'pending' },
+    ]);
+    expect(summary.stages.map(({ name }) => name)).toEqual([
+      'lint',
+      'test',
+      'build',
+      'package',
+    ]);
+    expect(summary.overflow).toEqual({
+      names: ['deploy', 'notify'],
+      segments: [
+        { tone: 'running', count: 1, statuses: [['running', 1]] },
+        { tone: 'waiting', count: 1, statuses: [['pending', 1]] },
+      ],
+    });
+    expect(summary.jobLabel).toBeNull();
   });
 
   it.each([

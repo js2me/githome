@@ -55,7 +55,7 @@ export const MrPipelines = observer(
           <MrPipelineCard
             card={card}
             pipeline={visibleCards[index].pipeline}
-            stages={manager.stagesFor(visibleCards[index])}
+            stageSummary={manager.stageSummaryFor(visibleCards[index])}
             environments={
               card.key === environmentKey ? manager.environments : undefined
             }

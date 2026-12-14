@@ -5,7 +5,7 @@ import { pipelineProjectPath } from '@/shared/api/gitlab/endpoints/merge-request
 import {
   createBranchPipelinesQuery,
   createMergeRequestPipelinesQuery,
-  createPipelineStageStatusesQuery,
+  createPipelineStageSummaryQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
 import {
   isReadUnavailable,
@@ -82,7 +82,7 @@ export class MergeRequestPipelines {
       queryOptions: polling,
     });
     this.stageQueries = [0, 1].map((index) =>
-      createPipelineStageStatusesQuery({
+      createPipelineStageSummaryQuery({
         globals,
         abortSignal,
         params: () => {
@@ -141,12 +141,12 @@ export class MergeRequestPipelines {
     );
   }
 
-  stagesFor(card: SelectedPipeline) {
+  stageSummaryFor(card: SelectedPipeline) {
     const key = pipelineSelectionKey(card);
     const index = this.visibleCards.findIndex(
       (entry) => pipelineSelectionKey(entry) === key,
     );
-    return this.stageQueries[index]?.data ?? [];
+    return this.stageQueries[index]?.data;
   }
 
   @computed

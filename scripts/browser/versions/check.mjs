@@ -188,7 +188,10 @@ try {
   assert.equal(await page.$eval('dialog[open] h2', (node) => node.textContent.trim()), 'release/v2');
   assert.equal(requests.at(-1), 'tag:release/v2');
   const summary = 'dialog[open] section[aria-label="Пайплайн тега"]';
-  await page.waitForSelector(`${summary} .mr-pipeline-mini-stage:nth-child(3)`);
+  const stages = `${summary} .pipeline-stage-chain[data-size="s"] .pipeline-stage-chain-node`;
+  await page.waitForSelector(`${stages}:nth-child(3)`);
+  assert.deepEqual(await page.$$eval(stages, items => items.map(node => node.title.split(' — ')[0])),
+    ['build', 'deploy', 'verify']);
   assert(await page.$(`${summary}[data-tone="manual"]`));
   await page.click(`${summary} ${pipelineSelector}`);
   await page.waitForSelector('dialog[open] .pipeline-details-tabs');

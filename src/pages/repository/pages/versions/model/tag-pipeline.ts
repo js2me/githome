@@ -5,7 +5,7 @@ import type {
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
 import {
-  createPipelineStageStatusesQuery,
+  createPipelineStageSummaryQuery,
   createTagPipelinesQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
 import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
@@ -62,7 +62,7 @@ export class TagPipelineVM extends VM<Props> {
     }),
   });
 
-  readonly stages = createPipelineStageStatusesQuery({
+  readonly stageSummary = createPipelineStageSummaryQuery({
     globals: this.globals,
     abortSignal: this.unmountSignal,
     params: () => {

@@ -12,9 +12,9 @@ import {
   type PipelineJobSummaries,
 } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-job-summaries';
 import {
-  getPipelineStageStatuses,
-  type PipelineStageStatus,
-} from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-statuses';
+  getPipelineStageSummary,
+  type PipelineStageSummary,
+} from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-summary';
 import { gitlabApi } from '@/shared/api/gitlab/index';
 import {
   defineGitlabApiQuery,
@@ -231,17 +231,17 @@ export const createTagPipelinesQuery = defineGitlabQuery<
   query: { scope: 'tags', ref, sha, order_by: 'id', sort: 'desc', per_page: 1 },
 }));
 
-export const createPipelineStageStatusesQuery = defineGitlabApiQuery<
-  PipelineStageStatus[],
+export const createPipelineStageSummaryQuery = defineGitlabApiQuery<
+  PipelineStageSummary | null,
   { projectPath: string; pipelineId: number }
 >({
   queryKey: ({ connection, projectPath, pipelineId }) => [
-    'pipeline-stage-statuses',
+    'pipeline-stage-summary',
     ...gitlabConnectionKey(connection),
     projectPath,
     pipelineId,
   ],
   queryFn: ({ connection, projectPath, pipelineId, signal }) =>
-    getPipelineStageStatuses(connection, projectPath, pipelineId, signal),
+    getPipelineStageSummary(connection, projectPath, pipelineId, signal),
   queryOptions: { staleTime: 10_000, refetchInterval: 15_000, retry: false },
 });

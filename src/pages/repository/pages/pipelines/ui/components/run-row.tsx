@@ -6,17 +6,18 @@ import {
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
+import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
+import { PipelineStageChain } from '@/widgets/pipeline-stage-chain/ui';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
 import { MergeRequestLink } from './links/merge-request-link';
 import { RunAction } from './run-action';
 import type { RunProps } from './run-presentation';
-import { RunStageChain } from './run-stage-chain/chain';
 
 export const RunRow = observer(({ model, run }: RunProps) => {
   const list = model.pipelineList;
@@ -27,6 +28,7 @@ export const RunRow = observer(({ model, run }: RunProps) => {
     (iid !== null ? t('pipelines.pipelineNumber', { id: run.id }) : run.ref);
   const titleId = `pipeline-title-${run.id}`;
   const statusId = `pipeline-status-${run.id}`;
+  const summary = list.pipelineJobSummariesQuery.data?.[run.id];
   const duration = durationLabel(run.duration);
   const user = list.userForPipeline(run);
   const author = user?.name || user?.username;
@@ -88,7 +90,28 @@ export const RunRow = observer(({ model, run }: RunProps) => {
           </>
         )}
       </div>
-      <RunStageChain model={model} run={run} statusId={statusId} />
+      <div className="pipeline-status">
+        {summary?.jobs.length ? (
+          <button
+            className="relative flex max-w-full cursor-pointer rounded-sm"
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={t('pipelines.openPipeline', { v1: run.id })}
+            aria-describedby={statusId}
+            onClick={() => model.openDetails(run)}
+          >
+            <PipelineStageChain
+              summary={summary}
+              status={run.status}
+              statusId={statusId}
+            />
+          </button>
+        ) : (
+          <span id={statusId}>
+            <PipelineStatus status={run.status} />
+          </span>
+        )}
+      </div>
       <div className="pipeline-activity">
         <DateTime value={run.updated_at || run.created_at} />
         {duration && <span className="text-fg-muted text-xs">{duration}</span>}

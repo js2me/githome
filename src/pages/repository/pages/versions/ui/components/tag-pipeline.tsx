@@ -41,7 +41,7 @@ export const TagPipeline = withPropsViewModel(
               open: model.open,
             }}
             pipeline={pipeline}
-            stages={model.stages.data ?? []}
+            stageSummary={model.stageSummary.data}
           />
         ) : (
           <p className="text-fg-muted text-xs" role="status">

@@ -1,6 +1,7 @@
 const projectPath = '/group/alpha/-';
 const devApp = 'https://dev.example.test/';
 const previewApp = 'https://preview.example.test/';
+const devEnvironment = 'fallback dev/feature/preview-with-a-very-long-environment-name';
 
 export function createEnvironmentFixture() {
   let mode = false;
@@ -79,7 +80,7 @@ export function createEnvironmentFixture() {
           },
           {
             id: 102, sha: 'head-sha', ref: 'refs/merge-requests/156/head', status: 'created',
-            environment: { id: 76, name: 'fallback dev' },
+            environment: { id: 76, name: devEnvironment, external_url: devApp },
             deployable: { id: 9235, name: 'deploy-fallback', status: 'manual', pipeline: { id: 4821 } },
           },
           {
@@ -98,7 +99,7 @@ export function createEnvironmentFixture() {
         if (query.match(/\buserPermissions\b/g)?.length !== 1) {
           return { data: { errors: [{ message: '"userPermissions" field can be requested only for 1 Environment(s) at a time.' }] } };
         }
-        const canDeploy = variables?.name === 'fallback dev' &&
+        const canDeploy = variables?.name === devEnvironment &&
           variables?.job === 'deploy-fallback' && variables?.pipeline === 'gid://gitlab/Ci::Pipeline/4821';
         return { data: { data: { project: {
           environment: { state: 'available', userPermissions: { stopEnvironment: canDeploy } },
@@ -106,12 +107,6 @@ export function createEnvironmentFixture() {
             job: { id: 'gid://gitlab/Ci::Build/' + (canDeploy ? '9235' : '9237'), canPlayJob: canDeploy },
           },
         } } } };
-      }
-      if (query?.includes('PipelineOverviewStages') && variables?.id === 'gid://gitlab/Ci::Pipeline/4821') {
-        return { data: { data: { project: { pipeline: { stages: {
-          nodes: ['build', 'test', 'deploy'].map(name => ({ name, detailedStatus: { group: 'success' } })),
-          pageInfo: { hasNextPage: false, endCursor: null },
-        } } } } } };
       }
     },
   };
@@ -127,13 +122,29 @@ export async function checkPipelineEnvironments({ page, base, check, fixture, sc
     await page.setViewport({ width: 1520, height: 920, deviceScaleFactor: 1.5 });
     await open();
     await page.waitForSelector(`${rows}:nth-child(3)`, { visible: true, timeout: 5000 });
-    await page.waitForSelector(`${card} .mr-pipeline-mini-stage:nth-child(3)`, { timeout: 5000 });
+    const chain = `${card} .pipeline-stage-chain[data-size="s"]`;
+    await page.waitForSelector(`${chain} .pipeline-stage-chain-overflow`, { visible: true, timeout: 5000 });
+    check('the compact MR stage chain shows mixed jobs, running stage and overflow',
+      await page.$eval(chain, element => {
+        const nodes = [...element.querySelectorAll('.pipeline-stage-chain-node')];
+        const description = document.getElementById(element.closest('button').getAttribute('aria-describedby'));
+        return nodes.length === 5 && nodes[0].style.background.includes('conic-gradient') &&
+          nodes[3].hasAttribute('data-running') && nodes[3].title.includes('package —') &&
+          nodes[4].textContent === '+2' && nodes[4].title.includes('publish, notify') &&
+          !element.querySelector('.pipeline-stage-chain-job') && description?.textContent.includes('notify');
+      }));
     check('MR pipeline has its own status card, commit, stages and three environments',
       await page.$eval(card, (el, dev, preview) => el.dataset.tone === 'success' &&
         el.querySelector('a[href*="commit=head-sha"]')?.textContent === 'head-sha' &&
         Boolean(el.querySelector('a[href="' + dev + '"]')) &&
         Boolean(el.querySelector('a[href="' + preview + '"]')), devApp, previewApp) &&
       !await page.$('section[aria-label="Пайплайн ветки"] .mr-pipeline-environment'));
+    check('the copy button stays beside the pipeline number on a compact card',
+      await page.$eval(`${card} h3`, heading => {
+        const number = heading.querySelector('.font-mono').getBoundingClientRect();
+        const copy = heading.querySelector('button').getBoundingClientRect();
+        return copy.left >= number.right && copy.top < number.bottom && copy.bottom > number.top;
+      }));
     if (screenshotDir) {
       const element = await page.waitForSelector(card);
       await element.screenshot({ path: `${screenshotDir}/githome-mr-pipeline.png` });
@@ -205,17 +216,41 @@ export async function checkPipelineEnvironments({ page, base, check, fixture, sc
     check('a cross-project popover can open the environment page', true);
 
     fixture.setMode('fallback');
+    await page.goto('about:blank');
     await page.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
+    // The same MR would otherwise restore the fresh native response from the offline cache.
+    const session = await page.createCDPSession();
+    await session.send('Storage.clearDataForOrigin', { origin: new URL(base).origin, storageTypes: 'indexeddb' });
+    await session.detach();
     await open();
-    await page.waitForSelector(`${card} button[aria-label="Развернуть в fallback dev"]`, { timeout: 5000 });
+    await page.waitForSelector(`${card} button[aria-label="Развернуть в ${devEnvironment}"]`, { timeout: 5000 });
     check('REST fallback shows deploy and stop only where GitLab grants permission',
-      await page.$eval(card, el => el.textContent.includes('fallback preview') &&
+      await page.$eval(card, (el, name) => el.textContent.includes('fallback preview') &&
         el.textContent.includes('fallback protected') && !el.textContent.includes('unrelated deployment') &&
-        Boolean(el.querySelector('button[aria-label="Остановить fallback dev"]')) &&
+        Boolean(el.querySelector(`button[aria-label="Остановить ${name}"]`)) &&
         el.querySelectorAll('.mr-pipeline-environment button').length === 2 &&
-        el.scrollWidth <= el.clientWidth + 1));
+        el.scrollWidth <= el.clientWidth + 1, devEnvironment));
+    check('narrow pipeline rows keep names, dates and actions on one line',
+      await page.$$eval(rows, elements => elements.every(row => {
+        const bounds = row.getBoundingClientRect();
+        const middle = bounds.top + bounds.height / 2;
+        return [...row.querySelectorAll('a, button, time')].every(item => {
+          const rect = item.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= bounds.left && rect.right <= bounds.right &&
+            rect.top < middle && rect.bottom > middle;
+        });
+      })));
+    check('a long name keeps its tooltip and all three actions',
+      await page.$eval(`${rows} a[href="${devApp}"]`, (app, name) => {
+        const row = app.closest('li');
+        const link = row.querySelector('a[aria-haspopup="dialog"]');
+        return link.title === name && link.scrollWidth > link.clientWidth &&
+          getComputedStyle(link).textOverflow === 'ellipsis' &&
+          row.querySelectorAll('.mr-pipeline-environment-action[aria-label][title]').length === 3;
+      }, devEnvironment));
   } finally {
     fixture.setMode(false);
+    await page.goto('about:blank');
     await page.setViewport(viewport);
   }
 }

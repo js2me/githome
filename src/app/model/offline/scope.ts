@@ -22,7 +22,7 @@ const gitlabResources = new Set([
   'mr-jira-links',
   'pipeline-jobs',
   'pipeline-graph-metadata',
-  'pipeline-stage-statuses',
+  'pipeline-stage-summary',
   'pipeline-stage-order',
   'pipeline-users',
   'pipeline-merge-request-details',
