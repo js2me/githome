@@ -112,7 +112,7 @@ try {
   await page.waitForSelector(form+' datalist option[value="deploy"]');
   assert.equal((await page.$$(form+' datalist option')).length,2);
   await screenshot('editor');
-  await page.setViewport({width:390,height:840,isMobile:true,hasTouch:true});
+  await page.setViewport({width:390,height:840});
   await page.waitForSelector(form);
   await page.$eval(form,el=>el.scrollIntoView({block:'end'}));
   await noOverflow(section);
