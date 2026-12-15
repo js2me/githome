@@ -150,6 +150,13 @@ export class RepositoryPageVM extends WorkspaceVM {
     );
   }
 
+  @computed get notificationSettingsOpen() {
+    return this.globals.query.data.section === 'notifications';
+  }
+  @actionBound showNotificationSettings(open: boolean) {
+    this.globals.query.update({section:open ? 'notifications' : null}, {replace:true});
+  }
+
   @actionBound
   openFiles() {
     const projectId = this.projectIdParam;

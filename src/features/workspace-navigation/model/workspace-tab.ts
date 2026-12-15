@@ -1,4 +1,4 @@
-import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
+import type { GitLabMergeRequestStatus } from '@/shared/api/gitlab/data-contracts';
 import type { NavTreeItem } from '@/shared/lib/navigation/nav-tree';
 import { currentPageTabId, isPageTab, type PageTab } from './tabs/page-tab';
 import type { Workspace } from './workspace';
@@ -9,10 +9,7 @@ export const ISSUE_NAV_KIND = 'issue';
 export const PIPELINES_NAV_KIND = 'pipelines';
 export const FILES_NAV_KIND = 'files';
 
-export type MergeRequestStatus = Pick<
-  GitLabMergeRequestDC,
-  'state' | 'draft' | 'work_in_progress' | 'detailed_merge_status'
->;
+export type MergeRequestStatus = GitLabMergeRequestStatus;
 
 export interface RepositoryTabTarget {
   connectionId: string;

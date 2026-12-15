@@ -4,6 +4,7 @@ import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { SettingsVM } from '../../model/vm';
 import { RuleEditor } from './rule-editor';
+import {SectionTabs} from './section-tabs';
 import { RuleList } from './rule-list';
 
 export const ProtectionPanel = withPropsViewModel(SettingsVM, ({ model }) => (
@@ -12,12 +13,13 @@ export const ProtectionPanel = withPropsViewModel(SettingsVM, ({ model }) => (
     aria-label={t('protection.features')}
   >
     <header className="flex min-h-[38px] flex-wrap items-center justify-between gap-2">
+      <SectionTabs model={model.parentViewModel}/>
       <h2 className="flex flex-wrap items-center gap-2 font-semibold text-base">
-        <ShieldCheck
+        {model.draft && <ShieldCheck
           className="size-5 text-[var(--glass-accent)]"
           aria-hidden
-        />
-        {t('protection.title')}
+        />}
+        <span className="sr-only">{t('protection.title')}</span>
         {model.draft ? (
           <span className="font-normal text-fg-muted text-sm">
             / {t(model.original ? 'team.edit' : 'protection.new')}

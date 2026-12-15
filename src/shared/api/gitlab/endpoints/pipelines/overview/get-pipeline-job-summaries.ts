@@ -88,6 +88,7 @@ export const getPipelineJobSummaries = async (
   projectPath: string,
   pipelineIds: readonly number[],
   signal?: AbortSignal,
+  onProgress?: (completed: PipelineJobSummaries) => void,
 ): Promise<PipelineJobSummaries> => {
   const summaries: PipelineJobSummaries = {};
   for (let start = 0; start < pipelineIds.length; start += batchSize) {
@@ -137,10 +138,13 @@ export const getPipelineJobSummaries = async (
         variables,
         signal,
       );
+      signal?.throwIfAborted();
+      const completed: PipelineJobSummaries = {};
       pending = pending.flatMap(({ id, jobs, stages }, index) => {
         const run = result.project?.[`run${index}`];
         if (!run || (jobs && !run.jobs)) {
           delete summaries[id];
+          completed[id] = undefined;
           return [];
         }
         const summary = summaries[id] ?? { jobs: [], stageOrder: [] };
@@ -152,8 +156,12 @@ export const getPipelineJobSummaries = async (
           jobs: advance(jobs, run.jobs),
           stages: advance(stages, run.stages),
         };
-        return next.jobs || next.stages ? [next] : [];
+        if (next.jobs || next.stages) return [next];
+        // Both connections must be complete for the stage order and ratios.
+        completed[id] = summary;
+        return [];
       });
+      if (Object.keys(completed).length) onProgress?.(completed);
     }
   }
   return summaries;

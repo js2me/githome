@@ -1,12 +1,9 @@
 import { actionBound, computed } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
-import { isPipelineActive } from '@/entities/gitlab-pipelines';
-import type { Workspace } from '@/features/workspace-navigation';
-import {
-  createPipelinesTabState,
-  WorkspaceVM,
-} from '@/features/workspace-navigation';
-import type { GitLabJobDC, GitLabPipelineDC } from '@/shared/api/gitlab';
+import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
+import { createPipelinesTabState } from '@/features/workspace-navigation/model/pipelines/pipelines-tab-state';
+import { type Workspace, WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
+import type { GitLabJobDC, GitLabPipelineDC } from '@/shared/api/gitlab/data-contracts';
 import {
   createPipelineJobsQuery,
   createPipelineQuery,
@@ -119,6 +116,19 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   }
 
   @computed
+  get linkedJobId() {
+    const param = this.globals.query.data.job;
+    if (this.linkedPipelineId === null || !/^[1-9][0-9]*$/.test(param ?? '')) return;
+    const id = Number(param);
+    return Number.isSafeInteger(id) ? id : undefined;
+  }
+
+  @actionBound
+  clearLinkedJob() {
+    if (this.linkedJobId) this.globals.query.update({ job: null }, { replace: true });
+  }
+
+  @computed
   get selectedPipeline() {
     if (this.linkedPipelineId !== null) {
       return (
@@ -134,6 +144,13 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   get projectPath() {
     return this.parentViewModel.project?.path_with_namespace;
+  }
+
+  isLoadingJobSummary(pipelineId: number) {
+    // The REST list can arrive before we know the project path for GraphQL.
+    return this.projectPath
+      ? this.pipelineList.pipelineJobSummariesQuery.isLoading(pipelineId)
+      : this.parentViewModel.isLoading;
   }
 
   commitFilesHref(run: GitLabPipelineDC) {
@@ -161,7 +178,7 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   closeDetails() {
     this.pipelineList.selectPipeline(null);
     if (this.linkedPipelineId !== null) {
-      this.globals.query.update({ pipeline: null }, { replace: true });
+      this.globals.query.update({ pipeline: null, job: null }, { replace: true });
     }
   }
 
@@ -205,7 +222,7 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
         const selected = this.selectedPipeline?.id === run.id;
         await Promise.all([
           this.pipelineList.pipelinesQuery.refetch(),
-          this.pipelineList.pipelineJobSummariesQuery.refetch(),
+          this.pipelineList.pipelineJobSummariesQuery.refetch(run.id),
           selected && this.jobs.refetch(),
           selected &&
             this.linkedPipelineId === run.id &&

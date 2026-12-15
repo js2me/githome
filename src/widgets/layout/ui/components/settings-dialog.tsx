@@ -1,4 +1,5 @@
 import {
+  Bell,
   CircleArrowDown,
   Code,
   CodePullRequestCheck,
@@ -10,6 +11,7 @@ import {
   Xmark,
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
+import {NotificationSettings} from '@/features/notifications/settings/ui';
 import { cn } from '@/shared/lib/cn';
 import {
   codeFontSizes,
@@ -18,6 +20,7 @@ import {
 import { getLanguage, languages, setLanguage, t } from '@/shared/lib/i18n';
 import { codeFonts } from '@/shared/lib/typography/model/code-font';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
+import { RadioToggle } from '@/shared/ui/radio-toggle/ui';
 import type { LayoutVM } from '../../model/vm';
 import { AppUpdatePanel } from './app-update-panel';
 import { AccountsSettings } from './settings/accounts-settings';
@@ -43,6 +46,7 @@ const sections = [
     labelKey: 'review.review',
     Icon: CodePullRequestCheck,
   },
+  {id:'notifications',labelKey:'notifications.title',Icon:Bell},
   {
     id: 'accounts',
     labelKey: 'settings.accounts',
@@ -77,7 +81,7 @@ const iconButtonClassName =
 
 export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
   const { appSettings } = model;
-  const { dialog, section } = appSettings;
+  const { dialog, section, mobileSidebarSide } = appSettings;
 
   return (
     <>
@@ -118,7 +122,7 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
           <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
             <nav
               aria-label={t('settings.settingsSections')}
-              className="grid shrink-0 grid-cols-2 gap-1 border-border-default border-b bg-[var(--glass-control)] p-2 sm:flex sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3 min-[430px]:grid-cols-3"
+              className="grid max-h-[42%] shrink-0 grid-cols-2 overflow-y-auto sm:max-h-full gap-1 border-border-default border-b bg-[var(--glass-control)] p-2 sm:flex sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3 min-[430px]:grid-cols-3"
             >
               {sections
                 .filter(
@@ -171,6 +175,20 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
                       ))}
                     </select>
                   </label>
+                  {mobileSidebarSide && (
+                    <div className="glass-panel mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 font-semibold text-sm">
+                      <span aria-hidden>{t('settings.projectSidebar')}</span>
+                      <RadioToggle
+                        label={t('settings.projectSidebar')}
+                        value={mobileSidebarSide}
+                        options={[
+                          { value: 'left', label: t('settings.sidebarLeft') },
+                          { value: 'right', label: t('settings.sidebarRight') },
+                        ]}
+                        onChange={appSettings.setMobileSidebarSide}
+                      />
+                    </div>
+                  )}
                   <h3
                     id="settings-appearance"
                     className="font-semibold text-lg"
@@ -303,6 +321,7 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
 
               {section === 'review' && <ReviewSettings model={appSettings} />}
 
+              {section === 'notifications' && <NotificationSettings onNavigate={appSettings.close}/>}
               {section === 'accounts' && <AccountsSettings model={model} />}
 
               {section === 'localCopies' && (

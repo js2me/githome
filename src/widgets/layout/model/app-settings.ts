@@ -23,6 +23,7 @@ import {
   reviewMessageTextKey,
 } from '@/shared/lib/reviewed-files/message-settings';
 import {
+  appStorage,
   collapseRoutineDiscussionEventsKey,
   hideResolvedDiscussionThreadsKey,
   resolveOwnThreadsOnApprovalKey,
@@ -34,15 +35,24 @@ import {
   setCodeFont,
 } from '@/shared/lib/typography/model/code-font';
 import type { Globals } from '@/shared/model/globals';
+import { isMobileWorkbench } from '@/shared/ui/workbench/model/mobile-layout';
 import { AppUpdates } from './app-updates';
 import { AgentProxySettings } from './integrations/agent-proxy-settings';
 import { CloneDirectorySettings } from './integrations/clone-directory-settings';
 import { CodexCliSettings } from './integrations/codex-cli-settings';
 
+type SidebarSide = 'left' | 'right';
+
+const mobileSidebarSideKey = appStorage.key<SidebarSide>(
+  'mobile-sidebar-side',
+  'right',
+);
+
 export type SettingsSection =
   | 'appearance'
   | 'code'
   | 'review'
+  | 'notifications'
   | 'accounts'
   | 'localCopies'
   | 'integrations'
@@ -51,6 +61,9 @@ export type SettingsSection =
 export class AppSettings {
   readonly dialog = createRef<HTMLDialogElement>();
   @observable accessor section: SettingsSection = 'appearance';
+
+  @actionBound
+  close(){this.dialog.current?.close();}
 
   @actionBound
   setSection(section: SettingsSection) {
@@ -163,6 +176,17 @@ export class AppSettings {
   @actionBound
   setThemePreference(id: ThemePreference) {
     this.globals.stores.theme.setPreference(id);
+  }
+
+  @computed
+  get mobileSidebarSide(): SidebarSide | undefined {
+    if (!isMobileWorkbench()) return undefined;
+    return mobileSidebarSideKey.value === 'left' ? 'left' : 'right';
+  }
+
+  @actionBound
+  setMobileSidebarSide(side: SidebarSide) {
+    mobileSidebarSideKey.value = side;
   }
 
   @computed

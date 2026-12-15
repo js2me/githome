@@ -4,6 +4,7 @@ import type { AiTurnEvent, GitHomeAiApi } from "../src/shared/lib/ai/types";
 import type { AppUpdateState } from "../src/shared/lib/app-update/types";
 
 import type { LocalCloningApi } from "../src/shared/lib/local-copies/clone";
+import type { DesktopNotifications } from "../src/shared/lib/notifications/contracts";
 import type { LocalCopiesApi } from "../src/shared/lib/local-copies/types";
 
 const localCopies: LocalCopiesApi = {
@@ -33,6 +34,16 @@ contextBridge.exposeInMainWorld("githomeDesktop", {
       return () => ipcRenderer.removeListener("history:swipe", handler);
     },
   }),
+  notifications: {
+    getState: () => ipcRenderer.invoke("notifications:state"),
+    show: (message) => ipcRenderer.invoke("notifications:show", message),
+    takePending: () => ipcRenderer.invoke("notifications:take"),
+    subscribe: (listener) => {
+      const receive = () => listener();
+      ipcRenderer.on("notifications:pending", receive);
+      return () => ipcRenderer.removeListener("notifications:pending", receive);
+    },
+  } satisfies DesktopNotifications,
   systemLinks: {
     getState: () => ipcRenderer.invoke("system-links:state"),
     setEnabled: (enabled: boolean) => ipcRenderer.invoke("system-links:enable", enabled),

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkPipelineLoading } from './check-loading.mjs';
 
 export async function checkPipelineKeyboard({ page, base, check }) {
   const rows = '.pipeline-run .pipeline-open';
@@ -12,6 +13,7 @@ export async function checkPipelineKeyboard({ page, base, check }) {
   };
 
   try {
+    await checkPipelineLoading({ page, base, check });
     await page.setViewport({ width: 1280, height: 350 });
     await page.goto(`${base}/repository/1/pipelines`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.pipeline-run:nth-child(2) .pipeline-open', options);
@@ -44,7 +46,13 @@ export async function checkPipelineKeyboard({ page, base, check }) {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     assert.deepEqual(await animations(), ['none', 'none', 'none', 'none', 'none']);
     await page.emulateMediaFeatures([]);
-    await page.setViewport({ width: 390, height: 700 });
+    await page.setViewport({ width: 390, height: 700, hasTouch: true, isMobile: true });
+    await page.waitForSelector(overflow, options);
+    assert.ok(await page.evaluate(() => matchMedia('(pointer: coarse)').matches));
+    assert.deepEqual(await animations(), ['none', 'none', 'none', 'none', 'none']);
+    assert.equal(await page.$eval(runningOverflow, node => getComputedStyle(node, '::after').animationName),
+      'none');
+    check('running stages remain marked without continuous animation on touch screens', true);
     assert.ok(await page.$$eval(nodes, items => {
       const rects = items.map(item => item.getBoundingClientRect());
       return rects.every((rect, index) =>
@@ -52,6 +60,7 @@ export async function checkPipelineKeyboard({ page, base, check }) {
         (!index || rect.x > rects[index - 1].right));
     }), 'nodes should stay circular and horizontal on mobile');
     await page.setViewport({ width: 1280, height: 350 });
+    await page.waitForSelector(overflow, options);
     for (const selector of [chain, '.pipeline-run:nth-child(2) .pipeline-stage-chain']) {
       assert.deepEqual(await page.$$eval(`${selector} .pipeline-stage-chain-job`, items =>
         items.map(item => [item.textContent.trim(), item.style.color])),

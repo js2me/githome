@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 import { swipeHistory } from './history-gestures.mjs';
 import { mockProxy } from './mock-proxy.mjs';
+import { assertProjectSidebar } from './workspace/project-sidebar.mjs';
 
 const base = process.env.BASE ?? 'http://localhost:1420';
 const browser = await puppeteer.launch({
@@ -1008,6 +1009,36 @@ try {
   await runFileAction('Copy path');
   assert.equal(await page.evaluate(() => window.copiedFileValue), 'docs/guide.md');
   assert.equal(await page.$eval(fileMenu, el => el.parentElement.open), false);
+
+  stage = 'change the mobile project sidebar side and keep it after reload and rotation';
+  await assertProjectSidebar(page, 'top');
+  await page.tap('.workbench-sections button[title="Pipelines"]');
+  await page.waitForSelector('main [aria-labelledby="pipelines-heading"]');
+  await assertProjectSidebar(page, 'right');
+  const settingsTrigger = '.workbench-toolbar button[aria-label="Settings"]';
+  const sidebarOption = side => `dialog[open] input[type="radio"][value="${side}"]`;
+  const switchSidebar = async (from, to) => {
+    await page.tap(settingsTrigger);
+    await page.waitForSelector(`${sidebarOption(from)}:checked`);
+    await page.tap(`dialog[open] label:has(input[value="${to}"])`);
+    await page.waitForSelector(`${sidebarOption(to)}:checked`);
+    await assertProjectSidebar(page, to);
+    await page.keyboard.press('Escape');
+  };
+  await switchSidebar('right', 'left');
+  await page.reload();
+  await assertProjectSidebar(page, 'left');
+  await page.setViewport({ width: 844, height: 390, isLandscape: true, isMobile: true, hasTouch: true });
+  await assertProjectSidebar(page, 'left');
+  await switchSidebar('left', 'right');
+
+  stage = 'keep the project sidebar on the left in a narrow desktop window';
+  await page.setViewport({ width: 390, height: 844 });
+  await page.waitForSelector('.workbench-header');
+  await assertProjectSidebar(page, 'left');
+  await page.click(settingsTrigger);
+  await page.waitForSelector('dialog[open] #settings-appearance');
+  assert.equal(await page.$(sidebarOption('right')), null);
   assert.deepEqual(writes.filter(({ id, token }) => token !== `token-${id}`), []);
   assert.deepEqual(errors, []);
 

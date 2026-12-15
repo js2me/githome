@@ -11,16 +11,23 @@ import {
 } from '../../../../client';
 import type {
   GitLabMergeRequestDiscussionSummary,
+  GitLabMergeRequestStatus,
   GitLabProjectDC,
 } from '../../../../data-contracts';
+import { getMergeRequestStatuses } from '../../metadata/get-merge-request-statuses';
 import { getMergeRequestDiscussions } from './get-merge-request-discussions';
 
 type SummariesByIid = Partial<
   Record<number, GitLabMergeRequestDiscussionSummary>
 >;
+type StatusesByIid = Partial<Record<number, GitLabMergeRequestStatus>>;
+type Project = Pick<GitLabProjectDC, 'id'> & { path_with_namespace?: string };
 
 interface CountNode {
   iid: string;
+  state?: string;
+  draft?: boolean;
+  detailedMergeStatus?: string | null;
   resolvableDiscussionsCount: number | null;
   resolvedDiscussionsCount: number | null;
 }
@@ -34,11 +41,14 @@ interface CountsResponse {
   } | null;
 }
 
-const countsQuery = `
+const countsQuery = (includeStatus: boolean) => `
   query MergeRequestDiscussionSummaries($projectPath: ID!, $iids: [String!]!, $first: Int!, $after: String) {
     project(fullPath: $projectPath) {
       mergeRequests(iids: $iids, first: $first, after: $after) {
-        nodes { iid resolvableDiscussionsCount resolvedDiscussionsCount }
+        nodes {
+          iid resolvableDiscussionsCount resolvedDiscussionsCount
+          ${includeStatus ? 'state draft detailedMergeStatus' : ''}
+        }
         pageInfo { hasNextPage endCursor }
       }
     }
@@ -46,24 +56,26 @@ const countsQuery = `
 `;
 
 const unsupportedConnections = new WeakSet<GitLabConnection>();
+const unsupportedStatus = new WeakSet<GitLabConnection>();
 const countFields = new Set([
   'resolvableDiscussionsCount',
   'resolvedDiscussionsCount',
 ]);
+const statusFields = new Set(['state', 'draft', 'detailedMergeStatus']);
 const missingFieldMessage =
   /^(?:Field ['"](\w+)['"] doesn't exist on type|Cannot query field ['"](\w+)['"] on type) ['"]MergeRequest['"]/;
 
-const countsUnsupported = (error: unknown) =>
+const fieldsUnsupported = (error: unknown, fields: Set<string>) =>
   error instanceof GitLabGraphqlError &&
   error.errors.every(({ extensions, message }) => {
     if (extensions?.code === 'undefinedField' && extensions.fieldName) {
       return (
         extensions.typeName === 'MergeRequest' &&
-        countFields.has(extensions.fieldName)
+        fields.has(extensions.fieldName)
       );
     }
     const match = missingFieldMessage.exec(message);
-    return Boolean(match && countFields.has(match[1] || match[2]));
+    return Boolean(match && fields.has(match[1] || match[2]));
   });
 
 const loadCountPage = async (
@@ -71,6 +83,7 @@ const loadCountPage = async (
   projectPath: string,
   iids: number[],
   summaries: SummariesByIid,
+  statuses: StatusesByIid | undefined,
   signal?: AbortSignal,
 ) => {
   const ids = iids.map(String);
@@ -81,13 +94,20 @@ const loadCountPage = async (
     signal?.throwIfAborted();
     const data: CountsResponse = await gitlabGraphql<CountsResponse>(
       connection,
-      countsQuery,
+      countsQuery(Boolean(statuses)),
       { projectPath, iids: ids, first: ids.length, after },
       signal,
     );
     const page = data.project?.mergeRequests;
     for (const node of page?.nodes ?? []) {
       if (!node || !ids.includes(node.iid)) continue;
+      if (statuses && node.state && typeof node.draft === 'boolean') {
+        statuses[Number(node.iid)] = {
+          state: node.state.toLowerCase(),
+          draft: node.draft,
+          detailed_merge_status: node.detailedMergeStatus?.toLowerCase(),
+        };
+      }
       const total = node.resolvableDiscussionsCount;
       const resolved = node.resolvedDiscussionsCount;
       if (
@@ -151,11 +171,12 @@ const loadRestSummary = async (
   }
 };
 
-export const getMergeRequestDiscussionSummaries = async (
+const loadSummaries = async (
   connection: GitLabConnection,
-  project: Pick<GitLabProjectDC, 'id'> & { path_with_namespace?: string },
+  project: Project,
   mergeRequestIids: readonly number[],
   signal?: AbortSignal,
+  statuses?: StatusesByIid,
 ): Promise<SummariesByIid> => {
   signal?.throwIfAborted();
   const summaries: SummariesByIid = {};
@@ -168,13 +189,18 @@ export const getMergeRequestDiscussionSummaries = async (
           project.path_with_namespace,
           iids.slice(i, i + 100),
           summaries,
+          statuses,
           signal,
         );
       }
       signal?.throwIfAborted();
       return summaries;
     } catch (error) {
-      if (!countsUnsupported(error)) throw error;
+      if (statuses && fieldsUnsupported(error, statusFields)) {
+        unsupportedStatus.add(connection);
+        return loadSummaries(connection, project, iids, signal);
+      }
+      if (!fieldsUnsupported(error, countFields)) throw error;
       unsupportedConnections.add(connection);
     }
   }
@@ -193,3 +219,43 @@ export const getMergeRequestDiscussionSummaries = async (
   signal?.throwIfAborted();
   return summaries;
 };
+
+export const getMergeRequestDiscussionSummaries = (
+  connection: GitLabConnection,
+  project: Project,
+  iids: readonly number[],
+  signal?: AbortSignal,
+) => loadSummaries(connection, project, iids, signal);
+
+// The workspace needs the MR state as well as discussion counts. Read both
+// in the same project query, including for tabs that have never been visited.
+export async function getWorkspaceMergeRequestSummaries(
+  connection: GitLabConnection,
+  project: Project,
+  iids: readonly number[],
+  signal: AbortSignal,
+) {
+  const statuses: StatusesByIid = {};
+  const discussions = await loadSummaries(
+    connection,
+    project,
+    iids,
+    signal,
+    unsupportedStatus.has(connection) ? undefined : statuses,
+  );
+  if (
+    !project.path_with_namespace ||
+    unsupportedConnections.has(connection) ||
+    unsupportedStatus.has(connection)
+  ) {
+    try {
+      Object.assign(
+        statuses,
+        await getMergeRequestStatuses(connection, project.id, iids, signal),
+      );
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
+  return { statuses, discussions };
+}

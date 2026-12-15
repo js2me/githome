@@ -1,12 +1,15 @@
 import { observer } from 'mobx-react-lite';
 import { useViewModel } from 'mobx-view-model-react';
+import {RepositoryNotifications} from '@/features/notifications/repository/ui';
+import {SectionTabs} from './components/section-tabs';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { ProtectionPanel } from './components/protection-panel';
 
 export const ProjectSettingsPage = observer(function ProjectSettingsPage() {
-  const { globals } = useViewModel<RepositoryPageVM>();
+  const repository = useViewModel<RepositoryPageVM>();
+  const {globals}=repository;
   const connection = globals.stores.settings.activeConnection;
   const projectId = Number(globals.routes.projectSettings.params?.projectId);
   if (!connection)
@@ -17,9 +20,14 @@ export const ProjectSettingsPage = observer(function ProjectSettingsPage() {
         {t('repository.couldNotLoadTheRepository')}
       </StatusMessage>
     );
+  const key = `${connection.id}/${connection.credentialsRevision ?? ''}/${projectId}`;
+  if(repository.notificationSettingsOpen) return <div className="flex w-full min-w-0 flex-col items-start gap-4">
+    <SectionTabs model={repository}/>
+    <div className="w-full min-w-0"><RepositoryNotifications key={key} projectId={projectId}/></div>
+  </div>;
   return (
     <ProtectionPanel
-      key={`${connection.id}/${connection.credentialsRevision ?? ''}/${projectId}`}
+      key={key}
       scope={{ connection, projectId }}
     />
   );

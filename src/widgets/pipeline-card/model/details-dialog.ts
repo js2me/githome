@@ -44,6 +44,8 @@ interface PipelineDetailsDialogProps {
   jobLogSource?: JobLogSource;
   projectPath?: string;
   pipelineId: number;
+  linkedJobId?: number;
+  onLinkedJobClose?: () => void;
   pipeline?: { status?: string; ref?: string; web_url?: string; sha?: string };
   kindLabel?: string;
   manager?: { heading: string; history: ReactNode };
@@ -485,6 +487,12 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
     this.selectedAttemptId = null;
   }
 
+  @actionBound
+  handleJobClose() {
+    this.clearJobSelection();
+    this.payload.onLinkedJobClose?.();
+  }
+
   closeJob = () => this.jobDialog.current?.close();
 
   private focusJobFilter(input: HTMLInputElement | null) {
@@ -579,6 +587,15 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
         if (this.payload.manager) dialog.show();
         else dialog.showModal();
         this.closeButton.current?.focus({ preventScroll: true });
+      },
+      { fireImmediately: true, signal: this.unmountSignal },
+    );
+    reaction(
+      () => this.payload.linkedJobId,
+      (id) => {
+        if (id) this.related.reset();
+        this.selectedJobId = id ?? null;
+        this.selectedAttemptId = id ?? null;
       },
       { fireImmediately: true, signal: this.unmountSignal },
     );

@@ -1,4 +1,8 @@
-import { environmentManager, isServer } from '@tanstack/query-core';
+import {
+  environmentManager,
+  focusManager,
+  isServer,
+} from '@tanstack/query-core';
 import { observable, runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -6,6 +10,7 @@ import type { Workspace } from '@/features/workspace-navigation/model/workspace'
 import type { MergeRequestNavItem } from '@/features/workspace-navigation/model/workspace-tab';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab/data-contracts';
 import { getMergeRequestDetail } from '@/shared/api/gitlab/endpoints/merge-requests/get-merge-request-detail';
+import { isMobileWorkbench } from '@/shared/ui/workbench/model/mobile-layout';
 import { TabCommitUpdates } from './tab-commit-updates';
 
 vi.mock(
@@ -15,17 +20,23 @@ vi.mock(
   }),
 );
 
-const lifecycle = new AbortController();
+vi.mock('@/shared/ui/workbench/model/mobile-layout', () => ({
+  isMobileWorkbench: vi.fn(() => false),
+}));
+
+let lifecycle: AbortController;
 
 afterEach(() => {
   lifecycle.abort();
   queryClient.clear();
+  focusManager.setFocused(undefined);
   environmentManager.setIsServer(() => isServer);
   vi.useRealTimers();
   vi.resetAllMocks();
 });
 
-it('polls open tabs, ignores metadata and failures, and clears notices on visit', async () => {
+function setup() {
+  lifecycle = new AbortController();
   vi.useFakeTimers();
   environmentManager.setIsServer(() => false);
   const account = {
@@ -56,6 +67,11 @@ it('polls open tabs, ignores metadata and failures, and clears notices on visit'
       forge: { activeItemId: null },
     },
   } as unknown as Workspace;
+  return { workspace, mergeRequests, navTree, tab };
+}
+
+it('polls open tabs, ignores metadata and failures, and clears notices on visit', async () => {
+  const { workspace, mergeRequests, navTree, tab } = setup();
   let head = 'first';
   let title = 'Initial title';
   let unavailable = false;
@@ -105,4 +121,36 @@ it('polls open tabs, ignores metadata and failures, and clears notices on visit'
   lifecycle.abort();
   await vi.advanceTimersByTimeAsync(60_000);
   expect(fetchDetail).not.toHaveBeenCalled();
+});
+
+it('only watches the visible mobile review and suspends polling while hidden', async () => {
+  const { workspace, mergeRequests } = setup();
+  const mobile = observable.box(true);
+  vi.mocked(isMobileWorkbench).mockImplementation(() => mobile.get());
+  const fetchDetail = vi.mocked(getMergeRequestDetail);
+  fetchDetail.mockResolvedValue({ sha: 'head' } as GitLabMergeRequestDC);
+  const calls = () => fetchDetail.mock.calls.map((call) => call[2]);
+
+  runInAction(() => {
+    mergeRequests.activeItemId = 'pipelines';
+  });
+  new TabCommitUpdates().connect(workspace, lifecycle.signal);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(calls()).toEqual([]);
+
+  runInAction(() => {
+    mergeRequests.activeItemId = '2';
+  });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(calls()).toEqual([2, 2]);
+  focusManager.setFocused(false);
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(calls()).toEqual([2, 2]);
+  focusManager.setFocused(true);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(calls()).toEqual([2, 2, 2]);
+
+  runInAction(() => mobile.set(false));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(calls()).toEqual([2, 2, 2, 1]);
 });

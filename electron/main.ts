@@ -12,6 +12,7 @@ import {
   isSupportedGitlabLink,
 } from "./system-links/arguments";
 import { setupLocalCopies } from "./local-copies/ipc";
+import { setupNotifications } from "./notifications/ipc";
 import { setupSystemLinks } from "./system-links/ipc";
 import { createLinkPlatform } from "./system-links/platform";
 import { SystemLinkRouter } from "./system-links/router";
@@ -195,6 +196,12 @@ if (gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
+    if (process.platform === "win32") app.setAppUserModelId("com.js2me.githome");
+    setupNotifications(
+      () => mainWindow,
+      () => appOrigin,
+      () => ensureWindow().then(focusWindow),
+    );
     if (app.isPackaged && process.platform === "win32" && !app.isDefaultProtocolClient("githome")) {
       app.setAsDefaultProtocolClient("githome");
     }

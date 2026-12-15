@@ -2,6 +2,7 @@ import { observer } from 'mobx-react-lite';
 import type { CSSProperties } from 'react';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import type { PipelineStageSummary } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-summary';
+import { t } from '@/shared/lib/i18n';
 import {
   buildRunStageChain,
   buildStageStatusChain,
@@ -51,10 +52,10 @@ const hasRunningJobs = (segments: Segments) =>
   segments.some(({ tone }) => tone === 'running');
 
 const nodeClass =
-  'pipeline-stage-chain-node motion-safe:data-[running]:after:animate-ping';
+  'pipeline-stage-chain-node motion-safe:not-pointer-coarse:data-[running]:after:animate-ping';
 
 interface Props {
-  summary: PipelineStageSummary;
+  summary: PipelineStageSummary | undefined;
   statusId: string;
   status?: string;
   size?: 's' | 'm';
@@ -62,6 +63,21 @@ interface Props {
 
 export const PipelineStageChain = observer(
   ({ summary, statusId, status, size = 'm' }: Props) => {
+    if (!summary) {
+      return (
+        <span className="pipeline-stage-chain" data-size={size} aria-busy>
+          <span className="sr-only" id={statusId}>
+            {status && `${pipelineStatusLabel(status)} · `}
+            {t('pipelines.loadingJobs')}
+          </span>
+          <span className="pipeline-stage-chain-nodes" aria-hidden>
+            {[1, 2, 3, 4].map((key) => (
+              <span key={key} className="pipeline-stage-chain-node" />
+            ))}
+          </span>
+        </span>
+      );
+    }
     const { stages, overflow, jobLabel } =
       'jobs' in summary
         ? buildRunStageChain(summary.jobs, summary.stageOrder)

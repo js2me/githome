@@ -26,8 +26,35 @@
   font-weight: 400;
 }
 
-[data-mobile] .workspace-tree .workspace-tree-statuses {
-  flex-wrap: wrap;
+/* Keep the label the same width as review data arrives or changes. */
+[data-mobile] .workspace-tree-label:has(.workspace-tree-statuses) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+}
+
+[data-mobile] .workspace-tree-statuses {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / -1;
+  grid-template: repeat(2, 14px) / repeat(2, 14px);
+  gap: 6px;
+}
+
+[data-mobile] .workspace-tree-statuses [data-status="state"] {
+  grid-area: 1 / 1;
+}
+
+[data-mobile] .workspace-tree-statuses [data-status="changes"] {
+  grid-area: 1 / 2;
+}
+
+[data-mobile] .workspace-tree-statuses [data-status="approval"] {
+  grid-area: 2 / 1;
+}
+
+[data-mobile] .workspace-tree-statuses [data-status="discussions"] {
+  grid-area: 2 / 2;
 }
 
 [data-mobile] .workspace-tree .workspace-tree-children {
@@ -50,22 +77,16 @@
   flex: none;
 }
 
-.workspace-tab-list [aria-current] {
-  font-weight: 600;
-}
-
 .workspace-tab-list [data-workbench-option] .workspace-tree-label {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 6px;
+  grid-template-rows: auto auto;
 }
 
 .workspace-tab-list .workspace-tree-title {
   display: -webkit-box;
-  grid-column: 1 / -1;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   font-size: 15px;
+  font-weight: 500;
 }
 
 .workspace-tab-details {

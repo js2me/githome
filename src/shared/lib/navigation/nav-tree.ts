@@ -67,6 +67,15 @@ export class NavTreeStore {
   }
 
   @actionBound
+  updateItems(update: (item: NavTreeItem) => NavTreeItem) {
+    const snapshot = this.snapshot;
+    const items = snapshot.items.map(update);
+    if (items.some((item, index) => item !== snapshot.items[index])) {
+      navTreeKey.value = { ...snapshot, items };
+    }
+  }
+
+  @actionBound
   removeItem(itemId: string) {
     this.removeItems(new Set([itemId]));
   }

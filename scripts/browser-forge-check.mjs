@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 import { mockProxy } from './browser/mock-proxy.mjs';
+import { assertProjectSidebar } from './browser/workspace/project-sidebar.mjs';
 
 const authFor = (provider, token) => provider === 'github'
   ? `Bearer ${token}`
@@ -593,10 +594,13 @@ try {
       await page.waitForSelector(filesTree, { hidden: true });
       await page.locator(findInFile).click();
       await page.waitForSelector('main input[aria-label="Find in file"]', { visible: true });
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      await page.setViewport({ width: 1440, height: 900 });
+      await assertProjectSidebar(page, 'top');
       console.log('✓ GitHub Files: shared tree, branch and commit pickers, remote search and deep links');
       await byText('//nav[contains(@class,"workbench-sections")]//button', 'Pull requests').click();
+      await page.waitForSelector('main input[name="q"]');
+      await assertProjectSidebar(page, 'right');
+      await page.setViewport({ width: 1440, height: 900 });
+      await assertProjectSidebar(page, 'left');
       const search = page.locator('main input[name="q"]');
       await search.fill('Common review');
       await page.keyboard.press('Enter');

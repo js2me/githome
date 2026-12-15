@@ -1,11 +1,11 @@
 import { actionBound, computed, observable } from 'mobx';
+import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import {
-  buildWorkspaceTree,
+  isForgePullRequestNavItem,
   isMergeRequestNavItem,
   isWorkspaceTab,
-  WorkspaceVM,
-} from '@/features/workspace-navigation';
-import { isForgePullRequestNavItem } from '@/features/workspace-navigation/model/workspace-tab';
+} from '@/features/workspace-navigation/model/workspace-tab';
+import { buildWorkspaceTree } from '@/features/workspace-navigation/model/workspace-tree';
 import { WorkbenchPickerModel } from '@/shared/ui/workbench/model/picker';
 import { createWorkspaceReviewQuery } from './review-query';
 import {
@@ -16,11 +16,10 @@ import {
 export class WorkspacePickerVM extends WorkspaceVM {
   readonly picker = new WorkbenchPickerModel();
   readonly collapsed = observable.set<string>();
-  private readonly reviews = createWorkspaceReviewQuery(
-    this.globals,
+  readonly reviewFor = createWorkspaceReviewQuery(
+    this.globals.stores,
     this.unmountSignal,
-    () =>
-      this.picker.expanded ? this.items.filter(isMergeRequestNavItem) : [],
+    () => this.picker.expanded,
   );
 
   @computed
@@ -75,10 +74,6 @@ export class WorkspacePickerVM extends WorkspaceVM {
       groups: this.globals.stores.navTree.groups,
       items: this.treeItems,
     });
-  }
-
-  reviewFor(itemId: string) {
-    return this.reviews.data?.[itemId];
   }
 
   @actionBound

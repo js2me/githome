@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { connectAgentProxyConnections } from '@/app/bootstrap/agent-proxy-connections';
 import { startOfflineCache } from '@/app/bootstrap/offline';
 import { connectAndroidBack } from '@/app/model/android-back';
+import {connectNotifications} from '@/app/model/notifications/connect';
 import { AppWorkspace } from '@/app/model/app-workspace';
 import { App } from '@/app/ui';
 import '@/app/styles.css';
@@ -17,6 +18,7 @@ syntaxHighlighter.preload();
 
 void startOfflineCache().then((offline) => {
   const workspace = new AppWorkspace(offline);
+  const disconnectNotifications = connectNotifications(workspace);
   const disconnectScheduledPlays = connectScheduledPlays(
     workspace.stores.settings,
   );
@@ -46,6 +48,7 @@ void startOfflineCache().then((offline) => {
     : undefined;
   import.meta.hot?.dispose(() => {
     disconnectTypography();
+    disconnectNotifications();
     disconnectScheduledPlays?.();
     disconnectAgentProxy?.();
     disconnectHistoryShortcuts();

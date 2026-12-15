@@ -92,7 +92,7 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
       )}
       {selectedPipeline && (
         <RunDetails
-          key={selectedPipeline.id}
+          key={`${model.globals.stores.settings.activeId}/${selectedPipeline.project_id}/${selectedPipeline.id}`}
           model={model}
           run={selectedPipeline}
         />

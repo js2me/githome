@@ -8,17 +8,17 @@ import {
   CommentDot,
   Pencil,
 } from '@gravity-ui/icons';
-import type { MergeRequestNavItem } from '@/features/workspace-navigation';
+import type { MergeRequestStatus } from '@/features/workspace-navigation/model/workspace-tab';
+import type { WorkspaceReview } from '@/shared/api/gitlab/queries/merge-requests/review/workspace';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import type { WorkspaceReview } from '../../../../model/workspace/review-query';
 
 export function WorkspaceMrStatuses({
   status,
   review,
   compact,
 }: {
-  status?: MergeRequestNavItem['payload']['status'];
+  status?: MergeRequestStatus;
   review?: WorkspaceReview;
   compact?: boolean;
 }) {
@@ -27,18 +27,21 @@ export function WorkspaceMrStatuses({
   const attention = 'text-amber-700 dark:text-amber-300';
   if (status?.state === 'merged') {
     badges.push({
+      slot: 'state',
       Icon: CodeMerge,
       label: t('review.merged'),
       color: 'text-brand',
     });
   } else if (status?.state === 'closed') {
     badges.push({
+      slot: 'state',
       Icon: CodePullRequestXmark,
       label: t('review.closed'),
       color: 'text-fg-muted',
     });
   } else if (status?.draft ?? status?.work_in_progress) {
     badges.push({
+      slot: 'state',
       Icon: CircleDashed,
       label: t('review.draft'),
       color: 'text-fg-muted',
@@ -48,6 +51,7 @@ export function WorkspaceMrStatuses({
     status?.detailed_merge_status === 'requested_changes';
   if (changesRequested) {
     badges.push({
+      slot: 'changes',
       Icon: Pencil,
       label: t('review.changesRequested'),
       color: attention,
@@ -57,6 +61,7 @@ export function WorkspaceMrStatuses({
   if (approval && (!compact || approval.approved || approval.count > 0)) {
     const approved = approval.approved && !changesRequested;
     badges.push({
+      slot: 'approval',
       Icon: approved ? CodePullRequestCheck : CodePullRequest,
       label: approved
         ? t('review.mergeRequestApprovedApprovals', { v1: approval.count })
@@ -67,6 +72,7 @@ export function WorkspaceMrStatuses({
   if (discussions && discussions.total > 0) {
     const resolved = discussions.resolved === discussions.total;
     badges.push({
+      slot: 'discussions',
       Icon: resolved ? CircleCheck : CommentDot,
       label: t('review.resolvedDiscussionsOf', {
         v1: discussions.resolved,
@@ -76,11 +82,15 @@ export function WorkspaceMrStatuses({
     });
   }
 
-  if (!badges.length) return null;
   return (
-    <span className="workspace-tree-statuses flex shrink-0 items-center gap-1.5">
-      {badges.map(({ Icon, label, color }) => (
-        <span key={label} title={label} className={cn('inline-flex', color)}>
+    <span className="workspace-tree-statuses flex shrink-0 items-center gap-1.5 empty:hidden">
+      {badges.map(({ Icon, label, color, slot }) => (
+        <span
+          key={slot}
+          data-status={slot}
+          title={label}
+          className={cn('inline-flex', color)}
+        >
           <Icon className="size-3.5" aria-hidden />
           <span className="sr-only">{label}</span>
         </span>

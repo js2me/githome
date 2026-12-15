@@ -18,6 +18,7 @@ import type { GitLabMergeRequestDC } from '@/shared/api/gitlab/data-contracts';
 import { getMergeRequestDetail } from '@/shared/api/gitlab/endpoints/merge-requests/get-merge-request-detail';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import { forgePullRequestKey } from '@/shared/lib/forge/keys';
+import { isMobileWorkbench } from '@/shared/ui/workbench/model/mobile-layout';
 
 const pollIntervalMs = 60_000;
 
@@ -31,7 +32,7 @@ function headQuery<T>(
         ...options,
         staleTime: 10_000,
         refetchInterval: pollIntervalMs,
-        refetchIntervalInBackground: true,
+        refetchIntervalInBackground: import.meta.env.VITE_ELECTRON === true,
         retry: false,
       });
       const initial = observer.getCurrentResult().data;
@@ -94,12 +95,17 @@ export class TabCommitUpdates {
 
     reaction(
       () => {
+        // The mobile footer shows only the current tab. Keep that review live
+        // without fetching every saved MR and PR for invisible badges.
+        const mobile = isMobileWorkbench();
+        const current = mobile ? activeId() : null;
         const accounts = new Map(settings.allConnections.map((a) => [a.id, a]));
         const targets = new Map<
           string,
           NonNullable<ReturnType<typeof tabQuery>>
         >();
         for (const item of navTree.items) {
+          if (mobile && item.id !== current) continue;
           if (!isMergeRequestNavItem(item) && !isForgePullRequestNavItem(item))
             continue;
           const account = accounts.get(item.payload.connectionId);

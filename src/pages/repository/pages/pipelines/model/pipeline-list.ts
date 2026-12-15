@@ -15,10 +15,8 @@ import type {
   GitLabProjectDC,
 } from '@/shared/api/gitlab';
 import { gitlabApi } from '@/shared/api/gitlab';
-import type { PipelineJobSummaries } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-job-summaries';
 import { createConnectionProfileQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import {
-  createPipelineJobSummariesQuery,
   createPipelineMergeRequestDetailsQuery,
   createPipelineUsersQuery,
   createProjectPipelinesQuery,
@@ -26,6 +24,7 @@ import {
 import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { FetchPageResult } from '@/shared/lib/query/create-infinite-fetch-query';
+import { createJobSummaries } from './job-summaries';
 
 export interface PipelineListParams {
   globals: Workspace;
@@ -172,34 +171,18 @@ export class PipelineList {
       },
     });
 
-    this.pipelineJobSummariesQuery = createPipelineJobSummariesQuery({
-      globals: params.globals,
-      abortSignal: params.abortSignal,
-      params: () => {
+    this.pipelineJobSummariesQuery = createJobSummaries(
+      params.abortSignal,
+      () => {
+        const connection = params.globals.stores.settings.activeConnection;
         const projectPath = params.project()?.path_with_namespace;
-        const pipelineIds = this.pipelines.map((run) => run.id);
         return params.globals.routes.pipelines.isOpened &&
-          projectPath &&
-          pipelineIds.length > 0
-          ? { projectPath, pipelineIds }
-          : false;
+          connection &&
+          projectPath
+          ? { connection, projectPath, runs: this.pipelines }
+          : null;
       },
-      queryOptions: {
-        refetchInterval: ({ state }) => {
-          if (state.error) return 60_000;
-          const active = this.pipelines.some((run) =>
-            isPipelineActive(run.status),
-          );
-          const data = state.data as PipelineJobSummaries | undefined;
-          return active ||
-            Object.values(data ?? {}).some((run) =>
-              run?.jobs.some((job) => isPipelineActive(job.status)),
-            )
-            ? 5000
-            : 30_000;
-        },
-      },
-    });
+    );
   }
 
   @computed
@@ -465,7 +448,7 @@ export class PipelineList {
 
       await Promise.all([
         this.pipelinesQuery.refetch(),
-        this.pipelineJobSummariesQuery.refetch(),
+        this.pipelineJobSummariesQuery.refetch(pipeline.id),
       ]);
     } catch (error) {
       runInAction(() => {

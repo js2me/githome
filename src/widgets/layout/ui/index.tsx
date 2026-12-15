@@ -49,7 +49,10 @@ export const Layout = withViewModel(
           onHome={onHome}
         />
         <RefreshNotice model={model.refreshShortcut} />
-        <div className="workbench-body">
+        <div
+          className="workbench-body"
+          data-sidebar-side={model.appSettings.mobileSidebarSide}
+        >
           {navigation}
           {!cloud && (
             <>

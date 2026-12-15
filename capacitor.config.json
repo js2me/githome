@@ -5,6 +5,11 @@
   "android": {
     "loggingBehavior": "none"
   },
+  "cordova": {
+    "preferences": {
+      "KeepRunning": "false"
+    }
+  },
   "plugins": {
     "SystemBars": {
       "initialViewportFitValueHint": "cover"

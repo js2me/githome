@@ -112,7 +112,7 @@ export const PipelineStatus = observer(
     const borderWidth = compact ? 'border' : 'border-2';
     const spinner = (
       <span
-        className={`size-full rounded-full border-current border-r-transparent motion-safe:animate-spin ${borderWidth}`}
+        className={`size-full rounded-full border-current border-r-transparent motion-safe:not-pointer-coarse:animate-spin ${borderWidth}`}
         aria-hidden
       />
     );
@@ -143,7 +143,7 @@ export const PipelineStatus = observer(
               <path d="M8 8l3 2" />
               <path
                 d="M8 8V3.5"
-                className="origin-center motion-safe:animate-[spin_12s_linear_infinite]"
+                className="origin-center motion-safe:not-pointer-coarse:animate-[spin_12s_linear_infinite]"
               />
               <circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />
             </svg>

@@ -91,7 +91,7 @@ export const RunRow = observer(({ model, run }: RunProps) => {
         )}
       </div>
       <div className="pipeline-status">
-        {summary?.jobs.length ? (
+        {summary?.jobs.length || model.isLoadingJobSummary(run.id) ? (
           <button
             className="relative flex max-w-full cursor-pointer rounded-sm"
             type="button"

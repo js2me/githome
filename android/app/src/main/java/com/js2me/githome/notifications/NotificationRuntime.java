@@ -1,0 +1,208 @@
+package com.js2me.githome.notifications;
+
+import android.content.Context;
+import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.os.SystemClock;
+import androidx.core.content.ContextCompat;
+import com.js2me.githome.storage.EncryptedFile;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Shared by the Capacitor plugin, scheduled job and optional foreground service. */
+final class NotificationRuntime {
+    private static NotificationRuntime instance;
+    private final Context context;
+    private final EncryptedFile file;
+    private NotificationBatch batch;
+    private GitLabRead active;
+    private Thread worker;
+    private Object owner;
+    private boolean fast;
+    private boolean readError;
+    private long started;
+
+    static synchronized NotificationRuntime get(Context context) {
+        if (instance == null) instance = new NotificationRuntime(context.getApplicationContext());
+        return instance;
+    }
+
+    private NotificationRuntime(Context context) {
+        this.context = context;
+        file = new EncryptedFile(context, "notifications");
+    }
+
+    synchronized boolean fast() {
+        return fast;
+    }
+
+    synchronized boolean hasErrors() {
+        if (readError) return true;
+        if (batch != null) for (var item : batch.items) if (item.failed) return true;
+        return false;
+    }
+
+    synchronized void sync(JSONArray items, JSONObject labels) throws Exception {
+        if (items.length() == 0 || !NotificationChannels.allowed(context, false)) {
+            disable();
+            return;
+        }
+        try {
+            restore();
+            var next = NotificationBatch.create(items, labels, batch);
+            NotificationChannels.configure(context, labels);
+            NotificationJob.schedule(context);
+            if (batch != null && batch.save().equals(next.save())) return;
+            cancel(null);
+            file.write(next.save());
+            batch = next;
+            started = 0;
+            if (fast) setFast(true);
+        } catch (Exception error) {
+            // Never leave older credentials active after a failed account change.
+            disable();
+            throw error;
+        }
+        start(this, null);
+    }
+
+    private void restore() throws Exception {
+        if (batch != null) return;
+        String saved = file.read();
+        if (saved != null) batch = NotificationBatch.restore(saved);
+    }
+
+    synchronized void disable() {
+        cancel(null);
+        batch = null;
+        readError = false;
+        file.delete();
+        NotificationJob.cancel(context);
+        setFast(false);
+        NotificationChannels.clear(context);
+    }
+
+    synchronized void setFast(boolean enabled) {
+        var service = new Intent(context, NotificationService.class);
+        if (enabled) {
+            if (batch == null || batch.items.isEmpty() || !NotificationChannels.allowed(context, true))
+                throw new IllegalStateException();
+            ContextCompat.startForegroundService(context, service);
+            fast = true;
+        } else {
+            fast = false;
+            context.stopService(service);
+        }
+    }
+
+    synchronized JSONObject serviceLabels() {
+        return fast && batch != null ? batch.labels : null;
+    }
+
+    synchronized void serviceStopped(NotificationService service) {
+        fast = false;
+        cancel(service);
+    }
+
+    synchronized void cancel(Object requester) {
+        if (active == null || (requester != null && requester != owner)) return;
+        worker.interrupt();
+        active.cancel();
+        active = null;
+        worker = null;
+        owner = null;
+    }
+
+    synchronized boolean start(Object requester, Runnable finished) {
+        if (active != null || (started != 0 && SystemClock.elapsedRealtime() - started < 55_000)) return false;
+        if (requester instanceof NotificationService && !fast) return false;
+        var read = new GitLabRead();
+        active = read;
+        owner = requester;
+        worker = new Thread(() -> {
+            try {
+                poll(read);
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            } catch (Exception error) {
+                synchronized (this) {
+                    if (read == active) readError = true;
+                }
+            } finally {
+                synchronized (this) {
+                    if (active == read) {
+                        active = null;
+                        worker = null;
+                        owner = null;
+                    }
+                }
+                if (finished != null && !Thread.currentThread().isInterrupted()) finished.run();
+            }
+        }, "GitHomeNotifications");
+        worker.start();
+        return true;
+    }
+
+    private String script() throws Exception {
+        try (var input = new InputStreamReader(context.getAssets().open("notifications.js"), StandardCharsets.UTF_8)) {
+            var source = new StringBuilder();
+            var buffer = new char[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) source.append(buffer, 0, count);
+            return source.toString();
+        }
+    }
+
+    private void poll(GitLabRead read) throws Exception {
+        NotificationBatch next;
+        synchronized (this) {
+            read.check();
+            restore();
+            if (batch == null || !NotificationChannels.allowed(context, false)) {
+                disable();
+                return;
+            }
+            if (context.getSystemService(ConnectivityManager.class).getActiveNetwork() == null) return;
+            started = SystemClock.elapsedRealtime();
+            next = NotificationBatch.restore(batch.save());
+        }
+
+        // HTTP never holds the runtime lock. Shutdown can disconnect an in-flight request
+        // and invalidate the entire pass, including any already collected messages.
+        var messages = new ArrayList<JSONObject>();
+        try (var reader = new NotificationReader(script())) {
+            String labels = next.labels.toString();
+            for (var item : next.items) {
+                read.check();
+                if (item.retryAt > System.currentTimeMillis()) continue;
+                try {
+                    var result = new JSONObject(reader.poll(item.subscription, item.snapshot, labels,
+                        path -> read.read(item.url, item.token, item.projectId, path)));
+                    item.snapshot = result.getJSONObject("snapshot").toString();
+                    item.retryAt = 0;
+                    item.failed = false;
+                    var changes = result.getJSONArray("messages");
+                    for (int i = 0; i < changes.length(); i++) messages.add(changes.getJSONObject(i));
+                } catch (Exception failure) {
+                    read.check();
+                    next.failed(item, failure);
+                }
+            }
+        }
+        synchronized (this) {
+            read.check();
+            if (active != read) return;
+            if (!NotificationChannels.allowed(context, false)) {
+                disable();
+                return;
+            }
+            file.write(next.save());
+            batch = next;
+            readError = false;
+            for (var message : messages) NotificationChannels.show(context, message);
+        }
+    }
+}

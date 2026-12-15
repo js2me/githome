@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import type { GitLabProjectDC } from '../../../../data-contracts';
-import { getMergeRequestDiscussionSummaries } from './get-merge-request-discussion-summaries';
+import {
+  getMergeRequestDiscussionSummaries,
+  getWorkspaceMergeRequestSummaries,
+} from './get-merge-request-discussion-summaries';
 
 const project = { id: 1, path_with_namespace: 'group/repo' } as GitLabProjectDC;
 const fetchMock = vi.fn<typeof fetch>();
@@ -46,6 +49,84 @@ describe('getMergeRequestDiscussionSummaries', () => {
     vi.stubGlobal('fetch', fetchMock);
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('includes workspace states with counts without requesting each MR', async () => {
+    fetchMock.mockResolvedValueOnce(
+      response([
+        {
+          ...node('7', 3, 1),
+          state: 'OPENED',
+          draft: true,
+          detailedMergeStatus: 'REQUESTED_CHANGES',
+        },
+        { ...node('8', null, null), state: 'merged', draft: false },
+        { ...node('9', 2, 2), state: 'closed', draft: false },
+      ]),
+    );
+    const result = await getWorkspaceMergeRequestSummaries(
+      connection,
+      project,
+      [7, 8, 7],
+      new AbortController().signal,
+    );
+    expect(result).toEqual({
+      statuses: {
+        7: {
+          state: 'opened',
+          draft: true,
+          detailed_merge_status: 'requested_changes',
+        },
+        8: { state: 'merged', draft: false },
+      },
+      discussions: { 7: { total: 3, resolved: 1 } },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const { query, variables } = JSON.parse(
+      String(fetchMock.mock.calls[0][1]?.body),
+    );
+    expect(query).toContain('state draft detailedMergeStatus');
+    expect(variables.iids).toEqual(['7', '8']);
+  });
+
+  it('uses a filtered project list if a server lacks workspace fields', async () => {
+    const error = {
+      message:
+        'Cannot query field "detailedMergeStatus" on type "MergeRequest"',
+    };
+    fetchMock
+      .mockResolvedValueOnce(json({ errors: [error] }, 400))
+      .mockResolvedValueOnce(response([node('1', 3, 2)]))
+      .mockResolvedValueOnce(
+        json([
+          { iid: 1, state: 'closed' },
+          { iid: 2, state: 'opened', work_in_progress: true },
+          { iid: 3, state: 'merged' },
+        ]),
+      );
+    const result = await getWorkspaceMergeRequestSummaries(
+      connection,
+      project,
+      [1, 2],
+      new AbortController().signal,
+    );
+    expect(result).toEqual({
+      statuses: {
+        1: { state: 'closed' },
+        2: { state: 'opened', work_in_progress: true },
+      },
+      discussions: { 1: { total: 3, resolved: 2 } },
+    });
+    expect(String(fetchMock.mock.calls[1][1]?.body)).not.toContain(
+      'detailedMergeStatus',
+    );
+    const url = new URL(
+      String(fetchMock.mock.calls[2][0]),
+      connection.gitlabUrl,
+    );
+    expect(url.pathname).toMatch(/\/projects\/1\/merge_requests$/);
+    expect(url.searchParams.getAll('iids[]')).toEqual(['1', '2']);
+    expect(url.searchParams.get('state')).toBe('all');
+  });
 
   it('reads exact counts in one request and omits inaccessible or incomplete rows', async () => {
     fetchMock.mockResolvedValue(

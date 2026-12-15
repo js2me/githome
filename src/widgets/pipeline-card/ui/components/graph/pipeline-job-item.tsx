@@ -86,7 +86,7 @@ export const PipelineJobItem = observer(
                     <path
                       className={
                         schedule.queued
-                          ? 'origin-center [animation-duration:3s] motion-safe:animate-spin'
+                          ? 'origin-center [animation-duration:3s] motion-safe:not-pointer-coarse:animate-spin'
                           : undefined
                       }
                       d="M8 8V4"

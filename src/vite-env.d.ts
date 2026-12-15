@@ -10,6 +10,7 @@ interface ImportMeta {
 }
 
 interface GithomeDesktopApi {
+  notifications?: import('./shared/lib/notifications/contracts').DesktopNotifications;
   localCloning?: import('./shared/lib/local-copies/clone').LocalCloningApi;
   localCopies?: import('./shared/lib/local-copies/types').LocalCopiesApi;
   platform: NodeJS.Platform;

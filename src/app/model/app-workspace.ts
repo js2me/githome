@@ -1,4 +1,6 @@
 import { compareShallow, reaction } from 'mobx';
+import { NotificationStore } from '@/entities/notifications/model/store';
+import { notificationPlatform } from '@/shared/lib/notifications/platform';
 import { Repository } from '@/entities/gitlab-repositories/model/repository';
 import { IssueNavAdapter } from '@/features/workspace-navigation/model/issues/issue-nav';
 import { MergeRequestNavAdapter } from '@/features/workspace-navigation/model/merge-requests/merge-request-nav';
@@ -25,6 +27,7 @@ export class AppWorkspace extends Router implements Workspace {
     settings: SettingsStore;
     navTree: NavTreeStore;
     repository: Repository;
+    notifications: NotificationStore;
     viewModels: VMStore;
     theme: ThemeManager;
   };
@@ -49,6 +52,7 @@ export class AppWorkspace extends Router implements Workspace {
       settings,
       navTree: new NavTreeStore(),
       repository: new Repository(settings),
+      notifications: new NotificationStore(settings,notificationPlatform()),
       viewModels: new VMStore(this),
       theme: new ThemeManager(),
     };

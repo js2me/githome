@@ -1,4 +1,8 @@
-import { onlineManager, type QueryClient } from '@tanstack/query-core';
+import {
+  focusManager,
+  onlineManager,
+  type QueryClient,
+} from '@tanstack/query-core';
 import { observable, runInAction } from 'mobx';
 import type { ForgeConnection } from '@/shared/api/forge/connection';
 import { isTransportError } from '@/shared/lib/query/transport-error';
@@ -31,7 +35,12 @@ export function watchConnection(client: QueryClient) {
   // Losing an upstream connection while Wi-Fi stays up produces no online event.
   // Retry only failed, observed reads. Never replay mutations or permission errors.
   const timer = setInterval(() => {
-    if (!onlineManager.isOnline()) return;
+    if (
+      !failures.size ||
+      !onlineManager.isOnline() ||
+      !focusManager.isFocused()
+    )
+      return;
     void client.refetchQueries(
       {
         type: 'active',

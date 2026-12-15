@@ -1,6 +1,10 @@
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import {
+  isAndroidInBackground,
+  waitForForeground,
+} from '@/shared/lib/query/foreground';
 
 interface GraphQLResponse<T> {
   data?: T;
@@ -261,6 +265,8 @@ export const gitlabGraphql = async <T>(
   variables?: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<T> => {
+  if (isAndroidInBackground() && /^\s*query\b/.test(query))
+    await waitForForeground(signal);
   const response = await fetch(
     resolveGitlabRequestUrl(connection.gitlabUrl, '/api/graphql'),
     {
@@ -329,6 +335,11 @@ export const gitlabFetch = async (
   signal?: AbortSignal,
   options?: Pick<RequestInit, 'cache' | 'method'>,
 ) => {
+  if (
+    isAndroidInBackground() &&
+    (!options?.method || options.method === 'GET' || options.method === 'HEAD')
+  )
+    await waitForForeground(signal);
   const response = await fetch(
     resolveGitlabRequestUrl(connection.gitlabUrl, `/api/v4${path}`),
     {

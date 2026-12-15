@@ -42,7 +42,14 @@ export interface GitLabGroupDC {
   visibility?: GitLabVisibility;
 }
 
-export interface GitLabMergeRequestDC {
+export interface GitLabMergeRequestStatus {
+  state: string;
+  draft?: boolean;
+  work_in_progress?: boolean;
+  detailed_merge_status?: string;
+}
+
+export interface GitLabMergeRequestDC extends GitLabMergeRequestStatus {
   project_id?: number;
   source_project_id?: number | null;
   id: number;
@@ -50,9 +57,6 @@ export interface GitLabMergeRequestDC {
   title: string;
   title_html?: string | null;
   web_url: string;
-  state: string;
-  draft?: boolean;
-  work_in_progress?: boolean;
   source_branch: string;
   sha?: string;
   target_branch: string;
@@ -63,7 +67,6 @@ export interface GitLabMergeRequestDC {
   description?: string | null;
   labels?: string[];
   merge_status?: string;
-  detailed_merge_status?: string;
   merge_when_pipeline_succeeds?: boolean;
   merge_error?: string | null;
   user?: { can_merge?: boolean };

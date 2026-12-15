@@ -1,4 +1,5 @@
 import {
+  focusManager,
   onlineManager,
   QueryClient,
   QueryObserver,
@@ -46,6 +47,10 @@ it('recovers active reads across a proxy outage and refreshes fresh data on reco
       connection.hasFailedReads({ ...account, credentialsRevision: 'rotated' }),
     ).toBe(false);
     expect(onlineManager.isOnline()).toBe(true);
+    focusManager.setFocused(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetch).toHaveBeenCalledOnce();
+    focusManager.setFocused(true);
     await vi.advanceTimersByTimeAsync(30000);
     expect(observer.getCurrentResult().data).toBe('new');
     expect(connection.hasFailedReads(account)).toBe(false);
@@ -61,6 +66,7 @@ it('recovers active reads across a proxy outage and refreshes fresh data on reco
     client.unmount();
     connection.dispose();
     onlineManager.setOnline(true);
+    focusManager.setFocused(undefined);
     vi.useRealTimers();
   }
 });

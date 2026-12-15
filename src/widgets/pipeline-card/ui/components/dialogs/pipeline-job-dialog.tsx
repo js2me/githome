@@ -54,7 +54,7 @@ export const PipelineJobDialog = observer(
       <GlassDialog
         ref={model.jobDialog}
         aria-labelledby={titleId}
-        onClose={model.clearJobSelection}
+        onClose={model.handleJobClose}
         className="pipeline-job-dialog max-h-none max-w-none overflow-hidden p-0 open:flex open:flex-col"
       >
         <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-[var(--glass-border)] border-b px-4 py-3 sm:flex sm:gap-3 sm:px-5 sm:py-4">

@@ -47,6 +47,14 @@
   flex-wrap: nowrap;
 }
 
+.pipeline-stage-chain[data-size="m"] .pipeline-stage-chain-nodes {
+  min-height: var(--stage-overflow-size);
+}
+
+.pipeline-stage-chain[aria-busy="true"] .pipeline-stage-chain-node {
+  box-shadow: inset 0 0 0 2px var(--stage-connector);
+}
+
 .pipeline-stage-chain-nodes {
   display: flex;
   flex-shrink: 0;
@@ -121,5 +129,11 @@
     background: color-mix(in oklab, var(--compact-stage-running) 55%, transparent);
     pointer-events: none;
     content: "";
+  }
+}
+
+@media (pointer: coarse) {
+  .pipeline-stage-chain-node[data-running]::after {
+    transform: scale(1.25);
   }
 }

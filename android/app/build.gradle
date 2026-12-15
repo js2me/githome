@@ -3,7 +3,26 @@ apply plugin: 'com.android.application'
 def releaseKeystore = System.getenv('GITHOME_ANDROID_KEYSTORE')
 def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 
+def notificationAssets = layout.buildDirectory.dir('generated/notificationAssets')
+def generateNotificationReader = tasks.register('generateNotificationReader', Exec) {
+    workingDir rootProject.projectDir.parentFile
+    inputs.files(
+        '../../scripts/android/notifications.mjs',
+        '../../src/app/model/notifications/android-session.ts',
+        '../../src/shared/lib/reviewed-files/note.ts',
+        '../../src/shared/api/gitlab/endpoints/notifications/read.ts',
+        fileTree('../../src/entities/notifications/model/monitor') { include '*.ts' },
+        '../../pnpm-lock.yaml'
+    )
+    outputs.dir notificationAssets
+    commandLine 'node', 'scripts/android/notifications.mjs', notificationAssets.get().asFile.absolutePath
+}
+
 android {
+    sourceSets {
+        main.assets.srcDir notificationAssets
+        test.resources.srcDir notificationAssets
+    }
     namespace = "com.js2me.githome"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
@@ -47,6 +66,8 @@ android {
     }
 }
 
+preBuild.dependsOn generateNotificationReader
+
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
@@ -59,6 +80,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation 'org.mozilla:rhino:1.7.15.1'
     implementation 'org.eclipse.jgit:org.eclipse.jgit:6.10.1.202505221210-r'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
     testImplementation "junit:junit:$junitVersion"

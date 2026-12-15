@@ -75,7 +75,12 @@ public class ScheduledPlayService extends Service {
             var queue = PlayStore.get(this);
             if (queue.active() && getSystemService(ConnectivityManager.class).getActiveNetwork() != null) {
                 wakeLock.acquire(60_000L);
-                queue.poll();
+                try {
+                    queue.poll();
+                } finally {
+                    // Let the device sleep between checks, including after transient failures.
+                    if (wakeLock.isHeld()) wakeLock.release();
+                }
             }
             if (!queue.active()) stopSelfResult(startId);
         } catch (Exception failure) {

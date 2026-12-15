@@ -39,6 +39,7 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
         ? CircleExclamation
         : null;
   const isActive = activeWorkspaceTabId(model.globals) === item.id;
+  const isMr = isMergeRequestNavItem(item);
   const title = workspaceTabTitle(item);
   const accounts = model.globals.stores.settings.connectionOptions;
   const account =
@@ -73,8 +74,7 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
           <WorkspaceTabIcon
             item={item}
             agentBusy={
-              isMergeRequestNavItem(item) &&
-              model.globals.navigation.mergeRequests.isChatBusy(item.id)
+              isMr && model.globals.navigation.mergeRequests.isChatBusy(item.id)
             }
           />
         ) : (
@@ -85,11 +85,11 @@ export const WorkspaceItemRow = observer(function WorkspaceItemRow({
             {isList ? title : label}
           </span>
           {details && <span className="workspace-tab-details">{details}</span>}
-          {isMergeRequestNavItem(item) && (
+          {isMr && (
             <WorkspaceMrStatuses
               compact={isList}
               status={item.payload.status}
-              review={model.reviewFor(item.id)}
+              review={model.reviewFor(item)}
             />
           )}
         </span>

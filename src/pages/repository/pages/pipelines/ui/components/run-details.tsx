@@ -1,9 +1,9 @@
 import { observer } from 'mobx-react-lite';
-import { durationLabel } from '@/entities/gitlab-pipelines';
+import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
-import { PipelineDetailsDialog } from '@/widgets/pipeline-card';
+import { PipelineDetailsDialog } from '@/widgets/pipeline-card/ui/components/dialogs/pipeline-details-dialog';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
 import { DateTime } from './date-time';
 import { MergeRequestLink } from './links/merge-request-link';
@@ -28,6 +28,8 @@ export const RunDetails = observer(({ model, run }: RunProps) => {
       onRefresh={model.refreshDetails}
       refreshing={model.jobs.isFetching}
       pipelineId={run.id}
+      linkedJobId={model.linkedJobId}
+      onLinkedJobClose={model.clearLinkedJob}
       pipeline={run}
       jobs={model.jobs.data ?? []}
       loading={model.jobs.isLoading}
