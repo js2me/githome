@@ -11,7 +11,7 @@
   "notifications.test": "发送测试通知",
   "notifications.sample": "来自 GitHome 的测试通知",
   "notifications.fast": "频繁检查",
-  "notifications.fastHelp": "Android 通常每隔 15 分钟或更久检查一次。有订阅时，可改为每分钟检查一次。通知栏会常驻 GitHome 图标，耗电量也会增加。",
+  "notifications.fastHelp": "GitHome 打开时每分钟检查一次订阅。在后台，Android 通常每隔 15 分钟或更久检查一次。开启每分钟后台检查后，通知栏会常驻 GitHome 图标，耗电量也会增加。",
   "notifications.fastDescription": "GitHome 每分钟检查一次订阅。",
   "notifications.stop": "停止频繁检查",
   "notifications.fastBlocked": "Android 已停用“频繁检查”通知渠道。仍可按计划检查。",

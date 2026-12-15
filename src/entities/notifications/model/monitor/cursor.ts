@@ -10,7 +10,10 @@ export function createdSince(
   id: number,
 ) {
   const at = Date.parse(created ?? '');
-  return Number.isFinite(at) ? at > cursor.time : id > cursor.highest;
+  // The HTTP Date cursor is only precise to a second. A new ID can share it.
+  return Number.isFinite(at) && at !== cursor.time
+    ? at > cursor.time
+    : id > cursor.highest;
 }
 
 // Keep active items plus a bounded history for reopened MRs and pipeline retries.

@@ -71,6 +71,8 @@ export async function mockGitLab(page) {
     if (path === '/user') return send(user);
     if (path.endsWith('/api/graphql')) return send({ data: { project: null } });
     if (path === '/projects/77') return send(project);
+    if (path === `/projects/77/repository/commits/${pipeline.sha}`)
+      return send({ id: pipeline.sha, title: 'Publish changes', message: 'Publish changes\n\nDetails' });
     if (path === '/projects/77/pipelines') return send([pipeline]);
     if (path === '/projects/77/pipelines/101') return send({ ...pipeline, tag: false });
     if (path === '/projects/77/pipelines/101/jobs') return send([job]);

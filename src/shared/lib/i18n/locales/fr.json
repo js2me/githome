@@ -11,7 +11,7 @@
   "notifications.test": "Envoyer un test",
   "notifications.sample": "Notification de test de GitHome",
   "notifications.fast": "Vérifications fréquentes",
-  "notifications.fastHelp": "Android vérifie normalement les événements toutes les 15 minutes ou plus. Avec un abonnement, vous pouvez les vérifier chaque minute. Une notification GitHome reste visible et la batterie se décharge plus vite.",
+  "notifications.fastHelp": "GitHome vérifie vos abonnements chaque minute quand l’application est ouverte. En arrière-plan, Android les vérifie toutes les 15 minutes ou moins souvent. Si vous activez la vérification chaque minute en arrière-plan, une notification GitHome reste visible et la batterie se décharge plus vite.",
   "notifications.fastDescription": "GitHome vérifie vos abonnements chaque minute.",
   "notifications.stop": "Arrêter les vérifications fréquentes",
   "notifications.fastBlocked": "Android a bloqué le canal des vérifications fréquentes. Les vérifications planifiées restent disponibles.",

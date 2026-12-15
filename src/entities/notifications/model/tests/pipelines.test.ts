@@ -26,6 +26,54 @@ it('does not issue any reads without selected events', () => {
   expect(collect({}, {}, [])).toEqual({ changes: [], snapshot: {}, urls: [] });
 });
 
+it('reports short-lived pipelines once even after a long gap between checks', () => {
+  const config = { rules: [{ ...rule, source: 'all' as const }] };
+  const first = collect(config, {}, [
+    { data: [{ ...pipeline, status: 'success' }] },
+  ]);
+  const statuses = [
+    'success',
+    'failed',
+    'canceled',
+    'blocked',
+    'manual',
+    'skipped',
+  ];
+  const recent = statuses.map((status, i) => ({
+    ...pipeline,
+    id: 11 + i,
+    created_at: at(3),
+    updated_at: at(30),
+    status,
+  }));
+  const data = [
+    ...recent,
+    { ...pipeline, id: 19, created_at: at(5), status: 'created' },
+  ];
+  const next = collect(config, first.snapshot, [{ data }], now + 1800_000);
+  expect(next.changes.map((item) => item.labels[0])).toEqual(statuses);
+  expect(collect(config, next.snapshot, [{ data }]).changes).toEqual([]);
+});
+
+it('uses the creation boundary and recent completions without replaying older runs as starts', () => {
+  const rules: CiRule[] = [{ ...rule, source: 'all', events: ['failed'] }];
+  const first = collect({ rules }, {}, [{ data: [pipeline] }]);
+  const failed = { ...pipeline, status: 'failed' };
+  const data = [
+    { ...failed, id: 11, created_at: at(0), updated_at: at(0) },
+    { ...failed, id: 2, updated_at: at(20) },
+    { ...failed, id: 1 },
+  ];
+  const next = collect({ rules }, first.snapshot, [{ data }]);
+  expect(next.changes.map((item) => item.pipelineId)).toEqual([11, 2]);
+  const starts = collect(
+    { rules: [{ ...rules[0], events: ['started'] }] },
+    first.snapshot,
+    [{ data }],
+  );
+  expect(starts.changes.map((item) => item.pipelineId)).toEqual([11]);
+});
+
 it('encodes a shared ref on every page without narrowing mixed rules', () => {
   const ref = "feature/team's-fix(1)+2";
   const rules = [
@@ -136,7 +184,8 @@ it('detects a new job attempt finishing while its parent is unchanged, without d
   const message = messageFor(subscription, second.changes[0], {
     success: 'Готово',
   });
-  expect(message.body).toBe('Готово · deploy · main');
+  expect(message.title).toBe('Готово · deploy · app · main');
+  expect(message.body).toBe('team/app #10');
   expect(message.target).toMatchObject({
     connectionId: 'first',
     projectId: 3,

@@ -49,6 +49,14 @@ public class NotificationBatchTest {
             GitLabRead.endpoint(URL, 4, "/projects/4/pipelines?per_page=100").toString());
         var ref = "/projects/4/pipelines?ref=feature%2Fteam's-fix(1)%2B2&per_page=100";
         assertEquals(URL + "/api/v4" + ref, GitLabRead.endpoint(URL, 4, ref).toString());
+        var commits = "/projects/4/repository/commits/";
+        var sha = "a".repeat(40);
+        var path = commits + sha + "?stats=false";
+        assertEquals(URL + "/api/v4" + path, GitLabRead.endpoint(URL, 4, path).toString());
+        assertThrows(IOException.class, () -> GitLabRead.endpoint(URL, 42, path));
+        assertThrows(IOException.class, () -> GitLabRead.endpoint(URL, 4, commits + "main?stats=false"));
+        assertThrows(IOException.class, () -> GitLabRead.endpoint(URL, 4, commits + sha + "/diff"));
+        assertThrows(IOException.class, () -> GitLabRead.endpoint(URL, 4, path + "&other=true"));
         assertThrows(IOException.class, () -> GitLabRead.endpoint(URL, 4, "/projects/42/pipelines"));
         assertThrows(IOException.class, () -> GitLabRead.endpoint(URL, 4, "https://another.example/user"));
         assertThrows(IOException.class, () -> GitLabRead.endpoint(URL, 4, "/projects/4/pipelines/../tokens"));
@@ -57,5 +65,66 @@ public class NotificationBatchTest {
         var read = new GitLabRead();
         read.cancel();
         assertThrows(InterruptedException.class, () -> read.read(URL, "a", 4, "/user"));
+    }
+
+    @Test public void optionalCommitErrorsKeepTheEventAndRespectAccountBackoff() throws Exception {
+        var items = new JSONArray().put(watch("a", 4)).put(watch("a", 5)).put(watch("b", 4));
+        var batch = NotificationBatch.create(items, new JSONObject(), null);
+        var watch = batch.items.get(0);
+        var path = "/projects/4/repository/commits/" + "a".repeat(40) + "?stats=false";
+        var fallback = batch.read(watch, path, url -> { throw new GitLabRead.Failure(403, 300000); });
+        assertTrue(new JSONObject(fallback).getBoolean("unavailable"));
+        assertEquals(0, watch.retryAt);
+        batch.read(watch, path, url -> { throw new GitLabRead.Failure(429, 120000); });
+        assertFalse(watch.failed);
+        assertEquals(120000, watch.retryAt);
+        assertEquals(120000, batch.items.get(1).retryAt);
+        assertEquals(0, batch.items.get(2).retryAt);
+        assertThrows(InterruptedException.class, () -> batch.read(watch, path, url -> { throw new InterruptedException(); }));
+        assertThrows(IOException.class, () -> batch.read(watch, "/projects/4/pipelines", url -> { throw new IOException(); }));
+    }
+
+    @Test public void retriesOnlyFailedPostsAfterRestartAndClearsThemOnAccountChange() throws Exception {
+        var items = new JSONArray().put(watch("a", 4)).put(watch("a", 5));
+        var batch = NotificationBatch.create(items, new JSONObject(), null);
+        var first = batch.items.get(0);
+        var messages = new JSONArray().put(new JSONObject().put("title", "Newest"))
+            .put(new JSONObject().put("title", "Retry")).put(new JSONObject().put("title", "Oldest"));
+        first.collect(new JSONObject().put("snapshot", new JSONObject().put("time", 40)).put("messages", messages));
+        var posted = new java.util.ArrayList<String>();
+        first.deliver(message -> {
+            if (message.getString("title").equals("Retry")) throw new IllegalStateException();
+            posted.add(message.getString("title"));
+        });
+        assertEquals(java.util.List.of("Oldest", "Newest"), posted);
+        assertTrue(batch.needsRetry());
+        var saved = NotificationBatch.restore(batch.save());
+        assertEquals(40, new JSONObject(saved.items.get(0).snapshot).getInt("time"));
+        assertEquals(1, saved.items.get(0).pending.length());
+        var rotated = NotificationBatch.create(new JSONArray().put(watch("b", 4)), new JSONObject(), saved);
+        assertFalse(rotated.needsRetry());
+        var same = NotificationBatch.create(items, new JSONObject(), saved);
+        same.items.get(0).deliver(message -> posted.add(message.getString("title")));
+        assertEquals(java.util.List.of("Oldest", "Newest", "Retry"), posted);
+        assertFalse(same.needsRetry());
+        assertFalse(same.save().contains("Retry"));
+        same.failed(same.items.get(0), new GitLabRead.Failure(403, 300000));
+        assertFalse(same.needsRetry());
+        same.failed(same.items.get(1), new IOException());
+        assertTrue(same.needsRetry());
+    }
+
+    @Test public void updatesOnlyTheSamePipelineOrJobInTheSameAccount() throws Exception {
+        var target = new JSONObject().put("projectId", 42).put("connectionId", "alice")
+            .put("revision", "v2").put("pipelineId", 15);
+        int pipeline = NotificationChannels.eventId(target);
+        assertEquals(pipeline, NotificationChannels.eventId(new JSONObject(target.toString())));
+        int job = NotificationChannels.eventId(target.put("jobId", 500));
+        assertNotEquals(pipeline, job);
+        assertNotEquals(job, NotificationChannels.eventId(target.put("jobId", 501)));
+        target.remove("jobId");
+        assertNotEquals(pipeline, NotificationChannels.eventId(target.put("connectionId", "bob")));
+        target.put("connectionId", "alice");
+        assertNotEquals(pipeline, NotificationChannels.eventId(target.put("pipelineId", 16)));
     }
 }

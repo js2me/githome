@@ -6,6 +6,7 @@ import {
   type Read,
 } from '@/shared/api/gitlab/endpoints/notifications/read';
 import type { CiEvent, CiRule, Subscription } from '../subscription';
+import { commitSubject } from './commits';
 import { type Cursor, createdSince, trimHistory } from './cursor';
 import type { Change } from './poll';
 
@@ -15,6 +16,8 @@ type RunState = {
   jobs?: Record<number, string>;
   watching?: boolean;
   ref: string;
+  sha?: string;
+  subject?: string;
   updated?: string;
   source?: string;
 };
@@ -23,11 +26,20 @@ export interface PipelineSnapshot extends Cursor {
   runs: Record<number, RunState>;
 }
 
+const mergeRequestRef = /^(?:refs\/)?merge-requests\/(\d+)\//;
+
+export function pipelineLabel(path: string, ref: string) {
+  const project = path.slice(path.lastIndexOf('/') + 1);
+  const iid = mergeRequestRef.exec(ref)?.[1];
+  if (iid) return `${project} !${iid}`;
+  const name = ref?.replace(/^refs\/(?:heads|tags)\//, '');
+  return name ? `${project} · ${name}` : project;
+}
+
 function candidate(rule: CiRule, run: RunState) {
   if (rule.source === 'all') return true;
   const mr =
-    run.source === 'merge_request_event' ||
-    /^(?:refs\/)?merge-requests\/\d+\//.test(run.ref);
+    run.source === 'merge_request_event' || mergeRequestRef.test(run.ref);
   if (rule.source === 'mr') return mr;
   return !mr && rule.ref === run.ref;
 }
@@ -78,6 +90,7 @@ function* readJobs(
     !completed(next.status) &&
     !['skipped', 'manual', 'blocked'].includes(next.status);
   for (const job of items) {
+    next.subject ??= commitSubject(job.commit, next.sha);
     if (!rules.some((rule) => rule.job === job.name)) continue;
     next.jobs[job.id] = job.status;
     if (!completed(job.status)) {
@@ -102,8 +115,9 @@ function* readJobs(
       changes.push({
         pipelineId: id,
         jobId: job.id,
+        jobName: job.name,
         labels: [job.status],
-        text: `${job.name} · ${next.ref}`,
+        text: next.ref,
       });
   }
 }
@@ -160,8 +174,14 @@ export function* readPipelines(
     if (!matching.length) continue;
     const before = previous?.runs[id];
     const fresh = newIds.has(id);
-    const changed = before && next.status !== before.status;
     const final = completed(next.status) || next.status === 'skipped';
+    // A complete run can fit between two checks. Older runs outside the
+    // baseline page can also finish now, without being new starts.
+    const changed = before
+      ? next.status !== before.status
+      : (final || next.status === 'manual' || next.status === 'blocked') &&
+        (fresh ||
+          (!!previous && Date.parse(next.updated ?? '') > previous.time));
     const checkJobs =
       matching.some((rule) => rule.job) &&
       (!final ||
@@ -182,9 +202,13 @@ export function* readPipelines(
     }
     const eligible = matching.filter((rule) => matches(rule, next));
     if (
-      eligible.some((rule) => matchesEvent(rule, next.status, fresh, !!changed))
+      eligible.some((rule) => matchesEvent(rule, next.status, fresh, changed))
     )
-      changes.push({ pipelineId: id, labels: [next.status], text: next.ref });
+      changes.push({
+        pipelineId: id,
+        labels: [next.status],
+        text: next.ref,
+      });
     if (checkJobs && eligible.some((rule) => rule.job))
       yield* readJobs(
         projectId,
@@ -211,6 +235,10 @@ function runState(run: NotificationPipeline, previous?: RunState): RunState {
     ...previous,
     status: run.status,
     ref: run.ref,
+    sha: run.sha,
+    subject:
+      commitSubject(run.commit, run.sha) ??
+      (previous?.sha === run.sha ? previous?.subject : undefined),
     source: run.source,
     updated: run.updated_at,
     tag: run.tag ?? previous?.tag,

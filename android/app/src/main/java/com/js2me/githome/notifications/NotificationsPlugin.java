@@ -30,6 +30,11 @@ public class NotificationsPlugin extends Plugin {
         return Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") == PermissionState.PROMPT;
     }
 
+    @PluginMethod public void check(PluginCall call) {
+        runtime().check();
+        call.resolve();
+    }
+
     @PluginMethod public void getState(PluginCall call) {
         boolean allowed = NotificationChannels.allowed(getContext(), false);
         boolean fastAllowed = allowed && NotificationChannels.allowed(getContext(), true);

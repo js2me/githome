@@ -1,4 +1,5 @@
 import type {
+  GitLabCommitDC,
   GitLabDiscussionDC,
   GitLabJobDC,
   GitLabMergeRequestDC,
@@ -10,14 +11,20 @@ import type {
 export interface GitLabPage {
   data: unknown;
   missing?: boolean;
+  unavailable?: boolean;
   next?: boolean;
   time?: number;
 }
 
 export type Read<T> = Generator<string, T, GitLabPage>;
 
+export type NotificationCommit = Partial<
+  Pick<GitLabCommitDC, 'id' | 'title' | 'message'>
+>;
+
 export interface NotificationPipeline extends GitLabPipelineDC {
   tag?: boolean;
+  commit?: NotificationCommit;
 }
 type Query = Record<string, string | number | boolean | undefined>;
 
@@ -104,10 +111,17 @@ export function notificationPipelines(
 }
 
 export function notificationJobs(projectId: number, pipelineId: number) {
-  return list<GitLabJobDC>(
+  return list<GitLabJobDC & { commit?: NotificationCommit }>(
     `/projects/${projectId}/pipelines/${pipelineId}/jobs`,
     { include_retried: true },
   );
+}
+
+export function* notificationCommit(
+  projectId: number,
+  sha: string,
+): Read<GitLabPage> {
+  return yield `/projects/${projectId}/repository/commits/${sha}?stats=false`;
 }
 
 export function* notificationTag(

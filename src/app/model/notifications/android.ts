@@ -1,3 +1,4 @@
+import { focusManager, onlineManager } from '@tanstack/query-core';
 import { runInAction } from 'mobx';
 import { notificationLabels } from '@/entities/notifications/model/labels';
 import type {
@@ -11,6 +12,44 @@ import { appStorage } from '@/shared/lib/storage';
 // A crash between persisting "off" and clearing Android's encrypted copy must
 // not orphan a periodic job. Clean launches with delivery off require no IPC.
 const registered = appStorage.key('android-notification-registration', false);
+
+// Use the same native reader and cursors as the scheduled job. The WebView
+// only wakes it while the app is visible and an account is subscribed.
+export function foregroundChecks(
+  api: AndroidNotifications,
+  store: NotificationStore,
+  sync: (watches: Watch[]) => void,
+) {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const check = () => {
+    if (store.syncing || !store.watches.length) return;
+    if (store.syncError) {
+      sync(store.watches);
+      return;
+    }
+    void api.check().catch(() => {
+      if (store.watches.length)
+        runInAction(() => {
+          store.syncError = true;
+        });
+    });
+  };
+  const schedule = (immediate: boolean) => {
+    clearInterval(timer);
+    if (!focusManager.isFocused() || !onlineManager.isOnline()) return;
+    if (immediate) check();
+    timer = setInterval(check, 60_000);
+  };
+  // Sync already checks on initial registration and on cold starts.
+  schedule(false);
+  const stopFocus = focusManager.subscribe(schedule);
+  const stopOnline = onlineManager.subscribe(schedule);
+  return () => {
+    clearInterval(timer);
+    stopFocus();
+    stopOnline();
+  };
+}
 
 export function androidDelivery(
   api: AndroidNotifications,

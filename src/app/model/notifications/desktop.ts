@@ -74,6 +74,13 @@ function watchDesktop(
   let resume = 0;
   let alive = true;
   const resumeAt = () => Math.max(resume, pauses.get(connection.id) ?? 0);
+  const pauseAccount = (error: GitLabApiError) => {
+    const delay =
+      error.status === 429
+        ? Math.max(interval, error.retryAfterMs ?? interval)
+        : 5 * interval;
+    pauses.set(connection.id, Math.max(resumeAt(), Date.now() + delay));
+  };
   const observer = new QueryObserver(queryClient, {
     queryKey: key,
     queryFn: async ({ signal }) => {
@@ -83,19 +90,14 @@ function watchDesktop(
           connection,
           poll(subscription, snapshot),
           signal,
+          pauseAccount,
         );
       } catch (error) {
-        if (error instanceof GitLabApiError) {
-          if (error.status === 429 || error.status === 401) {
-            const delay =
-              error.status === 429
-                ? Math.max(interval, error.retryAfterMs ?? interval)
-                : 5 * interval;
-            pauses.set(connection.id, Math.max(resumeAt(), Date.now() + delay));
-          }
-          if (error.status === 403 || error.status === 404)
-            resume = Date.now() + 5 * interval;
-        }
+        if (
+          error instanceof GitLabApiError &&
+          (error.status === 403 || error.status === 404)
+        )
+          resume = Date.now() + 5 * interval;
         throw error;
       }
     },

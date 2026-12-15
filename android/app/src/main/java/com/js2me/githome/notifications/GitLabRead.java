@@ -11,7 +11,8 @@ import org.json.JSONObject;
 /** One cancelable, read-only pass. Neither credentials nor absolute URLs enter the JS reader. */
 final class GitLabRead {
     private static final Pattern RESOURCE = Pattern.compile(
-        "/(?:merge_requests(?:/[1-9][0-9]*/discussions)?|pipelines(?:/[1-9][0-9]*(?:/jobs)?)?)(?:\\?[a-zA-Z0-9_=&%.:!()'~*-]+)?"
+        "/(?:merge_requests(?:/[1-9][0-9]*/discussions)?|pipelines(?:/[1-9][0-9]*(?:/jobs)?)?)(?:\\?[a-zA-Z0-9_=&%.:!()'~*-]+)?" +
+        "|/repository/commits/(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})\\?stats=false"
     );
     private volatile boolean canceled;
     private volatile HttpURLConnection current;
@@ -63,18 +64,19 @@ final class GitLabRead {
 
     String read(String base, String token, long projectId, String path) throws Exception {
         check();
+        boolean commit = path.contains("/repository/commits/");
         var connection = (HttpURLConnection) endpoint(base, projectId, path).openConnection();
         current = connection;
         try {
             check();
-            connection.setConnectTimeout(15_000);
-            connection.setReadTimeout(20_000);
+            connection.setConnectTimeout(commit ? 4_000 : 15_000);
+            connection.setReadTimeout(commit ? 4_000 : 20_000);
             connection.setUseCaches(false);
             connection.setInstanceFollowRedirects(false);
             connection.setRequestProperty("PRIVATE-TOKEN", token);
             connection.setRequestProperty("Accept", "application/json");
             int status = connection.getResponseCode();
-            if (status == 404 && (path.contains("/pipelines/") || path.contains("/merge_requests/")))
+            if (status == 404 && (commit || path.contains("/pipelines/") || path.contains("/merge_requests/")))
                 return "{\"data\":null,\"missing\":true}";
             if (status != 200) throw new Failure(status, retryAt(status, connection.getHeaderField("Retry-After"),
                 connection.getHeaderFieldDate("Retry-After", 0), System.currentTimeMillis()));
@@ -96,6 +98,8 @@ final class GitLabRead {
                     data.append(buffer, 0, count);
                 }
             }
+            // Discard malformed optional metadata before it can interrupt the reader.
+            if (commit) return page.put("data", new JSONObject(data.toString())).toString();
             // Pass through the raw JSON once. JSON.parse in the reader validates the body.
             String metadata = page.toString();
             return metadata.substring(0, metadata.length() - 1) + ",\"data\":" + data + "}";

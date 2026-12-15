@@ -18,6 +18,7 @@ export interface AndroidWatch {
 
 export interface AndroidNotifications {
   getState(): Promise<NotificationState>;
+  check(): Promise<void>;
   allow(): Promise<NotificationState>;
   settings(): Promise<void>;
   show(message: NotificationMessage): Promise<void>;

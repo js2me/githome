@@ -10,7 +10,9 @@ import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import com.js2me.githome.MainActivity;
 import com.js2me.githome.R;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -68,15 +70,25 @@ final class NotificationChannels {
         return new JSONObject(data);
     }
 
+    static int eventId(JSONObject target) throws JSONException {
+        // Replace "running" with the result of the same pipeline. A job attempt
+        // keeps its own notification and PendingIntent, as do other accounts.
+        if (target == null || !target.has("pipelineId")) return UUID.randomUUID().hashCode();
+        String key = new JSONArray().put(target.getString("connectionId")).put(target.getString("revision"))
+            .put(target.getLong("projectId")).put(target.getLong("pipelineId")).put(target.optLong("jobId")).toString();
+        return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).hashCode();
+    }
+
     static void show(Context context, JSONObject message) throws JSONException {
         var manager = context.getSystemService(NotificationManager.class);
         String body = message.getString("body");
-        int id = UUID.randomUUID().hashCode();
+        var target = message.optJSONObject("target");
+        int id = eventId(target);
         var notification = new NotificationCompat.Builder(context, EVENTS)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(message.getString("title")).setContentText(body)
+            .setContentTitle(message.getString("title")).setContentText(body.split("\n", 2)[0])
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
-            .setContentIntent(open(context, id, message.optJSONObject("target")))
+            .setContentIntent(open(context, id, target))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true).build();
         manager.notify(EVENTS, id, notification);
