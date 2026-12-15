@@ -46,6 +46,12 @@ export const MrReviewActions = observer(
     const changesAction = userRequestedChanges
       ? 'cancelRequestChanges'
       : 'requestChanges';
+    const actionLabel = (action: MrReviewAction) => {
+      const labels = actionLabels[action];
+      return t(reviewActionInProgress === action ? labels.busy : labels.idle);
+    };
+    const approvalLabel = actionLabel(approvalAction);
+    const changesLabel = actionLabel(changesAction);
     const ApprovalIcon = userApproved ? ArrowUturnCcwLeft : Check;
     const ChangesIcon = userRequestedChanges ? ArrowUturnCcwLeft : PencilToLine;
     const changesRequested =
@@ -89,23 +95,19 @@ export const MrReviewActions = observer(
                 <button
                   type="button"
                   className="mr-review-button"
+                  title={approvalLabel}
                   data-primary={!userApproved || undefined}
                   disabled={actionDisabled(userApproved)}
                   onClick={userApproved ? info.unapprove : info.approve}
                 >
                   <ApprovalIcon className="size-4 shrink-0" aria-hidden />
-                  {t(
-                    actionLabels[approvalAction][
-                      reviewActionInProgress === approvalAction
-                        ? 'busy'
-                        : 'idle'
-                    ],
-                  )}
+                  <span className="truncate">{approvalLabel}</span>
                 </button>
               )}
               <button
                 type="button"
                 className="mr-review-button"
+                title={changesLabel}
                 disabled={actionDisabled(userRequestedChanges)}
                 onClick={
                   userRequestedChanges
@@ -114,11 +116,7 @@ export const MrReviewActions = observer(
                 }
               >
                 <ChangesIcon className="size-4 shrink-0" aria-hidden />
-                {t(
-                  actionLabels[changesAction][
-                    reviewActionInProgress === changesAction ? 'busy' : 'idle'
-                  ],
-                )}
+                <span className="truncate">{changesLabel}</span>
               </button>
             </div>
           )

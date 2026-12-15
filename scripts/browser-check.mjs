@@ -2037,6 +2037,25 @@ if (reviewCardOnly) {
       const compact = layout.peopleHeight <= 46 && layout.cardHeight <= 155 && layout.touchTargets && layout.inlineActions;
       check(`active review with no reviewers is compact at ${width}px`, compact, JSON.stringify(layout));
     }
+    await page.setViewport({ width: 1710, height: 900 });
+    const approve = '.mr-review-actions button[data-primary]';
+    await page.waitForSelector(approve, { visible: true });
+    const checkReviewActions = async state => {
+      await page.evaluate(() => document.fonts.ready);
+      check(`${state} review actions fit in one row in the desktop sidebar`,
+        await page.$eval('.mr-review-actions', actions => {
+          const buttons = [...actions.querySelectorAll('button')];
+          return buttons.length === 2 && buttons[0].offsetTop === buttons[1].offsetTop &&
+            actions.scrollWidth <= actions.clientWidth && buttons.every(button =>
+              button.scrollWidth <= button.clientWidth &&
+              [...button.querySelectorAll('span')].every(label => label.scrollWidth <= label.clientWidth));
+        }));
+    };
+    await checkReviewActions('pending');
+    approvalsByIid.set(4, completeApproval);
+    await page.click(approve);
+    await page.waitForSelector('.mr-review[data-tone="success"] .mr-review-actions[aria-busy="false"]');
+    await checkReviewActions('approved');
     check('review card has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } catch (error) {
     check('responsive review card', false, error.stack ?? String(error));
