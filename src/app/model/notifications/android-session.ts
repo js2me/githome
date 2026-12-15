@@ -12,7 +12,9 @@ export function session(settings: string, snapshot: string, labels: string) {
     if (!result.done) return result.value;
     return JSON.stringify({
       snapshot: result.value.snapshot,
-      messages: result.value.changes.map(change => messageFor(subscription, change, names)),
+      messages: result.value.changes.map((change) =>
+        messageFor(subscription, change, names),
+      ),
     });
   };
 }

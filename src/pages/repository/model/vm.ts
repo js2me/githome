@@ -154,7 +154,10 @@ export class RepositoryPageVM extends WorkspaceVM {
     return this.globals.query.data.section === 'notifications';
   }
   @actionBound showNotificationSettings(open: boolean) {
-    this.globals.query.update({section:open ? 'notifications' : null}, {replace:true});
+    this.globals.query.update(
+      { section: open ? 'notifications' : null },
+      { replace: true },
+    );
   }
 
   @actionBound

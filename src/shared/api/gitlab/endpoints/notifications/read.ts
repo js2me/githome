@@ -1,9 +1,15 @@
-import type { GitLabDiscussionDC, GitLabJobDC, GitLabMergeRequestDC, GitLabPipelineDC } from '../../data-contracts';
+import type {
+  GitLabDiscussionDC,
+  GitLabJobDC,
+  GitLabMergeRequestDC,
+  GitLabPipelineDC,
+} from '../../data-contracts';
 
 // The two transports run this same read-only request sequence. On Android it also
 // runs when the WebView is suspended. Tokens never enter the sequence or its state.
 export interface GitLabPage {
   data: unknown;
+  missing?: boolean;
   next?: boolean;
   time?: number;
 }
@@ -16,16 +22,21 @@ export interface NotificationPipeline extends GitLabPipelineDC {
 type Query = Record<string, string | number | boolean | undefined>;
 
 function* list<T extends { id: number | string }>(
-  path: string, query: Query, firstOnly = false,
-): Read<{ items: T[]; time: number }> {
+  path: string,
+  query: Query,
+  firstOnly = false,
+): Read<{ items: T[]; time: number; missing?: boolean }> {
   const params = Object.keys(query)
-    .filter(key => query[key] !== undefined)
-    .map(key => key + '=' + encodeURIComponent(String(query[key])));
+    .filter((key) => query[key] !== undefined)
+    .map((key) => `${key}=${encodeURIComponent(String(query[key]))}`);
   const items: T[] = [];
   const seen = new Set<string | number>();
   let time = Date.now();
   for (let page = 1; ; page++) {
-    const result = yield path + '?' + params.concat('per_page=100', 'page=' + page).join('&');
+    const result = yield path +
+      '?' +
+      params.concat('per_page=100', `page=${page}`).join('&');
+    if (result.missing) return { items: [], time, missing: true };
     if (page === 1 && result.time) time = result.time;
     const batch = result.data as T[];
     if (!Array.isArray(batch)) throw new Error('Invalid GitLab list');
@@ -36,22 +47,20 @@ function* list<T extends { id: number | string }>(
       seen.add(item.id);
       items.push(item);
     }
-    if (batch.length && start === items.length) throw new Error('Repeated GitLab page');
-    if (firstOnly || !(result.next ?? batch.length >= 100)) return {items, time};
+    if (batch.length && start === items.length)
+      throw new Error('Repeated GitLab page');
+    if (firstOnly || !(result.next ?? batch.length >= 100))
+      return { items, time };
     if (!batch.length) throw new Error('Missing GitLab page');
   }
 }
 
 export function* notificationUser(): Read<number> {
-  const {data} = yield '/user';
+  const { data } = yield '/user';
   const id = (data as { id: number }).id;
-  if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Invalid GitLab user');
+  if (!Number.isSafeInteger(id) || id <= 0)
+    throw new Error('Invalid GitLab user');
   return id;
-}
-
-export function createdSince(created:string|undefined, cursor:{time:number;highest:number},id:number) {
-  const at = Date.parse(created ?? '');
-  return Number.isFinite(at) ? at>cursor.time : id>cursor.highest;
 }
 
 function after(time?: number) {
@@ -60,28 +69,53 @@ function after(time?: number) {
 }
 
 export function notificationRequests(projectId: number, since?: number) {
-  return list<GitLabMergeRequestDC>('/projects/' + projectId + '/merge_requests', {
-    scope: 'all', state: 'all', order_by: 'updated_at', sort: 'desc', updated_after: after(since),
-  }, !since);
+  return list<GitLabMergeRequestDC>(
+    `/projects/${projectId}/merge_requests`,
+    {
+      scope: 'all',
+      state: 'all',
+      order_by: 'updated_at',
+      sort: 'desc',
+      updated_after: after(since),
+    },
+    !since,
+  );
 }
 
 export function notificationPipelines(projectId: number, since?: number) {
-  return list<NotificationPipeline>('/projects/' + projectId + '/pipelines', {
-    order_by: 'updated_at', sort: 'desc', updated_after: after(since),
-  }, !since);
+  return list<NotificationPipeline>(
+    `/projects/${projectId}/pipelines`,
+    {
+      order_by: 'updated_at',
+      sort: 'desc',
+      updated_after: after(since),
+    },
+    !since,
+  );
 }
 
 export function notificationJobs(projectId: number, pipelineId: number) {
-  return list<GitLabJobDC>('/projects/' + projectId + '/pipelines/' + pipelineId + '/jobs', {include_retried: true});
+  return list<GitLabJobDC>(
+    `/projects/${projectId}/pipelines/${pipelineId}/jobs`,
+    { include_retried: true },
+  );
 }
 
-export function* notificationTag(projectId: number, pipelineId: number): Read<boolean> {
-  const result = yield '/projects/' + projectId + '/pipelines/' + pipelineId;
+export function* notificationTag(
+  projectId: number,
+  pipelineId: number,
+): Read<boolean | undefined> {
+  const result = yield `/projects/${projectId}/pipelines/${pipelineId}`;
+  if (result.missing) return undefined;
   const run = result.data as NotificationPipeline;
-  if (run?.id !== pipelineId || typeof run.tag !== 'boolean') throw new Error('Invalid pipeline');
+  if (run?.id !== pipelineId || typeof run.tag !== 'boolean')
+    throw new Error('Invalid pipeline');
   return run.tag;
 }
 
 export function notificationDiscussions(projectId: number, iid: number) {
-  return list<GitLabDiscussionDC>('/projects/' + projectId + '/merge_requests/' + iid + '/discussions', {});
+  return list<GitLabDiscussionDC>(
+    `/projects/${projectId}/merge_requests/${iid}/discussions`,
+    {},
+  );
 }

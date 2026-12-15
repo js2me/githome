@@ -11,7 +11,7 @@ import {
   Xmark,
 } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
-import {NotificationSettings} from '@/features/notifications/settings/ui';
+import { NotificationSettings } from '@/features/notifications/settings/ui';
 import { cn } from '@/shared/lib/cn';
 import {
   codeFontSizes,
@@ -46,7 +46,7 @@ const sections = [
     labelKey: 'review.review',
     Icon: CodePullRequestCheck,
   },
-  {id:'notifications',labelKey:'notifications.title',Icon:Bell},
+  { id: 'notifications', labelKey: 'notifications.title', Icon: Bell },
   {
     id: 'accounts',
     labelKey: 'settings.accounts',
@@ -97,7 +97,7 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
 
       <GlassDialog
         ref={dialog}
-        onClose={appSettings.agentProxy.close}
+        onClose={appSettings.handleClose}
         aria-labelledby="settings-title"
         className="h-[35rem] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[860px] overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
       >
@@ -122,7 +122,7 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
           <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
             <nav
               aria-label={t('settings.settingsSections')}
-              className="grid max-h-[42%] shrink-0 grid-cols-2 overflow-y-auto sm:max-h-full gap-1 border-border-default border-b bg-[var(--glass-control)] p-2 sm:flex sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3 min-[430px]:grid-cols-3"
+              className="grid max-h-[42%] shrink-0 grid-cols-2 gap-1 overflow-y-auto border-border-default border-b bg-[var(--glass-control)] p-2 sm:flex sm:max-h-full sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3 min-[430px]:grid-cols-3"
             >
               {sections
                 .filter(
@@ -321,7 +321,9 @@ export const SettingsDialog = observer(({ model }: { model: LayoutVM }) => {
 
               {section === 'review' && <ReviewSettings model={appSettings} />}
 
-              {section === 'notifications' && <NotificationSettings onNavigate={appSettings.close}/>}
+              {section === 'notifications' && appSettings.showing && (
+                <NotificationSettings onNavigate={appSettings.close} />
+              )}
               {section === 'accounts' && <AccountsSettings model={model} />}
 
               {section === 'localCopies' && (

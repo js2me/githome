@@ -62,8 +62,24 @@ export class AppSettings {
   readonly dialog = createRef<HTMLDialogElement>();
   @observable accessor section: SettingsSection = 'appearance';
 
+  @observable accessor showing = false;
+
   @actionBound
-  close(){this.dialog.current?.close();}
+  show() {
+    this.dialog.current?.showModal();
+    this.showing = !!this.dialog.current?.open;
+  }
+
+  @actionBound
+  close() {
+    this.dialog.current?.close();
+  }
+
+  @actionBound
+  handleClose() {
+    this.showing = false;
+    this.agentProxy.close();
+  }
 
   @actionBound
   setSection(section: SettingsSection) {

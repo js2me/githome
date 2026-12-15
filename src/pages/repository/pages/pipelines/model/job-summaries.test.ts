@@ -254,6 +254,20 @@ it('backs off after a failed refresh without discarding other finished runs', as
   expect(batches()).toEqual([[1, 2], [2], [2]]);
 });
 
+it('keeps a failed targeted refresh eligible for retry while showing its cached chain', async () => {
+  const query = createJobSummaries(lifecycle.signal, () => ({
+    connection,
+    projectPath: 'group/project',
+    runs: [run(1), run(2)],
+  }));
+  await vi.advanceTimersByTimeAsync(0);
+  load.mockRejectedValueOnce(new Error('GitLab unavailable'));
+  await expect(query.refetch(2)).rejects.toThrow('GitLab unavailable');
+  expect(query.data?.[2]).toEqual(summary(2));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(batches()).toEqual([[1, 2], [2], [2]]);
+});
+
 it('isolates summaries by project and credentials and ignores a late cancelled batch', async () => {
   const source = observable.box({
     connection: { ...connection, credentialsRevision: 'v1' },

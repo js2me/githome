@@ -24,7 +24,7 @@ import {
 import { createProjectBranchSuggestionsQuery } from '@/shared/api/gitlab/queries/repository';
 import { t } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
-import type {RepositoryPageVM} from '../../../model/vm';
+import type { RepositoryPageVM } from '../../../model/vm';
 import {
   accessKey,
   availableBranches,

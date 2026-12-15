@@ -318,7 +318,7 @@ export class LayoutVM extends WorkspaceVM {
   @actionBound
   openSettings(section = this.appSettings.section) {
     this.setSettingsSection(section);
-    this.appSettings.dialog.current?.showModal();
+    this.appSettings.show();
     void this.appSettings.refreshSystemLinks();
   }
 

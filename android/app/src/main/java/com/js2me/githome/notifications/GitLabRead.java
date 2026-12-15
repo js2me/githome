@@ -74,6 +74,8 @@ final class GitLabRead {
             connection.setRequestProperty("PRIVATE-TOKEN", token);
             connection.setRequestProperty("Accept", "application/json");
             int status = connection.getResponseCode();
+            if (status == 404 && (path.contains("/pipelines/") || path.contains("/merge_requests/")))
+                return "{\"data\":null,\"missing\":true}";
             if (status != 200) throw new Failure(status, retryAt(status, connection.getHeaderField("Retry-After"),
                 connection.getHeaderFieldDate("Retry-After", 0), System.currentTimeMillis()));
 

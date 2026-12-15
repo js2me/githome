@@ -8,18 +8,24 @@ export interface NotificationTarget {
   jobId?: number;
 }
 
-export function isNotificationTarget(input: unknown): input is NotificationTarget {
+export function isNotificationTarget(
+  input: unknown,
+): input is NotificationTarget {
   if (!input || typeof input !== 'object') return false;
   const target = input as Partial<NotificationTarget>;
-  const isId = (value?: number) => Number.isSafeInteger(value) && Number(value) > 0;
+  const isId = (value?: number) =>
+    Number.isSafeInteger(value) && Number(value) > 0;
   return (
     typeof target.connectionId === 'string' &&
     target.connectionId.length > 0 &&
     typeof target.revision === 'string' &&
     isId(target.projectId) &&
     (target.iid !== undefined
-      ? isId(target.iid) && target.pipelineId === undefined && target.jobId === undefined
-      : isId(target.pipelineId) && (target.jobId === undefined || isId(target.jobId)))
+      ? isId(target.iid) &&
+        target.pipelineId === undefined &&
+        target.jobId === undefined
+      : isId(target.pipelineId) &&
+        (target.jobId === undefined || isId(target.jobId)))
   );
 }
 

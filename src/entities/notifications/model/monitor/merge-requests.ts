@@ -1,9 +1,16 @@
-import type { GitLabMergeRequestDC, GitLabNoteDC } from '@/shared/api/gitlab/data-contracts';
+import type {
+  GitLabMergeRequestDC,
+  GitLabNoteDC,
+} from '@/shared/api/gitlab/data-contracts';
 import {
-  createdSince, notificationDiscussions, notificationRequests, notificationUser, type Read,
+  notificationDiscussions,
+  notificationRequests,
+  notificationUser,
+  type Read,
 } from '@/shared/api/gitlab/endpoints/notifications/read';
 import { readReviewedFiles } from '@/shared/lib/reviewed-files/note';
 import type { MergeEvent, Subscription } from '../subscription';
+import { type Cursor, createdSince, trimHistory } from './cursor';
 import type { Change } from './poll';
 
 interface RequestState {
@@ -16,100 +23,169 @@ interface RequestState {
   lastNote: number;
 }
 
-export interface RequestSnapshot {
+export interface RequestSnapshot extends Cursor {
   user?: number;
-  time: number;
-  highest: number;
   requests: Record<number, RequestState>;
 }
 
-function reviewerChange(note: GitLabNoteDC, assigned: boolean): MergeEvent | undefined {
+function systemEvent(
+  note: GitLabNoteDC,
+  assigned: boolean,
+  fresh: boolean,
+): MergeEvent | undefined {
   const body = note.body.trim();
   if (/^approved this merge request/i.test(body)) return 'approved';
-  if (/^unapproved this merge request/i.test(body)) return 'unapproved';
+  if (/^(?:unapproved this merge request|removed approval)/i.test(body))
+    return 'unapproved';
   if (/^requested changes\b/i.test(body)) return 'changes';
-  if (/^(?:re-)?requested (?:a new )?review from /i.test(body))
+  if (/^re-requested review from /i.test(body)) return 'requested';
+  if (/^requested (?:a new )?review from /i.test(body))
     return assigned ? 'assigned' : 'requested';
+  if (/^reopened\b/i.test(body)) return 'reopened';
+  if (/^marked this merge request as (?:\*\*)?ready\b/i.test(body))
+    return 'ready';
+  if (!fresh && /^added \d+ commits?\b/i.test(body)) return 'commits';
 }
 
 function requestState(mr: GitLabMergeRequestDC, lastNote = 0): RequestState {
   return {
-    state: mr.state, sha: mr.sha ?? mr.diff_refs?.head_sha,
+    state: mr.state,
+    sha: mr.sha ?? mr.diff_refs?.head_sha,
     draft: Boolean(mr.draft ?? mr.work_in_progress),
-    reviewers: (mr.reviewers ?? []).map(user => user.id),
-    updated: mr.updated_at, count: mr.user_notes_count, lastNote,
+    reviewers: (mr.reviewers ?? []).map((user) => user.id),
+    updated: mr.updated_at,
+    count: mr.user_notes_count,
+    lastNote,
   };
 }
 
+function transitions(
+  mr: GitLabMergeRequestDC,
+  previous: RequestSnapshot,
+  next: RequestState,
+  reviewer: number | undefined,
+) {
+  const before = previous.requests[mr.iid];
+  const fresh = !before && createdSince(mr.created_at, previous, mr.iid);
+  const found = new Set<MergeEvent>();
+  if (fresh) found.add('opened');
+  if (before?.state !== next.state) {
+    if (next.state === 'opened' && before?.state === 'closed')
+      found.add('reopened');
+    if (
+      (next.state === 'merged' || next.state === 'closed') &&
+      (before ||
+        fresh ||
+        Date.parse(mr.merged_at || mr.closed_at || '') > previous.time)
+    )
+      found.add(next.state);
+  }
+  if (before?.draft && !next.draft) found.add('ready');
+  if (before?.sha && next.sha && before.sha !== next.sha) found.add('commits');
+  const assigned = next.reviewers.some(
+    (id) =>
+      (reviewer === undefined || id === reviewer) &&
+      !before?.reviewers.includes(id),
+  );
+  if (assigned && (before || fresh)) found.add('assigned');
+  return { before, fresh, assigned, found };
+}
+
+function* collectNotes(
+  { projectId, events }: Subscription,
+  previous: RequestSnapshot,
+  iid: number,
+  next: RequestState,
+  update: ReturnType<typeof transitions>,
+  user?: number,
+): Read<void> {
+  const { before, fresh, assigned, found } = update;
+  if (before && before.updated === next.updated && before.count === next.count)
+    return;
+  const needNotes = events.some((event) =>
+    [
+      'requested',
+      'approved',
+      'unapproved',
+      'changes',
+      'comment',
+      'reply',
+    ].includes(event),
+  );
+  const unknown =
+    !before &&
+    !fresh &&
+    events.some((event) =>
+      ['assigned', 'reopened', 'ready', 'commits'].includes(event),
+    );
+  if (!needNotes && !unknown) return;
+
+  const discussions = yield* notificationDiscussions(projectId, iid);
+  const boundary = Math.max(
+    previous.time,
+    Date.parse(before?.updated ?? '') || 0,
+  );
+  for (const { notes } of discussions.items) {
+    for (let i = 0; i < notes.length; i++) {
+      const note = notes[i];
+      next.lastNote = Math.max(next.lastNote, note.id);
+      if (
+        note.id <= (before?.lastNote ?? 0) ||
+        !(Date.parse(note.created_at) > boundary)
+      )
+        continue;
+      if (note.system) {
+        const event = systemEvent(note, assigned, fresh);
+        if (event) found.add(event);
+      } else if (note.author?.id !== user && !readReviewedFiles(note.body)) {
+        found.add(i === 0 ? 'comment' : 'reply');
+      }
+    }
+  }
+}
+
 export function* readRequests(
-  subscription: Subscription, previous: RequestSnapshot | undefined, changes: Change[],
+  subscription: Subscription,
+  previous: RequestSnapshot | undefined,
+  changes: Change[],
 ): Read<RequestSnapshot> {
-  const {projectId, scope, events} = subscription;
-  const wants = (event: MergeEvent) => events.includes(event);
-  const user = scope !== 'all' || wants('comment') || wants('reply')
-    ? previous?.user ?? (yield* notificationUser()) : undefined;
-  const {items, time} = yield* notificationRequests(projectId, previous?.time);
-  const requests = {...previous?.requests};
+  const { projectId, scope, events } = subscription;
+  const user =
+    scope !== 'all' || events.includes('comment') || events.includes('reply')
+      ? (previous?.user ?? (yield* notificationUser()))
+      : undefined;
+  const { items, time } = yield* notificationRequests(
+    projectId,
+    previous?.time,
+  );
+  const requests = { ...previous?.requests };
   let highest = previous?.highest ?? 0;
 
   for (const mr of items) {
-    const {iid} = mr;
+    const { iid } = mr;
+    if (!Number.isSafeInteger(iid) || iid <= 0)
+      throw new Error('Invalid merge request');
     highest = Math.max(highest, iid);
-    const before = previous?.requests[iid];
-    const next = requestState(mr, before?.lastNote);
+    const next = requestState(mr, previous?.requests[iid]?.lastNote);
     requests[iid] = next;
-    if (!previous || (scope === 'mine' && mr.author?.id !== user) ||
-        (scope === 'reviewer' && !next.reviewers.includes(user!))) continue;
+    if (
+      !previous ||
+      (scope === 'mine' && mr.author?.id !== user) ||
+      (scope === 'reviewer' && !next.reviewers.some((id) => id === user))
+    )
+      continue;
 
-    const found = new Set<MergeEvent>();
-    const fresh = !before && createdSince(mr.created_at, previous, iid);
-    if (fresh) found.add('opened');
-    if (before?.state !== next.state) {
-      if (next.state === 'opened' && (before?.state === 'closed' ||
-          (!before && !fresh && mr.closed_at))) found.add('reopened');
-      if ((next.state === 'merged' || next.state === 'closed') &&
-          (before || fresh || Date.parse(mr.merged_at || mr.closed_at || '') > previous.time))
-        found.add(next.state);
-    }
-    if (before?.draft && !next.draft) found.add('ready');
-    if (before?.sha && next.sha && before.sha !== next.sha) found.add('commits');
-    const assigned = next.reviewers.some(id =>
-      (scope !== 'reviewer' || id === user) && !before?.reviewers.includes(id));
-    if (assigned && (before || fresh)) found.add('assigned');
-
-    const changed = !before || before.updated !== next.updated || before.count !== next.count;
-    const readReview = wants('requested') || wants('approved') || wants('unapproved') ||
-      wants('changes') || wants('comment') || wants('reply');
-    if (changed && (readReview || (!before && !fresh &&
-        (wants('assigned') || wants('reopened') || wants('ready') || wants('commits'))))) {
-      const discussions = yield* notificationDiscussions(projectId, iid);
-      const boundary = Math.max(previous.time, Date.parse(before?.updated ?? '') || 0);
-      for (const {notes} of discussions.items) {
-        for (let i=0; i<notes.length; i++) {
-          const note = notes[i];
-          next.lastNote = Math.max(next.lastNote, note.id);
-          if (note.id <= (before?.lastNote ?? 0) ||
-              !(Date.parse(note.created_at) > boundary)) continue;
-          if (note.system) {
-            const event = reviewerChange(note, assigned);
-            if (event) found.add(event);
-            if (/removed approval/i.test(note.body)) found.add('unapproved');
-            if (/^reopened\b/i.test(note.body)) found.add('reopened');
-            if (/^marked this merge request as \*\*ready\*\*/i.test(note.body)) found.add('ready');
-            if (!fresh && /^added \d+ commits?\b/i.test(note.body)) found.add('commits');
-          } else if (note.author?.id !== user && !readReviewedFiles(note.body)) {
-            found.add(i === 0 ? 'comment' : 'reply');
-          }
-        }
-      }
-    }
-    const selected = events.filter(event => found.has(event));
-    if (selected.length) changes.push({iid, labels: selected, text: mr.title});
+    const update = transitions(
+      mr,
+      previous,
+      next,
+      scope === 'reviewer' ? user : undefined,
+    );
+    yield* collectNotes(subscription, previous, iid, next, update, user);
+    const selected = events.filter((event) => update.found.has(event));
+    if (selected.length)
+      changes.push({ iid, labels: selected, text: mr.title });
   }
-  const closed = Object.keys(requests).map(Number).filter(iid => requests[iid].state !== 'opened');
-  if (closed.length > 200) {
-    closed.sort((a,b) => requests[b].updated.localeCompare(requests[a].updated));
-    for (const iid of closed.slice(200)) delete requests[iid];
-  }
-  return {time, highest, requests, user};
+  trimHistory(requests, (item) => item.state !== 'opened');
+  return { time, highest, requests, user };
 }

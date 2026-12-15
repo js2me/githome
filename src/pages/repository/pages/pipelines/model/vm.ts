@@ -2,8 +2,14 @@ import { actionBound, computed } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import { createPipelinesTabState } from '@/features/workspace-navigation/model/pipelines/pipelines-tab-state';
-import { type Workspace, WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
-import type { GitLabJobDC, GitLabPipelineDC } from '@/shared/api/gitlab/data-contracts';
+import {
+  type Workspace,
+  WorkspaceVM,
+} from '@/features/workspace-navigation/model/workspace';
+import type {
+  GitLabJobDC,
+  GitLabPipelineDC,
+} from '@/shared/api/gitlab/data-contracts';
 import {
   createPipelineJobsQuery,
   createPipelineQuery,
@@ -118,14 +124,16 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   @computed
   get linkedJobId() {
     const param = this.globals.query.data.job;
-    if (this.linkedPipelineId === null || !/^[1-9][0-9]*$/.test(param ?? '')) return;
+    if (this.linkedPipelineId === null || !/^[1-9][0-9]*$/.test(param ?? ''))
+      return undefined;
     const id = Number(param);
     return Number.isSafeInteger(id) ? id : undefined;
   }
 
   @actionBound
   clearLinkedJob() {
-    if (this.linkedJobId) this.globals.query.update({ job: null }, { replace: true });
+    if (this.linkedJobId)
+      this.globals.query.update({ job: null }, { replace: true });
   }
 
   @computed
@@ -178,7 +186,10 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   closeDetails() {
     this.pipelineList.selectPipeline(null);
     if (this.linkedPipelineId !== null) {
-      this.globals.query.update({ pipeline: null, job: null }, { replace: true });
+      this.globals.query.update(
+        { pipeline: null, job: null },
+        { replace: true },
+      );
     }
   }
 

@@ -52,7 +52,6 @@ export function createJobSummaries(
   // Keep only the last list. New runs, pagination and filters can all change
   // the batch without changing the jobs in a finished pipeline.
   let previous: Snapshot | undefined;
-  let refresh: number | 'all' | undefined;
   const list = computed(() => {
     const source = getList();
     if (!source?.runs.length) return null;
@@ -95,8 +94,6 @@ export function createJobSummaries(
         if (source && Object.hasOwn(source.data, id))
           data[id] = source.data[id];
         if (
-          refresh !== 'all' &&
-          refresh !== id &&
           saved &&
           saved.status === target.status &&
           saved.updated_at === target.updated_at &&
@@ -107,7 +104,6 @@ export function createJobSummaries(
           pending.set(id, target);
         }
       }
-      refresh = undefined;
       const finish = (
         target: Target,
         summary: PipelineJobSummaries[number],
@@ -186,7 +182,12 @@ export function createJobSummaries(
       return query.isFetching && !Object.hasOwn(this.data ?? {}, id);
     },
     refetch(id?: number) {
-      refresh = id ?? 'all';
+      // Keep the chain visible but retry a failed refresh until it succeeds.
+      if (previous) {
+        const settled = id === undefined ? {} : { ...previous.settled };
+        if (id !== undefined) delete settled[id];
+        previous = { ...previous, settled };
+      }
       return query.refetch();
     },
   };
