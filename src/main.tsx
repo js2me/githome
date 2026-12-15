@@ -18,6 +18,7 @@ syntaxHighlighter.preload();
 
 void startOfflineCache().then((offline) => {
   const workspace = new AppWorkspace(offline);
+  const disconnectAutoClose = workspace.stores.autoClose.start();
   const disconnectNotifications = connectNotifications(workspace);
   const disconnectScheduledPlays = connectScheduledPlays(
     workspace.stores.settings,
@@ -48,6 +49,7 @@ void startOfflineCache().then((offline) => {
     : undefined;
   import.meta.hot?.dispose(() => {
     disconnectTypography();
+    disconnectAutoClose();
     disconnectNotifications();
     disconnectScheduledPlays?.();
     disconnectAgentProxy?.();

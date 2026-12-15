@@ -253,8 +253,9 @@ export class GitLabApiError extends LocalizedError {
   constructor(
     readonly status: number,
     readonly retryAfterMs: number | null = null,
+    detail?: string,
   ) {
-    super('gitlab.apiError', { status });
+    super('gitlab.apiError', { status }, detail);
     this.name = 'GitLabApiError';
   }
 }
@@ -414,9 +415,9 @@ const writeGitlabJson =
 
     if (!response.ok) {
       const errorBody = await response.text();
-      throw new LocalizedError(
-        'gitlab.apiError',
-        { status: response.status },
+      throw new GitLabApiError(
+        response.status,
+        response.status === 429 ? getRetryAfterMs(response) : null,
         errorBody,
       );
     }

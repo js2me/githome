@@ -30,7 +30,7 @@ export const seedMergeRequestDetail = (
     request,
   );
 
-export const updateMergeRequestDetailCache = (
+export const patchMergeRequestDetail = (
   connection: GitLabConnection,
   projectId: number,
   iid: number,
@@ -41,9 +41,29 @@ export const updateMergeRequestDetailCache = (
   queryClient.setQueryData<GitLabMergeRequestDC>(key, (current) =>
     current ? { ...current, ...updated } : undefined,
   );
-  void invalidateProjectMergeRequests(connection, projectId);
   if (refetch)
     void queryClient.invalidateQueries({ queryKey: key, exact: true });
+};
+
+export const invalidateMergeRequestLists = (
+  connection: GitLabConnection,
+  projectId: number,
+) => {
+  void invalidateProjectMergeRequests(connection, projectId);
+  void queryClient.invalidateQueries({
+    queryKey: gitlabRestResourceKey(connection, '/merge_requests'),
+  });
+};
+
+export const updateMergeRequestDetailCache = (
+  connection: GitLabConnection,
+  projectId: number,
+  iid: number,
+  updated: Partial<GitLabMergeRequestDC>,
+  refetch: boolean,
+) => {
+  patchMergeRequestDetail(connection, projectId, iid, updated, refetch);
+  void invalidateProjectMergeRequests(connection, projectId);
 };
 
 export const cacheMergeRequestDiscussion = (

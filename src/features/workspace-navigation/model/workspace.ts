@@ -1,4 +1,5 @@
 import type { AnyViewModel, AnyViewModelSimple } from 'mobx-view-model';
+import type { AutoCloseStore } from '@/entities/gitlab-merge-requests/model/auto-close/store';
 import type { Repository } from '@/entities/gitlab-repositories/model/repository';
 import type { NotificationStore } from '@/entities/notifications/model/store';
 import type { NavTreeStore } from '@/shared/lib/navigation/nav-tree';
@@ -17,6 +18,7 @@ export interface Workspace
     Globals {
   readonly stores: Globals['stores'] & {
     readonly repository: Repository;
+    readonly autoClose: AutoCloseStore;
     readonly navTree: NavTreeStore;
     readonly notifications: NotificationStore;
   };

@@ -1,5 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { useViewModel } from 'mobx-view-model-react';
+import { MergeRequestAutoClose } from '@/features/merge-request-auto-close/ui';
 import { RepositoryNotifications } from '@/features/notifications/repository/ui';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -21,14 +22,18 @@ export const ProjectSettingsPage = observer(function ProjectSettingsPage() {
       </StatusMessage>
     );
   const key = `${connection.id}/${connection.credentialsRevision ?? ''}/${projectId}`;
-  if (repository.notificationSettingsOpen)
-    return (
-      <div className="flex w-full min-w-0 flex-col items-start gap-4">
-        <SectionTabs model={repository} />
-        <div className="w-full min-w-0">
+  if (repository.settingsSection === 'protection')
+    return <ProtectionPanel key={key} scope={{ connection, projectId }} />;
+  return (
+    <div className="flex w-full min-w-0 flex-col items-start gap-4">
+      <SectionTabs model={repository} />
+      <div className="w-full min-w-0">
+        {repository.settingsSection === 'auto-close' ? (
+          <MergeRequestAutoClose key={key} projectId={projectId} />
+        ) : (
           <RepositoryNotifications key={key} projectId={projectId} />
-        </div>
+        )}
       </div>
-    );
-  return <ProtectionPanel key={key} scope={{ connection, projectId }} />;
+    </div>
+  );
 });

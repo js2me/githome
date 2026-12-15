@@ -1,4 +1,5 @@
 import { compareShallow, reaction } from 'mobx';
+import { AutoCloseStore } from '@/entities/gitlab-merge-requests/model/auto-close/store';
 import { Repository } from '@/entities/gitlab-repositories/model/repository';
 import { NotificationStore } from '@/entities/notifications/model/store';
 import { IssueNavAdapter } from '@/features/workspace-navigation/model/issues/issue-nav';
@@ -27,6 +28,7 @@ export class AppWorkspace extends Router implements Workspace {
     settings: SettingsStore;
     navTree: NavTreeStore;
     repository: Repository;
+    autoClose: AutoCloseStore;
     notifications: NotificationStore;
     viewModels: VMStore;
     theme: ThemeManager;
@@ -52,6 +54,7 @@ export class AppWorkspace extends Router implements Workspace {
       settings,
       navTree: new NavTreeStore(),
       repository: new Repository(settings),
+      autoClose: new AutoCloseStore(settings),
       notifications: new NotificationStore(settings, notificationPlatform()),
       viewModels: new VMStore(this),
       theme: new ThemeManager(),

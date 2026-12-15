@@ -12,6 +12,8 @@ import { t } from '@/shared/lib/i18n';
 import { isReadUnavailable } from '@/shared/lib/query/transport-error';
 import { ProjectReadmeModel } from './project-readme';
 
+type SettingsSection = 'protection' | 'notifications' | 'auto-close';
+
 export class RepositoryPageVM extends WorkspaceVM {
   private projectQuery!: ReturnType<typeof createProjectQuery>;
   private readmeModel!: ProjectReadmeModel;
@@ -150,12 +152,15 @@ export class RepositoryPageVM extends WorkspaceVM {
     );
   }
 
-  @computed get notificationSettingsOpen() {
-    return this.globals.query.data.section === 'notifications';
+  @computed get settingsSection(): SettingsSection {
+    const { section } = this.globals.query.data;
+    return section === 'notifications' || section === 'auto-close'
+      ? section
+      : 'protection';
   }
-  @actionBound showNotificationSettings(open: boolean) {
+  @actionBound showSettingsSection(section: SettingsSection) {
     this.globals.query.update(
-      { section: open ? 'notifications' : null },
+      { section: section === 'protection' ? null : section },
       { replace: true },
     );
   }

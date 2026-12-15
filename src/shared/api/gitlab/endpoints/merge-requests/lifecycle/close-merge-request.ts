@@ -6,9 +6,11 @@ export const closeMergeRequest = (
   connection: GitLabConnection,
   projectId: number,
   mergeRequestIid: number,
+  signal?: AbortSignal,
 ): Promise<GitLabMergeRequestDC> =>
   gitlabPut(
     connection,
     `/projects/${projectId}/merge_requests/${mergeRequestIid}`,
     { state_event: 'close' },
+    signal,
   );
