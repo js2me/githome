@@ -13,6 +13,7 @@ import { isMergeRequestNavItem } from '@/features/workspace-navigation/model/wor
 import { resolveGitlabQuickLink } from '@/shared/lib/gitlab/links/gitlab-url';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isOnline } from '@/shared/lib/query/connectivity';
 import {
   isRepositorySearchScope,
   type RepositorySearchScope,
@@ -495,6 +496,18 @@ export class CommandPaletteVM extends WorkspaceVM<{}, LayoutVM> {
 
   protected willMount() {
     const { stores, navigation } = this.globals;
+    reaction(
+      isOnline,
+      (online) => {
+        if (
+          online &&
+          this.currentError instanceof LocalizedError &&
+          this.currentError.key === 'connection.offline'
+        )
+          this.currentError = null;
+      },
+      { signal: this.unmountSignal },
+    );
     const options = {
       fireImmediately: true,
       signal: this.unmountSignal,

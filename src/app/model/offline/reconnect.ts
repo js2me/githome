@@ -34,7 +34,7 @@ export function watchConnection(client: QueryClient) {
   });
   // Losing an upstream connection while Wi-Fi stays up produces no online event.
   // Retry only failed, observed reads. Never replay mutations or permission errors.
-  const timer = setInterval(() => {
+  const retryFailedReads = () => {
     if (
       !failures.size ||
       !onlineManager.isOnline() ||
@@ -50,8 +50,10 @@ export function watchConnection(client: QueryClient) {
       },
       { cancelRefetch: false },
     );
-  }, 30_000);
+  };
+  const timer = setInterval(retryFailedReads, 30_000);
   return {
+    retryFailedReads,
     hasFailedReads(account: ForgeConnection) {
       return Array.from(failures.values()).includes(accountScope(account));
     },

@@ -190,8 +190,22 @@ async function checkSavedLists({ page, base, check, outage, filePath }) {
   await openLink('blob/main/' + filePath);
   await page.waitForFunction(() => location.pathname.endsWith('/files') &&
     document.querySelector('.repository-file-content')?.textContent.includes('platform.set'), { timeout: 5000 });
-  page.off('request', capture);
   check('a nested GitLab file URL opens the saved source offline', !requests.length, requests.join('\n'));
+  await openLink('merge_requests/169');
+  await page.waitForFunction(() => document.querySelector('.palette-error')?.textContent.includes('Нет сети'));
+  page.off('request', capture);
+  check('an uncached MR reports offline without sending requests', !requests.length, requests.join('\n'));
+  outage.mode = false;
+  await page.evaluate(() => {
+    delete navigator.onLine;
+    window.dispatchEvent(new Event('online'));
+  });
+  await page.waitForSelector('.palette-error', { hidden: true, timeout: 5000 });
+  check('reconnecting clears the offline error and keeps the pasted MR link',
+    await page.evaluate(() => document.activeElement?.value === 'https://gitlab.mock/group/alpha/-/merge_requests/169'));
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => location.pathname.endsWith('/merge-requests/169'), { timeout: 5000 });
+  check('the same link opens on retry after reconnecting', true);
 }
 
 async function checkSlowStorage({ page, base, check }) {

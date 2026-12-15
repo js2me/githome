@@ -1,4 +1,3 @@
-import { onlineManager } from '@tanstack/query-core';
 import { observable, reaction, runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { connectionsKey } from '@/shared/lib/storage';
@@ -8,14 +7,15 @@ import {
   readSnapshots,
   writeSnapshot,
 } from '../model/offline/database';
+import { connectNetwork } from '../model/offline/network';
 import { watchConnection } from '../model/offline/reconnect';
 import { accountScope } from '../model/offline/scope';
 
 const scopes = () => new Set(connectionsKey.value.items.map(accountScope));
 
 export async function startOfflineCache() {
-  onlineManager.setOnline(navigator.onLine);
   const connection = watchConnection(queryClient);
+  const network = connectNetwork(connection.retryFailedReads);
   const cache = observable.box<ReturnType<typeof connectCache> | null>(null, {
     deep: false,
   });
@@ -24,6 +24,7 @@ export async function startOfflineCache() {
   const stop = reaction(scopes, (next) => cache.get()?.updateScopes(next));
   import.meta.hot?.dispose(() => {
     disposed = true;
+    network?.dispose();
     connection.dispose();
     stop();
     cache.get()?.dispose();
@@ -52,9 +53,9 @@ export async function startOfflineCache() {
       );
       runInAction(() => cache.set(store));
     });
-  // A slow disk should neither block startup nor disable persistence.
+  // Read the initial network state alongside the cache, with one startup deadline.
   await Promise.race([
-    ready,
+    Promise.all([ready, network?.ready]),
     new Promise<void>((resolve) => setTimeout(resolve, 3000)),
   ]);
   return {
