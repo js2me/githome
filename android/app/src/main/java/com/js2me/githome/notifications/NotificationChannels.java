@@ -16,7 +16,7 @@ import org.json.JSONObject;
 
 final class NotificationChannels {
     private static final String EVENTS = "gitlab-events";
-    private static final String FAST = "frequent-checks";
+    static final String FAST = "frequent-checks";
     private static final String OPEN = "com.js2me.githome.OPEN_EVENT";
     private static final String TARGET = "githome.event";
     private static final String SESSION = "githome.session";
@@ -26,18 +26,21 @@ final class NotificationChannels {
         if (!manager.areNotificationsEnabled()) return false;
         if (Build.VERSION.SDK_INT < 26) return true;
         var events = manager.getNotificationChannel(EVENTS);
-        var service = manager.getNotificationChannel(FAST);
+        var service = fast ? manager.getNotificationChannel(FAST) : null;
         return (events == null || events.getImportance() != NotificationManager.IMPORTANCE_NONE) &&
-            (!fast || service == null || service.getImportance() != NotificationManager.IMPORTANCE_NONE);
+            (service == null || service.getImportance() != NotificationManager.IMPORTANCE_NONE);
     }
 
     static void configure(Context context, JSONObject labels) {
         if (Build.VERSION.SDK_INT < 26) return;
         var manager = context.getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel(EVENTS,
-            labels.optString("channel", "GitHome"), NotificationManager.IMPORTANCE_DEFAULT));
-        manager.createNotificationChannel(new NotificationChannel(FAST,
-            labels.optString("fast", "GitHome"), NotificationManager.IMPORTANCE_LOW));
+        // The test notification can be sent before any subscriptions exist.
+        if (labels.has("channel") || manager.getNotificationChannel(EVENTS) == null)
+            manager.createNotificationChannel(new NotificationChannel(EVENTS,
+                labels.optString("channel", "GitHome"), NotificationManager.IMPORTANCE_DEFAULT));
+        if (labels.has("fast"))
+            manager.createNotificationChannel(new NotificationChannel(FAST,
+                labels.optString("fast"), NotificationManager.IMPORTANCE_LOW));
     }
 
     private static PendingIntent open(Context context, int id, JSONObject target) {

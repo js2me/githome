@@ -12,6 +12,10 @@ public class NotificationService extends Service {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             var runtime = NotificationRuntime.get(NotificationService.this);
+            if (!NotificationChannels.allowed(NotificationService.this, false)) {
+                runtime.disable();
+                return;
+            }
             if (!runtime.fast() || !NotificationChannels.allowed(NotificationService.this, true)) {
                 stopSelf();
                 return;
@@ -27,7 +31,7 @@ public class NotificationService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         var labels = NotificationRuntime.get(this).serviceLabels();
-        if (labels == null || STOP.equals(intent.getAction())) {
+        if (labels == null || intent == null || STOP.equals(intent.getAction())) {
             stopSelf();
             return START_NOT_STICKY;
         }

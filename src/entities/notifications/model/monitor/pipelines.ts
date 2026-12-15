@@ -140,9 +140,18 @@ export function* readPipelines(
   changes: Change[],
 ): Read<PipelineSnapshot> {
   const { projectId, rules } = subscription;
+  // A single ref may have no runs among the last 100 unfiltered pipelines.
+  const ref = rules.every(
+    (rule) =>
+      (rule.source === 'branch' || rule.source === 'tag') &&
+      rule.ref === rules[0].ref,
+  )
+    ? rules[0].ref
+    : undefined;
   const { items, time } = yield* notificationPipelines(
     projectId,
     previous?.time,
+    ref,
   );
   const runs = { ...previous?.runs };
   const { highest, candidates, newIds } = pendingRuns(items, previous);

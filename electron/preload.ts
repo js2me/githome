@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld("githomeDesktop", {
   notifications: {
     getState: () => ipcRenderer.invoke("notifications:state"),
     show: (message) => ipcRenderer.invoke("notifications:show", message),
+    clear: () => ipcRenderer.invoke("notifications:clear"),
     takePending: () => ipcRenderer.invoke("notifications:take"),
     subscribe: (listener) => {
       const receive = () => listener();

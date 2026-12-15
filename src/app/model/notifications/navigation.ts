@@ -2,7 +2,6 @@ import { sameProject } from '@/entities/notifications/model/subscription';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { isNotificationTarget } from '@/shared/lib/notifications/contracts';
-
 import { LayoutVM } from '@/widgets/layout/model/vm';
 
 export function openNotification(workspace: Workspace, target: unknown) {

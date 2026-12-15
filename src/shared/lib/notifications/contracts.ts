@@ -12,6 +12,15 @@ export function isNotificationTarget(
   input: unknown,
 ): input is NotificationTarget {
   if (!input || typeof input !== 'object') return false;
+  const fields = [
+    'connectionId',
+    'revision',
+    'projectId',
+    'iid',
+    'pipelineId',
+    'jobId',
+  ];
+  if (Object.keys(input).some((key) => !fields.includes(key))) return false;
   const target = input as Partial<NotificationTarget>;
   const isId = (value?: number) =>
     Number.isSafeInteger(value) && Number(value) > 0;
@@ -38,12 +47,14 @@ export interface NotificationMessage {
 export interface NotificationState {
   permission: 'available' | 'granted' | 'prompt' | 'denied' | 'unsupported';
   fast?: boolean;
+  fastBlocked?: boolean;
   readError?: boolean;
 }
 
 export interface DesktopNotifications {
   getState(): Promise<NotificationState>;
   show(message: NotificationMessage): Promise<void>;
+  clear(): Promise<void>;
   subscribe(listener: () => void): () => void;
   takePending(): Promise<NotificationTarget[]>;
 }

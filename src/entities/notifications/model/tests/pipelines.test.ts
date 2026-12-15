@@ -26,6 +26,25 @@ it('does not issue any reads without selected events', () => {
   expect(collect({}, {}, [])).toEqual({ changes: [], snapshot: {}, urls: [] });
 });
 
+it('encodes a shared ref on every page without narrowing mixed rules', () => {
+  const ref = "feature/team's-fix(1)+2";
+  const rules = [
+    { ...rule, ref },
+    { ...deploy, ref },
+  ];
+  const { urls, snapshot } = collect({ rules }, {}, [{ data: [] }]);
+  const next = collect({ rules }, snapshot, [
+    { data: [pipeline], next: true },
+    { data: [] },
+  ]);
+  for (const url of [...urls, ...next.urls])
+    expect(new URL(url, 'https://example.org').searchParams.get('ref')).toBe(
+      ref,
+    );
+  const mixed = collect({ rules: [...rules, rule] }, {}, [{ data: [] }]);
+  expect(mixed.urls[0]).not.toContain('ref=');
+});
+
 it('matches only exact branches, resolves same-name tags and coalesces overlapping rules', () => {
   const config = {
     rules: [

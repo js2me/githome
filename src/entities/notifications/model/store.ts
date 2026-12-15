@@ -199,7 +199,13 @@ export class NotificationStore {
   }
 
   @actionBound async fast(enabled: boolean) {
-    if (enabled && (!this.watches.length || this.syncing || this.syncError))
+    if (
+      enabled &&
+      (this.state?.fastBlocked ||
+        !this.watches.length ||
+        this.syncing ||
+        this.syncError)
+    )
       return;
     await this.request(async (platform) =>
       platform.kind === 'android'

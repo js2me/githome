@@ -14,6 +14,7 @@
   "notifications.fastHelp": "Normally Android checks every 15 minutes or later. With a subscription, you can check every minute with a persistent GitHome notification. This uses more battery.",
   "notifications.fastDescription": "GitHome checks your subscriptions every minute.",
   "notifications.stop": "Stop frequent checks",
+  "notifications.fastBlocked": "Android has blocked the Frequent checks channel. Scheduled checks are still available.",
   "notifications.error": "Could not update notifications. Check system permissions and try again.",
   "notifications.readError": "Some subscriptions could not be checked. GitHome will retry automatically.",
   "notifications.repositories": "Subscribed repositories",

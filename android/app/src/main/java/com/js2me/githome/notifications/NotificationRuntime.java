@@ -7,6 +7,7 @@ import android.os.SystemClock;
 import androidx.core.content.ContextCompat;
 import com.js2me.githome.storage.EncryptedFile;
 import java.io.InputStreamReader;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import org.json.JSONArray;
@@ -21,6 +22,9 @@ final class NotificationRuntime {
     private GitLabRead active;
     private Thread worker;
     private Object owner;
+    private Runnable jobFinished;
+    // The service can outlive the WebView that started it.
+    private WeakReference<Runnable> stopped = new WeakReference<>(null);
     private boolean fast;
     private boolean readError;
     private long started;
@@ -45,22 +49,33 @@ final class NotificationRuntime {
         return false;
     }
 
-    synchronized void sync(JSONArray items, JSONObject labels) throws Exception {
+    synchronized void sync(JSONArray items, JSONObject labels, Runnable onStopped) throws Exception {
         if (items.length() == 0 || !NotificationChannels.allowed(context, false)) {
             disable();
             return;
         }
         try {
             restore();
+            stopped = new WeakReference<>(onStopped);
             var next = NotificationBatch.create(items, labels, batch);
             NotificationChannels.configure(context, labels);
             NotificationJob.schedule(context);
-            if (batch != null && batch.save().equals(next.save())) return;
+            if (fast && !NotificationChannels.allowed(context, true)) setFast(false);
+            var saved = next.save();
+            if (batch != null && batch.save().equals(saved)) return;
+            boolean relabel = fast && !batch.labels.toString().equals(labels.toString());
             cancel(null);
-            file.write(next.save());
+            file.write(saved);
             batch = next;
             started = 0;
-            if (fast) setFast(true);
+            if (relabel) {
+                try {
+                    setFast(true);
+                } catch (IllegalStateException | SecurityException denied) {
+                    // Android may restrict foreground services while the app is backgrounded.
+                    setFast(false);
+                }
+            }
         } catch (Exception error) {
             // Never leave older credentials active after a failed account change.
             disable();
@@ -77,6 +92,7 @@ final class NotificationRuntime {
 
     synchronized void disable() {
         cancel(null);
+        stopped.clear();
         batch = null;
         readError = false;
         file.delete();
@@ -103,8 +119,10 @@ final class NotificationRuntime {
     }
 
     synchronized void serviceStopped(NotificationService service) {
+        var notify = fast ? stopped.get() : null;
         fast = false;
         cancel(service);
+        if (notify != null) notify.run();
     }
 
     synchronized void cancel(Object requester) {
@@ -114,6 +132,9 @@ final class NotificationRuntime {
         active = null;
         worker = null;
         owner = null;
+        // A configuration change can supersede a job without the system calling onStopJob.
+        if (requester == null && jobFinished != null) jobFinished.run();
+        jobFinished = null;
     }
 
     synchronized boolean start(Object requester, Runnable finished) {
@@ -122,6 +143,7 @@ final class NotificationRuntime {
         var read = new GitLabRead();
         active = read;
         owner = requester;
+        jobFinished = finished;
         worker = new Thread(() -> {
             try {
                 poll(read);
@@ -137,9 +159,10 @@ final class NotificationRuntime {
                         active = null;
                         worker = null;
                         owner = null;
+                        if (jobFinished != null) jobFinished.run();
+                        jobFinished = null;
                     }
                 }
-                if (finished != null && !Thread.currentThread().isInterrupted()) finished.run();
             }
         }, "GitHomeNotifications");
         worker.start();

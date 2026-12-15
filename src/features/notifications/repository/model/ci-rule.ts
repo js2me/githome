@@ -1,4 +1,5 @@
 import { actionBound, computed, observable, reaction, runInAction } from 'mobx';
+import { createRef } from 'yummies/mobx';
 import {
   type CiEvent,
   type CiRule,
@@ -11,6 +12,9 @@ import { notificationSuggestions } from '@/shared/api/gitlab/endpoints/notificat
 import { isOnline } from '@/shared/lib/query/connectivity';
 
 export class CiRuleEditor {
+  readonly form = createRef<HTMLFormElement>({
+    onSet: (form) => form.scrollIntoView({ block: 'nearest' }),
+  });
   private readonly id: string;
   @observable accessor source: CiSource;
   @observable accessor ref: string;

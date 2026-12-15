@@ -15,7 +15,8 @@ export const CiEditor = observer(
     if (!editor) return null;
     return (
       <form
-        className="grid gap-4 p-4"
+        ref={editor.form}
+        className="grid min-w-0 gap-4 p-4"
         onSubmit={(e) => {
           e.preventDefault();
           model.save();
@@ -32,7 +33,7 @@ export const CiEditor = observer(
           )}
         </h4>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="grid gap-1 font-medium">
+          <label className="grid min-w-0 gap-1 font-medium">
             {t('notifications.runs')}
             <select
               className={input}
@@ -49,7 +50,7 @@ export const CiEditor = observer(
             </select>
           </label>
           {editor.needsRef && (
-            <label className="grid gap-1 font-medium">
+            <label className="grid min-w-0 gap-1 font-medium">
               {t(editor.source === 'branch' ? 'files.branch' : 'pipelines.tag')}
               <input
                 className={input}
@@ -64,7 +65,7 @@ export const CiEditor = observer(
             </label>
           )}
           {editor.isJob && (
-            <label className="grid gap-1 font-medium">
+            <label className="grid min-w-0 gap-1 font-medium">
               {t('notifications.jobName')}
               <input
                 className={input}

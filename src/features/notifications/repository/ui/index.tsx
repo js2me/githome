@@ -13,7 +13,7 @@ export const RepositoryNotifications = withPropsViewModel(
         className="grid min-w-0 gap-4 text-sm"
         aria-label={t('notifications.title')}
       >
-        {!store.platform ? (
+        {!store.platform || store.state?.permission === 'unsupported' ? (
           <p className="text-fg-muted">{t('notifications.unsupported')}</p>
         ) : (
           (!store.enabled || !store.allowed) && (

@@ -17,14 +17,21 @@ export function notificationSuggestions(
         ? 'repository/branches'
         : 'repository/tags';
   const term = kind === 'job' ? '' : search.trim();
+  const queryKey = [
+    'notification-suggestions',
+    ...gitlabConnectionKey(connection),
+    projectId,
+    resource,
+    term,
+  ];
+  signal.throwIfAborted();
+  signal.addEventListener(
+    'abort',
+    () => queryClient.removeQueries({ queryKey, exact: true }),
+    { once: true },
+  );
   return queryClient.fetchQuery({
-    queryKey: [
-      'notification-suggestions',
-      ...gitlabConnectionKey(connection),
-      projectId,
-      resource,
-      term,
-    ],
+    queryKey,
     queryFn: async (context) => {
       const result = await fetchGitlabJson<{ name: string }[]>(
         connection,
@@ -39,7 +46,7 @@ export function notificationSuggestions(
       );
       return [...new Set(result.map(({ name }) => name).filter(Boolean))];
     },
-    staleTime: 60_000,
+    gcTime: 0,
     retry: false,
     networkMode: 'always',
   });

@@ -47,6 +47,8 @@ public class NotificationBatchTest {
     @Test public void restrictsReaderToTheConfiguredHostProjectAndResources() throws Exception {
         assertEquals(URL + "/api/v4/projects/4/pipelines?per_page=100",
             GitLabRead.endpoint(URL, 4, "/projects/4/pipelines?per_page=100").toString());
+        var ref = "/projects/4/pipelines?ref=feature%2Fteam's-fix(1)%2B2&per_page=100";
+        assertEquals(URL + "/api/v4" + ref, GitLabRead.endpoint(URL, 4, ref).toString());
         assertThrows(IOException.class, () -> GitLabRead.endpoint(URL, 4, "/projects/42/pipelines"));
         assertThrows(IOException.class, () -> GitLabRead.endpoint(URL, 4, "https://another.example/user"));
         assertThrows(IOException.class, () -> GitLabRead.endpoint(URL, 4, "/projects/4/pipelines/../tokens"));

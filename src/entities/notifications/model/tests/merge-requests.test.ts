@@ -136,6 +136,31 @@ it('only loads discussions on a relevant update and ignores own and GitHome book
   ).toEqual([]);
 });
 
+it('distinguishes repeated review requests and approval resets from new assignments', () => {
+  const config: Partial<Subscription> = {
+    events: ['assigned', 'requested', 'unapproved'],
+  };
+  const { snapshot } = collect(config, {}, [{ data: [mr] }]);
+  const notes = [
+    'requested a new review from @alex',
+    'reset approvals from @alex by pushing to the branch',
+  ].map((body, i) => ({
+    id: 10 + i,
+    body,
+    system: true,
+    created_at: at(i + 1),
+  }));
+  const next = collect(config, snapshot, [
+    { data: [{ ...mr, reviewers: [{ id: 9 }], updated_at: at(3) }] },
+    { data: [{ id: 'changes', notes }] },
+  ]);
+  expect(next.changes[0].labels).toEqual([
+    'assigned',
+    'requested',
+    'unapproved',
+  ]);
+});
+
 it('matches the authenticated author, remembers the user and uses creation time for unknown old MRs', () => {
   const config: Partial<Subscription> = { scope: 'mine', events: ['opened'] };
   const { snapshot } = collect(config, {}, [{ data: { id: 7 } }, { data: [] }]);
@@ -144,6 +169,7 @@ it('matches the authenticated author, remembers the user and uses creation time 
     { data: [mr, newer, { ...newer, id: 29, iid: 8, author: { id: 3 } }] },
   ]);
   expect(result.urls).toHaveLength(1);
+  expect(result.urls[0]).toContain('scope=created_by_me');
   expect(result.changes).toEqual([
     { iid: 6, labels: ['opened'], text: mr.title },
   ]);

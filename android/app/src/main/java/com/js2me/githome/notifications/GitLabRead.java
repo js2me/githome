@@ -11,7 +11,7 @@ import org.json.JSONObject;
 /** One cancelable, read-only pass. Neither credentials nor absolute URLs enter the JS reader. */
 final class GitLabRead {
     private static final Pattern RESOURCE = Pattern.compile(
-        "/(?:merge_requests(?:/[1-9][0-9]*/discussions)?|pipelines(?:/[1-9][0-9]*(?:/jobs)?)?)(?:\\?[a-zA-Z0-9_=&%T.Z:-]+)?"
+        "/(?:merge_requests(?:/[1-9][0-9]*/discussions)?|pipelines(?:/[1-9][0-9]*(?:/jobs)?)?)(?:\\?[a-zA-Z0-9_=&%.:!()'~*-]+)?"
     );
     private volatile boolean canceled;
     private volatile HttpURLConnection current;

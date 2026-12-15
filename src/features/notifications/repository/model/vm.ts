@@ -91,7 +91,10 @@ export class RepositoryNotificationsVM extends WorkspaceVM<{
 
   describe(rule: CiRule) {
     const scope = t(`notifications.source.${rule.source}`);
-    return [scope, rule.ref, rule.job].filter(Boolean).join(' · ');
+    const kind = t(
+      rule.job ? 'notifications.jobRule' : 'notifications.pipelineRule',
+    );
+    return [kind, rule.job, scope, rule.ref].filter(Boolean).join(' · ');
   }
 
   override willMount() {

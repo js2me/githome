@@ -66,24 +66,41 @@ export const NotificationSettings = withPropsViewModel(
               )
             )}
           </div>
-          {store.platform?.kind === 'android' && (
-            <label className="flex items-center justify-between gap-3 px-4 py-3">
-              <span>
-                <span className="block font-semibold">
-                  {t('notifications.fast')}
+          {state?.fastBlocked ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <p className="min-w-40 flex-1 text-fg-muted">
+                {t('notifications.fastBlocked')}
+              </p>
+              <button
+                type="button"
+                className={button}
+                onClick={() => void store.settingsPage()}
+              >
+                {t('notifications.openSettings')}
+              </button>
+            </div>
+          ) : (
+            store.platform?.kind === 'android' && (
+              <label className="flex items-center justify-between gap-3 px-4 py-3">
+                <span>
+                  <span className="block font-semibold">
+                    {t('notifications.fast')}
+                  </span>
+                  <span className="mt-1 block text-fg-muted">
+                    {t('notifications.fastHelp')}
+                  </span>
                 </span>
-                <span className="mt-1 block text-fg-muted">
-                  {t('notifications.fastHelp')}
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                className="size-4 shrink-0 accent-brand"
-                checked={!!state?.fast && store.enabled}
-                disabled={store.busy || store.syncing || !store.watches.length}
-                onChange={(e) => void store.fast(e.currentTarget.checked)}
-              />
-            </label>
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0 accent-brand"
+                  checked={!!state?.fast && store.enabled}
+                  disabled={
+                    store.busy || store.syncing || !store.watches.length
+                  }
+                  onChange={(e) => void store.fast(e.currentTarget.checked)}
+                />
+              </label>
+            )
           )}
         </div>
         {(store.error || store.syncError || readError) && (

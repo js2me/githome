@@ -14,6 +14,7 @@
   "notifications.fastHelp": "Android 通常每隔 15 分钟或更久检查一次。有订阅时，可改为每分钟检查一次。通知栏会常驻 GitHome 图标，耗电量也会增加。",
   "notifications.fastDescription": "GitHome 每分钟检查一次订阅。",
   "notifications.stop": "停止频繁检查",
+  "notifications.fastBlocked": "Android 已停用“频繁检查”通知渠道。仍可按计划检查。",
   "notifications.error": "无法设置通知。请检查系统权限并重试。",
   "notifications.readError": "部分订阅检查失败。GitHome 将自动重试。",
   "notifications.repositories": "已订阅的仓库",

@@ -35,11 +35,16 @@ function systemEvent(
 ): MergeEvent | undefined {
   const body = note.body.trim();
   if (/^approved this merge request/i.test(body)) return 'approved';
-  if (/^(?:unapproved this merge request|removed approval)/i.test(body))
+  if (
+    /^(?:unapproved this merge request|removed approval|reset approvals? from )/i.test(
+      body,
+    )
+  )
     return 'unapproved';
   if (/^requested changes\b/i.test(body)) return 'changes';
-  if (/^re-requested review from /i.test(body)) return 'requested';
-  if (/^requested (?:a new )?review from /i.test(body))
+  if (/^(?:re-requested review|requested a new review) from /i.test(body))
+    return 'requested';
+  if (/^requested review from /i.test(body))
     return assigned ? 'assigned' : 'requested';
   if (/^reopened\b/i.test(body)) return 'reopened';
   if (/^marked this merge request as (?:\*\*)?ready\b/i.test(body))
@@ -157,6 +162,7 @@ export function* readRequests(
   const { items, time } = yield* notificationRequests(
     projectId,
     previous?.time,
+    scope === 'mine',
   );
   const requests = { ...previous?.requests };
   let highest = previous?.highest ?? 0;

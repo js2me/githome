@@ -68,11 +68,15 @@ function after(time?: number) {
   return time ? new Date(time - 2000).toISOString() : undefined;
 }
 
-export function notificationRequests(projectId: number, since?: number) {
+export function notificationRequests(
+  projectId: number,
+  since?: number,
+  mine = false,
+) {
   return list<GitLabMergeRequestDC>(
     `/projects/${projectId}/merge_requests`,
     {
-      scope: 'all',
+      scope: mine ? 'created_by_me' : 'all',
       state: 'all',
       order_by: 'updated_at',
       sort: 'desc',
@@ -82,10 +86,15 @@ export function notificationRequests(projectId: number, since?: number) {
   );
 }
 
-export function notificationPipelines(projectId: number, since?: number) {
+export function notificationPipelines(
+  projectId: number,
+  since?: number,
+  ref?: string,
+) {
   return list<NotificationPipeline>(
     `/projects/${projectId}/pipelines`,
     {
+      ref,
       order_by: 'updated_at',
       sort: 'desc',
       updated_after: after(since),

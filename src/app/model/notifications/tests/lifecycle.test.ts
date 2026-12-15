@@ -51,6 +51,7 @@ const desktop = () => {
   return {
     getState: vi.fn(async () => ({ permission: 'available' }) as const),
     subscribe: vi.fn(() => remove),
+    clear: vi.fn(async () => {}),
     show: vi.fn(async () => {}),
     takePending: vi.fn(async () => []),
     remove,
@@ -64,7 +65,9 @@ function android() {
     allow: vi.fn<AndroidNotifications['allow']>(async () => granted),
     show: vi.fn(async () => {}),
     settings: vi.fn(async () => {}),
-    addListener: vi.fn(async () => ({ remove })),
+    addListener: vi.fn<AndroidNotifications['addListener']>(async () => ({
+      remove,
+    })),
     remove,
     setFast: vi.fn<AndroidNotifications['setFast']>(async ({ enabled }) => ({
       ...granted,
@@ -168,6 +171,7 @@ it('aborts requests immediately on disable, ignores late replies and re-baseline
   await store.setEnabled(false);
   expect(signal?.aborted).toBe(true);
   expect(api.remove).toHaveBeenCalledOnce();
+  expect(api.clear).toHaveBeenCalledOnce();
   expect(monitor()).toEqual([]);
   const failed = { ...running, status: 'failed' };
   deferred.resolve(response([failed]));
@@ -255,6 +259,28 @@ it('honors Retry-After and keeps the last successful snapshot through a network 
   expect(api.show).toHaveBeenCalledOnce();
 });
 
+it('shares a rate limit between projects of one account while another account keeps polling', async () => {
+  const api = desktop();
+  const sibling = { ...project, projectId: 8, path: 'a/other' };
+  fetchMock.mockImplementation(async () => response([]));
+  fetchMock.mockResolvedValueOnce(
+    new Response(null, { status: 429, headers: { 'Retry-After': '120' } }),
+  );
+  setup({ kind: 'desktop', api }, [project, sibling, ci], true);
+  await flush();
+  expect(monitor()).toHaveLength(3);
+  fetchMock.mockClear();
+  await refresh();
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(
+    new Headers(fetchMock.mock.calls[0][1]?.headers).get('PRIVATE-TOKEN'),
+  ).toBe('token-b');
+  await vi.advanceTimersByTimeAsync(120_000);
+  fetchMock.mockClear();
+  await refresh();
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
 it('navigates to MR, pipeline and job only in the subscribed account and credential revision', async () => {
   const api = desktop();
   const { workspace, store, requests, pipelines, close } = setup(
@@ -308,6 +334,7 @@ it('never starts an Android reader on denial or after a delayed permission resul
   api.allow.mockResolvedValueOnce({ permission: 'denied' });
   const { store } = setup({ kind: 'android', api }, [ci]);
   await flush();
+  expect(api.sync).not.toHaveBeenCalled();
   await store.setEnabled(true);
   expect(store.state?.permission).toBe('denied');
   expect(store.enabled).toBe(false);
@@ -327,6 +354,60 @@ it('never starts an Android reader on denial or after a delayed permission resul
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it('retries interrupted native cleanup on launch and does no more work once it succeeds', async () => {
+  const key = 'githome:android-notification-registration';
+  const saved = new Map([[key, 'true']]);
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', {
+    getItem: (name: string) => saved.get(name) ?? null,
+    removeItem: (name: string) => saved.delete(name),
+  });
+  const api = android();
+  api.sync.mockRejectedValueOnce(new Error('interrupted'));
+  const platform = { kind: 'android', api } as const;
+  const { store } = setup(platform, [ci]);
+  await flush();
+  expect(store.syncError).toBe(true);
+  expect(saved.has(key)).toBe(true);
+  dispose?.();
+  setup(platform, [ci]);
+  await flush();
+  expect(saved.has(key)).toBe(false);
+  dispose?.();
+  setup(platform, [ci]);
+  await flush();
+  expect(api.sync.mock.calls).toEqual([
+    [{ items: [], labels: {} }],
+    [{ items: [], labels: {} }],
+  ]);
+  expect(api.getState).not.toHaveBeenCalled();
+  expect(api.addListener).not.toHaveBeenCalled();
+  expect(api.setFast).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('keeps periodic Android checks when only the foreground service channel is blocked', async () => {
+  const api = android();
+  const { store } = setup({ kind: 'android', api }, [ci], true);
+  await flush();
+  api.getState.mockResolvedValueOnce({
+    permission: 'granted',
+    fastBlocked: true,
+  });
+  await store.refresh();
+  await store.fast(true);
+  expect(store.watches).toHaveLength(1);
+  expect(api.sync).toHaveBeenCalledOnce();
+  expect(api.setFast).not.toHaveBeenCalled();
+  await store.settingsPage();
+  expect(api.settings).toHaveBeenCalledOnce();
+  await store.refresh();
+  await store.fast(true);
+  expect(api.setFast).toHaveBeenCalledExactlyOnceWith({ enabled: true });
+  await store.setEnabled(false);
+  await flush();
+});
+
 it('syncs Android periodic checks, switches fast mode and clears native accounts when switched off', async () => {
   const api = android();
   const { store } = setup({ kind: 'android', api }, [project, ci]);
@@ -339,7 +420,10 @@ it('syncs Android periodic checks, switches fast mode and clears native accounts
     'token-b',
   ]);
   expect(options?.labels.stop).toBeTruthy();
-  expect(api.addListener).toHaveBeenCalledOnce();
+  expect(api.addListener.mock.calls.map(([name]) => name)).toEqual([
+    'open',
+    'fastStopped',
+  ]);
   expect(api.setFast).not.toHaveBeenCalled();
   await store.fast(true);
   expect(store.state?.fast).toBe(true);
@@ -349,10 +433,20 @@ it('syncs Android periodic checks, switches fast mode and clears native accounts
     false,
   ]);
   await store.fast(true);
+  const stopped = api.addListener.mock.calls[1];
+  if (stopped[0] !== 'fastStopped') throw new Error('Missing service listener');
+  stopped[1]();
+  await flush();
+  expect(store.state?.fast).toBeFalsy();
+  expect(store.watches).toHaveLength(2);
+  await store.fast(true);
   await store.setEnabled(false);
   await flush();
   expect(api.sync).toHaveBeenLastCalledWith({ items: [], labels: {} });
-  expect(api.remove).toHaveBeenCalledOnce();
+  expect(api.remove).toHaveBeenCalledTimes(2);
+  api.getState.mockClear();
+  stopped[1]();
+  expect(api.getState).not.toHaveBeenCalled();
   expect(store.projects).toHaveLength(2);
   expect(fetchMock).not.toHaveBeenCalled();
   expect(monitor()).toHaveLength(0);

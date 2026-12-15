@@ -20,6 +20,8 @@ import org.json.JSONObject;
     @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
 })
 public class NotificationsPlugin extends Plugin {
+    private final Runnable onStopped = () -> notifyListeners("fastStopped", new JSObject());
+
     private NotificationRuntime runtime() {
         return NotificationRuntime.get(getContext());
     }
@@ -30,8 +32,11 @@ public class NotificationsPlugin extends Plugin {
 
     @PluginMethod public void getState(PluginCall call) {
         boolean allowed = NotificationChannels.allowed(getContext(), false);
+        boolean fastAllowed = allowed && NotificationChannels.allowed(getContext(), true);
+        if (!fastAllowed && runtime().fast()) runtime().setFast(false);
         var state = new JSObject();
         state.put("permission", allowed ? "granted" : canAsk() ? "prompt" : "denied");
+        state.put("fastBlocked", allowed && !fastAllowed);
         state.put("fast", runtime().fast());
         state.put("readError", runtime().hasErrors());
         call.resolve(state);
@@ -52,6 +57,11 @@ public class NotificationsPlugin extends Plugin {
             var intent = Build.VERSION.SDK_INT >= 26
                 ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                 : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName));
+            if (Build.VERSION.SDK_INT >= 26 && NotificationChannels.allowed(getContext(), false) &&
+                !NotificationChannels.allowed(getContext(), true)) {
+                intent.setAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationChannels.FAST);
+            }
             getActivity().startActivity(intent);
             call.resolve();
         } catch (Exception error) {
@@ -76,7 +86,7 @@ public class NotificationsPlugin extends Plugin {
         try {
             var items = data.getJSONArray("items");
             data.remove("items");
-            runtime().sync(items, data.getJSONObject("labels"));
+            runtime().sync(items, data.getJSONObject("labels"), onStopped);
             getState(call);
         } catch (Exception error) {
             call.reject("Could not sync notification rules.");

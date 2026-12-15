@@ -9,6 +9,8 @@ async function page(
 ): Promise<GitLabPage> {
   const deadline = new AbortController();
   const timeout = setTimeout(() => deadline.abort(), 20_000);
+  const clear = () => clearTimeout(timeout);
+  signal.addEventListener('abort', clear, { once: true });
   try {
     const response = await gitlabFetch(
       connection,
@@ -34,7 +36,8 @@ async function page(
       return { data: null, missing: true };
     throw error;
   } finally {
-    clearTimeout(timeout);
+    signal.removeEventListener('abort', clear);
+    clear();
   }
 }
 

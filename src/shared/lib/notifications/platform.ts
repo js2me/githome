@@ -27,8 +27,9 @@ export interface AndroidNotifications {
   }): Promise<NotificationState>;
   setFast(options: { enabled: boolean }): Promise<NotificationState>;
   addListener(
-    event: 'open',
-    handler: (target: NotificationTarget) => void,
+    ...args:
+      | [event: 'open', handler: (target: NotificationTarget) => void]
+      | [event: 'fastStopped', handler: () => void]
   ): Promise<PluginListenerHandle>;
 }
 
