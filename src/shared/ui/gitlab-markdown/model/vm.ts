@@ -8,6 +8,10 @@ import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { hydrateGitlabImages } from '@/shared/lib/gitlab/markdown/hydrate-gitlab-images';
 import { hydrateGitlabVideos } from '@/shared/lib/gitlab/markdown/hydrate-gitlab-videos';
+import {
+  hydrateRepositoryLinks,
+  scrollToMarkdownAnchor,
+} from '@/shared/lib/gitlab/markdown/links/repository-links';
 import { hydrateGitlabUserLinks } from '@/shared/lib/gitlab/markdown/links/user-links';
 import type { RepositoryMarkdownFile } from '@/shared/lib/gitlab/markdown/media/repository-image';
 import {
@@ -28,6 +32,7 @@ export interface GitlabMarkdownPayload extends GitlabMarkdownScope {
   text: string;
   className?: string;
   italic?: boolean;
+  anchor?: string;
   repositoryFile?: RepositoryMarkdownFile;
 }
 
@@ -107,6 +112,9 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
           this.payload,
         );
         hydrateGitlabUserLinks(fragment, connection);
+        const file = this.payload.repositoryFile;
+        if (file)
+          hydrateRepositoryLinks(fragment, connection, this.payload, file);
         container.replaceChildren(fragment);
 
         const controller = new AbortController();
@@ -124,6 +132,8 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
           }
 
           renderMermaidDiagrams(container, isDark, signal);
+          if (this.payload.anchor)
+            scrollToMarkdownAnchor(container, this.payload.anchor);
           void enhanceMarkdownCodeBlocks(container, theme, signal).catch(() => {
             if (!signal.aborted && this.container.current === container) {
               for (const pre of container.querySelectorAll('pre')) {
@@ -141,6 +151,14 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
         };
       },
       { fireImmediately: true, signal: this.unmountSignal },
+    );
+    reaction(
+      () => this.payload.anchor,
+      (anchor) => {
+        const container = this.container.current;
+        if (container && anchor) scrollToMarkdownAnchor(container, anchor);
+      },
+      { signal: this.unmountSignal },
     );
   }
 

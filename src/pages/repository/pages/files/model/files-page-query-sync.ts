@@ -89,20 +89,20 @@ export class FilesPageQuerySync {
       return;
     }
 
+    const sameFile =
+      current.file === state.file &&
+      current.commit === state.commit &&
+      (current.commit !== null ||
+        !current.branch ||
+        current.branch === state.branch);
     this.globals.query.update(
       {
         ...(this.legacyDirectory && { dir: null }),
         [FILES_QUERY_KEYS.branch]: state.branch,
         [FILES_QUERY_KEYS.commit]: state.commit,
         [FILES_QUERY_KEYS.file]: state.file,
-        [FILES_QUERY_KEYS.lines]:
-          current.file === state.file &&
-          current.commit === state.commit &&
-          (current.commit !== null ||
-            !current.branch ||
-            current.branch === state.branch)
-            ? current.lines
-            : null,
+        [FILES_QUERY_KEYS.lines]: sameFile ? current.lines : null,
+        anchor: sameFile ? this.globals.query.data.anchor : null,
       },
       { replace: true },
     );

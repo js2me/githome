@@ -7,7 +7,7 @@ export interface RepositoryMarkdownFile {
 
 const repository = 'https://repository.invalid';
 
-function relativePath(source: string, filePath: string) {
+export function relativePath(source: string, filePath: string) {
   if (!source || /^(?:[/#?]|[\w+.-]+:)/.test(source)) return;
   const location = filePath.split('/').map(encodeURIComponent).join('/');
   const url = new URL(source, new URL(location, repository));

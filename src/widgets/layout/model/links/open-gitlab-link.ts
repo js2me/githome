@@ -148,6 +148,7 @@ export async function openGitLabLink(
             ...accountQuery(connectionId),
             ...file,
             lines: fileLineQuery(blob),
+            anchor: blob?.anchor,
           },
         });
       } else if (issue) {

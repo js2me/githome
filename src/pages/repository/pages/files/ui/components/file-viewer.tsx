@@ -111,6 +111,7 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
               connection={model.connection}
               projectPath={model.projectPath}
               projectId={model.project?.id ?? 0}
+              anchor={model.globals.query.data.anchor ?? undefined}
               repositoryFile={{
                 ref: model.ref ?? 'HEAD',
                 filePath: model.selectedFilePath,

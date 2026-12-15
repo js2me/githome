@@ -33,7 +33,16 @@ export function parseBlobLocation(input: string) {
     const type = url.searchParams.get('ref_type');
     const refType = type === 'heads' || type === 'tags' ? type : undefined;
     const lines = parseBlobLineRange(url.hash);
-    return { origin: url.origin, path: match[1], parts, refType, lines };
+    const anchor =
+      !lines && url.hash ? decodeURIComponent(url.hash.slice(1)) : undefined;
+    return {
+      origin: url.origin,
+      path: match[1],
+      parts,
+      refType,
+      lines,
+      anchor,
+    };
   } catch {
     return;
   }

@@ -408,6 +408,8 @@ const repositorySearchRequests = [];
 let testVideoAttachment = false;
 let testReadmeImages = false;
 let markdownFallback = false;
+const guidePath = 'packages/mf/README.md';
+const guideText = '[Добавить](docs/dev-stand.md#новый-микрофронт)';
 const imageDocPath = 'packages/mf/docs/dev-stand.md';
 const imageDocText = '![DevTools](assets/open-devtools.png)\n\n![Connect](assets/app-connect.png)';
 const readmeImageText = '# README with private images';
@@ -674,7 +676,11 @@ const route = (url, postData, token, method) => {
     if (text === mermaidMarkdown) return { html: mermaidGitLabHtml };
     if (text === descriptionFixture) return { html: descriptionFixtureHtml };
     if (text === videoAttachmentBody) return { html: videoAttachmentHtml };
+    if (text === guideText) return { html:
+      '<a href="/group/alpha/-/blob/main/docs/dev-stand.md#' + encodeURIComponent('новый-микрофронт') + '">Добавить</a>' };
     if (text === imageDocText) return { html:
+      '<h2 id="start">Start</h2>' + '<p>Intro</p>'.repeat(80) +
+      '<h2 id="user-content-новый-микрофронт">Новый микрофронт</h2><a href="#start">Start</a>' +
       '<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-src="assets/open-devtools.png" alt="DevTools">' +
       '<img src="assets/app-connect.png" alt="Connect">' };
     if (text === readmeImageText) return { html:
@@ -1439,6 +1445,10 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
     }
     const imagePath = requestUrl.pathname.match(/\/repository\/files\/([^/]+)\/raw$/)?.[1];
     const decodedPath = imagePath && decodeURIComponent(imagePath);
+    if (decodedPath === guidePath) {
+      req.respond({ status: 200, contentType: 'text/plain', body: guideText });
+      return;
+    }
     if (decodedPath === imageDocPath) {
       req.respond({ status: 200, contentType: 'text/plain', body: imageDocText });
       return;
@@ -1514,14 +1524,27 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
 
 if (filesOnly) {
   try {
-    const query = new URLSearchParams({ branch: 'main', file: imageDocPath });
+    const query = new URLSearchParams({ branch: 'main', file: guidePath });
     await page.goto(BASE + '/repository/1/files?' + query, { waitUntil: 'domcontentloaded' });
+    const link = await page.waitForSelector('.repository-file-content .gitlab-markdown a');
+    await link.click();
+    await page.waitForFunction(path => {
+      const params = new URLSearchParams(location.search);
+      const heading = document.getElementById('user-content-новый-микрофронт');
+      return params.get('file') === path && params.get('anchor') === 'новый-микрофронт' &&
+        heading && heading.getBoundingClientRect().bottom <= innerHeight;
+    }, { timeout: 8000 }, imageDocPath);
+    check('Markdown opens nested files at the requested Cyrillic heading inside GitHome', true);
     await page.waitForFunction(() =>
       ['DevTools', 'Connect'].every(alt => {
         const image = document.querySelector(`.repository-file-content img[alt="${alt}"]`);
         return image?.src.startsWith('blob:') && image.complete && image.naturalWidth > 0;
       }), { timeout: 10000 });
     check('Files loads private images relative to the Markdown document', true);
+    await page.click('.repository-file-content .gitlab-markdown a');
+    await page.waitForFunction(() => document.getElementById('start')?.getBoundingClientRect().top >= 0,
+      { timeout: 5000 });
+    check('Local heading links scroll within the Markdown file', true);
     await checkFileMermaid({ page, base: BASE, check, useMarkdownFallback: value => { markdownFallback = value; } });
     await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
     await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
