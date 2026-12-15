@@ -408,6 +408,8 @@ const repositorySearchRequests = [];
 let testVideoAttachment = false;
 let testReadmeImages = false;
 let markdownFallback = false;
+const imageDocPath = 'packages/mf/docs/dev-stand.md';
+const imageDocText = '![DevTools](assets/open-devtools.png)\n\n![Connect](assets/app-connect.png)';
 const readmeImageText = '# README with private images';
 const readmeImageUpload = '/uploads/0123456789abcdef0123456789abcdef/readme.png';
 const imageRequests = [];
@@ -672,6 +674,9 @@ const route = (url, postData, token, method) => {
     if (text === mermaidMarkdown) return { html: mermaidGitLabHtml };
     if (text === descriptionFixture) return { html: descriptionFixtureHtml };
     if (text === videoAttachmentBody) return { html: videoAttachmentHtml };
+    if (text === imageDocText) return { html:
+      '<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-src="assets/open-devtools.png" alt="DevTools">' +
+      '<img src="assets/app-connect.png" alt="Connect">' };
     if (text === readmeImageText) return { html:
       '<img src="../assets/Screen%20shot.png" alt="relative">' +
       '<img src="/group/alpha/-/raw/main/diagram.png" alt="raw">' +
@@ -1433,6 +1438,11 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
       return;
     }
     const imagePath = requestUrl.pathname.match(/\/repository\/files\/([^/]+)\/raw$/)?.[1];
+    const decodedPath = imagePath && decodeURIComponent(imagePath);
+    if (decodedPath === imageDocPath) {
+      req.respond({ status: 200, contentType: 'text/plain', body: imageDocText });
+      return;
+    }
     if (imagePath === mermaidFilePath) {
       req.respond({ status: 200, contentType: 'text/plain', body: mermaidMarkdown });
       return;
@@ -1449,10 +1459,13 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
         return;
       }
     }
-    if (testReadmeImages && (
+    const docImage = decodedPath === 'packages/mf/docs/assets/open-devtools.png' ||
+      decodedPath === 'packages/mf/docs/assets/app-connect.png';
+    const readmeImage = testReadmeImages && (
       requestUrl.pathname === '/git-proxy/gitlab.mock/api/v4/projects/1' + readmeImageUpload ||
-      imagePath && ['docs/assets/Screen shot.png', 'diagram.png', 'docs/start/logo.png'].includes(decodeURIComponent(imagePath))
-    )) {
+      ['docs/assets/Screen shot.png', 'diagram.png', 'docs/start/logo.png'].includes(decodedPath)
+    );
+    if (docImage || readmeImage) {
       const allowed = accountProfiles.has(token) && (!imagePath || (
         requestUrl.searchParams.get('ref') === 'main' && requestUrl.searchParams.get('lfs') === 'true'
       ));
@@ -1501,6 +1514,14 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
 
 if (filesOnly) {
   try {
+    const query = new URLSearchParams({ branch: 'main', file: imageDocPath });
+    await page.goto(BASE + '/repository/1/files?' + query, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() =>
+      ['DevTools', 'Connect'].every(alt => {
+        const image = document.querySelector(`.repository-file-content img[alt="${alt}"]`);
+        return image?.src.startsWith('blob:') && image.complete && image.naturalWidth > 0;
+      }), { timeout: 10000 });
+    check('Files loads private images relative to the Markdown document', true);
     await checkFileMermaid({ page, base: BASE, check, useMarkdownFallback: value => { markdownFallback = value; } });
     await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
     await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });

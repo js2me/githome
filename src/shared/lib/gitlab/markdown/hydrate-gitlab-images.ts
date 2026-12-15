@@ -25,8 +25,9 @@ export const hydrateGitlabImages = (
   const { signal } = controller;
   const objectUrls: string[] = [];
 
-  for (const image of root.querySelectorAll<HTMLImageElement>('img[src]')) {
-    const src = image.getAttribute('src');
+  for (const image of root.querySelectorAll('img')) {
+    // GitLab can put a transparent placeholder in src until its lazy loader runs.
+    const src = image.getAttribute('data-src') || image.getAttribute('src');
     if (!src) continue;
 
     const canonical = image.getAttribute('data-canonical-src');

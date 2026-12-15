@@ -111,6 +111,10 @@ export const FileViewer = observer(({ model }: { model: FilesPageVM }) => {
               connection={model.connection}
               projectPath={model.projectPath}
               projectId={model.project?.id ?? 0}
+              repositoryFile={{
+                ref: model.ref ?? 'HEAD',
+                filePath: model.selectedFilePath,
+              }}
               text={model.fileContent}
               className="text-slate-800 text-sm leading-normal dark:text-slate-300"
             />
