@@ -1,5 +1,6 @@
 package com.js2me.githome.notifications;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import org.json.JSONArray;
@@ -11,12 +12,17 @@ final class NotificationBatch {
     final JSONObject labels;
     final List<Watch> items = new ArrayList<>();
 
+    interface Sender {
+        void show(JSONObject message) throws JSONException;
+    }
+
     static final class Watch {
         final String subscription;
         final String url;
         final String token;
         final long projectId;
         String snapshot = "{}";
+        JSONArray pending = new JSONArray();
         long retryAt;
         boolean failed;
 
@@ -32,9 +38,30 @@ final class NotificationBatch {
             return url.equals(other.url) && token.equals(other.token);
         }
 
+        void collect(JSONObject result) throws JSONException {
+            var changes = result.getJSONArray("messages");
+            snapshot = result.getJSONObject("snapshot").toString();
+            pending = changes;
+            failed = false;
+        }
+
+        void deliver(Sender sender) throws JSONException {
+            // Lists arrive newest first. Post in reverse so the newest alert ends up on top.
+            for (int i = pending.length() - 1; i >= 0; i--) {
+                var message = pending.getJSONObject(i);
+                try {
+                    sender.show(message);
+                    pending.remove(i);
+                } catch (RuntimeException | JSONException error) {
+                    // Keep only failed posts for retry, even across process restarts.
+                }
+            }
+        }
+
         JSONObject toJson() throws JSONException {
             return new JSONObject().put("subscription", subscription).put("gitlabUrl", url)
-                .put("token", token).put("snapshot", snapshot).put("retryAt", retryAt).put("failed", failed);
+                .put("token", token).put("snapshot", snapshot).put("retryAt", retryAt).put("failed", failed)
+                .put("pending", pending);
         }
     }
 
@@ -50,6 +77,7 @@ final class NotificationBatch {
             var item = saved.getJSONObject(index);
             var watch = new Watch(item);
             watch.snapshot = item.getString("snapshot");
+            if (item.has("pending")) watch.pending = item.getJSONArray("pending");
             watch.retryAt = item.optLong("retryAt");
             watch.failed = item.optBoolean("failed");
             batch.items.add(watch);
@@ -66,6 +94,7 @@ final class NotificationBatch {
                 for (var old : previous.items) {
                     if (watch.sameAccount(old) && watch.subscription.equals(old.subscription)) {
                         watch.snapshot = old.snapshot;
+                        watch.pending = old.pending;
                         watch.retryAt = old.retryAt;
                         watch.failed = old.failed;
                         break;
@@ -83,15 +112,35 @@ final class NotificationBatch {
         return new JSONObject().put("labels", labels).put("items", data).toString();
     }
 
+    boolean needsRetry() {
+        for (var item : items) {
+            if (item.pending.length() > 0 || (item.failed && item.retryAt == 0)) return true;
+        }
+        return false;
+    }
+
+    private void pauseAccount(Watch item, GitLabRead.Failure failure) {
+        if (failure.status != 429 && failure.status != 401) return;
+        for (var other : items) {
+            if (item.sameAccount(other)) other.retryAt = Math.max(other.retryAt, failure.retryAt);
+        }
+    }
+
+    String read(Watch item, String path, NotificationReader.Transport transport) throws Exception {
+        try {
+            return transport.read(path);
+        } catch (IOException | JSONException error) {
+            if (!path.contains("/repository/commits/")) throw error;
+            if (error instanceof GitLabRead.Failure failure) pauseAccount(item, failure);
+            return "{\"data\":null,\"unavailable\":true}";
+        }
+    }
+
     void failed(Watch item, Exception error) {
         item.failed = true;
         if (error instanceof GitLabRead.Failure failure) {
             item.retryAt = failure.retryAt;
-            if (failure.status == 429 || failure.status == 401) {
-                for (var other : items) {
-                    if (item.sameAccount(other)) other.retryAt = Math.max(other.retryAt, item.retryAt);
-                }
-            }
+            pauseAccount(item, failure);
         }
     }
 }

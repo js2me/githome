@@ -28,11 +28,11 @@ public class NotificationJob extends JobService {
 
     @Override public boolean onStartJob(JobParameters params) {
         var runtime = NotificationRuntime.get(this);
-        return !runtime.fast() && runtime.start(this, () -> jobFinished(params, false));
+        // Service ticks can be delayed during sleep. The runtime coalesces concurrent checks.
+        return runtime.start(this, retry -> jobFinished(params, retry));
     }
 
     @Override public boolean onStopJob(JobParameters params) {
-        NotificationRuntime.get(this).cancel(this);
-        return false;
+        return NotificationRuntime.get(this).cancel(this);
     }
 }

@@ -1,4 +1,4 @@
-import { onlineManager } from '@tanstack/query-core';
+import { focusManager, onlineManager } from '@tanstack/query-core';
 import { observable, runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -62,6 +62,7 @@ function android() {
   const granted: NotificationState = { permission: 'granted' };
   return {
     getState: vi.fn<AndroidNotifications['getState']>(async () => granted),
+    check: vi.fn(async () => {}),
     allow: vi.fn<AndroidNotifications['allow']>(async () => granted),
     show: vi.fn(async () => {}),
     settings: vi.fn(async () => {}),
@@ -115,6 +116,7 @@ afterEach(() => {
   queryClient.clear();
   queryClient.unmount();
   onlineManager.setOnline(true);
+  focusManager.setFocused(undefined);
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -259,6 +261,50 @@ it('honors Retry-After and keeps the last successful snapshot through a network 
   expect(api.show).toHaveBeenCalledOnce();
 });
 
+it.each([403, 404, 429, 500, 'offline', 'invalid'] as const)(
+  'delivers pipeline events even when a commit read fails with %s',
+  async (failure) => {
+    const api = desktop();
+    const run = {
+      ...running,
+      ref: 'refs/merge-requests/4/head',
+      sha: 'a'.repeat(40),
+    };
+    fetchMock.mockResolvedValueOnce(response([run]));
+    const { store } = setup({ kind: 'desktop', api }, [ci], true);
+    await flush();
+    const failed = { ...run, status: 'failed' };
+    fetchMock.mockResolvedValueOnce(response([failed]));
+    if (failure === 'offline')
+      fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    else if (failure === 'invalid')
+      fetchMock.mockResolvedValueOnce(new Response('invalid'));
+    else
+      fetchMock.mockResolvedValueOnce(
+        new Response(null, {
+          status: failure,
+          headers: { 'Retry-After': '120' },
+        }),
+      );
+    await refresh();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[2][0])).toContain(
+      `/projects/6/repository/commits/${run.sha}?stats=false`,
+    );
+    expect(api.show).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        title: expect.stringContaining('name !4'),
+        body: 'b/name #12',
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(response([failed]));
+    await refresh();
+    expect(fetchMock).toHaveBeenCalledTimes(failure === 429 ? 3 : 4);
+    expect(api.show).toHaveBeenCalledOnce();
+    expect(store.failures.size).toBe(0);
+  },
+);
+
 it('shares a rate limit between projects of one account while another account keeps polling', async () => {
   const api = desktop();
   const sibling = { ...project, projectId: 8, path: 'a/other' };
@@ -352,6 +398,50 @@ it('never starts an Android reader on denial or after a delayed permission resul
   expect(monitor()).toHaveLength(0);
   expect(fetchMock).not.toHaveBeenCalled();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('checks Android subscriptions while visible, on resume and on reconnect only while enabled', async () => {
+  const api = android();
+  const { store } = setup({ kind: 'android', api }, [ci], true);
+  await flush();
+  expect(api.sync).toHaveBeenCalledOnce();
+  expect(api.check).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(api.check).toHaveBeenCalledOnce();
+  focusManager.setFocused(false);
+  await vi.advanceTimersByTimeAsync(180_000);
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+  expect(api.check).toHaveBeenCalledOnce();
+  focusManager.setFocused(true);
+  expect(api.check).toHaveBeenCalledTimes(2);
+  onlineManager.setOnline(false);
+  await vi.advanceTimersByTimeAsync(180_000);
+  expect(api.check).toHaveBeenCalledTimes(2);
+  onlineManager.setOnline(true);
+  expect(api.check).toHaveBeenCalledTimes(3);
+  await store.setEnabled(false);
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+  await vi.advanceTimersByTimeAsync(180_000);
+  expect(api.check).toHaveBeenCalledTimes(3);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('retries a failed registration when the Android app returns to the foreground', async () => {
+  const api = android();
+  api.sync.mockRejectedValueOnce(new Error('interrupted'));
+  const { store } = setup({ kind: 'android', api }, [ci], true);
+  await flush();
+  expect(store.syncError).toBe(true);
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+  await flush();
+  expect(store.syncError).toBe(false);
+  expect(api.sync).toHaveBeenCalledTimes(2);
+  expect(api.check).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(api.check).toHaveBeenCalledOnce();
 });
 
 it('retries interrupted native cleanup on launch and does no more work once it succeeds', async () => {

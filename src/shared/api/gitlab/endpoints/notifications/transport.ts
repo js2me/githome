@@ -6,9 +6,11 @@ async function page(
   connection: GitLabConnection,
   path: string,
   signal: AbortSignal,
+  pauseAccount: (error: GitLabApiError) => void,
 ): Promise<GitLabPage> {
+  const commit = path.includes('/repository/commits/');
   const deadline = new AbortController();
-  const timeout = setTimeout(() => deadline.abort(), 20_000);
+  const timeout = setTimeout(() => deadline.abort(), commit ? 4_000 : 20_000);
   const clear = () => clearTimeout(timeout);
   signal.addEventListener('abort', clear, { once: true });
   try {
@@ -27,6 +29,17 @@ async function page(
         next !== null ? !!next : link ? /rel="next"/i.test(link) : undefined,
     };
   } catch (error) {
+    signal.throwIfAborted();
+    if (
+      error instanceof GitLabApiError &&
+      (error.status === 429 || error.status === 401)
+    )
+      pauseAccount(error);
+    if (commit)
+      return {
+        data: null,
+        unavailable: !(error instanceof GitLabApiError && error.status === 404),
+      };
     // A deleted run/MR must not block the next check for the entire project.
     if (
       error instanceof GitLabApiError &&
@@ -45,11 +58,12 @@ export async function fetchNotificationData<T>(
   connection: GitLabConnection,
   reader: Read<T>,
   signal: AbortSignal,
+  pauseAccount: (error: GitLabApiError) => void,
 ) {
   let step = reader.next();
   while (!step.done) {
     signal.throwIfAborted();
-    const result = await page(connection, step.value, signal);
+    const result = await page(connection, step.value, signal, pauseAccount);
     signal.throwIfAborted();
     step = reader.next(result);
   }

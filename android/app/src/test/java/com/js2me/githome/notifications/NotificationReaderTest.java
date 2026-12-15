@@ -86,9 +86,11 @@ public class NotificationReaderTest {
             assertEquals(3, messages.length());
             assertEquals("Одобрено, Комментарий, Ответ · Update", messages.getJSONObject(0).getString("body"));
             assertEquals(9, messages.getJSONObject(0).getJSONObject("target").getLong("iid"));
-            assertEquals("Готово · main", messages.getJSONObject(1).getString("body"));
+            assertEquals("Готово · service · main", messages.getJSONObject(1).getString("title"));
+            assertEquals("team/service #15", messages.getJSONObject(1).getString("body"));
             var job = messages.getJSONObject(2);
-            assertEquals("Готово · deploy · main", job.getString("body"));
+            assertEquals("Готово · deploy · service · main", job.getString("title"));
+            assertEquals("team/service #15", job.getString("body"));
             assertEquals("alice", job.getJSONObject("target").getString("connectionId"));
             assertEquals("v2", job.getJSONObject("target").getString("revision"));
             assertEquals(15, job.getJSONObject("target").getLong("pipelineId"));
@@ -109,6 +111,40 @@ public class NotificationReaderTest {
             } finally {
                 Thread.interrupted();
             }
+        }
+    }
+
+    @Test public void packagedReaderCatchesAnEntireMrPipelineBetweenAndroidJobs() throws Exception {
+        String settings = """
+            {"connectionId":"alice","revision":"v2","projectId":42,"path":"group/tools/portal",
+             "events":[],"rules":[{"source":"mr","job":"","events":["changed"]}]}
+            """;
+        String sha = "a".repeat(40);
+        String runs = """
+            [{"id":10000001,"ref":"refs/merge-requests/1234/head","status":"success","sha":"%s",
+              "created_at":"2026-01-01T03:01:30.100+03:00","updated_at":"2026-01-01T03:03:41.000+03:00"}]
+            """.formatted(sha);
+        try (var script = reader()) {
+            var first = new JSONObject(script.poll(settings, "{}", LABELS, path -> page("[]", TIME)));
+            var urls = new ArrayList<String>();
+            NotificationReader.Transport transport = path -> {
+                GitLabRead.endpoint(URL, 42, path);
+                urls.add(path);
+                if (path.startsWith("/projects/42/pipelines?")) return page(runs, TIME + 900000);
+                assertEquals("/projects/42/repository/commits/" + sha + "?stats=false", path);
+                return page("{\"message\":\"Исправить поиск\\n\\nОписание\"}", TIME + 900000);
+            };
+            var next = new JSONObject(script.poll(settings, first.getJSONObject("snapshot").toString(), LABELS, transport));
+            var messages = next.getJSONArray("messages");
+            assertEquals(1, messages.length());
+            var message = messages.getJSONObject(0);
+            assertEquals("Готово · portal !1234", message.getString("title"));
+            assertEquals("Исправить поиск\ngroup/tools/portal #10000001", message.getString("body"));
+            assertEquals(10000001, message.getJSONObject("target").getLong("pipelineId"));
+            assertFalse(message.getJSONObject("target").has("iid"));
+            var repeat = new JSONObject(script.poll(settings, next.getJSONObject("snapshot").toString(), LABELS, transport));
+            assertEquals(0, repeat.getJSONArray("messages").length());
+            assertEquals(3, urls.size());
         }
     }
 }

@@ -152,6 +152,11 @@ try {
   await page.waitForFunction(() => window.testNotifications.messages.filter(msg => msg.target).length === 3);
   const events = await page.evaluate(() => window.testNotifications.messages.filter(msg => msg.target));
   assert.ok(events.every(msg => msg.target.connectionId === 'two'));
+  const ci = events.filter(msg => msg.target.pipelineId === 101);
+  assert.equal(ci.length, 2);
+  assert.ok(ci.every(msg => msg.body === 'Publish changes\ntools/app #101'));
+  assert.match(ci.find(msg => msg.target.jobId).title, /deploy · app · main/);
+  assert.equal(gitlab.history.filter(req => req.path.includes('/repository/commits/')).length, 1);
   await tick();
   await screenshot('repository');
   assert.equal(

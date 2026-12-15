@@ -10,6 +10,7 @@ import java.io.InputStreamReader;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -22,7 +23,7 @@ final class NotificationRuntime {
     private GitLabRead active;
     private Thread worker;
     private Object owner;
-    private Runnable jobFinished;
+    private Consumer<Boolean> jobFinished;
     // The service can outlive the WebView that started it.
     private WeakReference<Runnable> stopped = new WeakReference<>(null);
     private boolean fast;
@@ -45,7 +46,7 @@ final class NotificationRuntime {
 
     synchronized boolean hasErrors() {
         if (readError) return true;
-        if (batch != null) for (var item : batch.items) if (item.failed) return true;
+        if (batch != null) for (var item : batch.items) if (item.failed || item.pending.length() > 0) return true;
         return false;
     }
 
@@ -62,7 +63,10 @@ final class NotificationRuntime {
             NotificationJob.schedule(context);
             if (fast && !NotificationChannels.allowed(context, true)) setFast(false);
             var saved = next.save();
-            if (batch != null && batch.save().equals(saved)) return;
+            if (batch != null && batch.save().equals(saved)) {
+                check();
+                return;
+            }
             boolean relabel = fast && !batch.labels.toString().equals(labels.toString());
             cancel(null);
             file.write(saved);
@@ -82,6 +86,10 @@ final class NotificationRuntime {
             throw error;
         }
         start(this, null);
+    }
+
+    synchronized void check() {
+        if (batch != null && !batch.items.isEmpty()) start(this, null);
     }
 
     private void restore() throws Exception {
@@ -125,19 +133,21 @@ final class NotificationRuntime {
         if (notify != null) notify.run();
     }
 
-    synchronized void cancel(Object requester) {
-        if (active == null || (requester != null && requester != owner)) return;
+    synchronized boolean cancel(Object requester) {
+        if (active == null || (requester != null && requester != owner)) return false;
         worker.interrupt();
         active.cancel();
+        started = 0;
         active = null;
         worker = null;
         owner = null;
         // A configuration change can supersede a job without the system calling onStopJob.
-        if (requester == null && jobFinished != null) jobFinished.run();
+        if (requester == null && jobFinished != null) jobFinished.accept(false);
         jobFinished = null;
+        return true;
     }
 
-    synchronized boolean start(Object requester, Runnable finished) {
+    synchronized boolean start(Object requester, Consumer<Boolean> finished) {
         if (active != null || (started != 0 && SystemClock.elapsedRealtime() - started < 55_000)) return false;
         if (requester instanceof NotificationService && !fast) return false;
         var read = new GitLabRead();
@@ -145,8 +155,9 @@ final class NotificationRuntime {
         owner = requester;
         jobFinished = finished;
         worker = new Thread(() -> {
+            boolean retry = true;
             try {
-                poll(read);
+                retry = poll(read);
             } catch (InterruptedException stopped) {
                 Thread.currentThread().interrupt();
             } catch (Exception error) {
@@ -159,7 +170,8 @@ final class NotificationRuntime {
                         active = null;
                         worker = null;
                         owner = null;
-                        if (jobFinished != null) jobFinished.run();
+                        if (retry) started = 0;
+                        if (jobFinished != null) jobFinished.accept(retry);
                         jobFinished = null;
                     }
                 }
@@ -179,36 +191,49 @@ final class NotificationRuntime {
         }
     }
 
-    private void poll(GitLabRead read) throws Exception {
+    // The encrypted file already has these messages. Remove only those accepted by Android.
+    private void deliver(Iterable<NotificationBatch.Watch> items) throws Exception {
+        boolean changed = false;
+        for (var item : items) {
+            int count = item.pending.length();
+            if (count == 0) continue;
+            item.deliver(message -> NotificationChannels.show(context, message));
+            if (item.pending.length() < count) changed = true;
+        }
+        if (changed) file.write(batch.save());
+    }
+
+    private boolean poll(GitLabRead read) throws Exception {
         NotificationBatch next;
         synchronized (this) {
             read.check();
             restore();
             if (batch == null || !NotificationChannels.allowed(context, false)) {
                 disable();
-                return;
+                return false;
             }
-            if (context.getSystemService(ConnectivityManager.class).getActiveNetwork() == null) return;
+            // A prior post may have been interrupted after the encrypted checkpoint.
+            deliver(batch.items);
+            if (context.getSystemService(ConnectivityManager.class).getActiveNetwork() == null) return true;
             started = SystemClock.elapsedRealtime();
             next = NotificationBatch.restore(batch.save());
         }
 
         // HTTP never holds the runtime lock. Shutdown can disconnect an in-flight request
         // and invalidate the entire pass, including any already collected messages.
-        var messages = new ArrayList<JSONObject>();
+        var ready = new ArrayList<NotificationBatch.Watch>();
         try (var reader = new NotificationReader(script())) {
             String labels = next.labels.toString();
             for (var item : next.items) {
                 read.check();
-                if (item.retryAt > System.currentTimeMillis()) continue;
+                if (item.pending.length() > 0 || item.retryAt > System.currentTimeMillis()) continue;
+                item.retryAt = 0;
                 try {
+                    NotificationReader.Transport transport = path -> read.read(item.url, item.token, item.projectId, path);
                     var result = new JSONObject(reader.poll(item.subscription, item.snapshot, labels,
-                        path -> read.read(item.url, item.token, item.projectId, path)));
-                    item.snapshot = result.getJSONObject("snapshot").toString();
-                    item.retryAt = 0;
-                    item.failed = false;
-                    var changes = result.getJSONArray("messages");
-                    for (int i = 0; i < changes.length(); i++) messages.add(changes.getJSONObject(i));
+                        path -> next.read(item, path, transport)));
+                    item.collect(result);
+                    if (item.pending.length() > 0) ready.add(item);
                 } catch (Exception failure) {
                     read.check();
                     next.failed(item, failure);
@@ -217,15 +242,17 @@ final class NotificationRuntime {
         }
         synchronized (this) {
             read.check();
-            if (active != read) return;
+            if (active != read) return false;
             if (!NotificationChannels.allowed(context, false)) {
                 disable();
-                return;
+                return false;
             }
+            // Save the messages with their new cursor before handing them to Android.
             file.write(next.save());
             batch = next;
+            deliver(ready);
             readError = false;
-            for (var message : messages) NotificationChannels.show(context, message);
+            return next.needsRetry();
         }
     }
 }

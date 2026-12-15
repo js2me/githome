@@ -1,7 +1,7 @@
 import { compareStructural, reaction, runInAction } from 'mobx';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { getLanguage } from '@/shared/lib/i18n';
-import { androidDelivery } from './android';
+import { androidDelivery, foregroundChecks } from './android';
 import { desktopDelivery } from './desktop';
 import { openNotification } from './navigation';
 
@@ -32,6 +32,7 @@ export function connectNotifications(workspace: Workspace) {
   const listen = () => {
     if (platform.kind === 'android') {
       let listening = true;
+      const stopChecks = foregroundChecks(platform.api, store, deliver);
       const handles = [
         platform.api.addListener('open', open),
         platform.api.addListener('fastStopped', () => {
@@ -47,6 +48,7 @@ export function connectNotifications(workspace: Workspace) {
       );
       return () => {
         listening = false;
+        stopChecks();
         for (const handle of handles)
           void handle.then((listener) => listener?.remove()).catch(() => {});
       };

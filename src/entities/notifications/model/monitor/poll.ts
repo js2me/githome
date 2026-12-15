@@ -1,8 +1,13 @@
 import type { Read } from '@/shared/api/gitlab/endpoints/notifications/read';
 import type { NotificationMessage } from '@/shared/lib/notifications/contracts';
 import type { Subscription } from '../subscription';
+import { addCommitSubjects } from './commits';
 import { type RequestSnapshot, readRequests } from './merge-requests';
-import { type PipelineSnapshot, readPipelines } from './pipelines';
+import {
+  type PipelineSnapshot,
+  pipelineLabel,
+  readPipelines,
+} from './pipelines';
 
 export interface Snapshot {
   merge?: RequestSnapshot;
@@ -13,8 +18,10 @@ export interface Change {
   iid?: number;
   pipelineId?: number;
   jobId?: number;
+  jobName?: string;
   labels: string[];
   text: string;
+  subject?: string;
 }
 
 export function* poll(
@@ -30,21 +37,33 @@ export function* poll(
     snapshot.merge = yield* readRequests(subscription, previous.merge, changes);
   if (subscription.rules.length)
     snapshot.ci = yield* readPipelines(subscription, previous.ci, changes);
+  yield* addCommitSubjects(subscription.projectId, snapshot, changes);
   return { snapshot, changes };
+}
+
+function line(parts: (string | undefined)[], limit: number, separator = ' · ') {
+  return parts
+    .filter(Boolean)
+    .map((part) => part?.replace(/[\r\n]+/g, ' '))
+    .join(separator)
+    .slice(0, limit);
 }
 
 export function messageFor(
   { projectId, connectionId, revision, path }: Subscription,
-  { iid, pipelineId, jobId, labels, text }: Change,
+  { iid, pipelineId, jobId, jobName, labels, text, subject }: Change,
   names: Record<string, string>,
 ): NotificationMessage {
-  const id = iid ? `!${iid}` : `#${pipelineId}`;
   const description = labels
     .map((label) => (typeof names[label] === 'string' ? names[label] : label))
     .join(', ');
   return {
-    title: `${path} ${id}`.slice(0, 180),
-    body: `${description} · ${text}`.replace(/[\r\n]+/g, ' ').slice(0, 280),
+    title: iid
+      ? line([`${path} !${iid}`], 180)
+      : line([description, jobName, pipelineLabel(path, text)], 180),
+    body: iid
+      ? line([description, subject === text ? undefined : subject, text], 280)
+      : line([subject, `${path} #${pipelineId}`], 280, '\n'),
     target: { connectionId, revision, projectId, iid, pipelineId, jobId },
   };
 }
