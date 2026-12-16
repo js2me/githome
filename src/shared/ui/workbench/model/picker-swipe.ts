@@ -1,3 +1,5 @@
+import { startDrawerDrag } from '@/shared/lib/drawer-drag';
+
 // Allow a thumb swipe from well inside Android's system Back area.
 const startAreaFraction = 0.42;
 const maxStartAreaWidth = 180;
@@ -28,6 +30,9 @@ export function connectPickerSwipe(
   },
   signal: AbortSignal,
 ) {
+  const portraitMotion = window.matchMedia(
+    '(orientation: portrait) and (prefers-reduced-motion: no-preference)',
+  );
   let start:
     | {
         id: number;
@@ -35,19 +40,17 @@ export function connectPickerSwipe(
         y: number;
         open: boolean;
         root: HTMLElement;
+        panel: HTMLElement;
+        backdrop: HTMLElement;
         width: number;
         pullDownHeight: number;
         vertical: boolean;
-        dragging: boolean;
+        drag?: ReturnType<typeof startDrawerDrag>;
       }
     | undefined;
 
   const cancel = () => {
-    if (start?.dragging) {
-      start.root.removeAttribute('data-workspace-dragging');
-      start.root.style.removeProperty('--workspace-drawer-offset');
-      start.root.style.removeProperty('--workspace-drawer-progress');
-    }
+    start?.drag?.finish();
     start = undefined;
   };
 
@@ -92,14 +95,20 @@ export function connectPickerSwipe(
       if (keepsHorizontalScroll(event)) return;
 
       const panel = root.querySelector<HTMLElement>('.workbench-picker-panel');
-      if (!panel?.offsetWidth) return;
+      const backdrop = root.querySelector<HTMLElement>(
+        '.workspace-drawer-backdrop',
+      );
+      const width = panel?.offsetWidth;
+      if (!panel || !backdrop || !width) return;
       start = {
         id: touch.identifier,
         x: touch.clientX,
         y: touch.clientY,
         open,
         root,
-        width: panel.offsetWidth,
+        panel,
+        backdrop,
+        width,
         pullDownHeight:
           open &&
           target.closest('.workspace-drawer-heading') &&
@@ -107,7 +116,6 @@ export function connectPickerSwipe(
             ? panel.offsetHeight
             : 0,
         vertical: false,
-        dragging: false,
       };
     },
     { passive: true, signal },
@@ -131,7 +139,7 @@ export function connectPickerSwipe(
       }
       const dx = touch.clientX - start.x;
       const dy = touch.clientY - start.y;
-      if (!start.dragging) {
+      if (!start.drag) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < intentDistance) return;
         start.vertical =
           start.pullDownHeight > 0 && dy > Math.abs(dx) * directionBias;
@@ -142,9 +150,18 @@ export function connectPickerSwipe(
           cancel();
           return;
         }
-        start.dragging = true;
-        start.root.toggleAttribute('data-workspace-swipe-x', !start.vertical);
-        start.root.setAttribute('data-workspace-dragging', '');
+        // Only an animated portrait sheet needs to remember the swipe axis.
+        start.root.toggleAttribute(
+          'data-workspace-swipe-x',
+          !start.vertical && portraitMotion.matches,
+        );
+        start.drag = startDrawerDrag(
+          start.root,
+          'data-workspace-dragging',
+          start.panel,
+          start.backdrop,
+          start.vertical ? 'y' : 'x',
+        );
       }
       event.preventDefault();
       const size = start.vertical ? start.pullDownHeight : start.width;
@@ -152,11 +169,7 @@ export function connectPickerSwipe(
         0,
         Math.min(size, (start.open ? 0 : size) + (start.vertical ? dy : dx)),
       );
-      start.root.style.setProperty('--workspace-drawer-offset', `${offset}px`);
-      start.root.style.setProperty(
-        '--workspace-drawer-progress',
-        String(1 - offset / size),
-      );
+      start.drag.move(offset, 1 - offset / size);
     },
     { passive: false, signal },
   );
@@ -165,29 +178,26 @@ export function connectPickerSwipe(
     'touchend',
     (event) => {
       const origin = start;
-      cancel();
       const touch = event.changedTouches[0];
       if (
-        !origin?.dragging ||
+        !origin?.drag ||
         event.touches.length ||
         touch?.identifier !== origin.id ||
         picker.isOpen() !== origin.open
       ) {
+        cancel();
         return;
       }
+      start = undefined;
       if (event.cancelable) event.preventDefault();
-      if (origin.vertical) {
-        if (
-          touch.clientY - origin.y >=
-          Math.min(80, origin.pullDownHeight * 0.3)
-        )
-          picker.close();
-        return;
-      }
-      const dx = touch.clientX - origin.x;
-      const threshold = origin.width * 0.3;
-      if (origin.open && dx >= Math.min(100, threshold)) picker.close();
-      if (!origin.open && -dx >= Math.min(72, threshold)) picker.open();
+      const distance = origin.vertical
+        ? touch.clientY - origin.y
+        : (touch.clientX - origin.x) * (origin.open ? 1 : -1);
+      const threshold = origin.vertical
+        ? Math.min(80, origin.pullDownHeight * 0.3)
+        : Math.min(origin.open ? 100 : 72, origin.width * 0.3);
+      const commit = origin.open ? picker.close : picker.open;
+      origin.drag.finish(distance >= threshold ? commit : undefined);
     },
     { passive: false, signal },
   );

@@ -83,6 +83,7 @@ import { checkRequestDescription, descriptionFixture, descriptionFixtureHtml } f
 import { checkAutoReviewComments } from './browser/review/auto-review-comments.mjs';
 import { checkMergeDialog } from './browser/review/merge-dialog.mjs';
 import { checkVideoAttachment, videoAttachmentApiPath, videoAttachmentBody, videoAttachmentBytes, videoAttachmentHtml } from './browser/video-attachment.mjs';
+import { watchDrawerTransition } from './browser/workspace/drawer-transition.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:1420';
 const screenshotDir = process.env.GITHOME_SCREENSHOTS;
@@ -4720,6 +4721,7 @@ try {
     check('a horizontal swipe away from the left edge leaves Files closed', !await filesOpen());
 
     const mobileScroll = await page.evaluate(() => scrollY);
+    const checkOpening = await watchDrawerTransition(page, pane);
     const opening = await page.touchscreen.touchStart(48, 310);
     await opening.move(88, 311);
     const panelRight = () => page.$eval(pane, el => el.getBoundingClientRect().right);
@@ -4731,6 +4733,7 @@ try {
     await opening.move(180, 312);
     await opening.end();
     await waitForTreeToSettle(true);
+    await checkOpening();
     check('swiping right from 48px in opens the tree without moving the review',
       await filesOpen() && await page.evaluate(scroll => scrollY === scroll, mobileScroll));
 
@@ -4743,6 +4746,7 @@ try {
     const selectedFile = () => page.$eval(pane, el =>
       el.querySelector('[aria-current="true"][data-changes-file-id]')?.getAttribute('data-changes-file-id') ?? null);
     const beforeClosing = await selectedFile();
+    const checkClosing = await watchDrawerTransition(page, pane);
     const closing = await page.touchscreen.touchStart(250, rowY);
     await closing.move(190, rowY + 1);
     const firstRetreat = await panelRight();
@@ -4754,6 +4758,7 @@ try {
     await closing.move(112, rowY + 2);
     await closing.end();
     await waitForTreeToSettle(false);
+    await checkClosing();
     check('a left swipe closes the tree without selecting a file',
       !await filesOpen() && await selectedFile() === beforeClosing &&
       await page.evaluate(scroll => scrollY === scroll, mobileScroll));

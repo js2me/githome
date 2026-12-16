@@ -1,6 +1,7 @@
 import { actionBound, observable } from 'mobx';
 import type { KeyboardEvent, TouchEvent } from 'react';
 import { createRef } from 'yummies/mobx';
+import { startDrawerDrag } from '@/shared/lib/drawer-drag';
 
 const MOBILE_LAYOUT =
   '(max-width: 850px), (orientation: landscape) and (max-height: 480px) and (pointer: coarse)';
@@ -14,7 +15,7 @@ const FLICK_VELOCITY = 0.35; // CSS px/ms
 const FLICK_TIMEOUT = 100;
 
 type Drag = {
-  sidebar: HTMLElement;
+  motion: ReturnType<typeof startDrawerDrag>;
   width: number;
   initialOffset: number;
   lastX: number;
@@ -125,11 +126,20 @@ export class MobileFilesPane {
       const panel =
         this.workspace?.querySelector<HTMLElement>('#mr-files-pane');
       const sidebar = panel?.parentElement;
-      if (!sidebar || !panel) return;
+      const backdrop = sidebar?.querySelector<HTMLElement>(
+        '.mr-mobile-files-backdrop',
+      );
+      if (!sidebar || !panel || !backdrop) return;
       const { left, width } = panel.getBoundingClientRect();
       if (!width) return;
       origin.drag = {
-        sidebar,
+        motion: startDrawerDrag(
+          sidebar,
+          'data-mobile-files-dragging',
+          panel,
+          backdrop,
+          'x',
+        ),
         width,
         initialOffset: left,
         lastX: origin.x,
@@ -147,12 +157,7 @@ export class MobileFilesPane {
       drag.lastX = touch.clientX;
       drag.lastTime = event.timeStamp;
     }
-    drag.sidebar.style.setProperty('--mr-files-offset', `${offset}px`);
-    drag.sidebar.style.setProperty(
-      '--mr-files-progress',
-      String(1 + offset / drag.width),
-    );
-    drag.sidebar.setAttribute('data-mobile-files-dragging', '');
+    drag.motion.move(offset, 1 + offset / drag.width);
   };
 
   readonly onTouchEnd = (event: TouchEvent) => {
@@ -179,19 +184,15 @@ export class MobileFilesPane {
       origin.direction === 1
         ? Math.min(settleDistance, MAX_OPEN_DISTANCE)
         : settleDistance;
-    if (initialDistance + distance >= threshold || flick) {
-      if (origin.direction === 1) this.open();
-      else this.dismiss();
-    } else {
-      this.onTouchCancel();
-    }
+    const commit = initialDistance + distance >= threshold || flick;
+    this.start = null;
+    drag.motion.finish(
+      commit ? (origin.direction === 1 ? this.open : this.dismiss) : undefined,
+    );
   };
 
   readonly onTouchCancel = () => {
-    const sidebar = this.start?.drag?.sidebar;
+    this.start?.drag?.motion.finish();
     this.start = null;
-    sidebar?.removeAttribute('data-mobile-files-dragging');
-    sidebar?.style.removeProperty('--mr-files-offset');
-    sidebar?.style.removeProperty('--mr-files-progress');
   };
 }

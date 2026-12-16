@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 import { swipeHistory } from './history-gestures.mjs';
 import { mockProxy } from './mock-proxy.mjs';
+import { watchDrawerTransition } from './workspace/drawer-transition.mjs';
 import { assertProjectSidebar } from './workspace/project-sidebar.mjs';
 
 const base = process.env.BASE ?? 'http://localhost:1420';
@@ -307,6 +308,10 @@ try {
     stage = 'open and dismiss the workspace drawer from the right edge on mobile';
     const workspaceExpanded = () => page.$eval(workspaceTrigger, trigger => trigger.getAttribute('aria-expanded') === 'true');
     const drawerHidden = () => page.waitForSelector(workspacePopup, { hidden: true });
+    const atBottomOrigin = () => page.$eval(workspacePopup, pane => {
+      const bounds = pane.getBoundingClientRect();
+      return bounds.left === 0 && Math.abs(bounds.top - innerHeight) < 1;
+    });
     const drawerOpen = () => page.waitForFunction(selector => {
       const pane = document.querySelector(selector);
       const bounds = pane?.getBoundingClientRect();
@@ -320,6 +325,7 @@ try {
     await drawerHidden();
     await page.evaluate(() => window.scrollTo(0, 0));
     // Match the failed swipes in the recording, which start well inside the edge.
+    const checkOpening = await watchDrawerTransition(page, workspacePopup);
     await drag(255, 190, -155, 24, 0, async () => {
       assert.equal(await workspaceExpanded(), false);
       assert.ok(await page.$eval(workspacePopup, pane =>
@@ -327,10 +333,14 @@ try {
         Math.abs(innerWidth - pane.getBoundingClientRect().left - 155) < 2));
     });
     await drawerOpen();
+    await checkOpening();
     assert.equal(await workspaceExpanded(), true);
     assert.equal(await page.$eval('#mr-files-pane', pane => pane.dataset.mobileOpen), 'false');
+    const checkClosing = await watchDrawerTransition(page, workspacePopup);
     await drag(130, 190, 115, 4);
     await drawerHidden();
+    await checkClosing();
+    assert.ok(await atBottomOrigin());
     assert.equal(await workspaceExpanded(), false);
     assert.equal(page.url(), url(reviewPath, 'alpha'));
 
@@ -348,6 +358,18 @@ try {
     await pressAndroidBack(true);
     await drawerHidden();
     assert.equal(page.url(), url(reviewPath, 'alpha'));
+
+    stage = 'restore the bottom sheet origin even when reduced motion skips transitionend';
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    try {
+      await drag(255, 190, -155, 4);
+      await drawerOpen();
+      await drag(130, 190, 115, 4);
+      await drawerHidden();
+      assert.ok(await atBottomOrigin());
+    } finally {
+      await page.emulateMediaFeatures([]);
+    }
 
     stage = 'keep only the current tab and right-hand workspace switcher above the system gesture area';
     const viewport = page.viewport();

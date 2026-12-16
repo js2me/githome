@@ -29,7 +29,7 @@ html:has(.workbench-picker[data-mobile][data-expanded="true"]) {
     var(--app-safe-bottom) 8px;
   background-color: var(--color-canvas-overlay);
   touch-action: pan-y pinch-zoom;
-  transform: translateX(var(--workspace-drawer-offset, 100%));
+  transform: translate3d(100%, 0, 0);
   transition: transform var(--workspace-drawer-duration) ease-out, visibility 0s var(--workspace-drawer-duration);
 }
 
@@ -44,7 +44,7 @@ html:has(.workbench-picker[data-mobile][data-expanded="true"]) {
   }
 
   .workbench-picker[data-mobile]:not([data-workspace-swipe-x]) > .workbench-picker-panel {
-    transform: translateY(var(--workspace-drawer-offset, 100%));
+    transform: translate3d(0, 100%, 0);
   }
 
   .workspace-drawer-heading {
@@ -163,7 +163,7 @@ html:has(.workbench-picker[data-mobile][data-expanded="true"]) {
 .workspace-drawer-backdrop {
   inset: 0;
   background: rgb(0 0 0 / 50%);
-  opacity: var(--workspace-drawer-progress, 0);
+  opacity: 0;
   touch-action: none;
   transition: opacity var(--workspace-drawer-duration) ease-out, visibility 0s var(--workspace-drawer-duration);
 }
@@ -174,16 +174,17 @@ html:has(.workbench-picker[data-mobile][data-expanded="true"]) {
   transition-delay: 0s;
 }
 
-.workbench-picker[data-mobile][data-expanded="true"] {
-  --workspace-drawer-offset: 0px;
+.workbench-picker[data-mobile][data-expanded="true"] > .workbench-picker-panel {
+  transform: translate3d(0, 0, 0);
 }
 
 .workbench-picker[data-expanded="true"] > .workspace-drawer-backdrop {
-  opacity: var(--workspace-drawer-progress, 1);
+  opacity: 1;
 }
 
 .workbench-picker[data-mobile][data-workspace-dragging] > :is(.workbench-picker-panel, .workspace-drawer-backdrop) {
   visibility: visible;
+  pointer-events: auto;
   transition: none;
 }
 

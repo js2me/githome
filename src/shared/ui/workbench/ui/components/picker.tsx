@@ -116,7 +116,7 @@ export const WorkbenchPicker = observer(function WorkbenchPicker({
               event.target === event.currentTarget &&
               event.propertyName === 'transform'
             ) {
-              model.finishTransition();
+              model.finishTransition(event.currentTarget);
             }
           }}
           aria-hidden={!isExpanded || undefined}

@@ -273,7 +273,7 @@ button.mr-commit-row:hover {
 }
 
 @media (width > 850px) {
-  .mr-files-sidebar:has(.mr-files-filters :is([aria-expanded="true"], details[open])) {
+  .mr-files-sidebar:has(.mr-files-filters details[open]) {
     z-index: 21;
   }
 }
@@ -470,7 +470,7 @@ button.mr-commit-row:hover {
     border-bottom: 1px solid var(--color-border-default);
   }
 
-  .mr-files-sidebar:has(.mr-files-filters :is([aria-expanded="true"], details[open])) {
+  .mr-files-sidebar:has(.mr-files-filters details[open]) {
     z-index: auto;
   }
 
@@ -501,7 +501,7 @@ button.mr-commit-row:hover {
     padding-top: calc(4px + var(--app-safe-top));
     padding-bottom: calc(9px + var(--app-safe-bottom));
     padding-left: calc(9px + var(--app-safe-left));
-    transform: translateX(var(--mr-files-offset, -100%));
+    transform: translate3d(-100%, 0, 0);
     transition: transform var(--mr-files-duration) ease-out, visibility 0s var(--mr-files-duration);
   }
 
@@ -511,7 +511,7 @@ button.mr-commit-row:hover {
     inset: 0;
     display: block;
     background: rgb(0 0 0 / 50%);
-    opacity: var(--mr-files-progress, 0);
+    opacity: 0;
     transition: opacity var(--mr-files-duration) ease-out, visibility 0s var(--mr-files-duration);
     touch-action: none;
   }
@@ -530,15 +530,16 @@ button.mr-commit-row:hover {
   }
 
   .mr-files-inner[data-mobile-open="true"] {
-    transform: translateX(var(--mr-files-offset, 0px));
+    transform: translate3d(0, 0, 0);
   }
 
   .mr-mobile-files-backdrop[data-mobile-open="true"] {
-    opacity: var(--mr-files-progress, 1);
+    opacity: 1;
   }
 
-  .mr-files-sidebar[data-mobile-files-dragging] :is(.mr-files-inner, .mr-mobile-files-backdrop) {
+  .mr-files-sidebar[data-mobile-files-dragging] > :is(.mr-files-inner, .mr-mobile-files-backdrop) {
     visibility: visible;
+    pointer-events: auto;
     transition: none;
   }
 

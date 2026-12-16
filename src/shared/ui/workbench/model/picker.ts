@@ -279,8 +279,18 @@ export class WorkbenchPickerModel {
     else if (bottom > end) scroller.scrollTop += (bottom - end) / scale;
   }
 
-  @actionBound finishTransition() {
-    this.root.current?.removeAttribute('data-workspace-swipe-x');
+  @actionBound finishTransition(panel: HTMLElement) {
+    const root = this.root.current;
+    if (root?.hasAttribute('data-workspace-swipe-x')) {
+      // A hidden portrait sheet must return to its bottom origin without
+      // starting another slide from the right edge.
+      if (!this.expanded) panel.style.transition = 'none';
+      root.removeAttribute('data-workspace-swipe-x');
+      if (!this.expanded) {
+        void panel.offsetWidth;
+        panel.style.removeProperty('transition');
+      }
+    }
     // Keep the filtered sheet at its current height until it has slid away.
     if (!this.expanded) this.filter = '';
   }
