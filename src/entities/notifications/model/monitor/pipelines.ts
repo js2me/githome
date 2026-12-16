@@ -5,6 +5,7 @@ import {
   notificationTag,
   type Read,
 } from '@/shared/api/gitlab/endpoints/notifications/read';
+import { matchesRefPattern } from '@/shared/lib/gitlab/ref-pattern';
 import type { CiEvent, CiRule, Subscription } from '../subscription';
 import { commitSubject } from './commits';
 import { type Cursor, createdSince, trimHistory } from './cursor';
@@ -41,12 +42,20 @@ function candidate(rule: CiRule, run: RunState) {
   const mr =
     run.source === 'merge_request_event' || mergeRequestRef.test(run.ref);
   if (rule.source === 'mr') return mr;
-  return !mr && rule.ref === run.ref;
+  if (mr) return false;
+  if (rule.source === 'allTags') return true;
+  if (rule.source === 'tagPattern')
+    return !!run.ref && matchesRefPattern(run.ref, rule.ref);
+  return rule.ref === run.ref;
+}
+
+function isTagRule({ source }: CiRule) {
+  return source === 'tag' || source === 'allTags' || source === 'tagPattern';
 }
 
 function matches(rule: CiRule, run: RunState) {
   if (rule.source === 'branch') return !run.tag;
-  if (rule.source === 'tag') return run.tag;
+  if (isTagRule(rule)) return run.tag === true;
   return true;
 }
 
@@ -192,7 +201,7 @@ export function* readPipelines(
     if (
       (checkJobs || changed || fresh) &&
       next.tag === undefined &&
-      matching.some((rule) => rule.source === 'branch' || rule.source === 'tag')
+      matching.some((rule) => rule.source === 'branch' || isTagRule(rule))
     ) {
       next.tag = yield* notificationTag(projectId, id);
       if (next.tag === undefined) {

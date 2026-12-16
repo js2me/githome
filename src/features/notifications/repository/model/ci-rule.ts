@@ -6,6 +6,7 @@ import {
   type CiSource,
   jobEvents,
   pipelineEvents,
+  requiresRef,
 } from '@/entities/notifications/model/subscription';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { notificationSuggestions } from '@/shared/api/gitlab/endpoints/notifications/suggestions';
@@ -101,7 +102,7 @@ export class CiRuleEditor {
     return this.isJob ? jobEvents : pipelineEvents;
   }
   @computed get needsRef() {
-    return this.source === 'branch' || this.source === 'tag';
+    return requiresRef(this.source);
   }
   @computed get valid() {
     return (

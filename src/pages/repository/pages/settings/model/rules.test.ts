@@ -28,6 +28,7 @@ it('filters existing branches by name and excludes exact rules only', () => {
       'RE',
     ),
   ).toEqual(['release/v1.2']);
+  expect(overlaps('main', rules)).toBe(false);
   expect(overlaps('release/v1.2', rules)).toBe(true);
   expect(overlaps('release/v1x2', rules)).toBe(false);
 });

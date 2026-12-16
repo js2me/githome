@@ -4,12 +4,16 @@ import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NotificationStore } from '@/entities/notifications/model/store';
 import {
+  type CiRule,
   emptySubscription,
   type Subscription,
 } from '@/entities/notifications/model/subscription';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import type { NotificationState } from '@/shared/lib/notifications/contracts';
+import type {
+  DesktopNotifications,
+  NotificationState,
+} from '@/shared/lib/notifications/contracts';
 import type {
   AndroidNotifications,
   NotificationPlatform,
@@ -52,7 +56,7 @@ const desktop = () => {
     getState: vi.fn(async () => ({ permission: 'available' }) as const),
     subscribe: vi.fn(() => remove),
     clear: vi.fn(async () => {}),
-    show: vi.fn(async () => {}),
+    show: vi.fn<DesktopNotifications['show']>(async () => {}),
     takePending: vi.fn(async () => []),
     remove,
   };
@@ -201,6 +205,51 @@ it('aborts requests immediately on disable, ignores late replies and re-baseline
   await flush();
   expect(monitor()).toEqual([]);
   expect(api.remove).toHaveBeenCalledTimes(2);
+});
+
+it('keeps all tags in one project independent from a pattern and an exact tag in another', async () => {
+  const api = desktop();
+  const rule: CiRule = { ...ci.rules[0], events: ['started'] };
+  const firstProject: Subscription = {
+    ...ci,
+    rules: [{ ...rule, source: 'allTags' }],
+  };
+  const other: Subscription = {
+    ...ci,
+    projectId: 7,
+    path: 'b/other',
+    rules: [
+      { ...rule, source: 'tagPattern', ref: 'release-*' },
+      { ...rule, id: 'two', source: 'tag', ref: 'stable' },
+    ],
+  };
+  const { store, saved } = setup({ kind: 'desktop', api }, [firstProject]);
+  store.save(other);
+  fetchMock.mockImplementation(async () => response([]));
+  await store.setEnabled(true);
+  await flush();
+  const data = ['release-1', 'nightly', 'stable'].map((ref, id) => ({
+    ...running,
+    id: id + 1,
+    tag: true,
+    ref,
+  }));
+  fetchMock.mockImplementation(async () => response(data));
+  await refresh();
+  await refresh();
+  const deliveries = api.show.mock.calls.map(([{ target }]) => [
+    target?.projectId,
+    target?.pipelineId,
+  ]);
+  expect(deliveries.sort()).toEqual([
+    [6, 1],
+    [6, 2],
+    [6, 3],
+    [7, 1],
+    [7, 3],
+  ]);
+  store.save({ ...other, rules: [] });
+  expect(saved.value.projects).toEqual([firstProject]);
 });
 
 it('isolates accounts on the same host, prunes rotated credentials and stops removed subscriptions', async () => {

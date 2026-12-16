@@ -2,6 +2,7 @@ import type {
   Access,
   Rule,
 } from '@/shared/api/gitlab/endpoints/protection/rules';
+import { matchesRefPattern } from '@/shared/lib/gitlab/ref-pattern';
 import { t } from '@/shared/lib/i18n';
 
 export const accessKey = (a: Access) => {
@@ -37,20 +38,9 @@ export function availableBranches(
 export function overlaps(name: string, rules: Rule[]) {
   if (!name) return false;
   if (name.includes('*')) return true;
-  return rules.some((rule) => {
-    const parts = rule.name.split('*');
-    if (parts.length === 1) return false;
-    const first = parts.shift() ?? '';
-    const last = parts.pop() ?? '';
-    if (!name.startsWith(first) || !name.endsWith(last)) return false;
-    let cursor = first.length;
-    for (const part of parts) {
-      const next = name.indexOf(part, cursor);
-      if (next < 0) return false;
-      cursor = next + part.length;
-    }
-    return cursor <= name.length - last.length;
-  });
+  return rules.some(
+    (rule) => rule.name.includes('*') && matchesRefPattern(name, rule.name),
+  );
 }
 const fields = ['merge_access_levels', 'push_access_levels'] as const;
 export type Field = (typeof fields)[number];

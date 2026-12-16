@@ -25,7 +25,14 @@ export const pipelineEvents = [
   ...finalStatuses,
   'manual',
 ] as const;
-export const sources = ['all', 'branch', 'tag', 'mr'] as const;
+export const sources = [
+  'all',
+  'branch',
+  'allTags',
+  'tag',
+  'tagPattern',
+  'mr',
+] as const;
 
 export type MergeEvent =
   | (typeof mergeEvents)[number]
@@ -35,6 +42,10 @@ export type CiEvent =
   | (typeof jobEvents)[number];
 export type CiSource = (typeof sources)[number];
 export type MergeScope = 'all' | 'mine' | 'reviewer';
+
+export function requiresRef(source: CiSource) {
+  return source === 'branch' || source === 'tag' || source === 'tagPattern';
+}
 
 export interface CiRule {
   id: string;

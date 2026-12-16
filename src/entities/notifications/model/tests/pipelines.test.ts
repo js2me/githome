@@ -159,6 +159,76 @@ it('selects new MR pipelines, tag runs and manual status independently', () => {
   expect(result.urls).toHaveLength(3);
 });
 
+it('checks tag patterns locally before resolving ambiguous refs and skips MR pipelines', () => {
+  const rules: CiRule[] = [
+    { ...rule, source: 'tagPattern', ref: 'v*.*-prod', events: ['started'] },
+  ];
+  const first = collect({ rules }, {}, [{ data: [pipeline] }]);
+  const recent = { ...pipeline, ref: 'v2.0-prod', created_at: at(2) };
+  const data = [
+    { ...recent, id: 11 },
+    { ...recent, id: 12 },
+    { ...recent, id: 13, ref: 'V2.0-prod' },
+    { ...recent, id: 14, ref: 'v2.0-prod-rc' },
+    { ...recent, id: 15, source: 'merge_request_event' },
+    { ...recent, id: 16, ref: 'v3.1-prod', tag: true },
+  ];
+  const next = collect({ rules }, first.snapshot, [
+    { data },
+    { data: { id: 11, tag: false } },
+    { data: { id: 12, tag: true } },
+  ]);
+  expect(first.urls[0]).not.toContain('ref=');
+  expect(next.urls[0]).not.toContain('ref=');
+  expect(next.urls.slice(1)).toEqual([
+    '/projects/3/pipelines/11',
+    '/projects/3/pipelines/12',
+  ]);
+  expect(next.changes.map((item) => item.pipelineId)).toEqual([12, 16]);
+  expect(collect({ rules }, next.snapshot, [{ data }]).changes).toEqual([]);
+});
+
+it('coalesces overlapping tag rules per pipeline and job without reading branch jobs', () => {
+  const rules: CiRule[] = [
+    { ...rule, id: 'any', source: 'allTags', ref: '' },
+    { ...rule, id: 'exact', source: 'tag', ref: 'release-1' },
+    { ...rule, id: 'mask', source: 'tagPattern', ref: 'release-*' },
+    { ...deploy, id: 'jobs', source: 'allTags', ref: '' },
+    { ...deploy, id: 'release', source: 'tagPattern', ref: 'release-*' },
+  ];
+  const { snapshot } = collect({ rules }, {}, [{ data: [] }]);
+  const recent = {
+    ...pipeline,
+    status: 'success',
+    ref: 'release-1',
+    created_at: at(5),
+    updated_at: at(10),
+  };
+  const data = [
+    { ...recent, id: 11 },
+    { ...recent, id: 12, ref: 'nightly' },
+    { ...recent, id: 13 },
+    { ...recent, id: 14, ref: 'refs/merge-requests/1/head' },
+    { ...recent, id: 15, source: 'merge_request_event' },
+  ];
+  const next = collect({ rules }, snapshot, [
+    { data },
+    { data: { id: 11, tag: true } },
+    { data: [{ ...job, status: 'success' }] },
+    { data: { id: 12, tag: true } },
+    { data: [{ ...job, id: 55, status: 'success' }] },
+    { data: { id: 13, tag: false } },
+  ]);
+  expect(next.urls[0]).not.toContain('ref=');
+  expect(next.changes.map((item) => [item.pipelineId, item.jobId])).toEqual([
+    [11, undefined],
+    [11, 54],
+    [12, undefined],
+    [12, 55],
+  ]);
+  expect(collect({ rules }, next.snapshot, [{ data }]).changes).toEqual([]);
+});
+
 it('detects a new job attempt finishing while its parent is unchanged, without duplicate messages', () => {
   const rules: CiRule[] = [
     deploy,

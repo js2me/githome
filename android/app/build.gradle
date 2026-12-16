@@ -10,6 +10,7 @@ def generateNotificationReader = tasks.register('generateNotificationReader', Ex
         '../../scripts/android/notifications.mjs',
         '../../src/app/model/notifications/android-session.ts',
         '../../src/shared/lib/gitlab/commit-sha.ts',
+        '../../src/shared/lib/gitlab/ref-pattern.ts',
         '../../src/shared/lib/reviewed-files/note.ts',
         '../../src/shared/api/gitlab/endpoints/notifications/read.ts',
         fileTree('../../src/entities/notifications/model/monitor') { include '*.ts' },

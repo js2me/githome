@@ -101,6 +101,54 @@ public class NotificationReaderTest {
         }
     }
 
+    @Test public void packagedReaderFiltersTagsPerProjectAndSkipsSameNameBranches() throws Exception {
+        String all = """
+            {"source":"allTags","ref":"","job":"","events":["started"]}
+            """;
+        String selected = """
+            {"source":"tagPattern","ref":"v*.*-prod","job":"","events":["started"]},
+            {"source":"tag","ref":"stable","job":"","events":["started"]}
+            """;
+        String runs = """
+            [{"id":11,"ref":"v1.0-prod","status":"running"},
+             {"id":12,"ref":"V1.0-prod","status":"running","tag":true},
+             {"id":13,"ref":"stable","status":"running","tag":true},
+             {"id":14,"ref":"v1.0-prod","status":"running"},
+             {"id":15,"ref":"stable","status":"running","source":"merge_request_event"}]
+            """;
+        try (var script = reader()) {
+            for (int project : new int[]{42, 43}) {
+                String settings = """
+                    {"connectionId":"alice","revision":"v2","projectId":%d,"path":"team/app",
+                     "events":[],"rules":[%s]}
+                    """.formatted(project, project == 42 ? all : selected);
+                String base = "/projects/" + project + "/pipelines";
+                var first = new JSONObject(script.poll(settings, "{}", LABELS, path -> page("[]", TIME)));
+                NotificationReader.Transport transport = path -> {
+                    GitLabRead.endpoint(URL, project, path);
+                    if (path.startsWith(base + "?")) {
+                        assertFalse(path.contains("ref="));
+                        return page(runs, TIME + 60000);
+                    }
+                    if (path.equals(base + "/11")) return page("{\"id\":11,\"tag\":true}", TIME + 60000);
+                    if (path.equals(base + "/14")) return page("{\"id\":14,\"tag\":false}", TIME + 60000);
+                    throw new AssertionError("Unexpected path " + path);
+                };
+                var next = new JSONObject(script.poll(settings, first.getJSONObject("snapshot").toString(), LABELS, transport));
+                var messages = next.getJSONArray("messages");
+                int[] expected = project == 42 ? new int[]{11, 12, 13} : new int[]{11, 13};
+                assertEquals(expected.length, messages.length());
+                for (int i = 0; i < expected.length; i++) {
+                    var target = messages.getJSONObject(i).getJSONObject("target");
+                    assertEquals(project, target.getInt("projectId"));
+                    assertEquals(expected[i], target.getInt("pipelineId"));
+                }
+                var repeat = new JSONObject(script.poll(settings, next.getJSONObject("snapshot").toString(), LABELS, transport));
+                assertEquals(0, repeat.getJSONArray("messages").length());
+            }
+        }
+    }
+
     @Test public void canceledPassDoesNotReadAnything() throws Exception {
         try (var script = reader()) {
             Thread.currentThread().interrupt();

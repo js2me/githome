@@ -216,6 +216,36 @@ try {
   assert.equal((await local()).projects.length, 0);
   assert.equal(monitorReads(gitlab.history).length, count);
 
+  await clickText(section + ' header button', 'Pipeline');
+  await page.select(form + ' select', 'allTags');
+  assert.equal(await page.$(form + ' input:not([type="checkbox"])'), null);
+  await clickText(form, 'Any status change');
+  await clickText(form, 'New run');
+  await clickText(form, 'Save');
+  await clickText(section + ' header button', 'Job');
+  await page.select(form + ' select', 'tagPattern');
+  const pattern = form + ' input[placeholder="release-*"]';
+  await page.type(form + ' input[list$="-jobs"]', 'deploy');
+  assert.ok(await page.$eval(form + ' [type="submit"]', el => el.disabled));
+  await page.type(pattern, 'v*-prod');
+  await screenshot('tag-pattern');
+  await clickText(form, 'Save');
+  await page.reload();
+  await page.waitForSelector(section + ' [aria-label^="Edit rule"]');
+  const tagRules = (await local()).projects[0].rules;
+  assert.deepEqual(tagRules.map(({ source, ref, job, events }) => [source, ref, job, events]), [
+    ['allTags', '', '', ['started']],
+    ['tagPattern', 'v*-prod', 'deploy', ['finished']],
+  ]);
+  await page.click(section + ' [aria-label^="Edit rule"][aria-label*="v*-prod"]');
+  assert.equal(await page.$eval(pattern, el => el.value), 'v*-prod');
+  await page.select(form + ' select', 'tag');
+  await page.type(form + ' input[list$="-refs"]', 'v1');
+  await clickText(form, 'Save');
+  const updatedTags = (await local()).projects[0].rules;
+  assert.deepEqual(updatedTags[0], tagRules[0]);
+  assert.deepEqual(updatedTags[1], { ...tagRules[1], source: 'tag', ref: 'v1' });
+
   await page.setViewport({ width: 340, height: 780, isMobile: true, hasTouch: true });
   for (const lang of ['ru', 'fr', 'zh-CN']) {
     const labels = JSON.parse(
@@ -230,6 +260,15 @@ try {
     await page.select(panel + ' form select', 'branch');
     await noOverflow(panel + ' form');
     await screenshot('editor-' + lang);
+    await page.select(panel + ' form select', 'tagPattern');
+    assert.equal(
+      await page.$eval(panel + ' form input[aria-describedby]', el =>
+        document.getElementById(el.getAttribute('aria-describedby')).textContent),
+      labels['notifications.tagPatternHelp'],
+    );
+    await page.$eval(panel + ' form', el => el.scrollIntoView({ block: 'center' }));
+    await noOverflow(panel + ' form');
+    await screenshot('tag-pattern-' + lang);
     await page.click(`button[aria-label="${labels['settings.title']}"][aria-haspopup="dialog"]`);
     await clickText('dialog[open] nav', labels['notifications.title']);
     await page.waitForSelector(globalToggle);

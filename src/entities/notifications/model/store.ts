@@ -17,6 +17,7 @@ import {
   jobEvents,
   mergeEvents,
   pipelineEvents,
+  requiresRef,
   reviewEvents,
   type Subscription,
   sameProject,
@@ -45,8 +46,7 @@ function validRule(rule: CiRule) {
     rule.id.length > 0 &&
     sources.includes(rule.source) &&
     typeof rule.ref === 'string' &&
-    (!(rule.source === 'branch' || rule.source === 'tag') ||
-      !!rule.ref.trim()) &&
+    (!requiresRef(rule.source) || !!rule.ref.trim()) &&
     typeof rule.job === 'string' &&
     Array.isArray(rule.events) &&
     rule.events.length > 0 &&

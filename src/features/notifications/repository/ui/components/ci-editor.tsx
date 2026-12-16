@@ -13,6 +13,12 @@ export const CiEditor = observer(
     const id = useId();
     const editor = model.editor;
     if (!editor) return null;
+    const pattern = editor.source === 'tagPattern';
+    const refLabel = pattern
+      ? 'notifications.tagPattern'
+      : editor.source === 'branch'
+        ? 'files.branch'
+        : 'pipelines.tag';
     return (
       <form
         ref={editor.form}
@@ -32,7 +38,7 @@ export const CiEditor = observer(
               : 'notifications.pipelineRule',
           )}
         </h4>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="grid min-w-0 gap-1 font-medium">
             {t('notifications.runs')}
             <select
@@ -50,19 +56,32 @@ export const CiEditor = observer(
             </select>
           </label>
           {editor.needsRef && (
-            <label className="grid min-w-0 gap-1 font-medium">
-              {t(editor.source === 'branch' ? 'files.branch' : 'pipelines.tag')}
+            <div className="grid min-w-0 gap-1">
+              <label className="font-medium" htmlFor={`${id}-ref`}>
+                {t(refLabel)}
+              </label>
               <input
+                id={`${id}-ref`}
                 className={input}
                 required
-                list={`${id}-refs`}
+                list={pattern ? undefined : `${id}-refs`}
+                placeholder={pattern ? 'release-*' : undefined}
+                aria-describedby={pattern ? `${id}-pattern-help` : undefined}
                 value={editor.ref}
                 autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 onFocus={() => editor.setField('ref')}
                 onBlur={() => editor.setField(null)}
                 onChange={(e) => editor.setRef(e.currentTarget.value)}
               />
-            </label>
+              {pattern && (
+                <p id={`${id}-pattern-help`} className="text-fg-muted text-xs">
+                  {t('notifications.tagPatternHelp')}
+                </p>
+              )}
+            </div>
           )}
           {editor.isJob && (
             <label className="grid min-w-0 gap-1 font-medium">

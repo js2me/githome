@@ -55,6 +55,41 @@ it('normalizes exact ref and job names and enforces valid status combinations', 
   run.dispose();
 });
 
+it('saves tag scopes without looking up patterns and clears the ref for all tags', async () => {
+  vi.useFakeTimers();
+  const request = vi.fn();
+  vi.stubGlobal('fetch', request);
+  const { editor, notifications } = setup(true);
+  runInAction(() => {
+    notifications.enabled = true;
+  });
+  editor.setSource('tagPattern');
+  editor.setJob('deploy');
+  editor.setField('ref');
+  editor.setRef('  ');
+  expect(editor.valid).toBe(false);
+  editor.setRef(' release-*-prod ');
+  expect(editor.valid).toBe(true);
+  expect(editor.rule).toMatchObject({
+    source: 'tagPattern',
+    ref: 'release-*-prod',
+    job: 'deploy',
+  });
+  await vi.advanceTimersByTimeAsync(500);
+  expect(request).not.toHaveBeenCalled();
+  editor.setSource('allTags');
+  expect(editor.needsRef).toBe(false);
+  expect(editor.valid).toBe(true);
+  expect(editor.rule).toMatchObject({
+    source: 'allTags',
+    ref: '',
+    job: 'deploy',
+  });
+  editor.setSource('tag');
+  expect(editor.valid).toBe(false);
+  editor.dispose();
+});
+
 it('issues no autocomplete requests while off and cancels pending, debounced and unmounted reads', async () => {
   vi.useFakeTimers();
   const request = vi.fn<typeof fetch>().mockImplementation(
