@@ -17,6 +17,7 @@ import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-request
 import { t } from '@/shared/lib/i18n';
 import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
 import type { Globals } from '@/shared/model/globals';
+import { MrMerge } from './merge/mr-merge';
 import { MrInfoModel } from './mr-info';
 
 const project = {
@@ -140,6 +141,7 @@ describe('merge request info', () => {
           detailRequests++;
           return Response.json({
             title,
+            state: 'opened',
             updated_at: `${title}-${latestId}`,
             sha: `head-${latestId}`,
             diff_refs: hasDiffRefs
@@ -195,6 +197,168 @@ describe('merge request info', () => {
     await vi.advanceTimersByTimeAsync(0);
     return model;
   };
+
+  const openMerge = async () => {
+    approvalsResponse = Promise.resolve(
+      Response.json({ user_can_approve: true, approved_by: [] }),
+    );
+    const info = await openMr();
+    const options = {
+      diffHeadSha: 'head-2',
+      availableAutoMergeStrategies: ['merge_when_checks_pass'],
+      userPermissions: { canMerge: true, removeSourceBranch: true },
+      headPipeline: {
+        id: 'gid://gitlab/Ci::Pipeline/56',
+        project: { fullPath: 'fork/project' },
+        status: 'RUNNING',
+        cancelable: true,
+        userPermissions: { cancelPipeline: true },
+      },
+      mergeable: false,
+      mergeOngoing: false,
+      autoMergeEnabled: false,
+      squashOnMerge: true,
+      squashReadOnly: true,
+      shouldRemoveSourceBranch: true,
+      forceRemoveSourceBranch: false,
+      commitCount: 1,
+      defaultMergeCommitMessage: null,
+      defaultSquashCommitMessage: null,
+      mergeRequestsFfOnlyEnabled: false,
+      mergeError: null,
+    };
+    const load = vi
+      .spyOn(gitlabApi, 'getMergeOptions')
+      .mockResolvedValue(options);
+    const approve = vi
+      .spyOn(gitlabApi, 'approveMergeRequest')
+      .mockResolvedValue();
+    const cancel = vi
+      .spyOn(gitlabApi, 'cancelPipeline')
+      .mockResolvedValue({ id: 56, status: 'canceled' } as Awaited<
+        ReturnType<typeof gitlabApi.cancelPipeline>
+      >);
+    const send = vi.spyOn(gitlabApi, 'mergeMergeRequest').mockResolvedValue({
+      state: 'opened',
+      merge_when_pipeline_succeeds: true,
+    });
+    const merge = new MrMerge(info, abortController.signal);
+    await merge.open();
+    expect(merge.approve).toBe(false);
+    expect(merge.cancelPipeline).toBe(false);
+    expect(merge.canApprove).toBe(true);
+    expect(merge.pipeline?.id).toBe(56);
+    return { merge, load, options, approve, cancel, send };
+  };
+
+  it.each([true, false])(
+    'approves and cancels before merging with refreshed mergeability %s',
+    async (ready) => {
+      const { merge, load, options, approve, cancel, send } = await openMerge();
+      load.mockResolvedValueOnce(
+        ready
+          ? { ...options, mergeable: true, availableAutoMergeStrategies: [] }
+          : options,
+      );
+      runInAction(() => {
+        merge.approve = true;
+        merge.cancelPipeline = true;
+      });
+      await Promise.all([merge.confirm(), merge.confirm()]);
+      expect(approve).toHaveBeenCalledWith(connection, project, 13, {
+        sha: 'head-2',
+      });
+      expect(cancel).toHaveBeenCalledWith(connection, 'fork/project', 56);
+      expect(approve).toHaveBeenCalledBefore(cancel);
+      expect(load.mock.invocationCallOrder[1]).toBeGreaterThan(
+        cancel.mock.invocationCallOrder[0]!,
+      );
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith(
+        connection,
+        'group/project',
+        13,
+        expect.objectContaining({
+          sha: 'head-2',
+          squash: true,
+          shouldRemoveSourceBranch: true,
+          strategy: ready ? undefined : 'MERGE_WHEN_CHECKS_PASS',
+        }),
+      );
+    },
+  );
+
+  it('drops cancellation when a refreshed pipeline replaces the selected one', async () => {
+    const { merge, load, options, cancel, send, approve } = await openMerge();
+    runInAction(() => {
+      merge.cancelPipeline = true;
+    });
+    load.mockResolvedValueOnce({
+      ...options,
+      headPipeline: {
+        ...options.headPipeline,
+        id: 'gid://gitlab/Ci::Pipeline/57',
+      },
+    });
+    await merge.refresh();
+    expect(merge.cancelPipeline).toBe(false);
+    await merge.confirm();
+    expect(approve).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides cancellation without pipeline permissions', async () => {
+    const { merge, load, options } = await openMerge();
+    load.mockResolvedValueOnce({
+      ...options,
+      headPipeline: {
+        ...options.headPipeline,
+        userPermissions: { cancelPipeline: false },
+      },
+    });
+    await merge.refresh();
+    expect(merge.pipeline).toBeNull();
+  });
+
+  it('keeps a successful approval unchecked when cancellation fails', async () => {
+    const { merge, cancel, send } = await openMerge();
+    cancel.mockRejectedValueOnce(new Error('Cancel failed'));
+    runInAction(() => {
+      merge.approve = true;
+      merge.cancelPipeline = true;
+    });
+    await merge.confirm();
+    expect(merge.approve).toBe(false);
+    expect(merge.error).toBe('Cancel failed');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('stops on a failed approval and displays the error', async () => {
+    const { merge, approve, cancel, send } = await openMerge();
+    approve.mockRejectedValueOnce(new Error('Approval failed'));
+    runInAction(() => {
+      merge.approve = true;
+      merge.cancelPipeline = true;
+    });
+    await merge.confirm();
+    expect(merge.error).toBe('Approval failed');
+    expect(cancel).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('does not merge a new revision after canceling the selected pipeline', async () => {
+    const { merge, load, options, approve, cancel, send } = await openMerge();
+    load.mockResolvedValueOnce({ ...options, diffHeadSha: 'head-3' });
+    runInAction(() => {
+      merge.cancelPipeline = true;
+    });
+    await merge.confirm();
+    expect(approve).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+    expect(merge.error).toBe(t('review.mergeChecksNotPassed'));
+  });
 
   it('keeps cached review data on proxy failures but surfaces a permission error', async () => {
     discussions = [makeDiscussion('cached')];

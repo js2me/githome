@@ -17,6 +17,47 @@ export const MrMergeFields = observer(
         <fieldset className="mr-merge-settings" disabled={model.busy}>
           <legend>{t('review.mergeSettings')}</legend>
           <div className="mr-merge-settings__rows">
+            {model.canApprove && (
+              <label className="mr-merge-settings__row">
+                <input
+                  type="checkbox"
+                  checked={model.approve}
+                  onChange={(event) => {
+                    model.approve = event.target.checked;
+                  }}
+                />
+                <span className="mr-merge-settings__name">
+                  {t('review.mergeApprove')}
+                </span>
+              </label>
+            )}
+            {model.pipeline && (
+              <label className="mr-merge-settings__row">
+                <input
+                  type="checkbox"
+                  checked={model.cancelPipeline}
+                  aria-labelledby={`${id}-pipeline`}
+                  aria-describedby={`${id}-pipeline-help`}
+                  onChange={(event) => {
+                    model.cancelPipeline = event.target.checked;
+                  }}
+                />
+                <span>
+                  <span
+                    id={`${id}-pipeline`}
+                    className="mr-merge-settings__name"
+                  >
+                    {t('review.mergeCancelPipeline', { id: model.pipeline.id })}
+                  </span>
+                  <span
+                    id={`${id}-pipeline-help`}
+                    className="mr-merge-settings__help"
+                  >
+                    {t('review.mergeCancelPipelineHelp')}
+                  </span>
+                </span>
+              </label>
+            )}
             {options.userPermissions.removeSourceBranch && (
               <label className="mr-merge-settings__row">
                 <input

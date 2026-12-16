@@ -20,7 +20,13 @@ const query = `
         defaultMergeCommitMessage
         defaultSquashCommitMessage
         mergeError
-        headPipeline { status }
+        headPipeline {
+          id
+          status
+          cancelable
+          project { fullPath }
+          userPermissions { cancelPipeline }
+        }
         userPermissions { canMerge removeSourceBranch }
       }
     }
@@ -41,7 +47,13 @@ interface MergeOptions {
   defaultMergeCommitMessage: string | null;
   defaultSquashCommitMessage: string | null;
   mergeError: string | null;
-  headPipeline: { status: string } | null;
+  headPipeline: {
+    id: string;
+    status: string;
+    cancelable: boolean;
+    userPermissions: { cancelPipeline: boolean } | null;
+    project: { fullPath: string } | null;
+  } | null;
   userPermissions: { canMerge: boolean; removeSourceBranch: boolean };
 }
 

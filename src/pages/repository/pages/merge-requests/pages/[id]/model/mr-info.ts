@@ -816,7 +816,13 @@ export class MrInfoModel {
   }
 
   @actionBound
-  async merge(input: GitLabMergeInput) {
+  async merge(
+    input: GitLabMergeInput,
+    prepare?: (
+      context: NonNullable<MrInfoModel['mergeContext']>,
+      isCurrent: () => boolean,
+    ) => Promise<GitLabMergeInput['strategy']>,
+  ) {
     const context = this.mergeContext;
     const mr = this.mergeRequestDetail;
     if (
@@ -829,14 +835,26 @@ export class MrInfoModel {
     )
       return false;
 
-    return this.runMrAction('merge', () =>
-      gitlabApi.mergeMergeRequest(
-        context.connection,
-        context.project.path_with_namespace,
-        context.mergeRequestIid,
-        input,
-      ),
-    );
+    return this.runMrAction('merge', async (isCurrent) => {
+      try {
+        const strategy = prepare
+          ? await prepare(context, isCurrent)
+          : input.strategy;
+        if (!isCurrent() || !this.canReviewCurrentHead)
+          throw new LocalizedError('review.mergeChecksNotPassed');
+        return await gitlabApi.mergeMergeRequest(
+          context.connection,
+          context.project.path_with_namespace,
+          context.mergeRequestIid,
+          { ...input, strategy },
+        );
+      } catch (error) {
+        // A previous step may have succeeded even when the merge failed.
+        if (prepare && isCurrent())
+          void this.refreshMetadata().catch(() => undefined);
+        throw error;
+      }
+    });
   }
 
   @actionBound

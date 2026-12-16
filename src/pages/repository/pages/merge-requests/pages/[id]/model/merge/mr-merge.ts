@@ -32,6 +32,8 @@ const mergeStateFreshMs = 10_000;
 type MergeDraft = {
   scope: string;
   head: string;
+  approve?: boolean;
+  cancelPipelineId?: string;
   squash?: boolean;
   removeSourceBranch?: boolean;
   commitMessage?: string;
@@ -49,6 +51,8 @@ export class MrMerge {
   @observableRef accessor options: GitLabMergeOptions | null = null;
   @observable accessor isLoading = false;
   @observable accessor commitsExpanded = false;
+  @observable accessor approve = false;
+  @observable accessor cancelPipeline = false;
   @observable accessor squash = false;
   @observable accessor removeSourceBranch = false;
   @observable accessor commitMessage = '';
@@ -284,6 +288,27 @@ export class MrMerge {
   }
 
   @computed
+  get canApprove() {
+    const approvals = this.info.mergeRequestApprovals;
+    return Boolean(
+      approvals?.current_user_can_approve && !approvals.current_user_approved,
+    );
+  }
+
+  @computed
+  get pipeline() {
+    const pipeline = this.options?.headPipeline;
+    const id = Number(pipeline?.id?.split('/').at(-1));
+    return pipeline?.project?.fullPath &&
+      Number.isSafeInteger(id) &&
+      id > 0 &&
+      pipeline.cancelable &&
+      pipeline.userPermissions?.cancelPipeline
+      ? { id, project: pipeline.project.fullPath }
+      : null;
+  }
+
+  @computed
   get canEditSquashMessage() {
     return this.squash && (this.options?.commitCount ?? 0) > 1;
   }
@@ -373,6 +398,11 @@ export class MrMerge {
             ? draft
             : undefined;
         this.options = options;
+        this.approve = saved?.approve ?? false;
+        this.cancelPipeline = Boolean(
+          saved?.cancelPipelineId &&
+            saved.cancelPipelineId === options.headPipeline?.id,
+        );
         this.squash =
           (options.squashReadOnly ? undefined : saved?.squash) ??
           options.squashOnMerge;
@@ -421,6 +451,10 @@ export class MrMerge {
       this.savedDraft = {
         scope: this.scope,
         head: options.diffHeadSha,
+        approve: this.approve && this.canApprove,
+        cancelPipelineId: this.cancelPipeline
+          ? options.headPipeline?.id
+          : undefined,
         squash: this.squash !== options.squashOnMerge ? this.squash : undefined,
         removeSourceBranch:
           this.removeSourceBranch !== removeBranchDefault(options)
@@ -458,42 +492,108 @@ export class MrMerge {
     }
     if (!mode || !options.diffHeadSha) return;
     const squash = options.squashReadOnly ? options.squashOnMerge : this.squash;
-    const request = this.info.merge({
-      sha: options.diffHeadSha,
-      strategy: mode === 'immediate' ? undefined : mode,
-      squash,
-      shouldRemoveSourceBranch: options.userPermissions.removeSourceBranch
-        ? this.removeSourceBranch
+    const approve = this.approve && this.canApprove;
+    const pipeline = this.cancelPipeline ? this.pipeline : null;
+    const sha = options.diffHeadSha;
+    const request = this.info.merge(
+      {
+        sha,
+        strategy: mode === 'immediate' ? undefined : mode,
+        squash,
+        shouldRemoveSourceBranch: options.userPermissions.removeSourceBranch
+          ? this.removeSourceBranch
+          : undefined,
+        commitMessage:
+          !options.mergeRequestsFfOnlyEnabled &&
+          this.commitMessage !== options.defaultMergeCommitMessage
+            ? this.commitMessage.trim()
+              ? this.commitMessage
+              : undefined
+            : undefined,
+        squashCommitMessage:
+          squash &&
+          this.canEditSquashMessage &&
+          this.squashMessage !== options.defaultSquashCommitMessage
+            ? this.squashMessage.trim()
+              ? this.squashMessage
+              : undefined
+            : undefined,
+      },
+      approve || pipeline
+        ? (context, isCurrent) =>
+            this.prepareMerge(context, isCurrent, sha, approve, pipeline)
         : undefined,
-      commitMessage:
-        !options.mergeRequestsFfOnlyEnabled &&
-        this.commitMessage !== options.defaultMergeCommitMessage
-          ? this.commitMessage.trim()
-            ? this.commitMessage
-            : undefined
-          : undefined,
-      squashCommitMessage:
-        squash &&
-        this.canEditSquashMessage &&
-        this.squashMessage !== options.defaultSquashCommitMessage
-          ? this.squashMessage.trim()
-            ? this.squashMessage
-            : undefined
-          : undefined,
-    });
-    if (mode === 'immediate') {
-      this.immediateMerge = true;
-      this.dialog.current?.close();
-    }
+    );
+    if (!approve && !pipeline && mode === 'immediate')
+      this.startImmediateMerge();
     if (await request) {
       this.complete(scope, 'sent');
-    } else if (mode === 'immediate' && scope === this.currentScope) {
+    } else if (this.immediateMerge && scope === this.currentScope) {
       runInAction(() => {
         this.immediateMerge = false;
         if (this.info.mergeRequestDetail?.state === 'opened')
           this.dialog.current?.showModal();
       });
     }
+  }
+
+  private async prepareMerge(
+    {
+      connection,
+      project,
+      mergeRequestIid,
+    }: NonNullable<MrInfoModel['mergeContext']>,
+    isCurrent: () => boolean,
+    sha: string,
+    approve: boolean,
+    pipeline: MrMerge['pipeline'],
+  ) {
+    const checkCurrent = () => {
+      if (
+        !isCurrent() ||
+        this.signal.aborted ||
+        this.scope !== this.currentScope
+      )
+        throw new LocalizedError('review.mergeChecksNotPassed');
+    };
+    if (approve) {
+      await gitlabApi.approveMergeRequest(
+        connection,
+        project,
+        mergeRequestIid,
+        { sha },
+      );
+      checkCurrent();
+      runInAction(() => {
+        this.approve = false;
+      });
+    }
+    if (pipeline) {
+      await gitlabApi.cancelPipeline(connection, pipeline.project, pipeline.id);
+      checkCurrent();
+      runInAction(() => {
+        this.cancelPipeline = false;
+      });
+    }
+    const fresh = await gitlabApi.getMergeOptions(
+      connection,
+      project.path_with_namespace,
+      mergeRequestIid,
+      this.signal,
+    );
+    checkCurrent();
+    const next = mergeMode(fresh);
+    if (fresh.diffHeadSha !== sha || !next)
+      throw new LocalizedError('review.mergeChecksNotPassed');
+    if (next !== 'immediate') return next;
+    this.startImmediateMerge();
+    return undefined;
+  }
+
+  @actionBound
+  private startImmediateMerge() {
+    this.immediateMerge = true;
+    this.dialog.current?.close();
   }
 
   @actionBound
