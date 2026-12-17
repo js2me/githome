@@ -6,6 +6,7 @@ import {
   messageFor,
   poll,
   type Snapshot,
+  withoutApproval,
 } from '@/entities/notifications/model/monitor/poll';
 import type {
   NotificationStore,
@@ -120,8 +121,14 @@ function watchDesktop(
     if (!result.data || snapshot === result.data.snapshot) return;
     snapshot = result.data.snapshot;
     runInAction(() => store.failures.delete(id));
-    for (const change of result.data.changes) {
+    for (const item of result.data.changes) {
       if (!alive) return;
+      const change =
+        item.approvalExpiresAt !== undefined &&
+        Date.now() > item.approvalExpiresAt
+          ? withoutApproval(item)
+          : item;
+      if (!change) continue;
       void api
         .show(messageFor(subscription, change, notificationLabels()))
         .catch(() => {

@@ -85,6 +85,8 @@ public class NotificationReaderTest {
             var messages = next.getJSONArray("messages");
             assertEquals(3, messages.length());
             assertEquals("Одобрено, Комментарий, Ответ · Update", messages.getJSONObject(0).getString("body"));
+            assertEquals("Комментарий, Ответ · Update", messages.getJSONObject(0).getString("bodyWithoutApproval"));
+            assertTrue(messages.getJSONObject(0).getLong("approvalExpiresAt") > System.currentTimeMillis());
             assertEquals(9, messages.getJSONObject(0).getJSONObject("target").getLong("iid"));
             assertEquals("Готово · service · main", messages.getJSONObject(1).getString("title"));
             assertEquals("team/service #15", messages.getJSONObject(1).getString("body"));

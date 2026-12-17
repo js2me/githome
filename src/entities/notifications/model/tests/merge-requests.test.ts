@@ -207,3 +207,98 @@ it('follows incremental pages without alerting for overlapping items or trusting
     collect(config, baseline.snapshot, [{ data: { error: 'forbidden' } }]),
   ).toThrow('Invalid');
 });
+
+it('accepts approvals through five minutes inclusive and tracks them across polls', () => {
+  const config: Partial<Subscription> = { events: ['approved'] };
+  const first = collect(config, {}, [{ data: [mr] }]);
+  const approval = {
+    id: 1,
+    system: true,
+    body: 'approved this merge request',
+    created_at: at(1),
+  };
+  const pages = [
+    { data: [{ ...mr, updated_at: at(2) }] },
+    { data: [{ id: 'a', notes: [approval] }] },
+  ];
+  const exact = collect(config, first.snapshot, pages, now + 301_000);
+  expect(exact.changes.map((change) => change.labels)).toEqual([['approved']]);
+  const expired = collect(config, first.snapshot, pages, now + 301_001);
+  expect(expired.changes).toEqual([]);
+  expect(expired.snapshot.merge?.requests[4].lastNote).toBe(1);
+  const repeated = collect(
+    config,
+    exact.snapshot,
+    [{ data: [{ ...mr, updated_at: at(302) }] }, pages[1]],
+    now + 302_000,
+  );
+  expect(repeated.changes).toEqual([]);
+  const renewed = collect(
+    config,
+    repeated.snapshot,
+    [
+      { data: [{ ...mr, updated_at: at(305) }] },
+      {
+        data: [
+          {
+            id: 'a',
+            notes: [
+              approval,
+              {
+                ...approval,
+                id: 2,
+                created_at: at(303),
+                body: 'unapproved this merge request',
+              },
+              { ...approval, id: 3, created_at: at(304) },
+            ],
+          },
+        ],
+      },
+    ],
+    now + 305_000,
+  );
+  expect(renewed.changes.map((change) => change.labels)).toEqual([
+    ['approved'],
+  ]);
+});
+
+it('keeps comments when the approval expired during a long polling gap', () => {
+  const config: Partial<Subscription> = { events: ['approved', 'comment'] };
+  const first = collect(config, {}, [{ data: { id: 7 } }, { data: [mr] }]);
+  const next = collect(
+    config,
+    first.snapshot,
+    [
+      { data: [{ ...mr, updated_at: at(899) }] },
+      {
+        data: [
+          {
+            id: 'a',
+            notes: [
+              {
+                id: 1,
+                system: true,
+                body: 'approved this merge request',
+                created_at: at(1),
+              },
+            ],
+          },
+          {
+            id: 'b',
+            notes: [
+              {
+                id: 2,
+                author: { id: 8 },
+                body: 'Question',
+                created_at: at(899),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    now + 900_000,
+  );
+  expect(next.changes.map((change) => change.labels)).toEqual([['comment']]);
+});

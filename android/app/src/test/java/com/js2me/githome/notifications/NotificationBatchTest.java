@@ -114,6 +114,32 @@ public class NotificationBatchTest {
         assertTrue(same.needsRetry());
     }
 
+    @Test public void removesUndatedApprovalsFromLegacyQueueOnlyInEventPrefix() throws Exception {
+        var labels = new JSONObject().put("approved", "Одобрение");
+        var batch = NotificationBatch.create(new JSONArray().put(watch("a", 4)), labels, null);
+        var pending = batch.items.get(0).pending;
+        var target = new JSONObject().put("iid", 1);
+        pending.put(new JSONObject().put("target", target).put("body", "Одобрение · MR"));
+        pending.put(new JSONObject().put("target", target).put("body", "Одобрение, Ответ · Одобрение · MR"));
+        var restored = NotificationBatch.restore(batch.save()).items.get(0).pending;
+        assertEquals(1, restored.length());
+        assertEquals("Ответ · Одобрение · MR", restored.getJSONObject(0).getString("body"));
+    }
+
+    @Test public void expiresOnlyApprovalOnRetryAfterRestart() throws Exception {
+        var batch = NotificationBatch.create(new JSONArray().put(watch("a", 4)), new JSONObject(), null);
+        var pending = batch.items.get(0).pending;
+        pending.put(new JSONObject().put("body", "Approval").put("approvalExpiresAt", 1));
+        pending.put(new JSONObject().put("body", "Approval, Comment · MR")
+            .put("approvalExpiresAt", 1).put("bodyWithoutApproval", "Comment · MR"));
+        pending.put(new JSONObject().put("body", "Fresh approval").put("approvalExpiresAt", Long.MAX_VALUE));
+        var restored = NotificationBatch.restore(batch.save());
+        var posted = new java.util.ArrayList<String>();
+        restored.items.get(0).deliver(message -> posted.add(message.getString("body")));
+        assertEquals(java.util.List.of("Fresh approval", "Comment · MR"), posted);
+        assertFalse(restored.needsRetry());
+    }
+
     @Test public void updatesOnlyTheSamePipelineOrJobInTheSameAccount() throws Exception {
         var target = new JSONObject().put("projectId", 42).put("connectionId", "alice")
             .put("revision", "v2").put("pipelineId", 15);

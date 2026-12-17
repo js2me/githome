@@ -19,6 +19,7 @@ export interface Change {
   pipelineId?: number;
   jobId?: number;
   jobName?: string;
+  approvalExpiresAt?: number;
   labels: string[];
   text: string;
   subject?: string;
@@ -47,6 +48,11 @@ function line(parts: (string | undefined)[], limit: number, separator = ' · ') 
     .map((part) => part?.replace(/[\r\n]+/g, ' '))
     .join(separator)
     .slice(0, limit);
+}
+
+export function withoutApproval(change: Change): Change | undefined {
+  const labels = change.labels.filter((label) => label !== 'approved');
+  if (labels.length) return { ...change, labels, approvalExpiresAt: undefined };
 }
 
 export function messageFor(

@@ -1,4 +1,8 @@
-import { messageFor, poll } from '@/entities/notifications/model/monitor/poll';
+import {
+  messageFor,
+  poll,
+  withoutApproval,
+} from '@/entities/notifications/model/monitor/poll';
 import type { Subscription } from '@/entities/notifications/model/subscription';
 
 // The Android service loads this bundled code with safe standard objects only.
@@ -12,9 +16,18 @@ export function session(settings: string, snapshot: string, labels: string) {
     if (!result.done) return result.value;
     return JSON.stringify({
       snapshot: result.value.snapshot,
-      messages: result.value.changes.map((change) =>
-        messageFor(subscription, change, names),
-      ),
+      messages: result.value.changes.map((change) => {
+        const message = messageFor(subscription, change, names);
+        if (change.approvalExpiresAt === undefined) return message;
+        const other = withoutApproval(change);
+        return {
+          ...message,
+          approvalExpiresAt: change.approvalExpiresAt,
+          bodyWithoutApproval: other
+            ? messageFor(subscription, other, names).body
+            : undefined,
+        };
+      }),
     });
   };
 }

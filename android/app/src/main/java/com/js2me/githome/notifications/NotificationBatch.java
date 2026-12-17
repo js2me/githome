@@ -50,11 +50,36 @@ final class NotificationBatch {
             for (int i = pending.length() - 1; i >= 0; i--) {
                 var message = pending.getJSONObject(i);
                 try {
+                    if (System.currentTimeMillis() > message.optLong("approvalExpiresAt", Long.MAX_VALUE)) {
+                        if (!message.has("bodyWithoutApproval")) {
+                            pending.remove(i);
+                            continue;
+                        }
+                        message.put("body", message.getString("bodyWithoutApproval"));
+                    }
                     sender.show(message);
                     pending.remove(i);
                 } catch (RuntimeException | JSONException error) {
                     // Keep only failed posts for retry, even across process restarts.
                 }
+            }
+        }
+
+        // Older queues stored only the localized body, without the approval time.
+        // Inspect the event prefix only, never the MR title or commit subject.
+        void removeUndatedApprovals(String approval) throws JSONException {
+            if (approval.isEmpty()) return;
+            for (int i = pending.length() - 1; i >= 0; i--) {
+                var message = pending.getJSONObject(i);
+                var target = message.optJSONObject("target");
+                if (target == null || !target.has("iid") || message.has("approvalExpiresAt")) continue;
+                String body = message.optString("body");
+                int end = body.indexOf(" · ");
+                if (end < 0) continue;
+                var events = new ArrayList<>(java.util.Arrays.asList(body.substring(0, end).split(", ")));
+                if (!events.remove(approval)) continue;
+                if (events.isEmpty()) pending.remove(i);
+                else message.put("body", String.join(", ", events) + body.substring(end));
             }
         }
 
@@ -78,6 +103,7 @@ final class NotificationBatch {
             var watch = new Watch(item);
             watch.snapshot = item.getString("snapshot");
             if (item.has("pending")) watch.pending = item.getJSONArray("pending");
+            watch.removeUndatedApprovals(batch.labels.optString("approved"));
             watch.retryAt = item.optLong("retryAt");
             watch.failed = item.optBoolean("failed");
             batch.items.add(watch);

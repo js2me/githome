@@ -13,6 +13,8 @@ import type { MergeEvent, Subscription } from '../subscription';
 import { type Cursor, createdSince, trimHistory } from './cursor';
 import type { Change } from './poll';
 
+const approvalLifetime = 5 * 60_000;
+
 interface RequestState {
   state: string;
   sha?: string;
@@ -28,11 +30,16 @@ export interface RequestSnapshot extends Cursor {
   requests: Record<number, RequestState>;
 }
 
-function systemEvent(
+function noteEvent(
   note: GitLabNoteDC,
-  assigned: boolean,
-  fresh: boolean,
+  index: number,
+  { assigned, fresh }: ReturnType<typeof transitions>,
+  user?: number,
 ): MergeEvent | undefined {
+  if (!note.system) {
+    if (note.author?.id === user || readReviewedFiles(note.body)) return;
+    return index === 0 ? 'comment' : 'reply';
+  }
   const body = note.body.trim();
   if (/^approved this merge request/i.test(body)) return 'approved';
   if (
@@ -96,17 +103,10 @@ function transitions(
   return { before, fresh, assigned, found };
 }
 
-function* collectNotes(
-  { projectId, events }: Subscription,
-  previous: RequestSnapshot,
-  iid: number,
-  next: RequestState,
-  update: ReturnType<typeof transitions>,
-  user?: number,
-): Read<void> {
-  const { before, fresh, assigned, found } = update;
-  if (before && before.updated === next.updated && before.count === next.count)
-    return;
+function needsDiscussions(
+  events: MergeEvent[],
+  { before, fresh }: ReturnType<typeof transitions>,
+) {
   const needNotes = events.some((event) =>
     [
       'requested',
@@ -123,9 +123,24 @@ function* collectNotes(
     events.some((event) =>
       ['assigned', 'reopened', 'ready', 'commits'].includes(event),
     );
-  if (!needNotes && !unknown) return;
+  return needNotes || unknown;
+}
+
+function* collectNotes(
+  { projectId, events }: Subscription,
+  previous: RequestSnapshot,
+  iid: number,
+  next: RequestState,
+  update: ReturnType<typeof transitions>,
+  user?: number,
+): Read<number | undefined> {
+  const { before, found } = update;
+  if (before && before.updated === next.updated && before.count === next.count)
+    return;
+  if (!needsDiscussions(events, update)) return;
 
   const discussions = yield* notificationDiscussions(projectId, iid);
+  let latestApproval: number | undefined;
   const boundary = Math.max(
     previous.time,
     Date.parse(before?.updated ?? '') || 0,
@@ -134,19 +149,20 @@ function* collectNotes(
     for (let i = 0; i < notes.length; i++) {
       const note = notes[i];
       next.lastNote = Math.max(next.lastNote, note.id);
-      if (
-        note.id <= (before?.lastNote ?? 0) ||
-        !(Date.parse(note.created_at) > boundary)
-      )
-        continue;
-      if (note.system) {
-        const event = systemEvent(note, assigned, fresh);
-        if (event) found.add(event);
-      } else if (note.author?.id !== user && !readReviewedFiles(note.body)) {
-        found.add(i === 0 ? 'comment' : 'reply');
-      }
+      const created = Date.parse(note.created_at);
+      if (note.id <= (before?.lastNote ?? 0) || !(created > boundary)) continue;
+      const event = noteEvent(note, i, update, user);
+      if (event === 'approved')
+        latestApproval = Math.max(latestApproval ?? 0, created);
+      else if (event) found.add(event);
     }
   }
+  if (latestApproval === undefined || !events.includes('approved')) return;
+  const age = Math.max(0, discussions.time - latestApproval);
+  if (age > approvalLifetime) return;
+  found.add('approved');
+  // Convert the remaining GitLab lifetime to a device deadline for queued posts.
+  return Date.now() + approvalLifetime - age;
 }
 
 export function* readRequests(
@@ -187,10 +203,22 @@ export function* readRequests(
       next,
       scope === 'reviewer' ? user : undefined,
     );
-    yield* collectNotes(subscription, previous, iid, next, update, user);
+    const approvalExpiresAt = yield* collectNotes(
+      subscription,
+      previous,
+      iid,
+      next,
+      update,
+      user,
+    );
     const selected = events.filter((event) => update.found.has(event));
     if (selected.length)
-      changes.push({ iid, labels: selected, text: mr.title });
+      changes.push({
+        iid,
+        labels: selected,
+        text: mr.title,
+        approvalExpiresAt,
+      });
   }
   trimHistory(requests, (item) => item.state !== 'opened');
   return { time, highest, requests, user };
