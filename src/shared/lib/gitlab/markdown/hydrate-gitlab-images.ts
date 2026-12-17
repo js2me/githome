@@ -6,20 +6,14 @@ import {
   resolveGitlabAssetUrl,
 } from '@/shared/api/gitlab';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import {
-  type RepositoryMarkdownFile,
-  resolveRepositoryImage,
-} from './media/repository-image';
+import type { RepositoryPaths } from './links/repository-paths';
 import { resolveMarkdownUpload } from './project-upload';
 
 export const hydrateGitlabImages = (
   root: DocumentFragment,
   connection: GitLabConnection,
-  project: {
-    projectId: number;
-    projectPath: string;
-    repositoryFile?: RepositoryMarkdownFile;
-  },
+  project: { projectId: number; projectPath: string },
+  file?: RepositoryPaths,
 ) => {
   const controller = new AbortController();
   const { signal } = controller;
@@ -36,17 +30,7 @@ export const hydrateGitlabImages = (
       (canonical
         ? resolveMarkdownUpload(canonical, connection.gitlabUrl, project)
         : undefined);
-    const file = project.repositoryFile;
-    const path =
-      !upload && file
-        ? resolveRepositoryImage(
-            src,
-            canonical,
-            connection.gitlabUrl,
-            project.projectPath,
-            file,
-          )
-        : undefined;
+    const path = !upload && file?.resolveImage(src, canonical)?.path;
     const resolved = resolveGitlabAssetUrl(connection, src);
     const proxied =
       resolved && isGitlabProxiedAssetUrl(resolved) ? resolved : null;

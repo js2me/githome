@@ -12,8 +12,11 @@ import {
   hydrateRepositoryLinks,
   scrollToMarkdownAnchor,
 } from '@/shared/lib/gitlab/markdown/links/repository-links';
+import {
+  type RepositoryMarkdownFile,
+  repositoryPaths,
+} from '@/shared/lib/gitlab/markdown/links/repository-paths';
 import { hydrateGitlabUserLinks } from '@/shared/lib/gitlab/markdown/links/user-links';
-import type { RepositoryMarkdownFile } from '@/shared/lib/gitlab/markdown/media/repository-image';
 import {
   postProcessGitLabHtml,
   sanitizeGitlabCodeBlocks,
@@ -101,10 +104,20 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
           ADD_ATTR: ['target'],
           RETURN_DOM_FRAGMENT: true,
         });
+        const { repositoryFile, projectPath, projectId, text } = this.payload;
+        const paths =
+          repositoryFile &&
+          repositoryPaths(
+            text,
+            connection.gitlabUrl,
+            projectPath,
+            repositoryFile,
+          );
         const cleanupImages = hydrateGitlabImages(
           fragment,
           connection,
           this.payload,
+          paths,
         );
         const cleanupVideos = hydrateGitlabVideos(
           fragment,
@@ -112,9 +125,8 @@ export class GitlabMarkdownVM extends VM<GitlabMarkdownPayload> {
           this.payload,
         );
         hydrateGitlabUserLinks(fragment, connection);
-        const file = this.payload.repositoryFile;
-        if (file)
-          hydrateRepositoryLinks(fragment, connection, this.payload, file);
+        if (paths)
+          hydrateRepositoryLinks(fragment, connection, projectId, paths);
         container.replaceChildren(fragment);
 
         const controller = new AbortController();

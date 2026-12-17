@@ -410,7 +410,8 @@ let testVideoAttachment = false;
 let testReadmeImages = false;
 let markdownFallback = false;
 const guidePath = 'packages/mf/README.md';
-const guideText = '[Добавить](docs/dev-stand.md#новый-микрофронт)';
+const guideText = '![MF DevTools](docs/assets/nova-with-spectra.png)\n\n[Добавить](docs/dev-stand.md#новый-микрофронт)';
+const guideImage = '/group/alpha/-/blob/main/docs/assets/nova-with-spectra.png';
 const imageDocPath = 'packages/mf/docs/dev-stand.md';
 const imageDocText = '![DevTools](assets/open-devtools.png)\n\n![Connect](assets/app-connect.png)';
 const readmeImageText = '# README with private images';
@@ -678,11 +679,13 @@ const route = (url, postData, token, method) => {
     if (text === descriptionFixture) return { html: descriptionFixtureHtml };
     if (text === videoAttachmentBody) return { html: videoAttachmentHtml };
     if (text === guideText) return { html:
+      `<a class="no-attachment-icon" href="${guideImage}"><img class="lazy gfm" alt="MF DevTools" ` +
+      `src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-src="${guideImage}"></a>` +
       '<a href="/group/alpha/-/blob/main/docs/dev-stand.md#' + encodeURIComponent('новый-микрофронт') + '">Добавить</a>' };
     if (text === imageDocText) return { html:
       '<h2 id="start">Start</h2>' + '<p>Intro</p>'.repeat(80) +
       '<h2 id="user-content-новый-микрофронт">Новый микрофронт</h2><a href="#start">Start</a>' +
-      '<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-src="assets/open-devtools.png" alt="DevTools">' +
+      '<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-src="/group/alpha/-/raw/main/assets/open-devtools.png" alt="DevTools">' +
       '<img src="assets/app-connect.png" alt="Connect">' };
     if (text === readmeImageText) return { html:
       '<img src="../assets/Screen%20shot.png" alt="relative">' +
@@ -1470,7 +1473,8 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
         return;
       }
     }
-    const docImage = decodedPath === 'packages/mf/docs/assets/open-devtools.png' ||
+    const docImage = decodedPath === 'packages/mf/docs/assets/nova-with-spectra.png' ||
+      decodedPath === 'packages/mf/docs/assets/open-devtools.png' ||
       decodedPath === 'packages/mf/docs/assets/app-connect.png';
     const readmeImage = testReadmeImages && (
       requestUrl.pathname === '/git-proxy/gitlab.mock/api/v4/projects/1' + readmeImageUpload ||
@@ -1527,7 +1531,20 @@ if (filesOnly) {
   try {
     const query = new URLSearchParams({ branch: 'main', file: guidePath });
     await page.goto(BASE + '/repository/1/files?' + query, { waitUntil: 'domcontentloaded' });
-    const link = await page.waitForSelector('.repository-file-content .gitlab-markdown a');
+    await page.waitForFunction(() => {
+      const image = document.querySelector('.repository-file-content img[alt="MF DevTools"]');
+      return image?.src.startsWith('blob:') && image.complete && image.naturalWidth > 0;
+    }, { timeout: 10000 });
+    await page.click('.repository-file-content img[alt="MF DevTools"]');
+    await page.waitForFunction(() => {
+      const params = new URLSearchParams(location.search);
+      const image = document.querySelector('.repository-file-content img');
+      return params.get('file') === 'packages/mf/docs/assets/nova-with-spectra.png' &&
+        params.get('branch') === 'main' && image?.alt === 'nova-with-spectra.png' && image.naturalWidth > 0;
+    }, { timeout: 8000 });
+    check('Files loads the nested README screenshot and opens it on the same branch', true);
+    await page.goBack();
+    const link = await page.waitForSelector('.repository-file-content .gitlab-markdown a:not(.no-attachment-icon)');
     await link.click();
     await page.waitForFunction(path => {
       const params = new URLSearchParams(location.search);
