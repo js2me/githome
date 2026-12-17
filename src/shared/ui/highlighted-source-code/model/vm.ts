@@ -15,6 +15,7 @@ import type { SourceCodeReview } from '../ui/components/review-code';
 
 export interface HighlightedSourceCodePayload {
   filePath: string;
+  lineOffset?: number;
   content: string;
   lineAnnotations?: ReadonlyMap<number, ReactNode>;
   renderLineActions?: (line: number, text: string) => ReactNode;

@@ -12,6 +12,7 @@
  *         GITHOME_PIPELINE_KEYBOARD=1 runs only the pipeline list keyboard check
  *         GITHOME_JOB_TRACE=1 runs only the pipeline dialog and job trace checks
  *         GITHOME_JOB_DISCUSSION=1 runs only the AI job log check
+ *         GITHOME_NAVIGATION=1 checks cross-file definition previews
  *         GITHOME_DIFF_SEARCH=1 runs only the diff search checks
  *         GITHOME_OFFLINE=1 checks offline MR reload, reconnect and proxy outages during a push
  *         GITHOME_PALETTE=1 checks keyboard navigation, search and GitLab links
@@ -81,6 +82,7 @@ import { checkPipelineParity, createPipelineParityFixture } from './browser/pipe
 import { checkPipelineKeyboard } from './browser/pipelines/check-keyboard.mjs';
 import { checkRequestDescription, descriptionFixture, descriptionFixtureHtml } from './browser/request-description.mjs';
 import { checkAutoReviewComments } from './browser/review/auto-review-comments.mjs';
+import { checkNavigation, navigationFile } from './browser/review/navigation/check.mjs';
 import { checkMergeDialog } from './browser/review/merge-dialog.mjs';
 import { checkVideoAttachment, videoAttachmentApiPath, videoAttachmentBody, videoAttachmentBytes, videoAttachmentHtml } from './browser/video-attachment.mjs';
 import { watchDrawerTransition } from './browser/workspace/drawer-transition.mjs';
@@ -96,7 +98,8 @@ const jobTraceOnly = process.env.GITHOME_JOB_TRACE === '1';
 const jobDiscussionOnly = process.env.GITHOME_JOB_DISCUSSION === '1';
 const offlineOnly = process.env.GITHOME_OFFLINE === '1';
 const reviewUpdateOnly = offlineOnly || process.env.GITHOME_REVIEW_UPDATE === '1';
-const diffSearchOnly = reviewUpdateOnly || process.env.GITHOME_DIFF_SEARCH === '1';
+const navigationOnly = process.env.GITHOME_NAVIGATION === '1';
+const diffSearchOnly = navigationOnly || reviewUpdateOnly || process.env.GITHOME_DIFF_SEARCH === '1';
 const filesOnly = process.env.GITHOME_FILES === '1';
 const reviewCardOnly = process.env.GITHOME_REVIEW_CARD === '1';
 const autoReviewCommentsOnly = process.env.GITHOME_AUTO_REVIEW_COMMENTS === '1';
@@ -1506,6 +1509,11 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
       req.respond({ status: 200, contentType: 'text/plain', body: 'export const schemaVersion = 2;\n' });
       return;
     }
+    if (navigationOnly && imagePath) {
+      const body = navigationFile(decodeURIComponent(imagePath), requestUrl.searchParams.get('ref'));
+      req.respond({ status: body === undefined ? 404 : 200, contentType: 'text/plain', body: body ?? '' });
+      return;
+    }
     if (imagePath && decodeURIComponent(imagePath) === tsxChange.new_path) {
       req.respond({ status: 200, contentType: 'text/plain', body: fileSource });
       return;
@@ -2542,6 +2550,20 @@ if (reviewUpdateOnly) {
     await browser.close();
   }
   process.exit(failures.length ? 1 : 0);
+}
+
+if (navigationOnly) {
+  reviewPatch = reviewPatch.replace('./badge', '@/badge');
+  try {
+    await checkNavigation(page, BASE);
+    if (pageErrors.length) throw new Error(pageErrors.join('\n'));
+  } catch (error) {
+    console.error(await page.evaluate(() => document.body.innerText.slice(-750)));
+    throw error;
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
 }
 
 if (diffSearchOnly) {

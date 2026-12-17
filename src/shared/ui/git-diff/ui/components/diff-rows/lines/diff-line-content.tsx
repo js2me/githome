@@ -18,8 +18,13 @@ export const DiffLineContent = observer(
   }) => {
     const syntax = useDiffSyntaxHighlight(syntaxSide);
     const searchHighlight = useRowSearchHighlight(rowId);
+    const old = syntaxSide === 'old' || line.newLine === null;
     return (
-      <code ref={syntax?.lineRef(line, pairedLine)}>
+      <code
+        data-nav-side={old ? 'old' : 'new'}
+        data-nav-line={old ? line.oldLine : line.newLine}
+        ref={syntax?.lineRef(line, pairedLine)}
+      >
         <HighlightedCode
           text={line.text}
           tokens={syntax?.getTokens(line)}

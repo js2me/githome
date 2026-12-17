@@ -76,6 +76,7 @@ export interface GitDiffProps {
   mergeRequestVersionId?: number;
   openFileHref?: (change: ReviewFileChange) => string | null;
   headBranch?: string | null;
+  navigationProjectId?: number;
   headRef?: string | null;
   baseRef?: string | null;
   loadFileContent?: DiffFileContentLoader;

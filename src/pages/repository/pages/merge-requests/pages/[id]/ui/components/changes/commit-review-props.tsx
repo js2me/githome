@@ -78,6 +78,9 @@ export const getGitlabCommitProps = (
             loadFileContent: info.loadDiffFileContent,
             loadFileImage: info.gitDiff.loadFileImage,
             markdownScope: model.markdownScope,
+            navigationProjectId:
+              info.mergeRequestDetail?.source_project_id ??
+              model.markdownScope.projectId,
           }
         : undefined,
     footer: diffQuery.hasNextPage && (

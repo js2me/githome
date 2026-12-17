@@ -1,0 +1,5 @@
+code[data-nav-hover] { cursor: pointer; }
+::highlight(navigation-symbol) {
+  text-decoration: underline;
+  color: var(--color-accent-blue-emphasis);
+}

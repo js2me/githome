@@ -23,6 +23,7 @@ export const HighlightedSourceCode = withPropsViewModel(
       return (
         <ReviewSourceCode
           lines={model.lines}
+          lineOffset={model.payload.lineOffset}
           tokens={model.highlightedLines}
           review={review}
           lineAnnotations={lineAnnotations}

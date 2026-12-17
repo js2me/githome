@@ -12,6 +12,8 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
   return (
     <article
       ref={viewport.attachArticle}
+      data-nav-path={meta.change.new_path}
+      data-nav-old-path={meta.change.old_path}
       id={getDiffFileElementId(model.fileKey)}
       data-diff-reviewed={content.isReviewed ? '' : undefined}
       data-diff-in-reviewed-stack={content.isInReviewedStack ? '' : undefined}

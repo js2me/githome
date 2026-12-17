@@ -195,6 +195,7 @@ export const getGitlabReviewProps = (
       viewportLayout: model.reviewSession.layout(diffRevision),
       sideBySideScope: model.sideBySideScope,
       markdownScope: model.markdownScope,
+      navigationProjectId: mergeRequest.source_project_id ?? project?.id,
       canComment: detail.canCommentOnDiff,
       isSubmittingComment: info.isSubmittingDiffComment,
       submitCommentError: info.submitDiffCommentError,

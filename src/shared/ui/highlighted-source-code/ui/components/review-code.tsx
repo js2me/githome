@@ -21,6 +21,7 @@ export interface SourceCodeReview {
 export const ReviewSourceCode = observer(
   ({
     lines,
+    lineOffset = 0,
     tokens,
     review,
     lineAnnotations,
@@ -29,6 +30,7 @@ export const ReviewSourceCode = observer(
     linkedLineRef,
   }: {
     lines: string[];
+    lineOffset?: number;
     tokens: SyntaxToken[][] | null;
     lineAnnotations?: ReadonlyMap<number, ReactNode>;
     renderLineActions?: (line: number, text: string) => ReactNode;
@@ -87,7 +89,7 @@ export const ReviewSourceCode = observer(
                   className="select-none px-0.5 text-end text-fg-muted tabular-nums lg:px-2"
                   aria-hidden
                 >
-                  {line}
+                  {line + lineOffset}
                 </span>
               )}
               {renderLineActions?.(line, text)}
