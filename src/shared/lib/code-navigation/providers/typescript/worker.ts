@@ -1,19 +1,114 @@
-import type { DefinitionRequest } from '../../core/types';
+import wasmUrl from '@typescript/typescript-wasip1-wasm/lib/tsc.wasm?url';
+import type { Reader } from './configuration';
 import { analyze } from './language-service';
+import type { FileRequest, WorkerRequest } from './protocol';
+import { ReferenceProject } from './references/reference-project';
+import { loadReferenceSources } from './references/reference-sources';
 
-self.onmessage = ({ data, ports }: MessageEvent<DefinitionRequest>) => {
-  const [port] = ports;
-  const read = (path: string) =>
-    new Promise<string | null>((resolve, reject) => {
-      port.onmessage = (event) =>
-        event.data.cancel
-          ? reject(new Error('Cancelled'))
-          : resolve(event.data.text);
-      port.postMessage({ path });
+let index: ReferenceProject | undefined;
+let referenceLookup = Promise.resolve();
+let wasm: Promise<WebAssembly.Module> | undefined;
+
+function compilerModule() {
+  wasm ??= fetch(wasmUrl)
+    .then(async (response) => {
+      if (!response.ok)
+        throw new Error(`TypeScript WASM unavailable: ${response.status}`);
+      if (response.headers.get('Content-Type')?.includes('application/wasm'))
+        return WebAssembly.compileStreaming(response);
+      return WebAssembly.compile(await response.arrayBuffer());
+    })
+    .catch((error) => {
+      wasm = undefined;
+      throw error;
     });
-  void analyze(data, read)
+  return wasm;
+}
+
+function sourceReader(port: MessagePort) {
+  let cancelled = false;
+  let pending:
+    | { resolve: (files: unknown) => void; reject: (error: Error) => void }
+    | undefined;
+  const cancellation = new Error('Cancelled');
+  port.onmessage = (event) => {
+    if (event.data.cancel) {
+      cancelled = true;
+      pending?.reject(cancellation);
+    } else pending?.resolve(event.data.files);
+    pending = undefined;
+  };
+  return <T>(request: FileRequest) =>
+    new Promise<T>((resolve, reject) => {
+      if (cancelled) {
+        reject(cancellation);
+        return;
+      }
+      pending = { resolve: (files) => resolve(files as T), reject };
+      port.postMessage(request);
+    });
+}
+
+async function execute(request: WorkerRequest, port: MessagePort) {
+  // Each lookup has its own port, with at most one filesystem request in flight.
+  const requestFiles = sourceReader(port);
+  const read: Reader = (path) => requestFiles({ kind: 'read', path });
+
+  switch (request.kind) {
+    case 'definition':
+      return analyze(request.payload, read, async (files) => {
+        const project = await ReferenceProject.create(
+          files,
+          false,
+          read,
+          await compilerModule(),
+        );
+        try {
+          return await project.definitions(request.payload);
+        } finally {
+          await project.dispose();
+        }
+      });
+    case 'index': {
+      const { files, complete } = await loadReferenceSources(
+        {
+          list: () => requestFiles({ kind: 'list' }),
+          read: (paths) => requestFiles({ kind: 'readBatch', paths }),
+        },
+        request.payload.path,
+      );
+      index = await ReferenceProject.create(
+        files,
+        complete,
+        read,
+        await compilerModule(),
+      );
+      return null;
+    }
+    case 'references':
+    case 'lenses': {
+      const project = index;
+      if (!project) throw new Error('Reference index unavailable');
+      const current = referenceLookup.then(async () => {
+        await project.include(request.payload.path, read);
+        return request.kind === 'references'
+          ? project.find(request.payload)
+          : project.lenses(request.payload.path);
+      });
+      referenceLookup = current.then(
+        () => undefined,
+        () => undefined,
+      );
+      return current;
+    }
+  }
+}
+
+self.onmessage = ({ data, ports }: MessageEvent<WorkerRequest>) => {
+  const [port] = ports;
+  void execute(data, port)
     .then(
-      (definitions) => port.postMessage({ definitions }),
+      (result) => port.postMessage({ result }),
       () => port.postMessage({ error: true }),
     )
     .finally(() => port.close());

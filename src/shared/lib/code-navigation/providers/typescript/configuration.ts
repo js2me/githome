@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 export type Reader = (path: string) => Promise<string | null>;
 
 // Let TypeScript interpret JSONC, inherited paths and relative base URLs.

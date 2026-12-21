@@ -3,3 +3,205 @@ code[data-nav-hover] { cursor: pointer; }
   text-decoration: underline;
   color: var(--color-accent-blue-emphasis);
 }
+
+.reference-code-lens {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: flex;
+  gap: 0.35em;
+  min-inline-size: 1px;
+  min-block-size: 1px;
+  font-family: var(--font-sans);
+  font-size: calc(clamp(7px, 0.62em, 10px) + 2px);
+  line-height: 1;
+  transform: translateY(calc(-50% - 1px));
+  white-space: nowrap;
+  user-select: none;
+}
+
+.reference-code-lens-button {
+  cursor: pointer;
+  padding-inline: 0.3em;
+  font-style: italic;
+  opacity: 0.7;
+  background: var(--diff-canvas, var(--color-bg-default));
+  color: var(--color-fg-muted);
+}
+
+.reference-code-lens-button:is(:hover, :focus-visible) {
+  color: var(--color-accent-blue-emphasis);
+  text-decoration: underline;
+  opacity: 1;
+}
+
+.code-navigation-preview {
+  --code-navigation-width: min(39rem, calc(100vw - 16px));
+  --code-navigation-hover: color-mix(in srgb, var(--color-accent-blue) 10%, transparent);
+  --code-navigation-border: color-mix(in srgb, var(--color-fg-default) 13%, transparent);
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  width: var(--code-navigation-width);
+  max-height: min(34rem, 46dvh);
+  overflow: hidden;
+  border: 1px solid var(--code-navigation-border);
+  border-radius: 12px;
+  background: var(--color-canvas-overlay);
+  color: var(--color-fg-default);
+  box-shadow: 0 20px 55px rgb(0 0 0 / 0.24), 0 3px 10px rgb(0 0 0 / 0.12);
+}
+
+.code-navigation-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px 8px;
+}
+
+.code-navigation-symbol,
+.code-navigation-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 6px;
+}
+
+.code-navigation-symbol {
+  min-width: 32px;
+  min-height: 32px;
+  background: var(--code-navigation-hover);
+  color: var(--color-accent-blue);
+}
+
+.code-navigation-action {
+  gap: 5px;
+  padding-inline: 6px;
+  color: var(--color-fg-muted);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.code-navigation-open {
+  border: 1px solid var(--code-navigation-border);
+  color: var(--color-fg-default);
+}
+
+.code-navigation-tabs {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  padding: 0 12px 9px;
+}
+
+.code-navigation-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--color-fg-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.code-navigation-count {
+  padding-inline: 4px;
+  border-radius: 4px;
+  background: var(--color-canvas-emphasis);
+  font-size: 10px;
+}
+
+.code-navigation-tab[aria-selected='true'] {
+  background: var(--code-navigation-hover);
+  color: var(--color-accent-blue-emphasis);
+  font-weight: 600;
+}
+
+.code-navigation-panel {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--code-navigation-border);
+  background: var(--color-canvas-default);
+}
+
+.code-navigation-source {
+  padding-block: 8px;
+  font-size: 13px;
+}
+
+.code-navigation-results {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+}
+
+.code-navigation-file {
+  min-width: 0;
+}
+
+.code-navigation-file-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--color-canvas-subtle);
+  font-size: 11px;
+}
+
+.code-navigation-reference {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.code-navigation-reference-number {
+  color: var(--color-fg-muted);
+  font-size: 10px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.code-navigation-match {
+  padding: 0;
+  background: transparent;
+  color: var(--color-accent-blue-emphasis);
+  font-weight: 600;
+}
+
+.code-navigation-reference-arrow {
+  opacity: 0;
+  color: var(--color-accent-blue);
+}
+
+.code-navigation-action:hover,
+.code-navigation-tab:hover,
+.code-navigation-reference:hover {
+  background: var(--code-navigation-hover);
+}
+
+.code-navigation-preview :is(button, a):focus-visible {
+  outline: 2px solid var(--color-accent-blue);
+  outline-offset: -2px;
+}
+
+.code-navigation-reference:is(:hover, :focus-visible) .code-navigation-reference-arrow {
+  opacity: 1;
+}

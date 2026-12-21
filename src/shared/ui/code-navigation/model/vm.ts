@@ -1,9 +1,18 @@
-import { actionBound, observableRef, reaction, runInAction } from 'mobx';
+import {
+  actionBound,
+  observable,
+  observableRef,
+  reaction,
+  runInAction,
+} from 'mobx';
 import type { MouseEvent, ReactNode } from 'react';
 import type { NavigationEngine } from '@/shared/lib/code-navigation/core/engine';
 import type {
+  CodeReference,
   Definition,
   DefinitionRequest,
+  ReferenceLens,
+  ReferenceResult,
 } from '@/shared/lib/code-navigation/core/types';
 import { VM } from '@/shared/lib/view-models/vm';
 import { symbolAt } from './pointer';
@@ -21,6 +30,8 @@ interface NavigationPayload {
   createSources: () => Sources;
   children: ReactNode;
 }
+export type PreviewView = 'definition' | 'references' | 'usage';
+
 export interface Preview {
   source: NavigationSource;
   x: number;
@@ -29,11 +40,19 @@ export interface Preview {
   target?: Definition;
   content?: string;
   error?: boolean;
+  view: PreviewView;
+  referenceResult?: ReferenceResult | 'loading' | 'error' | 'unsupported';
 }
 
 export class CodeNavigationVM extends VM<NavigationPayload> {
   private sources?: Sources;
   private pending?: AbortController;
+  private referencesPending?: AbortController;
+  private lensRequests = new Set<string>();
+  private lenses = observable.map<string, ReferenceLens[]>(undefined, {
+    deep: false,
+  });
+
   private hovered?: HTMLElement;
   private hoverColumn?: number;
   private hoverTimer?: number;
@@ -76,8 +95,10 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
   willUnmount() {
     this.reset();
   }
-  private reset() {
+  @actionBound private reset() {
     this.close();
+    this.lensRequests.clear();
+    this.lenses.clear();
     this.sources?.head?.engine.dispose();
     this.sources?.base?.engine.dispose();
     this.sources = undefined;
@@ -94,16 +115,110 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
   }
   @actionBound close() {
     this.pending?.abort();
+    this.referencesPending?.abort();
     this.current = undefined;
     this.history = [];
     this.clear();
   }
   @actionBound back() {
     this.pending?.abort();
+    this.referencesPending?.abort();
     this.current = this.history.pop();
+    if (
+      this.current?.view === 'references' &&
+      this.current.referenceResult === 'loading'
+    )
+      void this.loadReferences();
   }
   @actionBound select(choice: Definition) {
     if (this.current) void this.open(this.current, choice, true);
+  }
+  mayHaveReferenceLens(text: string, old: boolean) {
+    return this.sourceFor(old)?.engine.mayHaveReferenceLens(text) ?? false;
+  }
+  lensesFor(path: string, old: boolean, line: number) {
+    return this.lenses
+      .get(this.lensKey(path, old))
+      ?.filter((item) => item.line === line);
+  }
+  private lensKey(path: string, old: boolean) {
+    return JSON.stringify([this.payload.scope, old, path]);
+  }
+  @actionBound async loadLenses(path: string, old: boolean) {
+    const source = this.sourceFor(old);
+    const key = this.lensKey(path, old);
+    if (!source?.engine.supports(path) || this.lensRequests.has(key)) return;
+    this.lensRequests.add(key);
+    try {
+      const lenses = await source.engine.listReferenceLenses(
+        path,
+        this.unmountSignal,
+      );
+      if (key === this.lensKey(path, old) && !this.unmountSignal.aborted)
+        runInAction(() => this.lenses.set(key, lenses));
+    } catch {
+      this.lensRequests.delete(key);
+    }
+  }
+  private sourceFor(old: boolean) {
+    this.sources ??= this.payload.createSources();
+    return old ? this.sources.base : this.sources.head;
+  }
+  @actionBound openLens(event: MouseEvent, lens: ReferenceLens, old: boolean) {
+    event.stopPropagation();
+    const source = this.sourceFor(old);
+    if (!source) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const nested =
+      event.currentTarget.closest('[data-definition-preview]') !== null;
+    const anchor =
+      nested && this.current
+        ? this.current
+        : { source, x: rect.left, y: rect.bottom };
+    void this.open(anchor, lens.definition, nested, { view: 'references' });
+  }
+  isBasePreview(entry: Preview) {
+    return entry.source === this.sources?.base;
+  }
+  @actionBound selectReference(reference: CodeReference) {
+    if (this.current)
+      void this.open(this.current, reference, true, { view: 'usage' });
+  }
+  @actionBound selectView(view: Exclude<PreviewView, 'usage'>) {
+    if (!this.current?.target) return;
+    this.current = { ...this.current, view };
+    if (
+      view === 'references' &&
+      (!this.current.referenceResult ||
+        (this.current.referenceResult === 'loading' &&
+          this.referencesPending?.signal.aborted) ||
+        this.current.referenceResult === 'error')
+    )
+      void this.loadReferences();
+  }
+  private async loadReferences() {
+    const entry = this.current;
+    if (!entry?.target) return;
+    this.referencesPending?.abort();
+    this.referencesPending = new AbortController();
+    const { signal } = this.referencesPending;
+    this.current = { ...entry, referenceResult: 'loading' };
+    const update = (referenceResult: Preview['referenceResult']) => {
+      if (signal.aborted || this.current?.target !== entry.target) return;
+      runInAction(() => {
+        if (this.current) this.current = { ...this.current, referenceResult };
+      });
+    };
+    try {
+      const target = entry.target;
+      const result = await entry.source.engine.findReferences(
+        { path: target.path, ...target.range.start },
+        signal,
+      );
+      update(result ?? 'unsupported');
+    } catch {
+      update('error');
+    }
   }
   @actionBound handle(event: MouseEvent) {
     if (
@@ -120,13 +235,8 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
     const same = this.hovered === hit.code && this.hoverColumn === hit.column;
     if (same && event.type !== 'click') return;
     if (!same) this.clear();
-    this.sources ??= this.payload.createSources();
     const nested = hit.code.dataset.sourceLineCode !== undefined;
-    const source = nested
-      ? this.current?.source
-      : hit.old
-        ? this.sources.base
-        : this.sources.head;
+    const source = nested ? this.current?.source : this.sourceFor(hit.old);
     if (!source?.engine.supports(hit.path)) return;
     const offset = Number(
       hit.code.closest<HTMLElement>('[data-nav-offset]')?.dataset.navOffset ??
@@ -146,7 +256,7 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
       const controller = this.hoverController;
       this.hoverController = undefined;
       this.clear();
-      void this.open(anchor, request, nested, lookup, controller);
+      void this.open(anchor, request, nested, { lookup, controller });
       return;
     }
     this.hovered = hit.code;
@@ -179,16 +289,25 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
     }, 350);
   }
   private async open(
-    anchor: Preview,
+    anchor: Pick<Preview, 'source' | 'x' | 'y'>,
     request: DefinitionRequest | Definition,
     nested: boolean,
-    lookup?: Promise<Definition[]>,
-    controller?: AbortController,
+    options: {
+      lookup?: Promise<Definition[]>;
+      controller?: AbortController;
+      view?: PreviewView;
+    } = {},
   ) {
     this.pending?.abort();
-    this.pending = controller ?? new AbortController();
+    this.referencesPending?.abort();
+    this.pending = options.controller ?? new AbortController();
     const { signal } = this.pending;
-    const entry = { source: anchor.source, x: anchor.x, y: anchor.y };
+    const entry = {
+      source: anchor.source,
+      x: anchor.x,
+      y: anchor.y,
+      view: options.view ?? 'definition',
+    } satisfies Preview;
     if (nested && this.current)
       this.history = [...this.history.slice(-15), this.current];
     else this.history = [];
@@ -204,7 +323,7 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
       const choices =
         'range' in request
           ? [request]
-          : await (lookup ?? engine.resolveDefinition(request, signal));
+          : await (options.lookup ?? engine.resolveDefinition(request, signal));
       if (choices.length !== 1) return update({ ...entry, choices });
       const target = choices[0];
       const content = await engine.readFile(target.path, signal);
@@ -218,6 +337,8 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
           .slice(Math.max(0, line - 4), line + 100)
           .join('\n'),
       });
+      if (entry.view === 'references' && !signal.aborted)
+        this.selectView('references');
     } catch {
       update({ ...entry, error: true });
     }

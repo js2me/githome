@@ -26,6 +26,7 @@ export const ReviewSourceCode = observer(
     review,
     lineAnnotations,
     renderLineActions,
+    renderCodeOverlay,
     linkedRange,
     linkedLineRef,
   }: {
@@ -33,6 +34,7 @@ export const ReviewSourceCode = observer(
     lineOffset?: number;
     tokens: SyntaxToken[][] | null;
     lineAnnotations?: ReadonlyMap<number, ReactNode>;
+    renderCodeOverlay?: (line: number, text: string) => ReactNode;
     renderLineActions?: (line: number, text: string) => ReactNode;
     review?: SourceCodeReview;
     linkedRange?: { start: number; end: number };
@@ -50,7 +52,21 @@ export const ReviewSourceCode = observer(
         const linked =
           linkedRange && line >= linkedRange.start && line <= linkedRange.end;
         const lineTokens = tokens?.[index];
+        const overlay = renderCodeOverlay?.(line + lineOffset, text);
         const label = `${t('diff.addAComment')} · ${line}`;
+        const code = (
+          <code
+            data-source-line-code={line}
+            className={cn(
+              'min-w-0',
+              wrapSourceCodeKey.value
+                ? 'whitespace-pre-wrap [overflow-wrap:anywhere]'
+                : 'whitespace-pre',
+            )}
+          >
+            {lineTokens?.length ? sourceTokenSpans(lineTokens) : text}
+          </code>
+        );
         return (
           <Fragment key={line}>
             <div
@@ -93,17 +109,14 @@ export const ReviewSourceCode = observer(
                 </span>
               )}
               {renderLineActions?.(line, text)}
-              <code
-                data-source-line-code={line}
-                className={cn(
-                  'min-w-0',
-                  wrapSourceCodeKey.value
-                    ? 'whitespace-pre-wrap [overflow-wrap:anywhere]'
-                    : 'whitespace-pre',
-                )}
-              >
-                {lineTokens?.length ? sourceTokenSpans(lineTokens) : text}
-              </code>
+              {overlay ? (
+                <div className="relative min-w-0">
+                  {overlay}
+                  {code}
+                </div>
+              ) : (
+                code
+              )}
             </div>
             {lineAnnotations?.get(line)}
             {review?.selection?.end === line && review.editor}

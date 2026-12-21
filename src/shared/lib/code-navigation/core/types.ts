@@ -17,3 +17,20 @@ export interface Definition {
   name: string;
   kind: SymbolKind;
 }
+
+export interface CodeReference extends Definition {
+  preview: string;
+  previewColumn?: number;
+}
+
+export interface ReferenceResult {
+  references: CodeReference[];
+  complete: boolean;
+}
+
+export interface ReferenceLens {
+  definition: Definition;
+  line: number;
+  count: number;
+  complete: boolean;
+}

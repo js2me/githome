@@ -52,6 +52,16 @@ export default defineConfig(({ mode, command }) => {
     // Electron serves the renderer from the root of its local HTTP server.
     base: '/',
     worker: { format: 'es' },
+    // The navigation worker first loads these entry points on demand.
+    optimizeDeps: {
+      include: [
+        'typescript-legacy',
+        'typescript/async',
+        'typescript/ast',
+        'typescript/fs',
+        'typescript/wasm',
+      ],
+    },
     // Linked worktrees can share node_modules. Keep lazy chunks local to the running app.
     cacheDir: `.vite/${mode}/${isElectron ? 'electron' : 'web'}`,
     plugins: [

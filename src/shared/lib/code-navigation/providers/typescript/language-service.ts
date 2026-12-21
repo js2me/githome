@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 import type { Definition, DefinitionRequest } from '../../core/types';
 import { compilerOptions, type Reader } from './configuration';
 import { dependencies } from './dependencies';
@@ -62,9 +62,17 @@ async function resolveModule(
   }
 }
 
+function loadedSources(files: Map<string, string | null>) {
+  const sources: [string, string][] = [];
+  for (const [path, text] of files)
+    if (text !== null) sources.push([path, text]);
+  return sources;
+}
+
 export async function analyze(
   request: DefinitionRequest,
   load: Reader,
+  resolveLoaded?: (files: [string, string][]) => Promise<Definition[]>,
 ): Promise<Definition[]> {
   const files = new Map<string, string | null>();
   let bytes = 0;
@@ -113,7 +121,10 @@ export async function analyze(
         request.column,
       );
       const definitions = collectDefinitions(service, program, root, position);
-      if (definitions.length) return definitions;
+      if (definitions.length)
+        return resolveLoaded
+          ? resolveLoaded(loadedSources(files))
+          : definitions;
       const pending = new Map<string, [string, string]>();
       const add = (file: string, name: string) => {
         const id = key(file, name);
@@ -127,7 +138,7 @@ export async function analyze(
         ))
           add(file.fileName, name);
       }
-      if (!pending.size || files.size >= 96) return [];
+      if (!pending.size || files.size >= 96) break;
       for (const [id, [file, name]] of [...pending].slice(0, 3)) {
         const module = await resolveModule(name, file, options, read);
         resolved.set(id, module);
@@ -137,5 +148,5 @@ export async function analyze(
       service.dispose();
     }
   }
-  return [];
+  return resolveLoaded ? resolveLoaded(loadedSources(files)) : [];
 }

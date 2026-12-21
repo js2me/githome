@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 // Prefer imports referenced by the expression under the pointer. For example,
 // for "service.run()" follow the declaration of service and its constructor.
 export function dependencies(
@@ -29,6 +29,14 @@ export function dependencies(
     ts.forEachChild(node, visit);
   }
   function follow(decl: ts.Declaration) {
+    if (ts.isBindingElement(decl)) {
+      const owner = ts.findAncestor(
+        decl,
+        (node) => ts.isParameter(node) || ts.isVariableDeclaration(node),
+      );
+      if (owner) visit(owner);
+      return;
+    }
     const statement = ts.findAncestor(decl, ts.isImportDeclaration);
     if (statement && ts.isStringLiteral(statement.moduleSpecifier))
       names.add(statement.moduleSpecifier.text);

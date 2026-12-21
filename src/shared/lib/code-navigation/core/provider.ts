@@ -1,8 +1,15 @@
 import type { NavigationFileSystem } from './filesystem';
-import type { Definition, DefinitionRequest } from './types';
+import type {
+  Definition,
+  DefinitionRequest,
+  ReferenceLens,
+  ReferenceResult,
+} from './types';
 export interface NavigationContext {
   fs: NavigationFileSystem;
   signal: AbortSignal;
+  // Indexing can outlive an individual lookup, up to the lifetime of the revision.
+  sharedFS?: NavigationFileSystem;
 }
 export interface CodeNavigationProvider {
   readonly id: string;
@@ -11,5 +18,14 @@ export interface CodeNavigationProvider {
     request: DefinitionRequest,
     context: NavigationContext,
   ): Promise<Definition[]>;
+  findReferences?(
+    request: DefinitionRequest,
+    context: NavigationContext,
+  ): Promise<ReferenceResult>;
+  mayHaveReferenceLens?(line: string): boolean;
+  listReferenceLenses?(
+    path: string,
+    context: NavigationContext,
+  ): Promise<ReferenceLens[]>;
   dispose(): void;
 }

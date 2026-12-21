@@ -145,3 +145,12 @@ it('resolves a method on a CommonJS module', async () => {
   );
   expect(result[0]?.path).toBe('api.js');
 });
+
+it('follows the imported type of a destructured parameter', async () => {
+  const [found] = await resolve(
+    "import type { Order } from './orders'; export function OrderCard({ order }: { order: Order }) { return <span>{order.|status}</span>; }",
+    { 'orders.ts': "export interface Order { status: 'pending' | 'shipped' }" },
+    'order-card.tsx',
+  );
+  expect(found).toMatchObject({ path: 'orders.ts', name: 'status' });
+});

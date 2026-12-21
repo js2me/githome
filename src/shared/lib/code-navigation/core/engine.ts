@@ -15,12 +15,18 @@ export class NavigationEngine {
   supports(path: string) {
     return !!this.registry.forPath(path);
   }
-  private filesystem(signal: AbortSignal): NavigationFileSystem {
-    const fs = this.createFS(signal);
+  mayHaveReferenceLens(line: string) {
+    return this.registry.mayHaveReferenceLens(line);
+  }
+  private filesystem(
+    signal: AbortSignal,
+    cacheSources = true,
+  ): NavigationFileSystem {
+    const fs = this.createFS(signal, cacheSources);
     const pending = new Map<string, Promise<string | null>>();
     const readFile = async (path: string) => {
       signal.throwIfAborted();
-      const cached = this.sources.get(path);
+      const cached = cacheSources ? this.sources.get(path) : undefined;
       if (cached !== undefined) return cached;
       let task = pending.get(path);
       if (!task) {
@@ -28,7 +34,7 @@ export class NavigationEngine {
           .readFile(path)
           .then((text) => {
             signal.throwIfAborted();
-            if (text === null || text.length <= 512 * 1024)
+            if (cacheSources && (text === null || text.length <= 512 * 1024))
               this.sources.set(path, text);
             return text;
           })
@@ -40,6 +46,7 @@ export class NavigationEngine {
     return {
       readFile,
       fileExists: async (path) => (await readFile(path)) !== null,
+      listSourceFiles: fs.listSourceFiles?.bind(fs),
       readDirectory: (path) => fs.readDirectory(path),
     };
   }
@@ -63,6 +70,28 @@ export class NavigationEngine {
     signal.throwIfAborted();
     this.results.set(key, result);
     return result;
+  }
+  async findReferences(request: DefinitionRequest, cancel: AbortSignal) {
+    const signal = AbortSignal.any([cancel, this.lifetime.signal]);
+    signal.throwIfAborted();
+    const fs = this.filesystem(signal);
+    return this.registry.forPath(request.path)?.findReferences?.(request, {
+      signal,
+      fs,
+      sharedFS: this.filesystem(this.lifetime.signal, false),
+    });
+  }
+  async listReferenceLenses(path: string, cancel: AbortSignal) {
+    const signal = AbortSignal.any([cancel, this.lifetime.signal]);
+    signal.throwIfAborted();
+    const fs = this.filesystem(signal);
+    return (
+      (await this.registry.forPath(path)?.listReferenceLenses?.(path, {
+        signal,
+        fs,
+        sharedFS: this.filesystem(this.lifetime.signal, false),
+      })) ?? []
+    );
   }
   dispose() {
     this.lifetime.abort();

@@ -18,6 +18,7 @@ export interface HighlightedSourceCodePayload {
   lineOffset?: number;
   content: string;
   lineAnnotations?: ReadonlyMap<number, ReactNode>;
+  renderCodeOverlay?: (line: number, text: string) => ReactNode;
   renderLineActions?: (line: number, text: string) => ReactNode;
   review?: SourceCodeReview;
   linkedRange?: { start: number; end: number };

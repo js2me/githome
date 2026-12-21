@@ -18,8 +18,15 @@ export const HighlightedSourceCode = withPropsViewModel(
       linkedRange,
       linkedLineRef,
       renderLineActions,
+      renderCodeOverlay,
     } = model.payload;
-    if (review || linkedRange || lineAnnotations?.size || renderLineActions)
+    if (
+      review ||
+      linkedRange ||
+      lineAnnotations?.size ||
+      renderLineActions ||
+      renderCodeOverlay
+    )
       return (
         <ReviewSourceCode
           lines={model.lines}
@@ -28,6 +35,7 @@ export const HighlightedSourceCode = withPropsViewModel(
           review={review}
           lineAnnotations={lineAnnotations}
           renderLineActions={renderLineActions}
+          renderCodeOverlay={renderCodeOverlay}
           linkedRange={linkedRange}
           linkedLineRef={linkedLineRef}
         />
