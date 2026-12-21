@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 import { build } from 'vite';
 
 // Run the same pure reader as the desktop app on Android without a WebView.
