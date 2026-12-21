@@ -8,8 +8,12 @@ import type {
 export type Operations = {
   definition: { payload: DefinitionRequest; result: Definition[] };
   index: {
-    payload: { path: string };
+    payload: { path: string; preferredPaths: readonly string[] };
     result: null;
+  };
+  quickReferences: {
+    payload: DefinitionRequest & { preferredPaths: readonly string[] };
+    result: ReferenceResult;
   };
   references: { payload: DefinitionRequest; result: ReferenceResult };
   lenses: { payload: { path: string }; result: ReferenceLens[] };

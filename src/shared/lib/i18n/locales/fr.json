@@ -314,7 +314,7 @@
   "navigation.referenceCount_one": "{{count}}{{plus}} référence",
   "navigation.referenceCount_other": "{{count}}{{plus}} références",
   "navigation.referenceLensTitle": "{{name}}, {{references}}",
-  "navigation.referencesPartial": "Certains fichiers n’ont pas pu être indexés. Les références trouvées sont affichées.",
+  "navigation.referencesPartial": "Les références des fichiers déjà indexés sont affichées.",
   "navigation.referencesError": "Impossible de charger les références.",
   "navigation.referencesRetry": "Réessayer",
   "navigation.referencesEmpty": "Aucune référence trouvée.",

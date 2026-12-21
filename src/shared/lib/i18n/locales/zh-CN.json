@@ -312,7 +312,7 @@
   "navigation.references": "引用",
   "navigation.referenceCount_other": "{{count}}{{plus}} 处引用",
   "navigation.referenceLensTitle": "{{name}}，{{references}}",
-  "navigation.referencesPartial": "部分文件未能建立索引。仅显示找到的引用。",
+  "navigation.referencesPartial": "仅显示已建立索引的文件中的引用。",
   "navigation.referencesError": "无法加载引用。",
   "navigation.referencesRetry": "重试",
   "navigation.referencesEmpty": "未找到引用。",

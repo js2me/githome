@@ -8,21 +8,37 @@ interface ReferenceSources {
 const maximumFiles = 1200;
 const maximumBytes = 24 * 1024 * 1024;
 
+function eligiblePath(path: string) {
+  const parts = path.split('/');
+  return (
+    !parts.includes('node_modules') &&
+    (parts.at(-1) === 'package.json' ||
+      typescriptExtensions.includes(
+        path.slice(path.lastIndexOf('.')).toLowerCase(),
+      ))
+  );
+}
+
+export function quickReferencePaths(path: string, changes: readonly string[]) {
+  const directory = path.slice(0, path.lastIndexOf('/') + 1);
+  const nearby = changes.filter((file) => file.startsWith(directory));
+  return [...new Set([path, ...nearby, ...changes].filter(eligiblePath))].slice(
+    0,
+    24,
+  );
+}
+
 export async function loadReferenceSources(
   sources: ReferenceSources,
   firstPath: string,
+  preferredPaths: readonly string[] = [],
 ) {
   const listed = await sources.list();
   const eligible = new Set(
-    listed?.filter((path) => {
-      return (
-        !path.split('/').includes('node_modules') &&
-        (path.split('/').at(-1) === 'package.json' ||
-          typescriptExtensions.includes(
-            path.slice(path.lastIndexOf('.')).toLowerCase(),
-          ))
-      );
-    }),
+    [
+      ...quickReferencePaths(firstPath, preferredPaths),
+      ...(listed ?? []),
+    ].filter(eligiblePath),
   );
   eligible.delete(firstPath);
   const paths = [firstPath, ...eligible];

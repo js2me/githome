@@ -1,7 +1,12 @@
 import { LruCache } from '../cache/source-cache';
 import type { FileSystemFactory, NavigationFileSystem } from './filesystem';
 import type { ProviderRegistry } from './registry';
-import type { Definition, DefinitionRequest, ReferenceLens } from './types';
+import type {
+  Definition,
+  DefinitionRequest,
+  ReferenceLens,
+  ReferenceResult,
+} from './types';
 
 // An engine belongs to a single immutable repository revision.
 export class NavigationEngine {
@@ -11,6 +16,7 @@ export class NavigationEngine {
   constructor(
     private registry: ProviderRegistry,
     private createFS: FileSystemFactory,
+    private preferredPaths: readonly string[] = [],
   ) {}
   supports(path: string) {
     return !!this.registry.forPath(path);
@@ -71,15 +77,24 @@ export class NavigationEngine {
     this.results.set(key, result);
     return result;
   }
-  async findReferences(request: DefinitionRequest, cancel: AbortSignal) {
+  async findReferences(
+    request: DefinitionRequest,
+    cancel: AbortSignal,
+    onPartial?: (result: ReferenceResult) => void,
+  ) {
     const signal = AbortSignal.any([cancel, this.lifetime.signal]);
     signal.throwIfAborted();
     const fs = this.filesystem(signal);
-    return this.registry.forPath(request.path)?.findReferences?.(request, {
-      signal,
-      fs,
-      sharedFS: this.filesystem(this.lifetime.signal, false),
-    });
+    return this.registry.forPath(request.path)?.findReferences?.(
+      request,
+      {
+        signal,
+        fs,
+        sharedFS: this.filesystem(this.lifetime.signal, false),
+        preferredPaths: this.preferredPaths,
+      },
+      onPartial,
+    );
   }
   async listReferenceLenses(
     path: string,
@@ -96,6 +111,7 @@ export class NavigationEngine {
           signal,
           fs,
           sharedFS: this.filesystem(this.lifetime.signal, false),
+          preferredPaths: this.preferredPaths,
         },
         onPartial,
       )) ?? []

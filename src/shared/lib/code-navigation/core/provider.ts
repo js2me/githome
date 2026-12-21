@@ -10,6 +10,7 @@ export interface NavigationContext {
   signal: AbortSignal;
   // Indexing can outlive an individual lookup, up to the lifetime of the revision.
   sharedFS?: NavigationFileSystem;
+  preferredPaths?: readonly string[];
 }
 export interface CodeNavigationProvider {
   readonly id: string;
@@ -21,6 +22,7 @@ export interface CodeNavigationProvider {
   findReferences?(
     request: DefinitionRequest,
     context: NavigationContext,
+    onPartial?: (result: ReferenceResult) => void,
   ): Promise<ReferenceResult>;
   mayHaveReferenceLens?(line: string): boolean;
   listReferenceLenses?(

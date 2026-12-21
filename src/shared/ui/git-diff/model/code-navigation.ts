@@ -8,11 +8,15 @@ export function revisionSource(
   connection: GitLabConnection,
   project: number,
   sha: string,
+  reviewPaths: readonly string[],
   fromMr?: number,
   version?: number,
 ): NavigationSource {
   return {
-    engine: createNavigationEngine(repositoryFiles(connection, project, sha)),
+    engine: createNavigationEngine(
+      repositoryFiles(connection, project, sha),
+      reviewPaths,
+    ),
     href: (target) => {
       const query = new URLSearchParams({
         [ACCOUNT_QUERY]: connection.id,

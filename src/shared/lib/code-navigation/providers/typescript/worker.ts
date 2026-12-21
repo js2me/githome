@@ -3,7 +3,10 @@ import type { Reader } from './configuration';
 import { analyze } from './language-service';
 import type { FileRequest, WorkerRequest } from './protocol';
 import { ReferenceProject } from './references/reference-project';
-import { loadReferenceSources } from './references/reference-sources';
+import {
+  loadReferenceSources,
+  quickReferencePaths,
+} from './references/reference-sources';
 
 let index: ReferenceProject | undefined;
 let referenceLookup = Promise.resolve();
@@ -77,11 +80,33 @@ async function execute(request: WorkerRequest, port: MessagePort) {
             read: (paths) => requestFiles({ kind: 'readBatch', paths }),
           },
           request.payload.path,
+          request.payload.preferredPaths,
         ),
         compilerModule(),
       ]);
       index = await ReferenceProject.create(files, complete, read, module);
       return null;
+    }
+    case 'quickReferences': {
+      const { path, preferredPaths } = request.payload;
+      const [{ files }, module] = await Promise.all([
+        loadReferenceSources(
+          {
+            list: async () => quickReferencePaths(path, preferredPaths),
+            read: (paths) => requestFiles({ kind: 'readBatch', paths }),
+          },
+          path,
+        ),
+        compilerModule(),
+      ]);
+      if (!files.some(([file]) => file === path))
+        throw new Error('Definition source unavailable');
+      const project = await ReferenceProject.create(files, false, read, module);
+      try {
+        return await project.find(request.payload);
+      } finally {
+        await project.dispose();
+      }
     }
     case 'localLenses': {
       const { path } = request.payload;

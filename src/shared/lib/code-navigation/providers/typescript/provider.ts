@@ -2,7 +2,11 @@ import type {
   CodeNavigationProvider,
   NavigationContext,
 } from '../../core/provider';
-import type { DefinitionRequest, ReferenceLens } from '../../core/types';
+import type {
+  DefinitionRequest,
+  ReferenceLens,
+  ReferenceResult,
+} from '../../core/types';
 import { typescriptExtensions } from './extensions';
 import type { FileRequest, Operations } from './protocol';
 
@@ -23,9 +27,44 @@ export class TypeScriptProvider implements CodeNavigationProvider {
     return this.invoke('definition', request, context);
   }
 
-  async findReferences(request: DefinitionRequest, context: NavigationContext) {
-    await this.ensureIndex(request.path, context);
-    return this.invoke('references', request, context);
+  async findReferences(
+    request: DefinitionRequest,
+    context: NavigationContext,
+    onPartial?: (result: ReferenceResult) => void,
+  ) {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([context.signal, controller.signal]);
+    const scoped = { ...context, signal };
+    const full = this.ensureIndex(request.path, scoped).then(() =>
+      this.invoke('references', request, scoped),
+    );
+    const quick = Promise.withResolvers<ReferenceResult>();
+    const startQuick = setTimeout(() => {
+      void this.invoke(
+        'quickReferences',
+        {
+          ...request,
+          preferredPaths: context.preferredPaths ?? [],
+        },
+        scoped,
+      ).then(quick.resolve, quick.reject);
+    }, 750);
+    try {
+      const initial = await waitForFirstReferences(
+        Promise.any([
+          full.then((result) => ({ result, partial: false })),
+          quick.promise.then((result) => ({ result, partial: true })),
+        ]),
+        signal,
+      );
+      if (!initial.partial) return initial.result;
+      onPartial?.(initial.result);
+      const result = await full.catch(() => initial.result);
+      return retainQuickMatches(result, initial.result);
+    } finally {
+      clearTimeout(startQuick);
+      controller.abort();
+    }
   }
 
   async listReferenceLenses(
@@ -67,12 +106,14 @@ export class TypeScriptProvider implements CodeNavigationProvider {
     if (!this.indexing) {
       const signal = this.lifetime.signal;
       const fs = context.sharedFS ?? context.fs;
-      this.indexing = this.invoke('index', { path }, { fs, signal }).catch(
-        (error) => {
-          this.indexing = undefined;
-          throw error;
-        },
-      );
+      this.indexing = this.invoke(
+        'index',
+        { path, preferredPaths: context.preferredPaths ?? [] },
+        { fs, signal },
+      ).catch((error) => {
+        this.indexing = undefined;
+        throw error;
+      });
     }
     const cancel = Promise.withResolvers<never>();
     const onAbort = () => cancel.reject(context.signal.reason);
@@ -158,4 +199,34 @@ export class TypeScriptProvider implements CodeNavigationProvider {
     this.worker?.terminate();
     this.worker = undefined;
   }
+}
+
+async function waitForFirstReferences<T>(
+  task: Promise<T>,
+  cancel: AbortSignal,
+) {
+  const signal = AbortSignal.any([cancel, AbortSignal.timeout(12_000)]);
+  signal.throwIfAborted();
+  const deadline = Promise.withResolvers<never>();
+  const abort = () => deadline.reject(signal.reason);
+  signal.addEventListener('abort', abort, { once: true });
+  try {
+    return await Promise.race([task, deadline.promise]);
+  } finally {
+    signal.removeEventListener('abort', abort);
+  }
+}
+
+function retainQuickMatches(
+  full: ReferenceResult,
+  quick: ReferenceResult,
+): ReferenceResult {
+  if (full.complete || full === quick) return full;
+  const references = new Map(
+    [...quick.references, ...full.references].map((ref) => [
+      JSON.stringify([ref.path, ref.range.start.line, ref.range.start.column]),
+      ref,
+    ]),
+  );
+  return { complete: false, references: [...references.values()] };
 }

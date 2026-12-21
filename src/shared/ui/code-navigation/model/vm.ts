@@ -127,9 +127,10 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
     this.pending?.abort();
     this.referencesPending?.abort();
     this.current = this.history.pop();
+    const result = this.current?.referenceResult;
     if (
       this.current?.view === 'references' &&
-      this.current.referenceResult === 'loading'
+      (result === 'loading' || (typeof result === 'object' && !result.complete))
     )
       void this.loadReferences();
   }
@@ -212,7 +213,8 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
     this.referencesPending?.abort();
     this.referencesPending = new AbortController();
     const { signal } = this.referencesPending;
-    this.current = { ...entry, referenceResult: 'loading' };
+    if (typeof entry.referenceResult !== 'object')
+      this.current = { ...entry, referenceResult: 'loading' };
     const update = (referenceResult: Preview['referenceResult']) => {
       if (signal.aborted || this.current?.target !== entry.target) return;
       runInAction(() => {
@@ -224,6 +226,7 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
       const result = await entry.source.engine.findReferences(
         { path: target.path, ...target.range.start },
         signal,
+        update,
       );
       update(result ?? 'unsupported');
     } catch {

@@ -44,12 +44,22 @@ export const GitDiff = (props: GitDiffProps) => {
               connection,
               navigationProjectId,
               headRef,
+              props.changes
+                .filter((change) => !change.deleted_file)
+                .map((change) => change.new_path),
               project === navigationProjectId ? mergeRequestIid : undefined,
               mergeRequestVersionId,
             )
           : undefined,
         base: baseRef
-          ? revisionSource(connection, baseProject, baseRef)
+          ? revisionSource(
+              connection,
+              baseProject,
+              baseRef,
+              props.changes
+                .filter((change) => !change.new_file)
+                .map((change) => change.old_path),
+            )
           : undefined,
       })}
     >

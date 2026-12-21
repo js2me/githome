@@ -318,7 +318,7 @@
   "navigation.referenceCount_many": "{{count}}{{plus}} использований",
   "navigation.referenceCount_other": "{{count}}{{plus}} использований",
   "navigation.referenceLensTitle": "{{name}}, {{references}}",
-  "navigation.referencesPartial": "Часть файлов не удалось проиндексировать. Показаны найденные использования.",
+  "navigation.referencesPartial": "Показаны использования из уже проверенных файлов.",
   "navigation.referencesError": "Не удалось загрузить использования.",
   "navigation.referencesRetry": "Повторить",
   "navigation.referencesEmpty": "Использования не найдены.",
