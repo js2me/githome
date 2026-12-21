@@ -13,6 +13,7 @@ export type Operations = {
   };
   references: { payload: DefinitionRequest; result: ReferenceResult };
   lenses: { payload: { path: string }; result: ReferenceLens[] };
+  localLenses: { payload: { path: string }; result: ReferenceLens[] };
 };
 
 export type WorkerRequest = {

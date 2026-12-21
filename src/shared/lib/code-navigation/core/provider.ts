@@ -26,6 +26,7 @@ export interface CodeNavigationProvider {
   listReferenceLenses?(
     path: string,
     context: NavigationContext,
+    onPartial?: (lenses: ReferenceLens[]) => void,
   ): Promise<ReferenceLens[]>;
   dispose(): void;
 }

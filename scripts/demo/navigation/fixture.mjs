@@ -10,6 +10,8 @@ const projectApi = `/api/v4/projects/${projectId}`;
 const mrApi = `${projectApi}/merge_requests/${mrIid}`;
 const repository = `${projectApi}/repository`;
 const head = 'a'.repeat(40);
+const simulateIndexFaults = process.env.GITHOME_NAVIGATION_DEMO_FAULTS === '1';
+const unavailableSource = 'src/orders/unavailable.ts';
 const base = 'b'.repeat(40);
 const date = '2026-12-20T10:00:00Z';
 const project = {
@@ -166,6 +168,7 @@ function sendTree(response, url, files) {
     ...blobs.map(path => treeItem('blob', path)),
   ].filter(entry => recursive || dirname(entry.path) === directory)
     .sort((a, b) => a.path.localeCompare(b.path));
+  if (simulateIndexFaults && recursive) entries.push(treeItem('blob', unavailableSource));
   const perPage = Number(url.searchParams.get('per_page')) || 20;
   const page = Number(url.searchParams.get('page')) || 1;
   return json(response, 200, entries.slice((page - 1) * perPage, page * perPage), {
@@ -176,6 +179,8 @@ function sendTree(response, url, files) {
 function sendFile(response, url, path, files) {
   const match = path.match(/\/files\/(.+?)(\/raw)?$/);
   const name = decodeURIComponent(match[1]);
+  if (simulateIndexFaults && name === unavailableSource)
+    return json(response, 403, { message: 'File unavailable' });
   const content = Object.hasOwn(files, name) ? files[name] : undefined;
   if (content === undefined) return json(response, 404, { message: 'File not found' });
   if (match[2]) return response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end(content);
@@ -216,7 +221,13 @@ export function mockGitlab(request, response, url) {
   if (path === `${mrApi}/diffs`) return json(response, 200, diffFiles);
   if (path === `${mrApi}/approvals`) return json(response, 200, { approved: false, approved_by: [] });
   if (path === `${mrApi}/approval_state`) return json(response, 200, { rules: [] });
-  if (path === `${repository}/tree`) return sendTree(response, url, files);
+  if (path === `${repository}/tree`) {
+    if (simulateIndexFaults && url.searchParams.get('recursive') === 'true') {
+      setTimeout(() => sendTree(response, url, files), 8000);
+      return;
+    }
+    return sendTree(response, url, files);
+  }
   if (path.startsWith(`${repository}/files/`)) return sendFile(response, url, path, files);
   if (path === `${repository}/branches`) {
     return json(response, 200, [

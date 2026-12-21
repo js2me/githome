@@ -70,20 +70,34 @@ async function execute(request: WorkerRequest, port: MessagePort) {
         }
       });
     case 'index': {
-      const { files, complete } = await loadReferenceSources(
-        {
-          list: () => requestFiles({ kind: 'list' }),
-          read: (paths) => requestFiles({ kind: 'readBatch', paths }),
-        },
-        request.payload.path,
-      );
-      index = await ReferenceProject.create(
-        files,
-        complete,
-        read,
+      const [{ files, complete }, module] = await Promise.all([
+        loadReferenceSources(
+          {
+            list: () => requestFiles({ kind: 'list' }),
+            read: (paths) => requestFiles({ kind: 'readBatch', paths }),
+          },
+          request.payload.path,
+        ),
+        compilerModule(),
+      ]);
+      index = await ReferenceProject.create(files, complete, read, module);
+      return null;
+    }
+    case 'localLenses': {
+      const { path } = request.payload;
+      const source = await read(path);
+      if (source === null) return [];
+      const project = await ReferenceProject.create(
+        [[path, source]],
+        false,
+        async () => null,
         await compilerModule(),
       );
-      return null;
+      try {
+        return await project.lenses(path);
+      } finally {
+        await project.dispose();
+      }
     }
     case 'references':
     case 'lenses': {

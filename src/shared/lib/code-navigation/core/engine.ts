@@ -1,7 +1,7 @@
 import { LruCache } from '../cache/source-cache';
 import type { FileSystemFactory, NavigationFileSystem } from './filesystem';
 import type { ProviderRegistry } from './registry';
-import type { Definition, DefinitionRequest } from './types';
+import type { Definition, DefinitionRequest, ReferenceLens } from './types';
 
 // An engine belongs to a single immutable repository revision.
 export class NavigationEngine {
@@ -81,16 +81,24 @@ export class NavigationEngine {
       sharedFS: this.filesystem(this.lifetime.signal, false),
     });
   }
-  async listReferenceLenses(path: string, cancel: AbortSignal) {
+  async listReferenceLenses(
+    path: string,
+    cancel: AbortSignal,
+    onPartial?: (lenses: ReferenceLens[]) => void,
+  ) {
     const signal = AbortSignal.any([cancel, this.lifetime.signal]);
     signal.throwIfAborted();
     const fs = this.filesystem(signal);
     return (
-      (await this.registry.forPath(path)?.listReferenceLenses?.(path, {
-        signal,
-        fs,
-        sharedFS: this.filesystem(this.lifetime.signal, false),
-      })) ?? []
+      (await this.registry.forPath(path)?.listReferenceLenses?.(
+        path,
+        {
+          signal,
+          fs,
+          sharedFS: this.filesystem(this.lifetime.signal, false),
+        },
+        onPartial,
+      )) ?? []
     );
   }
   dispose() {

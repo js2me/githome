@@ -19,6 +19,7 @@ const MIME_TYPES: Record<string, string> = {
   ".woff": "font/woff",
   ".ttf": "font/ttf",
   ".map": "application/json",
+  ".wasm": "application/wasm",
 };
 
 const getContentType = (filePath: string) =>

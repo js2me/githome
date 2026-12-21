@@ -2,7 +2,7 @@ import type {
   CodeNavigationProvider,
   NavigationContext,
 } from '../../core/provider';
-import type { DefinitionRequest } from '../../core/types';
+import type { DefinitionRequest, ReferenceLens } from '../../core/types';
 import { typescriptExtensions } from './extensions';
 import type { FileRequest, Operations } from './protocol';
 
@@ -28,9 +28,38 @@ export class TypeScriptProvider implements CodeNavigationProvider {
     return this.invoke('references', request, context);
   }
 
-  async listReferenceLenses(path: string, context: NavigationContext) {
-    await this.ensureIndex(path, context);
-    return this.invoke('lenses', { path }, context);
+  async listReferenceLenses(
+    path: string,
+    context: NavigationContext,
+    onPartial?: (lenses: ReferenceLens[]) => void,
+  ) {
+    const localController = new AbortController();
+    const signal = AbortSignal.any([context.signal, localController.signal]);
+    let local: Promise<ReferenceLens[]> | undefined;
+    const localLenses = () =>
+      (local ??= this.invoke('localLenses', { path }, { ...context, signal }));
+    // Large repositories can take minutes to index through GitLab's file API.
+    const timer =
+      onPartial &&
+      setTimeout(() => {
+        void localLenses().then(
+          (lenses) => {
+            if (!signal.aborted && lenses.length) onPartial(lenses);
+          },
+          () => undefined,
+        );
+      }, 1500);
+
+    try {
+      await this.ensureIndex(path, context);
+      return await this.invoke('lenses', { path }, context);
+    } catch {
+      context.signal.throwIfAborted();
+      return await localLenses();
+    } finally {
+      clearTimeout(timer);
+      localController.abort();
+    }
   }
 
   private async ensureIndex(path: string, context: NavigationContext) {
@@ -103,14 +132,25 @@ export class TypeScriptProvider implements CodeNavigationProvider {
     }
   }
   // Keep credential handling, network caching and rate limiting in the repository adapter.
-  private async readSources(request: FileRequest, { fs }: NavigationContext) {
+  private async readSources(request: FileRequest, context: NavigationContext) {
+    const { fs } = context;
     switch (request.kind) {
       case 'read':
         return fs.readFile(request.path);
       case 'readBatch':
-        return Promise.all(request.paths.map((path) => fs.readFile(path)));
+        return Promise.all(
+          request.paths.map((path) =>
+            fs.readFile(path).catch(() => {
+              context.signal.throwIfAborted();
+              return null;
+            }),
+          ),
+        );
       case 'list':
-        return fs.listSourceFiles?.();
+        return fs.listSourceFiles?.().catch(() => {
+          context.signal.throwIfAborted();
+          return undefined;
+        });
     }
   }
   dispose() {

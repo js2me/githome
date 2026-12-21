@@ -49,7 +49,10 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
   private pending?: AbortController;
   private referencesPending?: AbortController;
   private lensRequests = new Set<string>();
-  private lenses = observable.map<string, ReferenceLens[]>(undefined, {
+  private lenses = observable.map<
+    string,
+    ReferenceLens[] | 'loading' | 'error'
+  >(undefined, {
     deep: false,
   });
 
@@ -137,9 +140,10 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
     return this.sourceFor(old)?.engine.mayHaveReferenceLens(text) ?? false;
   }
   lensesFor(path: string, old: boolean, line: number) {
-    return this.lenses
-      .get(this.lensKey(path, old))
-      ?.filter((item) => item.line === line);
+    const state = this.lenses.get(this.lensKey(path, old));
+    return typeof state === 'string'
+      ? state
+      : state?.filter((item) => item.line === line);
   }
   private lensKey(path: string, old: boolean) {
     return JSON.stringify([this.payload.scope, old, path]);
@@ -149,15 +153,21 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
     const key = this.lensKey(path, old);
     if (!source?.engine.supports(path) || this.lensRequests.has(key)) return;
     this.lensRequests.add(key);
+    this.lenses.set(key, 'loading');
+    const update = (state: ReferenceLens[] | 'error') => {
+      if (key === this.lensKey(path, old) && !this.unmountSignal.aborted)
+        runInAction(() => this.lenses.set(key, state));
+    };
     try {
       const lenses = await source.engine.listReferenceLenses(
         path,
         this.unmountSignal,
+        update,
       );
-      if (key === this.lensKey(path, old) && !this.unmountSignal.aborted)
-        runInAction(() => this.lenses.set(key, lenses));
+      update(lenses);
     } catch {
       this.lensRequests.delete(key);
+      update('error');
     }
   }
   private sourceFor(old: boolean) {
