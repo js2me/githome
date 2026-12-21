@@ -38,7 +38,7 @@ describe('repository analytics', () => {
       request(),
       request({ author: { username: 'alice', avatar_url: avatarUrl } }),
       request({ author: { username: 'alice', avatar_url: ' ' } }),
-    ].map(toRequestRow);
+    ].map((request) => toRequestRow(request));
 
     expect(summarizeAuthors(rows)).toMatchObject([
       { key: '@alice', avatarUrl, count: 3 },

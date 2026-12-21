@@ -1,4 +1,7 @@
-import type { GitLabCommitDC, GitLabMergeRequestDC } from '@/shared/api/gitlab';
+import type {
+  GitLabCommitDC,
+  GitLabMergeRequestDC,
+} from '@/shared/api/gitlab/data-contracts';
 
 export const DAY = 86_400_000;
 export const HOUR = 3_600_000;
@@ -30,13 +33,17 @@ export function mergeDuration(request: GitLabMergeRequestDC) {
   return Number.isFinite(duration) && duration >= 0 ? duration : null;
 }
 
-export function toRequestRow(request: GitLabMergeRequestDC) {
+export function toRequestRow(
+  request: GitLabMergeRequestDC,
+  projectPath?: string,
+) {
   const authorId = request.author?.id;
   const username = request.author?.username?.trim() ?? '';
   const name = request.author?.name?.trim() || username;
   const jira = jiraKeys(request);
   return {
     request,
+    projectPath,
     username,
     name,
     authorKey: username
@@ -54,6 +61,7 @@ export function toRequestRow(request: GitLabMergeRequestDC) {
       request.iid,
       `!${request.iid}`,
       request.title,
+      projectPath,
       request.source_branch,
       request.target_branch,
       name,

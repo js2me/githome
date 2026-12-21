@@ -2,6 +2,7 @@ import { accountQuery } from '../account-location';
 
 const userProfileBase = '/users';
 export const USER_PROFILE_PATH = `${userProfileBase}/:userRef`;
+export const USER_ANALYTICS_PATH = `${USER_PROFILE_PATH}/analytics`;
 
 type UserIdentity = { id?: number; username?: string | null };
 
@@ -27,4 +28,13 @@ export function userProfileHref(
   const ref = userReference(user);
   if (connectionId && ref)
     return `${userProfileBase}/${ref}?${new URLSearchParams(accountQuery(connectionId))}`;
+}
+
+export function userAnalyticsHref(
+  connectionId?: string,
+  user?: UserIdentity | null,
+) {
+  const ref = userReference(user);
+  if (connectionId && ref)
+    return `${userProfileBase}/${ref}/analytics?${new URLSearchParams(accountQuery(connectionId))}`;
 }

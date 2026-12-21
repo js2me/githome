@@ -1,15 +1,21 @@
 import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
-import type { AnalyticsPageVM } from '../../../model/vm';
+import type { AnalyticsDashboardVM } from '../../../model/vm';
 import { AnalyticsChart } from '../analytics-chart';
 
 export const AnalyticsActivity = observer(
-  ({ model }: { model: AnalyticsPageVM }) => (
+  ({ model }: { model: AnalyticsDashboardVM }) => (
     <section className="analytics-panel analytics-activity">
       <div className="analytics-panel-head">
         <div>
           <h3>{t('analytics.activityOverTime')}</h3>
-          <p>{t('analytics.activityHint')}</p>
+          <p>
+            {t(
+              model.isUserAnalytics
+                ? 'analytics.userActivityHint'
+                : 'analytics.activityHint',
+            )}
+          </p>
         </div>
         <div
           className="analytics-segment"

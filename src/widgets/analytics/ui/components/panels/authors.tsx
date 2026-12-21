@@ -3,10 +3,10 @@ import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { formatFiles, formatNumber } from '../../../model/format';
-import type { AnalyticsPageVM } from '../../../model/vm';
+import type { AnalyticsDashboardVM } from '../../../model/vm';
 
 export const AnalyticsAuthors = observer(
-  ({ model }: { model: AnalyticsPageVM }) => {
+  ({ model }: { model: AnalyticsDashboardVM }) => {
     const { authorStats: authors, authorMetric: metric } = model;
     const max = authors[0]?.[metric] || 1;
     return (

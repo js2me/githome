@@ -372,3 +372,25 @@
     display: none;
   }
 }
+
+.home-activity-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-activity-actions > .home-activity {
+  flex: 1;
+}
+
+.home-analytics-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 500;
+}

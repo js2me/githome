@@ -41,18 +41,42 @@ try {
   const detailCalls = [];
   const project = { id: 77, name: 'Demo', path_with_namespace: 'group/demo', default_branch: 'main', web_url: 'https://gitlab.example/group/demo' };
 
+  const secondProject = { ...project, id: 78, name: 'Second', path_with_namespace: 'group/second', web_url: 'https://gitlab.example/group/second' };
+  const userRequests = [
+    ...requests.filter((request) => request.author.id === 1).map((request) => ({ ...request, project_id: 77 })),
+    { ...requests[0], id: 100, iid: 1, project_id: 78, title: 'Second project change' },
+  ];
+
   await mockProxy(page, '*/git-proxy/*', async (request) => {
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/git-proxy\/gitlab\.example\/api\/v4/, '');
     const send = (data, status = 200) => request.respond({ status, contentType: 'application/json', body: JSON.stringify(data) });
-    if (path === '/user' || path === '/users/1') return send({ id: 1, name: 'Alice', username: 'alice' });
+    if (path === '/user' || path === '/users/1') return send({ id: 1, name: 'Alice', username: 'alice', email: 'alice@example.com' });
+    if (path === '/users/2') return send({ id: 2, name: 'Bob', username: 'bob', public_email: 'bob@example.com' });
+    if (path === '/user/emails') return send([{ id: 1, email: 'alice-work@example.com', confirmed_at: date(10) }]);
+    if (path === '/users/1/contributed_projects') return send([project]);
+    if (path === '/users/2/contributed_projects') return send([secondProject]);
+    if (path === '/projects') return send([project, secondProject]);
+    if (path === '/projects/78') return send(secondProject);
+    if (path === '/merge_requests' && url.searchParams.get('scope') === 'all' && url.searchParams.get('state') === 'merged') {
+      return send(url.searchParams.get('author_id') === '1'
+        ? userRequests
+        : [{ ...requests[1], project_id: 78 }]);
+    }
+    if (path === '/projects/78/repository/commits') return send([
+      { id: 'commit-0', author_email: 'alice@example.com', committed_date: date(0) },
+      { id: 'second-a', author_email: 'alice-work@example.com', committed_date: date(1) },
+      { id: 'second-b', author_email: 'bob@example.com', committed_date: date(1) },
+    ]);
     if (path === '/projects/77') return send(project);
     if (path === '/projects/77/repository/commits') return send(
       [0, 0, 1, 2, 2, 2, 3, 4, 5, 5, 6, 9, 9, 10].filter((daysAgo) =>
         date(daysAgo) >= url.searchParams.get('since'),
-      ).map((daysAgo, index) => ({ id: `commit-${index}`, committed_date: date(daysAgo) })),
+      ).map((daysAgo, index) => ({ id: `commit-${index}`, author_email: index === 0 ? 'alice@example.com' : 'bob@example.com', committed_date: date(daysAgo) })),
     );
     if (path === '/projects/77/merge_requests') return send(url.searchParams.get('state') === 'merged' ? requests : []);
+    if (path === '/projects/78/merge_requests/1') return send(userRequests.at(-1));
+    if (path === '/projects/78/merge_requests/2') return send({ ...requests[1], project_id: 78, changes_count: '2' });
     const iid = /^\/projects\/77\/merge_requests\/(\d+)$/.exec(path)?.[1];
     if (iid) {
       if (url.searchParams.has('with_stats')) {
@@ -140,6 +164,40 @@ try {
   await rowCount(4);
   await page.locator('.analytics-request-link').filter((element) => element.textContent.startsWith('!3')).click();
   await page.waitForFunction(() => /\/merge_requests\/3(?:\?|$|\/)/.test(location.href) || /\/merge-requests\/3(?:\?|$|\/)/.test(location.href));
+  await page.setViewport({ width: 1280, height: 900 });
+  await page.goto(`${base}/?account=analytics`);
+  await page.waitForSelector('.home-activity-trigger');
+  await page.waitForSelector('.home-analytics-link');
+  for (const width of [390, 1280]) {
+    await page.setViewport({ width, height: 900 });
+    await page.waitForFunction(() => window.innerWidth === document.documentElement.clientWidth);
+    assert.equal(await page.$eval('.home-activity-actions', (element) => {
+      const heatmap = element.querySelector('.home-activity-trigger').getBoundingClientRect();
+      const analytics = element.querySelector('.home-analytics-link').getBoundingClientRect();
+      return analytics.left >= heatmap.right && analytics.top < heatmap.bottom;
+    }), true);
+  }
+  await page.locator('.home-analytics-link').click();
+  await page.waitForFunction(() => location.pathname === '/users/1/analytics');
+  await page.waitForSelector('.analytics-chart canvas');
+  await page.waitForSelector('.analytics-loading', { hidden: true });
+  await rowCount(7);
+  assert.equal(await page.$eval('.analytics-metric[data-tone=purple] .analytics-metric-value', (element) => element.textContent), '2');
+  await page.locator('.analytics-search input').fill('group/second');
+  await rowCount(1);
+  await page.locator('.analytics-request-link').click();
+  await page.waitForFunction(() => location.pathname === '/repository/78/merge-requests/1');
+  await page.goBack();
+  await page.waitForSelector('.analytics-chart canvas');
+
+  await page.goto(`${base}/users/2?account=analytics`);
+  await page.locator('a[href="/users/2/analytics?account=analytics"]').click();
+  await page.waitForSelector('.analytics-chart canvas');
+  await page.waitForSelector('.analytics-loading', { hidden: true });
+  await rowCount(1);
+  assert.equal(await page.$eval('.analytics-metric[data-tone=purple] .analytics-metric-value', (element) => element.textContent), '1');
+  assert.match(await page.$eval('.analytics-dashboard header', (element) => element.textContent), /Bob/);
+
   assert.deepEqual(errors, []);
   console.log('Analytics dashboard browser check passed.');
 } finally {

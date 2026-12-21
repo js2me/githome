@@ -1,4 +1,5 @@
-import { ArrowRight, LogoGitlab } from '@gravity-ui/icons';
+import { ArrowRight, ChartColumn, LogoGitlab } from '@gravity-ui/icons';
+import { Link } from 'mobx-route/react';
 import { withViewModel } from 'mobx-view-model-react';
 import { AccountSwitcher } from '@/features/workspace-navigation/ui';
 import { t } from '@/shared/lib/i18n';
@@ -45,15 +46,26 @@ export const HomePage = withViewModel(
       <HomeDashboard
         account={<AccountSwitcher showProfile />}
         activity={
-          <ActivityHeatmap
-            key={model.connectionId}
-            calendar={model.activity.data}
-            snapshot={model.activitySnapshot}
-            panel={model.activityPanel}
-            fetching={model.activity.isFetching}
-            eventHref={model.activityEventHref}
-            loading={model.activity.isLoading}
-          />
+          <div className="home-activity-actions">
+            <ActivityHeatmap
+              key={model.connectionId}
+              calendar={model.activity.data}
+              snapshot={model.activitySnapshot}
+              panel={model.activityPanel}
+              fetching={model.activity.isFetching}
+              eventHref={model.activityEventHref}
+              loading={model.activity.isLoading}
+            />
+            {model.analyticsHref && (
+              <Link
+                href={model.analyticsHref}
+                className="glass-control home-analytics-link"
+              >
+                <ChartColumn className="size-4 shrink-0" aria-hidden />
+                {t('analytics.analytics')}
+              </Link>
+            )}
+          </div>
         }
         command={<InboxCommand model={model.command} />}
         review={<ReviewInbox reviewInbox={model.reviewInbox} />}

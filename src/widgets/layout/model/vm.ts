@@ -187,6 +187,9 @@ export class LayoutVM extends WorkspaceVM {
       this.currentSection?.label ??
       this.repository?.name ??
       routes.group.params?.groupPath ??
+      (routes.userAnalytics.isOpened
+        ? t('analytics.userAnalytics')
+        : undefined) ??
       routes.user.params?.userRef ??
       routes.forgeRepository.params?.repo ??
       t('workbench.overview')

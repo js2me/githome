@@ -6,7 +6,7 @@ import {
   routeConfig,
 } from 'mobx-route';
 import { ACCOUNT_QUERY, accountQuery } from './account-location';
-import { USER_PROFILE_PATH } from './user-profile';
+import { USER_ANALYTICS_PATH, USER_PROFILE_PATH } from './user-profile';
 
 export interface RouterParams {
   gitlabConnectionId?: () => string | null;
@@ -47,6 +47,7 @@ const defineRoutes = () => {
     forgePullRequest,
     home: createRoute('/', { exact: true }),
     user: createRoute(USER_PROFILE_PATH, { exact: true }),
+    userAnalytics: createRoute(USER_ANALYTICS_PATH, { exact: true }),
     group: createRoute('/group/:groupPath', { exact: true }),
     repository,
     files,

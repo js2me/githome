@@ -71,9 +71,9 @@ const getMergeRequestChangedFileCount = async (
     : String(diffs.length);
 };
 
-const enrichMergeRequestsWithChangeCounts = async (
+export const enrichMergeRequestsWithChangeCounts = async (
   connection: GitLabConnection,
-  projectId: number,
+  projectIdFor: (request: GitLabMergeRequestDC) => number | undefined,
   mergeRequests: GitLabMergeRequestDC[],
   signal: AbortSignal,
   onBatch?: (mergeRequests: GitLabMergeRequestDC[]) => void,
@@ -92,7 +92,8 @@ const enrichMergeRequestsWithChangeCounts = async (
     enriched.push(
       ...(await Promise.all(
         batch.map(async (mergeRequest) => {
-          if (mergeRequest.changes_count) return mergeRequest;
+          const projectId = projectIdFor(mergeRequest);
+          if (!projectId || mergeRequest.changes_count) return mergeRequest;
           try {
             return {
               ...mergeRequest,
@@ -182,7 +183,7 @@ export const getProjectAnalytics = async (
     commits,
     mergedMergeRequests: await enrichMergeRequestsWithChangeCounts(
       connection,
-      projectId,
+      () => projectId,
       mergedMergeRequests,
       signal,
       (items) => {

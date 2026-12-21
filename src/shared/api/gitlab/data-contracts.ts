@@ -283,6 +283,7 @@ export interface GitLabCommitDC {
   short_id: string;
   title: string;
   author_name: string;
+  author_email?: string;
   committed_date: string;
   created_at: string;
   message: string;

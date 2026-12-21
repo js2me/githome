@@ -7,20 +7,22 @@ import {
   formatNumber,
   formatPercent,
 } from '../../model/format';
-import type { AnalyticsPageVM } from '../../model/vm';
+import type { AnalyticsDashboardVM } from '../../model/vm';
 
 export const AnalyticsMetrics = observer(
-  ({ model }: { model: AnalyticsPageVM }) => {
+  ({ model }: { model: AnalyticsDashboardVM }) => {
     const { linked, files, filesCapped, countedFiles, median, timed } =
       model.summary;
     const total = model.filteredRows.length;
-    const branch = model.parentViewModel.project?.default_branch;
+    const branch = model.payload.project?.default_branch;
     const partialFiles = countedFiles < total || filesCapped;
     const metrics = [
       {
         label: t('analytics.commits'),
         value: formatNumber(model.analytics.commits.length),
-        hint: branch || t('analytics.defaultBranch'),
+        hint: model.isUserAnalytics
+          ? t('analytics.defaultBranches')
+          : branch || t('analytics.defaultBranch'),
         icon: CodeCommit,
         tone: 'purple',
       },

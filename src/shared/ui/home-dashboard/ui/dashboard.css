@@ -41,7 +41,7 @@
 
 .home-dashboard-header[data-with-activity] .home-dashboard-identity {
   display: grid;
-  grid-template-columns: minmax(0, 13rem) minmax(0, 15.5rem);
+  grid-template-columns: minmax(0, 13rem) minmax(0, 23rem);
   align-items: stretch;
   gap: 8px;
 }
@@ -393,10 +393,16 @@
 
 @media (max-width: 540px) {
   .home-dashboard-header[data-with-activity] .home-dashboard-identity {
-    grid-template-columns: minmax(0, 1fr) 9.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 16rem);
   }
 
   .home-dashboard-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 440px) {
+  .home-dashboard-header[data-with-activity] .home-dashboard-identity {
     grid-template-columns: minmax(0, 1fr);
   }
 }

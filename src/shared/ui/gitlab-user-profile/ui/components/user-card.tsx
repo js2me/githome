@@ -3,6 +3,7 @@ import type { GitLabUserProfile } from '@/shared/api/gitlab/endpoints/get-user-p
 import { cn } from '@/shared/lib/cn';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { userAnalyticsHref } from '@/shared/lib/navigation/user-profile';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import {
   gitlabProfileHref,
@@ -105,6 +106,9 @@ export const UserCard = observer(function UserCard({
       )}
       <ProfileActions
         username={user.username}
+        analyticsHref={
+          compact ? undefined : userAnalyticsHref(connection.id, user)
+        }
         profileHref={gitlabProfileHref(user, connection.gitlabUrl)}
       />
     </article>

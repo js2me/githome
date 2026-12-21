@@ -9,7 +9,7 @@ import { t } from '@/shared/lib/i18n';
 import { readFontFamilies } from '@/shared/lib/typography/model/font-metrics';
 import { VM } from '@/shared/lib/view-models/vm';
 import { formatDate } from './format';
-import type { AnalyticsPageVM } from './vm';
+import type { AnalyticsDashboardVM } from './vm';
 
 echarts.use([
   BarChart,
@@ -19,7 +19,7 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-export class AnalyticsChartVM extends VM<{}, AnalyticsPageVM> {
+export class AnalyticsChartVM extends VM<{}, AnalyticsDashboardVM> {
   readonly container = createRef<HTMLDivElement>();
   private disposeChart?: () => void;
 

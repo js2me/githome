@@ -10,6 +10,7 @@ import {
 } from '@/features/workspace-navigation';
 import { createFrequentProjectIdsQuery } from '@/shared/api/gitlab/queries/projects';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
+import { userAnalyticsHref } from '@/shared/lib/navigation/user-profile';
 import type { LayoutVM } from '@/widgets/layout/model/vm';
 import type { ActivityEntry } from './activity/calendar';
 import { ActivityPanelModel } from './activity/panel';
@@ -138,6 +139,14 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
           (ranks.get(a.data.id) ?? ranks.size) -
           (ranks.get(b.data.id) ?? ranks.size),
       );
+  }
+
+  @computed
+  get analyticsHref() {
+    const id = this.gitlabProjectsList.currentUserQuery.data;
+    return id
+      ? userAnalyticsHref(this.connectionId ?? undefined, { id })
+      : undefined;
   }
 
   @computed

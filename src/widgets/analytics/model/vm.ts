@@ -1,14 +1,17 @@
 import { actionBound, computed, observable, observableRef } from 'mobx';
-import type { ViewModelParams } from 'mobx-view-model';
-import { type Workspace, WorkspaceVM } from '@/features/workspace-navigation';
+import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type {
   GitLabMergeRequestDC,
-  GitLabProjectAnalyticsDC,
-} from '@/shared/api/gitlab';
-import { createProjectAnalyticsQuery } from '@/shared/api/gitlab/queries/analytics';
-import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
+  GitLabProjectDC,
+} from '@/shared/api/gitlab/data-contracts';
+import {
+  type AnalyticsData,
+  type AnalyticsScope,
+  analyticsQueryKey,
+  createAnalyticsQuery,
+} from '@/shared/api/gitlab/queries/analytics';
 import { t } from '@/shared/lib/i18n';
-import type { RepositoryPageVM } from '../../../model/vm';
+import { accountQuery } from '@/shared/lib/navigation/account-location';
 import {
   activityBuckets,
   filterRequests,
@@ -25,7 +28,10 @@ import {
 
 export const REQUEST_PAGE_SIZE = 10;
 
-export class AnalyticsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
+export class AnalyticsDashboardVM extends WorkspaceVM<{
+  scope: AnalyticsScope | null;
+  project?: GitLabProjectDC | null;
+}> {
   @observable accessor period: Period = 90;
   @observable accessor author = '';
   @observable accessor branch = '';
@@ -35,7 +41,7 @@ export class AnalyticsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   @observable accessor sort: RequestSort = 'recent';
   @observable accessor authorMetric: 'count' | 'files' = 'count';
   @observable accessor requestPage = 0;
-  @observableRef accessor analyticsProgress: GitLabProjectAnalyticsDC = {
+  @observableRef accessor analyticsProgress: AnalyticsData = {
     commits: [],
     mergedMergeRequests: [],
   };
@@ -44,37 +50,25 @@ export class AnalyticsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   private analyticsRequestId = 0;
 
-  readonly analyticsQuery;
+  readonly analyticsQuery = createAnalyticsQuery({
+    globals: this.globals,
+    abortSignal: this.unmountSignal,
+    params: () => this.analyticsParams,
+    onProgress: (key) => {
+      const requestId = this.beginAnalyticsProgress(key);
+      return (analytics) => this.updateAnalyticsProgress(requestId, analytics);
+    },
+  });
 
-  constructor(
-    globals: Workspace,
-    params: ViewModelParams<{}, RepositoryPageVM>,
-  ) {
-    super(globals, params);
+  @computed
+  private get analyticsParams() {
+    const { scope } = this.payload;
+    return scope && { scope, since: this.range.since, until: this.range.until };
+  }
 
-    this.analyticsQuery = createProjectAnalyticsQuery({
-      globals,
-      abortSignal: this.unmountSignal,
-      params: () => {
-        const projectId = this.parentViewModel.projectId;
-        if (projectId === null) {
-          return false;
-        }
-
-        return {
-          projectId,
-          defaultBranch:
-            this.parentViewModel.project?.default_branch?.trim() || null,
-          since: this.range.since,
-          until: this.range.until,
-        };
-      },
-      onProgress: (progressKey) => {
-        const requestId = this.beginAnalyticsProgress(progressKey);
-        return (analytics) =>
-          this.updateAnalyticsProgress(requestId, analytics);
-      },
-    });
+  @computed
+  get isUserAnalytics() {
+    return this.payload.scope?.kind === 'user';
   }
 
   @computed
@@ -96,29 +90,21 @@ export class AnalyticsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   @computed
   private get currentAnalyticsKey() {
     const connection = this.globals.stores.settings.activeConnection;
-    const projectId = this.parentViewModel.projectId;
-    if (!connection || projectId === null) {
-      return null;
-    }
-
-    return JSON.stringify([
-      ...gitlabConnectionKey(connection),
-      projectId,
-      this.parentViewModel.project?.default_branch?.trim() || null,
-      this.range.since,
-      this.range.until,
-    ]);
+    const params = this.analyticsParams;
+    return connection && params
+      ? JSON.stringify(analyticsQueryKey({ connection, ...params }))
+      : null;
   }
 
   @computed
-  get analytics(): GitLabProjectAnalyticsDC {
-    return this.hasAnalyticsProgress &&
+  get analytics(): AnalyticsData {
+    return (
+      this.analyticsQuery.data ??
+      (this.hasAnalyticsProgress &&
       this.analyticsProgressKey === this.currentAnalyticsKey
-      ? this.analyticsProgress
-      : (this.analyticsQuery.data ?? {
-          commits: [],
-          mergedMergeRequests: [],
-        });
+        ? this.analyticsProgress
+        : { commits: [], mergedMergeRequests: [] })
+    );
   }
 
   @computed
@@ -135,7 +121,14 @@ export class AnalyticsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
     const start = this.range.start.getTime();
     const end = Date.parse(this.range.until);
     return this.analytics.mergedMergeRequests
-      .map(toRequestRow)
+      .map((request) =>
+        toRequestRow(
+          request,
+          request.project_id === undefined
+            ? undefined
+            : this.analytics.projectPaths?.[request.project_id],
+        ),
+      )
       .filter((row) => row.mergedAt >= start && row.mergedAt <= end);
   }
 
@@ -252,10 +245,7 @@ export class AnalyticsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   }
 
   @actionBound
-  private updateAnalyticsProgress(
-    requestId: number,
-    analytics: GitLabProjectAnalyticsDC,
-  ) {
+  private updateAnalyticsProgress(requestId: number, analytics: AnalyticsData) {
     if (requestId !== this.analyticsRequestId) {
       return;
     }
@@ -270,9 +260,15 @@ export class AnalyticsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
     return error instanceof Error
       ? error.message
       : error
-        ? t('analytics.couldNotLoadRepositoryAnalytics')
+        ? t(
+            this.isUserAnalytics
+              ? 'analytics.couldNotLoadUserAnalytics'
+              : 'analytics.couldNotLoadRepositoryAnalytics',
+          )
         : null;
   }
+
+  readonly retry = () => void this.analyticsQuery.refetch();
 
   @actionBound
   setPeriod(period: Period) {
@@ -336,9 +332,22 @@ export class AnalyticsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
     this.requestPage = value;
   }
 
+  requestHref(request: GitLabMergeRequestDC) {
+    const connectionId = this.globals.stores.settings.activeId;
+    if (!connectionId || !request.project_id) return;
+    return this.globals.routes.mergeRequest.createUrl(
+      {
+        projectId: String(request.project_id),
+        mergeRequestIid: String(request.iid),
+      },
+      accountQuery(connectionId),
+      { mergeQuery: false },
+    );
+  }
+
   @actionBound
   openRequest({ iid, title }: GitLabMergeRequestDC) {
-    const { project } = this.parentViewModel;
+    const { project } = this.payload;
     const connectionId = this.globals.stores.settings.activeId;
     if (project && connectionId) {
       this.globals.navigation.mergeRequests.open(

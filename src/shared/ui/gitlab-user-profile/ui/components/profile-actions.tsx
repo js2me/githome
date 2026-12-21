@@ -1,5 +1,6 @@
-import { ArrowUpRightFromSquare } from '@gravity-ui/icons';
+import { ArrowUpRightFromSquare, ChartColumn } from '@gravity-ui/icons';
 import { observer } from 'mobx-react-lite';
+import { Link } from 'mobx-route/react';
 import { t } from '@/shared/lib/i18n';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 
@@ -9,12 +10,20 @@ const actionClass =
 export const ProfileActions = observer(function ProfileActions({
   username,
   profileHref,
+  analyticsHref,
 }: {
   username: string;
   profileHref?: string;
+  analyticsHref?: string;
 }) {
   return (
     <div className="flex flex-wrap gap-2 border-[var(--glass-border)] border-t pt-3">
+      {analyticsHref && (
+        <Link href={analyticsHref} className={actionClass}>
+          <ChartColumn className="size-3.5" aria-hidden />
+          {t('analytics.analytics')}
+        </Link>
+      )}
       {profileHref && (
         <a
           href={profileHref}

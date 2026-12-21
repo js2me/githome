@@ -2,10 +2,10 @@ import { observer } from 'mobx-react-lite';
 import type { CSSProperties } from 'react';
 import { t } from '@/shared/lib/i18n';
 import { formatNumber, formatPercent } from '../../../model/format';
-import type { AnalyticsPageVM } from '../../../model/vm';
+import type { AnalyticsDashboardVM } from '../../../model/vm';
 
 export const AnalyticsJira = observer(
-  ({ model }: { model: AnalyticsPageVM }) => {
+  ({ model }: { model: AnalyticsDashboardVM }) => {
     const { linked, total } = model.jiraCoverage;
     const segments = [
       { key: 'with', title: t('analytics.withJira'), count: linked },

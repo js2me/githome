@@ -1,10 +1,10 @@
 import { observer } from 'mobx-react-lite';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { formatNumber } from '../../../model/format';
-import type { AnalyticsPageVM } from '../../../model/vm';
+import type { AnalyticsDashboardVM } from '../../../model/vm';
 
 export const AnalyticsMergeTime = observer(
-  ({ model }: { model: AnalyticsPageVM }) => {
+  ({ model }: { model: AnalyticsDashboardVM }) => {
     const { histogram, timed } = model.summary;
     const hour = new Intl.NumberFormat(getLocale(), {
       style: 'unit',

@@ -3,10 +3,10 @@ import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import type { JiraFilter } from '../../model/dashboard';
 import { formatNumber } from '../../model/format';
-import type { AnalyticsPageVM } from '../../model/vm';
+import type { AnalyticsDashboardVM } from '../../model/vm';
 
 export const AnalyticsFilters = observer(
-  ({ model }: { model: AnalyticsPageVM }) => (
+  ({ model }: { model: AnalyticsDashboardVM }) => (
     <section
       className="analytics-panel analytics-filters"
       aria-label={t('analytics.mergeRequestFilters')}
@@ -27,7 +27,10 @@ export const AnalyticsFilters = observer(
           {t('analytics.resetFilters')}
         </button>
       </div>
-      <div className="analytics-fields">
+      <div
+        className="analytics-fields"
+        data-user={model.isUserAnalytics || undefined}
+      >
         <label className="analytics-field">
           {t('analytics.search')}
           <span className="analytics-search">
@@ -35,28 +38,34 @@ export const AnalyticsFilters = observer(
             <input
               className="glass-input"
               type="search"
-              placeholder={t('analytics.searchPlaceholder')}
+              placeholder={t(
+                model.isUserAnalytics
+                  ? 'analytics.userSearchPlaceholder'
+                  : 'analytics.searchPlaceholder',
+              )}
               value={model.search}
               onChange={(event) => model.setSearch(event.currentTarget.value)}
             />
           </span>
         </label>
-        <label className="analytics-field">
-          {t('analytics.author')}
-          <select
-            className="glass-input"
-            value={model.author}
-            onChange={(event) => model.setAuthor(event.currentTarget.value)}
-          >
-            <option value="">{t('analytics.allAuthors')}</option>
-            {model.filterOptions.authors.map(({ key, name, username }) => (
-              <option key={key} value={key}>
-                {name || t('analytics.unnamed')}
-                {username && name !== username ? ` (@${username})` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!model.isUserAnalytics && (
+          <label className="analytics-field">
+            {t('analytics.author')}
+            <select
+              className="glass-input"
+              value={model.author}
+              onChange={(event) => model.setAuthor(event.currentTarget.value)}
+            >
+              <option value="">{t('analytics.allAuthors')}</option>
+              {model.filterOptions.authors.map(({ key, name, username }) => (
+                <option key={key} value={key}>
+                  {name || t('analytics.unnamed')}
+                  {username && name !== username ? ` (@${username})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="analytics-field">
           {t('analytics.targetBranch')}
           <select
