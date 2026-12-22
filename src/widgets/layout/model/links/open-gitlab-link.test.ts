@@ -54,6 +54,46 @@ describe('openGitLabLink', () => {
     );
   });
 
+  it.each([
+    { path: '/-/pipelines', pipeline: null },
+    { path: '/-/pipelines/987', pipeline: '987' },
+  ])(
+    'opens $path on the matching GitLab account',
+    async ({ path, pipeline }) => {
+      const connection = {
+        id: 'corp',
+        gitlabUrl: 'https://gitlab.corp.mail.ru',
+        gitToken: 'fixture',
+      };
+      const projectPath = 'oneui/frontend/observability';
+      const open = vi.fn();
+      const workspace = {
+        stores: { settings: { activeId: null, connections: [connection] } },
+        navigation: { mergeRequests: { rememberReviewPosition: vi.fn() } },
+        routes: { pipelines: { open } },
+      } as unknown as Workspace;
+      vi.mocked(fetchCachedProject).mockResolvedValue({ id: 31 } as Awaited<
+        ReturnType<typeof fetchCachedProject>
+      >);
+
+      await openGitLabLink(
+        workspace,
+        `${connection.gitlabUrl}/${projectPath}${path}`,
+        new AbortController().signal,
+      );
+
+      expect(fetchCachedProject).toHaveBeenCalledWith(
+        connection,
+        projectPath,
+        expect.any(AbortSignal),
+      );
+      expect(open).toHaveBeenCalledWith(
+        { projectId: '31' },
+        { mergeQuery: false, query: { account: 'corp', pipeline } },
+      );
+    },
+  );
+
   it('opens the commit details in the repository on the matching GitLab account', async () => {
     const connection = {
       id: 'corp',

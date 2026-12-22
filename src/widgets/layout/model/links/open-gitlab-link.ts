@@ -19,7 +19,10 @@ import {
 } from '@/shared/lib/gitlab/links/environments/environment';
 import { parseIssueLocation } from '@/shared/lib/gitlab/links/issue';
 import { parseMergeRequestsLocation } from '@/shared/lib/gitlab/links/merge-request';
-import { parsePipelineLocation } from '@/shared/lib/gitlab/links/pipeline';
+import {
+  parsePipelineLocation,
+  parsePipelinesLocation,
+} from '@/shared/lib/gitlab/links/pipeline';
 import { parseProjectLocation } from '@/shared/lib/gitlab/links/project';
 import type { MessageKey } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
@@ -81,6 +84,7 @@ export async function openGitLabLink(
   beforeNavigate?: () => void,
 ) {
   const pipeline = parsePipelineLocation(link);
+  const pipelines = pipeline ?? parsePipelinesLocation(link);
   const environment = parseEnvironmentLocation(link);
   const environments = parseEnvironmentsLocation(link);
   const mergeRequests = parseMergeRequestsLocation(link);
@@ -89,7 +93,7 @@ export async function openGitLabLink(
   const commit = parseCommitLocation(link);
   const project =
     issue ??
-    pipeline ??
+    pipelines ??
     environment ??
     environments ??
     mergeRequests ??
@@ -97,7 +101,7 @@ export async function openGitLabLink(
     commit ??
     parseProjectLocation(link);
   const projectError = getProjectLinkError(
-    Boolean(pipeline),
+    Boolean(pipelines),
     Boolean(blob),
     Boolean(environment || environments),
   );
@@ -181,12 +185,12 @@ export async function openGitLabLink(
             assignee,
           },
         });
-      } else if (pipeline) {
+      } else if (pipelines) {
         await workspace.routes.pipelines.open(params, {
           mergeQuery: false,
           query: {
             ...accountQuery(connectionId),
-            pipeline: String(pipeline.id),
+            pipeline: pipeline ? String(pipeline.id) : null,
           },
         });
       } else if (commit) {

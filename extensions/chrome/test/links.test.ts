@@ -81,8 +81,25 @@ describe('GitHome Chrome links', () => {
     expect(filter.test(pipeline)).toBe(true);
     expect(gitlabLinkKind(pipeline, origin)).toBe('open-pipeline');
     expect(new URL(appLink(pipeline, 'open-pipeline')).searchParams.get('url')).toBe(pipeline);
-    for (const url of [pipeline.replace('/987', ''), pipeline.replace('/987', '/0'), pipeline.replace(origin, `${origin}.example.org`), mr]) {
+    for (const url of [pipeline.replace('/987', '/0'), pipeline.replace(origin, `${origin}.example.org`), mr]) {
       expect(filter.test(url)).toBe(false);
+    }
+  });
+
+  it('opens the project pipelines list from the address bar in either mode', () => {
+    const host = 'https://gitlab.corp.mail.ru';
+    const list = `${host}/oneui/frontend/observability/-/pipelines`;
+    for (const auto of [true, false]) {
+      const rule = navigationRules(host, auto, '').addRules.find(({ id }) => id === 2)!;
+      const filter = new RegExp(rule.condition.regexFilter);
+      for (const url of [list, `${list}/?ref=main&status=running`]) {
+        expect(filter.test(url)).toBe(true);
+        expect(gitlabLinkKind(url, host)).toBe('open-pipeline');
+      }
+      for (const url of [`${list}/new`, `${host}/project/-/pipelines`]) {
+        expect(filter.test(url)).toBe(false);
+        expect(gitlabLinkKind(url, host)).toBeNull();
+      }
     }
   });
 

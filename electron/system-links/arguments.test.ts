@@ -52,6 +52,18 @@ describe("githome://", () => {
     expect(readGitHomeLink(`githome://open-pipeline?raw=${url}`)).toBe("");
   });
 
+  it("accepts the project pipelines list from Chrome in either mode", () => {
+    const list = "https://gitlab.corp.mail.ru/oneui/frontend/observability/-/pipelines";
+    for (const link of [list, list + "/?ref=main&status=running"]) {
+      expect(readGitHomeLink(`githome://open-pipeline?raw=${link}`)).toBe(link);
+      expect(readGitHomeLink(`githome://open-pipeline?url=${encodeURIComponent(link)}`)).toBe(link);
+      expect(isSupportedGitlabLink(link)).toBe(true);
+    }
+    for (const invalid of [list + "/new", list.replace("oneui/frontend/", "")]) {
+      expect(readGitHomeLink(`githome://open-pipeline?raw=${invalid}`)).toBe("");
+    }
+  });
+
   it("accepts commit links from Chrome and the system HTTPS handler", () => {
     const commit = "https://gitlab.example.com/group/nested/project/-/commit/6cbd28c87b097daaf3653f776d7ffe77d4a8628a?ref=main#diff";
     expect(readGitHomeLink("githome://open-commit?raw=" + commit)).toBe(commit);

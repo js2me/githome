@@ -2,7 +2,7 @@ const mrListPath = '/(?:[^/?#]+/){2,}-/merge_requests/?';
 const groupMrListPath = '/groups/(?:[^/?#]+/)+-/merge_requests/?';
 const groupMrList = new RegExp(`^${groupMrListPath}$`);
 const mrPath = '/(?:[^/?#]+/){2,}-/merge_requests/[1-9][0-9]*(?:/[^?#]*)?';
-const pipelinePath = '/(?:[^/?#]+/){2,}-/pipelines/[1-9][0-9]*/?';
+const pipelinePath = '/(?:[^/?#]+/){2,}-/pipelines(?:/[1-9][0-9]*)?/?';
 const blobPath = '/(?:[^/?#]+/){2,}-/blob/[^/?#]+(?:/[^/?#]+)+';
 const environmentPath = '/(?:[^/?#]+/){2,}-/environments(?:/[1-9][0-9]*|/folders/[^/?#]+)?/?';
 // Chrome expands {7,64} past its 2 KB compiled regex limit. Both the
