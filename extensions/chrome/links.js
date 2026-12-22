@@ -49,6 +49,21 @@ export function gitlabLinkKind(input, origin) {
 
 export const appLink = (url, kind) => `githome://${kind}?url=${encodeURIComponent(url)}`;
 
+export async function activeTabAppLink(origin) {
+  if (!origin) return null;
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id == null || !tab.url || new URL(tab.url).origin !== origin) return null;
+  const kind = gitlabLinkKind(tab.url, origin);
+  if (kind) return appLink(tab.url, kind);
+
+  const [project] = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    files: ['content/project-page.js'],
+  });
+  // The tab can navigate between the URL lookup and script execution.
+  return project?.result === tab.url ? appLink(tab.url, 'open-project') : null;
+}
+
 export function navigationRules(origin, auto, bridge) {
   const condition = (path) => ({
     regexFilter: `^${escapeRegex(origin)}${path}(?:[?#].*)?$`,
@@ -83,7 +98,7 @@ export async function updateLinkHandlers(origin, auto) {
     const script = {
       id,
       matches: [permissionPattern(origin)],
-      js: ['content/project.js'],
+      js: ['content/project-page.js', 'content/project.js'],
       runAt: 'document_end',
     };
     if (current) await chrome.scripting.updateContentScripts([script]);
