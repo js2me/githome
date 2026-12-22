@@ -3,7 +3,6 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 const script = readFileSync(new URL('../content/project.js', import.meta.url), 'utf8');
-const detector = readFileSync(new URL('../content/project-page.js', import.meta.url), 'utf8');
 const origin = 'https://gitlab.example.com';
 const path = '/platform/tools/example-sdk';
 const projectDataset = {
@@ -19,7 +18,7 @@ async function openProject(
 ) {
   const url = new URL(href);
   const location = { href, origin: url.origin, pathname: url.pathname };
-  await runInNewContext(`${detector}\n${script}`, {
+  await runInNewContext(script, {
     chrome: { storage: { local: { get: async () => settings } } },
     document: { body: { dataset } },
     location,

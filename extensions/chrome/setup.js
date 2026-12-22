@@ -1,12 +1,10 @@
-import { activeTabAppLink, gitlabOrigin, permissionPattern, updateLinkHandlers } from './links.js';
+import { gitlabOrigin, permissionPattern, updateLinkHandlers } from './links.js';
 
 const form = document.querySelector('form');
 const originInput = document.querySelector('#origin');
 const autoInput = document.querySelector('#auto');
 const disable = document.querySelector('#disable');
 const status = document.querySelector('#status');
-const openCurrent = document.querySelector('#open-current');
-const open = document.querySelector('#open');
 let saved = {};
 let busy = false;
 
@@ -14,14 +12,6 @@ function render() {
   originInput.value = saved.origin ?? '';
   autoInput.checked = saved.auto ?? true;
   disable.hidden = !saved.origin;
-}
-
-async function renderOpen() {
-  openCurrent.hidden = true;
-  const url = await activeTabAppLink(saved.origin).catch(() => null);
-  if (!url) return;
-  open.href = url;
-  openCurrent.hidden = false;
 }
 
 function setBusy(value) {
@@ -48,7 +38,6 @@ async function change(origin, auto) {
 
   saved = { origin, auto };
   render();
-  await renderOpen();
   if (old && old !== current) await chrome.permissions.remove({ origins: [old] }).catch(() => false);
   status.textContent = origin ? 'Готово. Откройте ссылку на проект, файл, MR, пайплайн или окружение.' : 'Расширение отключено.';
 }
@@ -82,7 +71,6 @@ setBusy(true);
 try {
   saved = await chrome.storage.local.get(['origin', 'auto']);
   render();
-  await renderOpen();
 } catch {
   status.textContent = 'Не удалось прочитать настройки Chrome.';
 } finally {

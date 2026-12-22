@@ -28,7 +28,6 @@ input:not([type="checkbox"]) {
 }
 .check { display: flex; gap: .4rem; }
 .actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
-#open-current { margin-bottom: .85rem; }
 button, .primary {
   border-radius: .45rem;
   cursor: pointer;
