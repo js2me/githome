@@ -42,7 +42,8 @@ export const InlineThreadNote = withPropsViewModel(
       deleteNoteErrorKey === noteKey ? deleteNoteError : null;
     const {
       isEditing,
-      editBody,
+      initialEditBody,
+      hasEditBody,
       start: handleStartEdit,
       cancel: handleCancelEdit,
       save: handleSaveEdit,
@@ -124,7 +125,7 @@ export const InlineThreadNote = withPropsViewModel(
               <GitlabCommentEditor
                 projectId={markdownScope?.projectId ?? null}
                 className="text-sm"
-                value={editBody}
+                defaultValue={initialEditBody}
                 onChange={model.editor.changeBody}
                 rows={3}
                 disabled={isSaving}
@@ -140,7 +141,7 @@ export const InlineThreadNote = withPropsViewModel(
                 <button
                   className="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
                   type="button"
-                  disabled={isSaving || !editBody.trim()}
+                  disabled={isSaving || !hasEditBody}
                   onClick={() => {
                     void handleSaveEdit();
                   }}

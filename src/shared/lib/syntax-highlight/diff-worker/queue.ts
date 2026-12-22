@@ -20,7 +20,7 @@ interface Job {
 }
 
 const REQUEST_TIMEOUT_MS = 4_000;
-const SCROLL_IDLE_MS = 120;
+const INPUT_IDLE_MS = 120;
 const sources = new Set<DiffDecorationSource>();
 let worker: Worker | undefined;
 let pending: Job | undefined;
@@ -28,9 +28,9 @@ let scheduled = false;
 let resumeAt = -Infinity;
 let completed: { job: Job; result: DiffDecorationResponse } | undefined;
 
-// Keep worker results out of React's rendering path while code is moving.
-export const deferDiffDecorationForScroll = () => {
-  resumeAt = performance.now() + SCROLL_IDLE_MS;
+// Keep worker results out of React's rendering path during scrolling and typing.
+export const deferDiffDecoration = () => {
+  resumeAt = performance.now() + INPUT_IDLE_MS;
 };
 
 const complete = (job: Job, result?: DiffDecorationResponse) => {

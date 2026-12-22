@@ -32,7 +32,7 @@ import {
   type ReviewDiscussionIndex,
 } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { getReviewedFilePath } from '@/shared/lib/reviewed-files/fingerprint';
-import { deferDiffDecorationForScroll } from '@/shared/lib/syntax-highlight/diff-worker/queue';
+import { deferDiffDecoration } from '@/shared/lib/syntax-highlight/diff-worker/queue';
 import type { DiffFileContentLoader } from '@/shared/lib/syntax-highlight/types';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
@@ -268,8 +268,7 @@ export class GitDiffVM extends VM<GitDiffPayload> {
   private correctionTop = 0;
   private readonly noteInput = (event: Event) => {
     this.lastInputAt = performance.now();
-    if (event instanceof WheelEvent && event.deltaY)
-      deferDiffDecorationForScroll();
+    if (event instanceof WheelEvent && event.deltaY) deferDiffDecoration();
   };
 
   correctAboveViewport(scrollTop: number, delta: number) {
@@ -295,7 +294,11 @@ export class GitDiffVM extends VM<GitDiffPayload> {
       this.inputEvents?.abort();
       if (!list) return;
       this.inputEvents = new AbortController();
-      window.addEventListener('scroll', deferDiffDecorationForScroll, {
+      list.addEventListener('input', deferDiffDecoration, {
+        capture: true,
+        signal: this.inputEvents.signal,
+      });
+      window.addEventListener('scroll', deferDiffDecoration, {
         passive: true,
         signal: this.inputEvents.signal,
       });

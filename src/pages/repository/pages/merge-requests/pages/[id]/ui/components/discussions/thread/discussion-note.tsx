@@ -33,7 +33,7 @@ export const DiscussionNote = withPropsViewModel(
       deleteNoteError,
     } = model.payload;
     const { editor } = model;
-    const { isEditing, editBody } = editor;
+    const { isEditing, initialEditBody, hasEditBody } = editor;
     const authorName = note.author?.name ?? t('review.unknown');
     const authorUsername = note.author?.username ?? '';
     const canEdit = canEditGitLabNote(note, currentUserId);
@@ -106,7 +106,7 @@ export const DiscussionNote = withPropsViewModel(
               <GitlabCommentEditor
                 projectId={markdownScope.projectId}
                 className="text-sm"
-                value={editBody}
+                defaultValue={initialEditBody}
                 onChange={editor.changeBody}
                 rows={3}
                 disabled={isSaving}
@@ -122,7 +122,7 @@ export const DiscussionNote = withPropsViewModel(
                 <button
                   className="glass-primary rounded-lg px-3.5 py-2 font-semibold text-[13px]"
                   type="button"
-                  disabled={isSaving || !editBody.trim()}
+                  disabled={isSaving || !hasEditBody}
                   onClick={() => {
                     void editor.save();
                   }}

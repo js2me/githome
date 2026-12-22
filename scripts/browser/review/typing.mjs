@@ -29,9 +29,16 @@ const files = Array.from({ length: fileCount }, (_, i) => {
 });
 const discussions = Array.from({ length: 240 }, (_, i) => ({
   id: `perf-${i}`,
-  individual_note: true,
+  individual_note: i !== 0,
   notes: [{
     id: i + 1,
+    ...(i === 0 && {
+      type: 'DiffNote', can_update: true, resolvable: true, resolved: false,
+      position: {
+        position_type: 'text', new_path: filePath, old_path: filePath, old_line: 2,
+        head_sha: 'a'.repeat(40), base_sha: 'current-base', start_sha: 'current-start',
+      },
+    }),
     body: 'Check the updated calculation.',
     author: { id: 21, name: 'Reviewer', username: 'reviewer' },
     created_at: '2026-11-30T10:00:00Z',
@@ -98,7 +105,7 @@ try {
       headers: {
         ...response.headers,
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
         'Access-Control-Allow-Headers': 'content-type, private-token',
       },
     });
@@ -108,6 +115,11 @@ try {
     if (request.method() === 'OPTIONS') return respond({ status: 204 });
     if (pathname.endsWith('/diffs_batch.json')) return json({ diff_files: files });
     if (pathname.endsWith(`${mrApiPath}/diffs`)) return json(files);
+    if (pathname.endsWith(`${discussionPath}/perf-0/notes/1`) && request.method() === 'PUT') {
+      const note = discussions[0].notes[0];
+      note.body = JSON.parse(request.postData()).body;
+      return json(note);
+    }
     if (pathname.endsWith(discussionPath)) {
       const start = (Number(searchParams.get('page') ?? 1) - 1) * 100;
       return json(discussions.slice(start, start + 100));
@@ -149,6 +161,30 @@ try {
   await select('Description');
 
   await page.$eval(card, (element) => element.scrollIntoView({ block: 'start' }));
+  await page.keyboard.down('Control');
+  await page.keyboard.press('f');
+  await page.keyboard.up('Control');
+  await page.waitForFunction(() => document.activeElement.matches('.git-diff-find-bar input'));
+  await page.keyboard.sendCharacter('session-state');
+  await page.waitForSelector('.git-diff-search-mark--active');
+  const edit = `${card} button[aria-label="Edit comment"]`;
+  const editor = `${card} article textarea`;
+  const original = discussions[0].notes[0].body;
+  await open(edit);
+  await checkTyping(page, 'edit inline comment', editor);
+  assert.equal(await page.$eval(editor, (field) => field.defaultValue), original);
+  await open(`${card} article button::-p-text(Cancel)`);
+  await open(edit);
+  await page.waitForSelector(editor);
+  assert.equal(await page.$eval(editor, (field) => field.value), original);
+  await page.type(editor, 'Updated ');
+  const edited = await page.$eval(editor, (field) => field.value);
+  assert.notEqual(edited, original);
+  await open(`${card} article button::-p-text(Save)`);
+  await page.waitForSelector(edit);
+  assert.equal(discussions[0].notes[0].body, edited);
+  await page.keyboard.press('Escape');
+
   await open(`${card} header button[title="File comment"]`);
   await checkTyping(page, 'file comment', `${fileComment} textarea`);
   const fileEditor = await page.waitForSelector(`${fileComment} textarea`);

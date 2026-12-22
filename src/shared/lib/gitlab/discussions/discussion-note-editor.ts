@@ -1,4 +1,10 @@
-import { actionBound, observable, runInAction } from 'mobx';
+import {
+  actionBound,
+  computed,
+  observable,
+  runInAction,
+  untracked,
+} from 'mobx';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 
@@ -21,7 +27,16 @@ interface DiscussionNoteActions {
 
 export class DiscussionNoteEditor {
   @observable accessor isEditing = false;
-  @observable accessor editBody = '';
+  @observable private accessor editBody = '';
+
+  @computed get initialEditBody() {
+    // The textarea owns live input. Only seed it when editing starts.
+    return this.isEditing ? untracked(() => this.editBody) : '';
+  }
+
+  @computed get hasEditBody() {
+    return Boolean(this.editBody.trim());
+  }
 
   constructor(
     private readonly actions: () => DiscussionNoteActions,
