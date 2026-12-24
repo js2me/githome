@@ -77,6 +77,20 @@ async function loadLinkedMergeRequest(
   return { projectId: mr.project_id, title: mr.title };
 }
 
+function refreshLinkedFile(
+  { connection, project }: Awaited<ReturnType<typeof resolveProjectTarget>>,
+  { branch, file }: Awaited<ReturnType<typeof resolveBlobTarget>>,
+) {
+  // Reopening the same link doesn't remount the file viewer.
+  if (!branch || !isOnline()) return;
+  const source = gitlabFilesSource(connection, project.id);
+  const queryKey = repositoryFilesKey(source, 'file', branch, file);
+  void queryClient.invalidateQueries(
+    { queryKey, exact: true },
+    { cancelRefetch: false },
+  );
+}
+
 export async function openGitLabLink(
   workspace: Workspace,
   link: string,
@@ -133,19 +147,7 @@ export async function openGitLabLink(
       const connectionId = target.connection.id;
       const params = { projectId: String(target.project.id) };
       if (file) {
-        const { branch, file: path } = file;
-        // Reopening the same link doesn't remount the file viewer.
-        if (branch && isOnline()) {
-          const source = gitlabFilesSource(
-            target.connection,
-            target.project.id,
-          );
-          const queryKey = repositoryFilesKey(source, 'file', branch, path);
-          void queryClient.invalidateQueries(
-            { queryKey, exact: true },
-            { cancelRefetch: false },
-          );
-        }
+        refreshLinkedFile(target, file);
         await workspace.routes.files.open(params, {
           mergeQuery: false,
           query: {
