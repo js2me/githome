@@ -31,6 +31,6 @@ export class AccountSwitcherVM extends WorkspaceVM<{ showProfile?: boolean }> {
     this.close();
     if (id === this.settings.activeSession?.id) return;
     this.settings.setActiveConnection(id);
-    this.globals.navigation.tabState.openHome(id);
+    this.globals.navigation.tabState.openHome(id, { accountSwitch: true });
   }
 }

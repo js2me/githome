@@ -1,5 +1,6 @@
 import { compareShallow, observable, reaction } from 'mobx';
 import type { GitLabProjectDC } from '@/shared/api/gitlab/data-contracts';
+import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import type {
   NavTreeItem,
@@ -224,6 +225,22 @@ export class MergeRequestNavAdapter {
 
   select(item: NavTreeItem) {
     if (!isMergeRequestNavItem(item)) return;
+    const switched = this.globals.navigation.tabState.switchedConnection;
+    if (switched && switched.id !== item.payload.connectionId) {
+      const source = this.globals.stores.settings.connections.find(
+        ({ id }) => id === item.payload.connectionId,
+      );
+      if (
+        source &&
+        normalizeGitlabBaseUrl(source.gitlabUrl) ===
+          normalizeGitlabBaseUrl(switched.gitlabUrl)
+      ) {
+        // Keep drafts and review state in the original account's tab.
+        const target = { ...item.payload, connectionId: switched.id };
+        this.navigate(target, createMergeRequestNavItemId(target));
+        return;
+      }
+    }
     this.touch(item);
     if (item.id !== this.activeItemId) this.navigate(item.payload, item.id);
   }

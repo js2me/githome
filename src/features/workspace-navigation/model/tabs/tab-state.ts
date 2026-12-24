@@ -77,10 +77,23 @@ export class WorkspaceTabState {
     this.workspace.navigation.forge.rememberReviewPosition(id);
   }
 
-  openHome(id = this.workspace.stores.settings.activeSession?.id) {
+  get switchedConnection() {
+    if (!this.workspace.routes.home.isOpened) return null;
+    const active = this.workspace.stores.settings.activeConnection;
+    const state = this.workspace.history.location.state as {
+      switchedAccountId?: string;
+    } | null;
+    return active && state?.switchedAccountId === active.id ? active : null;
+  }
+
+  openHome(
+    id = this.workspace.stores.settings.activeSession?.id,
+    options?: { accountSwitch: boolean },
+  ) {
     this.rememberPosition();
     void this.workspace.routes.home.open(undefined, {
       mergeQuery: false,
+      state: options?.accountSwitch ? { switchedAccountId: id } : undefined,
       query: id ? accountQuery(id) : {},
     });
   }

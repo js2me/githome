@@ -1,6 +1,7 @@
 import { observable, runInAction } from 'mobx';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NavTreeItem } from '@/shared/lib/navigation/nav-tree';
+import { WorkspaceTabState } from '../tabs/tab-state';
 import type { Workspace } from '../workspace';
 import {
   createMergeRequestNavItemId,
@@ -319,6 +320,58 @@ describe('NavTreeStore', () => {
     expect(store.items).toHaveLength(2);
     expect(store.items[0].payload).toMatchObject({ lastOpenedAt: openedAt });
   });
+
+  it.each([
+    ['gitlab.test/team', true, 'second'],
+    ['https://gitlab.test/other', true, 'first'],
+    ['https://other.test/team', true, 'first'],
+    ['gitlab.test/team', false, 'first'],
+  ] as const)(
+    'selects the MR account for %s after manual switch=%s',
+    (gitlabUrl, accountSwitch, expected) => {
+      const first = { id: 'first', gitlabUrl: 'https://gitlab.test/team/' };
+      const second = { id: 'second', gitlabUrl };
+      const open = vi.fn();
+      const location = { state: undefined };
+      const workspace = {
+        history: { location },
+        routes: {
+          home: {
+            isOpened: true,
+            open: vi.fn((_, options) => {
+              location.state = options.state;
+            }),
+          },
+          mergeRequest: { isOpened: false, open },
+        },
+        stores: {
+          navTree: store,
+          settings: { activeConnection: second, connections: [first, second] },
+        },
+        navigation: {},
+      } as unknown as Workspace;
+      const tabState = new WorkspaceTabState(workspace);
+      Object.assign(workspace.navigation, { tabState });
+      vi.spyOn(tabState, 'rememberPosition').mockImplementation(() => {});
+      const queryFor = vi.spyOn(tabState, 'queryFor');
+      const navigation = new MergeRequestNavAdapter(workspace);
+      navigation.updateDetails(first.id, 1, 42, { title: 'Review API' });
+      const original = store.items[0];
+      navigation.reviewSession(original.id).generalDraft = 'private';
+      tabState.openHome(second.id, { accountSwitch });
+      navigation.select(original);
+
+      expect(open).toHaveBeenCalledWith(
+        { projectId: '1', mergeRequestIid: '42' },
+        { mergeQuery: false, query: { account: expected } },
+      );
+      expect(queryFor).toHaveBeenCalledWith(`merge-request:${expected}:1:42`);
+      expect(navigation.reviewSession(original.id).generalDraft).toBe(
+        'private',
+      );
+      expect(store.items[0].payload).toMatchObject({ connectionId: first.id });
+    },
+  );
 
   it('refreshes the recency timestamp on select and on route navigation', () => {
     const open = vi.fn();
