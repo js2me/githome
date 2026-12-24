@@ -304,10 +304,18 @@ export class GitDiffVM extends VM<GitDiffPayload> {
         capture: true,
         signal: this.inputEvents.signal,
       });
-      window.addEventListener('scroll', deferDiffDecorationForScroll, {
-        passive: true,
-        signal: this.inputEvents.signal,
-      });
+      let lastTop = window.scrollY;
+      window.addEventListener(
+        'scroll',
+        () => {
+          const top = window.scrollY;
+          deferDiffDecorationForScroll(
+            Math.abs(top - lastTop) >= window.innerHeight,
+          );
+          lastTop = top;
+        },
+        { passive: true, signal: this.inputEvents.signal },
+      );
       for (const name of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
         window.addEventListener(name, this.noteInput, {
           passive: true,

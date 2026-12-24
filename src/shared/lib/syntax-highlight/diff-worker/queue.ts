@@ -26,12 +26,14 @@ interface Job {
 const REQUEST_TIMEOUT_MS = 4_000;
 const INPUT_IDLE_MS = 120;
 const SCROLL_IDLE_MS = 48;
+const JUMP_IDLE_MS = 24;
 const sources = new Set<DiffDecorationSource>();
 let worker: Worker | undefined;
 let hasWork = false;
 let pending: Job | undefined;
 let scheduled = false;
 let resumeAt = -Infinity;
+let lastScrollAt = -Infinity;
 let completed: { job: Job; result: DiffDecorationResponse } | undefined;
 
 // Keep worker results out of the rendering path during scrolling and typing.
@@ -40,8 +42,14 @@ export const deferDiffDecoration = () => {
 };
 
 // A scroll triggered by the editor must not shorten the typing pause.
-export const deferDiffDecorationForScroll = () => {
-  resumeAt = Math.max(resumeAt, performance.now() + SCROLL_IDLE_MS);
+export const deferDiffDecorationForScroll = (jump = false) => {
+  const now = performance.now();
+  // Only shorten the first pause after a jump with no viewport overlap.
+  // A second scroll can arrive after that pause on a slow display.
+  const isolated = jump && now - lastScrollAt >= SCROLL_IDLE_MS;
+  lastScrollAt = now;
+  const delay = isolated ? JUMP_IDLE_MS : SCROLL_IDLE_MS;
+  resumeAt = Math.max(resumeAt, now + delay);
 };
 
 const complete = (job: Job, result?: DiffDecorationResponse) => {
