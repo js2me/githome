@@ -1,0 +1,100 @@
+diff --git a/src/shared/lib/syntax-highlight/diff-worker/queue.ts b/src/shared/lib/syntax-highlight/diff-worker/queue.ts
+--- a/src/shared/lib/syntax-highlight/diff-worker/queue.ts
++++ b/src/shared/lib/syntax-highlight/diff-worker/queue.ts
+@@ -21,6 +21,7 @@
+
+ const REQUEST_TIMEOUT_MS = 4_000;
+ const INPUT_IDLE_MS = 120;
++const SCROLL_IDLE_MS = 48;
+ const sources = new Set<DiffDecorationSource>();
+ let worker: Worker | undefined;
+ let pending: Job | undefined;
+@@ -31,6 +32,11 @@
+ // Keep worker results out of React's rendering path during scrolling and typing.
+ export const deferDiffDecoration = () => {
+   resumeAt = performance.now() + INPUT_IDLE_MS;
++};
++
++// A scroll triggered by the editor must not shorten the typing pause.
++export const deferDiffDecorationForScroll = () => {
++  resumeAt = Math.max(resumeAt, performance.now() + SCROLL_IDLE_MS);
+ };
+
+ const complete = (job: Job, result?: DiffDecorationResponse) => {
+diff --git a/src/shared/lib/syntax-highlight/diff-worker/queue.test.ts b/src/shared/lib/syntax-highlight/diff-worker/queue.test.ts
+--- a/src/shared/lib/syntax-highlight/diff-worker/queue.test.ts
++++ b/src/shared/lib/syntax-highlight/diff-worker/queue.test.ts
+@@ -130,7 +130,7 @@
+   expect(nearDistance).toHaveBeenCalledOnce();
+ });
+
+-it('defers new work and in-flight answers until scrolling settles', async () => {
++it('defers new work and in-flight answers until typing settles', async () => {
+   const { deferDiffDecoration, requestDiffDecoration } = await import(
+     './queue'
+   );
+@@ -158,3 +158,30 @@
+   expect(first.receive).toHaveBeenCalledExactlyOnceWith(syntax);
+   expect(worker.postMessage).toHaveBeenLastCalledWith(next.request);
+ });
++
++it('resumes promptly after scrolling without interrupting typing', async () => {
++  const {
++    deferDiffDecoration,
++    deferDiffDecorationForScroll,
++    requestDiffDecoration,
++  } = await import('./queue');
++  const first = fileTask('first', 'tsx');
++  deferDiffDecorationForScroll();
++  requestDiffDecoration(first.source);
++  await vi.advanceTimersByTimeAsync(30);
++  deferDiffDecorationForScroll();
++  await vi.advanceTimersByTimeAsync(30);
++  expect(MockWorker.instances).toHaveLength(0);
++  await vi.advanceTimersByTimeAsync(20);
++  const [worker] = MockWorker.instances;
++  expect(worker.postMessage).toHaveBeenCalledWith(first.request);
++
++  deferDiffDecoration();
++  await vi.advanceTimersByTimeAsync(20);
++  deferDiffDecorationForScroll();
++  worker.respond(syntax);
++  await vi.advanceTimersByTimeAsync(80);
++  expect(first.receive).not.toHaveBeenCalled();
++  await vi.advanceTimersByTimeAsync(25);
++  expect(first.receive).toHaveBeenCalledExactlyOnceWith(syntax);
++});
+diff --git a/src/shared/ui/git-diff/model/vm.ts b/src/shared/ui/git-diff/model/vm.ts
+--- a/src/shared/ui/git-diff/model/vm.ts
++++ b/src/shared/ui/git-diff/model/vm.ts
+@@ -32,7 +32,10 @@
+   type ReviewDiscussionIndex,
+ } from '@/shared/lib/gitlab/discussions/diff-discussions';
+ import { getReviewedFilePath } from '@/shared/lib/reviewed-files/fingerprint';
+-import { deferDiffDecoration } from '@/shared/lib/syntax-highlight/diff-worker/queue';
++import {
++  deferDiffDecoration,
++  deferDiffDecorationForScroll,
++} from '@/shared/lib/syntax-highlight/diff-worker/queue';
+ import type { DiffFileContentLoader } from '@/shared/lib/syntax-highlight/types';
+ import { VM } from '@/shared/lib/view-models/vm';
+ import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
+@@ -268,7 +271,8 @@
+   private correctionTop = 0;
+   private readonly noteInput = (event: Event) => {
+     this.lastInputAt = performance.now();
+-    if (event instanceof WheelEvent && event.deltaY) deferDiffDecoration();
++    if (event instanceof WheelEvent && event.deltaY)
++      deferDiffDecorationForScroll();
+   };
+
+   correctAboveViewport(scrollTop: number, delta: number) {
+@@ -298,7 +302,7 @@
+         capture: true,
+         signal: this.inputEvents.signal,
+       });
+-      window.addEventListener('scroll', deferDiffDecoration, {
++      window.addEventListener('scroll', deferDiffDecorationForScroll, {
+         passive: true,
+         signal: this.inputEvents.signal,
+       });

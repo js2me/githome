@@ -7,7 +7,7 @@ import { measureDiffScroll } from './review/scroll-perf.mjs';
 
 const row = '.changes-file-tree__nav [data-changes-file-id]';
 const card = (path) => `diff-file-${encodeURIComponent(`${path}\0${path}`)}`;
-const fixture = (count, discussionCount = 0, longFiles = 0, pairs = 1) => {
+export const fixture = (count, discussionCount = 0, longFiles = 0, pairs = 1) => {
   const shortPatch = patch(1);
   const longPatch = longFiles ? patch(pairs) : shortPatch;
   const files = Array.from({ length: count }, (_, i) => {

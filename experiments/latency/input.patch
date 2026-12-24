@@ -1,0 +1,194 @@
+diff --git a/src/app/styles.css b/src/app/styles.css
+--- a/src/app/styles.css
++++ b/src/app/styles.css
+@@ -86,7 +86,7 @@
+     --workbench-footer-height: var(--app-safe-bottom);
+   }
+
+-  :root:has(.workbench-footer) {
++  :root[data-workbench-footer] {
+     --workbench-header-height: var(--app-safe-top);
+     --workbench-footer-height: calc(49px + var(--app-safe-bottom));
+     scroll-padding-bottom: var(--workbench-footer-height);
+diff --git a/src/shared/ui/workbench/model/mobile-layout.ts b/src/shared/ui/workbench/model/mobile-layout.ts
+--- a/src/shared/ui/workbench/model/mobile-layout.ts
++++ b/src/shared/ui/workbench/model/mobile-layout.ts
+@@ -5,6 +5,11 @@
+     '(max-width: 767px) and (any-pointer: coarse), (orientation: landscape) and (max-height: 480px) and (pointer: coarse)',
+   );
+
++// Root :has() selectors can restyle the entire diff on each keystroke in Electron.
++export function attachWorkbenchFooter(footer: HTMLElement | null) {
++  document.documentElement.toggleAttribute('data-workbench-footer', !!footer);
++}
++
+ export function workbenchContentBottom() {
+   const { scrollPaddingBottom } = getComputedStyle(document.documentElement);
+   return window.innerHeight - (parseFloat(scrollPaddingBottom) || 0);
+diff --git a/src/shared/ui/workbench/model/picker.ts b/src/shared/ui/workbench/model/picker.ts
+--- a/src/shared/ui/workbench/model/picker.ts
++++ b/src/shared/ui/workbench/model/picker.ts
+@@ -14,12 +14,23 @@
+ const optionSelector = 'button[data-workbench-option]:not(:disabled)';
+
+ export class WorkbenchPickerModel {
+-  readonly root = createRef<HTMLElement>();
++  readonly root = createRef<HTMLElement>({
++    onChange: (picker) => {
++      document.documentElement.toggleAttribute(
++        'data-mobile-picker',
++        !!picker && this.isMobile,
++      );
++    },
++  });
+   readonly trigger = createRef<HTMLButtonElement>();
+   readonly list = createRef<HTMLDivElement>();
+   private focusOnOpen = false;
+   readonly navigation = createRef<HTMLElement>({
+     onChange: (nav) => {
++      document.documentElement.toggleAttribute(
++        'data-mobile-picker-open',
++        !!nav && this.isMobile,
++      );
+       if (!nav || !this.focusOnOpen) return;
+       this.focusOnOpen = false;
+       this.focusCurrentTab(nav);
+diff --git a/src/shared/ui/workbench/ui/components/picker.css b/src/shared/ui/workbench/ui/components/picker.css
+--- a/src/shared/ui/workbench/ui/components/picker.css
++++ b/src/shared/ui/workbench/ui/components/picker.css
+@@ -1,8 +1,8 @@
+-html:has(.workbench-picker[data-mobile]) {
++html[data-mobile-picker] {
+   overscroll-behavior-x: contain;
+ }
+
+-html:has(.workbench-picker[data-mobile][data-expanded="true"]) {
++html[data-mobile-picker-open] {
+   overflow: hidden;
+ }
+
+diff --git a/src/widgets/layout/ui/components/navigation/app-nav.tsx b/src/widgets/layout/ui/components/navigation/app-nav.tsx
+--- a/src/widgets/layout/ui/components/navigation/app-nav.tsx
++++ b/src/widgets/layout/ui/components/navigation/app-nav.tsx
+@@ -1,7 +1,10 @@
+ import { observer } from 'mobx-react-lite';
+ import type { ReactNode } from 'react';
+ import { t } from '@/shared/lib/i18n';
+-import { isMobileWorkbench } from '@/shared/ui/workbench/model/mobile-layout';
++import {
++  attachWorkbenchFooter,
++  isMobileWorkbench,
++} from '@/shared/ui/workbench/model/mobile-layout';
+ import logo from '../../../../../../resources/githome-mark.svg';
+ import type { LayoutVM } from '../../../model/vm';
+ import { SettingsDialog } from '../settings-dialog';
+@@ -24,7 +27,10 @@
+     const settings = <SettingsDialog model={model} />;
+     const picker = <WorkspacePicker />;
+     return (
+-      <Bar className={mobile ? 'workbench-footer' : 'workbench-header'}>
++      <Bar
++        ref={mobile ? attachWorkbenchFooter : undefined}
++        className={mobile ? 'workbench-footer' : 'workbench-header'}
++      >
+         <div className="workbench-toolbar">
+           <button
+             className="workbench-brand"
+diff --git a/scripts/browser/workspace-accounts.mjs b/scripts/browser/workspace-accounts.mjs
+--- a/scripts/browser/workspace-accounts.mjs
++++ b/scripts/browser/workspace-accounts.mjs
+@@ -253,7 +253,20 @@
+     tabs.filter(tab => tab.getClientRects().length)
+       .map(tab => (tab.querySelector('.workbench-tab-title') ?? tab).textContent.trim()));
+
++  const checkPageScroll = async (mobile, open = false) => {
++    const state = await page.evaluate(() => {
++      const style = getComputedStyle(document.documentElement);
++      return {
++        footer: parseFloat(style.scrollPaddingBottom) > 0,
++        contained: style.overscrollBehaviorX === 'contain',
++        locked: style.overflowY === 'hidden',
++      };
++    });
++    assert.deepEqual(state, { footer: mobile, contained: mobile, locked: open });
++  };
++
+   const checkMobileFooter = async () => {
++    await checkPageScroll(true);
+     const layout = await page.$eval('footer.workbench-footer', footer => {
+       const bounds = footer.getBoundingClientRect();
+       const toolbar = footer.querySelector('.workbench-toolbar');
+@@ -334,12 +347,14 @@
+     });
+     await drawerOpen();
+     await checkOpening();
++    await checkPageScroll(true, true);
+     assert.equal(await workspaceExpanded(), true);
+     assert.equal(await page.$eval('#mr-files-pane', pane => pane.dataset.mobileOpen), 'false');
+     const checkClosing = await watchDrawerTransition(page, workspacePopup);
+     await drag(130, 190, 115, 4);
+     await drawerHidden();
+     await checkClosing();
++    await checkPageScroll(true);
+     assert.ok(await atBottomOrigin());
+     assert.equal(await workspaceExpanded(), false);
+     assert.equal(page.url(), url(reviewPath, 'alpha'));
+@@ -1057,6 +1072,7 @@
+   stage = 'keep the project sidebar on the left in a narrow desktop window';
+   await page.setViewport({ width: 390, height: 844 });
+   await page.waitForSelector('.workbench-header');
++  await checkPageScroll(false);
+   await assertProjectSidebar(page, 'left');
+   await page.click(settingsTrigger);
+   await page.waitForSelector('dialog[open] #settings-appearance');
+diff --git a/scripts/browser/review/typing.mjs b/scripts/browser/review/typing.mjs
+--- a/scripts/browser/review/typing.mjs
++++ b/scripts/browser/review/typing.mjs
+@@ -1,4 +1,5 @@
+ import assert from 'node:assert/strict';
++import { fileURLToPath } from 'node:url';
+ import puppeteer from 'puppeteer-core';
+ import {
+   createFixture,
+@@ -86,13 +87,26 @@
+   console.log(`✓ ${label} (${fullRestyles} page-wide restyles, ${documentLayouts} document layouts for ${message.length} keystrokes)`);
+ }
+
+-const browser = await puppeteer.launch({
++// Desktop Chromium and system Chrome have different :has() invalidation behavior.
++const desktop = process.env.GITHOME_REVIEW_ELECTRON === '1';
++const browser = await puppeteer.launch(desktop ? {
++  executablePath: (await import('electron')).default,
++  headless: false,
++  ignoreDefaultArgs: true,
++  defaultViewport: null,
++  args: [
++    ...(process.env.BENCH_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
++    fileURLToPath(new URL('./perf/electron.cjs', import.meta.url)),
++  ],
++} : {
+   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
+   headless: true,
+   args: ['--no-sandbox', '--disable-dev-shm-usage'],
+ });
+ try {
+-  const page = await browser.newPage();
++  const page = desktop
++    ? await (await browser.waitForTarget(target => target.type() === 'page')).page()
++    : await browser.newPage();
+   const errors = [];
+   page.on('pageerror', (error) => errors.push(error.message));
+   await page.setViewport({ width: 1280, height: 900 });
+diff --git a/scripts/browser/review/perf/electron.cjs b/scripts/browser/review/perf/electron.cjs
+new file mode 100644
+--- /dev/null
++++ b/scripts/browser/review/perf/electron.cjs
+@@ -0,0 +1,8 @@
++const { app, BrowserWindow } = require('electron');
++
++let window;
++app.whenReady().then(() => {
++  window = new BrowserWindow({ width: 1280, height: 900, useContentSize: true });
++  window.removeMenu();
++  window.loadURL('about:blank');
++});

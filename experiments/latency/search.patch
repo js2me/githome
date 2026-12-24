@@ -1,0 +1,66 @@
+diff --git a/src/shared/ui/git-diff/model/diff-search.ts b/src/shared/ui/git-diff/model/diff-search.ts
+--- a/src/shared/ui/git-diff/model/diff-search.ts
++++ b/src/shared/ui/git-diff/model/diff-search.ts
+@@ -102,8 +102,10 @@
+     this.matches = [];
+     this.activeIndex = 0;
+     this.matchCount = 0;
+-    this.highlights.clear();
++    // replaceMatches diffs the previous ranges. Clearing here would redraw
++    // every matching row twice for each new character.
+     if (!next) {
++      this.highlights.clear();
+       this.isSearching = false;
+       return;
+     }
+@@ -185,6 +187,7 @@
+       if (controller.signal.aborted) return;
+       this.searchController = undefined;
+       runInAction(() => {
++        if (!this.matches.length) this.highlights.clear();
+         this.isSearching = false;
+       });
+       throw error;
+diff --git a/src/shared/ui/git-diff/model/diff-search.test.ts b/src/shared/ui/git-diff/model/diff-search.test.ts
+--- a/src/shared/ui/git-diff/model/diff-search.test.ts
++++ b/src/shared/ui/git-diff/model/diff-search.test.ts
+@@ -60,6 +60,39 @@
+       'second',
+       expect.any(AbortSignal),
+     );
++  });
++
++  it('updates matching rows once and clears immediately on close', async () => {
++    model.registerFiles(owner, [
++      [
++        'file',
++        { path: 'file.ts', lines: [{ rowId: 'row', text: 'alphabet' }] },
++        vi.fn(),
++      ],
++    ]);
++    model.setQuery('alp');
++    await vi.advanceTimersByTimeAsync(16);
++    const changed = vi.fn();
++    const stop = model.highlights.subscribeRow('row', changed);
++    try {
++      model.setQuery('alph');
++      model.setQuery('alpha');
++      expect(changed).not.toHaveBeenCalled();
++      await vi.advanceTimersByTimeAsync(16);
++      expect(changed).toHaveBeenCalledOnce();
++      expect(model.highlights.getRowState('row').ranges).toEqual([
++        { start: 0, end: 5 },
++      ]);
++      model.setQuery('missing');
++      await vi.advanceTimersByTimeAsync(16);
++      expect(model.highlights.getRowState('row').ranges).toEqual([]);
++      model.setQuery('alpha');
++      await vi.advanceTimersByTimeAsync(16);
++      model.onClose();
++      expect(model.highlights.getRowState('row').ranges).toEqual([]);
++    } finally {
++      stop();
++    }
+   });
+
+   it('honors Enter during the initial search and cancels the jump on a new query', async () => {

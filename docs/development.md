@@ -22,6 +22,22 @@ pnpm dev:electron
 pnpm rebuild electron
 ```
 
+## Эксперимент с Wails на Linux
+
+Нужны Go 1.26+, GCC, pkg-config и заголовки GTK 3 и WebKitGTK 4.1. В Ubuntu установите `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev`. Для замеров также нужны `xvfb xauth python3-psutil python3-pil` и установленный Electron.
+
+- `pnpm dev:wails` открывает демо-MR из Vite с горячей перезагрузкой. По умолчанию система выбирает свободный порт. Задать другой можно через `GITHOME_DEMO_PORT`.
+- `pnpm build:wails` собирает React в `experiments/wails/dist` и встраивает его в `release/wails/githome`. Запустите бинарник без переменной `GITHOME_DEMO_PORT`, чтобы открыть встроенную версию. Она использует веб-клиент с ограничениями CORS. Нативных служб Electron в ней нет.
+- `pnpm benchmark:desktop` собирает приложение и запускает обе оболочки по очереди в Xvfb. Для короткой проверки используйте `RUNS=1 pnpm benchmark:desktop`. На стенде с недоступной песочницей Chromium можно явно задать `BENCH_NO_SANDBOX=1` только для изолированного теста на локальных фикстурах.
+
+В каталоге `release/wails/bench-<время>` сохраняются снимки прогрева, исходные замеры `runs.jsonl` и сводка `summary.json`. В сценарии на 5000 файлов `mountedMs` измеряет время до появления кода в DOM. `visibleJumps` показывает, сколько раз код был виден на экране через пять секунд. `jumpMs` вычисляется только по успешным попыткам. Во время теста не пересобирайте приложение и не запускайте другие нагрузочные тесты. [Методика и результаты сравнения](wails-linux.md).
+
+Все три команды замеров поддерживают `ELECTRON_OVERRIDE_DIST_PATH` для выбора каталога Electron. Для сопоставимых результатов используйте одну версию движка. На этом стенде `ELECTRON_OVERRIDE_DIST_PATH="$PWD/release/latency/engine" pnpm benchmark:latency` работает с песочницей. При сборе PSS Linux запрещает читать `smaps_rollup` части дочерних процессов в песочнице. Если получить полную сумму невозможно, замер завершается с ошибкой. Для тестов памяти на этом стенде использовались только локальные фикстуры в Xvfb с явным `BENCH_NO_SANDBOX=1`. Не задавайте эту переменную для обычного запуска.
+
+## Скорость ввода и подсветки в Electron
+
+Команда `pnpm demo:latency after 255` открывает изолированный пример на 255 файлов. Для сравнения исходной и оптимизированной сборок используйте `pnpm benchmark:latency`. С `FIELDS=1` тест проверяет десять полей ввода. Для запуска на GPU под Weston задайте `BENCH_GPU=1`. Нужны две готовые сборки интерфейса из одного тега. [Подготовка сборок, патчи и результаты](review-latency.md).
+
 ## Архитектура интерфейса
 
 Слой `app` собирает рабочее пространство, маршруты и хранилища. Страницы в `pages` объединяют виджеты из `widgets`, пользовательские действия из `features` и сущности GitLab из `entities`. В `shared` находятся клиент GitLab, базовая ViewModel и общие компоненты. Между слайсами используйте их публичный `index.ts` или `index.tsx`.
@@ -164,3 +180,22 @@ Actions секреты `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
 секреты `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`,
 `APPLE_APP_SPECIFIC_PASSWORD` и `APPLE_TEAM_ID`. Electron использует `.zip` и
 `latest-mac.yml`. Windows и Linux используют `latest.yml` и `latest-linux.yml`.
+
+## Сравнение Gio, GPUI и Electron на Linux
+
+[Методика и результаты](native-review.md). Три экспериментальных просмотрщика используют один и тот же набор синтетических MR. Они не требуют настроенного GitLab.
+
+Нужны зависимости проекта, Go 1.26.4, Rust через rustup (версия задана в `experiments/gpui/rust-toolchain.toml`), GCC, pkg-config, X11, EGL и Vulkan. Для Ubuntu установите `build-essential pkg-config libx11-dev libx11-xcb-dev libxcb-xkb-dev libxkbcommon-x11-dev libxcursor-dev libxfixes-dev libegl-dev libwayland-dev libfontconfig-dev libvulkan-dev libssl-dev`. Для замеров также нужны `mesa-vulkan-drivers xvfb xauth python3-xlib python3-psutil python3-pil`.
+
+```sh
+pnpm build:native
+release/native/gio release/native/data/5000.json
+release/native/gpui release/native/data/5000.json
+REVIEW_CASE=5000 pnpm exec electron experiments/electron/main.cjs
+```
+
+Без аргументов `release/native/gio` и `release/native/gpui` открывают `data/255.json` из каталога рядом с программой. Это работает и при запуске из файлового менеджера. При обычном запуске в GNOME обе сборки поддерживают Wayland. Тесты запускаются отдельно в Xvfb через X11.
+
+Доступны наборы `255`, `1000`, `5000` и `lines`. Печатайте часть пути для фильтрации. Enter открывает первое совпадение, Esc сбрасывает фильтр. Поддерживаются выбор файла мышью, колесо и Page Up / Page Down. Для сценария на 5000 файлов End выполняет поиск `file-4999.ts` и переходит к нему.
+
+Команда `pnpm benchmark:native` собирает приложения и запускает 20 повторов после прогрева. Для короткого теста задайте `RUNS=1`. При недоступной системной песочнице Chromium только для локального теста в Xvfb можно задать `BENCH_NO_SANDBOX=1`. В `release/native/<время>` появятся снимки прогрева, журнал приложений, исходные данные `samples.jsonl` и пары значений p50 и p95 в `summary.json`.

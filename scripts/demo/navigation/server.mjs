@@ -11,9 +11,9 @@ const connection = {
 };
 const storage = { activeId: connection.id, items: [connection] };
 
-const server = await createServer({
+export const server = await createServer({
   mode: 'navigation-demo',
-  server: { host: '127.0.0.1', port, strictPort: true },
+  server: { host: '127.0.0.1', port: port || 18433, strictPort: port !== 0 },
   plugins: [{
     name: 'local-navigation-demo',
     enforce: 'pre',
@@ -45,4 +45,4 @@ const server = await createServer({
 });
 
 await server.listen();
-console.log(`GitHome code navigation demo: ${origin}${start}`);
+console.log(`GitHome code navigation demo: http://127.0.0.1:${server.httpServer.address().port}${start}`);
