@@ -1,6 +1,6 @@
 import { createVirtualizer } from '@tanstack/solid-virtual';
 import { useCreateViewModel } from 'mobx-view-model-solid';
-import { createMemo, For, onCleanup, onMount } from 'solid-js';
+import { For, onCleanup, onMount, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { type ChangesFileTreePayload, ChangesFileTreeVM } from '../../model/vm';
 import { FileSearch } from './file-search.solid';
@@ -27,15 +27,8 @@ export function FileList(props: { payload: ChangesFileTreePayload }) {
     paddingEnd: 4,
     overscan: 8,
   });
-  // A search can move a file to a different index. Keep its button mounted
-  // and only update the tree guides and position for retained nodes.
-  const visible = createMemo(() => {
-    const rows = model.rows;
-    return virtualizer.getVirtualItems().flatMap(({ index, start }) => {
-      const row = rows[index];
-      return row ? [{ row, index, start }] : [];
-    });
-  });
+  // Each fixed-height slot can reuse its button and icons when filtering
+  // replaces the visible paths. All actions read the slot's current item.
   onMount(() => {
     const bind = model.getNavRef(virtualizer);
     bind(nav);
@@ -55,52 +48,68 @@ export function FileList(props: { payload: ChangesFileTreePayload }) {
             class="changes-file-tree__items relative"
             style={{ height: `${virtualizer.getTotalSize()}px` }}
           >
-            <For each={visible().map((item) => item.row.node)}>
-              {(node, position) => {
-                const item = () => visible()[position()];
-                const key = item().row.key;
-                return (
-                  <div
-                    class="absolute inset-x-0 top-0"
-                    style={{ transform: `translateY(${item().start}px)` }}
-                  >
-                    {(() => {
-                      if (node.type === 'folder' && node.category) {
-                        const category = node.category;
+            <For each={virtualizer.getVirtualItems()}>
+              {(item) => (
+                <div
+                  class="absolute inset-x-0 top-0"
+                  style={{ transform: `translateY(${item.start}px)` }}
+                >
+                  <Show when={model.rows[item.index]}>
+                    {(row) => {
+                      const node = () => row().node;
+                      const key = () => row().key;
+                      const folder = () => {
+                        const entry = node();
+                        return entry.type === 'folder' ? entry : undefined;
+                      };
+                      const expanded = () => !model.collapsedPaths.has(key());
+                      const toggle = () => model.toggleFolder(key());
+                      const hasDiscussions = () => {
+                        const entry = node();
                         return (
-                          <CategoryRow
-                            category={category}
-                            count={node.fileCount}
-                            expanded={!model.collapsedPaths.has(key)}
-                            hidden={
-                              model.payload.hiddenCategories?.has(category) ??
-                              false
-                            }
-                            onToggleExpanded={() => model.toggleFolder(key)}
-                            onToggleVisibility={() =>
-                              model.payload.onToggleCategory(category)
-                            }
-                          />
+                          entry.type === 'file' &&
+                          model.fileKeysWithDiscussions.has(entry.id)
                         );
-                      }
+                      };
                       return (
-                        <TreeNodeView
-                          node={node}
-                          guides={item().row.guides}
-                          expanded={!model.collapsedPaths.has(key)}
-                          isActive={item().index === model.activeIndex}
-                          hasDiscussions={
-                            node.type === 'file' &&
-                            model.fileKeysWithDiscussions.has(node.id)
+                        <Show
+                          when={folder()?.category}
+                          keyed
+                          fallback={
+                            <TreeNodeView
+                              node={node()}
+                              guides={row().guides}
+                              expanded={expanded()}
+                              isActive={item.index === model.activeIndex}
+                              hasDiscussions={hasDiscussions()}
+                              onToggleFolder={toggle}
+                              onSelectFile={(id) =>
+                                model.payload.onSelectFile(id)
+                              }
+                            />
                           }
-                          onToggleFolder={() => model.toggleFolder(key)}
-                          onSelectFile={(id) => model.payload.onSelectFile(id)}
-                        />
+                        >
+                          {(group) => (
+                            <CategoryRow
+                              category={group}
+                              count={folder()?.fileCount}
+                              expanded={expanded()}
+                              hidden={
+                                model.payload.hiddenCategories?.has(group) ??
+                                false
+                              }
+                              onToggleExpanded={toggle}
+                              onToggleVisibility={() =>
+                                model.payload.onToggleCategory(group)
+                              }
+                            />
+                          )}
+                        </Show>
                       );
-                    })()}
-                  </div>
-                );
-              }}
+                    }}
+                  </Show>
+                </div>
+              )}
             </For>
           </div>
         </nav>

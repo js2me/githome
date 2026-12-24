@@ -3,6 +3,7 @@ import deleted from '@gravity-ui/icons/svgs/circle-minus-fill.svg?inline';
 import added from '@gravity-ui/icons/svgs/circle-plus-fill.svg?inline';
 import comment from '@gravity-ui/icons/svgs/comment.svg?inline';
 import modified from '@gravity-ui/icons/svgs/pencil.svg?inline';
+import { createMemo, Show } from 'solid-js';
 import { getChangesTreeFileDataId } from '@/shared/lib/diff/diff-search';
 import type { ChangesTreeNode } from '@/shared/lib/file-tree/build-changes-tree';
 import { t } from '@/shared/lib/i18n';
@@ -21,11 +22,30 @@ export function TreeNodeView(props: {
   onToggleFolder: () => void;
   onSelectFile: (fileKey: string) => void;
 }) {
-  const { node } = props;
-  const file = node.type === 'file' ? node : null;
-  const group = file?.change.localGroup;
-  const depth = () => props.guides.length;
-  const statusLabel = () => file && t(`review.${file.status}`);
+  const file = createMemo(() =>
+    props.node.type === 'file' ? props.node : undefined,
+  );
+  const group = () => file()?.change.localGroup;
+  const guides = createMemo(() => props.guides, undefined, {
+    equals: (a, b) =>
+      a.length === b.length && a.every((value, index) => value === b[index]),
+  });
+  const depth = () => guides().length;
+  const fileId = () => {
+    const entry = file();
+    return entry && getChangesTreeFileDataId(entry.id);
+  };
+  const title = () => {
+    const local = group();
+    return local
+      ? `${props.node.path} · ${t(`localCopies.${local}`)}`
+      : props.node.path;
+  };
+  const select = () => {
+    const entry = file();
+    if (entry) props.onSelectFile(entry.id);
+    else props.onToggleFolder();
+  };
   return (
     <button
       class="changes-file-tree__row"
@@ -35,17 +55,13 @@ export function TreeNodeView(props: {
       }}
       type="button"
       style={{ '--tree-depth': depth() }}
-      data-changes-file-id={
-        file ? getChangesTreeFileDataId(file.id) : undefined
-      }
-      aria-expanded={file ? undefined : props.expanded}
-      aria-current={(file && props.isActive) || undefined}
-      title={group ? `${node.path} · ${t(`localCopies.${group}`)}` : node.path}
-      onClick={() =>
-        file ? props.onSelectFile(file.id) : props.onToggleFolder()
-      }
+      data-changes-file-id={fileId()}
+      aria-expanded={file() ? undefined : props.expanded}
+      aria-current={(file() && props.isActive) || undefined}
+      title={title()}
+      onClick={select}
     >
-      {props.guides.map(
+      {guides().map(
         (continues, level) =>
           (continues || level === depth() - 1) && (
             <span
@@ -56,47 +72,55 @@ export function TreeNodeView(props: {
           ),
       )}
       <span class="changes-file-tree__row-icon">
-        <FileIcon path={node.path} folder={!file} expanded={props.expanded} />
+        <FileIcon
+          path={props.node.path}
+          folder={!file()}
+          expanded={props.expanded}
+        />
       </span>
-      <span class="changes-file-tree__row-label">{node.name}</span>
-      {group && (
-        <span class="shrink-0 text-fg-muted text-xs">
-          {t(`localCopies.group.${group}`)}
-        </span>
-      )}
-      {file && (
-        <>
-          <span class="changes-file-tree__row-stats">
-            {file.additions > 0 && (
-              <span class="changes-file-tree__stat-added">
-                +{file.additions}
-              </span>
-            )}
-            {file.deletions > 0 && (
-              <span class="changes-file-tree__stat-removed">
-                −{file.deletions}
-              </span>
-            )}
+      <span class="changes-file-tree__row-label">{props.node.name}</span>
+      <Show when={group()} keyed>
+        {(local) => (
+          <span class="shrink-0 text-fg-muted text-xs">
+            {t(`localCopies.group.${local}`)}
           </span>
-          {props.hasDiscussions && (
-            <span
-              class="changes-file-tree__comment-icon"
-              title={t('review.hasComments')}
-              aria-hidden="true"
-            >
-              <Icon src={comment} size={14} />
+        )}
+      </Show>
+      <Show when={file()}>
+        {(entry) => (
+          <>
+            <span class="changes-file-tree__row-stats">
+              {entry().additions > 0 && (
+                <span class="changes-file-tree__stat-added">
+                  +{entry().additions}
+                </span>
+              )}
+              {entry().deletions > 0 && (
+                <span class="changes-file-tree__stat-removed">
+                  −{entry().deletions}
+                </span>
+              )}
             </span>
-          )}
-          <span
-            class={`changes-file-tree__status-icon changes-file-tree__status-icon--${file.status}`}
-            role="img"
-            aria-label={statusLabel() ?? undefined}
-            title={statusLabel() ?? undefined}
-          >
-            <Icon src={icons[file.status]} size={14} />
-          </span>
-        </>
-      )}
+            {props.hasDiscussions && (
+              <span
+                class="changes-file-tree__comment-icon"
+                title={t('review.hasComments')}
+                aria-hidden="true"
+              >
+                <Icon src={comment} size={14} />
+              </span>
+            )}
+            <span
+              class={`changes-file-tree__status-icon changes-file-tree__status-icon--${entry().status}`}
+              role="img"
+              aria-label={t(`review.${entry().status}`)}
+              title={t(`review.${entry().status}`)}
+            >
+              <Icon src={icons[entry().status]} size={14} />
+            </span>
+          </>
+        )}
+      </Show>
     </button>
   );
 }

@@ -1,5 +1,5 @@
 import { computed } from 'mobx';
-import { createMemo } from 'solid-js';
+import { createMemo, createSignal } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import type { VirtualDiffRow } from '@/shared/lib/diff/build-diff-virtual-rows';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
@@ -88,6 +88,10 @@ export function DiffLineRow({
     if (lineKey && canComment())
       selection.handleLineClick(lineKey, event.shiftKey);
   };
+  // Keep the keyboard target mounted. The two SVG paths are only needed
+  // once the action is exposed, or when a discussion is already present.
+  const [showIcon, setShowIcon] = createSignal(false);
+  const revealIcon = () => setShowIcon(true);
   const ai = () => (lineKey ? file.ai : undefined);
   const existing = () => (lineKey ? ai()?.getLineThread(lineKey) : undefined);
   const open = () => !!lineKey && ai()?.lineAnchor?.endKey === lineKey;
@@ -120,6 +124,7 @@ export function DiffLineRow({
       data-diff-row-id={id}
       data-diff-review-unit={unit}
       onMouseEnter={() => {
+        revealIcon();
         if (lineKey && canComment()) selection.handleLineMouseEnter(lineKey);
       }}
     >
@@ -149,16 +154,19 @@ export function DiffLineRow({
             title={aiLabel()}
             aria-label={aiLabel()}
             aria-expanded={open()}
+            onFocus={revealIcon}
             onMouseDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
               if (lineKey) ai()?.toggleLine(lineKey);
             }}
           >
-            <AiAgentIcon
-              className="size-3.5"
-              active={!!(open() ? ai()?.lineThread : existing())?.pending}
-            />
+            {(showIcon() || existing() || open()) && (
+              <AiAgentIcon
+                className="size-3.5"
+                active={!!(open() ? ai()?.lineThread : existing())?.pending}
+              />
+            )}
           </button>
         )}
         {canComment() && (

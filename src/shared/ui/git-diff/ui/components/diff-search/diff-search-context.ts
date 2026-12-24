@@ -24,11 +24,12 @@ export const useDiffSearchRegistration = () => {
 export const useDiffSearchRegistrationOptional = () =>
   useContext(DiffSearchContext);
 
-export const useRowSearchHighlight = (row: () => string | undefined) => {
+export const useRowSearchHighlight = (
+  row: string | undefined | (() => string | undefined),
+) => {
   const store = useContext(DiffSearchContext)?.highlights;
   const [state, setState] = createSignal(EMPTY_ROW_HIGHLIGHT);
-  createRenderEffect(() => {
-    const id = row();
+  const subscribe = (id: string | undefined) => {
     if (!id || !store) {
       setState(EMPTY_ROW_HIGHLIGHT);
       return;
@@ -36,7 +37,10 @@ export const useRowSearchHighlight = (row: () => string | undefined) => {
     const update = () => setState(store.getRowState(id));
     update();
     onCleanup(store.subscriptionFor(id)(update));
-  });
+  };
+  // Header IDs can change on a rename, individual line IDs are immutable.
+  if (typeof row === 'function') createRenderEffect(() => subscribe(row()));
+  else subscribe(row);
   return state;
 };
 
