@@ -1,5 +1,4 @@
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Code, CodePullRequest } from '@/shared/lib/solid/icons';
 import { WorkbenchProjectSidebar } from '@/shared/ui/workbench/ui/components/project-sidebar';
 import type { GithubRepositoryModel } from '../../../../model/github/repository';
@@ -8,25 +7,28 @@ export const GithubRepositoryNavigation = ({
 }: {
   model: GithubRepositoryModel;
 }) => {
-  const repository = derived(() => model.scope?.repository);
   return (
     <>
       {(() => {
-        if (!repository.value) return null;
-        const [owner, repo] = repository.value.split('/');
+        if (!model.scope?.repository) return null;
+        const [owner, repo] = model.scope.repository.split('/');
         const sections = [
           {
             label: t('forge.pullRequests'),
             icon: CodePullRequest,
             current: !model.isFiles,
-            href: model.parent.resourceHref(repository.value, null),
+            href: model.parent.resourceHref(model.scope?.repository, null),
             open: () => model.setView('pulls'),
           },
           {
             label: t('common.files'),
             icon: Code,
             current: model.isFiles,
-            href: model.parent.resourceHref(repository.value, null, 'files'),
+            href: model.parent.resourceHref(
+              model.scope?.repository,
+              null,
+              'files',
+            ),
             open: () => model.setView('files'),
           },
         ] as const;

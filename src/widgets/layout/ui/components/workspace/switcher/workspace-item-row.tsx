@@ -1,3 +1,4 @@
+import { createMemo } from 'solid-js';
 import {
   activeWorkspaceTabId,
   dismissWorkspaceTab,
@@ -11,53 +12,51 @@ import {
 } from '@/features/workspace-navigation/model/workspace-tab';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { CircleExclamation, Code, Timeline } from '@/shared/lib/solid/icons';
 import type { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
 import { workspaceTabTitle } from '../../../../model/workspace/workspace-tab-title';
 import { CloseIcon } from '../../close-icon';
 import { WorkspaceMrStatuses } from './workspace-mr-statuses';
 import { WorkspaceTabIcon } from './workspace-tab-icon';
-export const WorkspaceItemRow = function WorkspaceItemRow(_props: {
+export const WorkspaceItemRow = function WorkspaceItemRow(props: {
   item: WorkspaceTab;
   details?: string;
   model: WorkspacePickerVM;
   onClose: () => void;
 }) {
-  const model = _props.model;
-  const isList = derived(() => _props.details !== undefined);
-  const TreeIcon = isPipelinesNavItem(_props.item)
+  const model = props.model;
+  const isList = () => props.details !== undefined;
+  const TreeIcon = isPipelinesNavItem(props.item)
     ? Timeline
-    : isFilesNavItem(_props.item)
+    : isFilesNavItem(props.item)
       ? Code
-      : isIssueNavItem(_props.item)
+      : isIssueNavItem(props.item)
         ? CircleExclamation
         : null;
-  const isActive = derived(
-    () => activeWorkspaceTabId(model.globals) === _props.item.id,
+  const isActive = createMemo(
+    () => activeWorkspaceTabId(model.globals) === props.item.id,
   );
 
-  const title = derived(() => workspaceTabTitle(_props.item));
-  const accounts = derived(
-    () => model.globals.stores.settings.connectionOptions,
-  );
-  const account = derived(() =>
-    accounts.value.length > 1
-      ? accounts.value.find(({ id }) => id === _props.item.payload.connectionId)
-          ?.label
+  const title = createMemo(() => workspaceTabTitle(props.item));
+
+  const account = createMemo(() =>
+    model.globals.stores.settings.connectionOptions.length > 1
+      ? model.globals.stores.settings.connectionOptions.find(
+          ({ id }) => id === props.item.payload.connectionId,
+        )?.label
       : undefined,
   );
-  const label = derived(() =>
-    isForgeWorkspaceTab(_props.item)
-      ? `${_props.item.payload.owner}/${_props.item.payload.repo} · ${title.value}`
-      : title.value,
+  const label = createMemo(() =>
+    isForgeWorkspaceTab(props.item)
+      ? `${props.item.payload.owner}/${props.item.payload.repo} · ${title()}`
+      : title(),
   );
   return (
     <li
       data-workbench-row
       class={cn(
         'group flex min-w-0 items-center rounded-lg transition',
-        isActive.value
+        isActive()
           ? 'bg-[var(--glass-selected)] text-[var(--glass-accent)]'
           : 'text-fg-default hover:bg-[var(--glass-hover)]',
       )}
@@ -66,21 +65,19 @@ export const WorkspaceItemRow = function WorkspaceItemRow(_props: {
         class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2"
         data-workbench-option="tab"
         type="button"
-        title={
-          account.value ? `${label.value} · ${account.value}` : label.value
-        }
-        aria-current={isActive.value ? 'page' : undefined}
+        title={account() ? `${label()} · ${account()}` : label()}
+        aria-current={isActive() ? 'page' : undefined}
         onClick={() => {
-          _props.onClose();
-          selectWorkspaceTab(model.globals, _props.item);
+          props.onClose();
+          selectWorkspaceTab(model.globals, props.item);
         }}
       >
-        {isList.value ? (
+        {isList() ? (
           <WorkspaceTabIcon
-            item={_props.item}
+            item={props.item}
             agentBusy={
-              isMergeRequestNavItem(_props.item) &&
-              model.globals.navigation.mergeRequests.isChatBusy(_props.item.id)
+              isMergeRequestNavItem(props.item) &&
+              model.globals.navigation.mergeRequests.isChatBusy(props.item.id)
             }
           />
         ) : (
@@ -90,16 +87,16 @@ export const WorkspaceItemRow = function WorkspaceItemRow(_props: {
         )}
         <span class="workspace-tree-label contents">
           <span class="workspace-tree-title min-w-0 flex-1 truncate">
-            {isList.value ? title.value : label.value}
+            {isList() ? title() : label()}
           </span>
-          {_props.details && (
-            <span class="workspace-tab-details">{_props.details}</span>
+          {props.details && (
+            <span class="workspace-tab-details">{props.details}</span>
           )}
-          {isMergeRequestNavItem(_props.item) && (
+          {isMergeRequestNavItem(props.item) && (
             <WorkspaceMrStatuses
-              compact={isList.value}
-              status={_props.item.payload.status}
-              review={model.reviewFor(_props.item)}
+              compact={isList()}
+              status={props.item.payload.status}
+              review={model.reviewFor(props.item)}
             />
           )}
         </span>
@@ -108,11 +105,11 @@ export const WorkspaceItemRow = function WorkspaceItemRow(_props: {
         class="mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-fg-muted transition hover:bg-black/5 hover:text-fg-default focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 dark:hover:bg-white/10"
         type="button"
         aria-label={t('navigation.close', {
-          v1: title.value,
+          v1: title(),
         })}
         title={t('navigation.closeItem')}
         onClick={() => {
-          dismissWorkspaceTab(model.globals, _props.item);
+          dismissWorkspaceTab(model.globals, props.item);
         }}
       >
         <CloseIcon />

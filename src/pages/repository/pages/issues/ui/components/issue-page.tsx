@@ -1,27 +1,26 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { For } from 'solid-js';
+import { createMemo, For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../../model/vm';
 import { IssueDetail } from './detail/issue-detail';
 import '../issues.css';
 export const IssuePage = function IssuePage() {
   const { globals: workspace } = useViewModel<RepositoryPageVM>();
-  const connection = derived(() => workspace.stores.settings.activeConnection);
-  const projectId = derived(() =>
+
+  const projectId = createMemo(() =>
     Number(workspace.routes.issue.params?.projectId),
   );
-  const issueIid = derived(() =>
+  const issueIid = createMemo(() =>
     Number(workspace.routes.issue.params?.issueIid),
   );
   return (
     <>
       {(() => {
-        if (!connection.value)
+        if (!workspace.stores.settings.activeConnection)
           return <StatusMessage>{t('common.connectToGitlab')}</StatusMessage>;
         if (
-          ![projectId.value, issueIid.value].every(
+          ![projectId(), issueIid()].every(
             (id) => Number.isSafeInteger(id) && id > 0,
           )
         )
@@ -31,17 +30,17 @@ export const IssuePage = function IssuePage() {
         return (
           <For
             each={[
-              `${connection.value.id}/${projectId.value}/${issueIid.value}`,
+              `${workspace.stores.settings.activeConnection.id}/${projectId()}/${issueIid()}`,
             ]}
           >
             {() => (
               <IssueDetail
                 scope={{
                   workspace,
-                  connection: connection.value!,
-                  projectId: projectId.value,
+                  connection: workspace.stores.settings.activeConnection!,
+                  projectId: projectId(),
                 }}
-                iid={issueIid.value}
+                iid={issueIid()}
               />
             )}
           </For>

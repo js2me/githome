@@ -1,6 +1,7 @@
+import { Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { Popup } from '@/shared/ui/popup/ui';
 import type { FilesPageVM } from '../../model/vm';
@@ -9,11 +10,8 @@ import { CommitsVirtualList } from './commits-virtual-list/commits-virtual-list'
 const pickerButtonClassName =
   'glass-control inline-flex min-h-11 max-w-[min(100vw-12rem,320px)] items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-semibold lg:min-h-0';
 export const CommitPicker = ({ model }: { model: FilesPageVM }) => {
-  const sha = derived(
-    () =>
-      model.commitsModel.selectedCommitSha ??
-      model.commitsModel.activeCommit?.id,
-  );
+  const sha = () =>
+    model.commitsModel.selectedCommitSha ?? model.commitsModel.activeCommit?.id;
   return (
     <div class="inline-flex flex-wrap items-center gap-1.5">
       <Popup
@@ -97,14 +95,16 @@ export const CommitPicker = ({ model }: { model: FilesPageVM }) => {
           )}
         </Popup.Panel>
       </Popup>
-      {sha.value && (
-        <CommitFilesLink
-          sha={sha.value}
-          label={model.commitsModel.activeCommit?.short_id}
-          href={model.commitFilesHref(sha.value)}
-          className="text-sm"
-        />
-      )}
+      <Show when={sha()}>
+        {(commitSha) => (
+          <CommitFilesLink
+            sha={commitSha()}
+            label={model.commitsModel.activeCommit?.short_id}
+            href={model.commitFilesHref(commitSha())}
+            className="text-sm"
+          />
+        )}
+      </Show>
     </div>
   );
 };

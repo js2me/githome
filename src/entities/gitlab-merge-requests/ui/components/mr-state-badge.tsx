@@ -1,6 +1,5 @@
-import { mergeProps } from 'solid-js';
+import { createMemo, mergeProps } from 'solid-js';
 import { cva, type VariantProps } from 'yummies/css';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   getMergeRequestState,
   getMergeRequestStateLabel,
@@ -45,25 +44,25 @@ export const getMrStateBadgeState = (state: string): MrStateBadgeState => {
   }
   return 'draft';
 };
-export const MrStateBadge = (_props: {
+export const MrStateBadge = (props: {
   mergeRequest: MergeRequestStateSource;
   size?: NonNullable<VariantProps<typeof mrStateBadgeVariants>['size']>;
 }) => {
-  const _values = mergeProps(
+  const values = mergeProps(
     {
       size: 'sm' as const,
     },
-    _props,
+    props,
   );
-  const stateKey = derived(() => getMergeRequestState(_values.mergeRequest));
+  const stateKey = createMemo(() => getMergeRequestState(values.mergeRequest));
   return (
     <span
       class={mrStateBadgeVariants({
-        state: getMrStateBadgeState(stateKey.value),
-        size: _values.size,
+        state: getMrStateBadgeState(stateKey()),
+        size: values.size,
       })}
     >
-      {getMergeRequestStateLabel(stateKey.value)}
+      {getMergeRequestStateLabel(stateKey())}
     </span>
   );
 };

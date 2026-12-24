@@ -1,6 +1,6 @@
+import { createMemo } from 'solid-js';
 import type { ProjectEnvironment } from '@/shared/api/gitlab/endpoints/environments/types';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Link } from '@/shared/ui/route-link/ui';
 import type {
   EnvironmentOperation,
@@ -9,30 +9,28 @@ import type {
 import { DeploymentPreview } from './deployment-preview';
 import { EnvironmentActions } from './environment-actions';
 import { environmentLink } from './style';
-export const EnvironmentRow = (_props: {
+export const EnvironmentRow = (props: {
   item: ProjectEnvironment;
   model: EnvironmentsPageVM;
   open: (operation: EnvironmentOperation) => void;
 }) => {
-  const model = _props.model;
-  const tier = derived(
-    () =>
-      _props.item.last_deployment?.tier_in_yaml ??
-      (_props.item.tier === 'other' ? undefined : _props.item.tier),
-  );
-  const deployments = derived(() => [
+  const model = props.model;
+  const tier = () =>
+    props.item.last_deployment?.tier_in_yaml ??
+    (props.item.tier === 'other' ? undefined : props.item.tier);
+  const deployments = createMemo(() => [
     ...new Map(
-      [_props.item.upcoming_deployment, _props.item.last_deployment].flatMap(
+      [props.item.upcoming_deployment, props.item.last_deployment].flatMap(
         (deployment) =>
           deployment ? [[deployment.id, deployment] as const] : [],
       ),
     ).values(),
   ]);
-  const label = derived(() =>
+  const label = createMemo(() =>
     model.folder
-      ? _props.item.name_without_type ||
-        _props.item.name.slice(model.folder.length + 1)
-      : _props.item.name,
+      ? props.item.name_without_type ||
+        props.item.name.slice(model.folder.length + 1)
+      : props.item.name,
   );
   return (
     <tr>
@@ -40,21 +38,21 @@ export const EnvironmentRow = (_props: {
         <div class="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
           <Link
             className={environmentLink}
-            href={model.environmentHref(_props.item.id)}
-            title={_props.item.name}
+            href={model.environmentHref(props.item.id)}
+            title={props.item.name}
           >
-            {label.value}
+            {label()}
           </Link>
-          {tier.value && <code class="environments-badge">{tier.value}</code>}
+          {tier() && <code class="environments-badge">{tier()}</code>}
         </div>
       </td>
       <td>
-        {deployments.value.length ? (
+        {deployments().length ? (
           <ol class="environments-timeline list-none">
-            {deployments.value.map((deployment) => (
+            {deployments().map((deployment) => (
               <DeploymentPreview
                 item={deployment}
-                environmentId={_props.item.id}
+                environmentId={props.item.id}
                 model={model}
               />
             ))}
@@ -64,11 +62,7 @@ export const EnvironmentRow = (_props: {
         )}
       </td>
       <td>
-        <EnvironmentActions
-          item={_props.item}
-          model={model}
-          open={_props.open}
-        />
+        <EnvironmentActions item={props.item} model={model} open={props.open} />
       </td>
     </tr>
   );

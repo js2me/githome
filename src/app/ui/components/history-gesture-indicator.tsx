@@ -1,5 +1,4 @@
 import type { JSX } from 'solid-js';
-import { derived } from '@/shared/lib/solid/dom';
 import { ArrowLeft, ArrowRight } from '@/shared/lib/solid/icons';
 import type { HistoryGestureFeedback } from '../../model/history-gesture-feedback';
 import './history-gesture-indicator.css';
@@ -8,12 +7,11 @@ export const HistoryGestureIndicator = ({
 }: {
   model: HistoryGestureFeedback;
 }) => {
-  const preview = derived(() => model.preview);
   return (
     <>
       {(() => {
-        if (!preview.value) return null;
-        const { direction, progress, committed } = preview.value;
+        if (!model.preview) return null;
+        const { direction, progress, committed } = model.preview;
         const Icon = direction === -1 ? ArrowLeft : ArrowRight;
         return (
           <div

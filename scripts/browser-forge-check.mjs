@@ -150,6 +150,7 @@ try {
       response = { ...pull, number: 8, title: 'Second review', html_url: link.replace(/7$/, '8'), head: { ref: 'second' } };
     }
     else if (github && path === `${pullsPath}/8/requested_reviewers`) response = { users: [], teams: [] };
+    else if (github && request.method() === 'GET' && /^\/repos\/octo\/demo\/pulls\/8\/(commits|files|comments|reviews)$/.test(path)) response = [];
     else if (github && /^\/repos\/octo\/demo\/issues\/8\/(comments|reactions)$/.test(path)) response = [];
     else if (github && path === '/search/issues') {
       response = { items: [{ number: 7, title: 'Inbox pull request', repository_url: 'https://api.github.com/repos/octo/demo' }] };

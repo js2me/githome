@@ -1,9 +1,8 @@
-import { For, type JSX } from 'solid-js';
+import { createMemo, For, type JSX, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import type { MergeRequestStateSource } from '@/entities/gitlab-merge-requests/model/state';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   ArrowRight,
   ArrowUpRightFromSquare,
@@ -70,7 +69,7 @@ interface JiraLinks {
     url: string;
   }[];
 }
-export const RequestHeader = function RequestHeader(_props: {
+export const RequestHeader = function RequestHeader(props: {
   mergeRequest: RequestHeaderData;
   isMerging?: boolean;
   provider: 'GitHub' | 'GitLab';
@@ -82,68 +81,64 @@ export const RequestHeader = function RequestHeader(_props: {
   reactions?: JSX.Element;
   diffStats?: JSX.Element;
 }) {
-  const mr = derived(() => _props.mergeRequest);
-  const author = derived(
-    () => mr.value.author?.name || mr.value.author?.username,
+  const author = () =>
+    props.mergeRequest.author?.name || props.mergeRequest.author?.username;
+  const assignees = createMemo(() =>
+    props.mergeRequest.assignees?.filter((user) => user.name || user.username),
   );
-  const assignees = derived(() =>
-    mr.value.assignees?.filter((user) => user.name || user.username),
-  );
-  const blocked = derived(
-    () =>
-      mr.value.has_conflicts || mr.value.merge_status === 'cannot_be_merged',
-  );
-  const mergeLabel = derived(() =>
-    mr.value.has_conflicts
+  const blocked = () =>
+    props.mergeRequest.has_conflicts ||
+    props.mergeRequest.merge_status === 'cannot_be_merged';
+  const mergeLabel = createMemo(() =>
+    props.mergeRequest.has_conflicts
       ? t('review.hasConflicts')
-      : mr.value.merge_status &&
-        (mergeStates[mr.value.merge_status] ??
-          mr.value.merge_status.replaceAll('_', ' ')),
+      : props.mergeRequest.merge_status &&
+        (mergeStates[props.mergeRequest.merge_status] ??
+          props.mergeRequest.merge_status.replaceAll('_', ' ')),
   );
   const getMergeIcon = () =>
-    blocked.value
+    blocked()
       ? TriangleExclamation
-      : mr.value.merge_status === 'can_be_merged'
+      : props.mergeRequest.merge_status === 'can_be_merged'
         ? CircleCheck
         : Clock;
-  const toolbarReactions = derived(() =>
-    _props.provider === 'GitLab' ? _props.reactions : null,
-  );
-  const toolbar = derived(() =>
-    toolbarReactions.value ||
-    _props.actions ||
-    _props.trailingActions ||
-    mr.value.web_url ? (
+  const toolbarReactions = () =>
+    props.provider === 'GitLab' ? props.reactions : null;
+  const toolbar = createMemo(() =>
+    toolbarReactions() ||
+    props.actions ||
+    props.trailingActions ||
+    props.mergeRequest.web_url ? (
       <div class="flex max-w-full flex-wrap items-center gap-1.5">
-        {toolbarReactions.value && (
-          <div class="me-2.5 min-w-0">{toolbarReactions.value}</div>
+        {toolbarReactions() && (
+          <div class="me-2.5 min-w-0">{toolbarReactions()}</div>
         )}
-        {_props.actions}
-        {mr.value.web_url && (
-          <For each={[mr.value.web_url]}>
+        {props.actions}
+        {props.mergeRequest.web_url && (
+          <For each={[props.mergeRequest.web_url]}>
             {() => (
               <CopyControl
-                value={mr.value.web_url!}
+                value={props.mergeRequest.web_url!}
                 label={t('review.copyMergeRequestLink')}
-                showLabel={_props.provider === 'GitLab'}
+                showLabel={props.provider === 'GitLab'}
               />
             )}
           </For>
         )}
-        {_props.provider === 'GitHub' && mr.value.web_url && (
+        {props.provider === 'GitHub' && props.mergeRequest.web_url && (
           <a
             class={cn(actionClass, 'no-underline')}
-            href={mr.value.web_url}
+            href={props.mergeRequest.web_url}
             target="_blank"
             rel="noreferrer"
             aria-label={t('forge.openOnProvider')}
             title={t('forge.openOnProvider')}
           >
-            <span class="sr-only @xs:not-sr-only">{_props.provider}</span>
+            <span class="sr-only @xs:not-sr-only">{props.provider}</span>
             <ArrowUpRightFromSquare aria-hidden="true" width={14} height={14} />
           </a>
         )}
-        {_props.trailingActions}
+        {props.trailingActions}
       </div>
     ) : null,
   );
@@ -153,22 +148,22 @@ export const RequestHeader = function RequestHeader(_props: {
       class="@container min-w-0"
     >
       <MergeRequestTitle
-        mergeRequest={mr.value}
-        isMerging={_props.isMerging}
+        mergeRequest={props.mergeRequest}
+        isMerging={props.isMerging}
         beforeTitle={
-          _props.provider === 'GitHub' && (
+          props.provider === 'GitHub' && (
             <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <div class="flex min-w-0 max-w-full items-center gap-2 text-fg-muted text-xs">
-                {_props.projectPath}
+                {props.projectPath}
                 <span class="shrink-0 rounded-md border border-border-default px-1.5 py-0.5 font-medium font-mono text-fg-muted">
-                  #{mr.value.iid}
+                  #{props.mergeRequest.iid}
                 </span>
               </div>
-              {toolbar.value}
+              {toolbar()}
             </div>
           )
         }
-        afterBranches={_props.provider === 'GitLab' && toolbar.value}
+        afterBranches={props.provider === 'GitLab' && toolbar()}
         branches={
           <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <div class="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border-default bg-canvas-default/75 p-1 @md:ps-2 text-fg-muted">
@@ -178,11 +173,11 @@ export const RequestHeader = function RequestHeader(_props: {
                 height={15}
                 className="@md:block hidden shrink-0"
               />
-              <For each={[`source-${mr.value.source_branch}`]}>
+              <For each={[`source-${props.mergeRequest.source_branch}`]}>
                 {() => (
                   <CopyControl
                     branch="source"
-                    value={mr.value.source_branch}
+                    value={props.mergeRequest.source_branch}
                     label={t('review.copySourceBranch')}
                   />
                 )}
@@ -193,18 +188,18 @@ export const RequestHeader = function RequestHeader(_props: {
                 height={14}
                 className="shrink-0 text-fg-link"
               />
-              <For each={[`target-${mr.value.target_branch}`]}>
+              <For each={[`target-${props.mergeRequest.target_branch}`]}>
                 {() => (
                   <CopyControl
                     branch="target"
-                    value={mr.value.target_branch}
+                    value={props.mergeRequest.target_branch}
                     label={t('review.copyTargetBranch')}
                   />
                 )}
               </For>
             </div>
-            {_props.branchActions}
-            {_props.jira?.branchIssues.map(({ key, url }) => (
+            {props.branchActions}
+            {props.jira?.branchIssues.map(({ key, url }) => (
               <a
                 class="inline-flex items-center gap-1 rounded-sm font-medium text-fg-link text-xs underline underline-offset-2"
                 href={url}
@@ -222,15 +217,15 @@ export const RequestHeader = function RequestHeader(_props: {
                 />
               </a>
             ))}
-            {mr.value.state === 'opened' &&
-              !_props.isMerging &&
-              mergeLabel.value && (
+            {props.mergeRequest.state === 'opened' &&
+              !props.isMerging &&
+              mergeLabel() && (
                 <span
                   class={cn(
                     'inline-flex max-w-full items-center gap-1.5 rounded-full bg-current/10 px-2 py-1 font-medium text-xs',
-                    blocked.value
+                    blocked()
                       ? 'text-[var(--color-danger-fg)]'
-                      : mr.value.merge_status === 'can_be_merged'
+                      : props.mergeRequest.merge_status === 'can_be_merged'
                         ? 'text-[var(--color-success-fg)]'
                         : 'text-fg-muted',
                   )}
@@ -242,13 +237,13 @@ export const RequestHeader = function RequestHeader(_props: {
                     height={15}
                     className="shrink-0"
                   />
-                  {mergeLabel.value}
+                  {mergeLabel()}
                 </span>
               )}
           </div>
         }
       >
-        {_props.jira?.titleParts.map(({ text, key, url }) =>
+        {props.jira?.titleParts.map(({ text, key, url }) =>
           key && url ? (
             <a
               class="rounded-sm text-fg-link underline decoration-1 underline-offset-4 hover:decoration-2"
@@ -264,37 +259,41 @@ export const RequestHeader = function RequestHeader(_props: {
           ) : (
             text
           ),
-        ) ?? mr.value.title}
+        ) ?? props.mergeRequest.title}
       </MergeRequestTitle>
 
       <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 pb-1">
         <div class="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-fg-muted text-xs">
           <div class="flex min-w-0 items-center gap-2">
-            {author.value && (
-              <GitlabAvatar
-                className="size-5 shrink-0 rounded-md object-cover"
-                avatarUrl={mr.value.author?.avatar_url}
-                name={author.value}
-              />
-            )}
-            <div class="min-w-0">
-              {author.value && (
-                <GitlabUserPopover
-                  className="font-medium text-fg-default [overflow-wrap:anywhere]"
-                  user={mr.value.author}
-                >
-                  {author.value}
-                </GitlabUserPopover>
+            <Show when={author()}>
+              {(name) => (
+                <GitlabAvatar
+                  className="size-5 shrink-0 rounded-md object-cover"
+                  avatarUrl={props.mergeRequest.author?.avatar_url}
+                  name={name()}
+                />
               )}
-              {mr.value.created_at && (
+            </Show>
+            <div class="min-w-0">
+              <Show when={author()}>
+                {(name) => (
+                  <GitlabUserPopover
+                    className="font-medium text-fg-default [overflow-wrap:anywhere]"
+                    user={props.mergeRequest.author}
+                  >
+                    {name()}
+                  </GitlabUserPopover>
+                )}
+              </Show>
+              {props.mergeRequest.created_at && (
                 <div>
                   {t('review.created')}{' '}
-                  <Timestamp value={mr.value.created_at} />
+                  <Timestamp value={props.mergeRequest.created_at} />
                 </div>
               )}
             </div>
           </div>
-          {Boolean(assignees.value?.length) && (
+          {Boolean(assignees()?.length) && (
             <div
               class="inline-flex max-w-full items-center gap-1.5"
               title={t('review.assignees')}
@@ -307,12 +306,12 @@ export const RequestHeader = function RequestHeader(_props: {
               />
               <span class="min-w-0">
                 <span class="block">
-                  {assignees.value?.length === 1
+                  {assignees()?.length === 1
                     ? t('review.assignee')
                     : t('review.assignees')}
                 </span>
                 <span class="font-medium text-fg-default [overflow-wrap:anywhere]">
-                  {assignees.value?.map((user, index) => (
+                  {assignees()?.map((user, index) => (
                     <>
                       {index > 0 && ', '}
                       <GitlabUserPopover user={user}>
@@ -324,9 +323,9 @@ export const RequestHeader = function RequestHeader(_props: {
               </span>
             </div>
           )}
-          {_props.diffStats}
+          {props.diffStats}
         </div>
-        {_props.provider === 'GitHub' && _props.reactions}
+        {props.provider === 'GitHub' && props.reactions}
       </div>
     </header>
   );

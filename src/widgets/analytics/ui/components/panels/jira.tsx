@@ -1,10 +1,10 @@
 import type { JSX } from 'solid-js';
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { formatNumber, formatPercent } from '../../../model/format';
 import type { AnalyticsDashboardVM } from '../../../model/vm';
 export const AnalyticsJira = ({ model }: { model: AnalyticsDashboardVM }) => {
-  const segments = derived(
+  const segments = createMemo(
     () =>
       [
         {
@@ -43,7 +43,7 @@ export const AnalyticsJira = ({ model }: { model: AnalyticsDashboardVM }) => {
         </div>
       </div>
       <div class="analytics-jira-legend">
-        {segments.value.map(({ key, title, count }) => (
+        {segments().map(({ key, title, count }) => (
           <button
             type="button"
             disabled={!model.jiraCoverage.total && model.jira !== key}

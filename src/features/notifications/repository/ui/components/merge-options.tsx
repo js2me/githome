@@ -4,25 +4,23 @@ import {
   reviewEvents,
 } from '@/entities/notifications/model/subscription';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import type { RepositoryNotificationsVM } from '../../model/vm';
 export const MergeOptions = ({
   model,
 }: {
   model: RepositoryNotificationsVM;
 }) => {
-  const item = derived(() => model.subscription);
   return (
     <>
       {(() => {
-        if (!item.value) return null;
+        if (!model.subscription) return null;
         return (
           <div class="glass-panel divide-y divide-border-default rounded-xl">
             <label class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 font-semibold">
               {t('notifications.mrScope')}
               <select
                 class="glass-input max-w-full rounded-lg px-3 py-2 font-normal"
-                value={item.value.scope}
+                value={model.subscription.scope}
                 onChange={(e) =>
                   model.setScope(e.currentTarget.value as MergeScope)
                 }
@@ -50,7 +48,7 @@ export const MergeOptions = ({
                       <input
                         type="checkbox"
                         class="size-4 shrink-0 accent-brand"
-                        checked={item.value!.events.includes(event)}
+                        checked={model.subscription!.events.includes(event)}
                         onChange={() => model.toggleEvent(event)}
                       />
                       {t(`notifications.${event}`)}

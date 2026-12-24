@@ -2,7 +2,6 @@ import { withViewModel } from 'mobx-view-model-solid';
 import { GitLabReviewRows } from '@/entities/gitlab-merge-requests';
 import { PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { CodePullRequest, Timeline } from '@/shared/lib/solid/icons';
 import { RecentActivityVM } from '../../../model/recent-activity';
 import { ActivityCard } from './activity-card';
@@ -10,36 +9,32 @@ import { ActivityCard } from './activity-card';
 const rowClass =
   'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2.5 text-left text-sm hover:bg-[var(--glass-hover)]';
 export const RecentActivity = withViewModel(RecentActivityVM, ({ model }) => {
-  const mergeRequests = derived(() => model.mergeRequestRows);
-  const pipelines = derived(() => model.pipelines.data ?? []);
-  const mergeRequestError = derived(
-    () => !mergeRequests.value.length && model.mergeRequests.isError,
-  );
-  const pipelineError = derived(
-    () => !pipelines.value.length && model.pipelines.isError,
-  );
+  const pipelines = () => model.pipelines.data ?? [];
+  const mergeRequestError = () =>
+    !model.mergeRequestRows.length && model.mergeRequests.isError;
+  const pipelineError = () => !pipelines().length && model.pipelines.isError;
   return (
     <aside class="grid min-w-0 gap-4">
       <ActivityCard
         title={t('repository.openMergeRequests')}
         icon={CodePullRequest}
         onMore={model.openMergeRequests}
-        isError={mergeRequestError.value}
+        isError={mergeRequestError()}
         listClassName="[container-type:inline-size]"
         status={
-          mergeRequests.value.length
+          model.mergeRequestRows.length
             ? undefined
             : t(
                 model.mergeRequests.isPending
                   ? 'home.loadingMergeRequests'
-                  : mergeRequestError.value
+                  : mergeRequestError()
                     ? 'review.couldNotLoadMergeRequests'
                     : 'review.noOpenMergeRequestsYet',
               )
         }
       >
         <GitLabReviewRows
-          rows={mergeRequests.value}
+          rows={model.mergeRequestRows}
           onSelect={model.openMergeRequest}
         />
       </ActivityCard>
@@ -47,20 +42,20 @@ export const RecentActivity = withViewModel(RecentActivityVM, ({ model }) => {
         title={t('repository.latestPipelines')}
         icon={Timeline}
         onMore={model.openPipelines}
-        isError={pipelineError.value}
+        isError={pipelineError()}
         status={
-          pipelines.value.length
+          pipelines().length
             ? undefined
             : t(
                 model.pipelines.isPending
                   ? 'pipelines.loadingPipelines'
-                  : pipelineError.value
+                  : pipelineError()
                     ? 'pipelines.couldNotLoadPipelines'
                     : 'pipelines.thisProjectHasNoPipelinesYet',
               )
         }
       >
-        {pipelines.value.map((pipeline) => (
+        {pipelines().map((pipeline) => (
           <li>
             <button
               type="button"

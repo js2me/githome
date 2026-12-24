@@ -1,6 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ChevronLeft } from '@/shared/lib/solid/icons';
 import { formatTestDuration } from '../../../model/test-reports/report-view';
 import { PipelineTestsVM } from '../../../model/test-reports/tests-view';
@@ -10,11 +9,9 @@ import './test-reports.css';
 export const PipelineTests = withPropsViewModel(
   PipelineTestsVM,
   ({ model }) => {
-    const data = derived(() => model.payload.summary.data);
-    const hasContent = derived(
-      () =>
-        data.value && (data.value.test_suites.length > 0 || model.showCases),
-    );
+    const hasContent = () =>
+      model.payload.summary.data &&
+      (model.payload.summary.data.test_suites.length > 0 || model.showCases);
     return (
       <div class="pipeline-test-report space-y-3">
         {model.failedQuery && (
@@ -39,15 +36,15 @@ export const PipelineTests = withPropsViewModel(
             {t('common.loading')}
           </p>
         )}
-        {data.value?.total.suite_error && (
+        {model.payload.summary.data?.total.suite_error && (
           <p role="alert" class="text-[var(--color-danger-fg)] text-sm">
-            {data.value.total.suite_error}
+            {model.payload.summary.data.total.suite_error}
           </p>
         )}
-        {data.value && !hasContent.value && (
+        {model.payload.summary.data && !hasContent() && (
           <p class="text-fg-muted text-sm">{t('pipelines.testsNoReport')}</p>
         )}
-        {hasContent.value && (
+        {hasContent() && (
           <>
             <div class="flex flex-wrap items-center gap-2">
               {model.suiteName !== null && (

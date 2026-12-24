@@ -1,7 +1,6 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   BarsAscendingAlignLeftArrowUp,
   BarsDescendingAlignLeftArrowDown,
@@ -26,12 +25,10 @@ const columns = [
 export const DeploymentHistory = withPropsViewModel(
   DeploymentHistoryVM,
   ({ model }) => {
-    const rows = derived(() => model.history.data?.items);
-    const base = derived(() =>
-      normalizeGitlabBaseUrl(model.target.connection.gitlabUrl),
-    );
-    const ascending = derived(() => model.direction === 'asc');
-    const Direction = ascending.value
+    const base = () =>
+      normalizeGitlabBaseUrl(model.target.connection.gitlabUrl);
+    const ascending = () => model.direction === 'asc';
+    const Direction = ascending()
       ? BarsAscendingAlignLeftArrowUp
       : BarsDescendingAlignLeftArrowDown;
     return (
@@ -60,7 +57,7 @@ export const DeploymentHistory = withPropsViewModel(
               type="button"
               disabled={model.pending}
               aria-label={t(
-                ascending.value
+                ascending()
                   ? 'environments.sortAscending'
                   : 'environments.sortDescending',
               )}
@@ -132,7 +129,7 @@ export const DeploymentHistory = withPropsViewModel(
             </button>
           </div>
         )}
-        {rows.value?.length ? (
+        {model.history.data?.items?.length ? (
           <div
             class="deployment-table-scroll"
             tabIndex={0}
@@ -151,14 +148,14 @@ export const DeploymentHistory = withPropsViewModel(
                 </tr>
               </thead>
               <tbody>
-                {rows.value.map((item) => (
-                  <HistoryRow item={item} base={base.value} model={model} />
+                {model.history.data?.items.map((item) => (
+                  <HistoryRow item={item} base={base()} model={model} />
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          rows.value &&
+          model.history.data?.items &&
           !model.history.error && (
             <StatusMessage>{t('environments.empty')}</StatusMessage>
           )

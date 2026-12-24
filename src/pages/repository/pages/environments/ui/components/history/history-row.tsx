@@ -1,7 +1,7 @@
+import { createMemo } from 'solid-js';
 import { PipelineStatus } from '@/entities/gitlab-pipelines';
 import type { EnvironmentDeployment } from '@/shared/api/gitlab/endpoints/environments/types';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   ArrowRotateLeft,
   ArrowRotateRight,
@@ -14,54 +14,52 @@ import { HistoryAvatar } from './history-avatar';
 import { HistoryCommit } from './history-commit';
 import { HistoryJob } from './history-job';
 import { HistoryTime } from './history-time';
-export const HistoryRow = (_props: {
+export const HistoryRow = (props: {
   item: EnvironmentDeployment;
   base: string;
   model: DeploymentHistoryVM;
 }) => {
-  const model = _props.model;
-  const job = derived(() => _props.item.deployable);
-  const href = derived(() =>
-    model.links.deployment(_props.item.id, model.target.environmentId),
+  const model = props.model;
+
+  const href = createMemo(() =>
+    model.links.deployment(props.item.id, model.target.environmentId),
   );
-  const waiting = derived(() =>
+  const waiting = createMemo(() =>
     ['created', 'manual', 'blocked', 'pending', 'scheduled'].includes(
-      _props.item.status,
+      props.item.status,
     ),
   );
   const status = (
-    <span class="deployment-status" data-status={_props.item.status}>
-      {waiting.value ? (
+    <span class="deployment-status" data-status={props.item.status}>
+      {waiting() ? (
         <>
           <Gear className="size-3.5" aria-hidden="true" />
           {t('environments.waiting')}
         </>
       ) : (
-        <PipelineStatus status={_props.item.status} />
+        <PipelineStatus status={props.item.status} />
       )}
     </span>
   );
-  const retry = derived(() => model.retry(_props.item));
-  const retryLabel = derived(() =>
-    t(_props.item.is_last ? 'environments.redeploy' : 'environments.rollback'),
+  const retry = createMemo(() => model.retry(props.item));
+  const retryLabel = createMemo(() =>
+    t(props.item.is_last ? 'environments.redeploy' : 'environments.rollback'),
   );
-  const RetryIcon = _props.item.is_last ? ArrowRotateRight : ArrowRotateLeft;
-  const actions = derived(() =>
-    _props.item.manual_actions?.flatMap((entry) => {
-      const action = model.play(entry, _props.item);
+  const RetryIcon = props.item.is_last ? ArrowRotateRight : ArrowRotateLeft;
+  const actions = createMemo(() =>
+    props.item.manual_actions?.flatMap((entry) => {
+      const action = model.play(entry, props.item);
       return action ? [action] : [];
     }),
   );
-  const finished = derived(
-    () =>
-      _props.item.finished_at ??
-      (!waiting.value ? job.value?.finished_at : null),
-  );
+  const finished = () =>
+    props.item.finished_at ??
+    (!waiting() ? props.item.deployable?.finished_at : null);
   return (
     <tr>
       <td>
-        {href.value ? (
-          <Link className="hover:underline" href={href.value}>
+        {href() ? (
+          <Link className="hover:underline" href={href()}>
             {status}
           </Link>
         ) : (
@@ -71,38 +69,38 @@ export const HistoryRow = (_props: {
       <td>
         <strong
           aria-label={t('environments.deployment', {
-            id: _props.item.iid ?? _props.item.id,
+            id: props.item.iid ?? props.item.id,
           })}
         >
-          {_props.item.iid ?? _props.item.id}
+          {props.item.iid ?? props.item.id}
         </strong>
       </td>
       <td>
         <HistoryAvatar
-          actor={_props.item.user}
-          base={_props.base}
-          href={model.links.user(_props.item.user)}
+          actor={props.item.user}
+          base={props.base}
+          href={model.links.user(props.item.user)}
         />
       </td>
       <td>
         <HistoryCommit
-          deployment={_props.item}
-          base={_props.base}
+          deployment={props.item}
+          base={props.base}
           model={model}
         />
       </td>
       <td>
-        <HistoryJob job={job.value} model={model} />
+        <HistoryJob job={props.item.deployable} model={model} />
       </td>
       <td>
-        <HistoryTime value={_props.item.created_at} />
+        <HistoryTime value={props.item.created_at} />
       </td>
       <td>
-        <HistoryTime value={finished.value} />
+        <HistoryTime value={finished()} />
       </td>
       <td>
         <div class="flex flex-wrap justify-end gap-1">
-          {Boolean(actions.value?.length) && (
+          {Boolean(actions()?.length) && (
             <details class="relative">
               <summary
                 class="deployment-button list-none"
@@ -111,7 +109,7 @@ export const HistoryRow = (_props: {
                 <PlayFill className="size-4" aria-hidden="true" />
               </summary>
               <ul class="glass-overlay absolute end-0 z-10 mt-1 min-w-36 rounded-lg p-1">
-                {actions.value?.map((action) => (
+                {actions()?.map((action) => (
                   <li>
                     <button
                       type="button"
@@ -130,14 +128,14 @@ export const HistoryRow = (_props: {
               </ul>
             </details>
           )}
-          {retry.value && (
+          {retry() && (
             <button
               class="deployment-button"
               type="button"
-              title={retryLabel.value}
-              aria-label={retryLabel.value}
+              title={retryLabel()}
+              aria-label={retryLabel()}
               disabled={model.pending}
-              onClick={() => model.select(retry.value!)}
+              onClick={() => model.select(retry()!)}
             >
               <RetryIcon className="size-4" aria-hidden="true" />
             </button>

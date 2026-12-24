@@ -1,9 +1,10 @@
+import { createMemo, Show } from 'solid-js';
 import { cva } from 'yummies/css';
 import { cn } from '@/shared/lib/cn';
 import { getDiffFileHeaderRowId } from '@/shared/lib/diff/diff-search';
 import { t } from '@/shared/lib/i18n';
 import { ACCOUNT_QUERY } from '@/shared/lib/navigation/account-location';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import {
   ArrowUpRightFromSquare,
   Check,
@@ -63,19 +64,17 @@ const diffFileHeaderTextButtonVariants = cva(
   'glass-control inline-flex h-7 items-center rounded-md px-2.5 text-xs font-semibold',
 );
 export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
-  const isExpanded = derived(
-    () => model.content.isFileExpanded && !model.content.isContentCollapsed,
+  const isExpanded = () =>
+    model.content.isFileExpanded && !model.content.isContentCollapsed;
+  const toggleLabel = createMemo(() =>
+    t(isExpanded() ? 'diff.collapseFile' : 'diff.expandFile'),
   );
-  const toggleLabel = derived(() =>
-    t(isExpanded.value ? 'diff.collapseFile' : 'diff.expandFile'),
+
+  const aiThread = () => model.ai?.fileThread;
+  const headerSearchHighlight = useRowSearchHighlight(() =>
+    getDiffFileHeaderRowId(model.meta.fileKey),
   );
-  const ai = derived(() => model.ai);
-  const aiThread = derived(() => ai.value?.fileThread);
-  const reviewState = derived(() => model.getReviewState());
-  const openInFilesHref = derived(() => getOpenInFilesHref(model));
-  const headerRowId = derived(() => getDiffFileHeaderRowId(model.meta.fileKey));
-  const headerSearchHighlight = useRowSearchHighlight(() => headerRowId.value);
-  const fileNameStart = derived(
+  const fileNameStart = createMemo(
     () => model.meta.searchFilePath.lastIndexOf('/') + 1,
   );
   return (
@@ -89,16 +88,16 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
         <button
           class="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--color-fg-subtle)] transition hover:bg-[var(--color-accent-emphasis-hover)] dark:text-[var(--color-fg-muted)] dark:hover:bg-[var(--color-canvas-muted)]"
           type="button"
-          title={toggleLabel.value}
-          aria-label={toggleLabel.value}
-          aria-expanded={isExpanded.value}
+          title={toggleLabel()}
+          aria-label={toggleLabel()}
+          aria-expanded={isExpanded()}
           onClick={model.content.toggleFileExpanded}
         >
           <svg
             aria-hidden="true"
             class={cn(
               'h-3.5 w-3.5 transition-transform',
-              isExpanded.value && 'rotate-90',
+              isExpanded() && 'rotate-90',
             )}
             viewBox="0 0 16 16"
             fill="none"
@@ -129,10 +128,10 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
             ) : (
               <>
                 <span class="git-diff-file-dir">
-                  {model.meta.searchFilePath.slice(0, fileNameStart.value)}
+                  {model.meta.searchFilePath.slice(0, fileNameStart())}
                 </span>
                 <span class="git-diff-file-name">
-                  {model.meta.searchFilePath.slice(fileNameStart.value)}
+                  {model.meta.searchFilePath.slice(fileNameStart())}
                 </span>
               </>
             )}
@@ -206,27 +205,31 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
                 <LayoutSplitColumns className="size-4" aria-hidden="true" />
               </button>
             )}
-            {openInFilesHref.value && (
-              <Link
-                className={cn(
-                  diffFileHeaderTextButtonVariants(),
-                  'git-diff-file-action no-underline',
-                )}
-                href={openInFilesHref.value}
-                title={t('diff.openFileInFiles')}
-              >
-                <ArrowUpRightFromSquare
-                  className="size-4 sm:hidden"
-                  aria-hidden="true"
-                />
-                <span class="max-sm:sr-only">{t('diff.openInFiles')}</span>
-              </Link>
-            )}
+            <Show when={getOpenInFilesHref(model)}>
+              {(href) => (
+                <Link
+                  className={cn(
+                    diffFileHeaderTextButtonVariants(),
+                    'git-diff-file-action no-underline',
+                  )}
+                  href={href()}
+                  title={t('diff.openFileInFiles')}
+                >
+                  <ArrowUpRightFromSquare
+                    className="size-4 sm:hidden"
+                    aria-hidden="true"
+                  />
+                  <span class="max-sm:sr-only">{t('diff.openInFiles')}</span>
+                </Link>
+              )}
+            </Show>
           </div>
 
-          {reviewState.value && <ReviewFileButton model={reviewState.value} />}
+          <Show when={model.getReviewState()}>
+            {(state) => <ReviewFileButton model={state()} />}
+          </Show>
 
-          {ai.value && !model.meta.isImage && (
+          {model.ai && !model.meta.isImage && (
             <button
               class={cn(
                 diffFileHeaderTextButtonVariants(),
@@ -234,12 +237,12 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
               )}
               type="button"
               title={t('ai.discuss')}
-              aria-expanded={Boolean(aiThread.value)}
-              onClick={ai.value.toggleFile}
+              aria-expanded={Boolean(aiThread())}
+              onClick={model.ai.toggleFile}
             >
               <AiAgentIcon
                 className="size-4"
-                active={ai.value.isFileThreadBusy}
+                active={model.ai.isFileThreadBusy}
               />
               <span class="max-sm:sr-only">{t('ai.discuss')}</span>
             </button>
@@ -273,15 +276,15 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
         </div>
       </header>
 
-      {aiThread.value && ai.value && (
-        <DiffAiThread
-          thread={aiThread.value}
-          onClose={model.parent.aiDiscussions.close}
-          onSubmit={() =>
-            void model.parent.aiDiscussions.submit(aiThread.value!)
-          }
-        />
-      )}
+      <Show when={model.ai && aiThread()}>
+        {(thread) => (
+          <DiffAiThread
+            thread={thread()}
+            onClose={model.parent.aiDiscussions.close}
+            onSubmit={() => void model.parent.aiDiscussions.submit(thread())}
+          />
+        )}
+      </Show>
 
       {model.comments.isFileCommentOpen && (
         <FileCommentForm

@@ -1,15 +1,15 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createMemo } from 'solid-js';
 import { createIssue } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { IssueListVM } from '../../model/list/issue-list';
 import { IssueBoardLane } from './board/issue-board-lane';
 import { IssueForm } from './form/issue-form';
 import { IssueError } from './issue-error';
 import { IssueListFilters } from './issue-list-filters';
-export const IssueList = withPropsViewModel(IssueListVM, (_props) => {
-  const model = _props.model;
-  const labelMap = derived(
+export const IssueList = withPropsViewModel(IssueListVM, (props) => {
+  const model = props.model;
+  const labelMap = createMemo(
     () => new Map(model.labels.data?.map((label) => [label.name, label])),
   );
   return (
@@ -22,17 +22,13 @@ export const IssueList = withPropsViewModel(IssueListVM, (_props) => {
       {model.creating && (
         <div class="max-w-5xl">
           <IssueForm
-            scope={_props.scope}
+            scope={props.scope}
             onSave={(fields) =>
-              createIssue(
-                _props.scope.connection,
-                _props.scope.projectId,
-                fields,
-              )
+              createIssue(props.scope.connection, props.scope.projectId, fields)
             }
             onSaved={(issue) =>
-              _props.scope.workspace.navigation.issues.open(
-                _props.scope.projectId,
+              props.scope.workspace.navigation.issues.open(
+                props.scope.projectId,
                 issue.iid,
                 issue.title,
               )
@@ -48,10 +44,10 @@ export const IssueList = withPropsViewModel(IssueListVM, (_props) => {
             <IssueBoardLane
               lane={lane}
               board={model}
-              scope={_props.scope}
+              scope={props.scope}
               filters={model.filters}
               workflow={model.workflow}
-              labels={labelMap.value}
+              labels={labelMap()}
             />
           ))}
         </div>

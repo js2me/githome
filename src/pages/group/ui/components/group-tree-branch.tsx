@@ -2,7 +2,6 @@ import { withPropsViewModel } from 'mobx-view-model-solid';
 import { createUniqueId } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ChevronRight, Folder, FolderOpen } from '@/shared/lib/solid/icons';
 import { Link } from '@/shared/ui/route-link/ui';
 import { GroupBranchVM } from '../../model/group-branch';
@@ -14,7 +13,7 @@ export const GroupTreeBranch = withPropsViewModel(
   ({ model }) => {
     const id = createUniqueId();
     const getIcon = () => (model.expanded ? FolderOpen : Folder);
-    const data = derived(() => model.contents.data);
+
     return (
       <li class="min-w-0">
         <div class="group-tree-row" data-expanded={model.expanded}>
@@ -68,14 +67,15 @@ export const GroupTreeBranch = withPropsViewModel(
                   {t('common.retry')}
                 </button>
               </div>
-            ) : data.value &&
-              (data.value.subgroups.length || data.value.projects.length) ? (
+            ) : model.contents.data &&
+              (model.contents.data.subgroups.length ||
+                model.contents.data.projects.length) ? (
               <GroupTree
-                contents={data.value}
+                contents={model.contents.data}
                 tree={model.payload.tree}
                 depth={model.payload.depth + 1}
               />
-            ) : data.value ? (
+            ) : model.contents.data ? (
               <p class="group-tree-branch-status">
                 {t('group.thisGroupHasNoSubgroupsOrRepositories')}
               </p>

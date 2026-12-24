@@ -1,6 +1,5 @@
 import { For, Show } from 'solid-js';
 import { LocalChangesToggle } from '@/features/local-changes/ui';
-import { derived } from '@/shared/lib/solid/dom';
 import { RequestHeader } from '@/widgets/request-review/ui/components/header/request-header';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrLifecycleActions } from '../lifecycle/mr-lifecycle-actions';
@@ -12,13 +11,12 @@ export const MergeRequestHeader = ({
 }: {
   model: MergeRequestDetailVM;
 }) => {
-  const page = derived(() => model.parentViewModel);
-  const info = derived(() => page.value.mrInfo);
-  const detail = derived(() => info.value.detailView);
-  const project = () => page.value.project;
+  const info = () => model.parentViewModel.mrInfo;
+  const detail = () => info().detailView;
+  const project = () => model.parentViewModel.project;
   const connection = () => model.globals.stores.settings.activeConnection;
   return (
-    <Show when={detail.value}>
+    <Show when={detail()}>
       {(current) => {
         const mergeRequest = () => current().mergeRequest;
         return (
@@ -26,11 +24,11 @@ export const MergeRequestHeader = ({
             provider="GitLab"
             mergeRequest={mergeRequest()}
             isMerging={model.merge.isMerging}
-            jira={page.value.jiraSummary}
-            reactions={<MergeRequestReactions model={info.value.reactions} />}
+            jira={model.parentViewModel.jiraSummary}
+            reactions={<MergeRequestReactions model={info().reactions} />}
             diffStats={
               !model.localChanges.active && (
-                <MergeRequestDiffStats diff={info.value.gitDiff} />
+                <MergeRequestDiffStats diff={info().gitDiff} />
               )
             }
             branchActions={<LocalChangesToggle model={model.localChanges} />}

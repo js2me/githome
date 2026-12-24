@@ -1,6 +1,5 @@
-import { For, type JSX } from 'solid-js';
+import { createMemo, For, type JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { DiffAiThread } from '@/shared/ui/git-diff/ai/ui/components/thread';
 import { DiffCommentFormRow } from '@/shared/ui/git-diff/ui/components/diff-rows/discussions/diff-comment-form-row';
 import { HighlightedSourceCode } from '@/shared/ui/highlighted-source-code/ui';
@@ -8,11 +7,9 @@ import type { FilesPageVM } from '../../../model/vm';
 import { SourceLineActions } from './source-line-actions';
 import { SourceThreads } from './source-threads';
 export const SourceReview = ({ model }: { model: FilesPageVM }) => {
-  const draft = derived(() => model.mrComments?.draft);
-  const threads = derived(() => model.mrComments?.threads);
-  const annotations = derived(() => {
+  const annotations = createMemo(() => {
     const annotations = new Map<number, JSX.Element>();
-    for (const [line, lineThreads] of threads.value?.byLine ?? []) {
+    for (const [line, lineThreads] of model.mrComments?.threads?.byLine ?? []) {
       annotations.set(
         line,
         <SourceThreads model={model} threads={lineThreads} />,
@@ -70,7 +67,7 @@ export const SourceReview = ({ model }: { model: FilesPageVM }) => {
               </p>
             )}
             <HighlightedSourceCode
-              lineAnnotations={annotations.value}
+              lineAnnotations={annotations()}
               renderLineActions={
                 canLink || canAsk
                   ? (line, text) => (
@@ -93,34 +90,35 @@ export const SourceReview = ({ model }: { model: FilesPageVM }) => {
                   ? {
                       canComment: model.mrComments.canComment,
                       onSelect: model.mrComments.select,
-                      selection: draft.value,
+                      selection: model.mrComments.draft,
                       disabled: model.mrComments.mutation.isSubmitting,
-                      editor: draft.value && (
+                      editor: model.mrComments.draft && (
                         <For each={[model.mrComments.draftKey]}>
-                          {() => (
-                            <DiffCommentFormRow
-                              markdownScope={{
-                                projectId: model.projectId ?? 0,
-                                projectPath: model.projectPath,
-                                connection: model.connection,
-                              }}
-                              rangeLabel={
-                                draft.value!.start === draft.value!.end
-                                  ? String(draft.value!.start)
-                                  : `${draft.value!.start}–${draft.value!.end}`
-                              }
-                              draft={draft.value!.comment}
-                              setBody={model.mrComments!.setBody}
-                              onCancel={model.mrComments!.cancel}
-                              onSubmit={model.mrComments!.submit}
-                              errorMessage={
-                                model.mrComments!.mutation.submitError
-                              }
-                              isSubmitting={
-                                model.mrComments!.mutation.isSubmitting
-                              }
-                            />
-                          )}
+                          {() => {
+                            const comments = model.mrComments;
+                            const draft = comments?.draft;
+                            if (!comments || !draft) return null;
+                            return (
+                              <DiffCommentFormRow
+                                markdownScope={{
+                                  projectId: model.projectId ?? 0,
+                                  projectPath: model.projectPath,
+                                  connection: model.connection,
+                                }}
+                                rangeLabel={
+                                  draft.start === draft.end
+                                    ? String(draft.start)
+                                    : `${draft.start}–${draft.end}`
+                                }
+                                draft={draft.comment}
+                                setBody={comments.setBody}
+                                onCancel={comments.cancel}
+                                onSubmit={comments.submit}
+                                errorMessage={comments.mutation.submitError}
+                                isSubmitting={comments.mutation.isSubmitting}
+                              />
+                            );
+                          }}
                         </For>
                       ),
                     }

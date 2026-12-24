@@ -1,7 +1,6 @@
 import type { GitLabProjectLabelDC } from '@/shared/api/gitlab';
 import type { GitLabIssue } from '@/shared/api/gitlab/endpoints/issues/contracts';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   ArrowRightArrowLeft,
   Calendar,
@@ -13,34 +12,33 @@ import type { IssueScope } from '../../../model/issue-scope';
 import { type IssueLane, progressLabel } from '../../../model/list/issue-board';
 import type { IssueListVM } from '../../../model/list/issue-list';
 import { IssuePerson } from './issue-person';
-export const IssueBoardCard = function IssueBoardCard(_props: {
+export const IssueBoardCard = function IssueBoardCard(props: {
   issue: GitLabIssue;
   scope: IssueScope;
   lane: IssueLane;
   board: IssueListVM;
   labels: ReadonlyMap<string, GitLabProjectLabelDC>;
 }) {
-  const canMove = derived(
-    () => _props.issue.user?.can_edit !== false && !_props.board.move.pending,
-  );
+  const canMove = () =>
+    props.issue.user?.can_edit !== false && !props.board.move.pending;
   return (
     <li
       class="issue-board-card"
-      data-dragging={_props.board.dragging?.issue.id === _props.issue.id}
-      draggable={canMove.value}
+      data-dragging={props.board.dragging?.issue.id === props.issue.id}
+      draggable={canMove()}
       onDragStart={(event) => {
-        if (!canMove.value) return;
+        if (!canMove()) return;
         if (!event.dataTransfer) return;
         event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', `#${_props.issue.iid}`);
-        _props.board.startDrag(_props.issue, _props.lane);
+        event.dataTransfer.setData('text/plain', `#${props.issue.iid}`);
+        props.board.startDrag(props.issue, props.lane);
       }}
-      onDragEnd={_props.board.endDrag}
+      onDragEnd={props.board.endDrag}
     >
       <div class="flex min-w-0 items-center justify-between gap-2">
         <div class="flex items-center gap-2 font-mono text-fg-muted text-xs">
-          #{_props.issue.iid}
-          {_props.issue.confidential && (
+          #{props.issue.iid}
+          {props.issue.confidential && (
             <span title={t('issues.confidential')}>
               <Lock
                 className="size-3.5"
@@ -53,19 +51,19 @@ export const IssueBoardCard = function IssueBoardCard(_props: {
           <ArrowRightArrowLeft className="size-3.5" aria-hidden="true" />
           <select
             aria-label={t('issues.board.moveIssue', {
-              iid: _props.issue.iid,
+              iid: props.issue.iid,
             })}
-            value={_props.lane}
-            disabled={!canMove.value}
+            value={props.lane}
+            disabled={!canMove()}
             onChange={(event) =>
-              _props.board.moveIssue(
-                _props.issue,
-                _props.lane,
+              props.board.moveIssue(
+                props.issue,
+                props.lane,
                 event.target.value as IssueLane,
               )
             }
           >
-            {_props.board.lanes.map((option) => (
+            {props.board.lanes.map((option) => (
               <option value={option}>{t(`issues.board.${option}`)}</option>
             ))}
           </select>
@@ -74,9 +72,9 @@ export const IssueBoardCard = function IssueBoardCard(_props: {
       <a
         class="issue-board-title"
         draggable={false}
-        href={_props.scope.workspace.routes.issue.createUrl({
-          projectId: String(_props.scope.projectId),
-          issueIid: String(_props.issue.iid),
+        href={props.scope.workspace.routes.issue.createUrl({
+          projectId: String(props.scope.projectId),
+          issueIid: String(props.issue.iid),
         })}
         onClick={(event) => {
           if (
@@ -88,20 +86,20 @@ export const IssueBoardCard = function IssueBoardCard(_props: {
           )
             return;
           event.preventDefault();
-          _props.scope.workspace.navigation.issues.open(
-            _props.scope.projectId,
-            _props.issue.iid,
-            _props.issue.title,
+          props.scope.workspace.navigation.issues.open(
+            props.scope.projectId,
+            props.issue.iid,
+            props.issue.title,
           );
         }}
       >
-        {_props.issue.title}
+        {props.issue.title}
       </a>
       <div class="flex flex-wrap gap-1">
-        {_props.issue.labels
+        {props.issue.labels
           .filter((name) => name !== progressLabel)
           .map((name) => {
-            const color = _props.labels.get(name)?.color;
+            const color = props.labels.get(name)?.color;
             return (
               <span class="issue-tag">
                 <span
@@ -120,40 +118,40 @@ export const IssueBoardCard = function IssueBoardCard(_props: {
           })}
       </div>
       <div class="issue-board-card-meta">
-        {_props.issue.milestone && (
-          <span title={_props.issue.milestone.title}>
+        {props.issue.milestone && (
+          <span title={props.issue.milestone.title}>
             <Flag className="size-3.5" aria-hidden="true" />
-            {_props.issue.milestone.title}
+            {props.issue.milestone.title}
           </span>
         )}
-        {_props.issue.due_date && (
+        {props.issue.due_date && (
           <span>
             <Calendar className="size-3.5" aria-hidden="true" />
-            {_props.issue.due_date}
+            {props.issue.due_date}
           </span>
         )}
         <span
           title={t('review.comments2', {
-            v1: _props.issue.user_notes_count,
+            v1: props.issue.user_notes_count,
           })}
         >
           <Comment className="size-3.5" aria-hidden="true" />
-          {_props.issue.user_notes_count}
+          {props.issue.user_notes_count}
         </span>
       </div>
       <div class="issue-board-people">
         <div>
           <span>{t('issues.author')}</span>
           <IssuePerson
-            user={_props.issue.author}
-            connection={_props.scope.connection}
+            user={props.issue.author}
+            connection={props.scope.connection}
           />
         </div>
         <div>
           <span>{t('review.assignees')}</span>
-          {_props.issue.assignees.length ? (
-            _props.issue.assignees.map((user) => (
-              <IssuePerson user={user} connection={_props.scope.connection} />
+          {props.issue.assignees.length ? (
+            props.issue.assignees.map((user) => (
+              <IssuePerson user={user} connection={props.scope.connection} />
             ))
           ) : (
             <span class="text-fg-muted">—</span>

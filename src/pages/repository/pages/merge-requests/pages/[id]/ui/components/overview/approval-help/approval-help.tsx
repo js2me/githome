@@ -1,41 +1,40 @@
 import type { JSX } from 'solid-js';
+import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { CircleQuestion } from '@/shared/lib/solid/icons';
 import { Popup } from '@/shared/ui/popup/ui';
 import type { MrMetadataEditor } from '../../../../model/metadata/editor';
 import './approval-help.css';
 
 const candidateLimit = 3;
-export const ApprovalHelp = (_props: {
+export const ApprovalHelp = (props: {
   model: MrMetadataEditor;
   enabled: boolean;
   children: JSX.Element;
   progress: JSX.Element;
 }) => {
-  const model = _props.model;
-  const label = derived(() => t('review.approvalHelpTitle'));
-  const open = derived(() => _props.enabled && model.approvalHelpOpen);
-  const rules = derived(() =>
-    open.value ? model.outstandingApprovalRules : [],
-  );
-  const state = derived(() => model.approvalState);
-  const noCandidates = derived(() => t('review.approvalHelpNoCandidates'));
+  const model = props.model;
+  const label = createMemo(() => t('review.approvalHelpTitle'));
+  const open = () => props.enabled && model.approvalHelpOpen;
+  const rules = () => (open() ? model.outstandingApprovalRules : []);
+
+  const noCandidates = createMemo(() => t('review.approvalHelpNoCandidates'));
   return (
-    <Popup isOpen={open.value} onClose={model.closeApprovalHelp}>
+    <Popup isOpen={open()} onClose={model.closeApprovalHelp}>
       <div class="mr-approval-summary-row flex items-center gap-2 text-fg-muted text-sm">
         <span class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-          {_props.children}
-          {_props.enabled && (
+          {props.children}
+          {props.enabled && (
             <Popup.Trigger>
               {(ref) => (
                 <button
                   ref={(element) => bindElement(element, () => ref)}
                   type="button"
                   aria-haspopup="dialog"
-                  aria-expanded={open.value}
-                  aria-label={label.value}
+                  aria-expanded={open()}
+                  aria-label={label()}
                   class="relative inline-flex size-[1em] shrink-0 items-center justify-center rounded-full text-fg-muted after:absolute after:-inset-1 hover:text-fg-default"
                   onPointerEnter={(event) => {
                     if (event.pointerType === 'mouse')
@@ -55,10 +54,10 @@ export const ApprovalHelp = (_props: {
             </Popup.Trigger>
           )}
         </span>
-        {_props.progress}
+        {props.progress}
       </div>
       <Popup.Panel
-        ariaLabel={label.value}
+        ariaLabel={label()}
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse') model.keepApprovalHelpOpen();
         }}
@@ -70,12 +69,10 @@ export const ApprovalHelp = (_props: {
           model.approvalHelpAbove && 'mr-approval-help--above',
         )}
       >
-        <h3 class="mb-2 font-semibold text-fg-default text-sm">
-          {label.value}
-        </h3>
-        {rules.value.length > 0 && (
+        <h3 class="mb-2 font-semibold text-fg-default text-sm">{label()}</h3>
+        {rules().length > 0 && (
           <ul class="divide-y divide-[var(--glass-border)]">
-            {rules.value.map((rule) => {
+            {rules().map((rule) => {
               const names = rule.candidates.map(({ name }) => name);
               const overflow = names.length - candidateLimit;
               return (
@@ -93,7 +90,7 @@ export const ApprovalHelp = (_props: {
                   <p class="text-fg-muted text-xs [overflow-wrap:anywhere]">
                     {names.length
                       ? names.slice(0, candidateLimit).join(', ')
-                      : noCandidates.value}
+                      : noCandidates()}
                     {overflow > 0 && (
                       <span
                         title={names.slice(candidateLimit).join(', ')}
@@ -108,21 +105,23 @@ export const ApprovalHelp = (_props: {
             })}
           </ul>
         )}
-        {state.value.isError ? (
+        {model.approvalState.isError ? (
           <p role="alert" class="text-[var(--color-danger-fg)] text-xs">
             {t('mrMetadata.loadError')}{' '}
             <button
               type="button"
               class="text-fg-link underline"
-              onClick={() => void state.value.refetch()}
+              onClick={() => void model.approvalState.refetch()}
             >
               {t('common.retry')}
             </button>
           </p>
         ) : (
-          !rules.value.length && (
+          !rules().length && (
             <p role="status" class="text-fg-muted text-xs">
-              {state.value.isLoading ? t('common.loading') : noCandidates.value}
+              {model.approvalState.isLoading
+                ? t('common.loading')
+                : noCandidates()}
             </p>
           )
         )}

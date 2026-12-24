@@ -1,5 +1,4 @@
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   ArrowUturnCcwLeft,
   Check,
@@ -36,20 +35,21 @@ const actionLabels = {
   }
 >;
 export const MrReviewActions = ({ model }: { model: MergeRequestDetailVM }) => {
-  const info = derived(() => model.parentViewModel.mrInfo);
-  const detail = derived(() => info.value.detailView);
   return (
     <>
       {(() => {
-        if (!detail.value) return null;
-        const { mergeRequest, approvals } = detail.value;
+        const detail = model.parentViewModel.mrInfo.detailView;
+        if (!detail) return null;
+        const { mergeRequest, approvals } = detail;
         const isOpenForReview =
           mergeRequest.state === 'opened' &&
           !(mergeRequest.draft ?? mergeRequest.work_in_progress);
-        const reviewActionInProgress = info.value.actionInProgress;
+        const reviewActionInProgress =
+          model.parentViewModel.mrInfo.actionInProgress;
         const isBusy = reviewActionInProgress !== null;
         const actionDisabled = (retracting = false) =>
-          isBusy || (!retracting && !info.value.canReviewCurrentHead);
+          isBusy ||
+          (!retracting && !model.parentViewModel.mrInfo.canReviewCurrentHead);
         const userApproved = approvals?.current_user_approved;
         const userRequestedChanges = approvals?.current_user_requested_changes;
         const approvalAction = userApproved ? 'unapprove' : 'approve';
@@ -112,7 +112,9 @@ export const MrReviewActions = ({ model }: { model: MergeRequestDetailVM }) => {
                       data-primary={!userApproved || undefined}
                       disabled={actionDisabled(userApproved)}
                       onClick={
-                        userApproved ? info.value.unapprove : info.value.approve
+                        userApproved
+                          ? model.parentViewModel.mrInfo.unapprove
+                          : model.parentViewModel.mrInfo.approve
                       }
                     >
                       <ApprovalIcon
@@ -129,8 +131,8 @@ export const MrReviewActions = ({ model }: { model: MergeRequestDetailVM }) => {
                     disabled={actionDisabled(userRequestedChanges)}
                     onClick={
                       userRequestedChanges
-                        ? info.value.cancelRequestChanges
-                        : info.value.requestChanges
+                        ? model.parentViewModel.mrInfo.cancelRequestChanges
+                        : model.parentViewModel.mrInfo.requestChanges
                     }
                   >
                     <ChangesIcon
@@ -142,7 +144,11 @@ export const MrReviewActions = ({ model }: { model: MergeRequestDetailVM }) => {
                 </div>
               )
             }
-            error={isOpenForReview ? info.value.reviewActionError : null}
+            error={
+              isOpenForReview
+                ? model.parentViewModel.mrInfo.reviewActionError
+                : null
+            }
             people={
               <ReviewPeople metadata={model.metadata} approvals={approvals} />
             }

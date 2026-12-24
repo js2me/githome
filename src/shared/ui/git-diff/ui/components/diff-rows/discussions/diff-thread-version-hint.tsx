@@ -1,6 +1,5 @@
-import { mergeProps } from 'solid-js';
+import { createMemo, mergeProps } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import type { DiffThreadVersionHintInfo } from '../../../../model/discussion-rows';
 import { formatRelativeTime } from './format-relative-time';
@@ -11,18 +10,18 @@ const slots = {
   time: '__time__',
 };
 const slotPattern = /(__author__|__version__|__time__)/;
-export const DiffThreadVersionHint = (_props: DiffThreadVersionHintInfo) => {
-  const _values = mergeProps(
+export const DiffThreadVersionHint = (props: DiffThreadVersionHintInfo) => {
+  const values = mergeProps(
     {
       target: 'line',
     },
-    _props,
+    props,
   );
-  const date = derived(() => new Date(_values.changedAt));
+  const date = createMemo(() => new Date(values.changedAt));
   return (
     <>
       {(() => {
-        if (Number.isNaN(date.value.getTime())) return null;
+        if (Number.isNaN(date().getTime())) return null;
         return (
           <p
             class="mt-3 mr-diff-thread-version-hint min-w-0 rounded-md bg-canvas-default px-2.5 py-1.5 text-fg-muted text-xs [overflow-wrap:anywhere]"
@@ -33,7 +32,7 @@ export const DiffThreadVersionHint = (_props: DiffThreadVersionHintInfo) => {
               aria-hidden="true"
             />
             {t(
-              _values.target === 'file'
+              values.target === 'file'
                 ? 'diff.threadFileChanged'
                 : 'diff.threadLineChanged',
               slots,
@@ -45,21 +44,21 @@ export const DiffThreadVersionHint = (_props: DiffThreadVersionHintInfo) => {
                     return (
                       <GitlabUserPopover
                         className="font-semibold text-fg-default [&:is(button)]:text-fg-link"
-                        user={_values.author}
+                        user={values.author}
                       >
-                        {_values.authorName}
+                        {values.authorName}
                       </GitlabUserPopover>
                     );
                   case slots.version:
-                    return _values.href ? (
+                    return values.href ? (
                       <a
                         class="font-medium text-blue-700 underline decoration-current/40 underline-offset-2 hover:decoration-current dark:text-blue-400"
-                        href={_values.href}
-                        target={_values.external ? '_blank' : undefined}
-                        rel={_values.external ? 'noreferrer' : undefined}
+                        href={values.href}
+                        target={values.external ? '_blank' : undefined}
+                        rel={values.external ? 'noreferrer' : undefined}
                         onClick={(event) => {
                           if (
-                            !_values.onOpenVersion ||
+                            !values.onOpenVersion ||
                             event.defaultPrevented ||
                             event.button !== 0 ||
                             event.metaKey ||
@@ -69,25 +68,25 @@ export const DiffThreadVersionHint = (_props: DiffThreadVersionHintInfo) => {
                           )
                             return;
                           event.preventDefault();
-                          _values.onOpenVersion();
+                          values.onOpenVersion();
                         }}
                       >
                         {t('diff.threadVersionLink', {
-                          version: _values.versionNumber,
+                          version: values.versionNumber,
                         })}
                       </a>
                     ) : (
                       t('diff.threadVersionLink', {
-                        version: _values.versionNumber,
+                        version: values.versionNumber,
                       })
                     );
                   case slots.time:
                     return (
                       <time
-                        dateTime={_values.changedAt}
-                        title={date.value.toLocaleString(getLocale())}
+                        dateTime={values.changedAt}
+                        title={date().toLocaleString(getLocale())}
                       >
-                        {formatRelativeTime(_values.changedAt, true)}
+                        {formatRelativeTime(values.changedAt, true)}
                       </time>
                     );
                   default:

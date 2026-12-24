@@ -1,10 +1,9 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { For, type JSX } from 'solid-js';
+import { createMemo, For, type JSX } from 'solid-js';
 import { AccountSwitcher } from '@/features/workspace-navigation/ui';
 import { FilesPage } from '@/pages/repository/ui/components/routes/files-page';
 import type { ForgeSession } from '@/shared/api/forge/adapter';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ForgeWorkspaceVM } from '../model/vm';
 import { GithubDashboard } from './components/github/home/dashboard';
 import { GithubPullNavigation } from './components/github/navigation/pull-navigation';
@@ -25,22 +24,23 @@ export interface ForgeWorkspaceRegions {
 }
 export const ForgeWorkspace = withPropsViewModel(
   ForgeWorkspaceVM,
-  (_props: {
+  (props: {
     model: ForgeWorkspaceVM;
     session: ForgeSession;
     render: (regions: ForgeWorkspaceRegions) => JSX.Element;
   }) => {
-    const model = _props.model;
-    const hasDetails = derived(() => model.number !== null);
-    const github = derived(() => Boolean(model.payload.session.github));
-    const browse = derived(() =>
-      github.value && !model.repository ? (
+    const model = props.model;
+    // Switching between PRs must only replace the review, keeping the focused tab mounted.
+    const hasDetails = createMemo(() => model.number !== null);
+    const github = () => Boolean(model.payload.session.github);
+    const browse = createMemo(() =>
+      github() && !model.repository ? (
         <GithubDashboard model={model.githubNavigation} />
       ) : (
         <section
-          class={`mx-auto grid w-full min-w-0 gap-4 p-4 sm:p-6 ${github.value ? '!p-0 max-w-page' : 'max-w-4xl'}`}
+          class={`mx-auto grid w-full min-w-0 gap-4 p-4 sm:p-6 ${github() ? '!p-0 max-w-page' : 'max-w-4xl'}`}
         >
-          {model.repository && !github.value && (
+          {model.repository && !github() && (
             <button
               class="glass-control w-fit rounded-lg px-3 py-2 text-sm"
               type="button"
@@ -50,9 +50,9 @@ export const ForgeWorkspace = withPropsViewModel(
               {t('forge.back')}
             </button>
           )}
-          {hasDetails.value ? (
+          {hasDetails() ? (
             <ForgeRequestDetails model={model} />
-          ) : model.repository && github.value ? (
+          ) : model.repository && github() ? (
             <GithubRepository model={model.githubRepository} />
           ) : model.repository ? (
             <>
@@ -121,16 +121,16 @@ export const ForgeWorkspace = withPropsViewModel(
     return (
       <>
         {(() => {
-          if (!github.value)
-            return _props.render({
-              content: browse.value,
+          if (!github())
+            return props.render({
+              content: browse(),
             });
           const files = model.githubRepository.isFiles
             ? model.githubRepository.scope
             : null;
-          return _props.render({
+          return props.render({
             command: <GithubPullNavigation model={model.githubNavigation} />,
-            navigation: model.repository && !hasDetails.value && (
+            navigation: model.repository && !hasDetails() && (
               <GithubRepositoryNavigation model={model.githubRepository} />
             ),
             onHome: model.githubNavigation.openHome,
@@ -145,12 +145,12 @@ export const ForgeWorkspace = withPropsViewModel(
                   />
                 )}
               </For>
-            ) : hasDetails.value ? (
+            ) : hasDetails() ? (
               <For each={[`${model.repository}#${model.number}`]}>
                 {() => <GithubReviewWorkspace model={model} />}
               </For>
             ) : (
-              browse.value
+              browse()
             ),
           });
         })()}

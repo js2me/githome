@@ -1,6 +1,6 @@
-import { createUniqueId } from 'solid-js';
+import { createMemo, createUniqueId } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { CodePullRequest, Magnifier, Xmark } from '@/shared/lib/solid/icons';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { SearchScopes } from '@/shared/ui/search-scopes/ui';
@@ -22,16 +22,14 @@ export const GithubPullNavigation = ({
 }) => {
   const title = createUniqueId();
   const results = createUniqueId();
-  const options = derived(() => model.paletteOptions);
-  const activeId = derived(() => model.currentPaletteOption?.id);
-  const repositorySearch = derived(() =>
-    model.paletteScope !== 'requests' ? model.repositorySearch : null,
+
+  const repositorySearch = () =>
+    model.paletteScope !== 'requests' ? model.repositorySearch : null;
+  const showingRecents = createMemo(
+    () => !model.draft.trim() && model.paletteOptions.length > 0,
   );
-  const showingRecents = derived(
-    () => !model.draft.trim() && options.value.length > 0,
-  );
-  const resultsLabel = derived(() =>
-    t(showingRecents.value ? 'forge.recentPullRequests' : 'palette.results'),
+  const resultsLabel = createMemo(() =>
+    t(showingRecents() ? 'forge.recentPullRequests' : 'palette.results'),
   );
   return (
     <>
@@ -77,9 +75,9 @@ export const GithubPullNavigation = ({
             ref={(element) => bindElement(element, () => model.input)}
             role="combobox"
             aria-autocomplete="list"
-            aria-expanded={options.value.length > 0}
+            aria-expanded={model.paletteOptions.length > 0}
             aria-controls={results}
-            aria-activedescendant={activeId.value}
+            aria-activedescendant={model.currentPaletteOption?.id}
             aria-label={t('forge.jumpToPullRequest')}
             placeholder={t(
               model.paletteScope === 'files'
@@ -114,17 +112,17 @@ export const GithubPullNavigation = ({
           />
         )}
         <div class="palette-body">
-          {showingRecents.value && (
-            <p class="palette-group-label mx-1.5">{resultsLabel.value}</p>
+          {showingRecents() && (
+            <p class="palette-group-label mx-1.5">{resultsLabel()}</p>
           )}
           <div
             id={results}
             role="listbox"
-            aria-label={resultsLabel.value}
-            hidden={!options.value.length}
+            aria-label={resultsLabel()}
+            hidden={!model.paletteOptions.length}
           >
-            {options.value.map((option) => {
-              const selected = option.id === activeId.value;
+            {model.paletteOptions.map((option) => {
+              const selected = option.id === model.currentPaletteOption?.id;
               const Icon = option.recent ? CodePullRequest : Magnifier;
               return (
                 <button
@@ -159,18 +157,16 @@ export const GithubPullNavigation = ({
             })}
           </div>
           <div role="status">
-            {repositorySearch.value?.error ? (
+            {repositorySearch()?.error ? (
               <p class="palette-message palette-error">
-                {repositorySearch.value.error}
+                {repositorySearch()?.error}
               </p>
-            ) : repositorySearch.value?.search.loading ? (
+            ) : repositorySearch()?.search.loading ? (
               <p class="palette-message">{t('common.loading')}</p>
-            ) : repositorySearch.value?.search.hint ? (
-              <p class="palette-message">
-                {repositorySearch.value.search.hint}
-              </p>
-            ) : !options.value.length &&
-              (!repositorySearch.value || model.draft.trim()) ? (
+            ) : repositorySearch()?.search.hint ? (
+              <p class="palette-message">{repositorySearch()?.search.hint}</p>
+            ) : !model.paletteOptions.length &&
+              (!repositorySearch() || model.draft.trim()) ? (
               <p class="palette-message">{t('palette.noResults')}</p>
             ) : null}
           </div>

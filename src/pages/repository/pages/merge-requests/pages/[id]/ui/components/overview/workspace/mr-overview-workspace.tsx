@@ -1,7 +1,7 @@
 import { Show } from 'solid-js';
 import { LocalChangeCopyControls } from '@/features/local-changes/ui/components/copy-controls';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { ReviewCommitPicker } from '@/shared/ui/review-commit-picker/ui';
 import { RequestReview } from '@/widgets/request-review/ui';
@@ -21,9 +21,9 @@ export const MrOverviewWorkspace = ({
 }: {
   model: MergeRequestDetailVM;
 }) => {
-  const detail = derived(() => model.parentViewModel.mrInfo.detailView);
+  const detail = () => model.parentViewModel.mrInfo.detailView;
 
-  const mergeRequest = () => detail.value!.mergeRequest;
+  const mergeRequest = () => detail()!.mergeRequest;
   const { commits, localChanges } = model;
   const selectedId = () => commits.selectedId;
   const selected = () => commits.selected;
@@ -32,11 +32,11 @@ export const MrOverviewWorkspace = ({
     selectedId() ||
     displayed()?.headRef ||
     (!model.parentViewModel.mrInfo.gitDiff.showingPreviousDiff
-      ? detail.value!.headRef || mergeRequest().sha
+      ? detail()!.headRef || mergeRequest().sha
       : undefined);
   const description = () => mergeRequest().description?.trim();
   return (
-    <Show when={detail.value}>
+    <Show when={detail()}>
       <RequestReview
         diff={
           localChanges.active
@@ -82,7 +82,7 @@ export const MrOverviewWorkspace = ({
           !localChanges.active &&
           (selectedId()
             ? commits.query.isLoading || commits.diffQuery.isLoading
-            : !displayed()?.complete && detail.value!.isPreparingDiffs)
+            : !displayed()?.complete && detail()!.isPreparingDiffs)
         }
         filters={
           localChanges.active ? (
@@ -91,8 +91,8 @@ export const MrOverviewWorkspace = ({
             <>
               <DiffVersionPicker
                 saved={model.parentViewModel.mrInfo.gitDiff.showingPreviousDiff}
-                versions={detail.value!.diffVersions}
-                selectedVersionId={detail.value!.selectedDiffVersionId}
+                versions={detail()!.diffVersions}
+                selectedVersionId={detail()!.selectedDiffVersionId}
                 onSelectVersion={model.selectVersion}
               />
               <div class="inline-flex items-center gap-[5px]">

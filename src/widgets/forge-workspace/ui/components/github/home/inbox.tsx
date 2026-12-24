@@ -1,19 +1,17 @@
+import { createMemo } from 'solid-js';
 import { MrStateBadge, ReviewStatuses } from '@/entities/gitlab-merge-requests';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { CircleCheck, CodePullRequestCheck } from '@/shared/lib/solid/icons';
 import { HomeReviewPanel } from '@/shared/ui/home-dashboard/ui/components/review-panel';
 import { HomeReviewRow } from '@/shared/ui/home-dashboard/ui/components/review-row';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { GithubNavigation } from '../../../../model/github/navigation/inbox';
 export const GithubInbox = ({ model }: { model: GithubNavigation }) => {
-  const rows = derived(
+  const rows = createMemo(
     () => model.inbox.data?.pages.flatMap(({ items }) => items) ?? [],
   );
-  const loading = derived(
-    () => model.account.isLoading || model.inbox.isLoading,
-  );
-  const error = derived(() => model.account.error ?? model.inbox.error);
+  const loading = () => model.account.isLoading || model.inbox.isLoading;
+  const error = () => model.account.error ?? model.inbox.error;
   return (
     <HomeReviewPanel
       title={t('forge.pullRequests')}
@@ -24,7 +22,7 @@ export const GithubInbox = ({ model }: { model: GithubNavigation }) => {
         select: () => model.setMode(mode),
       }))}
       loadMore={
-        !error.value && model.inbox.hasNextPage
+        !error() && model.inbox.hasNextPage
           ? {
               load: () => void model.inbox.fetchNextPage(),
               busy: model.inbox.isFetching,
@@ -33,14 +31,14 @@ export const GithubInbox = ({ model }: { model: GithubNavigation }) => {
           : undefined
       }
     >
-      {loading.value && !rows.value.length && (
+      {loading() && !rows().length && (
         <p class="home-empty-state" role="status">
           {t('forge.loading')}
         </p>
       )}
-      {rows.value.length > 0 && (
+      {rows().length > 0 && (
         <ul class="home-inbox-list">
-          {rows.value.map(
+          {rows().map(
             ({
               repository,
               number,
@@ -99,9 +97,9 @@ export const GithubInbox = ({ model }: { model: GithubNavigation }) => {
           )}
         </ul>
       )}
-      {error.value ? (
+      {error() ? (
         <StatusMessage className="m-4" error>
-          {error.value.message}{' '}
+          {error()?.message}{' '}
           <button
             type="button"
             class="font-semibold underline"
@@ -116,8 +114,8 @@ export const GithubInbox = ({ model }: { model: GithubNavigation }) => {
           </button>
         </StatusMessage>
       ) : (
-        !loading.value &&
-        !rows.value.length &&
+        !loading() &&
+        !rows().length &&
         !model.inbox.hasNextPage && (
           <div class="home-empty-state" role="status">
             <CircleCheck

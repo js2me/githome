@@ -2,7 +2,7 @@ import { withPropsViewModel } from 'mobx-view-model-solid';
 import { mergeProps } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived, styleSize } from '@/shared/lib/solid/dom';
+import { bindElement, styleSize } from '@/shared/lib/solid/dom';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { ThreadAvatarVM } from '../../../../model/discussion-rows';
 import './collapsed-thread-avatar.css';
@@ -22,22 +22,21 @@ const getNotePreview = (body: string, maxLength = 160) => {
 export const CollapsedThreadAvatar = withPropsViewModel(
   ThreadAvatarVM,
   ({ model }) => {
-    const _values = mergeProps(
+    const values = mergeProps(
       {
         expanded: false,
       },
       () => model.payload,
     );
-    const firstNote = derived(() => _values.thread.notes[0]);
+    const firstNote = () => values.thread.notes[0];
     return (
       <>
         {(() => {
-          if (!firstNote.value) {
+          if (!firstNote()) {
             return null;
           }
-          const authorName =
-            firstNote.value.author?.name ?? t('review.unknown');
-          const preview = getNotePreview(firstNote.value.body);
+          const authorName = firstNote().author?.name ?? t('review.unknown');
+          const preview = getNotePreview(firstNote().body);
           return (
             <div
               ref={(element) => bindElement(element, () => model.anchor)}
@@ -50,11 +49,11 @@ export const CollapsedThreadAvatar = withPropsViewModel(
               <button
                 class="git-diff-thread-avatar-button"
                 type="button"
-                aria-expanded={_values.expanded}
+                aria-expanded={values.expanded}
                 aria-label={
-                  _values.expanded
+                  values.expanded
                     ? `${t('diff.collapseThread')}: ${authorName}`
-                    : _values.thread.resolved
+                    : values.thread.resolved
                       ? t('diff.resolvedComment', {
                           v1: authorName,
                         })
@@ -62,12 +61,12 @@ export const CollapsedThreadAvatar = withPropsViewModel(
                 }
                 onClick={(event) => {
                   event.stopPropagation();
-                  _values.onClick();
+                  values.onClick();
                 }}
               >
                 <GitlabAvatar
                   className="h-5 w-5 rounded-full object-cover"
-                  avatarUrl={firstNote.value.author?.avatar_url}
+                  avatarUrl={firstNote().author?.avatar_url}
                   name={authorName}
                 />
               </button>

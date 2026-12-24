@@ -1,5 +1,5 @@
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 import { MergeRequestCommentForm } from './merge-request-comment-form';
@@ -9,20 +9,21 @@ export const MrDiscussionPanel = ({
 }: {
   model: MergeRequestDetailVM;
 }) => {
-  const info = derived(() => model.parentViewModel.mrInfo);
   return (
     <div
       ref={(element) => bindElement(element, () => model.discussionPanel)}
       class="grid min-w-0 gap-4"
     >
-      {info.value.discussionsUnavailable ? (
+      {model.parentViewModel.mrInfo.discussionsUnavailable ? (
         <StatusMessage>{t('connection.discussionsNotCached')}</StatusMessage>
-      ) : info.value.mergeRequestDiscussions === null ? (
+      ) : model.parentViewModel.mrInfo.mergeRequestDiscussions === null ? (
         <StatusMessage>{t('common.loading')}</StatusMessage>
       ) : model.visibleActivityDiscussions.length ? (
         <MergeRequestDiscussions
           markdownScope={model.markdownScope}
-          mergeRequestUrl={info.value.mergeRequestDetail?.web_url}
+          mergeRequestUrl={
+            model.parentViewModel.mrInfo.mergeRequestDetail?.web_url
+          }
           getNoteVersionHint={model.getNoteVersionHint}
           discussions={model.visibleActivityDiscussions}
           scrollTarget={model.discussionScrollTarget}
@@ -30,15 +31,23 @@ export const MrDiscussionPanel = ({
             model.discussionDiffs.forPosition(position)
           }
           onOpenFile={model.openDiscussionFile}
-          onResolveDiscussion={info.value.resolveDiscussion}
-          resolvingDiscussionId={info.value.resolvingDiscussionId}
+          onResolveDiscussion={model.parentViewModel.mrInfo.resolveDiscussion}
+          resolvingDiscussionId={
+            model.parentViewModel.mrInfo.resolvingDiscussionId
+          }
           onReplyDiscussion={
             model.parentViewModel.project ? model.replyToDiscussion : undefined
           }
-          replyingDiscussionId={info.value.replyingDiscussionId}
-          replyErrorDiscussionId={info.value.replyDiscussionErrorKey}
-          replyError={info.value.replyDiscussionError || null}
-          onClearReplyError={info.value.clearReplyDiscussionError}
+          replyingDiscussionId={
+            model.parentViewModel.mrInfo.replyingDiscussionId
+          }
+          replyErrorDiscussionId={
+            model.parentViewModel.mrInfo.replyDiscussionErrorKey
+          }
+          replyError={model.parentViewModel.mrInfo.replyDiscussionError || null}
+          onClearReplyError={
+            model.parentViewModel.mrInfo.clearReplyDiscussionError
+          }
           {...model.noteActions}
         />
       ) : (
@@ -49,12 +58,15 @@ export const MrDiscussionPanel = ({
         projectId={model.markdownScope.projectId}
         canComment={
           Boolean(model.parentViewModel.project) &&
-          info.value.detailView?.mergeRequest.state === 'opened'
+          model.parentViewModel.mrInfo.detailView?.mergeRequest.state ===
+            'opened'
         }
-        isSubmitting={info.value.isSubmittingMrComment}
-        submitError={info.value.submitMrCommentError}
-        onSubmit={info.value.submitMrComment}
-        onClearSubmitError={info.value.clearSubmitMrCommentError}
+        isSubmitting={model.parentViewModel.mrInfo.isSubmittingMrComment}
+        submitError={model.parentViewModel.mrInfo.submitMrCommentError}
+        onSubmit={model.parentViewModel.mrInfo.submitMrComment}
+        onClearSubmitError={
+          model.parentViewModel.mrInfo.clearSubmitMrCommentError
+        }
       />
     </div>
   );

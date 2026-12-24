@@ -4,7 +4,6 @@ import type {
 } from '@/shared/api/gitlab';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   CircleCheck,
   CodePullRequestCheck,
@@ -16,19 +15,16 @@ const badgeClass =
   'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[11px] leading-none font-semibold tabular-nums';
 const positiveClass =
   'border-green-700/20 bg-green-100/55 text-green-800 dark:border-green-300/25 dark:bg-green-900/35 dark:text-green-300';
-export const ReviewStatuses = function ReviewStatuses(_props: {
+export const ReviewStatuses = function ReviewStatuses(props: {
   review?: 'requested' | 'waiting';
   approval?: GitLabMergeRequestApprovalSummary;
   discussions?: GitLabMergeRequestDiscussionSummary;
 }) {
-  const resolved = derived(
-    () =>
-      _props.discussions &&
-      _props.discussions.resolved === _props.discussions.total,
-  );
+  const resolved = () =>
+    props.discussions && props.discussions.resolved === props.discussions.total;
   return (
     <>
-      {_props.review === 'requested' ? (
+      {props.review === 'requested' ? (
         <span
           class={cn(
             badgeClass,
@@ -39,24 +35,24 @@ export const ReviewStatuses = function ReviewStatuses(_props: {
           <Pencil width={13} height={13} aria-hidden="true" />{' '}
           {t('review.changesRequested')}
         </span>
-      ) : _props.review === 'waiting' && !_props.approval?.approved ? (
+      ) : props.review === 'waiting' && !props.approval?.approved ? (
         <span
           class={cn(badgeClass, 'border-[var(--glass-border)] text-fg-muted')}
         >
           {t('review.awaitingReview')}
         </span>
       ) : null}
-      {_props.approval &&
-        (_props.approval.approved && _props.review !== 'requested' ? (
+      {props.approval &&
+        (props.approval.approved && props.review !== 'requested' ? (
           <span
             class={cn(badgeClass, positiveClass)}
             title={t('review.mergeRequestApprovedApprovals', {
-              v1: _props.approval.count,
+              v1: props.approval.count,
             })}
           >
             <CodePullRequestCheck width={14} height={14} aria-hidden="true" />
             {t('review.approved')} <span aria-hidden="true">·</span>{' '}
-            {_props.approval.count}
+            {props.approval.count}
           </span>
         ) : (
           <span
@@ -64,34 +60,34 @@ export const ReviewStatuses = function ReviewStatuses(_props: {
             title={t('review.numberOfApprovalsReceived')}
           >
             <CodePullRequestCheck width={14} height={14} aria-hidden="true" />
-            {t('review.approvals')} {_props.approval.count}
+            {t('review.approvals')} {props.approval.count}
           </span>
         ))}
-      {_props.discussions && _props.discussions.total > 0 && (
+      {props.discussions && props.discussions.total > 0 && (
         <span
           class={cn(
             badgeClass,
-            resolved.value
+            resolved()
               ? positiveClass
               : 'border-brand/25 bg-brand-tint text-brand-ink',
           )}
           title={t('review.resolvedDiscussionsOf', {
-            v1: _props.discussions.resolved,
-            v2: _props.discussions.total,
+            v1: props.discussions.resolved,
+            v2: props.discussions.total,
           })}
         >
-          {resolved.value ? (
+          {resolved() ? (
             <CircleCheck width={14} height={14} aria-hidden="true" />
           ) : (
             <CommentDot width={14} height={14} aria-hidden="true" />
           )}
-          {resolved.value
+          {resolved()
             ? t('review.discussionsResolved', {
-                resolved: _props.discussions.resolved,
-                total: _props.discussions.total,
+                resolved: props.discussions.resolved,
+                total: props.discussions.total,
               })
             : t('review.discussionsUnresolved', {
-                count: _props.discussions.total - _props.discussions.resolved,
+                count: props.discussions.total - props.discussions.resolved,
               })}
         </span>
       )}

@@ -1,5 +1,4 @@
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { actionClass } from '@/widgets/request-review/ui/components/header/action-classes';
 import type { GithubPullActions } from '../../../../model/github/pull-request/actions';
 import { ForgeQueryStatus } from '../../query-status';
@@ -8,13 +7,12 @@ export const GithubManagePullRequest = ({
 }: {
   model: GithubPullActions;
 }) => {
-  const lifecycleLabel = derived(() =>
+  const lifecycleLabel = () =>
     model.lifecycle === 'merge'
       ? 'forge.mergePullRequest'
       : model.lifecycle === 'reopen'
         ? 'forge.reopenPullRequest'
-        : 'forge.closePullRequest',
-  );
+        : 'forge.closePullRequest';
   return (
     <div class="relative">
       <ForgeQueryStatus query={model.permissions} />
@@ -44,7 +42,7 @@ export const GithubManagePullRequest = ({
             disabled={model.busy}
             onClick={() => void model.confirmLifecycle()}
           >
-            {t(lifecycleLabel.value)} · {t('forge.confirm')}
+            {t(lifecycleLabel())} · {t('forge.confirm')}
           </button>
           <button
             type="button"

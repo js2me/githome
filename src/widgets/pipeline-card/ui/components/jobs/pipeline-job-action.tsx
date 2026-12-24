@@ -1,6 +1,6 @@
+import { createMemo } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   ArrowsRotateRight,
   Ban,
@@ -42,38 +42,38 @@ interface PipelineJobActionProps {
   disabled?: boolean;
   onRun: () => void;
 }
-export const PipelineJobAction = (_props: PipelineJobActionProps) => {
-  const getIcon = () => actions[_props.action].Icon;
-  const label = derived(() =>
-    'job' in _props.target
-      ? _props.action === 'cancel'
+export const PipelineJobAction = (props: PipelineJobActionProps) => {
+  const getIcon = () => actions[props.action].Icon;
+  const label = createMemo(() =>
+    'job' in props.target
+      ? props.action === 'cancel'
         ? t('pipelines.cancelJob', {
-            name: _props.target.job,
+            name: props.target.job,
           })
         : t('pipelines.job', {
-            v1: t(actions[_props.action].key),
-            v2: _props.target.job,
+            v1: t(actions[props.action].key),
+            v2: props.target.job,
           })
-      : 'pipeline' in _props.target
+      : 'pipeline' in props.target
         ? t('pipelines.pipeline', {
-            v1: t(actions[_props.action].key),
-            v2: _props.target.pipeline,
+            v1: t(actions[props.action].key),
+            v2: props.target.pipeline,
           })
         : t('pipelines.runStage', {
-            stage: _props.target.stage,
+            stage: props.target.stage,
           }),
   );
   return (
     <button
       class="pipeline-graph-action"
       type="button"
-      aria-label={label.value}
-      title={label.value}
-      aria-busy={_props.busy}
-      disabled={_props.disabled}
-      onClick={_props.onRun}
+      aria-label={label()}
+      title={label()}
+      aria-busy={props.busy}
+      disabled={props.disabled}
+      onClick={props.onRun}
     >
-      {_props.busy ? (
+      {props.busy ? (
         <span
           class="size-3.5 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"
           aria-hidden="true"
@@ -82,7 +82,7 @@ export const PipelineJobAction = (_props: PipelineJobActionProps) => {
         <Dynamic
           component={getIcon()}
           className={
-            _props.action === 'play' ? 'size-3.5 translate-x-px' : 'size-3.5'
+            props.action === 'play' ? 'size-3.5 translate-x-px' : 'size-3.5'
           }
           aria-hidden="true"
         />

@@ -1,4 +1,4 @@
-import { derived } from '@/shared/lib/solid/dom';
+import { createMemo } from 'solid-js';
 import { RequestLabels } from '@/widgets/request-review/ui/components/metadata/label-section';
 import type { MrMetadataEditor } from '../../../../model/metadata/editor';
 import { LabelPicker } from './pickers/label-picker';
@@ -7,7 +7,9 @@ export const MergeRequestMetadata = ({
 }: {
   model: MrMetadataEditor;
 }) => {
-  const error = derived(() => model.field === null && model.errorFor('labels'));
+  const error = createMemo(
+    () => model.field === null && model.errorFor('labels'),
+  );
   return (
     <RequestLabels
       labels={model.labels}
@@ -25,12 +27,12 @@ export const MergeRequestMetadata = ({
       }
       busy={model.busy}
     >
-      {error.value && (
+      {error() && (
         <p
           role="alert"
           class="whitespace-pre-line text-[var(--color-danger-fg)] text-xs"
         >
-          {error.value}
+          {error()}
         </p>
       )}
     </RequestLabels>

@@ -1,17 +1,17 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MergeRequestCommentFormVM } from '../../../model/merge-request-comment-form';
 export const MergeRequestCommentForm = withPropsViewModel(
   MergeRequestCommentFormVM,
   ({ model }) => {
-    const canSubmit = derived(
+    const canSubmit = createMemo(
       () => !model.payload.isSubmitting && !!model.body.trim(),
     );
     const submit = () => {
-      if (canSubmit.value) void model.submit();
+      if (canSubmit()) void model.submit();
     };
     return (
       <>
@@ -52,7 +52,7 @@ export const MergeRequestCommentForm = withPropsViewModel(
                     class="glass-primary rounded-lg px-3.5 py-2 font-semibold text-[13px]"
                     type="button"
                     aria-keyshortcuts="Control+Enter"
-                    disabled={!canSubmit.value}
+                    disabled={!canSubmit()}
                     onClick={submit}
                   >
                     {model.payload.isSubmitting

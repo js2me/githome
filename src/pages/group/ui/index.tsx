@@ -1,6 +1,7 @@
 import { withViewModel } from 'mobx-view-model-solid';
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { ChevronUp, Folders } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -9,22 +10,17 @@ import { GroupTree } from './components/group-tree';
 import { GroupTreeSkeleton } from './components/group-tree-skeleton';
 import './group-workspace.css';
 export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
-  const _data = derived(() => model.overview);
-  const groupPath = derived(
-    () =>
-      _data.value?.data?.group.full_path ||
-      model.globals.routes.group.params?.groupPath ||
-      '',
+  const groupPath = () =>
+    model.overview?.data?.group.full_path ||
+    model.globals.routes.group.params?.groupPath ||
+    '';
+  const groupName = createMemo(
+    () => model.overview?.data?.group.name || groupPath().split('/').at(-1),
   );
-  const groupName = derived(
-    () => _data.value?.data?.group.name || groupPath.value.split('/').at(-1),
-  );
-  const hasContents = derived(
-    () =>
-      _data.value?.data &&
-      (_data.value?.data.subgroups.length > 0 ||
-        _data.value?.data.projects.length > 0),
-  );
+  const hasContents = () =>
+    model.overview?.data &&
+    (model.overview?.data.subgroups.length > 0 ||
+      model.overview?.data.projects.length > 0);
   return (
     <section
       ref={(element) => bindElement(element, () => model.keyboard.root)}
@@ -38,20 +34,20 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 id="group-workspace-title" class="min-w-0">
-              {groupName.value}
+              {groupName()}
             </h1>
-            {_data.value?.data?.group.web_url && (
+            {model.overview?.data?.group.web_url && (
               <CopyButton
                 className="glass-control grid size-7 shrink-0 place-items-center rounded-md"
-                value={_data.value?.data.group.web_url}
+                value={model.overview?.data.group.web_url}
                 iconOnly
               />
             )}
           </div>
-          <p class="group-workspace-path">{groupPath.value}</p>
-          {_data.value?.data?.group.description && (
+          <p class="group-workspace-path">{groupPath()}</p>
+          {model.overview?.data?.group.description && (
             <p class="group-workspace-description">
-              {_data.value?.data.group.description}
+              {model.overview?.data.group.description}
             </p>
           )}
         </div>
@@ -61,9 +57,9 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
           {t('group.connectToGitlabToOpenTheGroup')}
         </StatusMessage>
       )}
-      {_data.value?.error && (
+      {model.overview?.error && (
         <StatusMessage className="m-4" error>
-          {t('group.couldNotLoadTheGroup')} {_data.value?.error.message}{' '}
+          {t('group.couldNotLoadTheGroup')} {model.overview?.error.message}{' '}
           <button
             type="button"
             class="cursor-pointer underline"
@@ -73,11 +69,11 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
           </button>
         </StatusMessage>
       )}
-      {_data.value?.isLoading || hasContents.value ? (
+      {model.overview?.isLoading || hasContents() ? (
         <section class="group-tree-section" aria-labelledby="group-tree-title">
           <header class="group-tree-toolbar">
             <h2 id="group-tree-title">{t('group.tree')}</h2>
-            {!!_data.value?.data?.subgroups.length && (
+            {!!model.overview?.data?.subgroups.length && (
               <button
                 type="button"
                 class="glass-control group-tree-collapse"
@@ -100,13 +96,13 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
             </span>
             <span class="group-tree-visibility">{t('group.visibility')}</span>
           </div>
-          {_data.value?.isLoading ? (
+          {model.overview?.isLoading ? (
             <GroupTreeSkeleton />
-          ) : _data.value?.data ? (
-            <GroupTree contents={_data.value?.data} tree={model} />
+          ) : model.overview?.data ? (
+            <GroupTree contents={model.overview?.data} tree={model} />
           ) : null}
         </section>
-      ) : _data.value?.data ? (
+      ) : model.overview?.data ? (
         <StatusMessage className="m-4">
           {t('group.thisGroupHasNoSubgroupsOrRepositories')}
         </StatusMessage>

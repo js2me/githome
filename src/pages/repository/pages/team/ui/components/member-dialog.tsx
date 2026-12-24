@@ -1,15 +1,14 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createUniqueId } from 'solid-js';
+import { createMemo, createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { MemberDialogVM } from '../../model/member-dialog';
 import { entryName, errorMessage, roleName } from '../../model/team';
 import { MemberPicker } from './member-picker';
-export const MemberDialog = withPropsViewModel(MemberDialogVM, (_props) => {
-  const model = _props.model;
+export const MemberDialog = withPropsViewModel(MemberDialogVM, (props) => {
+  const model = props.model;
   const titleId = createUniqueId();
-  const title = derived(() => t(model.title));
+  const title = createMemo(() => t(model.title));
   return (
     <GlassDialog
       ref={model.bindDialog}
@@ -18,11 +17,11 @@ export const MemberDialog = withPropsViewModel(MemberDialogVM, (_props) => {
       className="max-h-[90dvh] w-[min(30rem,calc(100%-2rem))] overflow-y-auto p-5"
       onCancel={(event) => {
         event.preventDefault();
-        if (!model.pending) _props.onClose();
+        if (!model.pending) props.onClose();
       }}
     >
       <h2 id={titleId} class="mb-4 font-semibold text-lg">
-        {title.value}
+        {title()}
       </h2>
       <form
         class="grid gap-4 text-sm"
@@ -59,8 +58,8 @@ export const MemberDialog = withPropsViewModel(MemberDialogVM, (_props) => {
           <>
             {!model.entry ? (
               <MemberPicker
-                connection={_props.scope.connection}
-                excluded={_props.excluded}
+                connection={props.scope.connection}
+                excluded={props.excluded}
                 disabled={model.pending}
                 onChange={model.setTarget}
               />
@@ -106,7 +105,7 @@ export const MemberDialog = withPropsViewModel(MemberDialogVM, (_props) => {
             type="button"
             class="glass-control rounded-lg px-3 py-2"
             disabled={model.pending}
-            onClick={_props.onClose}
+            onClick={props.onClose}
           >
             {t('common.cancel')}
           </button>
@@ -121,9 +120,9 @@ export const MemberDialog = withPropsViewModel(MemberDialogVM, (_props) => {
           >
             {model.pending
               ? t('common.loading')
-              : _props.action.type === 'edit'
+              : props.action.type === 'edit'
                 ? t('common.save')
-                : title.value}
+                : title()}
           </button>
         </div>
       </form>

@@ -3,24 +3,23 @@ import type { EnvironmentDeployment } from '@/shared/api/gitlab/endpoints/enviro
 import { httpLink } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { CodeCommit, Gear, Tag } from '@/shared/lib/solid/icons';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
 import type { EnvironmentsPageVM } from '../../../model/list/environments-page';
 import { environmentLink } from './style';
-export const DeploymentPreview = (_props: {
+export const DeploymentPreview = (props: {
   item: EnvironmentDeployment;
   model: EnvironmentsPageVM;
   environmentId: number;
 }) => {
-  const model = _props.model;
-  const connection = derived(() => model.connection);
+  const model = props.model;
+
   return (
     <>
       {(() => {
-        if (!connection.value) return null;
+        if (!model.connection) return null;
         const {
           commit,
           sha,
@@ -31,25 +30,25 @@ export const DeploymentPreview = (_props: {
           tag,
           waiting,
           commitUser,
-        } = previewData(_props.item, connection.value.gitlabUrl);
+        } = previewData(props.item, model.connection.gitlabUrl);
         const status = (
-          <span class="environments-badge" data-status={_props.item.status}>
+          <span class="environments-badge" data-status={props.item.status}>
             {waiting ? (
               <>
                 <Gear className="size-3.5" aria-hidden="true" />
                 {t('environments.waiting')}
               </>
             ) : (
-              <PipelineStatus status={_props.item.status} />
+              <PipelineStatus status={props.item.status} />
             )}
           </span>
         );
-        const pipeline = _props.item.deployable?.pipeline;
+        const pipeline = props.item.deployable?.pipeline;
         const links = model.links;
         const pipelineHref = links?.pipeline(pipeline);
         const statusHref = links?.deployment(
-          _props.item.id,
-          _props.environmentId,
+          props.item.id,
+          props.environmentId,
         );
         const commitHref = links?.commit(sha, commit?.commit_path);
         const userHref = links?.user(user);
@@ -68,7 +67,7 @@ export const DeploymentPreview = (_props: {
               ) : (
                 status
               )}
-              {_props.item.is_last && (
+              {props.item.is_last && (
                 <span class="environments-badge !bg-[var(--glass-selected)] text-fg-link">
                   {t('environments.latest')}
                 </span>

@@ -1,6 +1,5 @@
 import { t } from '@/shared/lib/i18n';
 import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
-import { derived } from '@/shared/lib/solid/dom';
 import { PipelineRunDialog } from '@/widgets/pipeline-card/ui/components/dialogs/pipeline-run-dialog';
 import { PipelineHistory } from '@/widgets/pipeline-card/ui/components/overview/history';
 import { PipelinesSection } from '@/widgets/pipeline-card/ui/components/overview/section';
@@ -18,16 +17,13 @@ const pipelineKindLabel = (kind: SelectedPipeline['kind']) =>
       ? 'pipelines.branchPipeline'
       : 'pipelines.pipeline2';
 export const MrPipelines = ({ model }: { model: MergeRequestDetailVM }) => {
-  const manager = derived(() => model.pipelines);
-  const environmentKey = derived(
-    () =>
-      manager.value.environmentPipeline &&
-      pipelineSelectionKey(manager.value.environmentPipeline),
-  );
-  const project = derived(() => model.parentViewModel.project);
-  const sameProject = derived(
-    () => manager.value.selected?.projectId === model.markdownScope.projectId,
-  );
+  const manager = model.pipelines;
+  const environmentKey = () =>
+    manager.environmentPipeline &&
+    pipelineSelectionKey(manager.environmentPipeline);
+
+  const sameProject = () =>
+    manager.selected?.projectId === model.markdownScope.projectId;
   const item = (entry: SelectedPipeline) => ({
     key: pipelineSelectionKey(entry),
     id: entry.pipeline.id,
@@ -41,66 +37,62 @@ export const MrPipelines = ({ model }: { model: MergeRequestDetailVM }) => {
     ),
     projectId: entry.projectId,
     name: t(pipelineKindLabel(entry.kind)),
-    open: () => manager.value.open(entry),
+    open: () => manager.open(entry),
   });
   return (
     <PipelinesSection
-      cards={manager.value.visibleCards.map(item)}
+      cards={manager.visibleCards.map(item)}
       renderCard={(card, index) => (
         <MrPipelineCard
           card={card}
-          pipeline={manager.value.visibleCards[index].pipeline}
-          stageSummary={manager.value.stageSummaryFor(
-            manager.value.visibleCards[index],
-          )}
+          pipeline={manager.visibleCards[index].pipeline}
+          stageSummary={manager.stageSummaryFor(manager.visibleCards[index])}
           environments={
-            card.key === environmentKey.value
-              ? manager.value.environments
-              : undefined
+            card.key === environmentKey() ? manager.environments : undefined
           }
         />
       )}
-      loading={manager.value.historyLoading}
-      empty={!manager.value.history.length && !manager.value.unavailable}
-      error={manager.value.hasError}
+      loading={manager.historyLoading}
+      empty={!manager.history.length && !manager.unavailable}
+      error={manager.hasError}
     >
-      {!manager.value.history.length &&
-        !manager.value.hasError &&
-        manager.value.unavailable && (
-          <p class="text-fg-muted text-xs">{t('connection.notSaved')}</p>
-        )}
-      {manager.value.selected && (
+      {!manager.history.length && !manager.hasError && manager.unavailable && (
+        <p class="text-fg-muted text-xs">{t('connection.notSaved')}</p>
+      )}
+      {manager.selected && (
         <PipelineRunDialog
-          projectId={manager.value.selected.projectId}
+          projectId={manager.selected.projectId}
           projectPath={
-            sameProject.value ? model.markdownScope.projectPath : undefined
+            sameProject() ? model.markdownScope.projectPath : undefined
           }
           permissions={
-            sameProject.value ? project.value?.permissions : undefined
+            sameProject()
+              ? model.parentViewModel.project?.permissions
+              : undefined
           }
           lookupProject={
-            !sameProject.value || project.value?.permissions == null
+            !sameProject() || model.parentViewModel.project?.permissions == null
           }
-          pipelineId={manager.value.selected.pipeline.id}
-          summary={manager.value.selected.pipeline}
-          labelKey={pipelineKindLabel(manager.value.selected.kind)}
+          pipelineId={manager.selected.pipeline.id}
+          summary={manager.selected.pipeline}
+          labelKey={pipelineKindLabel(manager.selected.kind)}
           heading={t('pipelines.mrPipelineManager', {
             id: model.parentViewModel.mergeRequestIid,
           })}
           history={
             <PipelineHistory
-              items={manager.value.history.map(item)}
-              selection={pipelineSelectionKey(manager.value.selected)}
-              loading={manager.value.historyLoading}
-              error={manager.value.hasError}
-              hasMore={manager.value.hasMore}
-              refreshing={manager.value.refreshing}
-              onLoadMore={manager.value.loadMore}
+              items={manager.history.map(item)}
+              selection={pipelineSelectionKey(manager.selected)}
+              loading={manager.historyLoading}
+              error={manager.hasError}
+              hasMore={manager.hasMore}
+              refreshing={manager.refreshing}
+              onLoadMore={manager.loadMore}
             />
           }
-          historyRefreshing={manager.value.refreshing}
-          onRefreshHistory={manager.value.refresh}
-          onClose={manager.value.close}
+          historyRefreshing={manager.refreshing}
+          onRefreshHistory={manager.refresh}
+          onClose={manager.close}
         />
       )}
     </PipelinesSection>

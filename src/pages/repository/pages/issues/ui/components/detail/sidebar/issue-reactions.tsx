@@ -1,8 +1,8 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createMemo } from 'solid-js';
 import { toggleIssueAward } from '@/shared/api/gitlab/endpoints/issues/activity';
 import type { IssueAward } from '@/shared/api/gitlab/endpoints/issues/contracts';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { IssueReactionsVM } from '../../../../model/detail/sidebar/issue-reactions';
 import { IssueError } from '../../issue-error';
 
@@ -14,34 +14,29 @@ const glyphs: Record<string, string> = {
   eyes: '👀',
   rocket: '🚀',
 };
-export const IssueReactions = withPropsViewModel(IssueReactionsVM, (_props) => {
-  const model = _props.model;
-  const groups = derived(
-    () =>
-      new Map<string, IssueAward[]>([
-        ['thumbsup', []],
-        ['thumbsdown', []],
-      ]),
-  );
-  for (const award of model.awards.data ?? []) {
-    const group = groups.value.get(award.name);
-    if (group) group.push(award);
-    else groups.value.set(award.name, [award]);
-  }
+export const IssueReactions = withPropsViewModel(IssueReactionsVM, (props) => {
+  const model = props.model;
+  const groups = createMemo(() => {
+    const byName = new Map<string, IssueAward[]>([
+      ['thumbsup', []],
+      ['thumbsdown', []],
+    ]);
+    for (const award of model.awards.data ?? []) {
+      const group = byName.get(award.name);
+      if (group) group.push(award);
+      else byName.set(award.name, [award]);
+    }
+    return byName;
+  });
   const toggle = (name: string) => {
-    if (_props.viewerId == null || !model.awards.data || model.awards.loading)
+    if (props.viewerId == null || !model.awards.data || model.awards.loading)
       return;
-    const mine = groups.value
+    const mine = groups()
       .get(name)
-      ?.find(({ user }) => user.id === _props.viewerId);
+      ?.find(({ user }) => user.id === props.viewerId);
     void model.action.run<unknown>(
       () =>
-        toggleIssueAward(
-          _props.scope.connection,
-          _props.target,
-          name,
-          mine?.id,
-        ),
+        toggleIssueAward(props.scope.connection, props.target, name, mine?.id),
       () => {
         model.setEmoji('');
         model.awards.reload();
@@ -52,17 +47,17 @@ export const IssueReactions = withPropsViewModel(IssueReactionsVM, (_props) => {
     <section class="glass-panel issue-card space-y-2">
       <h2 class="font-semibold text-sm">{t('issues.reactions')}</h2>
       <div class="flex flex-wrap gap-2">
-        {[...groups.value].map(([name, group]) => (
+        {[...groups()].map(([name, group]) => (
           <button
             type="button"
             class="glass-control issue-button aria-pressed:border-brand aria-pressed:text-brand"
             aria-label={`:${name}: ${group.length}`}
-            aria-pressed={group.some(({ user }) => user.id === _props.viewerId)}
+            aria-pressed={group.some(({ user }) => user.id === props.viewerId)}
             title={group.map(({ user }) => user.name).join(', ') || name}
             disabled={
               model.awards.loading ||
               !model.awards.data ||
-              _props.viewerId == null ||
+              props.viewerId == null ||
               model.action.pending
             }
             onClick={() => toggle(name)}
@@ -94,7 +89,7 @@ export const IssueReactions = withPropsViewModel(IssueReactionsVM, (_props) => {
           disabled={
             !model.emoji ||
             !model.awards.data ||
-            _props.viewerId == null ||
+            props.viewerId == null ||
             model.awards.loading ||
             model.action.pending
           }

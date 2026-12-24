@@ -1,7 +1,7 @@
+import { createMemo, Show } from 'solid-js';
 import { MrStateBadge } from '@/entities/gitlab-merge-requests';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { MarkdownBaseUrl } from '@/shared/ui/markdown/model/context';
 import { Markdown } from '@/shared/ui/markdown/ui';
 import type { ForgeWorkspaceVM } from '../../model/vm';
@@ -10,31 +10,31 @@ import { ForgeQueryStatus } from './query-status';
 import { ForgeRequestDiscussion } from './request-discussion';
 import { ForgeTabs } from './tabs';
 export const ForgeRequestDetails = ({ model }: { model: ForgeWorkspaceVM }) => {
-  const pullRequest = derived(() => model.pullRequest.data);
-  const webUrl = derived(
-    () => pullRequest.value && parseWebUrl(pullRequest.value.webUrl),
+  const webUrl = createMemo(
+    () => model.pullRequest.data && parseWebUrl(model.pullRequest.data.webUrl),
   );
   return (
     <div class="grid min-w-0 gap-4">
       <ForgeQueryStatus query={model.pullRequest} />
-      {pullRequest.value && (
-        <MarkdownBaseUrl.Provider value={webUrl.value?.href}>
+      {model.pullRequest.data && (
+        <MarkdownBaseUrl.Provider value={webUrl()?.href}>
           <h1 class="break-words font-bold text-xl">
-            #{pullRequest.value.number} {pullRequest.value.title}
+            #{model.pullRequest.data.number} {model.pullRequest.data.title}
           </h1>
           <p class="break-all text-fg-muted text-sm">
-            {pullRequest.value.author?.name} · {pullRequest.value.sourceBranch}{' '}
-            → {pullRequest.value.targetBranch}
+            {model.pullRequest.data.author?.name} ·{' '}
+            {model.pullRequest.data.sourceBranch} →{' '}
+            {model.pullRequest.data.targetBranch}
           </p>
-          {Boolean(pullRequest.value.revision) && (
+          {Boolean(model.pullRequest.data.revision) && (
             <div class="flex flex-wrap items-center gap-3">
               <MrStateBadge
                 mergeRequest={{
                   state:
-                    pullRequest.value.state === 'open'
+                    model.pullRequest.data.state === 'open'
                       ? 'opened'
-                      : pullRequest.value.state,
-                  draft: pullRequest.value.draft,
+                      : model.pullRequest.data.state,
+                  draft: model.pullRequest.data.draft,
                 }}
               />
               <ForgeTabs
@@ -54,23 +54,25 @@ export const ForgeRequestDetails = ({ model }: { model: ForgeWorkspaceVM }) => {
               />
             </div>
           )}
-          {webUrl.value && (
-            <a
-              class="w-fit text-[var(--glass-accent)] underline"
-              href={webUrl.value.href}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t('forge.openOnProvider')}
-            </a>
-          )}
+          <Show when={webUrl()}>
+            {(url) => (
+              <a
+                class="w-fit text-[var(--glass-accent)] underline"
+                href={url().href}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t('forge.openOnProvider')}
+              </a>
+            )}
+          </Show>
           {!model.showChanges && (
             <>
-              <Markdown text={pullRequest.value.description} />
+              <Markdown text={model.pullRequest.data.description} />
               <ForgeRequestDiscussion model={model} />
             </>
           )}
-          {(model.showChanges || pullRequest.value.revision) && (
+          {(model.showChanges || model.pullRequest.data.revision) && (
             <BitbucketChanges model={model.bitbucketReview} />
           )}
         </MarkdownBaseUrl.Provider>

@@ -1,26 +1,25 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createUniqueId } from 'solid-js';
+import { createMemo, createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { PipelineRefInputVM } from '../../model/pipeline-ref-input';
 export const PipelineRefInput = withPropsViewModel(
   PipelineRefInputVM,
-  (_props) => {
-    const model = _props.model;
+  (props) => {
+    const model = props.model;
     const id = createUniqueId();
-    const label = derived(() =>
+    const label = createMemo(() =>
       t(
-        _props.list.state.latestByTag
+        props.list.state.latestByTag
           ? 'pipelines.tag'
           : 'pipelines.branchOrTag',
       ),
     );
-    const expanded = derived(() => model.options.length > 0);
+    const expanded = () => model.options.length > 0;
     const optionId = (index: number) => `${id}-option-${index}`;
     return (
       <div class="relative grid min-w-0 flex-1 gap-1.5">
         <label for={id} class="font-semibold text-fg-muted text-xs">
-          {label.value}
+          {label()}
         </label>
         <input
           id={id}
@@ -28,8 +27,8 @@ export const PipelineRefInput = withPropsViewModel(
           type="text"
           role="combobox"
           aria-autocomplete="list"
-          aria-expanded={expanded.value}
-          aria-controls={expanded.value ? `${id}-options` : undefined}
+          aria-expanded={expanded()}
+          aria-controls={expanded() ? `${id}-options` : undefined}
           aria-activedescendant={
             model.activeIndex < 0 ? undefined : optionId(model.activeIndex)
           }
@@ -37,16 +36,16 @@ export const PipelineRefInput = withPropsViewModel(
           autoCapitalize="none"
           spellcheck={false}
           placeholder={t(
-            _props.list.state.latestByTag
+            props.list.state.latestByTag
               ? 'pipelines.forExampleTag'
               : 'pipelines.forExampleMain',
           )}
-          value={_props.list.state.refSearch}
+          value={props.list.state.refSearch}
           onFocus={model.open}
           onClick={model.open}
           onBlur={model.close}
           onInput={(event) => {
-            _props.list.setRefSearch(event.target.value);
+            props.list.setRefSearch(event.target.value);
             model.open();
           }}
           onKeyDown={(event) => {
@@ -77,11 +76,11 @@ export const PipelineRefInput = withPropsViewModel(
             }
           }}
         />
-        {expanded.value && (
+        {expanded() && (
           <div
             id={`${id}-options`}
             role="listbox"
-            aria-label={label.value}
+            aria-label={label()}
             class="pipeline-ref-options glass-overlay absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-lg p-1"
           >
             {model.options.map(({ kind, name }, index) => (

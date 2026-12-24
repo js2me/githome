@@ -1,5 +1,4 @@
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ChevronLeft, ChevronRight } from '@/shared/lib/solid/icons';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { Link } from '@/shared/ui/route-link/ui';
@@ -19,14 +18,15 @@ export const AnalyticsRequests = ({
 }: {
   model: AnalyticsDashboardVM;
 }) => {
-  const total = derived(() => model.filteredRows.length);
   return (
     <section class="analytics-panel analytics-requests">
       <div class="analytics-panel-head">
         <div>
           <h3>
             {t('analytics.mergedRequests')}{' '}
-            <span class="analytics-badge">{formatNumber(total.value)}</span>
+            <span class="analytics-badge">
+              {formatNumber(model.filteredRows.length)}
+            </span>
           </h3>
           <p>{t('analytics.requestsHint')}</p>
         </div>
@@ -160,7 +160,7 @@ export const AnalyticsRequests = ({
                     model.currentPage * REQUEST_PAGE_SIZE +
                       model.visibleRows.length,
                   ),
-                  total: formatNumber(total.value),
+                  total: formatNumber(model.filteredRows.length),
                 })}
               </span>
               <div class="analytics-segment">

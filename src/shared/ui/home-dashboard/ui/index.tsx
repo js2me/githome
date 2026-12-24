@@ -1,5 +1,5 @@
 import { useCreateViewModel } from 'mobx-view-model-solid';
-import type { JSX } from 'solid-js';
+import { children, type JSX } from 'solid-js';
 import { bindElement } from '@/shared/lib/solid/dom';
 import logo from '../../../../../resources/githome-mark.svg';
 import { HomeDashboardKeyboardVM } from '../model/keyboard-navigation';
@@ -14,6 +14,7 @@ export const HomeDashboard = (_props: {
   projects: JSX.Element;
   recent: JSX.Element;
 }) => {
+  const activity = children(() => _props.activity);
   const keyboard = useCreateViewModel(HomeDashboardKeyboardVM);
   return (
     <div
@@ -22,7 +23,7 @@ export const HomeDashboard = (_props: {
     >
       <header
         class="home-dashboard-header"
-        data-with-activity={_props.activity ? '' : undefined}
+        data-with-activity={activity() ? '' : undefined}
       >
         <div class="home-dashboard-identity">
           {_props.connection ? (
@@ -39,7 +40,7 @@ export const HomeDashboard = (_props: {
             <h1 class="sr-only">GitHome</h1>
           )}
           <div class="home-dashboard-account">{_props.account}</div>
-          {_props.activity}
+          {activity()}
         </div>
         <div class="home-dashboard-search">
           {_props.command}

@@ -1,17 +1,16 @@
-import { For } from 'solid-js';
+import { createMemo, For } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import type {
   PipelineDetailsDialogVM,
   PipelineDetailsTab,
 } from '../../../model/details-dialog';
-export const PipelineDetailsTabs = (_props: {
+export const PipelineDetailsTabs = (props: {
   model: PipelineDetailsDialogVM;
   id: string;
 }) => {
-  const model = _props.model;
-  const format = derived(() => new Intl.NumberFormat(getLocale()));
-  const tabs = derived<PipelineDetailsTab[]>(() => [
+  const model = props.model;
+  const format = createMemo(() => new Intl.NumberFormat(getLocale()));
+  const tabs = createMemo<PipelineDetailsTab[]>(() => [
     'pipeline',
     'jobs',
     ...(model.failedJobs.length || model.tab === 'failed'
@@ -36,18 +35,18 @@ export const PipelineDetailsTabs = (_props: {
       role="tablist"
       aria-label={t('pipelines.pipeline2')}
     >
-      <For each={tabs.value}>
+      <For each={tabs()}>
         {(key, index) => (
           <button
-            id={`${_props.id}-${key}`}
+            id={`${props.id}-${key}`}
             type="button"
             role="tab"
             aria-selected={model.tab === key}
-            aria-controls={`${_props.id}-panel`}
+            aria-controls={`${props.id}-panel`}
             tabIndex={model.tab === key ? 0 : -1}
             onClick={() => model.selectTab(key)}
             onKeyDown={(event) => {
-              const length = tabs.value.length;
+              const length = tabs().length;
               const next =
                 event.key === 'ArrowRight'
                   ? (index() + 1) % length
@@ -60,15 +59,13 @@ export const PipelineDetailsTabs = (_props: {
                         : null;
               if (next == null) return;
               event.preventDefault();
-              const tab = tabs.value[next];
+              const tab = tabs()[next];
               model.selectTab(tab);
-              document.getElementById(`${_props.id}-${tab}`)?.focus();
+              document.getElementById(`${props.id}-${tab}`)?.focus();
             }}
           >
             {t(labels[key])}
-            {count(key) != null && (
-              <span>{format.value.format(count(key)!)}</span>
-            )}
+            {count(key) != null && <span>{format().format(count(key)!)}</span>}
           </button>
         )}
       </For>

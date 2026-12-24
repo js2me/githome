@@ -1,12 +1,11 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { mergeProps } from 'solid-js';
+import { createMemo, mergeProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import {
   canEditGitLabNote,
   getDiscussionNoteKey,
 } from '@/shared/lib/gitlab/discussions/note-permissions';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Pencil, TrashBin } from '@/shared/lib/solid/icons';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
@@ -17,7 +16,7 @@ import { formatRelativeTime } from './format-relative-time';
 export const InlineThreadNote = withPropsViewModel(
   InlineNoteVM,
   ({ model }) => {
-    const _values = mergeProps(
+    const values = mergeProps(
       {
         isReply: false,
         currentUserId: null,
@@ -29,29 +28,24 @@ export const InlineThreadNote = withPropsViewModel(
       },
       () => model.payload,
     );
-    const authorName = derived(
-      () => _values.note.author?.name ?? t('review.unknown'),
+    const authorName = createMemo(
+      () => values.note.author?.name ?? t('review.unknown'),
     );
-    const authorUsername = derived(() => _values.note.author?.username ?? '');
-    const canEdit = derived(() =>
-      canEditGitLabNote(_values.note, _values.currentUserId),
+    const authorUsername = () => values.note.author?.username ?? '';
+    const canEdit = () => canEditGitLabNote(values.note, values.currentUserId);
+    const noteKey = createMemo(() =>
+      getDiscussionNoteKey(values.discussionId, values.note.id),
     );
-    const noteKey = derived(() =>
-      getDiscussionNoteKey(_values.discussionId, _values.note.id),
-    );
-    const isSaving = derived(() => _values.updatingNoteKey === noteKey.value);
-    const isDeleting = derived(() => _values.deletingNoteKey === noteKey.value);
-    const noteDeleteError = derived(() =>
-      _values.deleteNoteErrorKey === noteKey.value
-        ? _values.deleteNoteError
-        : null,
-    );
+    const isSaving = () => values.updatingNoteKey === noteKey();
+    const isDeleting = () => values.deletingNoteKey === noteKey();
+    const noteDeleteError = () =>
+      values.deleteNoteErrorKey === noteKey() ? values.deleteNoteError : null;
     return (
-      <article class={cn('flex min-w-0 gap-3', _values.isReply && 'sm:pl-11')}>
+      <article class={cn('flex min-w-0 gap-3', values.isReply && 'sm:pl-11')}>
         <GitlabAvatar
           className="h-8 w-8 shrink-0 rounded-full object-cover"
-          avatarUrl={_values.note.author?.avatar_url}
-          name={authorName.value}
+          avatarUrl={values.note.author?.avatar_url}
+          name={authorName()}
         />
 
         <div class="min-w-0 flex-1">
@@ -59,52 +53,50 @@ export const InlineThreadNote = withPropsViewModel(
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere]">
               <GitlabUserPopover
                 className="font-bold text-fg-default"
-                user={_values.note.author}
-                connection={_values.markdownScope?.connection}
+                user={values.note.author}
+                connection={values.markdownScope?.connection}
               >
-                {authorName.value}
+                {authorName()}
               </GitlabUserPopover>
-              {authorUsername.value && (
+              {authorUsername() && (
                 <span class="font-normal text-slate-500">
-                  @{authorUsername.value}
+                  @{authorUsername()}
                 </span>
               )}
               <time
                 class="text-slate-400 text-xs"
-                dateTime={_values.note.created_at}
+                dateTime={values.note.created_at}
               >
-                {formatRelativeTime(_values.note.created_at)}
+                {formatRelativeTime(values.note.created_at)}
               </time>
             </div>
 
-            {canEdit.value && !model.editor.isEditing && (
+            {canEdit() && !model.editor.isEditing && (
               <div class="flex shrink-0 items-center gap-1">
-                {_values.onUpdateNote && (
+                {values.onUpdateNote && (
                   <button
                     class="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-slate-800 dark:hover:text-slate-300"
                     type="button"
                     title={t('review.edit')}
                     aria-label={t('review.editComment')}
                     disabled={Boolean(
-                      _values.updatingNoteKey || _values.deletingNoteKey,
+                      values.updatingNoteKey || values.deletingNoteKey,
                     )}
                     onClick={model.editor.start}
                   >
                     <Pencil width={14} height={14} />
                   </button>
                 )}
-                {_values.onDeleteNote && (
+                {values.onDeleteNote && (
                   <button
                     class="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-slate-500 transition hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-red-950 dark:hover:text-red-300"
                     type="button"
                     title={
-                      isDeleting.value
-                        ? t('review.deleting')
-                        : t('review.delete')
+                      isDeleting() ? t('review.deleting') : t('review.delete')
                     }
                     aria-label={t('review.deleteComment')}
                     disabled={Boolean(
-                      _values.updatingNoteKey || _values.deletingNoteKey,
+                      values.updatingNoteKey || values.deletingNoteKey,
                     )}
                     onClick={() => void model.editor.remove()}
                   >
@@ -115,28 +107,27 @@ export const InlineThreadNote = withPropsViewModel(
             )}
           </div>
 
-          {_values.resolvedBy && !_values.isReply && (
+          {values.resolvedBy && !values.isReply && (
             <div class="mb-1.5 text-blue-600 text-xs dark:text-blue-400">
               {t('common.resolved2')}{' '}
-              {formatRelativeTime(_values.note.updated_at)} —{' '}
-              {_values.resolvedBy}
+              {formatRelativeTime(values.note.updated_at)} — {values.resolvedBy}
             </div>
           )}
 
           {model.editor.isEditing ? (
             <div>
               <GitlabCommentEditor
-                projectId={_values.markdownScope?.projectId ?? null}
+                projectId={values.markdownScope?.projectId ?? null}
                 className="text-sm"
                 defaultValue={model.editor.initialEditBody}
                 onChange={model.editor.changeBody}
                 rows={3}
-                disabled={isSaving.value}
+                disabled={isSaving()}
               />
 
-              {_values.updateNoteError && model.editor.isEditing && (
+              {values.updateNoteError && model.editor.isEditing && (
                 <div class="mt-2 text-[13px] text-red-700 dark:text-red-300">
-                  {_values.updateNoteError}
+                  {values.updateNoteError}
                 </div>
               )}
 
@@ -144,17 +135,17 @@ export const InlineThreadNote = withPropsViewModel(
                 <button
                   class="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
                   type="button"
-                  disabled={isSaving.value || !model.editor.hasEditBody}
+                  disabled={isSaving() || !model.editor.hasEditBody}
                   onClick={() => {
                     void model.editor.save();
                   }}
                 >
-                  {isSaving.value ? t('common.saving2') : t('common.save')}
+                  {isSaving() ? t('common.saving2') : t('common.save')}
                 </button>
                 <button
                   class="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 font-semibold text-[13px] text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-gray-900 dark:text-slate-200 dark:enabled:hover:bg-slate-800"
                   type="button"
-                  disabled={isSaving.value}
+                  disabled={isSaving()}
                   onClick={model.editor.cancel}
                 >
                   {t('common.cancel')}
@@ -163,17 +154,17 @@ export const InlineThreadNote = withPropsViewModel(
             </div>
           ) : (
             <GitLabMarkdown
-              connection={_values.markdownScope?.connection ?? null}
-              projectPath={_values.markdownScope?.projectPath ?? ''}
-              projectId={_values.markdownScope?.projectId ?? 0}
-              text={_values.note.body}
+              connection={values.markdownScope?.connection ?? null}
+              projectPath={values.markdownScope?.projectPath ?? ''}
+              projectId={values.markdownScope?.projectId ?? 0}
+              text={values.note.body}
               className="min-w-0 max-w-full text-fg-default text-sm leading-relaxed"
             />
           )}
 
-          {noteDeleteError.value && (
+          {noteDeleteError() && (
             <div class="mt-2 text-[13px] text-red-700 dark:text-red-300">
-              {noteDeleteError.value}
+              {noteDeleteError()}
             </div>
           )}
         </div>

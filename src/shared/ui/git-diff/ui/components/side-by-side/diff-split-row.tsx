@@ -1,23 +1,27 @@
-import { derived } from '@/shared/lib/solid/dom';
+import { createMemo, Show } from 'solid-js';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import type { SplitDiffRow } from '../../../model/side-by-side/align-lines';
 import { getSplitReviewLineKey } from '../../../model/side-by-side/review-rows';
 import { DiffSplitCell } from './diff-split-cell';
 import { SplitReviewDetails } from './split-review-details';
-export const DiffSplitRow = (_props: {
+export const DiffSplitRow = (props: {
   row: SplitDiffRow;
   file: FileGitDiff;
 }) => {
-  const [before, after] = _props.row;
-  const reviewLines = derived(() => _props.file.comparison.reviewRows.lines);
-  const oldReview = derived(() =>
+  const [before, after] = props.row;
+
+  const oldReview = createMemo(() =>
     before && before.line.type !== 'context'
-      ? reviewLines.value.get(getSplitReviewLineKey(before.line))
+      ? props.file.comparison.reviewRows.lines.get(
+          getSplitReviewLineKey(before.line),
+        )
       : undefined,
   );
-  const newReview = derived(() =>
+  const newReview = createMemo(() =>
     after
-      ? reviewLines.value.get(getSplitReviewLineKey(after.line))
+      ? props.file.comparison.reviewRows.lines.get(
+          getSplitReviewLineKey(after.line),
+        )
       : undefined,
   );
   return (
@@ -26,22 +30,26 @@ export const DiffSplitRow = (_props: {
         <DiffSplitCell
           side="old"
           cell={before}
-          review={oldReview.value}
-          file={_props.file}
+          review={oldReview()}
+          file={props.file}
         />
         <DiffSplitCell
           side="new"
           cell={after}
-          review={newReview.value}
-          file={_props.file}
+          review={newReview()}
+          file={props.file}
         />
       </tr>
-      {oldReview.value && (
-        <SplitReviewDetails line={oldReview.value} file={_props.file} />
-      )}
-      {newReview.value && (
-        <SplitReviewDetails line={newReview.value} file={_props.file} />
-      )}
+      <Show when={oldReview()}>
+        {(beforeReview) => (
+          <SplitReviewDetails line={beforeReview()} file={props.file} />
+        )}
+      </Show>
+      <Show when={newReview()}>
+        {(afterReview) => (
+          <SplitReviewDetails line={afterReview()} file={props.file} />
+        )}
+      </Show>
     </>
   );
 };

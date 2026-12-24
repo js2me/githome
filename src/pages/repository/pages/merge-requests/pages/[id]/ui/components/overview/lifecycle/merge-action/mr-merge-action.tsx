@@ -1,7 +1,6 @@
 import { createUniqueId, Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { CodeMerge, TriangleExclamation } from '@/shared/lib/solid/icons';
 import { actionClass } from '@/widgets/request-review/ui/components/header/action-classes';
 import {
@@ -19,20 +18,18 @@ const toneHints: Partial<Record<MrMerge['actionTone'], MessageKey>> = {
   warning: 'review.mergeChecksNotPassed',
 };
 export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
-  const merge = derived(() => model.merge);
-  const mr = derived(() => model.parentViewModel.mrInfo.mergeRequestDetail);
+  const merge = model.merge;
   const warningId = createUniqueId();
   return (
     <>
       {(() => {
-        if (!mr.value) return null;
-        const checks = merge.value.failedChecks;
+        const mr = model.parentViewModel.mrInfo.mergeRequestDetail;
+        if (!mr) return null;
+        const checks = merge.failedChecks;
         const blocked =
-          !merge.value.isMerging &&
-          checks.length > 0 &&
-          mr.value.state === 'opened';
-        const tone = merge.value.actionTone;
-        const hintKey = mergeHint(tone, mr.value);
+          !merge.isMerging && checks.length > 0 && mr.state === 'opened';
+        const tone = merge.actionTone;
+        const hintKey = mergeHint(tone, mr);
         const hint = blocked
           ? t('mergeChecks.blocked', {
               count: checks.length,
@@ -45,26 +42,26 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
                 type="button"
                 class={cn(
                   actionClass,
-                  merge.value.isMerging && 'mr-merge-action--pending',
+                  merge.isMerging && 'mr-merge-action--pending',
                   'mr-merge-action',
                 )}
                 data-merge-tone={tone}
-                aria-haspopup={merge.value.isMerging ? undefined : 'dialog'}
+                aria-haspopup={merge.isMerging ? undefined : 'dialog'}
                 aria-keyshortcuts={
-                  merge.value.canOpenFromShortcut ? 'Control+M' : undefined
+                  merge.canOpenFromShortcut ? 'Control+M' : undefined
                 }
-                aria-busy={merge.value.isMerging || undefined}
+                aria-busy={merge.isMerging || undefined}
                 aria-label={
-                  merge.value.isMerging ? t('review.mergingAction') : undefined
+                  merge.isMerging ? t('review.mergingAction') : undefined
                 }
                 aria-describedby={hint ? warningId : undefined}
                 title={hint}
-                disabled={!merge.value.canOpen}
-                onPointerEnter={merge.value.preload}
-                onFocus={merge.value.preload}
-                onClick={merge.value.open}
+                disabled={!merge.canOpen}
+                onPointerEnter={merge.preload}
+                onFocus={merge.preload}
+                onClick={merge.open}
               >
-                {merge.value.isMerging ? (
+                {merge.isMerging ? (
                   <>
                     <CodeMerge
                       className="mr-merge-action__icon size-4 shrink-0"
@@ -72,7 +69,7 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
                     />
                     <span class="mr-merge-action__labels" aria-hidden="true">
                       {mergingLabels.map((label) => (
-                        <span data-current={label === merge.value.mergingLabel}>
+                        <span data-current={label === merge.mergingLabel}>
                           {t(label)}
                         </span>
                       ))}
@@ -87,7 +84,7 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
                       />
                     )}
                     {t(
-                      merge.value.scheduled
+                      merge.scheduled
                         ? 'review.autoMergeEnabled'
                         : 'review.mergeAction',
                     )}
@@ -96,7 +93,7 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
               </button>
             </span>
             <span class="sr-only" role="status">
-              {merge.value.isMerging && t('review.mergingAction')}
+              {merge.isMerging && t('review.mergingAction')}
             </span>
             {hint && (
               <span id={warningId} class="sr-only">
@@ -106,7 +103,7 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
           </>
         );
       })()}
-      <Show when={mr.value}>
+      <Show when={model.parentViewModel.mrInfo.mergeRequestDetail}>
         {(value) => <MrMergeDialog model={model} mr={value()} />}
       </Show>
     </>

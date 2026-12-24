@@ -1,6 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { CodeCommits } from '@/shared/lib/solid/icons';
 import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
 import { Select } from '@/shared/ui/select/ui';
@@ -8,7 +7,6 @@ import { ReviewCommitPickerVM } from '../model/vm';
 export const ReviewCommitPicker = withPropsViewModel(
   ReviewCommitPickerVM,
   ({ model }) => {
-    const menu = derived(() => model.menu.current);
     return (
       <div class="inline-flex items-center gap-1">
         <Select
@@ -41,11 +39,11 @@ export const ReviewCommitPicker = withPropsViewModel(
                 </button>
                 {model.payload.children}
                 {model.open &&
-                  menu.value &&
+                  model.menu.current &&
                   model.payload.query.hasNextPage &&
                   !model.payload.query.isFetchNextPageError && (
                     <LoadMoreSentinel
-                      root={menu.value}
+                      root={model.menu.current}
                       disabled={model.payload.query.isFetching}
                       onLoadMore={model.loadMore}
                     />

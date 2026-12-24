@@ -1,13 +1,12 @@
 import { For } from 'solid-js';
 import type { VirtualDiffRow } from '@/shared/lib/diff/build-diff-virtual-rows';
-import { derived } from '@/shared/lib/solid/dom';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import { DiffCommentFormRow } from '../diff-rows/discussions/diff-comment-form-row';
 import { DiffThreadRow } from '../diff-rows/discussions/diff-thread-row';
 import { DiffExpandRow } from '../diff-rows/lines/diff-expand-row';
 import { DiffHunkRow } from '../diff-rows/lines/diff-hunk-row';
 import { DiffLineRow } from '../diff-rows/lines/diff-line-row';
-export const VirtualDiffRowView = (_props: {
+export const VirtualDiffRowView = (props: {
   row: VirtualDiffRow;
   file: FileGitDiff;
   splitSide?: 'old' | 'new';
@@ -15,7 +14,7 @@ export const VirtualDiffRowView = (_props: {
   return (
     <>
       {(() => {
-        const row = _props.row;
+        const row = props.row;
         if (row.type === 'expand') {
           return (
             <DiffExpandRow
@@ -24,8 +23,8 @@ export const VirtualDiffRowView = (_props: {
               isLoading={row.isLoading}
               hunkHeader={row.hunkHeader}
               onExpand={(gap, mode) =>
-                _props.file.meta.canExpand &&
-                _props.file.expand.expandGap(gap.id, mode)
+                props.file.meta.canExpand &&
+                props.file.expand.expandGap(gap.id, mode)
               }
             />
           );
@@ -37,70 +36,80 @@ export const VirtualDiffRowView = (_props: {
           return (
             <DiffLineRow
               row={row}
-              file={_props.file}
-              splitSide={_props.splitSide}
+              file={props.file}
+              splitSide={props.splitSide}
             />
           );
         }
-        const payload = derived(() => _props.file.parent.payload);
+
         if (row.type === 'thread') {
-          const expanded = _props.file.rows.isThreadExpanded(row.thread);
+          const expanded = props.file.rows.isThreadExpanded(row.thread);
           return (
             <DiffThreadRow
-              markdownScope={payload.value.markdownScope}
+              markdownScope={props.file.parent.payload.markdownScope}
               thread={row.thread}
               versionHint={
                 expanded
-                  ? payload.value.getThreadVersionHint?.(
+                  ? props.file.parent.payload.getThreadVersionHint?.(
                       row.thread.discussionId,
-                      _props.file.change,
+                      props.file.change,
                     )
                   : undefined
               }
               onEditing={(editor, active) =>
-                _props.file.rows.setEditor(row.id, editor, active)
+                props.file.rows.setEditor(row.id, editor, active)
               }
-              onResolveThread={payload.value.onResolveThread}
-              resolvingDiscussionId={payload.value.resolvingDiscussionId}
+              onResolveThread={props.file.parent.payload.onResolveThread}
+              resolvingDiscussionId={
+                props.file.parent.payload.resolvingDiscussionId
+              }
               onReplyThread={
-                payload.value.onReplyThread
-                  ? _props.file.comments.replyToThread
+                props.file.parent.payload.onReplyThread
+                  ? props.file.comments.replyToThread
                   : undefined
               }
-              replyingDiscussionId={payload.value.replyingDiscussionId}
-              replyErrorDiscussionId={payload.value.replyErrorDiscussionId}
-              replyError={payload.value.replyError}
-              onClearReplyError={payload.value.onClearReplyError}
+              replyingDiscussionId={
+                props.file.parent.payload.replyingDiscussionId
+              }
+              replyErrorDiscussionId={
+                props.file.parent.payload.replyErrorDiscussionId
+              }
+              replyError={props.file.parent.payload.replyError}
+              onClearReplyError={props.file.parent.payload.onClearReplyError}
               expanded={expanded}
-              onToggleExpand={() => _props.file.rows.toggleThread(row.thread)}
-              currentUserId={payload.value.currentUserId}
-              onUpdateNote={payload.value.onUpdateDiscussionNote}
-              onDeleteNote={payload.value.onDeleteDiscussionNote}
-              updatingNoteKey={payload.value.updatingNoteKey}
-              deletingNoteKey={payload.value.deletingNoteKey}
-              updateNoteError={payload.value.updateNoteError}
-              deleteNoteErrorKey={payload.value.deleteNoteErrorKey}
-              deleteNoteError={payload.value.deleteNoteError}
-              onClearUpdateNoteError={payload.value.onClearUpdateNoteError}
-              onClearDeleteNoteError={payload.value.onClearDeleteNoteError}
+              onToggleExpand={() => props.file.rows.toggleThread(row.thread)}
+              currentUserId={props.file.parent.payload.currentUserId}
+              onUpdateNote={props.file.parent.payload.onUpdateDiscussionNote}
+              onDeleteNote={props.file.parent.payload.onDeleteDiscussionNote}
+              updatingNoteKey={props.file.parent.payload.updatingNoteKey}
+              deletingNoteKey={props.file.parent.payload.deletingNoteKey}
+              updateNoteError={props.file.parent.payload.updateNoteError}
+              deleteNoteErrorKey={props.file.parent.payload.deleteNoteErrorKey}
+              deleteNoteError={props.file.parent.payload.deleteNoteError}
+              onClearUpdateNoteError={
+                props.file.parent.payload.onClearUpdateNoteError
+              }
+              onClearDeleteNoteError={
+                props.file.parent.payload.onClearDeleteNoteError
+              }
             />
           );
         }
         if (row.type === 'comment-form') {
-          const selection = _props.file.selection.lineSelection;
+          const selection = props.file.selection.lineSelection;
           if (!selection) return null;
           return (
-            <For each={[_props.file.selection.formKey]}>
+            <For each={[props.file.selection.formKey]}>
               {() => (
                 <DiffCommentFormRow
-                  markdownScope={payload.value.markdownScope}
-                  errorMessage={payload.value.submitCommentError}
-                  isSubmitting={payload.value.isSubmittingComment}
-                  rangeLabel={_props.file.rows.selectionRangeLabel}
-                  draft={_props.file.draft.lineComment}
-                  setBody={_props.file.selection.setBody}
-                  onCancel={_props.file.selection.clearSelection}
-                  onSubmit={_props.file.selection.submitLineComment}
+                  markdownScope={props.file.parent.payload.markdownScope}
+                  errorMessage={props.file.parent.payload.submitCommentError}
+                  isSubmitting={props.file.parent.payload.isSubmittingComment}
+                  rangeLabel={props.file.rows.selectionRangeLabel}
+                  draft={props.file.draft.lineComment}
+                  setBody={props.file.selection.setBody}
+                  onCancel={props.file.selection.clearSelection}
+                  onSubmit={props.file.selection.submitLineComment}
                 />
               )}
             </For>

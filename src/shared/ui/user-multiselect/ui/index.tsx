@@ -1,7 +1,8 @@
 import type { JSX } from 'solid-js';
+import { createMemo } from 'solid-js';
 import type { GitLabUserDC } from '@/shared/api/gitlab/data-contracts';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { Magnifier } from '@/shared/lib/solid/icons';
 import { type UserControls, UserOption } from './components/user-option';
 
@@ -21,14 +22,14 @@ interface Props {
   header?: JSX.Element;
   footer?: JSX.Element;
 }
-export function UserMultiselect(_props: Props) {
-  const focusInput = derived(
+export function UserMultiselect(props: Props) {
+  const focusInput = createMemo(
     () =>
-      _props.autofocusInput ??
+      props.autofocusInput ??
       ((input: HTMLInputElement | null) => input?.focus()),
   );
   const focusSearch = (element: HTMLElement) =>
-    focusInput.value(
+    focusInput()(
       element
         .closest('[data-user-picker]')
         ?.querySelector('input[type="search"]') ?? null,
@@ -44,20 +45,20 @@ export function UserMultiselect(_props: Props) {
   return (
     <div data-user-picker class="flex min-h-0 flex-col">
       <div class="grid shrink-0 gap-2 border-[var(--glass-border)] border-b px-3 py-2.5">
-        {_props.header}
+        {props.header}
         <div class="relative">
           <Magnifier
             aria-hidden="true"
             className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-muted"
           />
           <input
-            ref={(element) => bindElement(element, () => _props.autofocusInput)}
+            ref={(element) => bindElement(element, () => props.autofocusInput)}
             type="search"
             class="glass-input w-full rounded-lg py-2 ps-8 pe-2 text-sm"
             aria-label={t('mrMetadata.searchUsers')}
             placeholder={t('mrMetadata.searchUsers')}
-            value={_props.search}
-            onInput={(event) => _props.onSearch(event.currentTarget.value)}
+            value={props.search}
+            onInput={(event) => props.onSearch(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key !== 'ArrowDown') return;
               const first = rowButtons(event.currentTarget)[0];
@@ -67,10 +68,10 @@ export function UserMultiselect(_props: Props) {
             }}
           />
         </div>
-        {_props.children}
+        {props.children}
       </div>
       <div
-        aria-busy={_props.controls.busy}
+        aria-busy={props.controls.busy}
         class="mr-reviewer-results min-h-0 space-y-2 overflow-y-auto overscroll-contain p-2"
         onKeyDown={(event) => {
           const direction =
@@ -85,16 +86,16 @@ export function UserMultiselect(_props: Props) {
           else buttons[index + direction]?.focus();
         }}
       >
-        {_props.assigned.length > 0 && (
+        {props.assigned.length > 0 && (
           <section>
             <h5 class="px-2 pb-1 font-semibold text-fg-muted text-xs">
-              {_props.assignedLabel}
+              {props.assignedLabel}
             </h5>
-            <ul aria-label={_props.assignedLabel} class="grid gap-1">
-              {_props.assigned.map((user) => (
+            <ul aria-label={props.assignedLabel} class="grid gap-1">
+              {props.assigned.map((user) => (
                 <UserOption
                   user={user}
-                  controls={_props.controls}
+                  controls={props.controls}
                   selected
                   onKeyboardToggle={focusSearch}
                 />
@@ -104,23 +105,23 @@ export function UserMultiselect(_props: Props) {
         )}
         <section>
           <h5 class="px-2 pb-1 font-semibold text-fg-muted text-xs">
-            {_props.availableLabel}
+            {props.availableLabel}
           </h5>
-          {_props.available.length > 0 && (
-            <ul aria-label={_props.availableLabel} class="grid gap-1">
-              {_props.available.map(({ user, approvalRules }) => (
+          {props.available.length > 0 && (
+            <ul aria-label={props.availableLabel} class="grid gap-1">
+              {props.available.map(({ user, approvalRules }) => (
                 <UserOption
                   user={user}
                   approvalRules={approvalRules}
-                  controls={_props.controls}
+                  controls={props.controls}
                   selected={false}
                   onKeyboardToggle={focusSearch}
                 />
               ))}
             </ul>
           )}
-          {_props.footer ??
-            (!_props.available.length && (
+          {props.footer ??
+            (!props.available.length && (
               <p class="p-2 text-fg-muted text-sm">
                 {t('mrMetadata.noMatches')}
               </p>

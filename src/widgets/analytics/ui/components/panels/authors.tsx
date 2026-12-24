@@ -1,5 +1,4 @@
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { formatFiles, formatNumber } from '../../../model/format';
@@ -9,7 +8,7 @@ export const AnalyticsAuthors = ({
 }: {
   model: AnalyticsDashboardVM;
 }) => {
-  const max = derived(() => model.authorStats[0]?.[model.authorMetric] || 1);
+  const max = () => model.authorStats[0]?.[model.authorMetric] || 1;
   return (
     <section class="analytics-panel">
       <div class="analytics-panel-head">
@@ -74,7 +73,7 @@ export const AnalyticsAuthors = ({
                 <span class="analytics-track">
                   <i
                     style={{
-                      width: `${(author[model.authorMetric] / max.value) * 100}%`,
+                      width: `${(author[model.authorMetric] / max()) * 100}%`,
                     }}
                   />
                 </span>

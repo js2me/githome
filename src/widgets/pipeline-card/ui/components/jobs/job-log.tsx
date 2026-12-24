@@ -1,8 +1,9 @@
 import dockerIcon from 'material-icon-theme/icons/docker.svg';
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import type { JSX } from 'solid-js';
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import {
   ArrowDown,
   ArrowsRotateRight,
@@ -18,13 +19,15 @@ import '../job-trace/job-trace.css';
 const control =
   'glass-control inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 font-semibold text-xs disabled:opacity-50';
 export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
-  const showFilter = derived(() =>
-    Boolean(model.text || model.payload.dialogFilterRef),
-  );
-  const pending = derived(() => model.discussion.thread?.pending);
-  const aiStatus = derived(() =>
-    pending.value
-      ? t(pending.value.phase === 'preparing' ? 'ai.preparing' : 'ai.running')
+  const showFilter = () => Boolean(model.text || model.payload.dialogFilterRef);
+
+  const aiStatus = createMemo(() =>
+    model.discussion.thread?.pending
+      ? t(
+          model.discussion.thread.pending.phase === 'preparing'
+            ? 'ai.preparing'
+            : 'ai.running',
+        )
       : undefined,
   );
   return (
@@ -54,19 +57,20 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
         )}
         {model.discussion.available && (
           <button
-            class={`${control}${pending.value ? 'border-brand bg-brand-tint text-brand-ink' : ''}`}
+            class={`${control}${model.discussion.thread?.pending ? 'border-brand bg-brand-tint text-brand-ink' : ''}`}
             type="button"
             aria-haspopup="dialog"
             aria-label={
-              aiStatus.value
-                ? `${t('ai.discuss')} · ${aiStatus.value}`
-                : undefined
+              aiStatus() ? `${t('ai.discuss')} · ${aiStatus()}` : undefined
             }
-            title={aiStatus.value}
+            title={aiStatus()}
             disabled={!model.discussion.canOpen}
             onClick={model.discussion.show}
           >
-            <AiAgentIcon className="size-3.5" active={Boolean(pending.value)} />
+            <AiAgentIcon
+              className="size-3.5"
+              active={Boolean(model.discussion.thread?.pending)}
+            />
             {t('ai.discuss')}
           </button>
         )}
@@ -102,7 +106,7 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
           </div>
         )}
       </div>
-      {showFilter.value && (
+      {showFilter() && (
         <input
           ref={(element) =>
             bindElement(element, () => model.payload.dialogFilterRef)

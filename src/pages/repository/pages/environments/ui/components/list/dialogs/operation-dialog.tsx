@@ -1,5 +1,6 @@
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived, type ElementEvent } from '@/shared/lib/solid/dom';
+import type { ElementEvent } from '@/shared/lib/solid/dom';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
@@ -42,11 +43,11 @@ const dateValue = (date: Date) => {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 10);
 };
-export const OperationDialog = (_props: {
+export const OperationDialog = (props: {
   model: EnvironmentsPageVM;
   operation: EnvironmentOperation;
 }) => {
-  const model = _props.model;
+  const model = props.model;
   async function submit(event: ElementEvent<Event, HTMLFormElement>) {
     event.preventDefault();
     const body = Object.fromEntries(
@@ -54,19 +55,17 @@ export const OperationDialog = (_props: {
         typeof val === 'string' && val.trim() ? [[key, val.trim()]] : [],
       ),
     );
-    if (_props.operation.kind === 'cleanup' && body.before) {
+    if (props.operation.kind === 'cleanup' && body.before) {
       body.before = new Date(`${body.before}T00:00:00`).toISOString();
     }
-    if (await model.run(_props.operation, body)) model.closeDialog();
+    if (await model.run(props.operation, body)) model.closeDialog();
   }
-  const label = derived(() => t(title[_props.operation.kind]));
-  const destructive = derived(
-    () =>
-      _props.operation.kind === 'stop' ||
-      _props.operation.kind === 'force' ||
-      _props.operation.kind === 'remove' ||
-      _props.operation.kind === 'cleanup',
-  );
+  const label = createMemo(() => t(title[props.operation.kind]));
+  const destructive = () =>
+    props.operation.kind === 'stop' ||
+    props.operation.kind === 'force' ||
+    props.operation.kind === 'remove' ||
+    props.operation.kind === 'cleanup';
   return (
     <GlassDialog
       ref={model.attachDialog}
@@ -79,10 +78,10 @@ export const OperationDialog = (_props: {
       }}
     >
       <h2 id="environment-operation-title" class="mb-4 font-semibold text-lg">
-        {label.value}
+        {label()}
       </h2>
       <form onSubmit={(event) => void submit(event)}>
-        {_props.operation.kind === 'create' && (
+        {props.operation.kind === 'create' && (
           <div class="grid gap-3">
             <label class="grid gap-1 font-medium text-sm">
               {t('environments.name')}
@@ -124,7 +123,7 @@ export const OperationDialog = (_props: {
             </label>
           </div>
         )}
-        {_props.operation.kind === 'cleanup' && (
+        {props.operation.kind === 'cleanup' && (
           <div class="grid gap-3 text-sm">
             <p>{t('environments.cleanupDescription')}</p>
             <label class="grid gap-1 font-medium">
@@ -139,7 +138,7 @@ export const OperationDialog = (_props: {
             </label>
           </div>
         )}
-        {_props.operation.kind === 'review' && (
+        {props.operation.kind === 'review' && (
           <div class="grid gap-3 text-sm">
             <p>{t('environments.reviewIntro')}</p>
             <ol class="list-decimal space-y-1 ps-5">
@@ -179,12 +178,11 @@ export const OperationDialog = (_props: {
             </div>
           </div>
         )}
-        {'environment' in _props.operation && (
+        {'environment' in props.operation && (
           <p>
-            {t(descriptions[_props.operation.kind], {
-              name: _props.operation.environment.name,
-              job:
-                'jobName' in _props.operation ? _props.operation.jobName : '',
+            {t(descriptions[props.operation.kind], {
+              name: props.operation.environment.name,
+              job: 'jobName' in props.operation ? props.operation.jobName : '',
             })}
           </p>
         )}
@@ -201,24 +199,24 @@ export const OperationDialog = (_props: {
             onClick={model.closeDialog}
           >
             {t(
-              _props.operation.kind === 'review'
+              props.operation.kind === 'review'
                 ? 'environments.close'
                 : 'common.cancel',
             )}
           </button>
-          {_props.operation.kind !== 'review' && (
+          {props.operation.kind !== 'review' && (
             <button
               type="submit"
               disabled={model.pending}
-              class={`min-h-8 rounded-lg px-3 py-1.5 font-medium text-sm ${destructive.value ? 'bg-[#c91c00] text-white hover:bg-[#a91800]' : 'environments-primary'}`}
+              class={`min-h-8 rounded-lg px-3 py-1.5 font-medium text-sm ${destructive() ? 'bg-[#c91c00] text-white hover:bg-[#a91800]' : 'environments-primary'}`}
             >
               {model.pending
                 ? t('common.loading')
-                : _props.operation.kind === 'create'
+                : props.operation.kind === 'create'
                   ? t('common.save')
-                  : _props.operation.kind === 'cleanup'
+                  : props.operation.kind === 'cleanup'
                     ? t('environments.clean')
-                    : label.value}
+                    : label()}
             </button>
           )}
         </div>

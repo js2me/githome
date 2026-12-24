@@ -1,8 +1,8 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { type JSX, splitProps } from 'solid-js';
+import { createMemo, type JSX, splitProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import {
   Bold,
   Code,
@@ -29,9 +29,9 @@ const toolbarButtons = [
 ] as const;
 const buttonClassName =
   'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-[var(--glass-hover)] hover:text-fg-default disabled:cursor-not-allowed disabled:opacity-40';
-export const Editor = withPropsViewModel(GitlabCommentEditorVM, (_props) => {
-  const model = _props.model;
-  const [, attributes] = splitProps(_props.textareaProps, [
+export const Editor = withPropsViewModel(GitlabCommentEditorVM, (props) => {
+  const model = props.model;
+  const [, attributes] = splitProps(props.textareaProps, [
     'value',
     'defaultValue',
     'disabled',
@@ -39,24 +39,24 @@ export const Editor = withPropsViewModel(GitlabCommentEditorVM, (_props) => {
     'rows',
     'style',
   ]);
-  const FileIcon = _props.localAttachments ? Paperclip : Picture;
-  const fileLabel = derived(
-    () => _props.localAttachments?.label ?? t('common.image'),
+  const FileIcon = props.localAttachments ? Paperclip : Picture;
+  const fileLabel = createMemo(
+    () => props.localAttachments?.label ?? t('common.image'),
   );
   return (
-    <div class={_props.wrapperClassName}>
+    <div class={props.wrapperClassName}>
       <div
         class={cn(
           'glass-input overflow-hidden rounded-xl',
-          _props.textareaProps.disabled && 'opacity-60',
-          _props.editorClassName,
+          props.textareaProps.disabled && 'opacity-60',
+          props.editorClassName,
         )}
       >
         <div
           class="flex flex-wrap items-center gap-0.5 border-[var(--glass-border)] border-b bg-[var(--glass-surface)] px-2 py-1.5"
           data-comment-editor-toolbar
         >
-          {!_props.localAttachments &&
+          {!props.localAttachments &&
             toolbarButtons.map(([command, titleKey, Icon]) => (
               <button
                 class={buttonClassName}
@@ -72,10 +72,10 @@ export const Editor = withPropsViewModel(GitlabCommentEditorVM, (_props) => {
           <button
             class={buttonClassName}
             type="button"
-            title={fileLabel.value}
-            aria-label={fileLabel.value}
+            title={fileLabel()}
+            aria-label={fileLabel()}
             disabled={
-              _props.localAttachments
+              props.localAttachments
                 ? model.toolbarDisabled
                 : !model.canUploadImage
             }
@@ -86,8 +86,8 @@ export const Editor = withPropsViewModel(GitlabCommentEditorVM, (_props) => {
           <input
             ref={(element) => bindElement(element, () => model.fileInput)}
             type="file"
-            accept={_props.localAttachments?.accept ?? 'image/*'}
-            multiple={Boolean(_props.localAttachments)}
+            accept={props.localAttachments?.accept ?? 'image/*'}
+            multiple={Boolean(props.localAttachments)}
             class="hidden"
             onChange={model.selectAttachment}
           />
@@ -106,33 +106,31 @@ export const Editor = withPropsViewModel(GitlabCommentEditorVM, (_props) => {
           {...attributes}
           ref={(element) => {
             // Initialize an uncontrolled draft once, preserving native form reset.
-            element.defaultValue = _props.textareaProps.defaultValue ?? '';
+            element.defaultValue = props.textareaProps.defaultValue ?? '';
             bindElement(
               element,
-              () => _props.onTextareaRef ?? model.textareaRef,
+              () => props.onTextareaRef ?? model.textareaRef,
             );
           }}
           class={cn(
             'gitlab-comment-editor-input min-h-[72px] w-full resize-y border-0 bg-transparent px-3 py-2.5 text-fg-default outline-none disabled:cursor-not-allowed',
-            _props.textareaProps.className,
+            props.textareaProps.className,
           )}
-          rows={_props.textareaProps.rows}
+          rows={props.textareaProps.rows}
           style={
             {
-              ..._props.textareaProps.style,
-              '--comment-editor-rows': _props.textareaProps.rows ?? 2,
+              ...props.textareaProps.style,
+              '--comment-editor-rows': props.textareaProps.rows ?? 2,
             } as JSX.CSSProperties
           }
           value={
-            _props.textareaProps.value ??
-            _props.textareaProps.defaultValue ??
-            ''
+            props.textareaProps.value ?? props.textareaProps.defaultValue ?? ''
           }
-          disabled={_props.textareaProps.disabled}
+          disabled={props.textareaProps.disabled}
           onInput={model.changeText}
           onPaste={model.paste}
         />
-        {_props.footer}
+        {props.footer}
       </div>
     </div>
   );

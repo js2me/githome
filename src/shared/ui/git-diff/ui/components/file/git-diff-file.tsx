@@ -1,11 +1,10 @@
 import { type JSX, onCleanup, onMount } from 'solid-js';
 import { codeFontSizeKey } from '@/shared/lib/code-view-preferences';
 import { getDiffFileElementId } from '@/shared/lib/diff/diff-search';
-import { derived, styleSize } from '@/shared/lib/solid/dom';
+import { styleSize } from '@/shared/lib/solid/dom';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import { GitDiffFileCard } from './git-diff-file-card';
 export const GitDiffFile = ({ model }: { model: FileGitDiff }) => {
-  const show = derived(() => model.viewport.showBody);
   let article!: HTMLElement;
   onMount(() => {
     model.viewport.attachArticle(article);
@@ -23,13 +22,16 @@ export const GitDiffFile = ({ model }: { model: FileGitDiff }) => {
       }
       data-diff-auto-reviewable={model.meta.isAutoReviewable}
       data-diff-comment-editing={
-        show.value && (model.comments.isEditingComment || model.rows.hasEditors)
+        model.viewport.showBody &&
+        (model.comments.isEditingComment || model.rows.hasEditors)
       }
-      data-diff-placeholder={show.value ? undefined : ''}
-      data-diff-active={show.value && model.meta.isActive ? '' : undefined}
+      data-diff-placeholder={model.viewport.showBody ? undefined : ''}
+      data-diff-active={
+        model.viewport.showBody && model.meta.isActive ? '' : undefined
+      }
       class="git-diff-file w-full min-w-0 rounded-lg border bg-white dark:bg-gray-900"
       style={
-        show.value
+        model.viewport.showBody
           ? undefined
           : ({
               '--diff-code-font-size': `${codeFontSizeKey.value}px`,
@@ -52,7 +54,7 @@ export const GitDiffFile = ({ model }: { model: FileGitDiff }) => {
           model.navigation.setActive();
       }}
     >
-      {show.value && <GitDiffFileCard model={model} />}
+      {model.viewport.showBody && <GitDiffFileCard model={model} />}
     </article>
   );
 };

@@ -1,5 +1,5 @@
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   Clock,
   CodeCommit,
@@ -19,34 +19,32 @@ export const AnalyticsMetrics = ({
 }: {
   model: AnalyticsDashboardVM;
 }) => {
-  const total = derived(() => model.filteredRows.length);
-  const branch = derived(() => model.payload.project?.default_branch);
-  const partialFiles = derived(
-    () => model.summary.countedFiles < total.value || model.summary.filesCapped,
-  );
-  const metrics = derived(() => [
+  const partialFiles = () =>
+    model.summary.countedFiles < model.filteredRows.length ||
+    model.summary.filesCapped;
+  const metrics = createMemo(() => [
     {
       label: t('analytics.commits'),
       value: formatNumber(model.analytics.commits.length),
       hint: model.isUserAnalytics
         ? t('analytics.defaultBranches')
-        : branch.value || t('analytics.defaultBranch'),
+        : model.payload.project?.default_branch || t('analytics.defaultBranch'),
       icon: CodeCommit,
       tone: 'purple',
     },
     {
       label: t('analytics.mergedRequests'),
-      value: formatNumber(total.value),
+      value: formatNumber(model.filteredRows.length),
       hint: t('analytics.mergedInRange'),
       icon: Persons,
       tone: 'mint',
     },
     {
       label: t('analytics.jiraCoverage'),
-      value: formatPercent(model.summary.linked, total.value),
+      value: formatPercent(model.summary.linked, model.filteredRows.length),
       hint: t('analytics.jiraRatio', {
         linked: formatNumber(model.summary.linked),
-        total: formatNumber(total.value),
+        total: formatNumber(model.filteredRows.length),
       }),
       icon: Link,
       tone: 'blue',
@@ -56,7 +54,7 @@ export const AnalyticsMetrics = ({
       value: formatDuration(model.summary.median),
       hint: t('analytics.timedRequests', {
         timed: formatNumber(model.summary.timed),
-        total: formatNumber(total.value),
+        total: formatNumber(model.filteredRows.length),
       }),
       icon: Clock,
       tone: 'amber',
@@ -64,12 +62,14 @@ export const AnalyticsMetrics = ({
     {
       label: t('analytics.changedFiles'),
       value: formatFiles(
-        model.summary.countedFiles || !total.value ? model.summary.files : null,
-        partialFiles.value,
+        model.summary.countedFiles || !model.filteredRows.length
+          ? model.summary.files
+          : null,
+        partialFiles(),
       ),
       hint: t('analytics.filesMeasured', {
         measured: formatNumber(model.summary.countedFiles),
-        total: formatNumber(total.value),
+        total: formatNumber(model.filteredRows.length),
       }),
       icon: Files,
       tone: 'pink',
@@ -77,7 +77,7 @@ export const AnalyticsMetrics = ({
   ]);
   return (
     <dl class="analytics-metrics">
-      {metrics.value.map(({ label, value, hint, icon: Icon, tone }) => (
+      {metrics().map(({ label, value, hint, icon: Icon, tone }) => (
         <div class="analytics-panel analytics-metric" data-tone={tone}>
           <dt>
             <span class="analytics-metric-icon">

@@ -1,7 +1,6 @@
-import { For, type JSX } from 'solid-js';
+import { createMemo, For, type JSX, Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ChevronRight, CodeFork } from '@/shared/lib/solid/icons';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
@@ -28,7 +27,7 @@ interface Props {
   onSelect: () => void;
 }
 export const RequestRow = (props: Props) => {
-  const date = derived(() =>
+  const date = createMemo(() =>
     props.updatedAt ? new Date(props.updatedAt) : null,
   );
   return (
@@ -70,18 +69,20 @@ export const RequestRow = (props: Props) => {
             />
             <span class="truncate">{props.authorName}</span>
           </GitlabUserPopover>
-          {date.value && (
-            <time dateTime={props.updatedAt} title={t('review.lastUpdated')}>
-              {Number.isNaN(date.value.getTime())
-                ? props.updatedAt
-                : date.value.toLocaleString(getLocale(), {
-                    day: 'numeric',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-            </time>
-          )}
+          <Show when={date()}>
+            {(updated) => (
+              <time dateTime={props.updatedAt} title={t('review.lastUpdated')}>
+                {Number.isNaN(updated().getTime())
+                  ? props.updatedAt
+                  : updated().toLocaleString(getLocale(), {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+              </time>
+            )}
+          </Show>
           <span
             class="inline-flex min-w-0 max-w-full items-center gap-1.5"
             title={`${props.sourceBranch} → ${props.targetBranch}`}

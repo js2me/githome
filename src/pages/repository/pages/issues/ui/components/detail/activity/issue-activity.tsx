@@ -1,15 +1,14 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { For } from 'solid-js';
+import { createMemo, For } from 'solid-js';
 import { addIssueComment } from '@/shared/api/gitlab/endpoints/issues/activity';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { IssueActivityVM } from '../../../../model/detail/activity/issue-activity';
 import { IssueError } from '../../issue-error';
 import { IssueCommentForm } from './issue-comment-form';
 import { IssueDiscussion } from './issue-discussion';
-export const IssueActivity = withPropsViewModel(IssueActivityVM, (_props) => {
-  const model = _props.model;
-  const threads = derived(() =>
+export const IssueActivity = withPropsViewModel(IssueActivityVM, (props) => {
+  const model = props.model;
+  const threads = createMemo(() =>
     model.discussions.data
       ?.filter((thread) =>
         thread.notes.some((note) => model.showSystem || !note.system),
@@ -21,7 +20,7 @@ export const IssueActivity = withPropsViewModel(IssueActivityVM, (_props) => {
   );
   const reload = () => {
     model.discussions.reload();
-    _props.reloadIssue();
+    props.reloadIssue();
   };
   return (
     <section class="glass-panel issue-card space-y-4">
@@ -36,7 +35,7 @@ export const IssueActivity = withPropsViewModel(IssueActivityVM, (_props) => {
           {t('issues.showSystem')}
         </label>
       </div>
-      {model.discussions.loading && !threads.value && (
+      {model.discussions.loading && !threads() && (
         <p role="status" class="text-fg-muted text-sm">
           {t('common.loading')}
         </p>
@@ -45,19 +44,19 @@ export const IssueActivity = withPropsViewModel(IssueActivityVM, (_props) => {
         error={model.discussions.error}
         retry={model.discussions.reload}
       />
-      {threads.value?.length === 0 && (
+      {threads()?.length === 0 && (
         <p class="text-fg-muted text-sm">{t('issues.noActivity')}</p>
       )}
       <div class="space-y-3">
-        {threads.value?.map((thread) => (
+        {threads()?.map((thread) => (
           <For each={[thread.id]}>
             {() => (
               <IssueDiscussion
-                scope={_props.scope}
-                target={_props.target}
+                scope={props.scope}
+                target={props.target}
                 thread={thread}
-                projectPath={_props.projectPath}
-                viewerId={_props.viewerId}
+                projectPath={props.projectPath}
+                viewerId={props.viewerId}
                 showSystem={model.showSystem}
                 reload={reload}
               />
@@ -66,14 +65,14 @@ export const IssueActivity = withPropsViewModel(IssueActivityVM, (_props) => {
         ))}
       </div>
       <IssueCommentForm
-        scope={_props.scope}
+        scope={props.scope}
         label={t('issues.comment')}
         draft={model.discussionState}
         allowThread
         save={(body, thread) =>
           addIssueComment(
-            _props.scope.connection,
-            _props.target,
+            props.scope.connection,
+            props.target,
             body,
             undefined,
             thread,

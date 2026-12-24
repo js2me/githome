@@ -1,10 +1,10 @@
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { Popup } from '@/shared/ui/popup/ui';
 import type { FilesPageVM } from '../../model/vm';
 export const BranchPicker = ({ model }: { model: FilesPageVM }) => {
-  const currentLabel = derived(() => model.branchRef ?? t('files.branch'));
+  const currentLabel = () => model.branchRef ?? t('files.branch');
   return (
     <Popup
       isOpen={model.isBranchPickerOpen}
@@ -25,7 +25,7 @@ export const BranchPicker = ({ model }: { model: FilesPageVM }) => {
             aria-expanded={model.isBranchPickerOpen}
             aria-haspopup="listbox"
           >
-            <span class="min-w-0 truncate">{currentLabel.value}</span>
+            <span class="min-w-0 truncate">{currentLabel()}</span>
             <svg
               aria-hidden="true"
               class="h-3.5 w-3.5 shrink-0"

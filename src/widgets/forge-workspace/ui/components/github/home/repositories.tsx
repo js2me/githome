@@ -1,5 +1,5 @@
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Code, CodePullRequest } from '@/shared/lib/solid/icons';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { HomeProjectExplorer } from '@/shared/ui/home-dashboard/ui/components/project-explorer';
@@ -8,7 +8,7 @@ import type { GithubNavigation } from '../../../../model/github/navigation/inbox
 
 const avatarClass = 'size-6 shrink-0 rounded-md object-cover';
 export const GithubRepositories = ({ model }: { model: GithubNavigation }) => {
-  const tabs = derived(() => [
+  const tabs = createMemo(() => [
     {
       id: 'all',
       label: `${t('forge.repositories')} · ${model.loadedRepositories.length}`,
@@ -27,7 +27,7 @@ export const GithubRepositories = ({ model }: { model: GithubNavigation }) => {
       title={t('forge.repositories')}
       categoryLabel={t('home.projectCategory')}
       category={model.repositoryCategory}
-      tabs={tabs.value}
+      tabs={tabs()}
       onCategoryChange={model.setRepositoryCategory}
       filterLabel={t('forge.filterRepositories')}
       filter={model.repositoryFilter}

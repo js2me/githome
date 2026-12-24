@@ -1,7 +1,7 @@
 import type { JSX } from 'solid-js';
+import { createMemo } from 'solid-js';
 import type { GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Copy, FileCode } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import type { ThreadAvatarProps } from '@/shared/ui/git-diff/model/discussion-rows';
@@ -10,89 +10,73 @@ import { getDiscussionRawAnchor } from '../../../../model/discussions/diff-excer
 import type { DiscussionsProps } from '../../../../model/merge-request-discussions';
 import { DiscussionDiffSnippet } from './discussion-diff-snippet';
 export const DiscussionDiffCard = (
-  _props: Pick<DiscussionsProps, 'getDiffContext' | 'onOpenFile'> & {
+  props: Pick<DiscussionsProps, 'getDiffContext' | 'onOpenFile'> & {
     position: GitLabNotePositionDC;
     avatar: ThreadAvatarProps;
     threadUrl?: string;
     expandAction?: JSX.Element | null;
   },
 ) => {
-  const _data = derived(() => _props.getDiffContext(_props.position));
-  const anchor = derived(() => getDiscussionRawAnchor(_props.position));
-  const oldPath = derived(
-    () => _data.value.change?.old_path || _props.position.old_path,
-  );
-  const newPath = derived(
-    () => _data.value.change?.new_path || _props.position.new_path,
-  );
-  const path = derived(
-    () =>
-      (_data.value.change?.deleted_file || newPath.value === '/dev/null'
-        ? oldPath.value
-        : newPath.value) || oldPath.value,
-  );
-  const renamed = derived(
-    () =>
-      oldPath.value &&
-      newPath.value &&
-      oldPath.value !== newPath.value &&
-      oldPath.value !== '/dev/null' &&
-      newPath.value !== '/dev/null' &&
-      !_data.value.change?.deleted_file &&
-      !_data.value.change?.new_file,
-  );
-  const modeChanged = derived(
-    () =>
-      _data.value.change?.a_mode &&
-      _data.value.change.b_mode &&
-      _data.value.change.a_mode !== _data.value.change.b_mode,
-  );
-  const canOpenFile = derived(
-    () =>
-      _data.value.change &&
-      path.value &&
-      (!_data.value.outdated || _data.value.versionId !== undefined),
-  );
-  const lineLabel = derived(
-    () =>
-      anchor.value &&
-      (anchor.value.start === anchor.value.end
-        ? t('discussion.line', {
-            line: anchor.value.start,
-          })
-        : t('discussion.lineRange', {
-            start: anchor.value.start,
-            end: anchor.value.end,
-          })),
-  );
-  const preview = derived(() =>
-    _data.value.lines.length ? (
+  const context = createMemo(() => props.getDiffContext(props.position));
+
+  const oldPath = () => context().change?.old_path || props.position.old_path;
+  const newPath = () => context().change?.new_path || props.position.new_path;
+  const path = () =>
+    (context().change?.deleted_file || newPath() === '/dev/null'
+      ? oldPath()
+      : newPath()) || oldPath();
+  const renamed = () =>
+    oldPath() &&
+    newPath() &&
+    oldPath() !== newPath() &&
+    oldPath() !== '/dev/null' &&
+    newPath() !== '/dev/null' &&
+    !context().change?.deleted_file &&
+    !context().change?.new_file;
+  const modeChanged = () => {
+    const change = context().change;
+    return change?.a_mode && change.b_mode && change.a_mode !== change.b_mode;
+  };
+  const canOpenFile = () =>
+    context().change &&
+    path() &&
+    (!context().outdated || context().versionId !== undefined);
+  const lineLabel = createMemo(() => {
+    const anchor = getDiscussionRawAnchor(props.position);
+    if (!anchor) return;
+    const { start, end } = anchor;
+    return start === end
+      ? t('discussion.line', { line: start })
+      : t('discussion.lineRange', { start, end });
+  });
+  const preview = createMemo(() =>
+    context().lines.length ? (
       <DiscussionDiffSnippet
-        path={path.value ?? ''}
-        lines={_data.value.lines}
-        avatar={_props.avatar}
-        compact={Boolean(_props.expandAction)}
+        path={path() ?? ''}
+        lines={context().lines}
+        avatar={props.avatar}
+        compact={Boolean(props.expandAction)}
       />
     ) : (
       <div class="mr-discussion-diff-message">
         <p>
           {t(
-            _data.value.loading
+            context().loading
               ? 'diff.loadingDiff'
               : 'discussion.diffUnavailable',
           )}
         </p>
-        {!_data.value.loading && _props.threadUrl && (
+        {!context().loading && props.threadUrl && (
           <CopyButton
             className="mr-discussion-file-link inline-flex items-center gap-1.5"
-            value={_props.threadUrl}
+            value={props.threadUrl}
           />
         )}
       </div>
     ),
   );
   return (
-    <section class="mr-discussion-diff" aria-busy={_data.value.loading}>
+    <section class="mr-discussion-diff" aria-busy={context().loading}>
       <div class="mr-discussion-diff-head">
         <div class="mr-discussion-diff-file">
           <FileCode
@@ -100,38 +84,38 @@ export const DiscussionDiffCard = (
             aria-hidden="true"
           />
           <code class="mr-discussion-diff-path">
-            {renamed.value
-              ? `${oldPath.value} → ${newPath.value}`
-              : path.value || t('review.file')}
+            {renamed()
+              ? `${oldPath()} → ${newPath()}`
+              : path() || t('review.file')}
           </code>
         </div>
-        {path.value && (
+        {path() && (
           <DiffFileCopyButton
             compact
-            getValue={() => path.value!}
+            getValue={() => path()!}
             icon={<Copy aria-hidden="true" />}
             label={t('diff.copyPath')}
           />
         )}
-        {modeChanged.value && (
+        {modeChanged() && (
           <code class="mr-discussion-diff-mode">
-            {_data.value.change!.a_mode} → {_data.value.change!.b_mode}
+            {context().change!.a_mode} → {context().change!.b_mode}
           </code>
         )}
-        {lineLabel.value && (
-          <span class="mr-discussion-diff-tag">{lineLabel.value}</span>
+        {lineLabel() && (
+          <span class="mr-discussion-diff-tag">{lineLabel()}</span>
         )}
-        {_data.value.outdated && (
+        {context().outdated && (
           <span class="mr-discussion-diff-tag" data-outdated>
             {t('discussion.olderDiff')}
           </span>
         )}
-        {canOpenFile.value && (
+        {canOpenFile() && (
           <button
             class="mr-discussion-file-link"
             type="button"
             onClick={() =>
-              _props.onOpenFile(path.value!, _data.value.versionId ?? null)
+              props.onOpenFile(path()!, context().versionId ?? null)
             }
           >
             {t('discussion.viewInChanges')}
@@ -141,16 +125,16 @@ export const DiscussionDiffCard = (
 
       <div
         class={
-          _props.expandAction && _data.value.lines.length
+          props.expandAction && context().lines.length
             ? 'mr-discussion-preview'
             : undefined
         }
       >
-        {preview.value}
-        {_data.value.lines.length > 0 && _props.expandAction}
+        {preview()}
+        {context().lines.length > 0 && props.expandAction}
       </div>
-      {!_data.value.lines.length && _props.expandAction && (
-        <div class="mr-discussion-preview">{_props.expandAction}</div>
+      {!context().lines.length && props.expandAction && (
+        <div class="mr-discussion-preview">{props.expandAction}</div>
       )}
     </section>
   );

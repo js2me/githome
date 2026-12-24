@@ -1,6 +1,6 @@
+import { createMemo } from 'solid-js';
 import { PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import type { GithubChecks } from '../../../../model/github/ci/checks';
 import {
   githubCiLink,
@@ -9,7 +9,7 @@ import {
 import { ForgeLoadMore } from '../../load-more';
 import { ForgeQueryStatus } from '../../query-status';
 export const GithubExternalChecks = ({ model }: { model: GithubChecks }) => {
-  const checks = derived(
+  const checks = createMemo(
     () =>
       model.checks.data?.pages
         .flatMap(({ items }) => items)
@@ -19,7 +19,7 @@ export const GithubExternalChecks = ({ model }: { model: GithubChecks }) => {
     <>
       {(() => {
         if (
-          !checks.value.length &&
+          !checks().length &&
           !model.checks.hasNextPage &&
           !model.checks.error
         )
@@ -29,7 +29,7 @@ export const GithubExternalChecks = ({ model }: { model: GithubChecks }) => {
             <summary class="cursor-pointer">{t('forge.checks')}</summary>
             <ForgeQueryStatus query={model.checks} />
             <ul class="mt-2 grid gap-1">
-              {checks.value.map((check) => {
+              {checks().map((check) => {
                 const href = githubCiLink(check.details_url ?? check.html_url);
                 return (
                   <li class="flex flex-wrap items-center gap-2">

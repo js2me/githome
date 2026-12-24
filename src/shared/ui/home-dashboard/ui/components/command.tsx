@@ -1,8 +1,7 @@
-import { createUniqueId, mergeProps } from 'solid-js';
+import { createMemo, createUniqueId, mergeProps } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ArrowRight, Magnifier } from '@/shared/lib/solid/icons';
-export const HomeCommand = (_props: {
+export const HomeCommand = (props: {
   label: string;
   value: string;
   busy?: boolean;
@@ -12,23 +11,23 @@ export const HomeCommand = (_props: {
   onChange: (value: string) => void;
   onSubmit: () => void;
 }) => {
-  const _values = mergeProps(
+  const values = mergeProps(
     {
       compact: false,
     },
-    _props,
+    props,
   );
   const errorId = createUniqueId();
-  const submitLabel = derived(() =>
-    _values.busy ? t('navigation.opening') : t('navigation.open'),
+  const submitLabel = createMemo(() =>
+    values.busy ? t('navigation.opening') : t('navigation.open'),
   );
   return (
     <form
       class="home-command"
-      data-compact={_values.compact ? '' : undefined}
+      data-compact={values.compact ? '' : undefined}
       onSubmit={(event) => {
         event.preventDefault();
-        _values.onSubmit();
+        values.onSubmit();
       }}
     >
       <label class="glass-input home-command-field">
@@ -38,31 +37,31 @@ export const HomeCommand = (_props: {
         />
         <input
           type="search"
-          aria-label={_values.label}
-          aria-describedby={_values.error ? errorId : undefined}
-          aria-invalid={Boolean(_values.error)}
-          placeholder={_values.label}
-          enterkeyhint={_values.compact ? 'go' : undefined}
-          value={_values.value}
-          readOnly={_values.busy}
+          aria-label={values.label}
+          aria-describedby={values.error ? errorId : undefined}
+          aria-invalid={Boolean(values.error)}
+          placeholder={values.label}
+          enterkeyhint={values.compact ? 'go' : undefined}
+          value={values.value}
+          readOnly={values.busy}
           spellcheck={false}
-          onInput={(event) => _values.onChange(event.target.value)}
+          onInput={(event) => values.onChange(event.target.value)}
         />
       </label>
-      {(!_values.compact || _values.canSubmit || _values.busy) && (
+      {(!values.compact || values.canSubmit || values.busy) && (
         <button
           class={
-            _values.compact
+            values.compact
               ? 'home-command-go'
               : 'glass-control rounded-md px-3 text-sm'
           }
           type="submit"
-          disabled={!_values.canSubmit}
-          aria-label={_values.compact ? submitLabel.value : undefined}
-          title={_values.compact ? submitLabel.value : undefined}
+          disabled={!values.canSubmit}
+          aria-label={values.compact ? submitLabel() : undefined}
+          title={values.compact ? submitLabel() : undefined}
         >
-          {_values.compact ? (
-            _values.busy ? (
+          {values.compact ? (
+            values.busy ? (
               <span
                 class="size-3.5 rounded-full border border-current border-t-transparent motion-safe:animate-spin"
                 aria-hidden="true"
@@ -71,17 +70,17 @@ export const HomeCommand = (_props: {
               <ArrowRight className="size-4" aria-hidden="true" />
             )
           ) : (
-            submitLabel.value
+            submitLabel()
           )}
         </button>
       )}
-      {_values.error && (
+      {values.error && (
         <p
           id={errorId}
           role="alert"
           class="col-span-full text-[var(--color-danger-fg)] text-sm"
         >
-          {_values.error}
+          {values.error}
         </p>
       )}
     </form>

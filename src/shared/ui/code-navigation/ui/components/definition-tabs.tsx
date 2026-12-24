@@ -1,14 +1,12 @@
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import type { Preview, PreviewView } from '../../model/vm';
 
 const tabs = ['definition', 'references'] as const;
-export function DefinitionTabs(_props: {
+export function DefinitionTabs(props: {
   entry: Preview;
   panelId: string;
   select: (view: Exclude<PreviewView, 'usage'>) => void;
 }) {
-  const result = derived(() => _props.entry.referenceResult);
   return (
     <div
       class="code-navigation-tabs"
@@ -20,12 +18,12 @@ export function DefinitionTabs(_props: {
           type="button"
           class="code-navigation-tab"
           role="tab"
-          aria-selected={_props.entry.view === tab}
-          aria-controls={_props.panelId}
-          id={`${_props.panelId}-${tab}`}
-          tabIndex={_props.entry.view === tab ? 0 : -1}
+          aria-selected={props.entry.view === tab}
+          aria-controls={props.panelId}
+          id={`${props.panelId}-${tab}`}
+          tabIndex={props.entry.view === tab ? 0 : -1}
           data-definition-tab={tab}
-          onClick={() => _props.select(tab)}
+          onClick={() => props.select(tab)}
           onKeyDown={(event) => {
             const next =
               event.key === 'Home'
@@ -39,8 +37,8 @@ export function DefinitionTabs(_props: {
                     : undefined;
             if (!next) return;
             event.preventDefault();
-            _props.select(next);
-            document.getElementById(`${_props.panelId}-${next}`)?.focus();
+            props.select(next);
+            document.getElementById(`${props.panelId}-${next}`)?.focus();
           }}
         >
           {t(
@@ -49,11 +47,11 @@ export function DefinitionTabs(_props: {
               : 'navigation.references',
           )}
           {tab === 'references' &&
-            result.value &&
-            typeof result.value !== 'string' && (
+            props.entry.referenceResult &&
+            typeof props.entry.referenceResult !== 'string' && (
               <span class="code-navigation-count tabular-nums">
-                {result.value.references.length}
-                {!result.value.complete && '+'}
+                {props.entry.referenceResult.references.length}
+                {!props.entry.referenceResult.complete && '+'}
               </span>
             )}
         </button>

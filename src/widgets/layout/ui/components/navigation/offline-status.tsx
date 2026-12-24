@@ -1,22 +1,23 @@
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { isOnline } from '@/shared/lib/query/connectivity';
-import { derived } from '@/shared/lib/solid/dom';
 import { CloudSlash } from '@/shared/lib/solid/icons';
 import type { LayoutVM } from '../../../model/vm';
 export const OfflineStatus = ({ model }: { model: LayoutVM }) => {
-  const account = derived(() => model.globals.stores.settings.activeForgeItem);
-  const online = derived(() => isOnline());
+  const online = createMemo(() => isOnline());
   return (
     <>
       {(() => {
         if (
-          online.value &&
-          (!account.value ||
-            !model.globals.offline?.hasFailedReads(account.value))
+          online() &&
+          (!model.globals.stores.settings.activeForgeItem ||
+            !model.globals.offline?.hasFailedReads(
+              model.globals.stores.settings.activeForgeItem,
+            ))
         )
           return null;
         const description = t(
-          online.value ? 'connection.retrying' : 'connection.offline',
+          online() ? 'connection.retrying' : 'connection.offline',
         );
         return (
           <span
@@ -26,11 +27,7 @@ export const OfflineStatus = ({ model }: { model: LayoutVM }) => {
           >
             <CloudSlash className="size-4" aria-hidden="true" />
             <span class="max-sm:sr-only">
-              {t(
-                online.value
-                  ? 'connection.interrupted'
-                  : 'connection.noNetwork',
-              )}
+              {t(online() ? 'connection.interrupted' : 'connection.noNetwork')}
             </span>
             <span class="sr-only">{description}</span>
           </span>

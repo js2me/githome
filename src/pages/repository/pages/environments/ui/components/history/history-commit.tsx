@@ -1,95 +1,89 @@
+import { createMemo, Show } from 'solid-js';
 import type { EnvironmentDeployment } from '@/shared/api/gitlab/endpoints/environments/types';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { BranchesDown, CodeCommit, Tag } from '@/shared/lib/solid/icons';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
 import type { DeploymentHistoryVM } from '../../../model/history/deployment-history';
 import { HistoryAvatar } from './history-avatar';
-export const HistoryCommit = (_props: {
+export const HistoryCommit = (props: {
   deployment: EnvironmentDeployment;
   base: string;
   model: DeploymentHistoryVM;
 }) => {
-  const model = _props.model;
-  const commit = derived(
-    () => _props.deployment.commit ?? _props.deployment.deployable?.commit,
+  const model = props.model;
+  const commit = () =>
+    props.deployment.commit ?? props.deployment.deployable?.commit;
+  const sha = () => props.deployment.sha ?? commit()?.id ?? commit()?.short_id;
+  const href = createMemo(() =>
+    model.links.commit(sha(), commit()?.commit_path),
   );
-  const sha = derived(
-    () => _props.deployment.sha ?? commit.value?.id ?? commit.value?.short_id,
-  );
-  const href = derived(() =>
-    model.links.commit(sha.value, commit.value?.commit_path),
-  );
-  const title = derived(() => commit.value?.title);
-  const ref = derived(() =>
-    typeof _props.deployment.ref === 'string'
-      ? _props.deployment.ref
-      : _props.deployment.ref?.name,
-  );
-  const refHref = derived(() => model.links.branch(ref.value));
-  const author = derived(
-    () =>
-      commit.value?.author ??
-      (commit.value?.author_name
-        ? {
-            id: 0,
-            username: '',
-            name: commit.value.author_name,
-          }
-        : null),
-  );
+  const title = () => commit()?.title;
+  const ref = () =>
+    typeof props.deployment.ref === 'string'
+      ? props.deployment.ref
+      : props.deployment.ref?.name;
+  const refHref = createMemo(() => model.links.branch(ref()));
+  const author = createMemo(() => {
+    const current = commit();
+    if (current?.author) return current.author;
+    return current?.author_name
+      ? { id: 0, username: '', name: current.author_name }
+      : null;
+  });
   const RefIcon =
-    _props.deployment.tag || _props.deployment.deployable?.tag
+    props.deployment.tag || props.deployment.deployable?.tag
       ? Tag
       : BranchesDown;
   return (
     <div class="grid min-w-0 gap-1">
-      {href.value && title.value ? (
+      {href() && title() ? (
         <Link
           className="deployment-link block truncate"
-          href={href.value}
-          title={title.value}
+          href={href()}
+          title={title()}
         >
-          {title.value}
+          {title()}
         </Link>
       ) : (
-        title.value
+        title()
       )}
       <div class="flex min-w-0 flex-wrap items-center gap-1">
-        {refHref.value && (
+        {refHref() && (
           <Link
             className="deployment-ref deployment-link"
-            href={refHref.value}
-            title={ref.value}
+            href={refHref()}
+            title={ref()}
           >
             <RefIcon className="size-3.5 shrink-0" aria-hidden="true" />
-            <span class="truncate">{ref.value}</span>
+            <span class="truncate">{ref()}</span>
           </Link>
         )}
-        {sha.value && (
-          <span class="deployment-ref">
-            <CodeCommit className="size-3.5" aria-hidden="true" />
-            <CommitFilesLink
-              sha={sha.value}
-              label={commit.value?.short_id}
-              href={model.links.commitFiles(
-                sha.value,
-                commit.value?.commit_path,
-              )}
-            />
-            <CopyControl
-              value={sha.value}
-              label={t('environments.copySha')}
-              iconOnly
-            />
-          </span>
-        )}
+        <Show when={sha()}>
+          {(commitSha) => (
+            <span class="deployment-ref">
+              <CodeCommit className="size-3.5" aria-hidden="true" />
+              <CommitFilesLink
+                sha={commitSha()}
+                label={commit()?.short_id}
+                href={model.links.commitFiles(
+                  commitSha(),
+                  commit()?.commit_path,
+                )}
+              />
+              <CopyControl
+                value={commitSha()}
+                label={t('environments.copySha')}
+                iconOnly
+              />
+            </span>
+          )}
+        </Show>
         <HistoryAvatar
-          actor={author.value}
-          base={_props.base}
-          href={model.links.user(author.value)}
+          actor={author()}
+          base={props.base}
+          href={model.links.user(author())}
           compact
         />
       </div>

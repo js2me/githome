@@ -1,7 +1,6 @@
 import { createUniqueId } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { actionClass } from '@/widgets/request-review/ui/components/header/action-classes';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
@@ -11,22 +10,20 @@ export const MrLifecycleActions = ({
 }: {
   model: MergeRequestDetailVM;
 }) => {
-  const info = derived(() => model.parentViewModel.mrInfo);
   const titleId = createUniqueId();
   const descriptionId = createUniqueId();
-  const mr = derived(() => info.value.mergeRequestDetail);
   return (
     <>
       {(() => {
-        if (mr.value?.state !== 'opened' && mr.value?.state !== 'locked')
-          return null;
-        const action = info.value.actionInProgress;
+        const mr = model.parentViewModel.mrInfo.mergeRequestDetail;
+        if (mr?.state !== 'opened' && mr?.state !== 'locked') return null;
+        const action = model.parentViewModel.mrInfo.actionInProgress;
         const busy = () => action !== null || model.merge.isMerging;
-        const draft = mr.value.draft || mr.value.work_in_progress;
+        const draft = mr.draft || mr.work_in_progress;
         return (
           <>
             <MrMergeAction model={model} />
-            {mr.value.state === 'opened' && model.metadata.canUpdate && (
+            {mr.state === 'opened' && model.metadata.canUpdate && (
               <label
                 class={cn(
                   actionClass,
@@ -38,7 +35,7 @@ export const MrLifecycleActions = ({
                   class="size-3.5 accent-accent-blue"
                   checked={Boolean(draft)}
                   disabled={busy()}
-                  onChange={info.value.toggleDraft}
+                  onChange={model.parentViewModel.mrInfo.toggleDraft}
                 />
                 {t('review.draft')}
               </label>
@@ -51,7 +48,7 @@ export const MrLifecycleActions = ({
             >
               <p id={titleId} class="font-semibold text-lg">
                 {t('review.confirmCloseTitle', {
-                  v1: mr.value.iid,
+                  v1: mr.iid,
                 })}
               </p>
               <p id={descriptionId} class="mt-2 text-fg-muted text-sm">

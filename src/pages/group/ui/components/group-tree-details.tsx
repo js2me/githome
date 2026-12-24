@@ -1,78 +1,76 @@
+import { createMemo, Show } from 'solid-js';
 import type {
   GitLabGroupDC,
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 
 const visibilityLabels = {
   private: 'group.visibilityPrivate',
   internal: 'group.visibilityInternal',
   public: 'group.visibilityPublic',
 } as const;
-export const GroupTreeDetails = function GroupTreeDetails(_props: {
+export const GroupTreeDetails = function GroupTreeDetails(props: {
   item: GitLabGroupDC | GitLabProjectDC;
 }) {
-  const project = derived(() =>
-    'path_with_namespace' in _props.item ? _props.item : undefined,
-  );
-  const description = derived(() => _props.item.description?.trim());
-  const branch = derived(() => project.value?.default_branch?.trim());
-  const activityAt = derived(() => project.value?.last_activity_at);
-  const activityDate = derived(() =>
-    activityAt.value ? new Date(activityAt.value) : undefined,
-  );
-  const visibility = derived(
-    () => _props.item.visibility && visibilityLabels[_props.item.visibility],
-  );
-  const locale = derived(() => getLocale());
-  const empty = <span aria-hidden="true">—</span>;
+  const project = () =>
+    'path_with_namespace' in props.item ? props.item : undefined;
+  const description = createMemo(() => props.item.description?.trim());
+  const branch = createMemo(() => project()?.default_branch?.trim());
+  const activity = createMemo(() => {
+    const timestamp = project()?.last_activity_at;
+    if (!timestamp) return;
+    const date = new Date(timestamp);
+    if (Number.isFinite(date.getTime())) return { timestamp, date };
+  });
+  const visibility = () =>
+    props.item.visibility && visibilityLabels[props.item.visibility];
+  const locale = createMemo(() => getLocale());
+  const empty = () => <span aria-hidden="true">—</span>;
   return (
     <>
       <span
         class="group-tree-detail group-tree-description"
-        title={description.value}
+        title={description()}
       >
-        {description.value && (
+        {description() && (
           <span class="sr-only">{t('group.description')} </span>
         )}
-        {description.value || empty}
+        {description() || empty()}
       </span>
       <span
         class="group-tree-detail group-tree-default-branch"
-        title={branch.value}
+        title={branch()}
       >
-        {branch.value && (
+        {branch() && (
           <span class="sr-only">{t('analytics.defaultBranch')} </span>
         )}
-        {branch.value || empty}
+        {branch() || empty()}
       </span>
       <span class="group-tree-detail group-tree-last-activity">
-        {activityAt.value &&
-        activityDate.value &&
-        Number.isFinite(activityDate.value.getTime()) ? (
-          <time
-            dateTime={activityAt.value}
-            title={activityDate.value.toLocaleString(locale.value)}
-          >
-            <span class="sr-only">{t('group.lastActivity')} </span>
-            {activityDate.value.toLocaleDateString(locale.value, {
-              dateStyle: 'medium',
-            })}
-          </time>
-        ) : (
-          empty
-        )}
+        <Show when={activity()} fallback={empty()}>
+          {(last) => (
+            <time
+              dateTime={last().timestamp}
+              title={last().date.toLocaleString(locale())}
+            >
+              <span class="sr-only">{t('group.lastActivity')} </span>
+              {last().date.toLocaleDateString(locale(), {
+                dateStyle: 'medium',
+              })}
+            </time>
+          )}
+        </Show>
       </span>
       <span class="group-tree-detail group-tree-visibility">
-        {visibility.value ? (
-          <>
-            <span class="sr-only">{t('group.visibility')} </span>
-            {t(visibility.value)}
-          </>
-        ) : (
-          empty
-        )}
+        <Show when={visibility()} fallback={empty()}>
+          {(label) => (
+            <>
+              <span class="sr-only">{t('group.visibility')} </span>
+              {t(label())}
+            </>
+          )}
+        </Show>
       </span>
     </>
   );

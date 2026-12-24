@@ -3,19 +3,16 @@ import { MrStateBadge } from '@/entities/gitlab-merge-requests/ui/components/mr-
 import { RequestRow } from '@/entities/gitlab-merge-requests/ui/components/request-row';
 import { ReviewStatuses } from '@/entities/gitlab-merge-requests/ui/components/review-statuses';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Comment } from '@/shared/lib/solid/icons';
 import { MrListPageVM } from '../../model/mr-list-page';
 import { MrListReactions } from './mr-list-reactions';
 export const MergeRequestListRows = withPropsViewModel(
   MrListPageVM,
   ({ model }) => {
-    const approvals = derived(() =>
-      model.approvals.error ? undefined : model.approvals.data,
-    );
-    const discussions = derived(() =>
-      model.discussions.error ? undefined : model.discussions.data,
-    );
+    const approvals = () =>
+      model.approvals.error ? undefined : model.approvals.data;
+    const discussions = () =>
+      model.discussions.error ? undefined : model.discussions.data;
     return (
       <>
         {model.payload.mergeRequests.map((mr) => (
@@ -49,8 +46,8 @@ export const MergeRequestListRows = withPropsViewModel(
               <>
                 <MrStateBadge mergeRequest={mr} />
                 <ReviewStatuses
-                  approval={approvals.value?.[mr.iid]}
-                  discussions={discussions.value?.[mr.iid]}
+                  approval={approvals()?.[mr.iid]}
+                  discussions={discussions()?.[mr.iid]}
                 />
                 <MrListReactions
                   projectId={model.payload.projectId}

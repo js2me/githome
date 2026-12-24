@@ -1,6 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { Popup } from '@/shared/ui/popup/ui';
 import { ReviewMessageEmojiPickerVM } from '../../../../model/review/message-emoji-picker';
 
@@ -33,7 +34,7 @@ const choices = [
 export const ReviewMessageEmojiPicker = withPropsViewModel(
   ReviewMessageEmojiPickerVM,
   ({ model }) => {
-    const label = derived(() => t('settings.reviewSystemMessageEmoji'));
+    const label = createMemo(() => t('settings.reviewSystemMessageEmoji'));
     return (
       <Popup isOpen={model.open} onClose={model.close} className="shrink-0">
         <Popup.Trigger>
@@ -47,7 +48,7 @@ export const ReviewMessageEmojiPicker = withPropsViewModel(
               }
               type="button"
               class="glass-control grid size-10 place-items-center rounded-lg text-lg"
-              aria-label={`${label.value} (${model.payload.value})`}
+              aria-label={`${label()} (${model.payload.value})`}
               aria-haspopup="dialog"
               aria-expanded={model.open}
               onClick={model.toggle}
@@ -57,7 +58,7 @@ export const ReviewMessageEmojiPicker = withPropsViewModel(
           )}
         </Popup.Trigger>
         <Popup.Panel
-          ariaLabel={label.value}
+          ariaLabel={label()}
           className="left-0 w-64 max-w-[calc(100vw-5rem)] p-3"
         >
           <div class="grid grid-cols-6 gap-1">

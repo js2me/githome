@@ -1,14 +1,13 @@
 import type { JSX } from 'solid-js';
 import { codeFontSizeKey } from '@/shared/lib/code-view-preferences';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived, styleSize } from '@/shared/lib/solid/dom';
+import { bindElement, styleSize } from '@/shared/lib/solid/dom';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import { DiffSyntaxHighlightProvider } from '../diff-syntax-highlight';
 import { DiffRowFrame } from '../virtual-diff-body/diff-row-frame';
 import { DiffSplitHunk } from './diff-split-hunk';
 import { SplitDiffGap } from './split-diff-gap';
 export const SplitDiffBody = ({ model }: { model: FileGitDiff }) => {
-  const fontSize = derived(() => codeFontSizeKey.value);
   return (
     <div
       data-split-diff
@@ -40,8 +39,8 @@ export const SplitDiffBody = ({ model }: { model: FileGitDiff }) => {
               class="font-mono text-[var(--diff-code-text)] leading-[var(--diff-code-line-height)]"
               style={
                 {
-                  'font-size': styleSize(fontSize.value),
-                  '--diff-code-font-size': `${fontSize.value}px`,
+                  'font-size': styleSize(codeFontSizeKey.value),
+                  '--diff-code-font-size': `${codeFontSizeKey.value}px`,
                 } as JSX.CSSProperties
               }
             >

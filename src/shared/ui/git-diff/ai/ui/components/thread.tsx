@@ -1,7 +1,6 @@
-import { mergeProps } from 'solid-js';
+import { createMemo, mergeProps, Show } from 'solid-js';
 import type { AiReviewCommentResult } from '@/shared/lib/ai/types';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Xmark } from '@/shared/lib/solid/icons';
 import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import type { AiAnchor, AiThreadStatus } from '../../model/context';
@@ -23,7 +22,7 @@ const publicationKeys: Record<AiReviewCommentResult, MessageKey> = {
   unavailable: 'ai.commentUnavailable',
   failed: 'ai.commentFailed',
 };
-export const DiffAiThread = (_props: {
+export const DiffAiThread = (props: {
   thread: AiDiscussionThread;
   anchor?: AiAnchor;
   detached?: boolean;
@@ -34,68 +33,68 @@ export const DiffAiThread = (_props: {
   onClose?: () => void;
   onSubmit: () => void;
 }) => {
-  const _values = mergeProps(
+  const values = mergeProps(
     {
       get anchor() {
-        return _props.thread.anchor;
+        return props.thread.anchor;
       },
     },
-    _props,
+    props,
   );
-  const statusKey = derived(
-    () =>
-      (_values.thread.status ? statusKeys[_values.thread.status] : undefined) ??
-      (_values.detached ? 'ai.fragmentUnattached' : undefined),
+  const statusKey = () =>
+    (values.thread.status ? statusKeys[values.thread.status] : undefined) ??
+    (values.detached ? 'ai.fragmentUnattached' : undefined);
+  const standalone = () => values.mergeRequest || values.jobLog;
+  const title = createMemo(() =>
+    t(standalone() ? 'ai.chatTitle' : 'ai.privateThread'),
   );
-  const standalone = derived(() => _values.mergeRequest || _values.jobLog);
-  const title = derived(() =>
-    t(standalone.value ? 'ai.chatTitle' : 'ai.privateThread'),
-  );
-  const label = derived(() =>
-    standalone.value
+  const label = createMemo(() =>
+    standalone()
       ? t('ai.chatLocal')
-      : !_values.anchor
+      : !values.anchor
         ? t('ai.fileAnchor')
-        : _values.anchor.startKey === _values.anchor.endKey
+        : values.anchor.startKey === values.anchor.endKey
           ? t('ai.lineAnchor', {
-              line: _values.anchor.start,
+              line: values.anchor.start,
             })
           : t('ai.lineRange', {
-              start: _values.anchor.start,
-              end: _values.anchor.end,
+              start: values.anchor.start,
+              end: values.anchor.end,
             }),
   );
   return (
     <section
-      class={`w-full min-w-0 max-w-full border-info-border bg-info-surface px-3.5 py-3 text-sm ${standalone.value ? 'rounded-lg border' : 'git-diff-discussion border-t'}`}
-      aria-label={title.value}
-      data-ai-diff-thread={standalone.value ? undefined : ''}
-      data-ai-mr-chat={_values.mergeRequest ? '' : undefined}
+      class={`w-full min-w-0 max-w-full border-info-border bg-info-surface px-3.5 py-3 text-sm ${standalone() ? 'rounded-lg border' : 'git-diff-discussion border-t'}`}
+      aria-label={title()}
+      data-ai-diff-thread={standalone() ? undefined : ''}
+      data-ai-mr-chat={values.mergeRequest ? '' : undefined}
     >
       <header class="mb-2 flex items-center gap-2">
         <AiAgentIcon
           className="size-4 shrink-0 text-accent-blue"
-          active={Boolean(_values.thread.pending)}
+          active={Boolean(values.thread.pending)}
         />
-        <strong>{title.value}</strong>
-        <span class="text-fg-muted text-xs">{label.value}</span>
-        {_values.onClose && (
+        <strong>{title()}</strong>
+        <span class="text-fg-muted text-xs">{label()}</span>
+        {values.onClose && (
           <button
             class="glass-control ms-auto inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded"
             type="button"
             aria-label={t('ai.close')}
-            onClick={_values.onClose}
+            onClick={values.onClose}
           >
             <Xmark className="size-4" aria-hidden="true" />
           </button>
         )}
       </header>
-      {statusKey.value && (
-        <p class="mb-2 text-fg-muted text-xs" role="status">
-          {t(statusKey.value)}
-        </p>
-      )}
-      {_values.thread.history.messages.map(
+      <Show when={statusKey()}>
+        {(key) => (
+          <p class="mb-2 text-fg-muted text-xs" role="status">
+            {t(key())}
+          </p>
+        )}
+      </Show>
+      {values.thread.history.messages.map(
         ({ question, answer, attachments }) => (
           <div class="my-2 space-y-2">
             <DiffAiThreadMessage
@@ -107,57 +106,57 @@ export const DiffAiThread = (_props: {
           </div>
         ),
       )}
-      {_values.thread.pending && (
+      {values.thread.pending && (
         <div class="my-2 space-y-2">
           <DiffAiThreadMessage
             author={t('ai.you')}
-            text={_values.thread.pending.question}
-            attachments={_values.thread.media.map(({ file }) => file.name)}
+            text={values.thread.pending.question}
+            attachments={values.thread.media.map(({ file }) => file.name)}
           />
           <p role="status" class="text-fg-muted">
             {t(
-              _values.thread.pending.phase === 'preparing'
+              values.thread.pending.phase === 'preparing'
                 ? 'ai.preparing'
                 : 'ai.running',
             )}
           </p>
-          {_values.thread.answer && (
-            <DiffAiThreadMessage author="Codex" text={_values.thread.answer} />
+          {values.thread.answer && (
+            <DiffAiThreadMessage author="Codex" text={values.thread.answer} />
           )}
           <button
             class={aiThreadButton}
             type="button"
-            onClick={_values.thread.cancel}
+            onClick={values.thread.cancel}
           >
             {t('ai.cancel')}
           </button>
         </div>
       )}
-      {_values.thread.error && (
+      {values.thread.error && (
         <p role="alert" class="my-2 text-red-700 dark:text-red-300">
           {t(
-            _values.thread.error === 'workspace'
+            values.thread.error === 'workspace'
               ? 'ai.workspaceFailed'
-              : _values.thread.error === 'revision'
+              : values.thread.error === 'revision'
                 ? 'ai.revisionFailed'
                 : 'ai.failed',
           )}
         </p>
       )}
-      {_values.thread.publicationResult && (
+      {values.thread.publicationResult && (
         <p
           class="my-2 text-fg-muted"
           role="status"
-          data-ai-publication-result={_values.thread.publicationResult}
+          data-ai-publication-result={values.thread.publicationResult}
         >
-          {t(publicationKeys[_values.thread.publicationResult])}
+          {t(publicationKeys[values.thread.publicationResult])}
         </p>
       )}
-      {!_values.thread.pending && !_values.readOnly && (
+      {!values.thread.pending && !values.readOnly && (
         <AiThreadCompose
-          thread={_values.thread}
-          focus={_values.focus}
-          onSubmit={_values.onSubmit}
+          thread={values.thread}
+          focus={values.focus}
+          onSubmit={values.onSubmit}
         />
       )}
     </section>

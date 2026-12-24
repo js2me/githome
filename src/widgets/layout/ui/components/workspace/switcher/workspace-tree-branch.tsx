@@ -1,54 +1,48 @@
-import { createUniqueId } from 'solid-js';
+import { createMemo, createUniqueId } from 'solid-js';
 import type { WorkspaceBranch } from '@/features/workspace-navigation';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ChevronDown, Folder, FolderCode } from '@/shared/lib/solid/icons';
 import type { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
 import { WorkspaceItemRow } from './workspace-item-row';
-export const WorkspaceTreeBranch = function WorkspaceTreeBranch(_props: {
+export const WorkspaceTreeBranch = function WorkspaceTreeBranch(props: {
   branch: WorkspaceBranch;
   model: WorkspacePickerVM;
   onClose: () => void;
 }) {
-  const model = _props.model;
+  const model = props.model;
   const childrenId = createUniqueId();
-  const expanded = derived(
-    () =>
-      Boolean(model.picker.filter) || !model.collapsed.has(_props.branch.id),
+  const expanded = createMemo(
+    () => Boolean(model.picker.filter) || !model.collapsed.has(props.branch.id),
   );
 
-  const path = derived(() =>
-    _props.branch.kind === 'namespace'
-      ? _props.branch.path
-      : _props.branch.kind === 'project'
-        ? _props.branch.group.title
-        : _props.branch.label,
-  );
-  const connectionId = derived(() =>
-    _props.branch.kind === 'namespace'
-      ? _props.branch.connectionId
-      : _props.branch.kind === 'project'
-        ? _props.branch.group.payload?.connectionId
-        : _props.branch.items[0]?.payload.connectionId,
-  );
-  const accounts = derived(
-    () => model.globals.stores.settings.connectionOptions,
-  );
-  const account = derived(() =>
-    accounts.value.length > 1
-      ? accounts.value.find(({ id }) => id === connectionId.value)?.label
+  const path = () =>
+    props.branch.kind === 'namespace'
+      ? props.branch.path
+      : props.branch.kind === 'project'
+        ? props.branch.group.title
+        : props.branch.label;
+  const connectionId = () =>
+    props.branch.kind === 'namespace'
+      ? props.branch.connectionId
+      : props.branch.kind === 'project'
+        ? props.branch.group.payload?.connectionId
+        : props.branch.items[0]?.payload.connectionId;
+
+  const account = createMemo(() =>
+    model.globals.stores.settings.connectionOptions.length > 1
+      ? model.globals.stores.settings.connectionOptions.find(
+          ({ id }) => id === connectionId(),
+        )?.label
       : undefined,
   );
-  const name = derived(() =>
-    account.value ? `${path.value} · ${account.value}` : path.value,
-  );
-  const label = derived(() =>
-    _props.branch.label && _props.branch.label !== 'Загрузка репозитория…'
-      ? _props.branch.label
+  const name = () => (account() ? `${path()} · ${account()}` : path());
+  const label = createMemo(() =>
+    props.branch.label && props.branch.label !== 'Загрузка репозитория…'
+      ? props.branch.label
       : t('common.loadingRepository'),
   );
-  const Icon = _props.branch.kind === 'namespace' ? Folder : FolderCode;
+  const Icon = props.branch.kind === 'namespace' ? Folder : FolderCode;
   return (
     <li class="min-w-0">
       <div
@@ -57,55 +51,55 @@ export const WorkspaceTreeBranch = function WorkspaceTreeBranch(_props: {
       >
         <button
           aria-controls={childrenId}
-          aria-expanded={expanded.value}
+          aria-expanded={expanded()}
           disabled={Boolean(model.picker.filter)}
           aria-label={t(
-            expanded.value
+            expanded()
               ? 'navigation.collapseBranch'
               : 'navigation.expandBranch',
             {
-              v1: label.value,
+              v1: label(),
             },
           )}
           class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
           type="button"
-          onClick={() => model.toggleBranch(_props.branch.id)}
+          onClick={() => model.toggleBranch(props.branch.id)}
         >
           <ChevronDown
-            className={cn('size-3', !expanded.value && '-rotate-90')}
+            className={cn('size-3', !expanded() && '-rotate-90')}
             aria-hidden="true"
           />
         </button>
         <button
           aria-label={t('navigation.open2', {
-            v1: name.value || label.value,
+            v1: name() || label(),
           })}
           class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md py-1.5 pr-2 text-left font-semibold text-xs hover:text-brand focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2"
           data-workbench-option="branch"
-          title={name.value || label.value}
+          title={name() || label()}
           type="button"
           onClick={() => {
-            _props.onClose();
+            props.onClose();
             const navigation = model.globals.navigation.mergeRequests;
-            if (_props.branch.kind === 'namespace')
+            if (props.branch.kind === 'namespace')
               navigation.selectNamespace(
-                _props.branch.connectionId,
-                _props.branch.path,
+                props.branch.connectionId,
+                props.branch.path,
               );
-            else if (_props.branch.kind === 'project')
-              navigation.selectGroup(_props.branch.group);
-            else if (_props.branch.items[0])
+            else if (props.branch.kind === 'project')
+              navigation.selectGroup(props.branch.group);
+            else if (props.branch.items[0])
               model.globals.navigation.forge.selectRepository(
-                _props.branch.items[0].payload,
+                props.branch.items[0].payload,
               );
           }}
         >
           <Icon className="size-3.5 shrink-0" aria-hidden="true" />
           <span class="workspace-tree-label contents">
-            <span class="workspace-tree-title truncate">{label.value}</span>
-            {account.value && !(_props.branch.kind === 'namespace') && (
+            <span class="workspace-tree-title truncate">{label()}</span>
+            {account() && !(props.branch.kind === 'namespace') && (
               <span class="workspace-tree-account max-w-24 truncate text-fg-muted">
-                {account.value}
+                {account()}
               </span>
             )}
           </span>
@@ -113,23 +107,23 @@ export const WorkspaceTreeBranch = function WorkspaceTreeBranch(_props: {
       </div>
       <ul
         id={childrenId}
-        hidden={!expanded.value}
+        hidden={!expanded()}
         class="workspace-tree-children m-0 ml-2.5 list-none space-y-0.5 border-[var(--glass-border)] border-l pl-1.5"
       >
-        {expanded.value &&
-          (_props.branch.kind === 'namespace'
-            ? _props.branch.children.map((child) => (
+        {expanded() &&
+          (props.branch.kind === 'namespace'
+            ? props.branch.children.map((child) => (
                 <WorkspaceTreeBranch
                   branch={child}
                   model={model}
-                  onClose={_props.onClose}
+                  onClose={props.onClose}
                 />
               ))
-            : _props.branch.items.map((item) => (
+            : props.branch.items.map((item) => (
                 <WorkspaceItemRow
                   item={item}
                   model={model}
-                  onClose={_props.onClose}
+                  onClose={props.onClose}
                 />
               )))}
       </ul>

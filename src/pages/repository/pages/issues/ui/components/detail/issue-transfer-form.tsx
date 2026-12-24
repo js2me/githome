@@ -1,21 +1,20 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { transferIssue } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { IssueTransferFormVM } from '../../../model/detail/issue-transfer-form';
 import { IssueError } from '../issue-error';
 export const IssueTransferForm = withPropsViewModel(
   IssueTransferFormVM,
-  (_props) => {
-    const model = _props.model;
-    const nav = derived(() => _props.scope.workspace.navigation.issues);
+  (props) => {
+    const model = props.model;
+
     return (
       <>
         {(() => {
           if (!model.mode)
             return (
               <div class="flex flex-wrap gap-2">
-                {_props.canMove && (
+                {props.canMove && (
                   <button
                     class="glass-control issue-button"
                     type="button"
@@ -42,25 +41,29 @@ export const IssueTransferForm = withPropsViewModel(
                 if (
                   !Number.isSafeInteger(id) ||
                   id <= 0 ||
-                  (model.mode === 'move' && id === _props.target.projectId)
+                  (model.mode === 'move' && id === props.target.projectId)
                 )
                   return;
                 void model.action.run(
                   () =>
                     transferIssue(
-                      _props.scope.connection,
-                      _props.target,
+                      props.scope.connection,
+                      props.target,
                       model.mode!,
                       id,
                       model.withNotes,
                     ),
                   (issue) => {
                     if (model.mode === 'move')
-                      nav.value.forget(
-                        _props.target.projectId,
-                        _props.target.issueIid,
+                      props.scope.workspace.navigation.issues.forget(
+                        props.target.projectId,
+                        props.target.issueIid,
                       );
-                    nav.value.open(issue.project_id, issue.iid, issue.title);
+                    props.scope.workspace.navigation.issues.open(
+                      issue.project_id,
+                      issue.iid,
+                      issue.title,
+                    );
                   },
                 );
               }}
@@ -95,7 +98,7 @@ export const IssueTransferForm = withPropsViewModel(
                     model.action.pending ||
                     !model.project ||
                     (model.mode === 'move' &&
-                      Number(model.project) === _props.target.projectId)
+                      Number(model.project) === props.target.projectId)
                   }
                   type="submit"
                 >

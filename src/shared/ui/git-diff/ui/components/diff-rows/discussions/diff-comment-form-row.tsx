@@ -1,14 +1,12 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { DiffCommentFormVM } from '../../../../model/discussion-rows';
 export const DiffCommentFormRow = withPropsViewModel(
   DiffCommentFormVM,
   ({ model }) => {
-    const canSubmit = derived(
-      () => !model.payload.isSubmitting && model.payload.draft.hasBody,
-    );
+    const canSubmit = () =>
+      !model.payload.isSubmitting && model.payload.draft.hasBody;
     const submit = () => {
       if (!model.payload.isSubmitting && model.payload.draft.hasBody)
         model.payload.onSubmit(model.payload.draft.body);
@@ -47,7 +45,7 @@ export const DiffCommentFormRow = withPropsViewModel(
               class="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
               aria-keyshortcuts="Control+Enter"
-              disabled={!canSubmit.value}
+              disabled={!canSubmit()}
               onClick={submit}
             >
               {model.payload.isSubmitting

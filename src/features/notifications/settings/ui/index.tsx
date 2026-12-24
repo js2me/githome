@@ -1,6 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ChevronRight } from '@/shared/lib/solid/icons';
 import { NotificationSettingsVM } from '../model/vm';
 
@@ -9,8 +8,8 @@ const button =
 export const NotificationSettings = withPropsViewModel(
   NotificationSettingsVM,
   ({ model }) => {
-    const store = derived(() => model.globals.stores.notifications);
-    const state = derived(() => store.value.state);
+    const store = () => model.globals.stores.notifications;
+    const state = () => store().state;
     return (
       <section
         aria-labelledby="settings-notifications"
@@ -32,14 +31,12 @@ export const NotificationSettings = withPropsViewModel(
             <input
               type="checkbox"
               class="size-4 shrink-0 accent-brand"
-              checked={store.value.enabled}
+              checked={store().enabled}
               disabled={
-                !store.value.enabled &&
-                (store.value.busy || model.permission === 'unsupported')
+                !store().enabled &&
+                (store().busy || model.permission === 'unsupported')
               }
-              onChange={(e) =>
-                void store.value.setEnabled(e.currentTarget.checked)
-              }
+              onChange={(e) => void store().setEnabled(e.currentTarget.checked)}
             />
           </label>
           <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -52,7 +49,7 @@ export const NotificationSettings = withPropsViewModel(
               <button
                 type="button"
                 class={button}
-                onClick={() => void store.value.settingsPage()}
+                onClick={() => void store().settingsPage()}
               >
                 {t('notifications.openSettings')}
               </button>
@@ -62,18 +59,16 @@ export const NotificationSettings = withPropsViewModel(
                   type="button"
                   class={button}
                   disabled={
-                    !store.value.enabled ||
-                    !store.value.allowed ||
-                    store.value.busy
+                    !store().enabled || !store().allowed || store().busy
                   }
-                  onClick={() => void store.value.test()}
+                  onClick={() => void store().test()}
                 >
                   {t('notifications.test')}
                 </button>
               )
             )}
           </div>
-          {state.value?.fastBlocked ? (
+          {state()?.fastBlocked ? (
             <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <p class="min-w-40 flex-1 text-fg-muted">
                 {t('notifications.fastBlocked')}
@@ -81,13 +76,13 @@ export const NotificationSettings = withPropsViewModel(
               <button
                 type="button"
                 class={button}
-                onClick={() => void store.value.settingsPage()}
+                onClick={() => void store().settingsPage()}
               >
                 {t('notifications.openSettings')}
               </button>
             </div>
           ) : (
-            store.value.platform?.kind === 'android' && (
+            store().platform?.kind === 'android' && (
               <label class="flex items-center justify-between gap-3 px-4 py-3">
                 <span>
                   <span class="block font-semibold">
@@ -100,21 +95,17 @@ export const NotificationSettings = withPropsViewModel(
                 <input
                   type="checkbox"
                   class="size-4 shrink-0 accent-brand"
-                  checked={!!state.value?.fast && store.value.enabled}
+                  checked={!!state()?.fast && store().enabled}
                   disabled={
-                    store.value.busy ||
-                    store.value.syncing ||
-                    !store.value.watches.length
+                    store().busy || store().syncing || !store().watches.length
                   }
-                  onChange={(e) =>
-                    void store.value.fast(e.currentTarget.checked)
-                  }
+                  onChange={(e) => void store().fast(e.currentTarget.checked)}
                 />
               </label>
             )
           )}
         </div>
-        {(store.value.error || store.value.syncError || model.readError) && (
+        {(store().error || store().syncError || model.readError) && (
           <p role="alert" class="text-[var(--color-danger-fg)]">
             {t(
               model.readError

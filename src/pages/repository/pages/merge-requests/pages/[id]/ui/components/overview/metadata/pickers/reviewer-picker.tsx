@@ -1,30 +1,21 @@
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { UserMultiselect } from '@/shared/ui/user-multiselect/ui';
 import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
 import { ApprovalRuleFilter } from './approval-rule-filter';
 import { MetadataPopup } from './metadata-popup';
 export const ReviewerPicker = ({ model }: { model: MrMetadataEditor }) => {
-  const open = derived(() => model.field === 'reviewers');
-  const candidates = derived(() => model.reviewerCandidates);
-  const fromProject = derived(() => open.value && !model.selectedRule);
-  const pending = derived(
-    () => fromProject.value && model.reviewerSearchPending,
-  );
-  const loading = derived(
-    () => fromProject.value && (pending.value || candidates.value.isLoading),
-  );
-  const failed = derived(
-    () => fromProject.value && !pending.value && candidates.value.error,
-  );
-  const assigned = derived(() =>
-    open.value ? model.assignedReviewersToShow : [],
-  );
-  const available = derived(() =>
-    open.value ? model.availableReviewersToShow : [],
-  );
-  const assignedLabel = derived(() => t('mrMetadata.assignedReviewers'));
-  const availableLabel = derived(() => t('mrMetadata.availableReviewers'));
+  const open = () => model.field === 'reviewers';
+
+  const fromProject = () => open() && !model.selectedRule;
+  const pending = () => fromProject() && model.reviewerSearchPending;
+  const loading = () =>
+    fromProject() && (pending() || model.reviewerCandidates.isLoading);
+  const failed = () =>
+    fromProject() && !pending() && model.reviewerCandidates.error;
+  const assigned = () => (open() ? model.assignedReviewersToShow : []);
+  const available = () => (open() ? model.availableReviewersToShow : []);
+  const assignedLabel = () => t('mrMetadata.assignedReviewers');
+  const availableLabel = () => t('mrMetadata.availableReviewers');
   return (
     <MetadataPopup
       field="reviewers"
@@ -39,10 +30,10 @@ export const ReviewerPicker = ({ model }: { model: MrMetadataEditor }) => {
           toggle: model.toggleReviewer,
           rereview: model.rereview,
         }}
-        assigned={assigned.value}
-        available={available.value}
-        assignedLabel={assignedLabel.value}
-        availableLabel={availableLabel.value}
+        assigned={assigned()}
+        available={available()}
+        assignedLabel={assignedLabel()}
+        availableLabel={availableLabel()}
         search={model.search}
         onSearch={(value) => model.setSearch(value)}
         autofocusInput={model.focusPickerInput}
@@ -58,41 +49,41 @@ export const ReviewerPicker = ({ model }: { model: MrMetadataEditor }) => {
         }
         footer={
           <>
-            {failed.value ? (
+            {failed() ? (
               <p
                 role="alert"
                 class="px-2 py-1 text-[var(--color-danger-fg)] text-sm"
               >
-                {failed.value instanceof Error
-                  ? failed.value.message
+                {model.reviewerCandidates.error instanceof Error
+                  ? model.reviewerCandidates.error.message
                   : t('mrMetadata.loadError')}
                 <button
                   type="button"
                   class="ml-2 text-fg-link underline"
-                  onClick={() => void candidates.value.refetch()}
+                  onClick={() => void model.reviewerCandidates.refetch()}
                 >
                   {t('common.retry')}
                 </button>
               </p>
-            ) : loading.value ? (
+            ) : loading() ? (
               <p role="status" class="px-2 py-1 text-fg-muted text-sm">
                 {t('common.loading')}
               </p>
             ) : (
-              !available.value.length && (
+              !available().length && (
                 <p class="px-2 py-1 text-fg-muted text-sm">
                   {t('mrMetadata.noMatches')}
                 </p>
               )
             )}
-            {fromProject.value &&
-              !loading.value &&
-              candidates.value.hasNextPage && (
+            {fromProject() &&
+              !loading() &&
+              model.reviewerCandidates.hasNextPage && (
                 <button
                   type="button"
                   class="glass-control mt-1 w-full rounded-lg px-3 py-1.5 text-sm"
-                  disabled={candidates.value.isFetchingNextPage}
-                  onClick={() => void candidates.value.fetchNextPage()}
+                  disabled={model.reviewerCandidates.isFetchingNextPage}
+                  onClick={() => void model.reviewerCandidates.fetchNextPage()}
                 >
                   {t('mrMetadata.loadMore')}
                 </button>

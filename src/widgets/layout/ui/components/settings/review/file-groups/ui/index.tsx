@@ -6,14 +6,12 @@ import {
   reviewFileGroups,
 } from '@/shared/lib/file-tree/grouping/preferences';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ReviewFileGroupsSettingsVM } from '../model/vm';
 import { FileGroupEditor } from './components/editor';
 import { FileGroupRow } from './components/row';
 export const ReviewFileGroupsSettings = withViewModel(
   ReviewFileGroupsSettingsVM,
   ({ model }) => {
-    const groups = derived(() => reviewFileGroups.items);
     const reorderHelpId = createUniqueId();
     return (
       <section
@@ -49,7 +47,7 @@ export const ReviewFileGroupsSettings = withViewModel(
           class="mt-3 space-y-2"
           data-reordering={model.reorder.dragging !== null || undefined}
         >
-          {groups.value.map((group, index) => {
+          {reviewFileGroups.items.map((group, index) => {
             const id = getFileGroupId(group);
             return (
               <li
@@ -62,7 +60,7 @@ export const ReviewFileGroupsSettings = withViewModel(
                     'before:pointer-events-none before:absolute before:inset-x-0 before:-top-[5px] before:h-0.5 before:rounded-full before:bg-brand',
                   model.reorder.dragging &&
                     model.reorder.before === null &&
-                    index === groups.value.length - 1 &&
+                    index === reviewFileGroups.items.length - 1 &&
                     'after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-[5px] after:h-0.5 after:rounded-full after:bg-brand',
                 )}
               >

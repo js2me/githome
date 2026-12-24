@@ -3,7 +3,7 @@ import { createUniqueId, For } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { Xmark } from '@/shared/lib/solid/icons';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
@@ -18,9 +18,9 @@ export const PipelineDetailsDialog = withPropsViewModel(
   ({ model }) => {
     const titleId = createUniqueId();
     const tabId = createUniqueId();
-    const manager = derived(() => Boolean(model.payload.manager));
-    const gitlab = derived(() => model.payload.projectId != null);
-    const showTests = derived(() => gitlab.value && model.tab === 'tests');
+    const manager = () => Boolean(model.payload.manager);
+    const gitlab = () => model.payload.projectId != null;
+    const showTests = () => gitlab() && model.tab === 'tests';
     const dialog = (
       <GlassDialog
         ref={model.dialog}
@@ -76,16 +76,14 @@ export const PipelineDetailsDialog = withPropsViewModel(
             class="min-h-0 min-w-0 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:py-4"
           >
             <PipelineDialogToolbar model={model} />
-            {gitlab.value && <PipelineDetailsTabs model={model} id={tabId} />}
+            {gitlab() && <PipelineDetailsTabs model={model} id={tabId} />}
             <div
-              id={gitlab.value ? `${tabId}-panel` : undefined}
-              role={gitlab.value ? 'tabpanel' : undefined}
-              aria-labelledby={
-                gitlab.value ? `${tabId}-${model.tab}` : undefined
-              }
+              id={gitlab() ? `${tabId}-panel` : undefined}
+              role={gitlab() ? 'tabpanel' : undefined}
+              aria-labelledby={gitlab() ? `${tabId}-${model.tab}` : undefined}
               class="min-w-0 space-y-3"
             >
-              {showTests.value ? (
+              {showTests() ? (
                 model.projectId != null && (
                   <For each={[model.runKey]}>
                     {() => (
@@ -115,7 +113,7 @@ export const PipelineDetailsDialog = withPropsViewModel(
     );
     return (
       <>
-        {manager.value ? (
+        {manager() ? (
           <Portal mount={document.body}>
             {
               <div class="pipeline-manager-layer">

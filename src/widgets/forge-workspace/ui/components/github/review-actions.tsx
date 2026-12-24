@@ -1,6 +1,6 @@
+import { createMemo } from 'solid-js';
 import type { GithubReviewEvent } from '@/shared/api/github/workspace/review';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Check, PencilToLine } from '@/shared/lib/solid/icons';
 import { Markdown } from '@/shared/ui/markdown/ui';
 import { ReviewPanel } from '@/widgets/request-review/ui/components/review/review-panel';
@@ -37,31 +37,32 @@ export const GithubReviewActions = ({
 }: {
   model: GithubReviewModel;
 }) => {
-  const decisions = derived(() => [...model.reviewerDecisions.values()]);
-  const approved = derived(
-    () => decisions.value.filter(({ state }) => state === 'APPROVED').length,
+  const decisions = createMemo(() => [...model.reviewerDecisions.values()]);
+  const approved = createMemo(
+    () => decisions().filter(({ state }) => state === 'APPROVED').length,
   );
-  const tone = derived(() =>
-    decisions.value.some(({ state }) => state === 'CHANGES_REQUESTED')
+  const tone = createMemo(() =>
+    decisions().some(({ state }) => state === 'CHANGES_REQUESTED')
       ? 'changes'
-      : approved.value
+      : approved()
         ? 'success'
         : undefined,
   );
-  const request = derived(() => model.parent.pullRequest.data);
+
   return (
     <ReviewPanel
-      tone={request.value?.state === 'open' ? tone.value : undefined}
+      tone={
+        model.parent.pullRequest.data?.state === 'open' ? tone() : undefined
+      }
       error={model.reviewError}
       summary={
         <>
           <ForgeQueryStatus query={model.reviews} />
           {model.reviews.data && (
             <p class="text-fg-muted text-sm">
-              {approved.value ? (
+              {approved() ? (
                 <>
-                  {t('review.approvalsReceived')}{' '}
-                  <strong>{approved.value}</strong>
+                  {t('review.approvalsReceived')} <strong>{approved()}</strong>
                 </>
               ) : (
                 t('review.noApprovalsYet')
@@ -122,7 +123,8 @@ export const GithubReviewActions = ({
               {actions.map(
                 ({ event, text }) =>
                   (event === 'COMMENT' ||
-                    (!model.isOwnPullRequest && !request.value?.draft)) && (
+                    (!model.isOwnPullRequest &&
+                      !model.parent.pullRequest.data?.draft)) && (
                     <button
                       type="submit"
                       value={event}

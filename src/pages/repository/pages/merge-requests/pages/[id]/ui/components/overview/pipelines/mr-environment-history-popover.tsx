@@ -1,5 +1,5 @@
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { ArrowUpRightFromSquare, Xmark } from '@/shared/lib/solid/icons';
 import { Link } from '@/shared/ui/route-link/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -11,12 +11,11 @@ export const MrEnvironmentHistoryPopover = ({
 }: {
   model: MergeRequestEnvironments;
 }) => {
-  const history = derived(() => model.history);
   return (
     <>
       {(() => {
-        if (!history.value) return null;
-        const { environment, target, error } = history.value;
+        if (!model.history) return null;
+        const { environment, target, error } = model.history;
         const href = model.historyHref;
         return (
           <dialog

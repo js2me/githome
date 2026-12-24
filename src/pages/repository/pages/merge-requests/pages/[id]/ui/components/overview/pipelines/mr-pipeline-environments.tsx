@@ -1,6 +1,5 @@
 import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import type { MergeRequestEnvironments } from '../../../../model/pipelines/merge-request-environments';
 import { MrEnvironmentHistoryPopover } from './mr-environment-history-popover';
 import { MrPipelineEnvironment } from './mr-pipeline-environment';
@@ -9,7 +8,6 @@ export const MrPipelineEnvironments = ({
 }: {
   model: MergeRequestEnvironments;
 }) => {
-  const actionError = derived(() => model.actionError);
   return (
     <>
       {Boolean(model.query.data?.length) && (
@@ -34,9 +32,9 @@ export const MrPipelineEnvironments = ({
           {() => <MrEnvironmentHistoryPopover model={model} />}
         </For>
       )}
-      {(actionError.value || model.query.error) && (
+      {(model.actionError || model.query.error) && (
         <p class="mr-pipeline-environment-error" role="alert">
-          {actionError.value || t('pipelines.couldNotLoadEnvironments')}
+          {model.actionError || t('pipelines.couldNotLoadEnvironments')}
         </p>
       )}
     </>

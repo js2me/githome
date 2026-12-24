@@ -1,5 +1,4 @@
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Pencil, Plus, TrashBin } from '@/shared/lib/solid/icons';
 import type { RepositoryNotificationsVM } from '../../model/vm';
 import { CiEditor } from './ci-editor';
@@ -7,11 +6,10 @@ import { CiEditor } from './ci-editor';
 const button =
   'glass-control inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 font-medium disabled:opacity-50';
 export const CiRules = ({ model }: { model: RepositoryNotificationsVM }) => {
-  const item = derived(() => model.subscription);
   return (
     <>
       {(() => {
-        if (!item.value) return null;
+        if (!model.subscription) return null;
         return (
           <section class="glass-panel divide-y divide-border-default rounded-xl">
             <header class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -34,10 +32,10 @@ export const CiRules = ({ model }: { model: RepositoryNotificationsVM }) => {
                 ))}
               </div>
             </header>
-            {!item.value.rules.length && !model.editor && (
+            {!model.subscription.rules.length && !model.editor && (
               <p class="p-4 text-fg-muted">{t('notifications.ciHelp')}</p>
             )}
-            {item.value.rules.map((rule, index) =>
+            {model.subscription.rules.map((rule, index) =>
               model.editor?.index === index ? (
                 <CiEditor model={model} />
               ) : (

@@ -65,6 +65,7 @@
 import puppeteer from 'puppeteer-core';
 import { checkDiscussion } from './browser/discussion/check.mjs';
 import { checkCompactDiscussion } from './browser/discussion/compact-check.mjs';
+import { checkFilesCommits, commitPage } from './browser/files/check-commits.mjs';
 import { checkFileFind } from './browser/files/check-find.mjs';
 import { checkFileMermaid, mermaidFilePath, mermaidGitLabHtml, mermaidMarkdown } from './browser/files/check-mermaid.mjs';
 import { checkRepositoryPalette } from './browser/files/check-palette.mjs';
@@ -1338,6 +1339,8 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
         return;
       }
     }
+    const fileCommits = commitPage(requestUrl);
+    if (fileCommits) return req.respond(fileCommits);
     const commitListIid = requestUrl.pathname.match(/\/projects\/1\/merge_requests\/(\d+)\/commits$/)?.[1];
     const commits = mergeCommits.get(commitListIid);
     if (commits) {
@@ -1575,6 +1578,7 @@ if (filesOnly) {
     await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
     await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
     await checkFileFind({ page, base: BASE, check, filePath: tsxChange.new_path });
+    await checkFilesCommits({ page, base: BASE, check });
     check('Files has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } finally {
     await browser.close();
@@ -3359,6 +3363,7 @@ try {
   markdownFallback = false;
 }
 await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
+await checkFilesCommits({ page, base: BASE, check });
 await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
 await checkFileFind({ page, base: BASE, check, filePath: tsxChange.new_path });
 

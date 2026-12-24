@@ -1,4 +1,5 @@
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { createMemo } from 'solid-js';
+import { bindElement } from '@/shared/lib/solid/dom';
 import './styles.css';
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
@@ -8,21 +9,21 @@ import { FileFindVM } from '../../../model/files/file-find-vm';
 const buttonClass =
   'glass-control shrink-0 rounded-md px-2 py-1 text-xs disabled:opacity-40';
 export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
-  const label = derived(() => t('files.findInFile'));
+  const label = createMemo(() => t('files.findInFile'));
   return (
     <>
       <button
         aria-expanded={model.isOpen}
-        aria-label={label.value}
+        aria-label={label()}
         aria-keyshortcuts="Control+F Meta+F"
         class="glass-control inline-flex min-h-7 items-center gap-1.5 rounded-md px-2 font-medium text-xs [@media(pointer:coarse)]:min-h-11"
         onClick={model.toggle}
         ref={(element) => bindElement(element, () => model.trigger)}
-        title={`${label.value} (Ctrl/⌘+F)`}
+        title={`${label()} (Ctrl/⌘+F)`}
         type="button"
       >
         <Magnifier className="size-4 shrink-0" aria-hidden="true" />
-        {label.value}
+        {label()}
       </button>
       {model.isOpen && (
         <div
@@ -30,7 +31,7 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
           data-file-find-panel=""
         >
           <input
-            aria-label={label.value}
+            aria-label={label()}
             class="glass-input w-36 rounded-md px-2 py-1 text-sm"
             onInput={(event) => model.setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -44,7 +45,7 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
                 model.move(event.shiftKey ? -1 : 1);
               }
             }}
-            placeholder={label.value}
+            placeholder={label()}
             ref={(element) => bindElement(element, () => model.input)}
             type="search"
             value={model.query}

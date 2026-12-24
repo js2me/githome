@@ -4,7 +4,6 @@ import { createAiReviewContext } from '@/shared/lib/ai/review-context';
 import { cloudReviewHeadKey } from '@/shared/lib/ai/review-snapshot';
 import { forgePullRequestKey } from '@/shared/lib/forge/keys';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { CodeReview } from '@/widgets/code-review/ui';
 import type { BitbucketReviewModel } from '../../../model/bitbucket/review';
 import { ForgeQueryStatus } from '../query-status';
@@ -13,7 +12,6 @@ export const BitbucketChanges = ({
 }: {
   model: BitbucketReviewModel;
 }) => {
-  const request = derived(() => model.workspace.pullRequest.data);
   return (
     <>
       {(() => {
@@ -51,18 +49,20 @@ export const BitbucketChanges = ({
                       model.scope.resource.number,
                     ],
                     aiReview:
-                      request.value &&
+                      model.workspace.pullRequest.data &&
                       createAiReviewContext({
                         connection,
                         repository: model.scope.resource.repositoryId,
                         number: model.scope.resource.number,
                         revision: aiRevision,
                         baseRevision: model.scope.revision.base,
-                        title: request.value.title,
-                        description: request.value.description,
-                        reviewUrl: request.value.webUrl,
+                        title: model.workspace.pullRequest.data.title,
+                        description:
+                          model.workspace.pullRequest.data.description,
+                        reviewUrl: model.workspace.pullRequest.data.webUrl,
                         sourceRepository: model.scope.revision.headRepository,
-                        sourceBranch: request.value.sourceBranch,
+                        sourceBranch:
+                          model.workspace.pullRequest.data.sourceBranch,
                       }),
                     loadLatestAiReview: connection
                       ? (signal: AbortSignal) =>

@@ -1,5 +1,5 @@
+import { createMemo } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { formatNumber } from '../../../model/format';
 import type { AnalyticsDashboardVM } from '../../../model/vm';
 export const AnalyticsMergeTime = ({
@@ -7,7 +7,7 @@ export const AnalyticsMergeTime = ({
 }: {
   model: AnalyticsDashboardVM;
 }) => {
-  const hour = derived(
+  const hour = createMemo(
     () =>
       new Intl.NumberFormat(getLocale(), {
         style: 'unit',
@@ -15,7 +15,7 @@ export const AnalyticsMergeTime = ({
         unitDisplay: 'narrow',
       }),
   );
-  const day = derived(
+  const day = createMemo(
     () =>
       new Intl.NumberFormat(getLocale(), {
         style: 'unit',
@@ -23,14 +23,14 @@ export const AnalyticsMergeTime = ({
         unitDisplay: 'narrow',
       }),
   );
-  const labels = derived(() => [
-    `< ${hour.value.format(1)}`,
-    `${hour.value.format(1)} – ${day.value.format(1)}`,
-    day.value.formatRange(1, 3),
-    day.value.formatRange(3, 7),
-    `≥ ${day.value.format(7)}`,
+  const labels = createMemo(() => [
+    `< ${hour().format(1)}`,
+    `${hour().format(1)} – ${day().format(1)}`,
+    day().formatRange(1, 3),
+    day().formatRange(3, 7),
+    `≥ ${day().format(7)}`,
   ]);
-  const max = derived(() => Math.max(1, ...model.summary.histogram));
+  const max = () => Math.max(1, ...model.summary.histogram);
   return (
     <section class="analytics-panel">
       <div class="analytics-panel-head">
@@ -44,13 +44,13 @@ export const AnalyticsMergeTime = ({
           class="analytics-histogram"
           aria-label={t('analytics.mergeTimeDistribution')}
         >
-          {labels.value.map((label, index) => (
+          {labels().map((label, index) => (
             <li>
               <span>{label}</span>
               <span class="analytics-track">
                 <i
                   style={{
-                    width: `${(model.summary.histogram[index] / max.value) * 100}%`,
+                    width: `${(model.summary.histogram[index] / max()) * 100}%`,
                   }}
                 />
               </span>

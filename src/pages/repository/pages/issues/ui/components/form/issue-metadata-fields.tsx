@@ -1,38 +1,38 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { IssueMetadataFieldsVM } from '../../../model/form/issue-metadata-fields';
 export const IssueMetadataFields = withPropsViewModel(
   IssueMetadataFieldsVM,
-  (_props) => {
-    const model = _props.model;
-    const userOptions = derived(
+  (props) => {
+    const model = props.model;
+    const userOptions = createMemo(
       () =>
         new Map(
-          [...(_props.issue?.assignees ?? []), ...(model.users.data ?? [])].map(
+          [...(props.issue?.assignees ?? []), ...(model.users.data ?? [])].map(
             (user) => [user.id, user],
           ),
         ),
     );
-    const labelOptions = derived(
+    const labelOptions = createMemo(
       () =>
         new Set([
-          ...(_props.issue?.labels ?? []),
+          ...(props.issue?.labels ?? []),
           ...(model.labels.data ?? [])
             .filter((label) => !label.archived)
             .map(({ name }) => name),
         ]),
     );
-    const milestoneOptions = derived(
+    const milestoneOptions = createMemo(
       () =>
         new Map(
           [
-            ...(_props.issue?.milestone ? [_props.issue.milestone] : []),
+            ...(props.issue?.milestone ? [props.issue.milestone] : []),
             ...(model.milestones.data ?? []),
           ].map((item) => [item.id, item]),
         ),
     );
-    const resources = derived(() => [
+    const resources = createMemo(() => [
       model.users,
       model.labels,
       model.milestones,
@@ -54,8 +54,8 @@ export const IssueMetadataFields = withPropsViewModel(
                   ({ value }) => Number(value),
                 );
                 model.setSelectedUsers(ids);
-                _props.onChange(
-                  ids.length === 1 && !_props.issue
+                props.onChange(
+                  ids.length === 1 && !props.issue
                     ? {
                         assignee_id: ids[0],
                         assignee_ids: undefined,
@@ -67,7 +67,7 @@ export const IssueMetadataFields = withPropsViewModel(
                 );
               }}
             >
-              {[...userOptions.value.values()].map((user) => (
+              {[...userOptions().values()].map((user) => (
                 <option value={user.id}>
                   {user.name} (@{user.username})
                 </option>
@@ -88,12 +88,12 @@ export const IssueMetadataFields = withPropsViewModel(
                   ({ value }) => value,
                 );
                 model.setSelectedLabels(values);
-                _props.onChange({
+                props.onChange({
                   labels: values.join(','),
                 });
               }}
             >
-              {[...labelOptions.value].map((name) => (
+              {[...labelOptions()].map((name) => (
                 <option value={name}>{name}</option>
               ))}
             </select>
@@ -107,31 +107,31 @@ export const IssueMetadataFields = withPropsViewModel(
               onChange={(event) => {
                 const id = Number(event.target.value);
                 model.setMilestone(id);
-                _props.onChange({
-                  milestone_id: _props.issue || id ? id : undefined,
+                props.onChange({
+                  milestone_id: props.issue || id ? id : undefined,
                 });
               }}
             >
               <option value={0}>{t('issues.none')}</option>
-              {[...milestoneOptions.value.values()].map((item) => (
+              {[...milestoneOptions().values()].map((item) => (
                 <option value={item.id}>{item.title}</option>
               ))}
             </select>
           </label>
         </div>
-        {resources.value.some(({ loading }) => loading) && (
+        {resources().some(({ loading }) => loading) && (
           <p role="status" class="text-fg-muted text-xs">
             {t('common.loading')}
           </p>
         )}
-        {resources.value.some(({ error }) => error != null) && (
+        {resources().some(({ error }) => error != null) && (
           <div role="alert" class="flex items-center gap-2 text-sm">
             {t('issues.metadataError')}
             <button
               type="button"
               class="glass-control issue-button"
               onClick={() =>
-                resources.value
+                resources()
                   .filter(({ error }) => error != null)
                   .forEach(({ reload }) => {
                     reload();

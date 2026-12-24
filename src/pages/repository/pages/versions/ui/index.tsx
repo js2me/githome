@@ -1,6 +1,6 @@
 import { withViewModel } from 'mobx-view-model-solid';
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Magnifier, Plus, Tag } from '@/shared/lib/solid/icons';
 import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
 import { Markdown } from '@/shared/ui/markdown/ui';
@@ -16,24 +16,20 @@ import { VersionEntry } from './components/version-entry';
 const control =
   'inline-flex min-h-9 items-center rounded-lg border border-[var(--glass-border)] px-3 py-1.5 font-medium text-sm hover:bg-[var(--glass-hover)] disabled:opacity-50';
 export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
-  const creation = derived(() => model.creation);
-  const list = derived(() => model[model.section]);
-  const query = derived(() => (model.selectedTag ? model.tag : list.value));
-  const tags = derived(() =>
+  const list = () => model[model.section];
+  const query = () => (model.selectedTag ? model.tag : list());
+  const tags = createMemo(() =>
     model.selectedTag
       ? model.tag.data
         ? [model.tag.data]
         : []
       : (model.tags.data?.pages.flatMap(({ items }) => items) ?? []),
   );
-  const releases = derived(
+  const releases = createMemo(
     () => model.releases.data?.pages.flatMap(({ items }) => items) ?? [],
   );
-  const hasEntries = derived(() =>
-    model.section === 'tags'
-      ? tags.value.length > 0
-      : releases.value.length > 0,
-  );
+  const hasEntries = () =>
+    model.section === 'tags' ? tags().length > 0 : releases().length > 0;
   return (
     <section class="w-full min-w-0" aria-labelledby="versions-heading">
       <h2 id="versions-heading" class="sr-only">
@@ -92,9 +88,9 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
         </Link>
       )}
       {model.section === 'tags' &&
-        (!model.selectedTag || tags.value.length > 0) && (
+        (!model.selectedTag || tags().length > 0) && (
           <TagsTable
-            tags={tags.value}
+            tags={tags()}
             project={model.project}
             onOpenTag={model.openTagPreview}
             commitFilesHref={model.commitFilesHref}
@@ -102,27 +98,27 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
             onSort={model.toggleTagSort}
           />
         )}
-      {query.value.isLoading && (
+      {query().isLoading && (
         <StatusMessage>{t('common.loading')}</StatusMessage>
       )}
-      {query.value.error && (
+      {query().error && (
         <StatusMessage error className="mb-4 flex flex-wrap items-center gap-3">
           {t('versions.loadError')}
           <button
             class={control}
             type="button"
-            disabled={query.value.isFetching}
+            disabled={query().isFetching}
             onClick={() =>
-              void (!model.selectedTag && list.value.isFetchNextPageError
-                ? list.value.fetchNextPage()
-                : query.value.refetch())
+              void (!model.selectedTag && list().isFetchNextPageError
+                ? list().fetchNextPage()
+                : query().refetch())
             }
           >
             {t('common.retry')}
           </button>
         </StatusMessage>
       )}
-      {query.value.data && !query.value.error && !hasEntries.value && (
+      {query().data && !query().error && !hasEntries() && (
         <StatusMessage>
           {t(
             model.section === 'releases'
@@ -133,12 +129,12 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
           )}
         </StatusMessage>
       )}
-      {model.section === 'releases' && releases.value.length > 0 && (
+      {model.section === 'releases' && releases().length > 0 && (
         <ul
           class="glass-panel m-0 list-none divide-y divide-[var(--glass-border)] rounded-lg p-0"
           aria-label={t('versions.releases')}
         >
-          {releases.value.map((release) => (
+          {releases().map((release) => (
             <VersionEntry
               title={release.name || release.tag_name}
               href={model.entryHref(release.tag_name)}
@@ -162,13 +158,13 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
           ))}
         </ul>
       )}
-      {!model.selectedTag && list.value.hasNextPage && !list.value.error && (
+      {!model.selectedTag && list().hasNextPage && !list().error && (
         <LoadMoreSentinel
-          disabled={list.value.isFetching}
-          onLoadMore={() => void list.value.fetchNextPage()}
+          disabled={list().isFetching}
+          onLoadMore={() => void list().fetchNextPage()}
         />
       )}
-      {!model.selectedTag && list.value.isFetchingNextPage && (
+      {!model.selectedTag && list().isFetchingNextPage && (
         <p class="py-2 text-center text-fg-muted text-xs" role="status">
           {t('common.loading')}
         </p>
@@ -176,9 +172,9 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
       {model.previewTag && (
         <TagPreviewDialog model={model} name={model.previewTag} />
       )}
-      {creation.value && (
+      {model.creation && (
         <CreateVersionDialog
-          {...creation.value}
+          {...model.creation}
           onClose={model.closeCreation}
           onCreated={model.finishCreation}
         />

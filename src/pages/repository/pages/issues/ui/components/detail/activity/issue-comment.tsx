@@ -4,42 +4,38 @@ import {
   editIssueComment,
 } from '@/shared/api/gitlab/endpoints/issues/activity';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { IssueCommentVM } from '../../../../model/detail/activity/issue-comment';
 import { IssuePerson } from '../../board/issue-person';
 import { IssueError } from '../../issue-error';
 import { IssueCommentForm } from './issue-comment-form';
-export const IssueComment = withPropsViewModel(IssueCommentVM, (_props) => {
-  const model = _props.model;
-  const canEdit = derived(
-    () =>
-      !_props.note.system &&
-      (_props.note.can_update ??
-        (_props.viewerId != null &&
-          _props.viewerId === _props.note.author?.id)),
-  );
+export const IssueComment = withPropsViewModel(IssueCommentVM, (props) => {
+  const model = props.model;
+  const canEdit = () =>
+    !props.note.system &&
+    (props.note.can_update ??
+      (props.viewerId != null && props.viewerId === props.note.author?.id));
   const markdown = (
     <GitLabMarkdown
-      connection={_props.scope.connection}
-      projectId={_props.scope.projectId}
-      projectPath={_props.projectPath ?? ''}
-      text={_props.note.body}
+      connection={props.scope.connection}
+      projectId={props.scope.projectId}
+      projectPath={props.projectPath ?? ''}
+      text={props.note.body}
     />
   );
   return (
-    <article id={`note_${_props.note.id}`} class="min-w-0 space-y-2 text-sm">
+    <article id={`note_${props.note.id}`} class="min-w-0 space-y-2 text-sm">
       <header class="flex flex-wrap items-center gap-2 text-fg-muted text-xs">
-        {_props.note.author && (
+        {props.note.author && (
           <IssuePerson
-            user={_props.note.author}
-            connection={_props.scope.connection}
+            user={props.note.author}
+            connection={props.scope.connection}
           />
         )}
-        <time dateTime={_props.note.created_at}>
-          {new Date(_props.note.created_at).toLocaleString(getLocale())}
+        <time dateTime={props.note.created_at}>
+          {new Date(props.note.created_at).toLocaleString(getLocale())}
         </time>
-        {canEdit.value && !model.editing && (
+        {canEdit() && !model.editing && (
           <div class="ml-auto flex gap-2">
             <button
               type="button"
@@ -62,12 +58,12 @@ export const IssueComment = withPropsViewModel(IssueCommentVM, (_props) => {
                   void model.action.run(
                     () =>
                       deleteIssueComment(
-                        _props.scope.connection,
-                        _props.target,
-                        _props.note.id,
-                        _props.threadId,
+                        props.scope.connection,
+                        props.target,
+                        props.note.id,
+                        props.threadId,
                       ),
-                    _props.reload,
+                    props.reload,
                   );
               }}
             >
@@ -78,21 +74,21 @@ export const IssueComment = withPropsViewModel(IssueCommentVM, (_props) => {
       </header>
       {model.editing ? (
         <IssueCommentForm
-          scope={_props.scope}
+          scope={props.scope}
           label={t('review.editComment')}
-          initial={_props.note.body}
+          initial={props.note.body}
           save={(body) =>
             editIssueComment(
-              _props.scope.connection,
-              _props.target,
-              _props.note.id,
+              props.scope.connection,
+              props.target,
+              props.note.id,
               body,
-              _props.threadId,
+              props.threadId,
             )
           }
           onSaved={() => {
             model.setEditing(false);
-            _props.reload();
+            props.reload();
           }}
           onCancel={() => model.setEditing(false)}
         />

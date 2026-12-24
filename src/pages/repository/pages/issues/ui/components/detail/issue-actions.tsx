@@ -6,51 +6,50 @@ import {
   updateIssue,
 } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { IssueActionsVM } from '../../../model/detail/issue-actions';
 import { IssueError } from '../issue-error';
 import { IssueTransferForm } from './issue-transfer-form';
-export const IssueActions = withPropsViewModel(IssueActionsVM, (_props) => {
-  const model = _props.model;
-  const canEdit = derived(() => _props.issue.user?.can_edit !== false);
-  const blocked = derived(() => _props.editing || model.action.pending);
+export const IssueActions = withPropsViewModel(IssueActionsVM, (props) => {
+  const model = props.model;
+  const canEdit = () => props.issue.user?.can_edit !== false;
+  const blocked = () => props.editing || model.action.pending;
   return (
     <div class="space-y-2 pt-2">
       <div class="flex flex-wrap gap-2">
-        {canEdit.value && (
+        {canEdit() && (
           <>
             <button
               type="button"
               class="glass-control issue-button"
-              disabled={blocked.value}
-              onClick={_props.onEdit}
+              disabled={blocked()}
+              onClick={props.onEdit}
             >
               {t('review.edit')}
             </button>
             <button
               type="button"
               class="glass-control issue-button"
-              disabled={blocked.value}
+              disabled={blocked()}
               onClick={() => {
                 void model.action.run(
                   () =>
-                    updateIssue(_props.scope.connection, _props.target, {
+                    updateIssue(props.scope.connection, props.target, {
                       state_event:
-                        _props.issue.state === 'opened' ? 'close' : 'reopen',
+                        props.issue.state === 'opened' ? 'close' : 'reopen',
                     }),
-                  _props.reload,
+                  props.reload,
                 );
               }}
             >
               {t(
-                _props.issue.state === 'opened'
+                props.issue.state === 'opened'
                   ? 'issues.closeIssue'
                   : 'issues.reopen',
               )}
             </button>
           </>
         )}
-        {_props.issue.subscribed !== undefined && (
+        {props.issue.subscribed !== undefined && (
           <button
             type="button"
             class="glass-control issue-button"
@@ -59,16 +58,16 @@ export const IssueActions = withPropsViewModel(IssueActionsVM, (_props) => {
               void model.action.run(
                 () =>
                   setIssueSubscription(
-                    _props.scope.connection,
-                    _props.target,
-                    !_props.issue.subscribed,
+                    props.scope.connection,
+                    props.target,
+                    !props.issue.subscribed,
                   ),
-                _props.reload,
+                props.reload,
               );
             }}
           >
             {t(
-              _props.issue.subscribed
+              props.issue.subscribed
                 ? 'issues.unsubscribe'
                 : 'issues.subscribe',
             )}
@@ -80,7 +79,7 @@ export const IssueActions = withPropsViewModel(IssueActionsVM, (_props) => {
           disabled={model.action.pending || model.todoAdded}
           onClick={() => {
             void model.action.run(
-              () => addIssueTodo(_props.scope.connection, _props.target),
+              () => addIssueTodo(props.scope.connection, props.target),
               () => model.setTodoAdded(true),
             );
           }}
@@ -88,13 +87,13 @@ export const IssueActions = withPropsViewModel(IssueActionsVM, (_props) => {
           {t(model.todoAdded ? 'issues.todoAdded' : 'issues.todo')}
         </button>
       </div>
-      {!_props.editing && (
+      {!props.editing && (
         <details>
           <summary class="cursor-pointer text-fg-muted text-sm">
             {t('issues.moreActions')}
           </summary>
           <div class="mt-2 space-y-2">
-            {canEdit.value && (
+            {canEdit() && (
               <div class="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -103,15 +102,15 @@ export const IssueActions = withPropsViewModel(IssueActionsVM, (_props) => {
                   onClick={() => {
                     void model.action.run(
                       () =>
-                        updateIssue(_props.scope.connection, _props.target, {
-                          discussion_locked: !_props.issue.discussion_locked,
+                        updateIssue(props.scope.connection, props.target, {
+                          discussion_locked: !props.issue.discussion_locked,
                         }),
-                      _props.reload,
+                      props.reload,
                     );
                   }}
                 >
                   {t(
-                    _props.issue.discussion_locked
+                    props.issue.discussion_locked
                       ? 'issues.unlock'
                       : 'issues.lock',
                   )}
@@ -124,17 +123,17 @@ export const IssueActions = withPropsViewModel(IssueActionsVM, (_props) => {
                     if (
                       !window.confirm(
                         t('issues.confirmDelete', {
-                          iid: _props.issue.iid,
+                          iid: props.issue.iid,
                         }),
                       )
                     )
                       return;
                     void model.action.run(
-                      () => deleteIssue(_props.scope.connection, _props.target),
+                      () => deleteIssue(props.scope.connection, props.target),
                       () =>
-                        _props.scope.workspace.navigation.issues.remove(
-                          _props.target.projectId,
-                          _props.target.issueIid,
+                        props.scope.workspace.navigation.issues.remove(
+                          props.target.projectId,
+                          props.target.issueIid,
                         ),
                     );
                   }}
@@ -144,9 +143,9 @@ export const IssueActions = withPropsViewModel(IssueActionsVM, (_props) => {
               </div>
             )}
             <IssueTransferForm
-              scope={_props.scope}
-              target={_props.target}
-              canMove={canEdit.value}
+              scope={props.scope}
+              target={props.target}
+              canMove={canEdit()}
             />
           </div>
         </details>

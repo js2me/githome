@@ -1,6 +1,6 @@
+import { createMemo } from 'solid-js';
 import type { GithubCommit } from '@/shared/api/github/workspace/commits/api';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ForgeLoadMore } from '../../load-more';
 import { ForgeQueryStatus } from '../../query-status';
 
@@ -16,42 +16,41 @@ interface CommitList {
   hasNextPage: boolean;
   fetchNextPage: () => Promise<unknown>;
 }
-export const GithubCommitSelect = (_props: {
+export const GithubCommitSelect = (props: {
   query: CommitList;
   selected: string | null;
   onSelect: (sha: string | null) => void;
   defaultLabel: string;
 }) => {
-  const commits = derived(
-    () => _props.query.data?.pages.flatMap(({ items }) => items) ?? [],
+  const commits = createMemo(
+    () => props.query.data?.pages.flatMap(({ items }) => items) ?? [],
   );
-  const missing = derived(
+  const missing = createMemo(
     () =>
-      _props.selected &&
-      !commits.value.some(({ sha }) => sha === _props.selected),
+      props.selected && !commits().some(({ sha }) => sha === props.selected),
   );
   return (
     <div class="flex min-w-0 flex-wrap items-center gap-2 p-2">
       <select
         class="glass-control w-full min-w-0 rounded-lg px-2 py-1 text-sm"
         aria-label={t('workbench.commits')}
-        value={_props.selected ?? ''}
-        onChange={(event) => _props.onSelect(event.target.value || null)}
+        value={props.selected ?? ''}
+        onChange={(event) => props.onSelect(event.target.value || null)}
       >
-        <option value="">{_props.defaultLabel}</option>
-        {missing.value && (
-          <option value={_props.selected!}>
-            {_props.selected!.slice(0, 12)}
+        <option value="">{props.defaultLabel}</option>
+        {missing() && (
+          <option value={props.selected!}>
+            {props.selected!.slice(0, 12)}
           </option>
         )}
-        {commits.value.map(({ sha, commit }) => (
+        {commits().map(({ sha, commit }) => (
           <option value={sha}>
             {sha.slice(0, 7)} · {commit.message.split('\n', 1)[0]}
           </option>
         ))}
       </select>
-      <ForgeQueryStatus query={_props.query} />
-      <ForgeLoadMore query={_props.query} />
+      <ForgeQueryStatus query={props.query} />
+      <ForgeLoadMore query={props.query} />
     </div>
   );
 };

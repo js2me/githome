@@ -1,8 +1,7 @@
-import { For } from 'solid-js';
+import { createMemo, For } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { PipelineStatus } from '@/entities/gitlab-pipelines';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   ArrowRotateRight,
   ArrowsRotateRight,
@@ -19,40 +18,37 @@ export const PipelineDialogToolbar = ({
 }: {
   model: PipelineDetailsDialogVM;
 }) => {
-  const isMrManager = derived(
-    () => model.payload.manager && model.payload.projectId != null,
-  );
-  const isRelated = derived(() => Boolean(model.related.target));
-  const refreshing = derived(() =>
-    isRelated.value ? model.related.refreshing : model.payload.refreshing,
-  );
+  const isMrManager = () =>
+    model.payload.manager && model.payload.projectId != null;
+  const isRelated = () => Boolean(model.related.target);
+  const refreshing = () =>
+    isRelated() ? model.related.refreshing : model.payload.refreshing;
   const getRelatedActionIcon = () =>
     model.related.pipelineAction === 'cancel' ? CircleStop : ArrowRotateRight;
-  const relatedActionLabel = derived(() =>
+  const relatedActionLabel = () =>
     t(
       model.related.pipelineAction === 'cancel'
         ? 'common.cancel2'
         : 'common.retry',
-    ),
-  );
-  const copyLabel = derived(() => t('common.copyLink'));
-  const copyStatus = derived(() => model.clipboard.status);
-  const copyFeedback = derived(() =>
-    copyStatus.value === 'copied'
+    );
+  const copyLabel = () => t('common.copyLink');
+
+  const copyFeedback = createMemo(() =>
+    model.clipboard.status === 'copied'
       ? t('review.copied')
-      : copyStatus.value === 'failed'
+      : model.clipboard.status === 'failed'
         ? t('review.couldNotCopy')
         : '',
   );
   const getCopyIcon = () =>
-    copyStatus.value === 'copied'
+    model.clipboard.status === 'copied'
       ? Check
-      : copyStatus.value === 'failed'
+      : model.clipboard.status === 'failed'
         ? Xmark
         : Copy;
   return (
     <>
-      {isRelated.value && (
+      {isRelated() && (
         <button
           type="button"
           class="glass-control inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-sm"
@@ -69,7 +65,7 @@ export const PipelineDialogToolbar = ({
               id: model.pipelineId,
             })}
           </h3>
-          {!isRelated.value && model.payload.kindLabel && (
+          {!isRelated() && model.payload.kindLabel && (
             <span class="text-fg-muted text-xs">{model.payload.kindLabel}</span>
           )}
           {model.pipeline?.status && (
@@ -77,11 +73,11 @@ export const PipelineDialogToolbar = ({
           )}
         </div>
       )}
-      {(isRelated.value
+      {(isRelated()
         ? model.pipeline?.ref
         : model.payload.description || model.pipeline?.ref) && (
         <div class="min-w-0 text-fg-muted text-xs [overflow-wrap:anywhere]">
-          {!isRelated.value && model.payload.description ? (
+          {!isRelated() && model.payload.description ? (
             model.payload.description
           ) : (
             <span class="font-mono">{model.pipeline?.ref}</span>
@@ -89,21 +85,21 @@ export const PipelineDialogToolbar = ({
         </div>
       )}
       <div class="flex flex-wrap items-center gap-2 empty:hidden">
-        {!isMrManager.value && (
+        {!isMrManager() && (
           <button
             class="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
             type="button"
             aria-label={t('pipelines.refresh')}
-            aria-busy={refreshing.value}
-            disabled={refreshing.value}
+            aria-busy={refreshing()}
+            disabled={refreshing()}
             onClick={model.refresh}
           >
             <ArrowsRotateRight className="size-4" aria-hidden="true" />
             {t('pipelines.refresh')}
           </button>
         )}
-        {!isRelated.value && model.payload.actions}
-        {isRelated.value && model.related.pipelineAction && (
+        {!isRelated() && model.payload.actions}
+        {isRelated() && model.related.pipelineAction && (
           <button
             type="button"
             class="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
@@ -115,16 +111,14 @@ export const PipelineDialogToolbar = ({
               className="size-4"
               aria-hidden="true"
             />
-            {model.related.busy
-              ? t('pipelines.working')
-              : relatedActionLabel.value}
+            {model.related.busy ? t('pipelines.working') : relatedActionLabel()}
           </button>
         )}
         {model.pipeline?.web_url && (
           <button
             class="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
             type="button"
-            aria-label={copyLabel.value}
+            aria-label={copyLabel()}
             onClick={model.copyPipelineLink}
           >
             <Dynamic
@@ -132,9 +126,9 @@ export const PipelineDialogToolbar = ({
               className="size-4"
               aria-hidden="true"
             />
-            {copyFeedback.value || t('review.link')}
+            {copyFeedback() || t('review.link')}
             <span class="sr-only" role="status">
-              {copyFeedback.value}
+              {copyFeedback()}
             </span>
           </button>
         )}

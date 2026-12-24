@@ -1,5 +1,4 @@
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
-import { derived } from '@/shared/lib/solid/dom';
 import { MarkdownBaseUrl } from '@/shared/ui/markdown/model/context';
 import { Markdown } from '@/shared/ui/markdown/ui';
 import { ReviewCommitPicker } from '@/shared/ui/review-commit-picker/ui';
@@ -20,54 +19,53 @@ export const GithubReviewWorkspace = ({
 }: {
   model: ForgeWorkspaceVM;
 }) => {
-  const request = derived(() => model.pullRequest.data);
-  const tab = derived(() => model.githubNavigation.activeReview);
   return (
     <>
       {(() => {
-        if (!request.value || !tab.value)
+        const tab = model.githubNavigation.activeReview;
+        if (!model.pullRequest.data || !tab)
           return <ForgeQueryStatus query={model.pullRequest} />;
         const review = model.githubReview;
         const { commits } = review;
         const { selectedSha } = commits;
-        const codeRef = selectedSha ?? request.value.revision?.head;
+        const codeRef = selectedSha ?? model.pullRequest.data.revision?.head;
         const props = selectedSha
           ? getGithubCommitProps(commits)
-          : getGithubReviewProps(review, tab.value);
+          : getGithubReviewProps(review, tab);
         const loadedCount = props.diff?.changes.length ?? 0;
         const changesQuery = selectedSha ? commits.changes : review.changes;
         const selectCommit = (sha: string | null) => {
           commits.select(sha);
-          tab.value!.revealChanges();
+          tab.revealChanges();
         };
         const commitList = (
           <GithubCommitList model={commits} onSelect={selectCommit} />
         );
         return (
           <MarkdownBaseUrl.Provider
-            value={parseWebUrl(request.value.webUrl)?.href}
+            value={parseWebUrl(model.pullRequest.data.webUrl)?.href}
           >
             <RequestReview
               diff={{
                 ...props,
-                fileTreeState: tab.value.fileTree,
-                onSelectFile: tab.value.selectFile,
+                fileTreeState: tab.fileTree,
+                onSelectFile: tab.selectFile,
                 treeFooter: <ForgeLoadMore query={changesQuery} />,
               }}
-              mobileFiles={tab.value.mobileFiles}
-              filesPane={tab.value.filesPane}
-              onAttach={tab.value.attach}
+              mobileFiles={tab.mobileFiles}
+              filesPane={tab.filesPane}
+              onAttach={tab.attach}
               count={
                 selectedSha
                   ? loadedCount
-                  : (request.value.changedFiles ?? loadedCount)
+                  : (model.pullRequest.data.changedFiles ?? loadedCount)
               }
               codeHref={codeRef ? review.commitFilesHref(codeRef) : undefined}
               loading={changesQuery.isLoading}
               filters={
-                request.value.revision && (
+                model.pullRequest.data.revision && (
                   <ReviewCommitPicker
-                    pickerRef={tab.value.commitPicker}
+                    pickerRef={tab.commitPicker}
                     query={commits.history}
                     selected={
                       selectedSha
@@ -88,13 +86,16 @@ export const GithubReviewWorkspace = ({
                 )
               }
               header={
-                <GithubReviewHeader model={model} request={request.value} />
+                <GithubReviewHeader
+                  model={model}
+                  request={model.pullRequest.data}
+                />
               }
-              panel={tab.value.overviewPanel}
-              onSelectPanel={tab.value.selectPanel}
-              discussionCount={request.value.discussionCount || null}
+              panel={tab.overviewPanel}
+              onSelectPanel={tab.selectPanel}
+              discussionCount={model.pullRequest.data.discussionCount || null}
               commitCount={
-                request.value.commitCount ??
+                model.pullRequest.data.commitCount ??
                 (commits.history.hasNextPage
                   ? null
                   : (commits.history.data?.pages.reduce(
@@ -103,8 +104,8 @@ export const GithubReviewWorkspace = ({
                     ) ?? null))
               }
               description={
-                request.value.description.trim() ? (
-                  <Markdown text={request.value.description} />
+                model.pullRequest.data.description.trim() ? (
+                  <Markdown text={model.pullRequest.data.description} />
                 ) : undefined
               }
               discussion={<ForgeRequestDiscussion model={model} />}

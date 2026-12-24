@@ -7,7 +7,6 @@ import {
   onCleanup,
   Show,
 } from 'solid-js';
-import { derived } from '@/shared/lib/solid/dom';
 import { ChangesFileTree } from '@/shared/ui/changes-file-tree/ui';
 import { ChangesFileGroupingToggle } from '@/shared/ui/changes-file-tree/ui/components/grouping-toggle';
 import { GitDiff } from '@/shared/ui/git-diff/ui';
@@ -21,7 +20,7 @@ export const CodeReview = (props: CodeReviewVM['payload']) => {
     diff: props.diff,
     treeData: props.treeData,
   }));
-  const _values = mergeProps(
+  const values = mergeProps(
     {
       get treeData() {
         return props.diff;
@@ -42,15 +41,15 @@ export const CodeReview = (props: CodeReviewVM['payload']) => {
       if (!cancelled) setRevision(next);
     });
   });
-  const autoReview = derived(() => _values.fileReview?.autoReview);
+
   const treeActions = (
-    <Show when={_values.treeData?.changes.length}>
+    <Show when={values.treeData?.changes.length}>
       <div class="ms-auto flex shrink-0 items-center gap-2">
         <ChangesFileGroupingToggle />
-        {autoReview.value && (
+        {values.fileReview?.autoReview && (
           <AutoReviewToggle
-            checked={autoReview.value.enabled}
-            onToggle={autoReview.value.toggle}
+            checked={values.fileReview.autoReview.enabled}
+            onToggle={values.fileReview.autoReview.toggle}
           />
         )}
       </div>
@@ -58,59 +57,58 @@ export const CodeReview = (props: CodeReviewVM['payload']) => {
   );
   const tree = (
     <>
-      {(_values.treeData?.changes.length || _values.treeHeaderAction) && (
+      {(values.treeData?.changes.length || values.treeHeaderAction) && (
         <ChangesFileTree
-          changes={_values.treeData?.changes ?? []}
-          hideCount={!_values.treeData}
+          changes={values.treeData?.changes ?? []}
+          hideCount={!values.treeData}
           discussionIndex={model.treeDiscussionIndex}
-          naturalWidthLimit={_values.treeNaturalWidthLimit}
+          naturalWidthLimit={values.treeNaturalWidthLimit}
           activeFile={model.navigation.activeFile}
           onSelectFile={
-            _values.onSelectFile
-              ? (key) =>
-                  _values.onSelectFile?.(key, model.navigation.jumpToFile)
+            values.onSelectFile
+              ? (key) => values.onSelectFile?.(key, model.navigation.jumpToFile)
               : model.navigation.jumpToFile
           }
           headerAction={
             <>
-              {_values.treeHeaderAction}
+              {values.treeHeaderAction}
               {treeActions}
             </>
           }
           hiddenCategories={model.hiddenCategories}
           onToggleCategory={model.fileTreeState.toggleCategory}
-          onNaturalWidthChange={_values.onTreeWidthChange}
+          onNaturalWidthChange={values.onTreeWidthChange}
           treeState={model.fileTreeState}
         />
       )}
-      {_values.treeFooter}
+      {values.treeFooter}
     </>
   );
   const content = () => (
     <>
-      {_values.status}
-      <Show when={_values.diff}>
+      {values.status}
+      <Show when={values.diff}>
         <For each={[revision()]}>
           {() => (
             <GitDiff
-              {..._values.diff!}
+              {...values.diff!}
               discussionIndex={model.diffDiscussionIndex}
               hiddenFileKeys={model.hiddenFileKeys}
               activeFile={model.navigation.activeFile}
               onActiveFileChange={model.navigation.selectActiveFile}
-              fileReview={_values.fileReview}
-              autoReviewEnabled={autoReview.value?.enabled}
+              fileReview={values.fileReview}
+              autoReviewEnabled={values.fileReview?.autoReview?.enabled}
             />
           )}
         </For>
       </Show>
-      {_values.footer}
+      {values.footer}
     </>
   );
   return (
-    <DiffSearchProvider inlineOnTouch={_values.inlineSearchOnTouch}>
-      {_values.layout ? (
-        _values.layout({
+    <DiffSearchProvider inlineOnTouch={values.inlineSearchOnTouch}>
+      {values.layout ? (
+        values.layout({
           tree,
           content: content(),
         })

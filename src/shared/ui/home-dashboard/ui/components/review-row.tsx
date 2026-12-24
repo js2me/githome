@@ -1,6 +1,6 @@
 import type { JSX } from 'solid-js';
+import { createMemo } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   ChevronRight,
   CodeFork,
@@ -22,7 +22,7 @@ const formatUpdatedAt = (value: string) => {
         minute: '2-digit',
       });
 };
-export const HomeReviewRow = (_props: {
+export const HomeReviewRow = (props: {
   title: string;
   href: string;
   reference: string;
@@ -40,16 +40,16 @@ export const HomeReviewRow = (_props: {
   statuses: JSX.Element;
   onSelect: () => void;
 }) => {
-  const repositoryStart = derived(() => _props.path.lastIndexOf('/') + 1);
+  const repositoryStart = createMemo(() => props.path.lastIndexOf('/') + 1);
   return (
     <li class="home-list-item">
       <div class="home-request-row group">
         <button
           class="home-request-open absolute inset-0 cursor-pointer"
           type="button"
-          aria-label={`${_props.reference} ${_props.title} · ${_props.path}`}
-          data-workspace-href={_props.href}
-          onClick={_props.onSelect}
+          aria-label={`${props.reference} ${props.title} · ${props.path}`}
+          data-workspace-href={props.href}
+          onClick={props.onSelect}
         />
         <span
           class="home-request-icon grid size-7 shrink-0 place-items-center rounded-md"
@@ -60,69 +60,69 @@ export const HomeReviewRow = (_props: {
         <span class="home-request-content">
           <span class="flex min-w-0 items-baseline gap-2 font-mono text-xs">
             <span class="shrink-0 font-mono font-semibold text-[var(--glass-accent)]">
-              {_props.reference}
+              {props.reference}
             </span>
-            <span class="truncate text-fg-muted" title={_props.path}>
-              {repositoryStart.value > 0 &&
-              repositoryStart.value < _props.path.length ? (
+            <span class="truncate text-fg-muted" title={props.path}>
+              {repositoryStart() > 0 &&
+              repositoryStart() < props.path.length ? (
                 <>
-                  {_props.path.slice(0, repositoryStart.value)}
+                  {props.path.slice(0, repositoryStart())}
                   <span class="home-request-repository">
-                    {_props.path.slice(repositoryStart.value)}
+                    {props.path.slice(repositoryStart())}
                   </span>
                 </>
               ) : (
-                _props.path
+                props.path
               )}
             </span>
           </span>
           <span class="mt-1 block font-semibold text-sm leading-snug [overflow-wrap:anywhere]">
-            {_props.title}
+            {props.title}
           </span>
           <span class="home-request-meta">
-            {_props.author?.name && (
+            {props.author?.name && (
               <GitlabUserPopover
                 className="home-request-detail [&:is(button)]:relative [&:is(button)]:z-10 [&:is(button)]:text-fg-link"
-                user={_props.author}
+                user={props.author}
               >
                 <GitlabAvatar
                   className="size-4 shrink-0 rounded-full object-cover text-[9px]"
-                  avatarUrl={_props.author.avatarUrl}
-                  name={_props.author.name}
+                  avatarUrl={props.author.avatarUrl}
+                  name={props.author.name}
                 />
-                <span class="truncate">{_props.author.name}</span>
+                <span class="truncate">{props.author.name}</span>
               </GitlabUserPopover>
             )}
-            {_props.sourceBranch && _props.targetBranch && (
+            {props.sourceBranch && props.targetBranch && (
               <span
                 class="home-request-detail"
-                title={`${_props.sourceBranch} → ${_props.targetBranch}`}
+                title={`${props.sourceBranch} → ${props.targetBranch}`}
               >
                 <CodeFork className="size-3.5 shrink-0" aria-hidden="true" />
                 <span class="truncate font-mono">
-                  {_props.sourceBranch} → {_props.targetBranch}
+                  {props.sourceBranch} → {props.targetBranch}
                 </span>
               </span>
             )}
-            {_props.updatedAt && (
-              <time dateTime={_props.updatedAt} title={t('review.lastUpdated')}>
-                {formatUpdatedAt(_props.updatedAt)}
+            {props.updatedAt && (
+              <time dateTime={props.updatedAt} title={t('review.lastUpdated')}>
+                {formatUpdatedAt(props.updatedAt)}
               </time>
             )}
           </span>
         </span>
         <span class="home-request-statuses">
-          {_props.statuses}
-          {Boolean(_props.comments) && (
+          {props.statuses}
+          {Boolean(props.comments) && (
             <span
               class="home-request-detail"
               title={t('review.comments2', {
-                v1: _props.comments,
+                v1: props.comments,
               })}
             >
               <Comment className="size-3.5" aria-hidden="true" />
               <span class="sr-only">{t('review.comments3')} </span>
-              {_props.comments}
+              {props.comments}
             </span>
           )}
         </span>

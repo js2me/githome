@@ -1,8 +1,8 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createMemo, Show } from 'solid-js';
 import { updateIssue } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ArrowLeft, Lock } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
@@ -14,29 +14,29 @@ import { IssueError } from '../issue-error';
 import { IssueActivity } from './activity/issue-activity';
 import { IssueActions } from './issue-actions';
 import { IssueSidebar } from './sidebar/issue-sidebar';
-export const IssueDetail = withPropsViewModel(IssueDetailVM, (_props) => {
-  const model = _props.model;
-  const issue = derived(() => model.resource.data);
-  const nav = derived(() => _props.scope.workspace.navigation.issues);
-  const project = derived(
-    () => _props.scope.workspace.stores.repository.project,
+export const IssueDetail = withPropsViewModel(IssueDetailVM, (props) => {
+  const model = props.model;
+
+  const projectPath = () =>
+    props.scope.workspace.stores.repository.project?.id ===
+    props.scope.projectId
+      ? props.scope.workspace.stores.repository.project.path_with_namespace
+      : undefined;
+  const webUrl = createMemo(
+    () => model.resource.data && parseWebUrl(model.resource.data.web_url)?.href,
   );
-  const projectPath = derived(() =>
-    project.value?.id === _props.scope.projectId
-      ? project.value.path_with_namespace
-      : undefined,
-  );
-  const webUrl = derived(
-    () => issue.value && parseWebUrl(issue.value.web_url)?.href,
-  );
-  const canEdit = derived(() => issue.value?.user?.can_edit !== false);
+  const canEdit = () => model.resource.data?.user?.can_edit !== false;
   return (
     <section class="w-full min-w-0 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <button
           class="glass-control issue-button"
           type="button"
-          onClick={() => nav.value.openList(_props.scope.projectId)}
+          onClick={() =>
+            props.scope.workspace.navigation.issues.openList(
+              props.scope.projectId,
+            )
+          }
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t('issues.title')}
@@ -50,34 +50,36 @@ export const IssueDetail = withPropsViewModel(IssueDetailVM, (_props) => {
           >
             {t('issues.refresh')}
           </button>
-          {webUrl.value && (
-            <CopyButton
-              className="glass-control issue-button"
-              value={webUrl.value}
-            />
-          )}
+          <Show when={webUrl()}>
+            {(url) => (
+              <CopyButton
+                className="glass-control issue-button"
+                value={url()}
+              />
+            )}
+          </Show>
         </div>
       </div>
-      {model.resource.loading && !issue.value && (
+      {model.resource.loading && !model.resource.data && (
         <StatusMessage>{t('common.loading')}</StatusMessage>
       )}
       <IssueError error={model.resource.error} retry={model.resource.reload} />
-      {issue.value && (
+      {model.resource.data && (
         <>
           <header class="glass-panel issue-card space-y-2">
             <div class="flex flex-wrap items-center gap-2 text-fg-muted text-sm">
               <span>
-                {projectPath.value
-                  ? `${projectPath.value}#${_props.iid}`
-                  : `#${_props.iid}`}
+                {projectPath()
+                  ? `${projectPath()}#${props.iid}`
+                  : `#${props.iid}`}
               </span>
               <span class="issue-tag">
-                {t(`issues.status.${issue.value.state}`)}
+                {t(`issues.status.${model.resource.data.state}`)}
               </span>
               <span class="issue-tag">
-                {t(`issues.type.${issue.value.issue_type ?? 'issue'}`)}
+                {t(`issues.type.${model.resource.data.issue_type ?? 'issue'}`)}
               </span>
-              {issue.value.confidential && (
+              {model.resource.data.confidential && (
                 <span class="issue-tag">
                   <Lock className="size-3" aria-hidden="true" />
                   {t('issues.confidential')}
@@ -85,22 +87,24 @@ export const IssueDetail = withPropsViewModel(IssueDetailVM, (_props) => {
               )}
             </div>
             <h1 class="break-words font-semibold text-2xl leading-tight">
-              {issue.value.title}
+              {model.resource.data.title}
             </h1>
             <div class="flex flex-wrap items-center gap-2 text-fg-muted text-sm">
               <IssuePerson
-                user={issue.value.author}
-                connection={_props.scope.connection}
+                user={model.resource.data.author}
+                connection={props.scope.connection}
                 role={t('issues.author')}
               />
-              <time dateTime={issue.value.created_at}>
-                {new Date(issue.value.created_at).toLocaleString(getLocale())}
+              <time dateTime={model.resource.data.created_at}>
+                {new Date(model.resource.data.created_at).toLocaleString(
+                  getLocale(),
+                )}
               </time>
             </div>
             <IssueActions
-              scope={_props.scope}
+              scope={props.scope}
               target={model.target}
-              issue={issue.value}
+              issue={model.resource.data}
               onEdit={() => model.setEditing(true)}
               editing={model.editing}
               reload={model.resource.reload}
@@ -108,18 +112,18 @@ export const IssueDetail = withPropsViewModel(IssueDetailVM, (_props) => {
           </header>
           <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,22vw,24rem)]">
             <div class="min-w-0 space-y-4">
-              {model.editing && canEdit.value ? (
+              {model.editing && canEdit() ? (
                 <IssueForm
-                  scope={_props.scope}
-                  issue={issue.value}
+                  scope={props.scope}
+                  issue={model.resource.data}
                   onSave={(fields) =>
-                    updateIssue(_props.scope.connection, model.target, fields)
+                    updateIssue(props.scope.connection, model.target, fields)
                   }
                   onSaved={(updated) => {
-                    nav.value.updateTitle(
+                    props.scope.workspace.navigation.issues.updateTitle(
                       {
                         ...model.target,
-                        connectionId: _props.scope.connection.id,
+                        connectionId: props.scope.connection.id,
                       },
                       updated.title,
                     );
@@ -131,12 +135,12 @@ export const IssueDetail = withPropsViewModel(IssueDetailVM, (_props) => {
               ) : (
                 <article class="glass-panel issue-card space-y-3">
                   <h2 class="font-semibold">{t('review.description')}</h2>
-                  {issue.value.description?.trim() ? (
+                  {model.resource.data.description?.trim() ? (
                     <GitLabMarkdown
-                      connection={_props.scope.connection}
-                      projectId={_props.scope.projectId}
-                      projectPath={projectPath.value ?? ''}
-                      text={issue.value.description}
+                      connection={props.scope.connection}
+                      projectId={props.scope.projectId}
+                      projectPath={projectPath() ?? ''}
+                      text={model.resource.data.description}
                     />
                   ) : (
                     <p class="text-fg-muted text-sm">
@@ -146,17 +150,17 @@ export const IssueDetail = withPropsViewModel(IssueDetailVM, (_props) => {
                 </article>
               )}
               <IssueActivity
-                scope={_props.scope}
+                scope={props.scope}
                 target={model.target}
-                projectPath={projectPath.value}
+                projectPath={projectPath()}
                 viewerId={model.viewer.data?.id}
                 reloadIssue={model.resource.reload}
               />
             </div>
             <IssueSidebar
-              scope={_props.scope}
+              scope={props.scope}
               target={model.target}
-              issue={issue.value}
+              issue={model.resource.data}
               viewerId={model.viewer.data?.id}
               reload={model.resource.reload}
             />

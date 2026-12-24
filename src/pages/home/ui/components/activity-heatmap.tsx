@@ -1,6 +1,5 @@
-import { createUniqueId } from 'solid-js';
+import { createMemo, createUniqueId, Show } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ChevronRight } from '@/shared/lib/solid/icons';
 import type {
   ActivityCalendar,
@@ -8,7 +7,7 @@ import type {
 } from '../../model/activity/calendar';
 import type { ActivityPanelModel } from '../../model/activity/panel';
 import { ActivityDetails } from './activity-details';
-export const ActivityHeatmap = (_props: {
+export const ActivityHeatmap = (props: {
   calendar?: ActivityCalendar;
   snapshot?: ActivityCalendar;
   loading: boolean;
@@ -17,58 +16,56 @@ export const ActivityHeatmap = (_props: {
   panel: ActivityPanelModel;
 }) => {
   const dialogId = createUniqueId();
-  const title = derived(() => t('home.activityTitle'));
-  const calendar = derived(() => _props.snapshot ?? _props.calendar);
+  const title = createMemo(() => t('home.activityTitle'));
+  const number = createMemo(() => new Intl.NumberFormat(getLocale()));
+  const countLabel = (count: number, complete: boolean) =>
+    complete
+      ? number().format(count)
+      : count
+        ? `≥${number().format(count)}`
+        : '—';
   return (
-    <>
-      {(() => {
-        if (!calendar.value) {
-          return (
-            <div class="home-activity home-activity-message" role="status">
-              <span class="home-activity-title">{title.value}</span>
-              {t(
-                _props.loading
-                  ? 'home.activityLoading'
-                  : 'home.activityUnavailable',
-              )}
-            </div>
-          );
-        }
-        const number = new Intl.NumberFormat(getLocale());
-        const countLabel = (count: number, complete: boolean) =>
-          complete
-            ? number.format(count)
-            : count
-              ? `≥${number.format(count)}`
-              : '—';
-        const progress =
-          _props.snapshot || calendar.value.partial
+    <Show
+      when={props.snapshot ?? props.calendar}
+      fallback={
+        <div class="home-activity home-activity-message" role="status">
+          <span class="home-activity-title">{title()}</span>
+          {t(
+            props.loading ? 'home.activityLoading' : 'home.activityUnavailable',
+          )}
+        </div>
+      }
+    >
+      {(calendar) => {
+        const progress = createMemo(() =>
+          props.snapshot || calendar().partial
             ? t(
-                _props.fetching
+                props.fetching
                   ? 'home.activityLoadingHistory'
                   : 'home.activityIncomplete',
               )
-            : undefined;
+            : undefined,
+        );
         return (
           <>
             <button
               type="button"
               class="home-activity home-activity-trigger"
-              title={[t('home.activityOpen'), progress]
+              title={[t('home.activityOpen'), progress()]
                 .filter(Boolean)
                 .join(' · ')}
               aria-haspopup="dialog"
               aria-controls={dialogId}
-              onClick={_props.panel.open}
+              onClick={props.panel.open}
             >
               <span class="home-activity-copy">
-                <span class="home-activity-title">{title.value}</span>
+                <span class="home-activity-title">{title()}</span>
                 <span class="home-activity-totals">
                   <span class="home-activity-total">
                     <strong data-activity-today>
                       {countLabel(
-                        calendar.value.todayCount,
-                        calendar.value.todayComplete,
+                        calendar().todayCount,
+                        calendar().todayComplete,
                       )}
                     </strong>
                     {t('home.activityToday')}
@@ -76,8 +73,8 @@ export const ActivityHeatmap = (_props: {
                   <span class="home-activity-total">
                     <strong data-activity-week>
                       {countLabel(
-                        calendar.value.weekTotal,
-                        calendar.value.weekComplete,
+                        calendar().weekTotal,
+                        calendar().weekComplete,
                       )}
                     </strong>
                     {t('home.activityWeek')}
@@ -88,12 +85,12 @@ export const ActivityHeatmap = (_props: {
                 class="home-activity-grid home-activity-preview"
                 aria-hidden="true"
               >
-                {calendar.value.days.map(
+                {calendar().days.map(
                   ({ timestamp, count, level, complete }) => (
                     <span
                       class="home-activity-cell"
                       data-level={
-                        timestamp > calendar.value!.today
+                        timestamp > calendar().today
                           ? 'upcoming'
                           : !complete && !count
                             ? 'pending'
@@ -110,15 +107,15 @@ export const ActivityHeatmap = (_props: {
             </button>
             <ActivityDetails
               id={dialogId}
-              panel={_props.panel}
-              calendar={calendar.value}
-              liveCalendar={_props.calendar}
-              progress={progress}
-              eventHref={_props.eventHref}
+              panel={props.panel}
+              calendar={calendar()}
+              liveCalendar={props.calendar}
+              progress={progress()}
+              eventHref={props.eventHref}
             />
           </>
         );
-      })()}
-    </>
+      }}
+    </Show>
   );
 };

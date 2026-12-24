@@ -1,29 +1,27 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createMemo } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Check, Copy, Link, Xmark } from '@/shared/lib/solid/icons';
 import { CopyControlVM } from '../../../model/copy-control';
 import { actionClass } from './action-classes';
 export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
-  const copyStatus = derived(() => model.clipboard.status);
-  const actionLabel = derived(() =>
+  const actionLabel = () =>
     model.payload.branch
       ? `${model.payload.label} ${model.payload.value}`
-      : model.payload.label,
-  );
-  const feedback = derived(() =>
-    copyStatus.value === 'copied'
+      : model.payload.label;
+  const feedback = createMemo(() =>
+    model.clipboard.status === 'copied'
       ? t('review.copied')
-      : copyStatus.value === 'failed'
+      : model.clipboard.status === 'failed'
         ? t('review.couldNotCopy')
         : '',
   );
   const getIcon = () =>
-    copyStatus.value === 'copied'
+    model.clipboard.status === 'copied'
       ? Check
-      : copyStatus.value === 'failed'
+      : model.clipboard.status === 'failed'
         ? Xmark
         : model.payload.branch || model.payload.iconOnly
           ? Copy
@@ -37,8 +35,8 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
         model.payload.branch && 'min-w-0 font-mono',
         model.payload.branch === 'target' && 'max-w-[45%] shrink-0',
       )}
-      aria-label={actionLabel.value}
-      title={feedback.value || actionLabel.value}
+      aria-label={actionLabel()}
+      title={feedback() || actionLabel()}
       onClick={model.copy}
     >
       {model.payload.branch && (
@@ -51,8 +49,10 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
         height={14}
         className={cn(
           'shrink-0',
-          copyStatus.value === 'copied' && 'text-[var(--color-success-fg)]',
-          copyStatus.value === 'failed' && 'text-[var(--color-danger-fg)]',
+          model.clipboard.status === 'copied' &&
+            'text-[var(--color-success-fg)]',
+          model.clipboard.status === 'failed' &&
+            'text-[var(--color-danger-fg)]',
         )}
       />
       {!model.payload.branch && !model.payload.iconOnly && (
@@ -61,12 +61,12 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
             model.payload.showLabel ? undefined : 'sr-only @md:not-sr-only'
           }
         >
-          {feedback.value ||
+          {feedback() ||
             t(model.payload.showLabel ? 'common.copyLink' : 'review.link')}
         </span>
       )}
       <span class="sr-only" role="status">
-        {feedback.value}
+        {feedback()}
       </span>
     </button>
   );

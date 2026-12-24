@@ -1,9 +1,9 @@
+import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import {
   getFileTypeIconUrl,
   resolveFileTypeIcon,
 } from '@/shared/lib/file-tree/file-type-icon';
-import { derived } from '@/shared/lib/solid/dom';
 
 interface FileTypeIconProps {
   path: string;
@@ -11,25 +11,25 @@ interface FileTypeIconProps {
   expanded?: boolean;
   className?: string;
 }
-export function FileTypeIcon(_props: FileTypeIconProps) {
-  const icon = derived(() =>
-    resolveFileTypeIcon(_props.path, _props.folder, _props.expanded),
+export function FileTypeIcon(props: FileTypeIconProps) {
+  const icon = createMemo(() =>
+    resolveFileTypeIcon(props.path, props.folder, props.expanded),
   );
-  const light = derived(() => getFileTypeIconUrl(`${icon.value}_light`));
+  const light = createMemo(() => getFileTypeIconUrl(`${icon()}_light`));
   return (
     <>
       <img
-        src={getFileTypeIconUrl(icon.value)}
-        class={cn(_props.className, light.value && 'hidden dark:block')}
+        src={getFileTypeIconUrl(icon())}
+        class={cn(props.className, light() && 'hidden dark:block')}
         width={16}
         height={16}
         alt=""
         draggable={false}
       />
-      {light.value && (
+      {light() && (
         <img
-          src={light.value}
-          class={cn(_props.className, 'dark:hidden')}
+          src={light()}
+          class={cn(props.className, 'dark:hidden')}
           width={16}
           height={16}
           alt=""

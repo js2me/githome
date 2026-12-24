@@ -1,5 +1,5 @@
+import { createMemo } from 'solid-js';
 import { getLocale } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 
 const dateFormatOptions: Intl.DateTimeFormatOptions = {
   day: 'numeric',
@@ -7,18 +7,18 @@ const dateFormatOptions: Intl.DateTimeFormatOptions = {
   hour: '2-digit',
   minute: '2-digit',
 };
-export const DateTime = (_props: { value: string }) => {
-  const date = derived(() => new Date(_props.value));
+export const DateTime = (props: { value: string }) => {
+  const date = createMemo(() => new Date(props.value));
   return (
     <>
       {(() => {
-        if (!Number.isFinite(date.value.getTime())) return <>{_props.value}</>;
+        if (!Number.isFinite(date().getTime())) return <>{props.value}</>;
         return (
           <time
-            dateTime={_props.value}
-            title={date.value.toLocaleString(getLocale())}
+            dateTime={props.value}
+            title={date().toLocaleString(getLocale())}
           >
-            {date.value.toLocaleString(getLocale(), dateFormatOptions)}
+            {date().toLocaleString(getLocale(), dateFormatOptions)}
           </time>
         );
       })()}

@@ -1,6 +1,5 @@
 import { withViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -17,7 +16,6 @@ import './styles.css';
 export const EnvironmentsPage = withViewModel(
   EnvironmentsPageVM,
   ({ model }) => {
-    const query = derived(() => model.list.data);
     return (
       <section
         class="environments-page w-full min-w-0"
@@ -50,8 +48,8 @@ export const EnvironmentsPage = withViewModel(
               })}
             >
               {t('environments.active')}
-              {query.value && (
-                <span class="environments-badge">{query.value.active}</span>
+              {model.list.data && (
+                <span class="environments-badge">{model.list.data.active}</span>
               )}
             </Link>
             <Link
@@ -62,14 +60,16 @@ export const EnvironmentsPage = withViewModel(
               })}
             >
               {t('environments.stopped')}
-              {query.value && (
-                <span class="environments-badge">{query.value.stopped}</span>
+              {model.list.data && (
+                <span class="environments-badge">
+                  {model.list.data.stopped}
+                </span>
               )}
             </Link>
           </nav>
           {!model.folder && (
             <div class="flex flex-wrap items-center gap-2 py-1">
-              {(query.value?.canClean ?? model.canManage) && (
+              {(model.list.data?.canClean ?? model.canManage) && (
                 <button
                   class={environmentButton}
                   type="button"
@@ -82,7 +82,7 @@ export const EnvironmentsPage = withViewModel(
                   {t('environments.cleanup')}
                 </button>
               )}
-              {(query.value?.canEnableReview ?? model.canConfigure) && (
+              {(model.list.data?.canEnableReview ?? model.canConfigure) && (
                 <button
                   class={environmentButton}
                   type="button"
@@ -139,19 +139,19 @@ export const EnvironmentsPage = withViewModel(
             </button>
           </div>
         )}
-        {!query.value && !model.list.error && (
+        {!model.list.data && !model.list.error && (
           <StatusMessage error={Boolean(model.projectError)}>
             {model.projectError || t('common.loading')}
           </StatusMessage>
         )}
-        {query.value && query.value.items.length === 0 && (
+        {model.list.data && model.list.data.items.length === 0 && (
           <StatusMessage>
             {model.search.trim().length >= 3
               ? t('environments.noMatches')
               : t('environments.noEnvironments')}
           </StatusMessage>
         )}
-        {query.value && query.value.items.length > 0 && (
+        {model.list.data && model.list.data.items.length > 0 && (
           <table
             class="environments-table"
             aria-label={t('environments.title')}
@@ -164,7 +164,7 @@ export const EnvironmentsPage = withViewModel(
               </tr>
             </thead>
             <tbody>
-              {query.value.items.map((entry) =>
+              {model.list.data.items.map((entry) =>
                 entry.kind === 'folder' ? (
                   <tr>
                     <td colSpan={3}>
@@ -194,7 +194,7 @@ export const EnvironmentsPage = withViewModel(
             </tbody>
           </table>
         )}
-        {(model.page > 1 || query.value?.hasNextPage) && (
+        {(model.page > 1 || model.list.data?.hasNextPage) && (
           <nav
             class="mt-4 flex items-center justify-center gap-3"
             aria-label={t('environments.pages')}
@@ -211,7 +211,7 @@ export const EnvironmentsPage = withViewModel(
               </Link>
             )}
             <span class="environments-badge">{model.page}</span>
-            {query.value?.hasNextPage && (
+            {model.list.data?.hasNextPage && (
               <Link
                 className={environmentButton}
                 href={model.listHref({

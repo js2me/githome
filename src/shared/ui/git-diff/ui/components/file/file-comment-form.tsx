@@ -1,18 +1,16 @@
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import type { FileGitDiff } from '../../../model/file-git-diff';
-export const FileCommentForm = (_props: {
+export const FileCommentForm = (props: {
   model: FileGitDiff;
   isSubmitting: boolean;
   submitError: string | null;
 }) => {
-  const model = _props.model;
-  const canSubmit = derived(
-    () => !_props.isSubmitting && model.draft.fileComment.hasBody,
-  );
+  const model = props.model;
+  const canSubmit = () =>
+    !props.isSubmitting && model.draft.fileComment.hasBody;
   const submit = () => {
-    if (canSubmit.value)
+    if (canSubmit())
       void model.comments.submitFileComment(model.draft.fileComment.body);
   };
   return (
@@ -30,18 +28,18 @@ export const FileCommentForm = (_props: {
         defaultValue={model.comments.initialFileCommentBody}
         onChange={model.comments.setFileCommentBody}
         onSubmitShortcut={submit}
-        disabled={_props.isSubmitting}
+        disabled={props.isSubmitting}
       />
-      {_props.submitError && (
+      {props.submitError && (
         <div class="mt-2 text-red-600 text-xs dark:text-red-300" role="alert">
-          {_props.submitError}
+          {props.submitError}
         </div>
       )}
       <div class="mt-2 flex justify-end gap-2">
         <button
           class="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 text-xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-canvas-default dark:text-slate-300 dark:hover:bg-slate-800"
           type="button"
-          disabled={_props.isSubmitting}
+          disabled={props.isSubmitting}
           onClick={model.comments.cancelFileComment}
         >
           {t('common.cancel')}
@@ -50,10 +48,10 @@ export const FileCommentForm = (_props: {
           class="rounded-md bg-brand px-3 py-1.5 font-semibold text-brand-on text-xs transition enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
           type="button"
           aria-keyshortcuts="Control+Enter"
-          disabled={!canSubmit.value}
+          disabled={!canSubmit()}
           onClick={submit}
         >
-          {_props.isSubmitting ? t('review.posting') : t('diff.post')}
+          {props.isSubmitting ? t('review.posting') : t('diff.post')}
         </button>
       </div>
     </div>

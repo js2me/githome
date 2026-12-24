@@ -1,7 +1,7 @@
+import { createMemo } from 'solid-js';
 import { releasesUrl } from '@/shared/lib/app-update/github-release';
 import type { AppUpdateStatus } from '@/shared/lib/app-update/types';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ArrowUpRightFromSquare } from '@/shared/lib/solid/icons';
 import { Select } from '@/shared/ui/select/ui';
 import type { AppUpdates } from '../../model/app-updates';
@@ -14,7 +14,7 @@ const updateActions: Partial<Record<AppUpdateStatus, MessageKey>> = {
   installing: 'updates.installing',
 };
 export const AppUpdatePanel = ({ model }: { model: AppUpdates }) => {
-  const rollbackOptions = derived(() =>
+  const rollbackOptions = createMemo(() =>
     typeof model.rollbackVersions !== 'string' &&
     model.rollbackVersions.length > 0
       ? model.rollbackVersions.map((target) => ({
@@ -41,7 +41,7 @@ export const AppUpdatePanel = ({ model }: { model: AppUpdates }) => {
           },
         ],
   );
-  const statusText = derived(() =>
+  const statusText = createMemo(() =>
     model.state.messageKey
       ? t(model.state.messageKey)
       : {
@@ -106,7 +106,7 @@ export const AppUpdatePanel = ({ model }: { model: AppUpdates }) => {
                 : 'text-fg-muted text-sm'
             }
           >
-            {statusText.value}
+            {statusText()}
           </p>
 
           {model.state.status === 'downloading' && (
@@ -142,7 +142,7 @@ export const AppUpdatePanel = ({ model }: { model: AppUpdates }) => {
                 triggerClassName="gap-1.5 rounded-lg px-3.5 py-2 font-semibold text-sm"
                 disabled={model.isBusy}
                 onOpenChange={model.loadRollbackVersions}
-                options={rollbackOptions.value}
+                options={rollbackOptions()}
               />
             )}
             <a

@@ -1,5 +1,5 @@
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import {
   Check,
   ChevronDown,
@@ -9,9 +9,9 @@ import {
 import { Popup } from '@/shared/ui/popup/ui';
 import type { SettingsVM } from '../../model/vm';
 export const BranchSelect = ({ model }: { model: SettingsVM }) => {
-  const open = derived(() => model.picker === 'branch');
+  const open = () => model.picker === 'branch';
   return (
-    <Popup isOpen={open.value} onClose={model.closePicker} className="min-w-0">
+    <Popup isOpen={open()} onClose={model.closePicker} className="min-w-0">
       <Popup.Trigger>
         {(ref) => (
           <button
@@ -19,7 +19,7 @@ export const BranchSelect = ({ model }: { model: SettingsVM }) => {
             ref={(element) => bindElement(element, () => ref)}
             class="glass-control flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start"
             aria-labelledby="protected-branch-label branch-value"
-            aria-expanded={open.value}
+            aria-expanded={open()}
             aria-haspopup="dialog"
             onClick={() => model.togglePicker('branch')}
           >

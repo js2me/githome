@@ -1,5 +1,5 @@
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import {
   ArrowUturnCcwLeft,
   ChartLine,
@@ -32,10 +32,9 @@ const icons = {
   settings: Gear,
 };
 export const CommandPalette = ({ model }: { model: CommandPaletteVM }) => {
-  const activeId = derived(() =>
-    model.activeOption ? `palette-option-${model.activeOption.id}` : undefined,
-  );
-  const groups = derived(() => model.groups);
+  const activeId = () =>
+    model.activeOption ? `palette-option-${model.activeOption.id}` : undefined;
+
   return (
     <GlassDialog
       ref={model.dialog}
@@ -87,10 +86,10 @@ export const CommandPalette = ({ model }: { model: CommandPaletteVM }) => {
           ref={(element) => bindElement(element, () => model.input)}
           role="combobox"
           aria-label={t('palette.title')}
-          aria-expanded={groups.value.length > 0}
+          aria-expanded={model.groups.length > 0}
           aria-controls="palette-results"
           aria-autocomplete="list"
-          aria-activedescendant={activeId.value}
+          aria-activedescendant={activeId()}
           aria-invalid={Boolean(model.error)}
           aria-describedby="palette-status"
           autocomplete="off"
@@ -121,16 +120,16 @@ export const CommandPalette = ({ model }: { model: CommandPaletteVM }) => {
           id="palette-results"
           role="listbox"
           aria-label={t('palette.results')}
-          hidden={!groups.value.length}
+          hidden={!model.groups.length}
         >
-          {groups.value.map(({ title, items }) => (
+          {model.groups.map(({ title, items }) => (
             <div role="group" aria-labelledby={`palette-group-${title}`}>
               <p class="palette-group-label" id={`palette-group-${title}`}>
                 {t(title)}
               </p>
               {items.map((option) => {
                 const Icon = icons[option.kind];
-                const active = `palette-option-${option.id}` === activeId.value;
+                const active = `palette-option-${option.id}` === activeId();
                 return (
                   <button
                     ref={(element) =>
@@ -185,7 +184,7 @@ export const CommandPalette = ({ model }: { model: CommandPaletteVM }) => {
             </p>
           ) : model.searchHint ? (
             <p class="palette-message">{model.searchHint}</p>
-          ) : !groups.value.length && model.link.trim() ? (
+          ) : !model.groups.length && model.link.trim() ? (
             <p class="palette-message">{t('palette.noResults')}</p>
           ) : null}
         </div>

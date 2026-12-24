@@ -1,21 +1,21 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createMemo } from 'solid-js';
 import {
   addIssueLink,
   removeIssueLink,
 } from '@/shared/api/gitlab/endpoints/issues/activity';
 import type { IssueLinkType } from '@/shared/api/gitlab/endpoints/issues/contracts';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { IssueLinksVM } from '../../../../model/detail/sidebar/issue-links';
 import { IssueError } from '../../issue-error';
 
 const linkTypes: IssueLinkType[] = ['relates_to', 'blocks', 'is_blocked_by'];
-export const IssueLinks = withPropsViewModel(IssueLinksVM, (_props) => {
-  const model = _props.model;
-  const match = derived(() =>
+export const IssueLinks = withPropsViewModel(IssueLinksVM, (props) => {
+  const model = props.model;
+  const match = createMemo(() =>
     /^(\d+|[\w.-]+(?:\/[\w.-]+)+)?#([1-9]\d*)$/.exec(model.reference.trim()),
   );
-  const iid = derived(() => Number(match.value?.[2]));
+  const iid = createMemo(() => Number(match()?.[2]));
   return (
     <section class="glass-panel issue-card space-y-2">
       <div class="flex items-center justify-between gap-2">
@@ -35,14 +35,14 @@ export const IssueLinks = withPropsViewModel(IssueLinksVM, (_props) => {
           class="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!match.value || !Number.isSafeInteger(iid.value)) return;
+            if (!match() || !Number.isSafeInteger(iid())) return;
             void model.action.run(
               () =>
                 addIssueLink(
-                  _props.scope.connection,
-                  _props.target,
-                  match.value![1] ?? String(_props.scope.projectId),
-                  iid.value,
+                  props.scope.connection,
+                  props.target,
+                  match()![1] ?? String(props.scope.projectId),
+                  iid(),
                   model.type,
                 ),
               () => {
@@ -82,9 +82,7 @@ export const IssueLinks = withPropsViewModel(IssueLinksVM, (_props) => {
               class="glass-control issue-button"
               type="submit"
               disabled={
-                model.action.pending ||
-                !match.value ||
-                !Number.isSafeInteger(iid.value)
+                model.action.pending || !match() || !Number.isSafeInteger(iid())
               }
             >
               {t('common.save')}
@@ -119,7 +117,7 @@ export const IssueLinks = withPropsViewModel(IssueLinksVM, (_props) => {
                 class="break-words text-left text-brand hover:underline"
                 type="button"
                 onClick={() =>
-                  _props.scope.workspace.navigation.issues.open(
+                  props.scope.workspace.navigation.issues.open(
                     link.project_id,
                     link.iid,
                     link.title,
@@ -140,8 +138,8 @@ export const IssueLinks = withPropsViewModel(IssueLinksVM, (_props) => {
                 void model.action.run(
                   () =>
                     removeIssueLink(
-                      _props.scope.connection,
-                      _props.target,
+                      props.scope.connection,
+                      props.target,
                       link.issue_link_id,
                     ),
                   model.links.reload,

@@ -1,45 +1,41 @@
 import { For, Match, Suspense, Switch } from 'solid-js';
 import type { Workspace } from '@/features/workspace-navigation';
-import { derived } from '@/shared/lib/solid/dom';
 import { Layout } from '@/widgets/layout/ui';
 import { GroupPage } from '../../routes/group-page';
 import { HomePage } from '../../routes/home-page';
 import { RepositoryPage } from '../../routes/repository-page';
 import { UserAnalyticsPage } from '../../routes/user-analytics-page';
 import { UserPage } from '../../routes/user-page';
-export const Routing = (_props: { globals: Workspace }) => {
-  const account = derived(
-    () => _props.globals.stores.settings.activeConnection?.id,
-  );
+export const Routing = (props: { globals: Workspace }) => {
   return (
     <Layout>
       <Suspense fallback={null}>
         <Switch>
           <Match
             when={
-              _props.globals.routes.home.isOpened ||
-              _props.globals.routes.home.isOpening
+              props.globals.routes.home.isOpened ||
+              props.globals.routes.home.isOpening
             }
           >
             <HomePage />
           </Match>
           <Match
             when={
-              _props.globals.routes.user.isOpened ||
-              _props.globals.routes.user.isOpening
+              props.globals.routes.user.isOpened ||
+              props.globals.routes.user.isOpening
             }
           >
             <UserPage />
           </Match>
           <Match
             when={
-              _props.globals.routes.userAnalytics.isOpened ||
-              _props.globals.routes.userAnalytics.isOpening
+              props.globals.routes.userAnalytics.isOpened ||
+              props.globals.routes.userAnalytics.isOpening
             }
           >
             <For
               each={[
-                `user-analytics:${account.value ?? 'none'}:${_props.globals.routes.userAnalytics.params?.userRef ?? ''}`,
+                `user-analytics:${props.globals.stores.settings.activeConnection?.id ?? 'none'}:${props.globals.routes.userAnalytics.params?.userRef ?? ''}`,
               ]}
             >
               {() => <UserAnalyticsPage />}
@@ -47,35 +43,45 @@ export const Routing = (_props: { globals: Workspace }) => {
           </Match>
           <Match
             when={
-              _props.globals.routes.forgeRepository.isOpened ||
-              _props.globals.routes.forgeRepository.isOpening
+              props.globals.routes.forgeRepository.isOpened ||
+              props.globals.routes.forgeRepository.isOpening
             }
           >
             <HomePage />
           </Match>
           <Match
             when={
-              _props.globals.routes.forgePullRequest.isOpened ||
-              _props.globals.routes.forgePullRequest.isOpening
+              props.globals.routes.forgePullRequest.isOpened ||
+              props.globals.routes.forgePullRequest.isOpening
             }
           >
             <HomePage />
           </Match>
           <Match
             when={
-              _props.globals.routes.group.isOpened ||
-              _props.globals.routes.group.isOpening
+              props.globals.routes.group.isOpened ||
+              props.globals.routes.group.isOpening
             }
           >
-            <For each={[account.value ?? 'none']}>{() => <GroupPage />}</For>
+            <For
+              each={[
+                props.globals.stores.settings.activeConnection?.id ?? 'none',
+              ]}
+            >
+              {() => <GroupPage />}
+            </For>
           </Match>
           <Match
             when={
-              _props.globals.routes.repository.isOpened ||
-              _props.globals.routes.repository.isOpening
+              props.globals.routes.repository.isOpened ||
+              props.globals.routes.repository.isOpening
             }
           >
-            <For each={[`repository:${account.value ?? 'none'}`]}>
+            <For
+              each={[
+                `repository:${props.globals.stores.settings.activeConnection?.id ?? 'none'}`,
+              ]}
+            >
               {() => <RepositoryPage />}
             </For>
           </Match>

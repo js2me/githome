@@ -1,54 +1,47 @@
-import { mergeProps } from 'solid-js';
+import { createMemo, mergeProps } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ArrowRotateRight, CircleStop } from '@/shared/lib/solid/icons';
 import { control, type RunProps } from './run-presentation';
 export const RunAction = (
-  _props: RunProps & {
+  props: RunProps & {
     compact?: boolean;
   },
 ) => {
-  const _values = mergeProps(
+  const values = mergeProps(
     {
       compact: false,
     },
-    _props,
+    props,
   );
-  const model = _values.model;
-  const list = derived(() => model.pipelineList);
-  const cancel = derived(() => list.value.isPipelineCancelable(_values.run));
+  const model = values.model;
+  const list = model.pipelineList;
+
+  const cancel = createMemo(() => list.isPipelineCancelable(values.run));
   return (
     <>
       {(() => {
-        if (!cancel.value && !list.value.isPipelineRetryable(_values.run))
-          return null;
-        const label = cancel.value ? t('common.cancel2') : t('common.retry');
-        const Icon = cancel.value ? CircleStop : ArrowRotateRight;
+        if (!cancel() && !list.isPipelineRetryable(values.run)) return null;
+        const label = cancel() ? t('common.cancel2') : t('common.retry');
+        const Icon = cancel() ? CircleStop : ArrowRotateRight;
         const hint = t('pipelines.pipeline', {
           v1: label,
-          v2: _values.run.id,
+          v2: values.run.id,
         });
-        const busy = list.value.busyPipelineId === _values.run.id;
+        const busy = list.busyPipelineId === values.run.id;
         return (
           <button
             type="button"
-            class={_values.compact ? 'pipeline-icon-action' : control}
+            class={values.compact ? 'pipeline-icon-action' : control}
             aria-label={hint}
             title={hint}
-            disabled={
-              list.value.jobRunner.hasPending ||
-              list.value.busyPipelineId !== null
-            }
+            disabled={list.jobRunner.hasPending || list.busyPipelineId !== null}
             aria-busy={busy}
             onClick={() =>
-              void model.runPipeline(
-                _values.run,
-                cancel.value ? 'cancel' : 'retry',
-              )
+              void model.runPipeline(values.run, cancel() ? 'cancel' : 'retry')
             }
           >
             <Icon width={16} height={16} aria-hidden="true" />
-            {!_values.compact && (busy ? t('pipelines.working') : label)}
+            {!values.compact && (busy ? t('pipelines.working') : label)}
           </button>
         );
       })()}

@@ -34,16 +34,6 @@ export function bindElement<T extends Element>(
   });
 }
 
-// Keep property narrowing across JSX expressions while memoizing derived data.
-export function derived<T>(read: () => T) {
-  const value = createMemo(read);
-  return {
-    get value() {
-      return value();
-    },
-  };
-}
-
 export function styleSize(value: string | number | null | undefined) {
   return typeof value === 'number' ? `${value}px` : (value ?? undefined);
 }

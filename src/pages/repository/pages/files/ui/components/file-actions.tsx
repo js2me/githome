@@ -1,6 +1,5 @@
-import { For, type JSX } from 'solid-js';
+import { createMemo, For, type JSX } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import {
   ArrowUpRightFromSquare,
   Code,
@@ -13,19 +12,18 @@ import { CopyPathIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-path
 import type { SelectOption } from '@/shared/ui/select/model/vm';
 import { Select } from '@/shared/ui/select/ui';
 import type { FilesPageVM } from '../../model/vm';
-export const FileActions = (_props: {
+export const FileActions = (props: {
   model: FilesPageVM;
   canToggleSource: boolean;
 }) => {
-  const model = _props.model;
-  const link = derived(() => model.fileUrl());
-  const fileContent = derived(() =>
+  const model = props.model;
+  const link = createMemo(() => model.fileUrl());
+  const fileContent = () =>
     !model.isImageFile &&
     !model.isFileContentLoading &&
     !model.fileContentStatus
       ? model.fileContent
-      : null,
-  );
+      : null;
   const copy = (
     key: MessageKey,
     icon: JSX.Element,
@@ -37,31 +35,31 @@ export const FileActions = (_props: {
     onSelect:
       value == null ? undefined : () => void model.clipboard.copy(() => value),
   });
-  const pathAction = derived(() =>
+  const pathAction = createMemo(() =>
     copy('diff.copyPath', <CopyPathIcon />, model.selectedFilePath),
   );
-  const canOpenOnProvider = derived(() =>
-    Boolean(link.value && model.provider !== 'gitlab'),
+  const canOpenOnProvider = createMemo(() =>
+    Boolean(link() && model.provider !== 'gitlab'),
   );
   return (
     <>
       {(() => {
         const options: SelectOption[] = [
-          pathAction.value,
+          pathAction(),
           copy('diff.copyName', <CopyNameIcon />, model.selectedFileName),
-          copy('diff.copyContents', <CopyContentIcon />, fileContent.value),
+          copy('diff.copyContents', <CopyContentIcon />, fileContent()),
         ];
-        if (link.value && canOpenOnProvider.value) {
+        if (link() && canOpenOnProvider()) {
           options.push({
             id: 'open-on-provider',
             label: t('forge.openOnProvider'),
             icon: <ArrowUpRightFromSquare />,
-            href: link.value,
+            href: link(),
             target: '_blank',
             separatorBefore: true,
           });
         }
-        if (_props.canToggleSource) {
+        if (props.canToggleSource) {
           options.push({
             id: 'toggle-markdown',
             label: t(
@@ -71,7 +69,7 @@ export const FileActions = (_props: {
             ),
             icon: model.showMarkdownSource ? <Eye /> : <Code />,
             onSelect: model.toggleMarkdownSource,
-            separatorBefore: !canOpenOnProvider.value,
+            separatorBefore: !canOpenOnProvider(),
           });
         }
 
@@ -95,7 +93,7 @@ export const FileActions = (_props: {
                   label: t('files.copy'),
                   ariaLabel: t('diff.copyPath'),
                   icon: <Copy />,
-                  onSelect: pathAction.value.onSelect,
+                  onSelect: pathAction().onSelect,
                 }}
                 openOnHover
                 feedback={

@@ -1,22 +1,21 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { ReferenceLensVM } from '../../model/reference-lens';
 export const ReferenceCodeLens = withPropsViewModel(
   ReferenceLensVM,
   ({ model }) => {
-    const state = derived(() => model.lenses);
     return (
       <span
         class="reference-code-lens"
         ref={(element) => bindElement(element, () => model.marker)}
       >
-        {state.value === 'loading' && (
+        {model.lenses === 'loading' && (
           <span class="reference-code-lens-button" title={t('common.loading')}>
             …
           </span>
         )}
-        {state.value === 'error' && (
+        {model.lenses === 'error' && (
           <button
             type="button"
             class="reference-code-lens-button"
@@ -33,8 +32,8 @@ export const ReferenceCodeLens = withPropsViewModel(
             {t('navigation.referencesRetry')}
           </button>
         )}
-        {Array.isArray(state.value) &&
-          state.value.map((lens) => {
+        {Array.isArray(model.lenses) &&
+          model.lenses.map((lens) => {
             const name = lens.definition.name;
             const references = t('navigation.referenceCount', {
               count: lens.count,

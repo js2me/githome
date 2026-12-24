@@ -2,7 +2,7 @@ import { withPropsViewModel } from 'mobx-view-model-solid';
 import { pipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
 import type { GitLabJobDC } from '@/shared/api/gitlab/data-contracts';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { ChevronLeft, ChevronRight } from '@/shared/lib/solid/icons';
 import { PipelineGraphVM } from '../../model/graph/graph-view';
 import { PipelineDependencyLines } from './graph/pipeline-dependency-lines';
@@ -13,7 +13,7 @@ export const PipelineStageGraph = withPropsViewModel(
   PipelineGraphVM,
   ({ model: graph }) => {
     const model = graph.payload.details;
-    const controls = derived(() => model.jobControls);
+
     return (
       <div class="min-w-0 space-y-2">
         {model.projectId != null && (
@@ -149,16 +149,16 @@ export const PipelineStageGraph = withPropsViewModel(
                 if (!jobs.length) return null;
                 const playable: GitLabJobDC[] = [];
                 let starting = false;
-                if (controls.value && !model.hasJobFilter) {
+                if (model.jobControls && !model.hasJobFilter) {
                   for (const job of jobs) {
-                    const pending = controls.value.pendingAction(job.id);
+                    const pending = model.jobControls.pendingAction(job.id);
                     if (pending === 'play') starting = true;
                     // The stage button batches the same play actions as the job buttons.
                     if (
                       !pending &&
                       pipelineJobAction(
                         job,
-                        controls.value.allowStatusFallback,
+                        model.jobControls.allowStatusFallback,
                       ) === 'play'
                     )
                       playable.push(job);
@@ -168,19 +168,20 @@ export const PipelineStageGraph = withPropsViewModel(
                   <section class="pipeline-graph-stage">
                     <div class="pipeline-graph-stage-header">
                       <h3>{stage}</h3>
-                      {controls.value && (starting || playable.length > 0) && (
-                        <PipelineJobAction
-                          action="play"
-                          target={{
-                            stage,
-                          }}
-                          busy={playable.length === 0}
-                          disabled={
-                            controls.value.blocked || playable.length === 0
-                          }
-                          onRun={() => void controls.value!.run(playable)}
-                        />
-                      )}
+                      {model.jobControls &&
+                        (starting || playable.length > 0) && (
+                          <PipelineJobAction
+                            action="play"
+                            target={{
+                              stage,
+                            }}
+                            busy={playable.length === 0}
+                            disabled={
+                              model.jobControls.blocked || playable.length === 0
+                            }
+                            onRun={() => void model.jobControls!.run(playable)}
+                          />
+                        )}
                     </div>
                     <ul>
                       {jobs.map((job) => (

@@ -1,8 +1,7 @@
-import { For } from 'solid-js';
+import { createMemo, For } from 'solid-js';
 import { MrStateBadge, RequestRow } from '@/entities/gitlab-merge-requests';
 import type { ForgePullRequestFilter } from '@/shared/api/forge/contracts';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { CodePullRequest, Magnifier, Xmark } from '@/shared/lib/solid/icons';
 import type { GithubRepositoryModel } from '../../../model/github/repository';
 import { ForgeLoadMore } from '../load-more';
@@ -20,7 +19,7 @@ export const GithubPullRequestList = ({
 }: {
   model: GithubRepositoryModel;
 }) => {
-  const items = derived(() =>
+  const items = createMemo(() =>
     model.pullRequests.data?.pages.flatMap(({ items }) => items),
   );
   return (
@@ -86,7 +85,7 @@ export const GithubPullRequestList = ({
         </div>
         {model.filter === 'mine' && <ForgeQueryStatus query={model.account} />}
         <ForgeQueryStatus query={model.pullRequests} />
-        {items.value?.length === 0 && !model.pullRequests.hasNextPage && (
+        {items()?.length === 0 && !model.pullRequests.hasNextPage && (
           <div
             role="status"
             class="grid justify-items-center gap-3 px-5 py-12 text-center"
@@ -107,7 +106,7 @@ export const GithubPullRequestList = ({
           </div>
         )}
         <ul class="m-0 list-none divide-y divide-[var(--glass-border)] p-0">
-          {items.value?.map((pr) => (
+          {items()?.map((pr) => (
             <For each={[pr.number]}>
               {() => (
                 <RequestRow

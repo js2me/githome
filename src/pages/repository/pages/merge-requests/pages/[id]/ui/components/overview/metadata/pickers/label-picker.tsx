@@ -1,18 +1,19 @@
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { Check } from '@/shared/lib/solid/icons';
 import { LabelChip } from '@/shared/ui/label-chip/ui';
 import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
 import { CreateLabelForm } from './create-label-form';
 import { MetadataPopup } from './metadata-popup';
 export const LabelPicker = ({ model }: { model: MrMetadataEditor }) => {
-  const open = derived(() => model.field === 'labels');
-  const candidates = derived(() => model.labelCandidates);
-  const labels = derived(() => (open.value ? model.labelsToShow : []));
-  const searchLabel = derived(() => t('mrMetadata.searchLabels'));
-  const addLabel = derived(() => t('mrMetadata.addLabels'));
+  const open = () => model.field === 'labels';
+
+  const labels = () => (open() ? model.labelsToShow : []);
+  const searchLabel = createMemo(() => t('mrMetadata.searchLabels'));
+  const addLabel = () => t('mrMetadata.addLabels');
   return (
-    <MetadataPopup field="labels" model={model} label={addLabel.value}>
+    <MetadataPopup field="labels" model={model} label={addLabel()}>
       {model.errorMessage && (
         <p
           role="alert"
@@ -31,37 +32,37 @@ export const LabelPicker = ({ model }: { model: MrMetadataEditor }) => {
             }
             type="search"
             class="glass-input w-full rounded-lg px-2 py-1.5 text-sm"
-            aria-label={searchLabel.value}
-            placeholder={searchLabel.value}
+            aria-label={searchLabel()}
+            placeholder={searchLabel()}
             value={model.search}
             onInput={(event) => model.setSearch(event.currentTarget.value)}
           />
-          {candidates.value.error && (
+          {model.labelCandidates.error && (
             <p role="alert" class="text-[var(--color-danger-fg)] text-xs">
-              {candidates.value.error instanceof Error
-                ? candidates.value.error.message
+              {model.labelCandidates.error instanceof Error
+                ? model.labelCandidates.error.message
                 : t('mrMetadata.loadError')}
               <button
                 type="button"
                 class="ml-2 text-fg-link underline"
-                onClick={() => void candidates.value.refetch()}
+                onClick={() => void model.labelCandidates.refetch()}
               >
                 {t('common.retry')}
               </button>
             </p>
           )}
-          {candidates.value.isLoading ? (
+          {model.labelCandidates.isLoading ? (
             <p role="status" class="text-fg-muted text-xs">
               {t('common.loading')}
             </p>
           ) : (
-            !candidates.value.error &&
-            !labels.value.length && (
+            !model.labelCandidates.error &&
+            !labels().length && (
               <p class="text-fg-muted text-xs">{t('mrMetadata.noMatches')}</p>
             )
           )}
           <ul aria-busy={model.busy} class="grid gap-0.5">
-            {labels.value.map((label) => {
+            {labels().map((label) => {
               const selected = model.hasLabel(label.name);
               return (
                 <li>
@@ -94,12 +95,12 @@ export const LabelPicker = ({ model }: { model: MrMetadataEditor }) => {
             })}
           </ul>
           <div class="flex flex-wrap gap-1.5">
-            {candidates.value.hasNextPage && (
+            {model.labelCandidates.hasNextPage && (
               <button
                 type="button"
                 class="glass-control rounded-md px-2 py-1 text-xs"
-                disabled={candidates.value.isFetchingNextPage}
-                onClick={() => void candidates.value.fetchNextPage()}
+                disabled={model.labelCandidates.isFetchingNextPage}
+                onClick={() => void model.labelCandidates.fetchNextPage()}
               >
                 {t('mrMetadata.loadMore')}
               </button>

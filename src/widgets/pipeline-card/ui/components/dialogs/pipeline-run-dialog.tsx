@@ -1,8 +1,8 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createMemo, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { durationLabel } from '@/entities/gitlab-pipelines';
 import { getLocale, t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ArrowRotateRight, CircleStop } from '@/shared/lib/solid/icons';
 import { commitSubject } from '../../../model/commits/commit';
 import { PipelineRunVM } from '../../../model/vm';
@@ -11,19 +11,20 @@ import { PipelineDetailsDialog } from './pipeline-details-dialog';
 export const PipelineRunDialog = withPropsViewModel(
   PipelineRunVM,
   ({ model }) => {
-    const run = derived(() => model.pipelineQuery.data);
-    const ref = derived(() => model.pipeline?.ref);
-    const sha = derived(() => model.pipeline?.sha);
-    const commit = derived(() => model.commitQuery.data);
-    const message = derived(() => commit.value?.message || commit.value?.title);
-    const subject = derived(() => commitSubject(message.value));
-    const date = derived(() => run.value?.updated_at || run.value?.created_at);
-    const duration = derived(() => durationLabel(run.value?.duration));
-    const cancel = derived(() => model.pipelineAction === 'cancel');
-    const actionLabel = derived(() =>
-      cancel.value ? t('common.cancel2') : t('common.retry'),
+    const message = () =>
+      model.commitQuery.data?.message || model.commitQuery.data?.title;
+    const subject = createMemo(() => commitSubject(message()));
+    const date = () =>
+      model.pipelineQuery.data?.updated_at ||
+      model.pipelineQuery.data?.created_at;
+    const duration = createMemo(() =>
+      durationLabel(model.pipelineQuery.data?.duration),
     );
-    const getActionIcon = () => (cancel.value ? CircleStop : ArrowRotateRight);
+    const cancel = () => model.pipelineAction === 'cancel';
+    const actionLabel = createMemo(() =>
+      cancel() ? t('common.cancel2') : t('common.retry'),
+    );
+    const getActionIcon = () => (cancel() ? CircleStop : ArrowRotateRight);
     return (
       <PipelineDetailsDialog
         projectId={model.payload.projectId}
@@ -40,45 +41,48 @@ export const PipelineRunDialog = withPropsViewModel(
             : undefined
         }
         description={
-          (ref.value || sha.value || date.value || duration.value) && (
+          (model.pipeline?.ref ||
+            model.pipeline?.sha ||
+            date() ||
+            duration()) && (
             <dl class="pipeline-manager-meta">
-              {ref.value && (
+              {model.pipeline?.ref && (
                 <div>
                   <dt>{t('pipelines.branchOrTag')}</dt>
-                  <dd class="font-mono">{ref.value}</dd>
+                  <dd class="font-mono">{model.pipeline?.ref}</dd>
                 </div>
               )}
-              {sha.value && (
+              {model.pipeline?.sha && (
                 <div>
                   <dt>{t('common.commit')}</dt>
                   <dd class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                    {subject.value && (
-                      <span title={message.value}>{subject.value}</span>
-                    )}
+                    {subject() && <span title={message()}>{subject()}</span>}
                     <PipelineCommitSha
-                      sha={sha.value}
+                      sha={model.pipeline?.sha}
                       href={model.commitFilesHref}
                     />
                   </dd>
                 </div>
               )}
-              {date.value && (
-                <div>
-                  <dt>{t('common.updated')}</dt>
-                  <dd>
-                    <time dateTime={date.value}>
-                      {new Date(date.value).toLocaleString(getLocale(), {
-                        dateStyle: 'short',
-                        timeStyle: 'short',
-                      })}
-                    </time>
-                  </dd>
-                </div>
-              )}
-              {duration.value && (
+              <Show when={date()}>
+                {(updatedAt) => (
+                  <div>
+                    <dt>{t('common.updated')}</dt>
+                    <dd>
+                      <time dateTime={updatedAt()}>
+                        {new Date(updatedAt()).toLocaleString(getLocale(), {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })}
+                      </time>
+                    </dd>
+                  </div>
+                )}
+              </Show>
+              {duration() && (
                 <div>
                   <dt>{t('pipelines.duration')}</dt>
-                  <dd>{duration.value}</dd>
+                  <dd>{duration()}</dd>
                 </div>
               )}
             </dl>
@@ -91,7 +95,7 @@ export const PipelineRunDialog = withPropsViewModel(
               class="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
               type="button"
               aria-label={t('pipelines.pipeline', {
-                v1: actionLabel.value,
+                v1: actionLabel(),
                 v2: model.payload.pipelineId,
               })}
               disabled={
@@ -104,7 +108,7 @@ export const PipelineRunDialog = withPropsViewModel(
                 className="size-4"
                 aria-hidden="true"
               />
-              {model.busyPipeline ? t('pipelines.working') : actionLabel.value}
+              {model.busyPipeline ? t('pipelines.working') : actionLabel()}
             </button>
           )
         }

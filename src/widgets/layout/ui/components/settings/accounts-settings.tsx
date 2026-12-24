@@ -1,29 +1,30 @@
 import { ConnectionButton } from '@/features/workspace-navigation/ui/components/accounts/connection-button';
 import type { ForgeProvider } from '@/shared/api/forge/contracts';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { Plus } from '@/shared/lib/solid/icons';
 import type { LayoutVM } from '../../../model/vm';
 import { BitbucketConnectionFields } from './bitbucket-connection-fields';
 export const AccountsSettings = ({ model }: { model: LayoutVM }) => {
-  const settings = derived(() => model.globals.stores.settings);
-  const session = derived(() => settings.value.activeSession);
+  const session = () => model.globals.stores.settings.activeSession;
   return (
     <section id="settings-accounts" aria-labelledby="settings-accounts-title">
       <h3 id="settings-accounts-title" class="mb-4 font-semibold text-lg">
         {t('settings.accounts')}
       </h3>
-      {settings.value.connectionOptions.length > 0 && (
+      {model.globals.stores.settings.connectionOptions.length > 0 && (
         <div class="mb-5 flex max-h-44 flex-col gap-1 overflow-y-auto border-[var(--glass-border)] border-b pb-4">
-          {settings.value.connectionOptions.map(({ id, label }) => (
-            <ConnectionButton
-              placement="list"
-              session={session.value?.id === id ? session.value : null}
-              fallbackLabel={label}
-              selected={model.draftConnectionId === id}
-              onClick={() => model.selectConnection(id)}
-            />
-          ))}
+          {model.globals.stores.settings.connectionOptions.map(
+            ({ id, label }) => (
+              <ConnectionButton
+                placement="list"
+                session={session()?.id === id ? session() : null}
+                fallbackLabel={label}
+                selected={model.draftConnectionId === id}
+                onClick={() => model.selectConnection(id)}
+              />
+            ),
+          )}
           <button
             type="button"
             aria-pressed={!model.draftConnectionId}

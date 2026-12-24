@@ -1,5 +1,6 @@
+import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
-import { derived } from '@/shared/lib/solid/dom';
+
 export interface RequestLabel {
   name: string;
   color?: string;
@@ -22,43 +23,37 @@ const foreground = (hex: string) => {
     ? '#000'
     : '#fff';
 };
-export const LabelChip = (_props: {
+export const LabelChip = (props: {
   label: RequestLabel;
   className?: string;
 }) => {
-  const hex = derived(() => hexColor(_props.label.color));
-  const split = derived(() => _props.label.name.lastIndexOf('::'));
-  const scoped = derived(
-    () => split.value > 0 && split.value < _props.label.name.length - 2,
-  );
+  const style = createMemo(() => {
+    const hex = hexColor(props.label.color);
+    return hex
+      ? { 'background-color': `#${hex}`, color: foreground(hex) }
+      : undefined;
+  });
+  const split = createMemo(() => props.label.name.lastIndexOf('::'));
+  const scoped = () => split() > 0 && split() < props.label.name.length - 2;
   return (
     <span
       class={cn(
         'inline-flex min-w-0 max-w-full overflow-hidden rounded-full bg-[var(--glass-selected)] font-medium text-fg-default text-xs [overflow-wrap:anywhere]',
-        _props.className,
+        props.className,
       )}
-      style={
-        hex.value
-          ? {
-              'background-color': `#${hex.value}`,
-              color: foreground(hex.value),
-            }
-          : undefined
-      }
-      title={_props.label.description || _props.label.name}
+      style={style()}
+      title={props.label.description || props.label.name}
     >
-      {scoped.value ? (
+      {scoped() ? (
         <>
           <span class="border-current/25 border-r px-2 py-0.5">
-            {_props.label.name.slice(0, split.value)}
+            {props.label.name.slice(0, split())}
           </span>
           <span class="sr-only">::</span>
-          <span class="px-2 py-0.5">
-            {_props.label.name.slice(split.value + 2)}
-          </span>
+          <span class="px-2 py-0.5">{props.label.name.slice(split() + 2)}</span>
         </>
       ) : (
-        <span class="px-2 py-0.5">{_props.label.name}</span>
+        <span class="px-2 py-0.5">{props.label.name}</span>
       )}
     </span>
   );

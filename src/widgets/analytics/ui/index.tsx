@@ -1,7 +1,6 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { userProfileHref } from '@/shared/lib/navigation/user-profile';
-import { derived } from '@/shared/lib/solid/dom';
 import { Calendar, ChartColumn } from '@/shared/lib/solid/icons';
 import { Link } from '@/shared/ui/route-link/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -19,15 +18,13 @@ import './analytics.css';
 export const AnalyticsDashboard = withPropsViewModel(
   AnalyticsDashboardVM,
   ({ model }) => {
-    const connectionId = derived(() => model.globals.stores.settings.activeId);
-    const hasConnection = derived(() =>
-      Boolean(model.globals.stores.settings.activeConnection),
-    );
+    const hasConnection = () =>
+      Boolean(model.globals.stores.settings.activeConnection);
     const profileHref = userProfileHref(
-      connectionId.value ?? undefined,
+      model.globals.stores.settings.activeId ?? undefined,
       model.analytics.user,
     );
-    const showAuthors = derived(() => !model.isUserAnalytics && !model.author);
+    const showAuthors = () => !model.isUserAnalytics && !model.author;
     return (
       <section
         class="analytics-dashboard"
@@ -80,12 +77,12 @@ export const AnalyticsDashboard = withPropsViewModel(
           </span>
         </div>
 
-        {!hasConnection.value && (
+        {!hasConnection() && (
           <StatusMessage>
             {t('analytics.connectToGitlabToLoadAnalytics')}
           </StatusMessage>
         )}
-        {hasConnection.value && model.isLoading && !model.hasAnalyticsData && (
+        {hasConnection() && model.isLoading && !model.hasAnalyticsData && (
           <StatusMessage>
             {t(
               model.isUserAnalytics
@@ -94,7 +91,7 @@ export const AnalyticsDashboard = withPropsViewModel(
             )}
           </StatusMessage>
         )}
-        {hasConnection.value && model.errorMessage && !model.isLoading && (
+        {hasConnection() && model.errorMessage && !model.isLoading && (
           <StatusMessage error>
             {model.errorMessage}{' '}
             <button type="button" class="underline" onClick={model.retry}>
@@ -103,7 +100,7 @@ export const AnalyticsDashboard = withPropsViewModel(
           </StatusMessage>
         )}
 
-        {hasConnection.value && model.hasAnalyticsData && (
+        {hasConnection() && model.hasAnalyticsData && (
           <>
             {model.isLoading && (
               <p class="analytics-loading" role="status">
@@ -134,12 +131,12 @@ export const AnalyticsDashboard = withPropsViewModel(
             </div>
             <div
               class={
-                showAuthors.value
+                showAuthors()
                   ? 'analytics-grid analytics-grid-details'
                   : 'analytics-grid-details'
               }
             >
-              {showAuthors.value && <AnalyticsAuthors model={model} />}
+              {showAuthors() && <AnalyticsAuthors model={model} />}
               <AnalyticsMergeTime model={model} />
             </div>
             <AnalyticsRequests model={model} />

@@ -1,12 +1,10 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
-import { derived } from '@/shared/lib/solid/dom';
 import { PipelineHistoryRunVM } from '../../../model/commits/history-run';
 import { PipelineCommitSha } from './commit-sha';
 export const PipelineHistoryRun = withPropsViewModel(
   PipelineHistoryRunVM,
   ({ model }) => {
-    const subject = derived(() => model.subject);
     return (
       <li class="pipeline-manager-run">
         <button
@@ -20,14 +18,14 @@ export const PipelineHistoryRun = withPropsViewModel(
           <span class="font-mono font-semibold">#{model.payload.item.id}</span>
           <PipelineStatus status={model.payload.item.status} />
         </button>
-        {subject.value && (
+        {model.subject && (
           <span class="truncate text-fg-muted text-xs">
             {model.payload.item.name}
           </span>
         )}
         <div class="pipeline-manager-run-info">
-          <span class={subject.value ? 'truncate text-fg-default' : 'truncate'}>
-            {subject.value || model.payload.item.name}
+          <span class={model.subject ? 'truncate text-fg-default' : 'truncate'}>
+            {model.subject || model.payload.item.name}
           </span>
           {model.payload.item.sha && (
             <PipelineCommitSha

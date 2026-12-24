@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { derived } from '@/shared/lib/solid/dom';
+import { createMemo } from 'solid-js';
 import type { TraceStyle } from '../../../model/job-trace/ansi';
 import type { TraceLine } from '../../../model/job-trace/parse';
 
@@ -10,14 +10,14 @@ const cssFor = (style: TraceStyle): JSX.CSSProperties => ({
   'font-style': style.italic ? 'italic' : undefined,
   'text-decoration': style.underline ? 'underline' : undefined,
 });
-export function TraceLineContent(_props: {
+export function TraceLineContent(props: {
   line: TraceLine;
   search: RegExp | null;
 }) {
-  const matches = derived(() =>
-    _props.search
+  const matches = createMemo(() =>
+    props.search
       ? Array.from(
-          _props.line.text.matchAll(new RegExp(_props.search.source, 'giu')),
+          props.line.text.matchAll(new RegExp(props.search.source, 'giu')),
           (match) => ({
             from: match.index,
             to: match.index + match[0].length,
@@ -29,16 +29,16 @@ export function TraceLineContent(_props: {
     <>
       {(() => {
         if (
-          !_props.line.spans.length &&
-          !_props.line.links.length &&
-          !matches.value.length
+          !props.line.spans.length &&
+          !props.line.links.length &&
+          !matches().length
         )
-          return _props.line.text;
-        const edges = new Set([0, _props.line.text.length]);
+          return props.line.text;
+        const edges = new Set([0, props.line.text.length]);
         for (const range of [
-          ..._props.line.spans,
-          ..._props.line.links,
-          ...matches.value,
+          ...props.line.spans,
+          ...props.line.links,
+          ...matches(),
         ]) {
           edges.add(range.from);
           edges.add(range.to);
@@ -52,12 +52,12 @@ export function TraceLineContent(_props: {
         for (let index = 0; index + 1 < points.length; index++) {
           const from = points[index];
           const to = points[index + 1];
-          while (_props.line.spans[styleIndex]?.to <= from) styleIndex++;
-          while (matches.value[matchIndex]?.to <= from) matchIndex++;
-          const span = _props.line.spans[styleIndex];
-          const match = matches.value[matchIndex];
-          const link = _props.line.links[linkIndex];
-          const label = _props.line.text.slice(from, to);
+          while (props.line.spans[styleIndex]?.to <= from) styleIndex++;
+          while (matches()[matchIndex]?.to <= from) matchIndex++;
+          const span = props.line.spans[styleIndex];
+          const match = matches()[matchIndex];
+          const link = props.line.links[linkIndex];
+          const label = props.line.text.slice(from, to);
           let part: JSX.Element = label;
           if (match && match.from <= from) {
             part = <mark>{part}</mark>;

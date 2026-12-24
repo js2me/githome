@@ -4,7 +4,6 @@ import {
   withViewModel,
 } from 'mobx-view-model-solid';
 import { For, type JSX, Suspense } from 'solid-js';
-import { derived } from '@/shared/lib/solid/dom';
 import { GitLabConnectionProvider } from '@/shared/ui/gitlab-connection-provider/ui';
 import { WorkbenchCommandTrigger } from '@/shared/ui/workbench/ui/components/command-trigger';
 import {
@@ -23,9 +22,9 @@ import './components/navigation/command-palette.css';
 export interface LayoutProps extends ViewModelProps<LayoutVM> {
   children: JSX.Element;
 }
-export const Layout = withViewModel(LayoutVM, (_props: LayoutProps) => {
-  const model = _props.model;
-  const cloud = derived(() => model.cloudSession);
+export const Layout = withViewModel(LayoutVM, (props: LayoutProps) => {
+  const model = props.model;
+
   const palette = useCreateViewModel(CommandPaletteVM);
   const render = ({
     content,
@@ -38,7 +37,7 @@ export const Layout = withViewModel(LayoutVM, (_props: LayoutProps) => {
         model={model}
         command={
           command ??
-          (!cloud.value &&
+          (!model.cloudSession &&
             model.globals.stores.settings.connections.length > 0 && (
               <WorkbenchCommandTrigger onClick={palette.open} />
             ))
@@ -51,7 +50,7 @@ export const Layout = withViewModel(LayoutVM, (_props: LayoutProps) => {
         data-sidebar-side={model.appSettings.mobileSidebarSide}
       >
         {navigation}
-        {!cloud.value && (
+        {!model.cloudSession && (
           <>
             <AppBreadcrumbs />
             <ProjectSections />
@@ -68,21 +67,23 @@ export const Layout = withViewModel(LayoutVM, (_props: LayoutProps) => {
       connection={model.globals.stores.settings.activeConnection}
     >
       <CommandPalette model={palette} />
-      {cloud.value ? (
+      {model.cloudSession ? (
         <For
           each={[
             JSON.stringify([
-              cloud.value.id,
-              cloud.value.credentialsRevision,
-              cloud.value.provider,
+              model.cloudSession.id,
+              model.cloudSession.credentialsRevision,
+              model.cloudSession.provider,
             ]),
           ]}
         >
-          {() => <ForgeWorkspace session={cloud.value!} render={render} />}
+          {() => (
+            <ForgeWorkspace session={model.cloudSession!} render={render} />
+          )}
         </For>
       ) : (
         render({
-          content: _props.children,
+          content: props.children,
         })
       )}
     </GitLabConnectionProvider>

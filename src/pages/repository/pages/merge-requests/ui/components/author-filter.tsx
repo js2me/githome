@@ -1,11 +1,12 @@
+import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { ChevronDown, Person } from '@/shared/lib/solid/icons';
 import { Popup } from '@/shared/ui/popup/ui';
 import type { MrList } from '../../model/mr-list';
 export const AuthorFilter = ({ model }: { model: MrList }) => {
-  const label = derived(() => t('review.authorFilter'));
+  const label = createMemo(() => t('review.authorFilter'));
   return (
     <Popup isOpen={model.authorPickerOpen} onClose={model.closeAuthorPicker}>
       <Popup.Trigger>
@@ -26,8 +27,8 @@ export const AuthorFilter = ({ model }: { model: MrList }) => {
             aria-expanded={model.authorPickerOpen}
             aria-label={
               model.appliedAuthor
-                ? `${label.value} (@${model.appliedAuthor})`
-                : label.value
+                ? `${label()} (@${model.appliedAuthor})`
+                : label()
             }
             onClick={model.toggleAuthorPicker}
           >
@@ -42,7 +43,7 @@ export const AuthorFilter = ({ model }: { model: MrList }) => {
         )}
       </Popup.Trigger>
       <Popup.Panel
-        ariaLabel={label.value}
+        ariaLabel={label()}
         className="start-0 w-[min(18rem,calc(100vw-4rem))] space-y-2 p-2 sm:start-auto sm:end-0"
       >
         <input

@@ -1,5 +1,5 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { For, type JSX } from 'solid-js';
+import { createMemo, For, type JSX } from 'solid-js';
 import {
   activeWorkspaceTabId,
   dismissWorkspaceTab,
@@ -10,7 +10,6 @@ import {
   selectWorkspaceTab,
 } from '@/features/workspace-navigation/model/workspace-tab';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { WorkbenchTabs } from '@/shared/ui/workbench/ui';
 import { WorkbenchItemTab } from '@/shared/ui/workbench/ui/components/item-tab';
@@ -31,17 +30,16 @@ type Props = {
 };
 export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
   const model = props.model;
-  const activeItemId = derived(() => activeWorkspaceTabId(model.globals));
+  const activeItemId = createMemo(() => activeWorkspaceTabId(model.globals));
   // MR metadata refreshes can replace a tab object while its button has focus.
-  const tabs = derived(
+  const tabs = createMemo(
     () => new Map(model.items.map((item) => [item.id, item])),
   );
-  const hasMobileTab = derived(
+  const hasMobileTab = createMemo(
     () =>
-      props.mobile &&
-      model.items.some((item) => item.id === activeItemId.value),
+      props.mobile && model.items.some((item) => item.id === activeItemId()),
   );
-  const accounts = derived(
+  const accounts = createMemo(
     () =>
       new Map(
         model.globals.stores.settings.connectionOptions.map(({ id, label }) => [
@@ -50,7 +48,7 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
         ]),
       ),
   );
-  const gitlabAccounts = derived(
+  const gitlabAccounts = createMemo(
     () =>
       new Map(
         model.globals.stores.settings.connections.map((connection) => [
@@ -64,25 +62,23 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
       <WorkbenchTabs
         picker={props.picker}
         homeRef={model.tabFocus.homeRef}
-        homeCurrent={model.globals.routes.home.isOpened && !hasMobileTab.value}
+        homeCurrent={model.globals.routes.home.isOpened && !hasMobileTab()}
         currentPage={
-          props.mobile &&
-          !hasMobileTab.value &&
-          !model.globals.routes.home.isOpened
+          props.mobile && !hasMobileTab() && !model.globals.routes.home.isOpened
             ? props.layout.currentPageTitle
             : undefined
         }
         onHome={model.openHome}
         items={
-          <For each={Array.from(tabs.value.keys())}>
+          <For each={Array.from(tabs().keys())}>
             {(id) => {
-              const current = () => id === activeItemId.value;
-              const tab = derived(() => {
-                const item = tabs.value.get(id)!;
+              const current = () => id === activeItemId();
+              const tab = createMemo(() => {
+                const item = tabs().get(id)!;
                 const { connectionId } = item.payload;
                 const account =
-                  accounts.value.size > 1
-                    ? accounts.value.get(connectionId)
+                  accounts().size > 1
+                    ? accounts().get(connectionId)
                     : undefined;
                 const projectId =
                   'projectId' in item.payload ? item.payload.projectId : null;
@@ -117,12 +113,12 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
               return (
                 <WorkbenchItemTab
                   label={
-                    tab.value.account
-                      ? `${tab.value.account} · ${tab.value.label}`
-                      : tab.value.label
+                    tab().account
+                      ? `${tab().account} · ${tab().label}`
+                      : tab().label
                   }
-                  title={tab.value.title}
-                  account={tab.value.account}
+                  title={tab().title}
+                  account={tab().account}
                   current={current()}
                   notice={
                     props.layout.tabCommitUpdates.hasUnread(id)
@@ -131,9 +127,9 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
                   }
                   icon={
                     <WorkspaceTabIcon
-                      item={tab.value.item}
+                      item={tab().item}
                       agentBusy={
-                        isMergeRequestNavItem(tab.value.item) &&
+                        isMergeRequestNavItem(tab().item) &&
                         model.globals.navigation.mergeRequests.isChatBusy(id)
                       }
                     />
@@ -141,28 +137,25 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
                   targetRef={current() ? model.tabFocus.activeTab : undefined}
                   closeRef={current() ? model.tabFocus.activeClose : undefined}
                   closeKeyShortcuts={model.tabFocus.closeKeyShortcuts}
-                  onSelect={() =>
-                    selectWorkspaceTab(model.globals, tab.value.item)
-                  }
+                  onSelect={() => selectWorkspaceTab(model.globals, tab().item)}
                   onOpenMenu={(trigger, x, y) =>
-                    model.tabMenu.show(tab.value.item, trigger, x, y)
+                    model.tabMenu.show(tab().item, trigger, x, y)
                   }
                   menuExpanded={model.tabMenu.context?.tab.id === id}
                   onClose={(target) => {
-                    dismissWorkspaceTab(model.globals, tab.value.item);
+                    dismissWorkspaceTab(model.globals, tab().item);
                     model.tabFocus.restoreFocus(target);
                   }}
                   avatar={
                     !props.mobile &&
-                    tab.value.projectId !== null && (
+                    tab().projectId !== null && (
                       <ProjectAvatar
-                        id={tab.value.projectId!}
-                        avatarUrl={tab.value.repository?.payload?.avatarUrl}
-                        name={tab.value.repositoryPath}
+                        id={tab().projectId!}
+                        avatarUrl={tab().repository?.payload?.avatarUrl}
+                        name={tab().repositoryPath}
                         className="size-4 shrink-0 rounded-sm object-cover"
                         connection={
-                          gitlabAccounts.value.get(tab.value.connectionId) ??
-                          null
+                          gitlabAccounts().get(tab().connectionId) ?? null
                         }
                       />
                     )

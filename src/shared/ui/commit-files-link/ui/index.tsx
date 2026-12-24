@@ -1,9 +1,8 @@
-import { type JSX, mergeProps } from 'solid-js';
+import { createMemo, type JSX, mergeProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-import { derived } from '@/shared/lib/solid/dom';
 import { Link } from '@/shared/ui/route-link/ui';
-export function CommitFilesLink(_props: {
+export function CommitFilesLink(props: {
   sha: string;
   href?: string;
   label?: string;
@@ -11,37 +10,37 @@ export function CommitFilesLink(_props: {
   children?: JSX.Element;
   onClick?: JSX.EventHandler<HTMLAnchorElement, MouseEvent>;
 }) {
-  const _values = mergeProps(
+  const values = mergeProps(
     {
       get label() {
-        return _props.sha.slice(0, 8);
+        return props.sha.slice(0, 8);
       },
     },
-    _props,
+    props,
   );
   const content = (
     <>
-      {_values.children}
-      {_values.label}
+      {values.children}
+      {values.label}
     </>
   );
-  const style = derived(() => cn('font-mono', _values.className));
+  const style = createMemo(() => cn('font-mono', values.className));
   return (
     <>
       {(() => {
-        if (!_values.href)
+        if (!values.href)
           return (
-            <code class={style.value} title={_values.sha}>
+            <code class={style()} title={values.sha}>
               {content}
             </code>
           );
         return (
           <Link
-            href={_values.href}
-            className={cn(style.value, 'text-fg-link hover:underline')}
-            aria-label={`${t('common.files')} · ${_values.label}`}
-            title={_values.sha}
-            onClick={_values.onClick}
+            href={values.href}
+            className={cn(style(), 'text-fg-link hover:underline')}
+            aria-label={`${t('common.files')} · ${values.label}`}
+            title={values.sha}
+            onClick={values.onClick}
           >
             {content}
           </Link>

@@ -1,9 +1,8 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { For, lazy, Match, Suspense, Switch } from 'solid-js';
+import { createMemo, For, lazy, Match, Suspense, Switch } from 'solid-js';
 import { LocalCopies } from '@/features/local-copies/ui';
 import { t } from '@/shared/lib/i18n';
 import { localCopiesApi } from '@/shared/lib/local-copies/platform';
-import { derived } from '@/shared/lib/solid/dom';
 import { BookOpen } from '@/shared/lib/solid/icons';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -29,33 +28,23 @@ const ProjectSettingsPage = lazy(() =>
   })),
 );
 export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
-  const project = derived(() => model.project);
-  const connection = derived(
-    () => model.globals.stores.settings.activeConnection,
-  );
-  const projectPath = derived(() => project.value?.path_with_namespace ?? '');
-  const readme = derived(() => model.readme);
-  const localCopy = derived(
-    () => localCopiesApi() && model.globals.query.data.localCopy,
-  );
-  const localFiles = derived(() =>
-    typeof localCopy.value === 'string' &&
-    connection.value &&
-    model.projectId !== null
-      ? {
-          id: localCopy.value,
-          connectionId: connection.value.id,
-          projectId: model.projectId,
-        }
-      : null,
-  );
-  const copyProjectLink = derived(
+  const projectPath = () => model.project?.path_with_namespace ?? '';
+
+  const localFiles = createMemo(() => {
+    const id = localCopiesApi() && model.globals.query.data.localCopy;
+    const connection = model.globals.stores.settings.activeConnection;
+    const projectId = model.projectId;
+    return typeof id === 'string' && connection && projectId !== null
+      ? { id, connectionId: connection.id, projectId }
+      : null;
+  });
+  const copyProjectLink = createMemo(
     () =>
-      project.value?.web_url && (
-        <For each={[project.value.web_url]}>
+      model.project?.web_url && (
+        <For each={[model.project.web_url]}>
           {() => (
             <CopyControl
-              value={project.value!.web_url}
+              value={model.project!.web_url}
               label={t('repository.copyProjectLink')}
               showLabel
             />
@@ -72,9 +61,9 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
             model.globals.routes.files.isOpening
           }
         >
-          {localFiles.value ? (
-            <For each={[JSON.stringify(localFiles.value)]}>
-              {() => <LocalFiles {...localFiles.value!} />}
+          {localFiles() ? (
+            <For each={[JSON.stringify(localFiles())]}>
+              {() => <LocalFiles {...localFiles()!} />}
             </For>
           ) : (
             <FilesPage />
@@ -178,24 +167,24 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
         </Match>
         <Match when={true}>
           <section aria-label={t('workbench.overview')}>
-            {model.isLoading && !model.projectUnavailable && !project.value && (
+            {model.isLoading && !model.projectUnavailable && !model.project && (
               <StatusMessage>{t('files.loadingRepository')}</StatusMessage>
             )}
 
-            {model.errorMessage && !project.value && (
+            {model.errorMessage && !model.project && (
               <StatusMessage error={!model.projectUnavailable}>
                 {model.errorMessage}
               </StatusMessage>
             )}
 
-            {project.value && (
+            {model.project && (
               <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                 <div class="min-w-0">
-                  {!readme.value &&
+                  {!model.readme &&
                     !model.isReadmeLoading &&
-                    copyProjectLink.value && (
+                    copyProjectLink() && (
                       <div class="mb-3 flex justify-end">
-                        {copyProjectLink.value}
+                        {copyProjectLink()}
                       </div>
                     )}
                   {model.isReadmeLoading && (
@@ -216,39 +205,48 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                     </StatusMessage>
                   )}
 
-                  {readme.value && (
+                  {model.readme && (
                     <article class="glass-panel rounded-lg">
                       <OverviewCardHeader
-                        title={readme.value.file_name}
+                        title={model.readme.file_name}
                         icon={BookOpen}
-                        action={copyProjectLink.value}
+                        action={copyProjectLink()}
                       />
                       <GitLabMarkdown
-                        connection={connection.value}
-                        projectPath={projectPath.value}
-                        projectId={project.value.id}
+                        connection={
+                          model.globals.stores.settings.activeConnection
+                        }
+                        projectPath={projectPath()}
+                        projectId={model.project.id}
                         repositoryFile={{
-                          ref: project.value.default_branch || 'HEAD',
+                          ref: model.project.default_branch || 'HEAD',
                           filePath:
-                            readme.value.file_path || readme.value.file_name,
+                            model.readme.file_path || model.readme.file_name,
                         }}
-                        text={readme.value.content}
+                        text={model.readme.content}
                         className="p-4 text-slate-800 text-sm leading-normal sm:p-5 dark:text-slate-300"
                       />
                     </article>
                   )}
                 </div>
                 <div class="grid min-w-0 gap-4">
-                  {localCopiesApi() && connection.value && (
-                    <For each={[`${connection.value.id}:${project.value.id}`]}>
-                      {() => (
-                        <LocalCopies
-                          connection={connection.value!}
-                          project={project.value!}
-                        />
-                      )}
-                    </For>
-                  )}
+                  {localCopiesApi() &&
+                    model.globals.stores.settings.activeConnection && (
+                      <For
+                        each={[
+                          `${model.globals.stores.settings.activeConnection.id}:${model.project.id}`,
+                        ]}
+                      >
+                        {() => (
+                          <LocalCopies
+                            connection={
+                              model.globals.stores.settings.activeConnection!
+                            }
+                            project={model.project!}
+                          />
+                        )}
+                      </For>
+                    )}
                   <RecentActivity />
                 </div>
               </div>

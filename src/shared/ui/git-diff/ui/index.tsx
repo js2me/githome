@@ -1,5 +1,4 @@
 import { createMemo, Show } from 'solid-js';
-import { derived } from '@/shared/lib/solid/dom';
 import { CodeNavigation } from '@/shared/ui/code-navigation/ui';
 import { revisionSource } from '../model/code-navigation';
 import type { GitDiffProps } from '../model/vm';
@@ -7,19 +6,18 @@ import { useDiffSearchRegistrationOptional } from './components/diff-search/diff
 import { GitDiffView } from './components/git-diff-view';
 export const GitDiff = (props: GitDiffProps) => {
   const searchRegistration = useDiffSearchRegistrationOptional();
-  const connection = derived(() => props.markdownScope?.connection);
-  const project = derived(() => props.markdownScope?.projectId);
+
   const view = () => (
     <GitDiffView {...props} searchRegistration={searchRegistration} />
   );
   const scope = createMemo(() => {
-    if (!connection.value || !project.value || !props.navigationProjectId)
-      return;
+    const { connection, projectId } = props.markdownScope ?? {};
+    if (!connection || !projectId || !props.navigationProjectId) return;
     return JSON.stringify([
-      connection.value.id,
-      connection.value.credentialsRevision,
-      connection.value.gitlabUrl,
-      project.value,
+      connection.id,
+      connection.credentialsRevision,
+      connection.gitlabUrl,
+      projectId,
       props.navigationProjectId,
       props.headRef,
       props.baseRef,
@@ -35,20 +33,21 @@ export const GitDiff = (props: GitDiffProps) => {
         const baseProject =
           props.mergeRequestIid === undefined
             ? props.navigationProjectId!
-            : project.value!;
+            : props.markdownScope!.projectId!;
         return (
           <CodeNavigation
             scope={scope()}
             createSources={() => ({
               head: props.headRef
                 ? revisionSource(
-                    connection.value!,
+                    props.markdownScope!.connection!,
                     props.navigationProjectId!,
                     props.headRef,
                     props.changes
                       .filter((change) => !change.deleted_file)
                       .map((change) => change.new_path),
-                    project.value === props.navigationProjectId!
+                    props.markdownScope?.projectId ===
+                      props.navigationProjectId!
                       ? props.mergeRequestIid
                       : undefined,
                     props.mergeRequestVersionId,
@@ -56,7 +55,7 @@ export const GitDiff = (props: GitDiffProps) => {
                 : undefined,
               base: props.baseRef
                 ? revisionSource(
-                    connection.value!,
+                    props.markdownScope!.connection!,
                     baseProject,
                     props.baseRef,
                     props.changes
