@@ -276,6 +276,7 @@ export class SyntaxHighlighter {
     lang: SyntaxLanguage,
     theme: SyntaxTheme,
     grammarState?: GrammarState,
+    emit = true,
   ) {
     const highlighter = await this.getHighlighter();
     if (
@@ -290,6 +291,7 @@ export class SyntaxHighlighter {
       theme,
       grammarState,
     });
+    if (!emit) return { tokens: [], grammarState: result.grammarState };
 
     const tokens = result.tokens.map((line) =>
       line.map((token) => ({
@@ -314,10 +316,11 @@ export class SyntaxHighlighter {
     lang: SyntaxLanguage,
     theme: SyntaxTheme,
     grammarState?: GrammarState,
+    emit = true,
   ) {
     if (!(await this.ensureLanguage(lang)))
       return { tokens: [], grammarState: undefined };
-    return this.tokenize(lines.join('\n'), lang, theme, grammarState);
+    return this.tokenize(lines.join('\n'), lang, theme, grammarState, emit);
   }
 
   private async highlightContentToLineTokensInternal(

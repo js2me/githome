@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import {
   createFixture,
@@ -86,13 +87,26 @@ async function checkTyping(page, label, selector) {
   console.log(`✓ ${label} (${fullRestyles} page-wide restyles, ${documentLayouts} document layouts for ${message.length} keystrokes)`);
 }
 
-const browser = await puppeteer.launch({
+// Desktop Chromium and system Chrome have different :has() invalidation behavior.
+const desktop = process.env.GITHOME_REVIEW_ELECTRON === '1';
+const browser = await puppeteer.launch(desktop ? {
+  executablePath: (await import('electron')).default,
+  headless: false,
+  ignoreDefaultArgs: true,
+  defaultViewport: null,
+  args: [
+    ...(process.env.BENCH_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
+    fileURLToPath(new URL('./perf/electron.cjs', import.meta.url)),
+  ],
+} : {
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
   headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 try {
-  const page = await browser.newPage();
+  const page = desktop
+    ? await (await browser.waitForTarget(target => target.type() === 'page')).page()
+    : await browser.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewport({ width: 1280, height: 900 });

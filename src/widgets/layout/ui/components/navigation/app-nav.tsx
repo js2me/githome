@@ -1,7 +1,10 @@
 import { observer } from 'mobx-react-lite';
 import type { ReactNode } from 'react';
 import { t } from '@/shared/lib/i18n';
-import { isMobileWorkbench } from '@/shared/ui/workbench/model/mobile-layout';
+import {
+  attachWorkbenchFooter,
+  isMobileWorkbench,
+} from '@/shared/ui/workbench/model/mobile-layout';
 import logo from '../../../../../../resources/githome-mark.svg';
 import type { LayoutVM } from '../../../model/vm';
 import { SettingsDialog } from '../settings-dialog';
@@ -24,7 +27,10 @@ export const AppNav = observer(
     const settings = <SettingsDialog model={model} />;
     const picker = <WorkspacePicker />;
     return (
-      <Bar className={mobile ? 'workbench-footer' : 'workbench-header'}>
+      <Bar
+        ref={mobile ? attachWorkbenchFooter : undefined}
+        className={mobile ? 'workbench-footer' : 'workbench-header'}
+      >
         <div className="workbench-toolbar">
           <button
             className="workbench-brand"

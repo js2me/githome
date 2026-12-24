@@ -446,3 +446,54 @@ it('redecorates already mounted lines after changing the diff engine or pair', (
     setDiffEngine('vscode');
   }
 });
+
+it('batches hidden context and resumes from the nearest earlier checkpoint', () => {
+  const source = Array.from({ length: 800 }, (_, i) => `const n = ${i};`);
+  const parsed = parseUnifiedDiff(
+    ['@@ -0,0 +1,800 @@', ...source.map((line) => `+${line}`)].join('\n'),
+  );
+  const model = new FileDiffHighlighting({
+    parsed: () => parsed,
+    paths: () => ['file.ts'],
+    theme: () => 'dracula-official',
+  });
+  const mount = (index: number) => {
+    const ref = model.lineRef(parsed.hunks[0].lines[index], null);
+    ref({} as HTMLElement);
+    return () => ref(null);
+  };
+  const consume = (from: number, to: number, emit: boolean) => {
+    const task = nextSyntax(model);
+    expect(task.request).toMatchObject({
+      start: from,
+      lines: source.slice(from, to),
+      emit,
+    });
+    task.receive({ type: 'syntax', tokens: [] });
+  };
+
+  model.attach({ parentElement: {} } as HTMLDivElement);
+  try {
+    // The most recently mounted rows can precede the first request.
+    const unmountFar = mount(701);
+    const unmountNear = mount(295);
+    consume(0, 256, false);
+    consume(256, 288, false);
+    consume(288, 320, true);
+    unmountNear();
+    consume(320, 576, false);
+    consume(576, 672, false);
+    consume(672, 704, true);
+    unmountFar();
+    const unmountBack = mount(365);
+    consume(320, 352, false);
+    consume(352, 384, true);
+    unmountBack();
+    const unmountNext = mount(714);
+    consume(704, 736, true);
+    unmountNext();
+    expect(model.nextTask()).toBeUndefined();
+  } finally {
+    model.attach(null);
+  }
+});

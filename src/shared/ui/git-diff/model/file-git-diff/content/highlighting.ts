@@ -28,6 +28,9 @@ import type {
 import { restoreOldLines } from './restore-old-lines';
 
 const CHUNK = 32;
+const PREFIX_LINES = 8 * CHUNK;
+const PREFIX_CHARS = 16_384;
+const CHECKPOINTS = 32;
 const CACHE_LINES = 2048;
 let generation = 0;
 
@@ -127,7 +130,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
   private language?: SyntaxLanguage | null;
   @observableRef private accessor source: FileSyntaxSource | undefined;
   private patchPositions?: ReturnType<typeof indexPatchSyntax>;
-  private readonly cursors = new Map<string, number>();
+  private readonly checkpoints = new Map<string, number[]>();
   private readonly requests = new Map<
     DiffDisplayLine,
     DiffDisplayLine | null
@@ -274,7 +277,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
     this.language = language;
     this.source = source;
     this.generation = ++generation;
-    this.cursors.clear();
+    this.checkpoints.clear();
     this.syntax.clear();
     this.patchPositions = undefined;
     if (changed) this.words.clear();
@@ -359,17 +362,15 @@ export class FileDiffHighlighting implements DiffDecorationSource {
           : this.patchPosition(this.parsed, key);
       if (!position) continue;
       const { stream, index } = position;
-      const cursor = this.cursors.get(stream.id) ?? 0;
-      const start = cursor > index ? 0 : cursor;
-      const lines = stream.lines.slice(start, start + CHUNK);
-      const chunkKeys = lines.map((_, offset) => {
-        const index = start + offset;
-        if (!stream.patchLines) return index;
-        const line = stream.patchLines[index];
-        return line && this.syntaxKey(line) === line ? line : undefined;
-      });
-      const emit = chunkKeys.some(
-        (item) => item !== undefined && requestedKeys.has(item),
+      const offsets = this.checkpoints.get(stream.id) ?? [];
+      let start = 0;
+      for (const offset of offsets) {
+        if (offset <= index) start = Math.max(start, offset);
+      }
+      const { lines, chunkKeys, emit } = this.syntaxChunk(
+        stream,
+        start,
+        requestedKeys,
       );
       return {
         request: {
@@ -385,17 +386,52 @@ export class FileDiffHighlighting implements DiffDecorationSource {
           runInAction(() => {
             if (!this.root || gen !== this.generation) return;
             if (result.type !== 'syntax') {
-              this.cursors.delete(stream.id);
+              this.checkpoints.delete(stream.id);
               if (result.type === 'missing-state' && start) return;
               this.syntax.set(key, null);
               if (emit) this.storeSyntaxChunk(chunkKeys, []);
               return;
             }
-            this.cursors.set(stream.id, start + lines.length);
+            offsets.push(start + lines.length);
+            if (offsets.length > CHECKPOINTS) offsets.shift();
+            this.checkpoints.set(stream.id, offsets);
             if (emit) this.storeSyntaxChunk(chunkKeys, result.tokens);
           }),
       };
     }
+  }
+
+  private syntaxChunk(
+    stream: SyntaxStream,
+    start: number,
+    requested: ReadonlySet<SyntaxLineKey>,
+  ) {
+    const chunkKeys: (SyntaxLineKey | undefined)[] = [];
+    let emit = false;
+    let chars = 0;
+    const limit = Math.min(stream.lines.length, start + PREFIX_LINES);
+    // Batch hidden context, keeping visible rows in short, interruptible jobs.
+    for (let index = start; index < limit; index++) {
+      const line = stream.patchLines?.[index];
+      const key = !stream.patchLines
+        ? index
+        : line && this.syntaxKey(line) === line
+          ? line
+          : undefined;
+      if (key !== undefined && requested.has(key)) {
+        if (chunkKeys.length >= CHUNK) {
+          chunkKeys.length -= chunkKeys.length % CHUNK;
+          break;
+        }
+        emit = true;
+      }
+      chunkKeys.push(key);
+      chars += stream.lines[index].length;
+      if (chunkKeys.length % CHUNK === 0 && (emit || chars >= PREFIX_CHARS))
+        break;
+    }
+    const lines = stream.lines.slice(start, start + chunkKeys.length);
+    return { lines, chunkKeys, emit };
   }
 
   private storeSyntaxChunk(

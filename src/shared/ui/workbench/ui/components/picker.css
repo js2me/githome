@@ -1,8 +1,8 @@
-html:has(.workbench-picker[data-mobile]) {
+html[data-mobile-picker] {
   overscroll-behavior-x: contain;
 }
 
-html:has(.workbench-picker[data-mobile][data-expanded="true"]) {
+html[data-mobile-picker-open] {
   overflow: hidden;
 }
 

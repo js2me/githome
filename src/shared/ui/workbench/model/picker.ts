@@ -14,12 +14,23 @@ const rowSelector = '[data-workbench-row]';
 const optionSelector = 'button[data-workbench-option]:not(:disabled)';
 
 export class WorkbenchPickerModel {
-  readonly root = createRef<HTMLElement>();
+  readonly root = createRef<HTMLElement>({
+    onChange: (picker) => {
+      document.documentElement.toggleAttribute(
+        'data-mobile-picker',
+        !!picker && this.isMobile,
+      );
+    },
+  });
   readonly trigger = createRef<HTMLButtonElement>();
   readonly list = createRef<HTMLDivElement>();
   private focusOnOpen = false;
   readonly navigation = createRef<HTMLElement>({
     onChange: (nav) => {
+      document.documentElement.toggleAttribute(
+        'data-mobile-picker-open',
+        !!nav && this.isMobile,
+      );
       if (!nav || !this.focusOnOpen) return;
       this.focusOnOpen = false;
       this.focusCurrentTab(nav);

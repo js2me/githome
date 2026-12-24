@@ -86,7 +86,7 @@
     --workbench-footer-height: var(--app-safe-bottom);
   }
 
-  :root:has(.workbench-footer) {
+  :root[data-workbench-footer] {
     --workbench-header-height: var(--app-safe-top);
     --workbench-footer-height: calc(49px + var(--app-safe-bottom));
     scroll-padding-bottom: var(--workbench-footer-height);

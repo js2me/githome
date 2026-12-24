@@ -4,7 +4,8 @@ import { computeVSCodeInlineSegments } from '@/shared/lib/diff/engines/vscode-in
 import { syntaxHighlighter } from '../syntax-highlighter';
 import type { DiffDecorationRequest, DiffDecorationResponse } from './protocol';
 
-const grammars = new Map<string, { offset: number; state?: GrammarState }>();
+// Each stream ID includes the content generation, side and hunk.
+const grammars = new Map<string, GrammarState | undefined>();
 
 const run = async (
   request: DiffDecorationRequest,
@@ -21,26 +22,25 @@ const run = async (
       ),
     };
   }
-  const previous = grammars.get(request.id);
+  const previous = `${request.id}:${request.start}`;
   // An evicted grammar needs its prefix replayed, not a fresh grammar mid-hunk.
-  if (request.start && previous?.offset !== request.start)
+  if (request.start && !grammars.has(previous))
     return { type: 'missing-state' };
   const result = await syntaxHighlighter.tokenizeDiffChunk(
     request.lines,
     request.language,
     request.theme,
-    request.start ? previous?.state : undefined,
+    grammars.get(previous),
+    request.emit,
   );
-  grammars.delete(request.id);
-  grammars.set(request.id, {
-    offset: request.start + request.lines.length,
-    state: result.grammarState,
-  });
+  const next = `${request.id}:${request.start + request.lines.length}`;
+  grammars.delete(next);
+  grammars.set(next, result.grammarState);
   if (grammars.size > 128) {
     const first = grammars.keys().next();
     if (!first.done) grammars.delete(first.value);
   }
-  return { type: 'syntax', tokens: request.emit ? result.tokens : [] };
+  return { type: 'syntax', tokens: result.tokens };
 };
 
 const port = self as unknown as {

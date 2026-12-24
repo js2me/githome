@@ -253,7 +253,20 @@ try {
     tabs.filter(tab => tab.getClientRects().length)
       .map(tab => (tab.querySelector('.workbench-tab-title') ?? tab).textContent.trim()));
 
+  const checkPageScroll = async (mobile, open = false) => {
+    const state = await page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        footer: parseFloat(style.scrollPaddingBottom) > 0,
+        contained: style.overscrollBehaviorX === 'contain',
+        locked: style.overflowY === 'hidden',
+      };
+    });
+    assert.deepEqual(state, { footer: mobile, contained: mobile, locked: open });
+  };
+
   const checkMobileFooter = async () => {
+    await checkPageScroll(true);
     const layout = await page.$eval('footer.workbench-footer', footer => {
       const bounds = footer.getBoundingClientRect();
       const toolbar = footer.querySelector('.workbench-toolbar');
@@ -334,12 +347,14 @@ try {
     });
     await drawerOpen();
     await checkOpening();
+    await checkPageScroll(true, true);
     assert.equal(await workspaceExpanded(), true);
     assert.equal(await page.$eval('#mr-files-pane', pane => pane.dataset.mobileOpen), 'false');
     const checkClosing = await watchDrawerTransition(page, workspacePopup);
     await drag(130, 190, 115, 4);
     await drawerHidden();
     await checkClosing();
+    await checkPageScroll(true);
     assert.ok(await atBottomOrigin());
     assert.equal(await workspaceExpanded(), false);
     assert.equal(page.url(), url(reviewPath, 'alpha'));
@@ -1057,6 +1072,7 @@ try {
   stage = 'keep the project sidebar on the left in a narrow desktop window';
   await page.setViewport({ width: 390, height: 844 });
   await page.waitForSelector('.workbench-header');
+  await checkPageScroll(false);
   await assertProjectSidebar(page, 'left');
   await page.click(settingsTrigger);
   await page.waitForSelector('dialog[open] #settings-appearance');

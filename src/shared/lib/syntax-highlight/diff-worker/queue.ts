@@ -21,6 +21,7 @@ interface Job {
 
 const REQUEST_TIMEOUT_MS = 4_000;
 const INPUT_IDLE_MS = 120;
+const SCROLL_IDLE_MS = 48;
 const sources = new Set<DiffDecorationSource>();
 let worker: Worker | undefined;
 let pending: Job | undefined;
@@ -31,6 +32,11 @@ let completed: { job: Job; result: DiffDecorationResponse } | undefined;
 // Keep worker results out of React's rendering path during scrolling and typing.
 export const deferDiffDecoration = () => {
   resumeAt = performance.now() + INPUT_IDLE_MS;
+};
+
+// A scroll triggered by the editor must not shorten the typing pause.
+export const deferDiffDecorationForScroll = () => {
+  resumeAt = Math.max(resumeAt, performance.now() + SCROLL_IDLE_MS);
 };
 
 const complete = (job: Job, result?: DiffDecorationResponse) => {
