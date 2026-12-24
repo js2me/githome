@@ -9,8 +9,10 @@ import {
 import {
   batch,
   createComputed,
+  createRenderEffect,
   createSignal,
   onCleanup,
+  onMount,
   untrack,
 } from 'solid-js';
 import {
@@ -27,6 +29,24 @@ export function VirtualizedDiffBody({ file }: { file: FileGitDiff }) {
   const { navigation, rows } = file;
   const [items, setItems] = createSignal<VirtualItem[]>([]);
   const [height, setHeight] = createSignal(0);
+  const attachViewport = (element: HTMLDivElement) => {
+    bindElement(element, () => navigation.getViewportRef(virtualizer));
+    onMount(() => {
+      const scroll = element.closest<HTMLElement>('.git-diff-body-scroll');
+      if (!scroll || !CSS.supports('contain-intrinsic-block-size', '1px'))
+        return;
+      // The virtualizer already knows the height. Contain layout at the
+      // scroller so wide rows still contribute to its horizontal overflow.
+      scroll.style.contain = 'size layout';
+      createRenderEffect(() => {
+        scroll.style.containIntrinsicBlockSize = `${height()}px`;
+      });
+      onCleanup(() => {
+        scroll.style.contain = '';
+        scroll.style.containIntrinsicBlockSize = '';
+      });
+    });
+  };
   const sync = (instance: Virtualizer<Window, HTMLDivElement>) => {
     instance._willUpdate();
     batch(() => {
@@ -73,12 +93,7 @@ export function VirtualizedDiffBody({ file }: { file: FileGitDiff }) {
   });
 
   return (
-    <div
-      ref={(element) =>
-        bindElement(element, () => navigation.getViewportRef(virtualizer))
-      }
-      class="diff-viewport git-diff-rows w-full"
-    >
+    <div ref={attachViewport} class="diff-viewport git-diff-rows w-full">
       <div
         ref={(element) =>
           bindElement(element, () =>

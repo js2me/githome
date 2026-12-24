@@ -4033,6 +4033,7 @@ try {
   };
   const inspect = () => page.$eval(thread, el => {
     const viewport = el.closest('.git-diff-body-scroll');
+    const rows = viewport.querySelector('.git-diff-virtual-rows');
     const bounds = viewport.getBoundingClientRect();
     const rect = el.getBoundingClientRect();
     const markdown = el.querySelector('.gitlab-markdown');
@@ -4041,6 +4042,8 @@ try {
       rect: button.getBoundingClientRect(),
     }));
     return {
+      viewportHeight: viewport.clientHeight,
+      virtualHeight: rows?.getBoundingClientRect().height,
       codeOverflows: viewport.scrollWidth > viewport.clientWidth + 500,
       codeFits: viewport.scrollWidth <= viewport.clientWidth + 1,
       threadFits: rect.left >= bounds.left - 1 && rect.right <= Math.min(bounds.right, innerWidth) + 1,
@@ -4074,6 +4077,10 @@ try {
       await page.$eval(scroll, (el, left) => { el.scrollLeft = left; }, offset);
       await sleep(80);
       const result = await inspect();
+      if (iid === 159 && offset === 0) {
+        check(`virtualized diff fits above the horizontal scrollbar at ${width}px`,
+          Math.abs(result.viewportHeight - result.virtualHeight) <= 1, JSON.stringify(result));
+      }
       check(`inline discussion !${iid} fits at ${width}px after scrolling ${offset}px`,
         result.codeOverflows && result.threadFits && result.markdownFits &&
         expected.every(label => result.visibleButtons.includes(label)), JSON.stringify(result));
@@ -4092,6 +4099,10 @@ try {
 
     await setCodeWrap(true);
     const wrapped = await inspect();
+    if (iid === 159) {
+      check(`virtualized diff height follows wrapped rows at ${width}px`,
+        Math.abs(wrapped.viewportHeight - wrapped.virtualHeight) <= 1, JSON.stringify(wrapped));
+    }
     check(`global setting wraps diff !${iid} and keeps discussions in view at ${width}px`,
       wrapped.codeFits && wrapped.threadFits && wrapped.markdownFits &&
       expected.every(label => wrapped.visibleButtons.includes(label)), JSON.stringify(wrapped));
