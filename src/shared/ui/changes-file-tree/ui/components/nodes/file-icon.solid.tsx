@@ -1,4 +1,3 @@
-/** @jsxImportSource solid-js */
 import { createMemo, Show } from 'solid-js';
 import {
   getFileTypeIconUrl,

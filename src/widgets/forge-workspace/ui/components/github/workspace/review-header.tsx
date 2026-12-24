@@ -1,4 +1,3 @@
-import { observer } from 'mobx-react-lite';
 import type { ForgePullRequest } from '@/shared/api/forge/contracts';
 import { cn } from '@/shared/lib/cn';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
@@ -7,38 +6,37 @@ import { RequestHeader } from '@/widgets/request-review/ui/components/header/req
 import type { ForgeWorkspaceVM } from '../../../../model/vm';
 import { GithubManagePullRequest } from '../pull-request/manage';
 import { GithubReactions } from '../pull-request/reactions';
-
-export const GithubReviewHeader = observer(
-  ({
-    model,
-    request,
-  }: {
-    model: ForgeWorkspaceVM;
-    request: ForgePullRequest;
-  }) => (
+export const GithubReviewHeader = (_props: {
+  model: ForgeWorkspaceVM;
+  request: ForgePullRequest;
+}) => {
+  const model = _props.model;
+  return (
     <RequestHeader
       provider="GitHub"
       mergeRequest={{
-        iid: request.number,
-        title: request.title,
-        state: request.state === 'open' ? 'opened' : request.state,
-        web_url: parseWebUrl(request.webUrl)?.href,
-        draft: request.draft,
-        source_branch: request.sourceBranch,
-        target_branch: request.targetBranch,
-        created_at: request.createdAt,
-        assignees: request.assignees,
-        has_conflicts: request.mergeable === false,
-        merge_status: request.mergeable === true ? 'can_be_merged' : undefined,
-        author: request.author && {
-          ...request.author,
-          avatar_url: request.author.avatarUrl,
+        iid: _props.request.number,
+        title: _props.request.title,
+        state:
+          _props.request.state === 'open' ? 'opened' : _props.request.state,
+        web_url: parseWebUrl(_props.request.webUrl)?.href,
+        draft: _props.request.draft,
+        source_branch: _props.request.sourceBranch,
+        target_branch: _props.request.targetBranch,
+        created_at: _props.request.createdAt,
+        assignees: _props.request.assignees,
+        has_conflicts: _props.request.mergeable === false,
+        merge_status:
+          _props.request.mergeable === true ? 'can_be_merged' : undefined,
+        author: _props.request.author && {
+          ..._props.request.author,
+          avatar_url: _props.request.author.avatarUrl,
         },
       }}
       projectPath={
         model.repository && (
           <button
-            className={cn(repositoryLinkClass, 'cursor-pointer')}
+            class={cn(repositoryLinkClass, 'cursor-pointer')}
             title={model.repository}
             type="button"
             onClick={() =>
@@ -55,5 +53,5 @@ export const GithubReviewHeader = observer(
       }
       reactions={<GithubReactions model={model.githubReview.metadata} />}
     />
-  ),
-);
+  );
+};

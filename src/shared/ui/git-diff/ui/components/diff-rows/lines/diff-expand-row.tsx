@@ -1,5 +1,4 @@
-import { ArrowDownToLine, ArrowUpToLine } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
+import { mergeProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import type {
   DiffExpandGap,
@@ -10,66 +9,75 @@ import {
   getChunkExpandTooltip,
   getExpandBarLabel,
 } from '@/shared/lib/diff/expand-diff-context';
+import { derived } from '@/shared/lib/solid/dom';
+import { ArrowDownToLine, ArrowUpToLine } from '@/shared/lib/solid/icons';
 import { diffGridClassName } from '../grid-class';
 import { ExpandIconButton } from './expand-icon-button';
-
-export const DiffExpandRow = observer(
-  ({
-    gap,
-    expandState,
-    isLoading,
-    onExpand,
-    hunkHeader,
-    split = false,
-  }: {
-    gap: DiffExpandGap;
-    expandState: DiffExpandState;
-    isLoading: boolean;
-    onExpand: (gap: DiffExpandGap, mode: DiffExpandMode) => void;
-    hunkHeader?: string;
-    split?: boolean;
-  }) => {
-    const isBetweenGap = gap.id.startsWith('between:');
-    const showUp = gap.direction === 'up' || isBetweenGap;
-    const showDown = gap.direction === 'down' || isBetweenGap;
-
-    return (
-      <div
-        className={cn(
-          diffGridClassName,
-          'git-diff-expand-row',
-          hunkHeader && 'git-diff-expand-row--collapsed-hunk',
-          split && 'git-diff-expand-row--split',
+export const DiffExpandRow = (_props: {
+  gap: DiffExpandGap;
+  expandState: DiffExpandState;
+  isLoading: boolean;
+  onExpand: (gap: DiffExpandGap, mode: DiffExpandMode) => void;
+  hunkHeader?: string;
+  split?: boolean;
+}) => {
+  const _values = mergeProps(
+    {
+      split: false,
+    },
+    _props,
+  );
+  const isBetweenGap = derived(() => _values.gap.id.startsWith('between:'));
+  const showUp = derived(
+    () => _values.gap.direction === 'up' || isBetweenGap.value,
+  );
+  const showDown = derived(
+    () => _values.gap.direction === 'down' || isBetweenGap.value,
+  );
+  return (
+    <div
+      class={cn(
+        diffGridClassName,
+        'git-diff-expand-row',
+        _values.hunkHeader && 'git-diff-expand-row--collapsed-hunk',
+        _values.split && 'git-diff-expand-row--split',
+      )}
+    >
+      <div class="git-diff-expand-gutter">
+        {showDown.value && (
+          <ExpandIconButton
+            title={getChunkExpandTooltip(
+              'down',
+              _values.expandState,
+              _values.gap,
+            )}
+            isLoading={_values.isLoading}
+            onClick={() => _values.onExpand(_values.gap, 'chunk-down')}
+          >
+            <ArrowDownToLine />
+          </ExpandIconButton>
         )}
-      >
-        <div className="git-diff-expand-gutter">
-          {showDown && (
-            <ExpandIconButton
-              title={getChunkExpandTooltip('down', expandState, gap)}
-              isLoading={isLoading}
-              onClick={() => onExpand(gap, 'chunk-down')}
-            >
-              <ArrowDownToLine />
-            </ExpandIconButton>
-          )}
-          {showUp && (
-            <ExpandIconButton
-              title={getChunkExpandTooltip('up', expandState, gap)}
-              isLoading={isLoading}
-              onClick={() => onExpand(gap, 'chunk-up')}
-            >
-              <ArrowUpToLine />
-            </ExpandIconButton>
-          )}
-        </div>
-        {hunkHeader ? (
-          <div className="git-diff-expand-hunk">{hunkHeader}</div>
-        ) : (
-          <div className="git-diff-expand-label">
-            {getExpandBarLabel(gap, expandState)}
-          </div>
+        {showUp.value && (
+          <ExpandIconButton
+            title={getChunkExpandTooltip(
+              'up',
+              _values.expandState,
+              _values.gap,
+            )}
+            isLoading={_values.isLoading}
+            onClick={() => _values.onExpand(_values.gap, 'chunk-up')}
+          >
+            <ArrowUpToLine />
+          </ExpandIconButton>
         )}
       </div>
-    );
-  },
-);
+      {_values.hunkHeader ? (
+        <div class="git-diff-expand-hunk">{_values.hunkHeader}</div>
+      ) : (
+        <div class="git-diff-expand-label">
+          {getExpandBarLabel(_values.gap, _values.expandState)}
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,6 +1,6 @@
 import { actionBound, computed, observable, reaction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
-import type { ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import { createRef } from 'yummies/mobx';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import type { PipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
@@ -36,9 +36,7 @@ import {
 } from './graph/graph-layout';
 import type { JobLogSource } from './job-log';
 import { RelatedPipelineRun } from './related-run';
-
 export type PipelineDetailsTab = 'pipeline' | 'jobs' | 'failed' | 'tests';
-
 interface PipelineDetailsDialogProps {
   projectId?: number;
   jobLogSource?: JobLogSource;
@@ -46,15 +44,23 @@ interface PipelineDetailsDialogProps {
   pipelineId: number;
   linkedJobId?: number;
   onLinkedJobClose?: () => void;
-  pipeline?: { status?: string; ref?: string; web_url?: string; sha?: string };
+  pipeline?: {
+    status?: string;
+    ref?: string;
+    web_url?: string;
+    sha?: string;
+  };
   kindLabel?: string;
-  manager?: { heading: string; history: ReactNode };
+  manager?: {
+    heading: string;
+    history: JSX.Element;
+  };
   jobs: readonly GitLabJobDC[];
   loading: boolean;
   error?: string | null;
-  description?: ReactNode;
-  actions?: ReactNode;
-  moreJobs?: ReactNode;
+  description?: JSX.Element;
+  actions?: JSX.Element;
+  moreJobs?: JSX.Element;
   jobControls?: {
     allowStatusFallback?: boolean;
     blocked?: boolean;
@@ -65,7 +71,6 @@ interface PipelineDetailsDialogProps {
   refreshing: boolean;
   onClose: () => void;
 }
-
 export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   private managerTrigger?: HTMLElement;
   readonly dialog = createRef<HTMLDialogElement>({
@@ -95,8 +100,12 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   readonly jobDialog = createRef<HTMLDialogElement>({
     onSet: (dialog) => {
       dialog.showModal();
-      if (!this.focusJobFilter(this.jobLogFilter.current))
-        this.jobCloseButton.current?.focus({ preventScroll: true });
+      // Solid attaches the dialog ref before the controls inside it.
+      queueMicrotask(() => {
+        if (!dialog.open || this.jobDialog.current !== dialog) return;
+        if (!this.focusJobFilter(this.jobLogFilter.current))
+          this.jobCloseButton.current?.focus({ preventScroll: true });
+      });
     },
   });
   readonly clipboard = new ClipboardFeedback(this.unmountSignal);
@@ -106,77 +115,91 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   readonly jobHistory;
   readonly related: RelatedPipelineRun;
   readonly backgroundPlays: BackgroundJobPlays;
-  @observable private accessor selectedJobId: number | null = null;
-  @observable private accessor selectedAttemptId: number | null = null;
-  @observable accessor tab: PipelineDetailsTab = 'pipeline';
-  @observable accessor graphView: 'stage' | 'dependencies' = 'stage';
-  @observable accessor showDependencies = false;
-  @observable accessor jobSearch = '';
-  @observable accessor jobStatus = '';
-
-  @computed get pipelineId() {
+  @observable
+  private accessor selectedJobId: number | null = null;
+  @observable
+  private accessor selectedAttemptId: number | null = null;
+  @observable
+  accessor tab: PipelineDetailsTab = 'pipeline';
+  @observable
+  accessor graphView: 'stage' | 'dependencies' = 'stage';
+  @observable
+  accessor showDependencies = false;
+  @observable
+  accessor jobSearch = '';
+  @observable
+  accessor jobStatus = '';
+  @computed
+  get pipelineId() {
     return this.related.target?.id ?? this.payload.pipelineId;
   }
-
-  @computed get projectId() {
+  @computed
+  get projectId() {
     return this.related.target
       ? this.related.projectId
       : this.payload.projectId;
   }
-
-  @computed get projectPath() {
+  @computed
+  get projectPath() {
     return this.related.target
       ? this.related.projectPath
       : this.payload.projectPath;
   }
-
-  @computed get pipeline() {
+  @computed
+  get pipeline() {
     return this.related.target ? this.related.pipeline : this.payload.pipeline;
   }
-
-  @computed get runKey() {
+  @computed
+  get runKey() {
     return `${this.globals.stores.settings.activeId}/${this.projectId}/${this.pipelineId}`;
   }
-
-  @computed get jobs(): readonly GitLabJobDC[] {
+  @computed
+  get jobs(): readonly GitLabJobDC[] {
     const jobs = this.related.target ? this.related.jobs : this.payload.jobs;
     return mergePipelineGraphJobs(jobs, this.graphMetadata.data);
   }
-
-  @computed get allJobs() {
+  @computed
+  get allJobs() {
     return mergePipelineJobHistory(this.jobs, this.jobHistory.data ?? []);
   }
-
-  @computed get upstream() {
+  @computed
+  get upstream() {
     return this.graphMetadata.data?.upstream;
   }
-
-  @computed get downstream() {
+  @computed
+  get downstream() {
     return this.jobs.flatMap(({ name, downstream_pipeline }) =>
-      downstream_pipeline ? [{ name, pipeline: downstream_pipeline }] : [],
+      downstream_pipeline
+        ? [
+            {
+              name,
+              pipeline: downstream_pipeline,
+            },
+          ]
+        : [],
     );
   }
-
-  @computed get failedJobs() {
+  @computed
+  get failedJobs() {
     return this.jobs.filter(
       ({ status, kind }) =>
         status === 'failed' && (kind == null || kind === 'build'),
     );
   }
-
-  @computed get jobFixPrompt() {
+  @computed
+  get jobFixPrompt() {
     if (this.failedJobs.length !== 1) return undefined;
     const [job] = this.failedJobs;
     const prompt = `Fix the failing CI job "${job.name}". Run relevant local checks, then commit only the fix and push it to the remote source branch for this CI run. Confirm the push succeeded, or report what blocked it.`;
     const url = job.web_url || this.pipeline?.web_url;
     return url ? `${prompt}\n${url}` : `${prompt} (Job #${job.id})`;
   }
-
-  @computed get jobsCount() {
+  @computed
+  get jobsCount() {
     return this.graphMetadata.data?.totalJobs ?? this.allJobs.length;
   }
-
-  @computed private get shouldLoadJobHistory() {
+  @computed
+  private get shouldLoadJobHistory() {
     return (
       this.tab === 'jobs' ||
       this.selectedJobId !== null ||
@@ -184,14 +207,14 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
         this.graphMetadata.data?.totalJobs == null)
     );
   }
-
-  @computed get tabJobs() {
+  @computed
+  get tabJobs() {
     if (this.tab === 'jobs') return this.allJobs;
     if (this.tab === 'failed') return this.failedJobs;
     return this.jobs;
   }
-
-  @computed get jobControls(): PipelineDetailsDialogProps['jobControls'] {
+  @computed
+  get jobControls(): PipelineDetailsDialogProps['jobControls'] {
     if (this.related.target)
       return {
         allowStatusFallback: this.related.canManage,
@@ -200,10 +223,15 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
         run: this.runJobs,
       };
     const { jobControls } = this.payload;
-    return jobControls && { ...jobControls, run: this.runJobs };
+    return (
+      jobControls && {
+        ...jobControls,
+        run: this.runJobs,
+      }
+    );
   }
-
-  @computed private get playTarget() {
+  @computed
+  private get playTarget() {
     const settings = this.globals.stores.settings;
     const connection = settings.activeConnection;
     if (!connection || !this.projectId || !this.projectPath) return null;
@@ -215,8 +243,8 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
       currentConnection: () => settings.activeConnection,
     };
   }
-
-  @computed get scheduledPlayError() {
+  @computed
+  get scheduledPlayError() {
     if (!this.playTarget) return null;
     if (hasBackgroundPlays) return this.backgroundPlays.error(this.playTarget);
     const scope = playScope(this.playTarget);
@@ -227,7 +255,6 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
       .filter(Boolean)
       .join('\n');
   }
-
   playSchedule(job: GitLabJobDC) {
     const target = this.playTarget;
     if (!target) return;
@@ -264,7 +291,6 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
           : scheduledJobPlays.add(target, job),
     };
   }
-
   @actionBound
   async runJobs(jobs: readonly GitLabJobDC[]) {
     const key = this.runKey;
@@ -296,23 +322,20 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
         void this.jobHistory.refetch();
     }
   }
-
-  @computed get hasPipelineGraph() {
+  @computed
+  get hasPipelineGraph() {
     return Boolean(this.jobs.length || this.upstream || this.downstream.length);
   }
-
   @computed
   get jobStatuses() {
     const statuses = new Set(this.tabJobs.map(({ status }) => status));
     if (this.jobStatus) statuses.add(this.jobStatus);
     return [...statuses];
   }
-
   @computed
   get hasJobFilter() {
     return Boolean(this.jobSearch.trim() || this.jobStatus);
   }
-
   @computed
   get visibleJobs() {
     const term = this.jobSearch.trim().toLowerCase();
@@ -324,17 +347,14 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
           job.stage.toLowerCase().includes(term)),
     );
   }
-
   @actionBound
   setJobSearch(value: string) {
     this.jobSearch = value;
   }
-
   @actionBound
   setJobStatus(value: string) {
     this.jobStatus = value;
   }
-
   @actionBound
   selectTab(tab: PipelineDetailsTab) {
     this.clearJobSelection();
@@ -342,36 +362,32 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
     this.jobStatus = '';
     this.tab = tab;
   }
-
   @actionBound
   selectGraphView(view: 'stage' | 'dependencies') {
     this.graphView = view;
   }
-
   @actionBound
   setShowDependencies(show: boolean) {
     this.showDependencies = show;
   }
-
   @actionBound
   openRelated(relation: GitLabPipelineRelationDC) {
     this.related.open(relation, this.payload.pipelineId);
   }
-
   @actionBound
   private resetRunState() {
     this.selectTab('pipeline');
     this.graphView = 'stage';
     this.clipboard.reset();
-    this.contents.current?.scrollTo({ top: 0 });
+    this.contents.current?.scrollTo({
+      top: 0,
+    });
   }
-
   @actionBound
   copyPipelineLink() {
     const url = this.pipeline?.web_url;
     if (url) return this.clipboard.copy(() => url);
   }
-
   constructor(
     globals: Globals,
     params: ViewModelParams<PipelineDetailsDialogProps>,
@@ -387,7 +403,10 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
       abortSignal: this.unmountSignal,
       params: () =>
         this.projectPath
-          ? { projectPath: this.projectPath, pipelineId: this.pipelineId }
+          ? {
+              projectPath: this.projectPath,
+              pipelineId: this.pipelineId,
+            }
           : false,
       queryOptions: {
         refetchInterval: () => {
@@ -401,7 +420,10 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
       abortSignal: this.unmountSignal,
       params: () =>
         this.projectPath && this.shouldLoadJobHistory
-          ? { projectPath: this.projectPath, pipelineId: this.pipelineId }
+          ? {
+              projectPath: this.projectPath,
+              pipelineId: this.pipelineId,
+            }
           : false,
       queryOptions: {
         refetchInterval: () =>
@@ -418,7 +440,10 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
         return this.projectPath &&
           (this.graphMetadata.error ||
             this.graphMetadata.data?.stageOrder.length === 0)
-          ? { projectPath: this.projectPath, pipelineId: this.pipelineId }
+          ? {
+              projectPath: this.projectPath,
+              pipelineId: this.pipelineId,
+            }
           : false;
       },
     });
@@ -428,21 +453,22 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
       params: () =>
         this.projectId == null
           ? false
-          : { projectId: this.projectId, pipelineId: this.pipelineId },
+          : {
+              projectId: this.projectId,
+              pipelineId: this.pipelineId,
+            },
       queryOptions: {
         refetchInterval: () =>
           isPipelineActive(this.pipeline?.status ?? '') ? 5000 : false,
       },
     });
   }
-
   @computed
   get openedJob() {
     const selectedId = this.selectedJobId;
     if (selectedId === null) return undefined;
     return this.allJobs.find(({ id }) => id === selectedId);
   }
-
   @computed
   get jobAttempts() {
     const job = this.openedJob;
@@ -460,7 +486,6 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
         (attempt.kind ?? 'build') === (job.kind ?? 'build'),
     );
   }
-
   @computed
   get selectedJob() {
     return (
@@ -468,43 +493,40 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
       this.openedJob
     );
   }
-
   @actionBound
   selectJobAttempt(id: number) {
     this.selectedAttemptId = id;
   }
-
   @actionBound
   openJob(id: number, trigger: HTMLButtonElement) {
-    trigger.focus({ preventScroll: true });
+    trigger.focus({
+      preventScroll: true,
+    });
     this.selectedAttemptId = null;
     this.selectedJobId = id;
   }
-
   @actionBound
   clearJobSelection() {
     this.selectedJobId = null;
     this.selectedAttemptId = null;
   }
-
   @actionBound
   handleJobClose() {
     this.clearJobSelection();
     this.payload.onLinkedJobClose?.();
   }
-
   closeJob = () => this.jobDialog.current?.close();
-
   private focusJobFilter(input: HTMLInputElement | null) {
     if (
       !input ||
       input.ownerDocument.defaultView?.matchMedia('(pointer: coarse)').matches
     )
       return false;
-    input.focus({ preventScroll: true });
+    input.focus({
+      preventScroll: true,
+    });
     return true;
   }
-
   @actionBound
   refresh() {
     if (this.related.target) this.related.refresh();
@@ -519,14 +541,12 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
         pipelineId: this.pipelineId,
       });
   }
-
   @actionBound
   async runRelatedPipelineAction() {
     const key = this.runKey;
     await this.related.runPipelineAction();
     if (this.runKey === key) this.refresh();
   }
-
   refreshGraph() {
     if (!this.projectPath) return;
     if (
@@ -536,20 +556,19 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
       void this.stageOrder.refetch();
     return this.graphMetadata.refetch();
   }
-
   close = () => this.dialog.current?.close();
-
   handleClose = () => {
     const dialog = this.dialog.current;
     if (!dialog || dialog.open) return;
     if (this.payload.manager) {
       // Native focus restoration happens before the workbench stops being inert.
       delete dialog.ownerDocument.body.dataset.pipelineManagerOpen;
-      this.managerTrigger?.focus({ preventScroll: true });
+      this.managerTrigger?.focus({
+        preventScroll: true,
+      });
     }
     this.payload.onClose();
   };
-
   @computed
   get stages() {
     return groupPipelineStages(
@@ -560,22 +579,21 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
       getLocale(),
     );
   }
-
   @computed
   get visibleJobIds() {
     return new Set(this.visibleJobs.map(({ id }) => id));
   }
-
   @computed
   get dependencyLayout() {
     return pipelineDependencyLayout(this.stages);
   }
-
   willMount() {
     reaction(
       () => `${this.payload.projectId}/${this.payload.pipelineId}`,
       this.related.reset,
-      { signal: this.unmountSignal },
+      {
+        signal: this.unmountSignal,
+      },
     );
     reaction(() => this.runKey, this.resetRunState, {
       signal: this.unmountSignal,
@@ -586,9 +604,14 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
         if (!dialog) return;
         if (this.payload.manager) dialog.show();
         else dialog.showModal();
-        this.closeButton.current?.focus({ preventScroll: true });
+        this.closeButton.current?.focus({
+          preventScroll: true,
+        });
       },
-      { fireImmediately: true, signal: this.unmountSignal },
+      {
+        fireImmediately: true,
+        signal: this.unmountSignal,
+      },
     );
     reaction(
       () => this.payload.linkedJobId,
@@ -597,7 +620,10 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
         this.selectedJobId = id ?? null;
         this.selectedAttemptId = id ?? null;
       },
-      { fireImmediately: true, signal: this.unmountSignal },
+      {
+        fireImmediately: true,
+        signal: this.unmountSignal,
+      },
     );
     if (this.payload.manager && !('closedBy' in HTMLDialogElement.prototype)) {
       document.addEventListener(
@@ -613,7 +639,9 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
             this.close();
           }
         },
-        { signal: this.unmountSignal },
+        {
+          signal: this.unmountSignal,
+        },
       );
     }
   }

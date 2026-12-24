@@ -1,4 +1,4 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import {
   addIssueTodo,
   deleteIssue,
@@ -6,145 +6,152 @@ import {
   updateIssue,
 } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
 import { IssueActionsVM } from '../../../model/detail/issue-actions';
 import { IssueError } from '../issue-error';
 import { IssueTransferForm } from './issue-transfer-form';
-
-export const IssueActions = withPropsViewModel(
-  IssueActionsVM,
-  ({ model, scope, target, issue, onEdit, editing, reload }) => {
-    const { action, todoAdded, setTodoAdded } = model;
-    const { connection, workspace } = scope;
-    const canEdit = issue.user?.can_edit !== false;
-    const blocked = editing || action.pending;
-
-    return (
-      <div className="space-y-2 pt-2">
-        <div className="flex flex-wrap gap-2">
-          {canEdit && (
-            <>
-              <button
-                type="button"
-                className="glass-control issue-button"
-                disabled={blocked}
-                onClick={onEdit}
-              >
-                {t('review.edit')}
-              </button>
-              <button
-                type="button"
-                className="glass-control issue-button"
-                disabled={blocked}
-                onClick={() => {
-                  void action.run(
-                    () =>
-                      updateIssue(connection, target, {
-                        state_event:
-                          issue.state === 'opened' ? 'close' : 'reopen',
-                      }),
-                    reload,
-                  );
-                }}
-              >
-                {t(
-                  issue.state === 'opened'
-                    ? 'issues.closeIssue'
-                    : 'issues.reopen',
-                )}
-              </button>
-            </>
-          )}
-          {issue.subscribed !== undefined && (
+export const IssueActions = withPropsViewModel(IssueActionsVM, (_props) => {
+  const model = _props.model;
+  const canEdit = derived(() => _props.issue.user?.can_edit !== false);
+  const blocked = derived(() => _props.editing || model.action.pending);
+  return (
+    <div class="space-y-2 pt-2">
+      <div class="flex flex-wrap gap-2">
+        {canEdit.value && (
+          <>
             <button
               type="button"
-              className="glass-control issue-button"
-              disabled={action.pending}
+              class="glass-control issue-button"
+              disabled={blocked.value}
+              onClick={_props.onEdit}
+            >
+              {t('review.edit')}
+            </button>
+            <button
+              type="button"
+              class="glass-control issue-button"
+              disabled={blocked.value}
               onClick={() => {
-                void action.run(
+                void model.action.run(
                   () =>
-                    setIssueSubscription(connection, target, !issue.subscribed),
-                  reload,
+                    updateIssue(_props.scope.connection, _props.target, {
+                      state_event:
+                        _props.issue.state === 'opened' ? 'close' : 'reopen',
+                    }),
+                  _props.reload,
                 );
               }}
             >
-              {t(issue.subscribed ? 'issues.unsubscribe' : 'issues.subscribe')}
+              {t(
+                _props.issue.state === 'opened'
+                  ? 'issues.closeIssue'
+                  : 'issues.reopen',
+              )}
             </button>
-          )}
+          </>
+        )}
+        {_props.issue.subscribed !== undefined && (
           <button
             type="button"
-            className="glass-control issue-button"
-            disabled={action.pending || todoAdded}
+            class="glass-control issue-button"
+            disabled={model.action.pending}
             onClick={() => {
-              void action.run(
-                () => addIssueTodo(connection, target),
-                () => setTodoAdded(true),
+              void model.action.run(
+                () =>
+                  setIssueSubscription(
+                    _props.scope.connection,
+                    _props.target,
+                    !_props.issue.subscribed,
+                  ),
+                _props.reload,
               );
             }}
           >
-            {t(todoAdded ? 'issues.todoAdded' : 'issues.todo')}
+            {t(
+              _props.issue.subscribed
+                ? 'issues.unsubscribe'
+                : 'issues.subscribe',
+            )}
           </button>
-        </div>
-        {!editing && (
-          <details>
-            <summary className="cursor-pointer text-fg-muted text-sm">
-              {t('issues.moreActions')}
-            </summary>
-            <div className="mt-2 space-y-2">
-              {canEdit && (
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="glass-control issue-button"
-                    disabled={action.pending}
-                    onClick={() => {
-                      void action.run(
-                        () =>
-                          updateIssue(connection, target, {
-                            discussion_locked: !issue.discussion_locked,
-                          }),
-                        reload,
-                      );
-                    }}
-                  >
-                    {t(
-                      issue.discussion_locked ? 'issues.unlock' : 'issues.lock',
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    className="glass-control issue-button text-red-600 dark:text-red-400"
-                    disabled={action.pending}
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          t('issues.confirmDelete', { iid: issue.iid }),
-                        )
-                      )
-                        return;
-                      void action.run(
-                        () => deleteIssue(connection, target),
-                        () =>
-                          workspace.navigation.issues.remove(
-                            target.projectId,
-                            target.issueIid,
-                          ),
-                      );
-                    }}
-                  >
-                    {t('review.delete')}
-                  </button>
-                </div>
-              )}
-              <IssueTransferForm
-                scope={scope}
-                target={target}
-                canMove={canEdit}
-              />
-            </div>
-          </details>
         )}
-        <IssueError error={action.error} />
+        <button
+          type="button"
+          class="glass-control issue-button"
+          disabled={model.action.pending || model.todoAdded}
+          onClick={() => {
+            void model.action.run(
+              () => addIssueTodo(_props.scope.connection, _props.target),
+              () => model.setTodoAdded(true),
+            );
+          }}
+        >
+          {t(model.todoAdded ? 'issues.todoAdded' : 'issues.todo')}
+        </button>
       </div>
-    );
-  },
-);
+      {!_props.editing && (
+        <details>
+          <summary class="cursor-pointer text-fg-muted text-sm">
+            {t('issues.moreActions')}
+          </summary>
+          <div class="mt-2 space-y-2">
+            {canEdit.value && (
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="glass-control issue-button"
+                  disabled={model.action.pending}
+                  onClick={() => {
+                    void model.action.run(
+                      () =>
+                        updateIssue(_props.scope.connection, _props.target, {
+                          discussion_locked: !_props.issue.discussion_locked,
+                        }),
+                      _props.reload,
+                    );
+                  }}
+                >
+                  {t(
+                    _props.issue.discussion_locked
+                      ? 'issues.unlock'
+                      : 'issues.lock',
+                  )}
+                </button>
+                <button
+                  type="button"
+                  class="glass-control issue-button text-red-600 dark:text-red-400"
+                  disabled={model.action.pending}
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        t('issues.confirmDelete', {
+                          iid: _props.issue.iid,
+                        }),
+                      )
+                    )
+                      return;
+                    void model.action.run(
+                      () => deleteIssue(_props.scope.connection, _props.target),
+                      () =>
+                        _props.scope.workspace.navigation.issues.remove(
+                          _props.target.projectId,
+                          _props.target.issueIid,
+                        ),
+                    );
+                  }}
+                >
+                  {t('review.delete')}
+                </button>
+              </div>
+            )}
+            <IssueTransferForm
+              scope={_props.scope}
+              target={_props.target}
+              canMove={canEdit.value}
+            />
+          </div>
+        </details>
+      )}
+      <IssueError error={model.action.error} />
+    </div>
+  );
+});

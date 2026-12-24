@@ -1,4 +1,10 @@
-import { createContext, useContext, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  createRenderEffect,
+  createSignal,
+  onCleanup,
+  useContext,
+} from 'solid-js';
 import type { DiffSearchVM } from '../../../model/diff-search';
 import { EMPTY_ROW_HIGHLIGHT } from '../../../model/search-highlights';
 
@@ -18,22 +24,20 @@ export const useDiffSearchRegistration = () => {
 export const useDiffSearchRegistrationOptional = () =>
   useContext(DiffSearchContext);
 
-const noSubscription = () => () => {};
-
-export const useRowSearchHighlight = (rowId?: string) => {
+export const useRowSearchHighlight = (row: () => string | undefined) => {
   const store = useContext(DiffSearchContext)?.highlights;
-
-  return useSyncExternalStore(
-    store && rowId ? store.subscriptionFor(rowId) : noSubscription,
-    () => {
-      if (!store || !rowId) {
-        return EMPTY_ROW_HIGHLIGHT;
-      }
-
-      return store.getRowState(rowId);
-    },
-    () => EMPTY_ROW_HIGHLIGHT,
-  );
+  const [state, setState] = createSignal(EMPTY_ROW_HIGHLIGHT);
+  createRenderEffect(() => {
+    const id = row();
+    if (!id || !store) {
+      setState(EMPTY_ROW_HIGHLIGHT);
+      return;
+    }
+    const update = () => setState(store.getRowState(id));
+    update();
+    onCleanup(store.subscriptionFor(id)(update));
+  });
+  return state;
 };
 
 /** @deprecated Use useDiffSearchRegistrationOptional */

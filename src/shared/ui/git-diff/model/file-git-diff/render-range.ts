@@ -1,4 +1,4 @@
-import type { Range } from '@tanstack/react-virtual';
+import type { Range } from '@tanstack/solid-virtual';
 
 // Retain the same mounted rows while the viewport still has a safe buffer.
 export const createDiffRenderRange = (pinned: ReadonlySet<number>) => {

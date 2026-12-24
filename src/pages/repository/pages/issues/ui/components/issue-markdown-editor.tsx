@@ -1,46 +1,53 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { IssueMarkdownEditorVM } from '../../model/form/issue-markdown-editor';
-
 export const IssueMarkdownEditor = withPropsViewModel(
   IssueMarkdownEditorVM,
-  ({ model, scope, value, onChange, label, pending, id }) => {
-    const { preview, setPreview } = model;
-    const project = scope.workspace.stores.repository.project;
-    const projectPath =
-      project?.id === scope.projectId ? project.path_with_namespace : undefined;
+  (_props) => {
+    const model = _props.model;
+    const project = derived(
+      () => _props.scope.workspace.stores.repository.project,
+    );
+    const projectPath = derived(() =>
+      project.value?.id === _props.scope.projectId
+        ? project.value.path_with_namespace
+        : undefined,
+    );
     return (
-      <div className="min-w-0 space-y-2">
-        <div className="flex items-center justify-between gap-2 text-sm">
-          <label htmlFor={preview ? undefined : id}>{label}</label>
+      <div class="min-w-0 space-y-2">
+        <div class="flex items-center justify-between gap-2 text-sm">
+          <label for={model.preview ? undefined : _props.id}>
+            {_props.label}
+          </label>
           <button
             type="button"
-            className="glass-control issue-button"
-            aria-pressed={preview}
-            onClick={() => setPreview(!preview)}
+            class="glass-control issue-button"
+            aria-pressed={model.preview}
+            onClick={() => model.setPreview(!model.preview)}
           >
-            {t(preview ? 'issues.write' : 'issues.preview')}
+            {t(model.preview ? 'issues.write' : 'issues.preview')}
           </button>
         </div>
-        {preview ? (
-          <div className="glass-input min-h-22 rounded-xl p-3">
+        {model.preview ? (
+          <div class="glass-input min-h-22 rounded-xl p-3">
             <GitLabMarkdown
-              connection={scope.connection}
-              projectId={scope.projectId}
-              projectPath={projectPath ?? ''}
-              text={value}
+              connection={_props.scope.connection}
+              projectId={_props.scope.projectId}
+              projectPath={projectPath.value ?? ''}
+              text={_props.value}
             />
           </div>
         ) : (
           <GitlabCommentEditor
-            id={id}
-            aria-label={label}
-            projectId={scope.projectId}
-            value={value}
-            onChange={onChange}
-            disabled={pending}
+            id={_props.id}
+            aria-label={_props.label}
+            projectId={_props.scope.projectId}
+            value={_props.value}
+            onChange={_props.onChange}
+            disabled={_props.pending}
             rows={4}
           />
         )}

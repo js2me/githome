@@ -1,4 +1,3 @@
-/** @jsxImportSource solid-js */
 import chevron from '@gravity-ui/icons/svgs/chevron-right.svg?inline';
 import eye from '@gravity-ui/icons/svgs/eye.svg?inline';
 import eyeSlash from '@gravity-ui/icons/svgs/eye-slash.svg?inline';

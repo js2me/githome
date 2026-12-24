@@ -147,7 +147,7 @@ export class MergeRequestPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   protected override willMount() {
     // A restored MR has details immediately. Update the workspace tabs only
-    // after React commits the page, outside the render that creates this VM.
+    // after the page mounts, outside the render that creates this VM.
     reaction(
       () => ({
         connectionId: this.globals.stores.settings.activeId,

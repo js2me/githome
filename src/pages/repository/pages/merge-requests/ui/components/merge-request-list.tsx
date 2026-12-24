@@ -1,33 +1,35 @@
-import { Comment } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { MrStateBadge } from '@/entities/gitlab-merge-requests/ui/components/mr-state-badge';
 import { RequestRow } from '@/entities/gitlab-merge-requests/ui/components/request-row';
 import { ReviewStatuses } from '@/entities/gitlab-merge-requests/ui/components/review-statuses';
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
+import { Comment } from '@/shared/lib/solid/icons';
 import { MrListPageVM } from '../../model/mr-list-page';
 import { MrListReactions } from './mr-list-reactions';
-
 export const MergeRequestListRows = withPropsViewModel(
   MrListPageVM,
   ({ model }) => {
-    const { projectId, mergeRequests, selectedMergeRequestIid, onSelect } =
-      model.payload;
-    const approvals = model.approvals.error ? undefined : model.approvals.data;
-    const discussions = model.discussions.error
-      ? undefined
-      : model.discussions.data;
+    const approvals = derived(() =>
+      model.approvals.error ? undefined : model.approvals.data,
+    );
+    const discussions = derived(() =>
+      model.discussions.error ? undefined : model.discussions.data,
+    );
     return (
       <>
-        {mergeRequests.map((mr) => (
+        {model.payload.mergeRequests.map((mr) => (
           <RequestRow
-            key={mr.id}
             href={
-              projectId
-                ? `/repository/${projectId}/merge-requests/${mr.iid}`
+              model.payload.projectId
+                ? `/repository/${model.payload.projectId}/merge-requests/${mr.iid}`
                 : undefined
             }
             statusId={`mr-list-status-${mr.id}`}
-            label={t('review.open3', { v1: mr.iid, v2: mr.title })}
+            label={t('review.open3', {
+              v1: mr.iid,
+              v2: mr.title,
+            })}
             number={`!${mr.iid}`}
             title={mr.title}
             labels={model.labelsFor(mr)}
@@ -41,23 +43,28 @@ export const MergeRequestListRows = withPropsViewModel(
             updatedAt={mr.updated_at}
             sourceBranch={mr.source_branch}
             targetBranch={mr.target_branch}
-            selected={selectedMergeRequestIid === mr.iid}
-            onSelect={() => onSelect(mr)}
+            selected={model.payload.selectedMergeRequestIid === mr.iid}
+            onSelect={() => model.payload.onSelect(mr)}
             status={
               <>
                 <MrStateBadge mergeRequest={mr} />
                 <ReviewStatuses
-                  approval={approvals?.[mr.iid]}
-                  discussions={discussions?.[mr.iid]}
+                  approval={approvals.value?.[mr.iid]}
+                  discussions={discussions.value?.[mr.iid]}
                 />
-                <MrListReactions projectId={projectId} mergeRequest={mr} />
+                <MrListReactions
+                  projectId={model.payload.projectId}
+                  mergeRequest={mr}
+                />
                 {mr.user_notes_count != null && mr.user_notes_count > 0 && (
                   <span
-                    className="inline-flex items-center gap-1 text-fg-muted text-xs tabular-nums"
-                    title={t('review.comments2', { v1: mr.user_notes_count })}
+                    class="inline-flex items-center gap-1 text-fg-muted text-xs tabular-nums"
+                    title={t('review.comments2', {
+                      v1: mr.user_notes_count,
+                    })}
                   >
-                    <Comment width={14} height={14} aria-hidden />
-                    <span className="sr-only">{t('review.comments3')} </span>
+                    <Comment width={14} height={14} aria-hidden="true" />
+                    <span class="sr-only">{t('review.comments3')} </span>
                     {mr.user_notes_count}
                   </span>
                 )}

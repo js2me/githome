@@ -1,14 +1,14 @@
-import { observer } from 'mobx-react-lite';
 import type { GithubRepositoryModel } from '../../../model/github/repository';
 import { GithubPullRequestList } from './pull-request-list';
-
-export const GithubRepository = observer(
-  ({ model }: { model: GithubRepositoryModel }) => (
+export const GithubRepository = ({
+  model,
+}: {
+  model: GithubRepositoryModel;
+}) => {
+  return (
     <>
-      <h1 className="break-words font-bold text-xl">
-        {model.scope?.repository}
-      </h1>
+      <h1 class="break-words font-bold text-xl">{model.scope?.repository}</h1>
       <GithubPullRequestList model={model} />
     </>
-  ),
-);
+  );
+};

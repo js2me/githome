@@ -174,7 +174,9 @@ export async function checkDiscussion({ browser, base, check }) {
     const wholeFile = await inspect(body.file, diffRow);
     assert.equal(await wholeFile.$(selectedRow), null);
     assert.equal(await wholeFile.$(lineAvatar), null);
-    assert.match(await wholeFile.evaluate(item => item.textContent), /useCurrentSession/);
+    // A file-level comment previews the first ten lines of the first hunk.
+    assert.deepEqual(await wholeFile.$$eval(diffRow, rows => rows.map(row => row.querySelector('code')?.textContent)),
+      Array.from({ length: 10 }, (_, index) => `// extra setup ${index + 1}`));
 
     step = 'use the original diff and old-side line numbers on historical threads';
     const historical = await inspect(body.historical, selectedRow);
@@ -456,6 +458,7 @@ export async function checkDiscussion({ browser, base, check }) {
     const urlBeforeComparison = page.url();
     const split = '[data-split-diff]';
     assert.equal(await page.$('dialog:modal'), null);
+    await clickButton(page, 'Side-by-side');
     const waitForSplitCode = text => page.waitForFunction(
       (selector, code) => document.querySelector(`${selector} table`)?.textContent.includes(code),
       {}, split, text,

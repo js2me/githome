@@ -1,6 +1,4 @@
-import { observer } from 'mobx-react-lite';
-import { Link } from 'mobx-route/react';
-import type { ReactNode } from 'react';
+import { children, type JSX, mergeProps } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import type { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
@@ -12,13 +10,13 @@ import {
   type ReviewPanel,
   ReviewSegments,
 } from '@/shared/ui/review-workspace/ui/components/segments';
+import { Link } from '@/shared/ui/route-link/ui';
 import type { CodeReviewProps } from '@/widgets/code-review/model/props';
 import { CodeReview } from '@/widgets/code-review/ui';
 import { RequestDescription } from './components/description/request-description';
 
 const codeControlClass =
   'glass-control shrink-0 rounded-md px-2 py-0.5 text-xs';
-
 interface RequestReviewProps {
   diff: Omit<
     CodeReviewProps,
@@ -33,81 +31,68 @@ interface RequestReviewProps {
   count: number | null;
   codeHref?: string;
   loading: boolean;
-  filters: ReactNode;
-  header: ReactNode;
+  filters: JSX.Element;
+  header: JSX.Element;
   panel: ReviewPanel;
   onSelectPanel: (panel: ReviewPanel) => void;
   discussionCount?: number | null;
   hasUnreadDiscussion?: boolean;
   commitCount: number | null;
-  description?: ReactNode;
-  discussion: ReactNode;
-  commits: ReactNode;
-  chat?: ReactNode;
+  description?: JSX.Element;
+  discussion: JSX.Element;
+  commits: JSX.Element;
+  chat?: JSX.Element;
   chatBusy?: boolean;
-  review: ReactNode;
-  context: ReactNode;
+  review: JSX.Element;
+  context: JSX.Element;
 }
-
-export const RequestReview = observer(
-  ({
-    diff,
-    filesPane,
-    mobileFiles,
-    onAttach,
-    count,
-    codeHref,
-    loading,
-    filters,
-    header,
-    panel,
-    onSelectPanel,
-    discussionCount = null,
-    hasUnreadDiscussion = false,
-    commitCount,
-    description,
-    discussion,
-    commits,
-    chat,
-    chatBusy,
-    review,
-    context,
-  }: RequestReviewProps) => (
+export const RequestReview = (_props: RequestReviewProps) => {
+  const _values = mergeProps(
+    {
+      discussionCount: null,
+      hasUnreadDiscussion: false,
+    },
+    _props,
+  );
+  const chat = children(() => _values.chat);
+  return (
     <CodeReview
-      {...diff}
+      {..._values.diff}
       treeHeaderAction={
-        codeHref ? (
-          <Link href={codeHref} className={codeControlClass}>
+        _values.codeHref ? (
+          <Link href={_values.codeHref} className={codeControlClass}>
             {t('common.code')}
           </Link>
         ) : (
           <button
             type="button"
-            className={`${codeControlClass} opacity-50`}
+            class={`${codeControlClass} opacity-50`}
             disabled
           >
             {t('common.code')}
           </button>
         )
       }
-      treeNaturalWidthLimit={filesPane.autoTreeWidthLimit}
+      treeNaturalWidthLimit={_values.filesPane.autoTreeWidthLimit}
       onTreeWidthChange={
-        filesPane.manualWidth ? undefined : filesPane.setNaturalWidth
+        _values.filesPane.manualWidth
+          ? undefined
+          : _values.filesPane.setNaturalWidth
       }
       layout={({ tree, content }) => (
         <ReviewWorkspaceFrame
-          mobileFiles={mobileFiles}
-          onAttach={onAttach}
+          mobileFiles={_values.mobileFiles}
+          onAttach={_values.onAttach}
           sidebar={
             <ReviewFilesSidebar
-              mobileFiles={mobileFiles}
-              filesPane={filesPane}
-              count={count}
+              mobileFiles={_values.mobileFiles}
+              filesPane={_values.filesPane}
+              count={_values.count}
               tree={tree}
-              filters={filters}
+              filters={_values.filters}
             />
           }
-          header={header}
+          header={_values.header}
           panels={
             <ReviewSegments
               panels={[
@@ -119,15 +104,15 @@ export const RequestReview = observer(
                 {
                   id: 'discussion',
                   label: t('workbench.discussion'),
-                  count: discussionCount,
-                  unread: hasUnreadDiscussion,
+                  count: _values.discussionCount,
+                  unread: _values.hasUnreadDiscussion,
                 },
                 {
                   id: 'commits',
                   label: t('workbench.commits'),
-                  count: commitCount,
+                  count: _values.commitCount,
                 },
-                ...(chat
+                ...(chat()
                   ? [
                       {
                         id: 'chat' as const,
@@ -136,44 +121,43 @@ export const RequestReview = observer(
                         icon: (
                           <AiAgentIcon
                             className="size-3.5 shrink-0 text-accent-blue"
-                            active={chatBusy}
+                            active={_values.chatBusy}
                           />
                         ),
                       },
                     ]
                   : []),
               ]}
-              current={panel}
-              onSelect={onSelectPanel}
+              current={_values.panel}
+              onSelect={_values.onSelectPanel}
             />
           }
           overview={
             <>
-              {panel === 'discussion' ? (
-                discussion
-              ) : panel === 'commits' ? (
-                commits
-              ) : panel === 'chat' && chat ? null : description ? (
-                <RequestDescription>{description}</RequestDescription>
+              {_values.panel === 'discussion' ? (
+                _values.discussion
+              ) : _values.panel === 'commits' ? (
+                _values.commits
+              ) : _values.panel === 'chat' &&
+                chat() ? null : _values.description ? (
+                <RequestDescription>{_values.description}</RequestDescription>
               ) : (
-                <p className="mr-pane-message">
-                  {t('workbench.noDescription')}
-                </p>
+                <p class="mr-pane-message">{t('workbench.noDescription')}</p>
               )}
-              {chat && <div hidden={panel !== 'chat'}>{chat}</div>}
+              {chat() && <div hidden={_values.panel !== 'chat'}>{chat()}</div>}
             </>
           }
-          review={review}
-          context={context}
+          review={_values.review}
+          context={_values.context}
           changes={
             <ReviewChangesPane
-              count={count}
-              loading={loading}
+              count={_values.count}
+              loading={_values.loading}
               content={content}
             />
           }
         />
       )}
     />
-  ),
-);
+  );
+};

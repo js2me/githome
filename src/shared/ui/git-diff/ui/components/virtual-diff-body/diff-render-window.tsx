@@ -1,6 +1,7 @@
-import type { VirtualItem, Virtualizer } from '@tanstack/react-virtual';
-import { memo } from 'react';
+import type { VirtualItem, Virtualizer } from '@tanstack/solid-virtual';
+import { For, Show } from 'solid-js';
 import type { VirtualDiffRow } from '@/shared/lib/diff/build-diff-virtual-rows';
+import { bindElement, styleSize } from '@/shared/lib/solid/dom';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import { DiffRowFrame } from './diff-row-frame';
 
@@ -15,51 +16,51 @@ interface Props {
   wrap: boolean;
 }
 
-// The virtualizer still receives scroll offsets as usual. Skip reconciling the
-// row elements while it can reuse the same buffered range and measurements.
-export const DiffRenderWindow = memo(
-  ({
-    file,
-    rows,
-    items,
-    virtualizer,
-    scrollMargin,
-    formIndex,
-    aiAnchor,
-    wrap,
-  }: Props) =>
-    items.map(({ index, key, start }, position) => {
-      const row = rows[index];
-      const next = rows[index + 1];
-      const joinNextLine =
-        items[position + 1]?.index === index + 1 &&
-        row.type === 'line' &&
-        next?.type === 'line' &&
-        row.line.type === next.line.type &&
-        !row.threadsCount &&
-        !next.threadsCount &&
-        index !== formIndex &&
-        (aiAnchor === undefined || row.lineKey !== aiAnchor);
-      // Unwrapped source lines have a known height. Only measure dynamic rows.
-      const measure =
-        wrap ||
-        row.type !== 'line' ||
-        row.threadsCount > 0 ||
-        index === formIndex ||
-        (aiAnchor !== undefined && row.lineKey === aiAnchor) ||
-        virtualizer.itemSizeCache.has(key);
-
-      return (
-        <div
-          key={row.id}
-          data-index={index}
-          data-diff-join-next-line={joinNextLine ? '' : undefined}
-          data-diff-measure-row={measure ? '' : undefined}
-          ref={measure ? virtualizer.measureElement : undefined}
-          style={{ top: start - scrollMargin }}
-        >
-          <DiffRowFrame row={row} index={index} file={file} />
-        </div>
-      );
-    }),
-);
+export function DiffRenderWindow(props: Props) {
+  return (
+    <For each={props.items}>
+      {(item, position) => (
+        <Show when={props.rows[item.index]} keyed>
+          {(row) => {
+            const joinNext = () => {
+              const next = props.rows[item.index + 1];
+              return (
+                props.items[position() + 1]?.index === item.index + 1 &&
+                row.type === 'line' &&
+                next?.type === 'line' &&
+                row.line.type === next.line.type &&
+                !row.threadsCount &&
+                !next.threadsCount &&
+                item.index !== props.formIndex &&
+                (props.aiAnchor === undefined || row.lineKey !== props.aiAnchor)
+              );
+            };
+            const measure = () =>
+              props.wrap ||
+              row.type !== 'line' ||
+              row.threadsCount > 0 ||
+              item.index === props.formIndex ||
+              (props.aiAnchor !== undefined &&
+                row.lineKey === props.aiAnchor) ||
+              props.virtualizer.itemSizeCache.has(item.key);
+            return (
+              <div
+                data-index={item.index}
+                data-diff-join-next-line={joinNext() ? '' : undefined}
+                data-diff-measure-row={measure() ? '' : undefined}
+                ref={(element) =>
+                  bindElement(element, () =>
+                    measure() ? props.virtualizer.measureElement : undefined,
+                  )
+                }
+                style={{ top: styleSize(item.start - props.scrollMargin) }}
+              >
+                <DiffRowFrame row={row} index={item.index} file={props.file} />
+              </div>
+            );
+          }}
+        </Show>
+      )}
+    </For>
+  );
+}

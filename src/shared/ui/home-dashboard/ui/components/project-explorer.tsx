@@ -1,32 +1,16 @@
-import { ChevronDown, Folders, Magnifier } from '@gravity-ui/icons';
-import { type ReactNode, useId } from 'react';
+import { createUniqueId, type JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { ChevronDown, Folders, Magnifier } from '@/shared/lib/solid/icons';
 import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
-
-export const HomeProjectExplorer = ({
-  title,
-  categoryLabel,
-  category,
-  tabs,
-  onCategoryChange,
-  filterLabel,
-  filter,
-  onFilterChange,
-  projects,
-  loading,
-  loadingMore,
-  error,
-  empty,
-  noMatches,
-  showList,
-  canLoadMore,
-  loadMore,
-}: {
+export const HomeProjectExplorer = (_props: {
   title: string;
   categoryLabel: string;
   category: string;
-  tabs: { id: string; label: string }[];
+  tabs: {
+    id: string;
+    label: string;
+  }[];
   onCategoryChange: (category: string) => void;
   filterLabel: string;
   filter: string;
@@ -36,102 +20,102 @@ export const HomeProjectExplorer = ({
     href: string;
     name: string;
     path: string;
-    avatar: ReactNode;
+    avatar: JSX.Element;
     open: () => void;
     actions: {
       href: string;
       label: string;
-      icon: ReactNode;
+      icon: JSX.Element;
       open: () => void;
     }[];
   }[];
   loading: boolean;
   loadingMore: boolean;
-  error?: ReactNode;
+  error?: JSX.Element;
   empty?: string;
   noMatches: string;
   showList: boolean;
   canLoadMore: boolean;
   loadMore: () => void;
 }) => {
-  const id = useId();
+  const id = createUniqueId();
   return (
-    <section className="home-panel home-projects" aria-labelledby={id}>
-      <header className="home-panel-header">
+    <section class="home-panel home-projects" aria-labelledby={id}>
+      <header class="home-panel-header">
         <h2 id={id}>
-          <Folders className="size-4 text-fg-muted" aria-hidden />
-          {title}
+          <Folders className="size-4 text-fg-muted" aria-hidden="true" />
+          {_props.title}
         </h2>
       </header>
-      <div className="home-explorer-tools">
-        <div className="relative">
+      <div class="home-explorer-tools">
+        <div class="relative">
           <select
-            aria-label={categoryLabel}
-            className="glass-control home-project-category"
-            value={category}
-            onChange={(event) => onCategoryChange(event.target.value)}
+            aria-label={_props.categoryLabel}
+            class="glass-control home-project-category"
+            value={_props.category}
+            onChange={(event) => _props.onCategoryChange(event.target.value)}
           >
-            {tabs.map(({ id, label }) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
+            {_props.tabs.map(({ id, label }) => (
+              <option value={id}>{label}</option>
             ))}
           </select>
           <ChevronDown
             className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
-            aria-hidden
+            aria-hidden="true"
           />
         </div>
-        <label className="glass-input home-project-search">
-          <Magnifier className="size-4 shrink-0 text-fg-muted" aria-hidden />
+        <label class="glass-input home-project-search">
+          <Magnifier
+            className="size-4 shrink-0 text-fg-muted"
+            aria-hidden="true"
+          />
           <input
-            aria-label={filterLabel}
-            placeholder={filterLabel}
+            aria-label={_props.filterLabel}
+            placeholder={_props.filterLabel}
             type="search"
-            value={filter}
-            onChange={(event) => onFilterChange(event.target.value)}
+            value={_props.filter}
+            onInput={(event) => _props.onFilterChange(event.target.value)}
           />
         </label>
       </div>
-      <div className="home-explorer-list">
-        {loading && (
-          <p className="home-explorer-message" role="status">
+      <div class="home-explorer-list">
+        {_props.loading && (
+          <p class="home-explorer-message" role="status">
             {t('home.loadingProjects')}
           </p>
         )}
-        {error && (
+        {_props.error && (
           <StatusMessage className="m-2 break-words" error>
-            {error}
+            {_props.error}
           </StatusMessage>
         )}
-        {empty && <p className="home-explorer-message">{empty}</p>}
-        {showList && (
+        {_props.empty && <p class="home-explorer-message">{_props.empty}</p>}
+        {_props.showList && (
           <>
-            {projects.length ? (
-              <ul className="list-none">
-                {projects.map((project) => (
-                  <li key={project.id} className="home-project">
+            {_props.projects.length ? (
+              <ul class="list-none">
+                {_props.projects.map((project) => (
+                  <li class="home-project">
                     <button
-                      className="home-project-row"
+                      class="home-project-row"
                       type="button"
                       title={project.path}
                       data-workspace-href={project.href}
                       onClick={project.open}
                     >
                       {project.avatar}
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium text-[13px]">
+                      <span class="min-w-0">
+                        <span class="block truncate font-medium text-[13px]">
                           {project.name}
                         </span>
-                        <span className="block truncate font-mono text-[10px] text-fg-muted">
+                        <span class="block truncate font-mono text-[10px] text-fg-muted">
                           {project.path}
                         </span>
                       </span>
                     </button>
                     {project.actions.map(({ label, icon, href, open }) => (
                       <button
-                        key={label}
-                        className="home-project-action"
+                        class="home-project-action"
                         type="button"
                         aria-label={label}
                         title={label}
@@ -145,27 +129,30 @@ export const HomeProjectExplorer = ({
                 ))}
               </ul>
             ) : (
-              <p className="home-explorer-message" role="status">
-                {noMatches}
+              <p class="home-explorer-message" role="status">
+                {_props.noMatches}
               </p>
             )}
-            {filter.trim() ? (
-              canLoadMore && (
+            {_props.filter.trim() ? (
+              _props.canLoadMore && (
                 <button
                   type="button"
-                  className="glass-control m-2 rounded-md px-3 py-1.5 text-xs"
-                  onClick={loadMore}
+                  class="glass-control m-2 rounded-md px-3 py-1.5 text-xs"
+                  onClick={_props.loadMore}
                 >
                   {t('home.showMore')}
                 </button>
               )
             ) : (
-              <LoadMoreSentinel disabled={!canLoadMore} onLoadMore={loadMore} />
+              <LoadMoreSentinel
+                disabled={!_props.canLoadMore}
+                onLoadMore={_props.loadMore}
+              />
             )}
           </>
         )}
-        {loadingMore && (
-          <p className="home-explorer-message" role="status">
+        {_props.loadingMore && (
+          <p class="home-explorer-message" role="status">
             {t('home.loadingMoreProjects')}
           </p>
         )}

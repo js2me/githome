@@ -1,106 +1,93 @@
-import { Pencil, Xmark } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
-import type { ReactNode } from 'react';
+import { children, type JSX, mergeProps } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { Pencil, Xmark } from '@/shared/lib/solid/icons';
 import { LabelChip, type RequestLabel } from '@/shared/ui/label-chip/ui';
 import './label-section.css';
-
-export const RequestLabels = observer(
-  ({
-    labels,
-    onEdit,
-    addControl,
-    onRemove,
-    suggestions = [],
-    onApplySuggestion,
-    dialog,
-    expanded,
-    busy,
-    alongside,
-    children,
-  }: {
-    labels: readonly RequestLabel[];
-    onEdit?: () => void;
-    addControl?: ReactNode;
-    onRemove?: (label: RequestLabel) => void;
-    suggestions?: readonly RequestLabel[];
-    onApplySuggestion?: (label: RequestLabel) => void;
-    dialog?: boolean;
-    expanded?: boolean;
-    busy?: boolean;
-    alongside?: (label: RequestLabel) => ReactNode;
-    children?: ReactNode;
-  }) => (
-    <section className="min-w-0 space-y-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-fg-muted text-sm">
+export const RequestLabels = (_props: {
+  labels: readonly RequestLabel[];
+  onEdit?: () => void;
+  addControl?: JSX.Element;
+  onRemove?: (label: RequestLabel) => void;
+  suggestions?: readonly RequestLabel[];
+  onApplySuggestion?: (label: RequestLabel) => void;
+  dialog?: boolean;
+  expanded?: boolean;
+  busy?: boolean;
+  alongside?: (label: RequestLabel) => JSX.Element;
+  children?: JSX.Element;
+}) => {
+  const _values = mergeProps({}, _props);
+  const addControl = children(() => _values.addControl);
+  return (
+    <section class="min-w-0 space-y-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-semibold text-fg-muted text-sm">
           {t('mrMetadata.labels')}
         </h3>
-        {onEdit && (
+        {_values.onEdit && (
           <button
             type="button"
-            className="glass-control inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs"
-            aria-haspopup={dialog ? 'dialog' : undefined}
-            aria-expanded={expanded}
+            class="glass-control inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs"
+            aria-haspopup={_values.dialog ? 'dialog' : undefined}
+            aria-expanded={_values.expanded}
             aria-label={t('mrMetadata.editLabels')}
-            disabled={busy}
-            onClick={onEdit}
+            disabled={_values.busy}
+            onClick={_values.onEdit}
           >
-            <Pencil className="size-3.5" aria-hidden />
+            <Pencil className="size-3.5" aria-hidden="true" />
             {t('mrMetadata.edit')}
           </button>
         )}
       </div>
-      {labels.length || addControl ? (
-        <ul className="flex flex-wrap items-center gap-1.5 [container-type:inline-size]">
-          {addControl && <li>{addControl}</li>}
-          {labels.map((label) => (
-            <li
-              key={label.name}
-              className="relative mr-label-item flex min-w-0 max-w-full items-center gap-1"
-            >
+      {_values.labels.length || addControl() ? (
+        <ul class="flex flex-wrap items-center gap-1.5 [container-type:inline-size]">
+          {addControl() && <li>{addControl()}</li>}
+          {_values.labels.map((label) => (
+            <li class="relative mr-label-item flex min-w-0 max-w-full items-center gap-1">
               <LabelChip
                 label={label}
-                className={onRemove ? 'pe-4' : undefined}
+                className={_values.onRemove ? 'pe-4' : undefined}
               />
-              {onRemove && (
+              {_values.onRemove && (
                 <button
                   type="button"
-                  className="glass-control absolute end-0.5 top-1/2 mr-label-remove grid size-4 -translate-y-1/2 place-items-center rounded-full hover:text-[var(--color-danger-fg)]"
-                  aria-label={t('mrMetadata.removeLabel', { name: label.name })}
-                  disabled={busy}
-                  onClick={() => onRemove(label)}
+                  class="glass-control absolute end-0.5 top-1/2 mr-label-remove grid size-4 -translate-y-1/2 place-items-center rounded-full hover:text-[var(--color-danger-fg)]"
+                  aria-label={t('mrMetadata.removeLabel', {
+                    name: label.name,
+                  })}
+                  disabled={_values.busy}
+                  onClick={() => _values.onRemove?.(label)}
                 >
-                  <Xmark className="size-3" aria-hidden />
+                  <Xmark className="size-3" aria-hidden="true" />
                 </button>
               )}
-              {alongside?.(label)}
+              {_values.alongside?.(label)}
             </li>
           ))}
-          {onApplySuggestion &&
-            suggestions.map((label) => (
-              <li key={label.name} className="flex min-w-0 max-w-full">
+          {_values.onApplySuggestion &&
+            (_values.suggestions ?? []).map((label) => (
+              <li class="flex min-w-0 max-w-full">
                 <button
                   type="button"
-                  className="mr-label-suggestion min-w-0 cursor-pointer rounded-full text-left opacity-60 hover:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed"
-                  aria-label={t('mrMetadata.addLabel', { name: label.name })}
-                  disabled={busy}
-                  onClick={() => onApplySuggestion(label)}
+                  class="mr-label-suggestion min-w-0 cursor-pointer rounded-full text-left opacity-60 hover:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed"
+                  aria-label={t('mrMetadata.addLabel', {
+                    name: label.name,
+                  })}
+                  disabled={_values.busy}
+                  onClick={() => _values.onApplySuggestion?.(label)}
                 >
                   <LabelChip label={label} />
                 </button>
               </li>
             ))}
-          {!labels.length && !suggestions.length && (
-            <li className="text-fg-muted text-xs">
-              {t('mrMetadata.noLabels')}
-            </li>
+          {!_values.labels.length && !_values.suggestions?.length && (
+            <li class="text-fg-muted text-xs">{t('mrMetadata.noLabels')}</li>
           )}
         </ul>
       ) : (
-        <p className="text-fg-muted text-xs">{t('mrMetadata.noLabels')}</p>
+        <p class="text-fg-muted text-xs">{t('mrMetadata.noLabels')}</p>
       )}
-      {children}
+      {_values.children}
     </section>
-  ),
-);
+  );
+};

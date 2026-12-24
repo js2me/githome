@@ -1,73 +1,67 @@
+import { t } from '@/shared/lib/i18n';
 import {
   ArrowLeft,
   ArrowUpRightFromSquare,
   Code,
   Xmark,
-} from '@gravity-ui/icons';
-import { Link } from 'mobx-route/react';
-import { t } from '@/shared/lib/i18n';
+} from '@/shared/lib/solid/icons';
+import { Link } from '@/shared/ui/route-link/ui';
 import type { Preview } from '../../model/vm';
-
-export function DefinitionHeader({
-  entry,
-  back,
-  close,
-}: {
+export function DefinitionHeader(_props: {
   entry: Preview;
   back?: () => void;
   close: () => void;
 }) {
-  const { target, source } = entry;
   return (
-    <header className="code-navigation-header">
-      {back ? (
+    <header class="code-navigation-header">
+      {_props.back ? (
         <button
           type="button"
           aria-label={t('forge.back')}
           title={t('forge.back')}
-          className="code-navigation-action"
-          onClick={back}
+          class="code-navigation-action"
+          onClick={_props.back}
         >
-          <ArrowLeft aria-hidden className="size-4" />
+          <ArrowLeft aria-hidden="true" className="size-4" />
         </button>
       ) : (
-        <span className="code-navigation-symbol" aria-hidden>
+        <span class="code-navigation-symbol" aria-hidden="true">
           <Code className="size-4" />
         </span>
       )}
-      <div className="min-w-0 flex-1">
-        <div className="truncate font-semibold text-[13px]">
-          {target?.name || t('navigation.definition')}
+      <div class="min-w-0 flex-1">
+        <div class="truncate font-semibold text-[13px]">
+          {_props.entry.target?.name || t('navigation.definition')}
         </div>
-        {target && (
+        {_props.entry.target && (
           <div
-            className="truncate font-mono text-[11px] text-fg-muted"
-            title={target.path}
+            class="truncate font-mono text-[11px] text-fg-muted"
+            title={_props.entry.target.path}
           >
-            {target.path}:{target.range.start.line}
+            {_props.entry.target.path}:{_props.entry.target.range.start.line}
           </div>
         )}
       </div>
-      {target && (
+      {_props.entry.target && (
         <Link
           className="code-navigation-action code-navigation-open"
-          href={source.href(target)}
+          href={_props.entry.source.href(_props.entry.target)}
           title={t('diff.openInFiles')}
           aria-label={t('diff.openInFiles')}
-          onClick={close}
+          onClick={_props.close}
         >
-          <ArrowUpRightFromSquare aria-hidden className="size-3.5" />
-          <span className="max-sm:sr-only">Files</span>
+          <ArrowUpRightFromSquare aria-hidden="true" className="size-3.5" />
+          <span class="max-sm:sr-only">Files</span>
         </Link>
       )}
       <button
-        className="code-navigation-action"
+        class="code-navigation-action"
         type="button"
         aria-label={t('common.close')}
         title={t('common.close')}
-        onClick={close}
+        onClick={_props.close}
       >
-        <Xmark aria-hidden className="size-4" />
+        <Xmark aria-hidden="true" className="size-4" />
       </button>
     </header>
   );

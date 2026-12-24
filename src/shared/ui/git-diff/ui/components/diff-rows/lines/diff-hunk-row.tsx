@@ -1,8 +1,8 @@
-import { memo } from 'react';
 import { diffGridClassName } from '../grid-class';
-
-export const DiffHunkRow = memo(({ header }: { header: string }) => (
-  <div className={diffGridClassName}>
-    <div className="git-diff-hunk">{header}</div>
-  </div>
-));
+export const DiffHunkRow = (_props: { header: string }) => {
+  return (
+    <div class={diffGridClassName}>
+      <div class="git-diff-hunk">{_props.header}</div>
+    </div>
+  );
+};

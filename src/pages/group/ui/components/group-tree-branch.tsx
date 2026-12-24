@@ -1,73 +1,82 @@
-import { ChevronRight, Folder, FolderOpen } from '@gravity-ui/icons';
-import { Link } from 'mobx-route/react';
-import { withPropsViewModel } from 'mobx-view-model-react';
-import { useId } from 'react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createUniqueId } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
+import { ChevronRight, Folder, FolderOpen } from '@/shared/lib/solid/icons';
+import { Link } from '@/shared/ui/route-link/ui';
 import { GroupBranchVM } from '../../model/group-branch';
 import { GroupTree } from './group-tree';
 import { GroupTreeDetails } from './group-tree-details';
 import { GroupTreeSkeleton } from './group-tree-skeleton';
-
 export const GroupTreeBranch = withPropsViewModel(
   GroupBranchVM,
   ({ model }) => {
-    const id = useId();
-    const { group, tree, depth } = model.payload;
-    const { expanded, contents } = model;
-    const Icon = expanded ? FolderOpen : Folder;
-    const data = contents.data;
-
+    const id = createUniqueId();
+    const getIcon = () => (model.expanded ? FolderOpen : Folder);
+    const data = derived(() => model.contents.data);
     return (
-      <li className="min-w-0">
-        <div className="group-tree-row" data-expanded={expanded}>
-          <div className="group-tree-name">
+      <li class="min-w-0">
+        <div class="group-tree-row" data-expanded={model.expanded}>
+          <div class="group-tree-name">
             <button
               type="button"
-              className="group-tree-toggle"
+              class="group-tree-toggle"
               aria-label={t(
-                expanded
+                model.expanded
                   ? 'navigation.collapseBranch'
                   : 'navigation.expandBranch',
-                { v1: group.name },
+                {
+                  v1: model.payload.group.name,
+                },
               )}
-              aria-expanded={expanded}
+              aria-expanded={model.expanded}
               aria-controls={id}
               onClick={model.toggle}
             >
-              <ChevronRight className="size-4" aria-hidden />
+              <ChevronRight className="size-4" aria-hidden="true" />
             </button>
             <Link
               className="group-tree-link group-tree-group-link"
-              href={tree.globals.routes.group.createUrl({
-                groupPath: group.full_path,
+              href={model.payload.tree.globals.routes.group.createUrl({
+                groupPath: model.payload.group.full_path,
               })}
-              title={group.full_path}
+              title={model.payload.group.full_path}
             >
-              <Icon className="size-4.5 shrink-0 text-fg-muted" aria-hidden />
-              <span className="truncate">{group.name}</span>
+              <Dynamic
+                component={getIcon()}
+                className="size-4.5 shrink-0 text-fg-muted"
+                aria-hidden="true"
+              />
+              <span class="truncate">{model.payload.group.name}</span>
             </Link>
           </div>
-          <GroupTreeDetails item={group} />
+          <GroupTreeDetails item={model.payload.group} />
         </div>
-        <div id={id} className="group-tree-branch" hidden={!expanded}>
-          {expanded &&
-            (contents.isLoading ? (
-              <GroupTreeSkeleton depth={depth + 1} />
-            ) : contents.error ? (
-              <div className="group-tree-branch-status" role="alert">
-                {t('group.couldNotLoadTheGroup')} {contents.error.message}{' '}
+        <div id={id} class="group-tree-branch" hidden={!model.expanded}>
+          {model.expanded &&
+            (model.contents.isLoading ? (
+              <GroupTreeSkeleton depth={model.payload.depth + 1} />
+            ) : model.contents.error ? (
+              <div class="group-tree-branch-status" role="alert">
+                {t('group.couldNotLoadTheGroup')} {model.contents.error.message}{' '}
                 <button
                   type="button"
-                  className="cursor-pointer underline"
-                  onClick={() => void contents.refetch()}
+                  class="cursor-pointer underline"
+                  onClick={() => void model.contents.refetch()}
                 >
                   {t('common.retry')}
                 </button>
               </div>
-            ) : data && (data.subgroups.length || data.projects.length) ? (
-              <GroupTree contents={data} tree={tree} depth={depth + 1} />
-            ) : data ? (
-              <p className="group-tree-branch-status">
+            ) : data.value &&
+              (data.value.subgroups.length || data.value.projects.length) ? (
+              <GroupTree
+                contents={data.value}
+                tree={model.payload.tree}
+                depth={model.payload.depth + 1}
+              />
+            ) : data.value ? (
+              <p class="group-tree-branch-status">
                 {t('group.thisGroupHasNoSubgroupsOrRepositories')}
               </p>
             ) : null)}

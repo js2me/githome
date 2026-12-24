@@ -1,36 +1,31 @@
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
 import type { Preview, PreviewView } from '../../model/vm';
 
 const tabs = ['definition', 'references'] as const;
-
-export function DefinitionTabs({
-  entry,
-  select,
-  panelId,
-}: {
+export function DefinitionTabs(_props: {
   entry: Preview;
   panelId: string;
   select: (view: Exclude<PreviewView, 'usage'>) => void;
 }) {
-  const result = entry.referenceResult;
+  const result = derived(() => _props.entry.referenceResult);
   return (
     <div
-      className="code-navigation-tabs"
+      class="code-navigation-tabs"
       role="tablist"
       aria-label={t('navigation.definition')}
     >
       {tabs.map((tab) => (
         <button
-          key={tab}
           type="button"
-          className="code-navigation-tab"
+          class="code-navigation-tab"
           role="tab"
-          aria-selected={entry.view === tab}
-          aria-controls={panelId}
-          id={`${panelId}-${tab}`}
-          tabIndex={entry.view === tab ? 0 : -1}
+          aria-selected={_props.entry.view === tab}
+          aria-controls={_props.panelId}
+          id={`${_props.panelId}-${tab}`}
+          tabIndex={_props.entry.view === tab ? 0 : -1}
           data-definition-tab={tab}
-          onClick={() => select(tab)}
+          onClick={() => _props.select(tab)}
           onKeyDown={(event) => {
             const next =
               event.key === 'Home'
@@ -44,8 +39,8 @@ export function DefinitionTabs({
                     : undefined;
             if (!next) return;
             event.preventDefault();
-            select(next);
-            document.getElementById(`${panelId}-${next}`)?.focus();
+            _props.select(next);
+            document.getElementById(`${_props.panelId}-${next}`)?.focus();
           }}
         >
           {t(
@@ -53,12 +48,14 @@ export function DefinitionTabs({
               ? 'navigation.definition'
               : 'navigation.references',
           )}
-          {tab === 'references' && result && typeof result !== 'string' && (
-            <span className="code-navigation-count tabular-nums">
-              {result.references.length}
-              {!result.complete && '+'}
-            </span>
-          )}
+          {tab === 'references' &&
+            result.value &&
+            typeof result.value !== 'string' && (
+              <span class="code-navigation-count tabular-nums">
+                {result.value.references.length}
+                {!result.value.complete && '+'}
+              </span>
+            )}
         </button>
       ))}
     </div>

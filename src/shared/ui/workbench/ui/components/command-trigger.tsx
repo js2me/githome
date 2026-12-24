@@ -1,19 +1,18 @@
-import { Magnifier } from '@gravity-ui/icons';
 import { t } from '@/shared/lib/i18n';
-
-export function WorkbenchCommandTrigger({ onClick }: { onClick: () => void }) {
+import { Magnifier } from '@/shared/lib/solid/icons';
+export function WorkbenchCommandTrigger(_props: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className="workbench-command"
+      class="workbench-command"
       aria-haspopup="dialog"
       aria-label={t('palette.title')}
       aria-keyshortcuts="Control+K Meta+K"
       title={t('palette.trigger')}
-      onClick={onClick}
+      onClick={_props.onClick}
     >
-      <Magnifier className="size-4 shrink-0" aria-hidden />
-      <kbd aria-hidden className="workbench-key">
+      <Magnifier className="size-4 shrink-0" aria-hidden="true" />
+      <kbd aria-hidden="true" class="workbench-key">
         {/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}
       </kbd>
     </button>

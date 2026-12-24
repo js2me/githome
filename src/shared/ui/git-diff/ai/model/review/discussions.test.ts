@@ -1,8 +1,8 @@
 import { observable, runInAction } from 'mobx';
 import type { ViewModelStore } from 'mobx-view-model';
-import { ViewModelsProvider } from 'mobx-view-model-react';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { ViewModelsProvider } from 'mobx-view-model-solid';
+import { createComponent } from 'solid-js';
+import { renderToString } from 'solid-js/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VMStore } from '@/app/model/vm-store';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
@@ -448,16 +448,17 @@ describe('Local Git access in a Codex review', () => {
         },
       },
     } as Globals);
-    const html = renderToStaticMarkup(
-      createElement(
-        ViewModelsProvider,
-        { value: viewModels },
-        createElement(DiffAiThread, {
-          thread,
-          onClose: vi.fn(),
-          onSubmit: vi.fn(),
-        }),
-      ),
+    const html = renderToString(() =>
+      createComponent(ViewModelsProvider, {
+        value: viewModels,
+        get children() {
+          return createComponent(DiffAiThread, {
+            thread,
+            onClose: vi.fn(),
+            onSubmit: vi.fn(),
+          });
+        },
+      }),
     );
     expect(html.match(/type="submit"/g)).toHaveLength(1);
     expect(html).not.toMatch(/data-ai-(?:publish-comment|forge-write)/);

@@ -1,34 +1,32 @@
-import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import type { LayoutVM } from '../../../model/vm';
-
-export const BitbucketConnectionFields = observer(
-  ({ model }: { model: LayoutVM }) => (
+export const BitbucketConnectionFields = ({ model }: { model: LayoutVM }) => {
+  return (
     <>
-      <label className="mb-4 grid gap-1.5 font-semibold text-sm">
+      <label class="mb-4 grid gap-1.5 font-semibold text-sm">
         {t('forge.atlassianEmail')}
         <input
-          className="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
+          class="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
           type="email"
-          autoComplete="off"
+          autocomplete="off"
           value={model.draftBitbucketEmail}
-          onChange={(event) => model.setDraftBitbucketEmail(event.target.value)}
+          onInput={(event) => model.setDraftBitbucketEmail(event.target.value)}
         />
       </label>
-      <label className="mb-4 grid gap-1.5 font-semibold text-sm">
+      <label class="mb-4 grid gap-1.5 font-semibold text-sm">
         {t('forge.bitbucketWorkspace')}
         <input
-          className="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
+          class="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
           type="text"
-          autoComplete="off"
+          autocomplete="off"
           autoCapitalize="none"
-          spellCheck={false}
+          spellcheck={false}
           value={model.draftBitbucketWorkspace}
-          onChange={(event) =>
+          onInput={(event) =>
             model.setDraftBitbucketWorkspace(event.target.value)
           }
         />
       </label>
     </>
-  ),
-);
+  );
+};

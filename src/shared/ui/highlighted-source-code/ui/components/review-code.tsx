@@ -1,63 +1,68 @@
-import { Plus } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
-import { Fragment, type ReactNode, type RefCallback } from 'react';
+import { type JSX, mergeProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import {
   codeFontSizeKey,
   wrapSourceCodeKey,
 } from '@/shared/lib/code-view-preferences';
 import { t } from '@/shared/lib/i18n';
+import { bindElement, type ElementRef } from '@/shared/lib/solid/dom';
+import { Plus } from '@/shared/lib/solid/icons';
 import type { SyntaxToken } from '@/shared/lib/syntax-highlight/shiki-highlighter';
 import { sourceTokenSpans } from './token-spans';
-
 export interface SourceCodeReview {
   canComment: (line: number) => boolean;
   onSelect: (line: number, extend: boolean) => void;
-  selection?: { start: number; end: number };
-  editor?: ReactNode;
+  selection?: {
+    start: number;
+    end: number;
+  };
+  editor?: JSX.Element;
   disabled?: boolean;
 }
-
-export const ReviewSourceCode = observer(
-  ({
-    lines,
-    lineOffset = 0,
-    tokens,
-    review,
-    lineAnnotations,
-    renderLineActions,
-    renderCodeOverlay,
-    linkedRange,
-    linkedLineRef,
-  }: {
-    lines: string[];
-    lineOffset?: number;
-    tokens: SyntaxToken[][] | null;
-    lineAnnotations?: ReadonlyMap<number, ReactNode>;
-    renderCodeOverlay?: (line: number, text: string) => ReactNode;
-    renderLineActions?: (line: number, text: string) => ReactNode;
-    review?: SourceCodeReview;
-    linkedRange?: { start: number; end: number };
-    linkedLineRef?: RefCallback<HTMLDivElement>;
-  }) => (
-    <div className="min-w-0">
-      {lines.map((text, index) => {
+export const ReviewSourceCode = (_props: {
+  lines: string[];
+  lineOffset?: number;
+  tokens: SyntaxToken[][] | null;
+  lineAnnotations?: ReadonlyMap<number, JSX.Element>;
+  renderCodeOverlay?: (line: number, text: string) => JSX.Element;
+  renderLineActions?: (line: number, text: string) => JSX.Element;
+  review?: SourceCodeReview;
+  linkedRange?: {
+    start: number;
+    end: number;
+  };
+  linkedLineRef?: ElementRef<HTMLDivElement>;
+}) => {
+  const _values = mergeProps(
+    {
+      lineOffset: 0,
+    },
+    _props,
+  );
+  return (
+    <div class="min-w-0">
+      {_values.lines.map((text, index) => {
         const line = index + 1;
-        const firstLinkedLine = linkedRange?.start === line;
-        const canComment = review?.canComment(line);
+        const firstLinkedLine = _values.linkedRange?.start === line;
+        const canComment = _values.review?.canComment(line);
         const selected =
-          review?.selection &&
-          line >= review.selection.start &&
-          line <= review.selection.end;
+          _values.review?.selection &&
+          line >= _values.review.selection.start &&
+          line <= _values.review.selection.end;
         const linked =
-          linkedRange && line >= linkedRange.start && line <= linkedRange.end;
-        const lineTokens = tokens?.[index];
-        const overlay = renderCodeOverlay?.(line + lineOffset, text);
+          _values.linkedRange &&
+          line >= _values.linkedRange.start &&
+          line <= _values.linkedRange.end;
+        const lineTokens = _values.tokens?.[index];
+        const overlay = _values.renderCodeOverlay?.(
+          line + _values.lineOffset,
+          text,
+        );
         const label = `${t('diff.addAComment')} · ${line}`;
         const code = (
           <code
             data-source-line-code={line}
-            className={cn(
+            class={cn(
               'min-w-0',
               wrapSourceCodeKey.value
                 ? 'whitespace-pre-wrap [overflow-wrap:anywhere]'
@@ -68,11 +73,11 @@ export const ReviewSourceCode = observer(
           </code>
         );
         return (
-          <Fragment key={line}>
+          <>
             <div
-              className={cn(
+              class={cn(
                 'group grid min-h-[1.625em] items-start font-mono text-slate-800 leading-relaxed dark:text-slate-300',
-                renderLineActions
+                _values.renderLineActions
                   ? 'grid-cols-[5ch_auto_minmax(0,1fr)] lg:grid-cols-[4rem_auto_minmax(0,1fr)]'
                   : 'grid-cols-[5ch_minmax(0,1fr)] lg:grid-cols-[4rem_minmax(0,1fr)]',
                 (selected || linked) && 'bg-info-surface',
@@ -80,37 +85,45 @@ export const ReviewSourceCode = observer(
               data-source-line={line}
               data-source-linked-line={linked || undefined}
               tabIndex={firstLinkedLine ? -1 : undefined}
-              ref={firstLinkedLine ? linkedLineRef : undefined}
-              style={{ fontSize: `${codeFontSizeKey.value}px` }}
+              ref={(element) =>
+                bindElement(element, () =>
+                  firstLinkedLine ? _values.linkedLineRef : undefined,
+                )
+              }
+              style={{
+                'font-size': `${codeFontSizeKey.value}px`,
+              }}
             >
-              {canComment && review ? (
+              {canComment && _values.review ? (
                 <button
                   type="button"
-                  className="flex h-[1.625em] select-none items-center justify-end gap-1 px-0.5 text-fg-muted tabular-nums hover:bg-info-surface hover:text-fg-default focus-visible:outline focus-visible:outline-accent-blue disabled:cursor-not-allowed lg:justify-between lg:px-2"
+                  class="flex h-[1.625em] select-none items-center justify-end gap-1 px-0.5 text-fg-muted tabular-nums hover:bg-info-surface hover:text-fg-default focus-visible:outline focus-visible:outline-accent-blue disabled:cursor-not-allowed lg:justify-between lg:px-2"
                   title={label}
                   aria-label={label}
                   aria-pressed={Boolean(selected)}
-                  disabled={review.disabled}
+                  disabled={_values.review.disabled}
                   data-source-comment-line={line}
-                  onClick={(event) => review.onSelect(line, event.shiftKey)}
+                  onClick={(event) =>
+                    _values.review!.onSelect(line, event.shiftKey)
+                  }
                 >
                   <Plus
                     className="hidden size-3 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 lg:block"
-                    aria-hidden
+                    aria-hidden="true"
                   />
                   {line}
                 </button>
               ) : (
                 <span
-                  className="select-none px-0.5 text-end text-fg-muted tabular-nums lg:px-2"
-                  aria-hidden
+                  class="select-none px-0.5 text-end text-fg-muted tabular-nums lg:px-2"
+                  aria-hidden="true"
                 >
-                  {line + lineOffset}
+                  {line + _values.lineOffset}
                 </span>
               )}
-              {renderLineActions?.(line, text)}
+              {_values.renderLineActions?.(line, text)}
               {overlay ? (
-                <div className="relative min-w-0">
+                <div class="relative min-w-0">
                   {overlay}
                   {code}
                 </div>
@@ -118,11 +131,11 @@ export const ReviewSourceCode = observer(
                 code
               )}
             </div>
-            {lineAnnotations?.get(line)}
-            {review?.selection?.end === line && review.editor}
-          </Fragment>
+            {_values.lineAnnotations?.get(line)}
+            {_values.review?.selection?.end === line && _values.review.editor}
+          </>
         );
       })}
     </div>
-  ),
-);
+  );
+};

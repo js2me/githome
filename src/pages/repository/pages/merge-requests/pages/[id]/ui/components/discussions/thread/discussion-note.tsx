@@ -1,11 +1,13 @@
-import { Pencil, TrashBin } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
+import { mergeProps } from 'solid-js';
 import {
   canEditGitLabNote,
   getDiscussionNoteKey,
 } from '@/shared/lib/gitlab/discussions/note-permissions';
 import { t } from '@/shared/lib/i18n';
 import { readReviewNote } from '@/shared/lib/reviewed-files/note';
+import { derived } from '@/shared/lib/solid/dom';
+import { Pencil, TrashBin } from '@/shared/lib/solid/icons';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
@@ -14,85 +16,89 @@ import {
   formatDiscussionDate,
 } from '../../../../model/merge-request-discussions';
 import { AuthorAvatar } from './author-avatar';
-
 export const DiscussionNote = withPropsViewModel(
   DiscussionNoteVM,
   ({ model }) => {
-    const {
-      markdownScope,
-      note,
-      discussionId,
-      showAvatar,
-      currentUserId = null,
-      onUpdateDiscussionNote,
-      onDeleteDiscussionNote,
-      updatingNoteKey,
-      deletingNoteKey,
-      updateNoteError,
-      deleteNoteErrorKey,
-      deleteNoteError,
-    } = model.payload;
-    const { editor } = model;
-    const { isEditing, initialEditBody, hasEditBody } = editor;
-    const authorName = note.author?.name ?? t('review.unknown');
-    const authorUsername = note.author?.username ?? '';
-    const canEdit = canEditGitLabNote(note, currentUserId);
-    const noteKey = getDiscussionNoteKey(discussionId, note.id);
-    const isSaving = updatingNoteKey === noteKey;
-    const isDeleting = deletingNoteKey === noteKey;
-    const noteDeleteError =
-      deleteNoteErrorKey === noteKey ? deleteNoteError : null;
+    const _values = mergeProps(
+      {
+        currentUserId: null,
+      },
+      () => model.payload,
+    );
+    const authorName = derived(
+      () => _values.note.author?.name ?? t('review.unknown'),
+    );
+    const authorUsername = derived(() => _values.note.author?.username ?? '');
+    const canEdit = derived(() =>
+      canEditGitLabNote(_values.note, _values.currentUserId),
+    );
+    const noteKey = derived(() =>
+      getDiscussionNoteKey(_values.discussionId, _values.note.id),
+    );
+    const isSaving = derived(() => _values.updatingNoteKey === noteKey.value);
+    const isDeleting = derived(() => _values.deletingNoteKey === noteKey.value);
+    const noteDeleteError = derived(() =>
+      _values.deleteNoteErrorKey === noteKey.value
+        ? _values.deleteNoteError
+        : null,
+    );
     return (
-      <div className="mr-discussion-note" data-mr-note-id={note.id}>
-        {showAvatar && <AuthorAvatar note={note} />}
+      <div class="mr-discussion-note" data-mr-note-id={_values.note.id}>
+        {_values.showAvatar && <AuthorAvatar note={_values.note} />}
 
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <header className="flex items-start gap-2">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <div class="flex min-w-0 flex-1 flex-col gap-2">
+          <header class="flex items-start gap-2">
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <GitlabUserPopover
                 className="font-semibold text-fg-default text-sm"
-                user={note.author}
-                connection={markdownScope.connection}
+                user={_values.note.author}
+                connection={_values.markdownScope.connection}
               >
-                {authorName}
+                {authorName.value}
               </GitlabUserPopover>
-              {authorUsername && (
-                <span className="break-all text-[13px] text-fg-muted">
-                  @{authorUsername}
+              {authorUsername.value && (
+                <span class="break-all text-[13px] text-fg-muted">
+                  @{authorUsername.value}
                 </span>
               )}
               <time
-                className="text-fg-muted text-xs"
-                dateTime={note.created_at}
+                class="text-fg-muted text-xs"
+                dateTime={_values.note.created_at}
               >
-                {formatDiscussionDate(note.created_at)}
+                {formatDiscussionDate(_values.note.created_at)}
               </time>
             </div>
 
-            {canEdit && !isEditing && (
-              <div className="flex shrink-0 items-center gap-1">
-                {onUpdateDiscussionNote && (
+            {canEdit.value && !model.editor.isEditing && (
+              <div class="flex shrink-0 items-center gap-1">
+                {_values.onUpdateDiscussionNote && (
                   <button
-                    className="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+                    class="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-slate-800 dark:hover:text-slate-300"
                     type="button"
                     title={t('review.edit')}
                     aria-label={t('review.editComment')}
-                    disabled={Boolean(updatingNoteKey || deletingNoteKey)}
-                    onClick={editor.start}
+                    disabled={Boolean(
+                      _values.updatingNoteKey || _values.deletingNoteKey,
+                    )}
+                    onClick={model.editor.start}
                   >
                     <Pencil width={14} height={14} />
                   </button>
                 )}
-                {onDeleteDiscussionNote && (
+                {_values.onDeleteDiscussionNote && (
                   <button
-                    className="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-slate-500 transition hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-red-950 dark:hover:text-red-300"
+                    class="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-slate-500 transition hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-red-950 dark:hover:text-red-300"
                     type="button"
                     title={
-                      isDeleting ? t('review.deleting') : t('review.delete')
+                      isDeleting.value
+                        ? t('review.deleting')
+                        : t('review.delete')
                     }
                     aria-label={t('review.deleteComment')}
-                    disabled={Boolean(updatingNoteKey || deletingNoteKey)}
-                    onClick={() => void editor.remove()}
+                    disabled={Boolean(
+                      _values.updatingNoteKey || _values.deletingNoteKey,
+                    )}
+                    onClick={() => void model.editor.remove()}
                   >
                     <TrashBin width={14} height={14} />
                   </button>
@@ -101,39 +107,39 @@ export const DiscussionNote = withPropsViewModel(
             )}
           </header>
 
-          {isEditing ? (
+          {model.editor.isEditing ? (
             <div>
               <GitlabCommentEditor
-                projectId={markdownScope.projectId}
+                projectId={_values.markdownScope.projectId}
                 className="text-sm"
-                defaultValue={initialEditBody}
-                onChange={editor.changeBody}
+                defaultValue={model.editor.initialEditBody}
+                onChange={model.editor.changeBody}
                 rows={3}
-                disabled={isSaving}
+                disabled={isSaving.value}
               />
 
-              {updateNoteError && isEditing && (
-                <div className="mt-2 text-[13px] text-red-700 dark:text-red-300">
-                  {updateNoteError}
+              {_values.updateNoteError && model.editor.isEditing && (
+                <div class="mt-2 text-[13px] text-red-700 dark:text-red-300">
+                  {_values.updateNoteError}
                 </div>
               )}
 
-              <div className="mt-2.5 flex gap-2">
+              <div class="mt-2.5 flex gap-2">
                 <button
-                  className="glass-primary rounded-lg px-3.5 py-2 font-semibold text-[13px]"
+                  class="glass-primary rounded-lg px-3.5 py-2 font-semibold text-[13px]"
                   type="button"
-                  disabled={isSaving || !hasEditBody}
+                  disabled={isSaving.value || !model.editor.hasEditBody}
                   onClick={() => {
-                    void editor.save();
+                    void model.editor.save();
                   }}
                 >
-                  {isSaving ? t('common.saving2') : t('common.save')}
+                  {isSaving.value ? t('common.saving2') : t('common.save')}
                 </button>
                 <button
-                  className="glass-control rounded-lg px-3.5 py-2 font-semibold text-[13px]"
+                  class="glass-control rounded-lg px-3.5 py-2 font-semibold text-[13px]"
                   type="button"
-                  disabled={isSaving}
-                  onClick={editor.cancel}
+                  disabled={isSaving.value}
+                  onClick={model.editor.cancel}
                 >
                   {t('common.cancel')}
                 </button>
@@ -141,15 +147,17 @@ export const DiscussionNote = withPropsViewModel(
             </div>
           ) : (
             <GitLabMarkdown
-              {...markdownScope}
-              text={readReviewNote(note.body)?.message ?? note.body}
+              {..._values.markdownScope}
+              text={
+                readReviewNote(_values.note.body)?.message ?? _values.note.body
+              }
               className="min-w-0 max-w-full text-fg-default"
             />
           )}
 
-          {noteDeleteError && (
-            <div className="text-[13px] text-red-700 dark:text-red-300">
-              {noteDeleteError}
+          {noteDeleteError.value && (
+            <div class="text-[13px] text-red-700 dark:text-red-300">
+              {noteDeleteError.value}
             </div>
           )}
         </div>

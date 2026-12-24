@@ -1,4 +1,3 @@
-/** @jsxImportSource solid-js */
 import { createMemo, createRenderEffect, onCleanup } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import type { DiffSearchVM } from '../../../model/diff-search';

@@ -1,4 +1,3 @@
-/** @jsxImportSource solid-js */
 export function Icon(props: { src: string; size?: number; class?: string }) {
   const size = `${props.size ?? 16}px`;
   return (

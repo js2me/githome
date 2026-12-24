@@ -1,4 +1,3 @@
-import { Display, Moon, Sun } from '@gravity-ui/icons';
 import {
   actionBound,
   computed,
@@ -22,6 +21,7 @@ import {
   reviewMessageEmojiKey,
   reviewMessageTextKey,
 } from '@/shared/lib/reviewed-files/message-settings';
+import { Display, Moon, Sun } from '@/shared/lib/solid/icons';
 import {
   appStorage,
   collapseRoutineDiscussionEventsKey,

@@ -2637,6 +2637,8 @@ if (diffSearchOnly) {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.emulateMediaFeatures([]);
     await checkReviewUpdatePosition();
+    // The revision check ends in the second file. Return to the first before testing its virtual window.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await checkLongDiffSearch();
     await checkProgressiveDiffs();
     await checkTouchDiffSearch();
@@ -6108,7 +6110,7 @@ try {
     [rootLink, '/group/oneui', `main ${nestedLink}`],
     [nestedLink, '/group/oneui%2Ffrontend', repoLink],
     ['button[title="oneui/frontend/nova"]', '/repository/4', 'main > section'],
-    ['button::-p-text(Мерж-реквесты)', mrList, 'section[aria-labelledby="mr-list-heading"]'],
+    ['a::-p-text(Мерж-реквесты)', mrList, 'section[aria-labelledby="mr-list-heading"]'],
   ]) {
     await page.waitForSelector(`${mrCrumbs} ${link}`, { visible: true, timeout: 5000 });
     await page.click(`${mrCrumbs} ${link}`);

@@ -1,17 +1,8 @@
-import { ArrowRight, Magnifier } from '@gravity-ui/icons';
-import { useId } from 'react';
+import { createUniqueId, mergeProps } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-
-export const HomeCommand = ({
-  label,
-  value,
-  busy,
-  error,
-  compact = false,
-  canSubmit,
-  onChange,
-  onSubmit,
-}: {
+import { derived } from '@/shared/lib/solid/dom';
+import { ArrowRight, Magnifier } from '@/shared/lib/solid/icons';
+export const HomeCommand = (_props: {
   label: string;
   value: string;
   busy?: boolean;
@@ -21,65 +12,76 @@ export const HomeCommand = ({
   onChange: (value: string) => void;
   onSubmit: () => void;
 }) => {
-  const errorId = useId();
-  const submitLabel = busy ? t('navigation.opening') : t('navigation.open');
+  const _values = mergeProps(
+    {
+      compact: false,
+    },
+    _props,
+  );
+  const errorId = createUniqueId();
+  const submitLabel = derived(() =>
+    _values.busy ? t('navigation.opening') : t('navigation.open'),
+  );
   return (
     <form
-      className="home-command"
-      data-compact={compact ? '' : undefined}
+      class="home-command"
+      data-compact={_values.compact ? '' : undefined}
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        _values.onSubmit();
       }}
     >
-      <label className="glass-input home-command-field">
-        <Magnifier className="size-4 shrink-0 text-fg-muted" aria-hidden />
+      <label class="glass-input home-command-field">
+        <Magnifier
+          className="size-4 shrink-0 text-fg-muted"
+          aria-hidden="true"
+        />
         <input
           type="search"
-          aria-label={label}
-          aria-describedby={error ? errorId : undefined}
-          aria-invalid={Boolean(error)}
-          placeholder={label}
-          enterKeyHint={compact ? 'go' : undefined}
-          value={value}
-          readOnly={busy}
-          spellCheck={false}
-          onChange={(event) => onChange(event.target.value)}
+          aria-label={_values.label}
+          aria-describedby={_values.error ? errorId : undefined}
+          aria-invalid={Boolean(_values.error)}
+          placeholder={_values.label}
+          enterkeyhint={_values.compact ? 'go' : undefined}
+          value={_values.value}
+          readOnly={_values.busy}
+          spellcheck={false}
+          onInput={(event) => _values.onChange(event.target.value)}
         />
       </label>
-      {(!compact || canSubmit || busy) && (
+      {(!_values.compact || _values.canSubmit || _values.busy) && (
         <button
-          className={
-            compact
+          class={
+            _values.compact
               ? 'home-command-go'
               : 'glass-control rounded-md px-3 text-sm'
           }
           type="submit"
-          disabled={!canSubmit}
-          aria-label={compact ? submitLabel : undefined}
-          title={compact ? submitLabel : undefined}
+          disabled={!_values.canSubmit}
+          aria-label={_values.compact ? submitLabel.value : undefined}
+          title={_values.compact ? submitLabel.value : undefined}
         >
-          {compact ? (
-            busy ? (
+          {_values.compact ? (
+            _values.busy ? (
               <span
-                className="size-3.5 rounded-full border border-current border-t-transparent motion-safe:animate-spin"
-                aria-hidden
+                class="size-3.5 rounded-full border border-current border-t-transparent motion-safe:animate-spin"
+                aria-hidden="true"
               />
             ) : (
-              <ArrowRight className="size-4" aria-hidden />
+              <ArrowRight className="size-4" aria-hidden="true" />
             )
           ) : (
-            submitLabel
+            submitLabel.value
           )}
         </button>
       )}
-      {error && (
+      {_values.error && (
         <p
           id={errorId}
           role="alert"
-          className="col-span-full text-[var(--color-danger-fg)] text-sm"
+          class="col-span-full text-[var(--color-danger-fg)] text-sm"
         >
-          {error}
+          {_values.error}
         </p>
       )}
     </form>

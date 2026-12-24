@@ -1,6 +1,6 @@
 import { actionBound, computed, observable, runInAction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
-import type { ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import {
   isPipelineActive,
   PipelineJobRunner,
@@ -31,19 +31,17 @@ interface PipelineRunPayload {
   labelKey?: MessageKey;
   lookupProject?: boolean;
   permissions: GitLabProjectDC['permissions'];
-  history?: ReactNode;
+  history?: JSX.Element;
   historyRefreshing?: boolean;
   heading?: string;
   onRefreshHistory: () => void;
   onClose: () => void;
 }
-
 export class PipelineRunVM extends VM<PipelineRunPayload> {
   readonly pipelineQuery;
   readonly projectQuery;
   readonly jobsQuery;
   readonly commitQuery;
-
   get commitFilesHref() {
     return gitlabCommitFilesHref(
       this.payload.projectId,
@@ -51,14 +49,14 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
       this.pipeline?.sha,
     );
   }
-
   readonly jobRunner = new PipelineJobRunner();
-  @observable accessor busyPipeline: string | null = null;
-  @observable private accessor pipelineActionFailure: {
+  @observable
+  accessor busyPipeline: string | null = null;
+  @observable
+  private accessor pipelineActionFailure: {
     key: string;
     error: unknown;
   } | null = null;
-
   get actionError() {
     const failure = this.pipelineActionFailure;
     const message =
@@ -71,13 +69,10 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
       .filter(Boolean)
       .join('\n');
   }
-
   pendingJobAction = (id: number) =>
     this.jobRunner.pendingAction(this.pipelineKey, id);
-
   constructor(globals: Globals, params: ViewModelParams<PipelineRunPayload>) {
     super(globals, params);
-
     this.projectQuery = createProjectQuery({
       globals,
       abortSignal: this.unmountSignal,
@@ -86,7 +81,6 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
           projectId: this.payload.projectId,
         },
     });
-
     this.pipelineQuery = createPipelineQuery({
       globals: this.globals,
       abortSignal: this.unmountSignal,
@@ -101,16 +95,19 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
         },
       }),
     });
-
     this.commitQuery = createPipelineCommitQuery({
       globals,
       abortSignal: this.unmountSignal,
       params: () => {
         const sha = this.pipeline?.sha;
-        return sha ? { projectId: this.payload.projectId, sha } : null;
+        return sha
+          ? {
+              projectId: this.payload.projectId,
+              sha,
+            }
+          : null;
       },
     });
-
     this.jobsQuery = createPipelineJobsQuery({
       globals: this.globals,
       abortSignal: this.unmountSignal,
@@ -123,39 +120,32 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
           const jobs = state.data as GitLabJobDC[] | undefined;
           const hasActiveJob =
             jobs?.some((job) => isPipelineActive(job.status)) ?? false;
-
           return this.shouldPollPipeline || hasActiveJob ? 5000 : false;
         },
       },
     });
   }
-
   @computed
   get jobs(): GitLabJobDC[] {
     return this.jobsQuery.data ?? [];
   }
-
   @computed
   get pipeline() {
     return this.pipelineQuery.data ?? this.payload.summary;
   }
-
   @computed
   get projectPath() {
     return (
       this.payload.projectPath || this.projectQuery.data?.path_with_namespace
     );
   }
-
   private get pipelineKey() {
     return `${this.globals.stores.settings.activeId}/${this.globals.stores.settings.activeConnection?.credentialsRevision}/${this.payload.projectId}/${this.payload.pipelineId}`;
   }
-
   @computed
   get isLoading() {
     return this.jobsQuery.isLoading;
   }
-
   @computed
   get errorMessage() {
     const error = this.jobsQuery.error;
@@ -165,7 +155,6 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
         ? t('pipelines.couldNotLoadJobs2')
         : null;
   }
-
   @computed
   get pipelineErrorMessage() {
     const error = this.pipelineQuery.error;
@@ -175,7 +164,6 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
         ? t('pipelines.couldNotLoadThePipeline')
         : null;
   }
-
   @computed
   get canRunJobs() {
     const permissions =
@@ -187,12 +175,10 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
       ) >= 30
     );
   }
-
   @computed
   get shouldPollPipeline() {
     return isPipelineActive(this.pipeline?.status ?? '');
   }
-
   @computed
   get pipelineAction() {
     const status = this.pipelineQuery.data?.status;
@@ -200,7 +186,6 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
     if (status !== 'canceling' && isPipelineActive(status)) return 'cancel';
     return status === 'failed' || status === 'canceled' ? 'retry' : null;
   }
-
   @actionBound
   async runPipelineAction() {
     const action = this.pipelineAction;
@@ -234,7 +219,10 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
     } catch (error) {
       if (!signal.aborted)
         runInAction(() => {
-          this.pipelineActionFailure = { key, error };
+          this.pipelineActionFailure = {
+            key,
+            error,
+          };
         });
     } finally {
       runInAction(() => {
@@ -242,14 +230,12 @@ export class PipelineRunVM extends VM<PipelineRunPayload> {
       });
     }
   }
-
   @actionBound
   refreshDetails() {
     this.payload.onRefreshHistory();
     void this.jobsQuery.refetch();
     void this.pipelineQuery.refetch();
   }
-
   @actionBound
   async runJobs(jobs: readonly GitLabJobDC[]) {
     const connection = this.globals.stores.settings.activeConnection;

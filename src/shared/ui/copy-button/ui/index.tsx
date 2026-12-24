@@ -1,36 +1,49 @@
-import { Check, Copy, Xmark } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
+import { mergeProps } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
+import { Check, Copy, Xmark } from '@/shared/lib/solid/icons';
 import { CopyButtonVM } from '../model/vm';
-
 export const CopyButton = withPropsViewModel(CopyButtonVM, ({ model }) => {
-  const {
-    label = t('common.copyLink'),
-    ariaLabel,
-    className,
-    icon,
-    iconOnly,
-  } = model.payload;
-  const { status } = model.clipboard;
-  const feedback =
-    status === 'copied'
+  const _values = mergeProps(
+    {
+      label: t('common.copyLink'),
+    },
+    () => model.payload,
+  );
+  const feedback = derived(() =>
+    model.clipboard.status === 'copied'
       ? t('review.copied')
-      : status === 'failed'
+      : model.clipboard.status === 'failed'
         ? t('review.couldNotCopy')
-        : '';
-  const Icon = status === 'copied' ? Check : status === 'failed' ? Xmark : Copy;
+        : '',
+  );
+  const Icon =
+    model.clipboard.status === 'copied'
+      ? Check
+      : model.clipboard.status === 'failed'
+        ? Xmark
+        : Copy;
   return (
     <button
-      className={className}
+      class={_values.className}
       type="button"
-      aria-label={ariaLabel ?? label}
-      title={iconOnly || ariaLabel ? feedback || ariaLabel || label : undefined}
+      aria-label={_values.ariaLabel ?? _values.label}
+      title={
+        _values.iconOnly || _values.ariaLabel
+          ? feedback.value || _values.ariaLabel || _values.label
+          : undefined
+      }
       onClick={model.copy}
     >
-      {!feedback && icon ? icon : <Icon className="size-3.5" aria-hidden />}
-      {!iconOnly && (feedback || label)}
-      <span className="sr-only" role="status">
-        {feedback}
+      {!feedback.value && _values.icon ? (
+        _values.icon
+      ) : (
+        <Icon className="size-3.5" aria-hidden="true" />
+      )}
+      {!_values.iconOnly && (feedback.value || _values.label)}
+      <span class="sr-only" role="status">
+        {feedback.value}
       </span>
     </button>
   );

@@ -1,4 +1,4 @@
-import type { Virtualizer } from '@tanstack/react-virtual';
+import type { Virtualizer } from '@tanstack/solid-virtual';
 import { actionBound, observable, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import {

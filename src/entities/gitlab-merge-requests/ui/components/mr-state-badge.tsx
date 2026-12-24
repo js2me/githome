@@ -1,11 +1,11 @@
-import { observer } from 'mobx-react-lite';
+import { mergeProps } from 'solid-js';
 import { cva, type VariantProps } from 'yummies/css';
+import { derived } from '@/shared/lib/solid/dom';
 import {
   getMergeRequestState,
   getMergeRequestStateLabel,
   type MergeRequestStateSource,
 } from '../../model/state';
-
 export const mrStateBadgeVariants = cva(
   'inline-flex shrink-0 items-center rounded-full border font-semibold leading-none',
   {
@@ -31,11 +31,9 @@ export const mrStateBadgeVariants = cva(
     },
   },
 );
-
 export type MrStateBadgeState = NonNullable<
   VariantProps<typeof mrStateBadgeVariants>['state']
 >;
-
 export const getMrStateBadgeState = (state: string): MrStateBadgeState => {
   if (
     state === 'draft' ||
@@ -45,29 +43,27 @@ export const getMrStateBadgeState = (state: string): MrStateBadgeState => {
   ) {
     return state;
   }
-
   return 'draft';
 };
-
-export const MrStateBadge = observer(
-  ({
-    mergeRequest,
-    size = 'sm',
-  }: {
-    mergeRequest: MergeRequestStateSource;
-    size?: NonNullable<VariantProps<typeof mrStateBadgeVariants>['size']>;
-  }) => {
-    const stateKey = getMergeRequestState(mergeRequest);
-
-    return (
-      <span
-        className={mrStateBadgeVariants({
-          state: getMrStateBadgeState(stateKey),
-          size,
-        })}
-      >
-        {getMergeRequestStateLabel(stateKey)}
-      </span>
-    );
-  },
-);
+export const MrStateBadge = (_props: {
+  mergeRequest: MergeRequestStateSource;
+  size?: NonNullable<VariantProps<typeof mrStateBadgeVariants>['size']>;
+}) => {
+  const _values = mergeProps(
+    {
+      size: 'sm' as const,
+    },
+    _props,
+  );
+  const stateKey = derived(() => getMergeRequestState(_values.mergeRequest));
+  return (
+    <span
+      class={mrStateBadgeVariants({
+        state: getMrStateBadgeState(stateKey.value),
+        size: _values.size,
+      })}
+    >
+      {getMergeRequestStateLabel(stateKey.value)}
+    </span>
+  );
+};

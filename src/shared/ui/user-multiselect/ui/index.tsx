@@ -1,39 +1,34 @@
-import { Magnifier } from '@gravity-ui/icons';
-import type { ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import type { GitLabUserDC } from '@/shared/api/gitlab/data-contracts';
 import { t } from '@/shared/lib/i18n';
+import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { Magnifier } from '@/shared/lib/solid/icons';
 import { type UserControls, UserOption } from './components/user-option';
 
 interface Props {
   controls: UserControls;
   assigned: GitLabUserDC[];
-  available: { user: GitLabUserDC; approvalRules?: string[] }[];
+  available: {
+    user: GitLabUserDC;
+    approvalRules?: string[];
+  }[];
   assignedLabel: string;
   availableLabel: string;
   search: string;
   onSearch: (text: string) => void;
-  autoFocusInput?: (input: HTMLInputElement | null) => void;
-  children?: ReactNode;
-  header?: ReactNode;
-  footer?: ReactNode;
+  autofocusInput?: (input: HTMLInputElement | null) => void;
+  children?: JSX.Element;
+  header?: JSX.Element;
+  footer?: JSX.Element;
 }
-export function UserMultiselect({
-  controls,
-  assigned,
-  available,
-  assignedLabel,
-  availableLabel,
-  search,
-  onSearch,
-  autoFocusInput,
-  children,
-  header,
-  footer,
-}: Props) {
-  const focusInput =
-    autoFocusInput ?? ((input: HTMLInputElement | null) => input?.focus());
+export function UserMultiselect(_props: Props) {
+  const focusInput = derived(
+    () =>
+      _props.autofocusInput ??
+      ((input: HTMLInputElement | null) => input?.focus()),
+  );
   const focusSearch = (element: HTMLElement) =>
-    focusInput(
+    focusInput.value(
       element
         .closest('[data-user-picker]')
         ?.querySelector('input[type="search"]') ?? null,
@@ -47,22 +42,22 @@ export function UserMultiselect({
         ) ?? [],
     );
   return (
-    <div data-user-picker className="flex min-h-0 flex-col">
-      <div className="grid shrink-0 gap-2 border-[var(--glass-border)] border-b px-3 py-2.5">
-        {header}
-        <div className="relative">
+    <div data-user-picker class="flex min-h-0 flex-col">
+      <div class="grid shrink-0 gap-2 border-[var(--glass-border)] border-b px-3 py-2.5">
+        {_props.header}
+        <div class="relative">
           <Magnifier
-            aria-hidden
+            aria-hidden="true"
             className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-muted"
           />
           <input
-            ref={autoFocusInput}
+            ref={(element) => bindElement(element, () => _props.autofocusInput)}
             type="search"
-            className="glass-input w-full rounded-lg py-2 ps-8 pe-2 text-sm"
+            class="glass-input w-full rounded-lg py-2 ps-8 pe-2 text-sm"
             aria-label={t('mrMetadata.searchUsers')}
             placeholder={t('mrMetadata.searchUsers')}
-            value={search}
-            onChange={(event) => onSearch(event.currentTarget.value)}
+            value={_props.search}
+            onInput={(event) => _props.onSearch(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key !== 'ArrowDown') return;
               const first = rowButtons(event.currentTarget)[0];
@@ -72,11 +67,11 @@ export function UserMultiselect({
             }}
           />
         </div>
-        {children}
+        {_props.children}
       </div>
       <div
-        aria-busy={controls.busy}
-        className="mr-reviewer-results min-h-0 space-y-2 overflow-y-auto overscroll-contain p-2"
+        aria-busy={_props.controls.busy}
+        class="mr-reviewer-results min-h-0 space-y-2 overflow-y-auto overscroll-contain p-2"
         onKeyDown={(event) => {
           const direction =
             event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
@@ -90,17 +85,16 @@ export function UserMultiselect({
           else buttons[index + direction]?.focus();
         }}
       >
-        {assigned.length > 0 && (
+        {_props.assigned.length > 0 && (
           <section>
-            <h5 className="px-2 pb-1 font-semibold text-fg-muted text-xs">
-              {assignedLabel}
+            <h5 class="px-2 pb-1 font-semibold text-fg-muted text-xs">
+              {_props.assignedLabel}
             </h5>
-            <ul aria-label={assignedLabel} className="grid gap-1">
-              {assigned.map((user) => (
+            <ul aria-label={_props.assignedLabel} class="grid gap-1">
+              {_props.assigned.map((user) => (
                 <UserOption
-                  key={user.id}
                   user={user}
-                  controls={controls}
+                  controls={_props.controls}
                   selected
                   onKeyboardToggle={focusSearch}
                 />
@@ -109,26 +103,25 @@ export function UserMultiselect({
           </section>
         )}
         <section>
-          <h5 className="px-2 pb-1 font-semibold text-fg-muted text-xs">
-            {availableLabel}
+          <h5 class="px-2 pb-1 font-semibold text-fg-muted text-xs">
+            {_props.availableLabel}
           </h5>
-          {available.length > 0 && (
-            <ul aria-label={availableLabel} className="grid gap-1">
-              {available.map(({ user, approvalRules }) => (
+          {_props.available.length > 0 && (
+            <ul aria-label={_props.availableLabel} class="grid gap-1">
+              {_props.available.map(({ user, approvalRules }) => (
                 <UserOption
-                  key={user.id}
                   user={user}
                   approvalRules={approvalRules}
-                  controls={controls}
+                  controls={_props.controls}
                   selected={false}
                   onKeyboardToggle={focusSearch}
                 />
               ))}
             </ul>
           )}
-          {footer ??
-            (!available.length && (
-              <p className="p-2 text-fg-muted text-sm">
+          {_props.footer ??
+            (!_props.available.length && (
+              <p class="p-2 text-fg-muted text-sm">
                 {t('mrMetadata.noMatches')}
               </p>
             ))}

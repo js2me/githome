@@ -1,6 +1,6 @@
-import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
+import { bindElement, derived } from '@/shared/lib/solid/dom';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { Popup } from '@/shared/ui/popup/ui';
 import type { FilesPageVM } from '../../model/vm';
@@ -8,14 +8,14 @@ import { CommitsVirtualList } from './commits-virtual-list/commits-virtual-list'
 
 const pickerButtonClassName =
   'glass-control inline-flex min-h-11 max-w-[min(100vw-12rem,320px)] items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-semibold lg:min-h-0';
-
-export const CommitPicker = observer(({ model }: { model: FilesPageVM }) => {
-  const { commitsModel } = model;
-  const { activeCommit, selectedCommitSha } = commitsModel;
-  const sha = selectedCommitSha ?? activeCommit?.id;
-
+export const CommitPicker = ({ model }: { model: FilesPageVM }) => {
+  const sha = derived(
+    () =>
+      model.commitsModel.selectedCommitSha ??
+      model.commitsModel.activeCommit?.id,
+  );
   return (
-    <div className="inline-flex flex-wrap items-center gap-1.5">
+    <div class="inline-flex flex-wrap items-center gap-1.5">
       <Popup
         isOpen={model.isCommitPickerOpen}
         onClose={model.closeCommitPicker}
@@ -24,8 +24,8 @@ export const CommitPicker = observer(({ model }: { model: FilesPageVM }) => {
         <Popup.Trigger>
           {(setTriggerRef) => (
             <button
-              ref={setTriggerRef}
-              className={cn(
+              ref={(element) => bindElement(element, () => setTriggerRef)}
+              class={cn(
                 pickerButtonClassName,
                 model.isCommitPickerOpen &&
                   'border-[var(--glass-accent)] bg-[var(--glass-selected)] text-[var(--glass-accent)]',
@@ -36,12 +36,12 @@ export const CommitPicker = observer(({ model }: { model: FilesPageVM }) => {
               aria-haspopup="listbox"
               disabled={!model.branchRef}
             >
-              <span className="min-w-0 truncate font-mono">
+              <span class="min-w-0 truncate font-mono">
                 {t('common.commit')}
               </span>
               <svg
-                aria-hidden
-                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+                class="h-3.5 w-3.5 shrink-0"
                 viewBox="0 0 16 16"
                 fill="currentColor"
               >
@@ -56,54 +56,55 @@ export const CommitPicker = observer(({ model }: { model: FilesPageVM }) => {
           className="w-[420px] overflow-auto p-1"
           floating
         >
-          {commitsModel.isLoading && commitsModel.commits.length === 0 && (
-            <p className="px-3 py-2 text-slate-500 text-sm">
-              {t('files.loadingCommits')}
-            </p>
-          )}
+          {model.commitsModel.isLoading &&
+            model.commitsModel.commits.length === 0 && (
+              <p class="px-3 py-2 text-slate-500 text-sm">
+                {t('files.loadingCommits')}
+              </p>
+            )}
 
-          {commitsModel.status &&
-            !commitsModel.isLoading &&
-            commitsModel.commits.length === 0 && (
+          {model.commitsModel.status &&
+            !model.commitsModel.isLoading &&
+            model.commitsModel.commits.length === 0 && (
               <p
-                className={cn(
+                class={cn(
                   'px-3 py-2 text-sm',
-                  commitsModel.status.error
+                  model.commitsModel.status.error
                     ? 'text-rose-600 dark:text-rose-400'
                     : 'text-fg-muted',
                 )}
               >
-                {commitsModel.status.message}
+                {model.commitsModel.status.message}
               </p>
             )}
 
-          {!commitsModel.isLoading &&
-            !commitsModel.status &&
-            commitsModel.commits.length === 0 && (
-              <p className="px-3 py-2 text-slate-500 text-sm">
+          {!model.commitsModel.isLoading &&
+            !model.commitsModel.status &&
+            model.commitsModel.commits.length === 0 && (
+              <p class="px-3 py-2 text-slate-500 text-sm">
                 {t('files.noCommitsFound')}
               </p>
             )}
 
-          {commitsModel.commits.length > 0 && (
+          {model.commitsModel.commits.length > 0 && (
             <CommitsVirtualList
-              commitsModel={commitsModel}
+              commitsModel={model.commitsModel}
               onSelect={(commit) => {
-                commitsModel.selectCommit(commit);
+                model.commitsModel.selectCommit(commit);
                 model.closeCommitPicker();
               }}
             />
           )}
         </Popup.Panel>
       </Popup>
-      {sha && (
+      {sha.value && (
         <CommitFilesLink
-          sha={sha}
-          label={activeCommit?.short_id}
-          href={model.commitFilesHref(sha)}
+          sha={sha.value}
+          label={model.commitsModel.activeCommit?.short_id}
+          href={model.commitFilesHref(sha.value)}
           className="text-sm"
         />
       )}
     </div>
   );
-});
+};

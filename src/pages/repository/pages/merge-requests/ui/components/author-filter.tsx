@@ -1,64 +1,65 @@
-import { ChevronDown, Person } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
+import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { ChevronDown, Person } from '@/shared/lib/solid/icons';
 import { Popup } from '@/shared/ui/popup/ui';
 import type { MrList } from '../../model/mr-list';
-
-export const AuthorFilter = observer(({ model }: { model: MrList }) => {
-  const {
-    appliedAuthor,
-    authorPickerOpen: open,
-    authorSearchQuery: query,
-  } = model;
-  const label = t('review.authorFilter');
-
+export const AuthorFilter = ({ model }: { model: MrList }) => {
+  const label = derived(() => t('review.authorFilter'));
   return (
-    <Popup isOpen={open} onClose={model.closeAuthorPicker}>
+    <Popup isOpen={model.authorPickerOpen} onClose={model.closeAuthorPicker}>
       <Popup.Trigger>
         {(ref) => (
           <button
-            ref={(node) => {
-              model.authorFilterTrigger(node);
-              ref(node);
-            }}
-            className={cn(
+            ref={(element) =>
+              bindElement(element, () => (node) => {
+                model.authorFilterTrigger(node);
+                ref(node);
+              })
+            }
+            class={cn(
               'glass-control flex h-10 max-w-52 cursor-pointer items-center gap-2 rounded-md px-3 text-sm',
-              appliedAuthor && 'text-[var(--glass-accent)]',
+              model.appliedAuthor && 'text-[var(--glass-accent)]',
             )}
             type="button"
             aria-haspopup="dialog"
-            aria-expanded={open}
-            aria-label={appliedAuthor ? `${label} (@${appliedAuthor})` : label}
+            aria-expanded={model.authorPickerOpen}
+            aria-label={
+              model.appliedAuthor
+                ? `${label.value} (@${model.appliedAuthor})`
+                : label.value
+            }
             onClick={model.toggleAuthorPicker}
           >
-            <Person className="size-4 shrink-0" aria-hidden />
-            <span className="truncate">
-              {appliedAuthor ? `@${appliedAuthor}` : t('review.author')}
+            <Person className="size-4 shrink-0" aria-hidden="true" />
+            <span class="truncate">
+              {model.appliedAuthor
+                ? `@${model.appliedAuthor}`
+                : t('review.author')}
             </span>
-            <ChevronDown className="size-3 shrink-0" aria-hidden />
+            <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
           </button>
         )}
       </Popup.Trigger>
       <Popup.Panel
-        ariaLabel={label}
+        ariaLabel={label.value}
         className="start-0 w-[min(18rem,calc(100vw-4rem))] space-y-2 p-2 sm:start-auto sm:end-0"
       >
         <input
-          ref={model.focusAuthorSearch}
+          ref={(element) => bindElement(element, () => model.focusAuthorSearch)}
           type="search"
-          className="glass-input w-full rounded-md px-2 py-1.5 text-sm"
+          class="glass-input w-full rounded-md px-2 py-1.5 text-sm"
           aria-label={t('mrMetadata.searchUsers')}
           placeholder={t('mrMetadata.searchUsers')}
           value={model.authorSearchText}
-          onChange={(event) =>
+          onInput={(event) =>
             model.setAuthorSearchText(event.currentTarget.value)
           }
         />
-        {appliedAuthor && (
+        {model.appliedAuthor && (
           <button
             type="button"
-            className="glass-control rounded-md px-2 py-1 text-sm"
+            class="glass-control rounded-md px-2 py-1 text-sm"
             onClick={() => model.selectAuthor()}
           >
             {t('review.allAuthors')}
@@ -66,42 +67,42 @@ export const AuthorFilter = observer(({ model }: { model: MrList }) => {
         )}
         {model.authorInputTerm.length >= 2 &&
           (model.authorInputTerm !== model.authorSearchTerm ||
-          query.isLoading ? (
-            <p role="status" className="px-2 text-fg-muted text-sm">
+          model.authorSearchQuery.isLoading ? (
+            <p role="status" class="px-2 text-fg-muted text-sm">
               {t('common.loading')}
             </p>
-          ) : query.error ? (
-            <div role="alert" className="px-2 text-sm">
+          ) : model.authorSearchQuery.error ? (
+            <div role="alert" class="px-2 text-sm">
               {t('review.authorSearchFailed')}{' '}
               <button
                 type="button"
-                className="text-fg-link underline"
-                onClick={() => void query.refetch()}
+                class="text-fg-link underline"
+                onClick={() => void model.authorSearchQuery.refetch()}
               >
                 {t('common.retry')}
               </button>
             </div>
-          ) : query.data?.length ? (
-            <ul className="max-h-52 overflow-y-auto overscroll-contain">
-              {query.data.map(({ id, name, username }) => (
-                <li key={id}>
+          ) : model.authorSearchQuery.data?.length ? (
+            <ul class="max-h-52 overflow-y-auto overscroll-contain">
+              {model.authorSearchQuery.data.map(({ name, username }) => (
+                <li>
                   <button
                     type="button"
-                    className="grid w-full rounded-md px-2 py-1.5 text-start text-sm hover:bg-[var(--glass-hover)]"
+                    class="grid w-full rounded-md px-2 py-1.5 text-start text-sm hover:bg-[var(--glass-hover)]"
                     onClick={() => model.selectAuthor(username)}
                   >
-                    <span className="truncate">{name}</span>
-                    <span className="truncate text-fg-muted">@{username}</span>
+                    <span class="truncate">{name}</span>
+                    <span class="truncate text-fg-muted">@{username}</span>
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p role="status" className="px-2 text-fg-muted text-sm">
+            <p role="status" class="px-2 text-fg-muted text-sm">
               {t('mrMetadata.noMatches')}
             </p>
           ))}
       </Popup.Panel>
     </Popup>
   );
-});
+};

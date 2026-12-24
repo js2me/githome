@@ -1,5 +1,4 @@
-import { ChevronDown } from '@gravity-ui/icons';
-import { memo } from 'react';
+import { ChevronDown } from '@/shared/lib/solid/icons';
 import type { TraceLine, TraceSection } from '../../../model/job-trace/parse';
 import { TraceLineContent } from './line-content';
 
@@ -9,47 +8,42 @@ const formatDuration = (seconds: number) => {
   const minutes = Math.floor(seconds / 60) % 60;
   return `${hours ? `${pad(hours)}:` : ''}${pad(minutes)}:${pad(seconds % 60)}`;
 };
-
-export const TraceRow = memo(function TraceRow({
-  line,
-  search,
-  collapsed,
-  onToggle,
-}: {
+export const TraceRow = function TraceRow(_props: {
   line: TraceLine;
   search: RegExp | null;
   collapsed: boolean;
   onToggle: (section: TraceSection) => void;
 }) {
-  const { section } = line;
-
   return (
-    <div className="job-trace-row" data-tone={section ? 'section' : line.tone}>
-      <span className="job-trace-gutter">
-        {section && (
+    <div
+      class="job-trace-row"
+      data-tone={_props.line.section ? 'section' : _props.line.tone}
+    >
+      <span class="job-trace-gutter">
+        {_props.line.section && (
           <button
             type="button"
-            className="job-trace-toggle"
-            aria-expanded={!collapsed}
-            aria-label={line.text}
-            disabled={search !== null}
-            onClick={() => onToggle(section)}
+            class="job-trace-toggle"
+            aria-expanded={!_props.collapsed}
+            aria-label={_props.line.text}
+            disabled={_props.search !== null}
+            onClick={() => _props.onToggle(_props.line.section!)}
           >
-            <ChevronDown aria-hidden />
+            <ChevronDown aria-hidden="true" />
           </button>
         )}
-        <span className="job-trace-number" aria-hidden>
-          {line.number}
+        <span class="job-trace-number" aria-hidden="true">
+          {_props.line.number}
         </span>
       </span>
-      <span className="job-trace-text">
-        <TraceLineContent line={line} search={search} />
+      <span class="job-trace-text">
+        <TraceLineContent line={_props.line} search={_props.search} />
       </span>
-      {section?.duration !== undefined && (
-        <span className="job-trace-duration">
-          {formatDuration(section.duration)}
+      {_props.line.section?.duration !== undefined && (
+        <span class="job-trace-duration">
+          {formatDuration(_props.line.section.duration)}
         </span>
       )}
     </div>
   );
-});
+};

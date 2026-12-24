@@ -1,62 +1,61 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { addIssueComment } from '@/shared/api/gitlab/endpoints/issues/activity';
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
 import { IssueDiscussionVM } from '../../../../model/detail/activity/issue-discussion';
 import { IssueComment } from './issue-comment';
 import { IssueCommentForm } from './issue-comment-form';
-
 export const IssueDiscussion = withPropsViewModel(
   IssueDiscussionVM,
-  ({
-    model,
-    scope,
-    target,
-    thread,
-    projectPath,
-    viewerId,
-    showSystem,
-    reload,
-  }) => {
-    const { reply, setReply } = model;
-    const className = thread.notes.every((note) => note.system)
-      ? 'space-y-2 border-border-default border-l pl-3'
-      : 'space-y-3 rounded-lg border border-border-default p-3';
+  (_props) => {
+    const model = _props.model;
+    const className = derived(() =>
+      _props.thread.notes.every((note) => note.system)
+        ? 'space-y-2 border-border-default border-l pl-3'
+        : 'space-y-3 rounded-lg border border-border-default p-3',
+    );
     return (
-      <div className={className}>
-        {thread.notes
-          .filter((note) => showSystem || !note.system)
+      <div class={className.value}>
+        {_props.thread.notes
+          .filter((note) => _props.showSystem || !note.system)
           .map((note) => (
             <IssueComment
-              key={note.id}
-              scope={scope}
-              target={target}
-              threadId={thread.individual_note ? undefined : thread.id}
+              scope={_props.scope}
+              target={_props.target}
+              threadId={
+                _props.thread.individual_note ? undefined : _props.thread.id
+              }
               note={note}
-              projectPath={projectPath}
-              viewerId={viewerId}
-              reload={reload}
+              projectPath={_props.projectPath}
+              viewerId={_props.viewerId}
+              reload={_props.reload}
             />
           ))}
-        {!thread.individual_note &&
-          !thread.notes[0]?.system &&
-          (reply ? (
+        {!_props.thread.individual_note &&
+          !_props.thread.notes[0]?.system &&
+          (model.reply ? (
             <IssueCommentForm
-              scope={scope}
+              scope={_props.scope}
               label={t('issues.reply')}
               save={(body) =>
-                addIssueComment(scope.connection, target, body, thread.id)
+                addIssueComment(
+                  _props.scope.connection,
+                  _props.target,
+                  body,
+                  _props.thread.id,
+                )
               }
               onSaved={() => {
-                setReply(false);
-                reload();
+                model.setReply(false);
+                _props.reload();
               }}
-              onCancel={() => setReply(false)}
+              onCancel={() => model.setReply(false)}
             />
           ) : (
             <button
               type="button"
-              className="glass-control issue-button"
-              onClick={() => setReply(true)}
+              class="glass-control issue-button"
+              onClick={() => model.setReply(true)}
             >
               {t('issues.reply')}
             </button>

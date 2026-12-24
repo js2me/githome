@@ -1,9 +1,14 @@
-import { ArrowDown, ArrowUp, ArrowUpArrowDown, Lock } from '@gravity-ui/icons';
+import { Dynamic } from 'solid-js/web';
 import type { GitLabProjectDC } from '@/shared/api/gitlab/data-contracts';
 import { getLocale, t } from '@/shared/lib/i18n';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpArrowDown,
+  Lock,
+} from '@/shared/lib/solid/icons';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import type { RepositoryTag, TagOrder, TagSort } from '../../model/version';
-
 import { TagPipeline } from './tag-pipeline';
 
 type TagsTableProps = {
@@ -14,137 +19,134 @@ type TagsTableProps = {
   sort?: TagSort;
   onSort: (order: TagOrder) => void;
 };
-
 const cell = 'px-3 py-1.5';
 const heading = `${cell} text-start font-medium`;
 const sortButton =
   'inline-flex items-center gap-1 whitespace-nowrap hover:text-fg-default hover:underline';
-
 const sortAria = (sort: TagSort | undefined, order: TagOrder) =>
   sort?.order === order
     ? sort.direction === 'asc'
       ? 'ascending'
       : 'descending'
     : undefined;
-
 const sortIcon = (sort: TagSort, order: TagOrder) =>
   sort.order === order
     ? sort.direction === 'asc'
       ? ArrowUp
       : ArrowDown
     : ArrowUpArrowDown;
-
-export const TagsTable = ({
-  tags,
-  project,
-  onOpenTag,
-  commitFilesHref,
-  sort,
-  onSort,
-}: TagsTableProps) => {
-  const NameIcon = sort ? sortIcon(sort, 'name') : undefined;
-  const DateIcon = sort ? sortIcon(sort, 'updated') : undefined;
+export const TagsTable = (_props: TagsTableProps) => {
+  const getNameIcon = () =>
+    _props.sort ? sortIcon(_props.sort, 'name') : undefined;
+  const getDateIcon = () =>
+    _props.sort ? sortIcon(_props.sort, 'updated') : undefined;
   return (
-    <div className="glass-panel overflow-x-auto rounded-lg">
+    <div class="glass-panel overflow-x-auto rounded-lg">
       <table
         aria-label={t('versions.tags')}
-        className="w-full min-w-[41rem] border-collapse text-start text-sm"
+        class="w-full min-w-[41rem] border-collapse text-start text-sm"
       >
-        <thead className="bg-[var(--glass-hover)] text-fg-muted text-xs">
+        <thead class="bg-[var(--glass-hover)] text-fg-muted text-xs">
           <tr>
             <th
-              className={`${heading} w-1/4`}
+              class={`${heading} w-1/4`}
               scope="col"
-              aria-sort={sortAria(sort, 'name')}
+              aria-sort={sortAria(_props.sort, 'name')}
             >
-              {NameIcon ? (
+              {getNameIcon() ? (
                 <button
                   type="button"
-                  className={sortButton}
-                  onClick={() => onSort('name')}
+                  class={sortButton}
+                  onClick={() => _props.onSort('name')}
                 >
                   {t('versions.tag')}
-                  <NameIcon className="size-3" aria-hidden />
+                  <Dynamic
+                    component={getNameIcon()}
+                    className="size-3"
+                    aria-hidden="true"
+                  />
                 </button>
               ) : (
                 t('versions.tag')
               )}
             </th>
-            <th className={`${cell} w-28 text-start font-medium`} scope="col">
+            <th class={`${cell} w-28 text-start font-medium`} scope="col">
               {t('common.commit')}
             </th>
-            <th className={`${heading} w-32`} scope="col">
+            <th class={`${heading} w-32`} scope="col">
               {t('pipelines.pipeline2')}
             </th>
             <th
-              className={`${heading} w-36`}
+              class={`${heading} w-36`}
               scope="col"
-              aria-sort={sortAria(sort, 'updated')}
+              aria-sort={sortAria(_props.sort, 'updated')}
             >
-              {DateIcon ? (
+              {getDateIcon() ? (
                 <button
                   type="button"
-                  className={sortButton}
-                  onClick={() => onSort('updated')}
+                  class={sortButton}
+                  onClick={() => _props.onSort('updated')}
                 >
                   {t('versions.createdOn')}
-                  <DateIcon className="size-3" aria-hidden />
+                  <Dynamic
+                    component={getDateIcon()}
+                    className="size-3"
+                    aria-hidden="true"
+                  />
                 </button>
               ) : (
                 t('versions.createdOn')
               )}
             </th>
-            <th className={`${cell} text-start font-medium`} scope="col">
+            <th class={`${cell} text-start font-medium`} scope="col">
               {t('versions.message')}
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[var(--glass-border)] border-[var(--glass-border)] border-t">
-          {tags.map((tag) => {
+        <tbody class="divide-y divide-[var(--glass-border)] border-[var(--glass-border)] border-t">
+          {_props.tags.map((tag) => {
             return (
-              <tr key={tag.name} className="hover:bg-[var(--glass-hover)]">
-                <th className={`${cell} text-start font-semibold`} scope="row">
-                  <div className="flex items-center gap-1.5">
+              <tr class="hover:bg-[var(--glass-hover)]">
+                <th class={`${cell} text-start font-semibold`} scope="row">
+                  <div class="flex items-center gap-1.5">
                     <button
                       type="button"
                       aria-haspopup="dialog"
-                      className="wrap-anywhere cursor-pointer text-start hover:underline"
-                      onClick={() => onOpenTag(tag.name)}
+                      class="wrap-anywhere cursor-pointer text-start hover:underline"
+                      onClick={() => _props.onOpenTag(tag.name)}
                     >
                       {tag.name}
                     </button>
                     {tag.protected && (
                       <span
-                        className="shrink-0 text-fg-muted"
+                        class="shrink-0 text-fg-muted"
                         title={t('versions.protectedTag')}
                       >
-                        <Lock className="size-3" aria-hidden />
-                        <span className="sr-only">
+                        <Lock className="size-3" aria-hidden="true" />
+                        <span class="sr-only">
                           {t('versions.protectedTag')}
                         </span>
                       </span>
                     )}
                   </div>
                 </th>
-                <td className={`${cell} text-fg-muted text-xs`}>
+                <td class={`${cell} text-fg-muted text-xs`}>
                   <CommitFilesLink
                     sha={tag.commit.id ?? tag.commit.short_id}
                     label={tag.commit.short_id}
-                    href={commitFilesHref(tag.commit)}
+                    href={_props.commitFilesHref(tag.commit)}
                   />
                 </td>
-                <td className={cell}>
-                  {project && (
+                <td class={cell}>
+                  {_props.project && (
                     <TagPipeline
-                      project={project}
+                      project={_props.project}
                       tag={tag}
                       variant="compact"
                     />
                   )}
                 </td>
-                <td
-                  className={`${cell} whitespace-nowrap text-fg-muted text-xs`}
-                >
+                <td class={`${cell} whitespace-nowrap text-fg-muted text-xs`}>
                   {tag.created_at ? (
                     <time dateTime={tag.created_at}>
                       {new Date(tag.created_at).toLocaleDateString(
@@ -159,7 +161,7 @@ export const TagsTable = ({
                   )}
                 </td>
                 <td
-                  className={`${cell} wrap-anywhere whitespace-pre-line text-fg-muted text-xs`}
+                  class={`${cell} wrap-anywhere whitespace-pre-line text-fg-muted text-xs`}
                 >
                   {tag.message}
                 </td>

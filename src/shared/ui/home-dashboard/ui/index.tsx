@@ -1,63 +1,56 @@
-import { useCreateViewModel } from 'mobx-view-model-react';
-import type { ReactNode } from 'react';
+import { useCreateViewModel } from 'mobx-view-model-solid';
+import type { JSX } from 'solid-js';
+import { bindElement } from '@/shared/lib/solid/dom';
 import logo from '../../../../../resources/githome-mark.svg';
 import { HomeDashboardKeyboardVM } from '../model/keyboard-navigation';
 import './dashboard.css';
-
-export const HomeDashboard = ({
-  connection,
-  account,
-  activity,
-  command,
-  hint,
-  review,
-  projects,
-  recent,
-}: {
+export const HomeDashboard = (_props: {
   connection?: string;
-  account: ReactNode;
-  activity?: ReactNode;
-  command: ReactNode;
+  account: JSX.Element;
+  activity?: JSX.Element;
+  command: JSX.Element;
   hint?: string;
-  review: ReactNode;
-  projects: ReactNode;
-  recent: ReactNode;
+  review: JSX.Element;
+  projects: JSX.Element;
+  recent: JSX.Element;
 }) => {
   const keyboard = useCreateViewModel(HomeDashboardKeyboardVM);
-
   return (
-    <div ref={keyboard.root} className="home-dashboard">
+    <div
+      ref={(element) => bindElement(element, () => keyboard.root)}
+      class="home-dashboard"
+    >
       <header
-        className="home-dashboard-header"
-        data-with-activity={activity ? '' : undefined}
+        class="home-dashboard-header"
+        data-with-activity={_props.activity ? '' : undefined}
       >
-        <div className="home-dashboard-identity">
-          {connection ? (
-            <div className="home-dashboard-brand">
+        <div class="home-dashboard-identity">
+          {_props.connection ? (
+            <div class="home-dashboard-brand">
               <img src={logo} alt="" width={32} height={32} />
-              <div className="min-w-0">
+              <div class="min-w-0">
                 <h1>GitHome</h1>
-                <p className="home-connection" title={connection}>
-                  {connection}
+                <p class="home-connection" title={_props.connection}>
+                  {_props.connection}
                 </p>
               </div>
             </div>
           ) : (
-            <h1 className="sr-only">GitHome</h1>
+            <h1 class="sr-only">GitHome</h1>
           )}
-          <div className="home-dashboard-account">{account}</div>
-          {activity}
+          <div class="home-dashboard-account">{_props.account}</div>
+          {_props.activity}
         </div>
-        <div className="home-dashboard-search">
-          {command}
-          {hint && <p className="home-start-hint">{hint}</p>}
+        <div class="home-dashboard-search">
+          {_props.command}
+          {_props.hint && <p class="home-start-hint">{_props.hint}</p>}
         </div>
       </header>
-      <div className="home-dashboard-grid">
-        {review}
-        <div className="home-dashboard-sidebar">
-          {projects}
-          {recent}
+      <div class="home-dashboard-grid">
+        {_props.review}
+        <div class="home-dashboard-sidebar">
+          {_props.projects}
+          {_props.recent}
         </div>
       </div>
     </div>

@@ -1,4 +1,3 @@
-/** @jsxImportSource solid-js */
 import magnifier from '@gravity-ui/icons/svgs/magnifier.svg?inline';
 import { t } from '@/shared/lib/i18n';
 import type { ChangesFileTreeVM } from '../../model/vm';

@@ -1,33 +1,38 @@
-import { ChevronDown, CodePullRequest } from '@gravity-ui/icons';
-import { type ReactNode, useId } from 'react';
+import { createUniqueId, type JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-
-export const HomeReviewPanel = ({
-  title,
-  scopes,
-  loadMore,
-  children,
-}: {
+import { ChevronDown, CodePullRequest } from '@/shared/lib/solid/icons';
+export const HomeReviewPanel = (_props: {
   title: string;
-  scopes: { id: string; label: string; active: boolean; select: () => void }[];
-  loadMore?: { load: () => void; busy: boolean; loading: boolean };
-  children: ReactNode;
+  scopes: {
+    id: string;
+    label: string;
+    active: boolean;
+    select: () => void;
+  }[];
+  loadMore?: {
+    load: () => void;
+    busy: boolean;
+    loading: boolean;
+  };
+  children: JSX.Element;
 }) => {
-  const id = useId();
+  const id = createUniqueId();
   return (
-    <section className="home-panel home-review" aria-labelledby={id}>
-      <header className="home-panel-header">
+    <section class="home-panel home-review" aria-labelledby={id}>
+      <header class="home-panel-header">
         <h2 id={id}>
-          <CodePullRequest className="size-4 text-fg-muted" aria-hidden />
-          {title}
+          <CodePullRequest
+            className="size-4 text-fg-muted"
+            aria-hidden="true"
+          />
+          {_props.title}
         </h2>
-        <div className="home-review-tabs" role="group" aria-label={title}>
-          {scopes.map((scope) => (
+        <div class="home-review-tabs" role="group" aria-label={_props.title}>
+          {_props.scopes.map((scope) => (
             <button
-              key={scope.id}
               type="button"
               aria-pressed={scope.active}
-              className="home-scope"
+              class="home-scope"
               onClick={scope.select}
             >
               {scope.label}
@@ -35,17 +40,17 @@ export const HomeReviewPanel = ({
           ))}
         </div>
       </header>
-      {children}
-      {loadMore && (
-        <div className="home-review-footer">
+      {_props.children}
+      {_props.loadMore && (
+        <div class="home-review-footer">
           <button
             type="button"
-            className="glass-control inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs"
-            disabled={loadMore.busy}
-            onClick={loadMore.load}
+            class="glass-control inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs"
+            disabled={_props.loadMore.busy}
+            onClick={_props.loadMore.load}
           >
-            {loadMore.loading ? t('common.loading') : t('home.showMore')}
-            <ChevronDown className="size-3.5" aria-hidden />
+            {_props.loadMore.loading ? t('common.loading') : t('home.showMore')}
+            <ChevronDown className="size-3.5" aria-hidden="true" />
           </button>
         </div>
       )}

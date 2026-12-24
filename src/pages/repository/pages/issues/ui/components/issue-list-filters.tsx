@@ -1,8 +1,8 @@
-import { Magnifier, Plus, Sliders } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
-import { useId } from 'react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createUniqueId } from 'solid-js';
 import type { IssueFilters } from '@/shared/api/gitlab/endpoints/issues/contracts';
 import { t } from '@/shared/lib/i18n';
+import { Magnifier, Plus, Sliders } from '@/shared/lib/solid/icons';
 import { IssueListFiltersVM } from '../../model/list/issue-list-filters';
 
 const orderFields: IssueFilters['order_by'][] = [
@@ -10,67 +10,72 @@ const orderFields: IssueFilters['order_by'][] = [
   'updated_at',
   'due_date',
 ];
-
 export const IssueListFilters = withPropsViewModel(
   IssueListFiltersVM,
-  ({ model, filters, onChange, onCreate }) => {
-    const { draft, setDraft, expanded, toggleExpanded } = model;
-    const fieldsId = useId();
+  (_props) => {
+    const model = _props.model;
+    const fieldsId = createUniqueId();
     return (
-      <div className="issue-board-filters">
+      <div class="issue-board-filters">
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            onChange({
-              ...draft,
-              state: filters.state,
-              search: draft.search?.trim() || undefined,
-              labels: draft.labels?.trim() || undefined,
+            _props.onChange({
+              ...model.draft,
+              state: _props.filters.state,
+              search: model.draft.search?.trim() || undefined,
+              labels: model.draft.labels?.trim() || undefined,
               assignee_username:
-                draft.assignee_username?.trim().replace(/^@/, '') || undefined,
+                model.draft.assignee_username?.trim().replace(/^@/, '') ||
+                undefined,
               author_username:
-                draft.author_username?.trim().replace(/^@/, '') || undefined,
-              milestone: draft.milestone?.trim() || undefined,
+                model.draft.author_username?.trim().replace(/^@/, '') ||
+                undefined,
+              milestone: model.draft.milestone?.trim() || undefined,
             });
           }}
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="issue-board-search">
-              <Magnifier className="issue-search-icon size-4" aria-hidden />
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="issue-board-search">
+              <Magnifier
+                className="issue-search-icon size-4"
+                aria-hidden="true"
+              />
               <input
                 type="search"
-                className="glass-input issue-input w-full pl-9"
+                class="glass-input issue-input w-full pl-9"
                 aria-label={t('issues.search')}
                 placeholder={t('issues.search')}
-                value={draft.search ?? ''}
-                onChange={(event) =>
-                  setDraft({ ...draft, search: event.target.value })
+                value={model.draft.search ?? ''}
+                onInput={(event) =>
+                  model.setDraft({
+                    ...model.draft,
+                    search: event.target.value,
+                  })
                 }
               />
-              <button type="submit" className="glass-control issue-button">
+              <button type="submit" class="glass-control issue-button">
                 {t('issues.applyFilters')}
               </button>
             </div>
-            <div className="ms-auto flex max-w-full flex-wrap justify-end gap-2">
+            <div class="ms-auto flex max-w-full flex-wrap justify-end gap-2">
               <button
                 type="button"
-                className="glass-control issue-button issue-board-filter-toggle"
+                class="glass-control issue-button issue-board-filter-toggle"
                 aria-controls={fieldsId}
-                aria-expanded={expanded}
-                onClick={toggleExpanded}
+                aria-expanded={model.expanded}
+                onClick={model.toggleExpanded}
               >
-                <Sliders className="size-4" aria-hidden />
-                <span className="max-[575px]:sr-only">
-                  {t('issues.filters')}
-                </span>
+                <Sliders className="size-4" aria-hidden="true" />
+                <span class="max-[575px]:sr-only">{t('issues.filters')}</span>
               </button>
-              {onCreate && (
+              {_props.onCreate && (
                 <button
                   type="button"
-                  className="glass-primary issue-primary gap-1.5"
-                  onClick={onCreate}
+                  class="glass-primary issue-primary gap-1.5"
+                  onClick={_props.onCreate}
                 >
-                  <Plus className="size-4 shrink-0" aria-hidden />
+                  <Plus className="size-4 shrink-0" aria-hidden="true" />
                   {t('issues.create')}
                 </button>
               )}
@@ -78,8 +83,8 @@ export const IssueListFilters = withPropsViewModel(
           </div>
           <div
             id={fieldsId}
-            className={
-              expanded
+            class={
+              model.expanded
                 ? 'issue-board-filter-fields grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6'
                 : 'hidden'
             }
@@ -92,44 +97,45 @@ export const IssueListFilters = withPropsViewModel(
                 ['milestone', 'issues.milestone'],
               ] as const
             ).map(([field, label]) => (
-              <label key={field} className="issue-field">
+              <label class="issue-field">
                 {t(label)}
                 <input
-                  className="glass-input issue-input"
-                  value={draft[field] ?? ''}
-                  onChange={(event) =>
-                    setDraft({ ...draft, [field]: event.target.value })
+                  class="glass-input issue-input"
+                  value={model.draft[field] ?? ''}
+                  onInput={(event) =>
+                    model.setDraft({
+                      ...model.draft,
+                      [field]: event.target.value,
+                    })
                   }
                 />
               </label>
             ))}
-            <label className="issue-field">
+            <label class="issue-field">
               {t('issues.orderBy')}
               <select
-                className="glass-input issue-input"
-                value={draft.order_by}
+                class="glass-input issue-input"
+                value={model.draft.order_by}
                 onChange={(event) =>
-                  setDraft({
-                    ...draft,
+                  model.setDraft({
+                    ...model.draft,
                     order_by: event.target.value as IssueFilters['order_by'],
                   })
                 }
               >
                 {orderFields.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`issues.order.${value}`)}
-                  </option>
+                  <option value={value}>{t(`issues.order.${value}`)}</option>
                 ))}
               </select>
             </label>
-            <label className="issue-field">
+            <label class="issue-field">
               {t('issues.direction')}
               <select
-                className="glass-input issue-input"
-                value={draft.sort}
+                class="glass-input issue-input"
+                value={model.draft.sort}
                 onChange={(event) =>
-                  setDraft({
-                    ...draft,
+                  model.setDraft({
+                    ...model.draft,
                     sort: event.target.value as IssueFilters['sort'],
                   })
                 }

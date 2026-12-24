@@ -16,7 +16,7 @@ export const EMPTY_ROW_HIGHLIGHT: RowSearchHighlightState = {
 
 export class DiffSearchHighlightStore {
   // Keep a single reference for the common one-match case. Only mounted
-  // rows need snapshots for useSyncExternalStore.
+  // rows need highlight snapshots.
   private matches = new Map<string, DiffSearchMatch | DiffSearchMatch[]>();
   private active: DiffSearchMatch | null = null;
   private rowStates = new Map<string, RowSearchHighlightState>();
@@ -28,8 +28,7 @@ export class DiffSearchHighlightStore {
     }
   >();
 
-  // Cache subscriptions only while mounted. React may abandon a render
-  // without ever subscribing to the row.
+  // Cache subscriptions only while mounted.
   subscriptionFor(rowId: string) {
     const existing = this.rowListeners.get(rowId);
     if (existing) return existing.subscribe;

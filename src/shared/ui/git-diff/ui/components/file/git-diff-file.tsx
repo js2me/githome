@@ -1,43 +1,48 @@
-import { observer } from 'mobx-react-lite';
-import type { CSSProperties } from 'react';
+import type { JSX } from 'solid-js';
 import { codeFontSizeKey } from '@/shared/lib/code-view-preferences';
 import { getDiffFileElementId } from '@/shared/lib/diff/diff-search';
+import { bindElement, derived, styleSize } from '@/shared/lib/solid/dom';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import { GitDiffFileCard } from './git-diff-file-card';
-
-export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
-  const { content, meta, viewport } = model;
-  const show = viewport.showBody;
-  const collapsed = content.isContentCollapsed || meta.isDiffContentHidden;
+export const GitDiffFile = ({ model }: { model: FileGitDiff }) => {
+  const show = derived(() => model.viewport.showBody);
+  const collapsed = derived(
+    () => model.content.isContentCollapsed || model.meta.isDiffContentHidden,
+  );
   return (
     <article
-      ref={viewport.attachArticle}
-      data-nav-path={meta.change.new_path}
-      data-nav-old-path={meta.change.old_path}
-      id={getDiffFileElementId(model.fileKey)}
-      data-diff-reviewed={content.isReviewed ? '' : undefined}
-      data-diff-in-reviewed-stack={content.isInReviewedStack ? '' : undefined}
-      data-diff-auto-reviewable={meta.isAutoReviewable}
-      data-diff-comment-editing={
-        show && (model.comments.isEditingComment || model.rows.hasEditors)
+      ref={(element) =>
+        bindElement(element, () => model.viewport.attachArticle)
       }
-      data-diff-placeholder={show ? undefined : ''}
-      data-diff-active={show && meta.isActive ? '' : undefined}
-      className="git-diff-file w-full min-w-0 rounded-lg border bg-white dark:bg-gray-900"
+      data-nav-path={model.meta.change.new_path}
+      data-nav-old-path={model.meta.change.old_path}
+      id={getDiffFileElementId(model.fileKey)}
+      data-diff-reviewed={model.content.isReviewed ? '' : undefined}
+      data-diff-in-reviewed-stack={
+        model.content.isInReviewedStack ? '' : undefined
+      }
+      data-diff-auto-reviewable={model.meta.isAutoReviewable}
+      data-diff-comment-editing={
+        show.value && (model.comments.isEditingComment || model.rows.hasEditors)
+      }
+      data-diff-placeholder={show.value ? undefined : ''}
+      data-diff-active={show.value && model.meta.isActive ? '' : undefined}
+      class="git-diff-file w-full min-w-0 rounded-lg border bg-white dark:bg-gray-900"
       style={
-        show
+        show.value
           ? undefined
           : ({
               '--diff-code-font-size': `${codeFontSizeKey.value}px`,
-              minHeight:
-                viewport.measuredHeight > 0
-                  ? viewport.measuredHeight
-                  : collapsed
+              'min-height': styleSize(
+                model.viewport.measuredHeight > 0
+                  ? model.viewport.measuredHeight
+                  : collapsed.value
                     ? '3.5rem'
-                    : `calc(${meta.deferredBodyHeight} + 3.5rem)`,
-            } as CSSProperties)
+                    : `calc(${model.meta.deferredBodyHeight} + 3.5rem)`,
+              ),
+            } as JSX.CSSProperties)
       }
-      onClickCapture={(event) => {
+      oncapture:click={(event) => {
         if (
           !(event.target as HTMLElement).closest(
             'button, a, input, textarea, select, label, dialog',
@@ -46,7 +51,7 @@ export const GitDiffFile = observer(({ model }: { model: FileGitDiff }) => {
           model.navigation.setActive();
       }}
     >
-      {show && <GitDiffFileCard model={model} />}
+      {show.value && <GitDiffFileCard model={model} />}
     </article>
   );
-});
+};

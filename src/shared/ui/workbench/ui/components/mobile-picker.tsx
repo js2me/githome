@@ -1,38 +1,33 @@
-import { FolderTree, Layers, Magnifier, Xmark } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
-import type { ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { bindElement } from '@/shared/lib/solid/dom';
+import { FolderTree, Layers, Magnifier, Xmark } from '@/shared/lib/solid/icons';
 import type { WorkbenchPickerModel } from '../../model/picker';
-
-export const MobilePicker = observer(function MobilePicker({
-  model,
-  count,
-  children,
-}: {
+export const MobilePicker = function MobilePicker(_props: {
   model: WorkbenchPickerModel;
   count: number;
-  children: ReactNode;
+  children: JSX.Element;
 }) {
-  const { showProjects, filter, setFilter, setShowProjects } = model;
+  const model = _props.model;
   return (
     <>
-      <div className="workspace-drawer-heading">
+      <div class="workspace-drawer-heading">
         <div role="group" aria-label={t('navigation.workspace')}>
           <button
             type="button"
-            aria-pressed={!showProjects}
-            onClick={() => setShowProjects(false)}
+            aria-pressed={!model.showProjects}
+            onClick={() => model.setShowProjects(false)}
           >
-            <Layers className="size-4" aria-hidden />
+            <Layers className="size-4" aria-hidden="true" />
             {t('workbench.tabs')}
-            <span className="workspace-drawer-count">{count}</span>
+            <span class="workspace-drawer-count">{_props.count}</span>
           </button>
           <button
             type="button"
-            aria-pressed={showProjects}
-            onClick={() => setShowProjects(true)}
+            aria-pressed={model.showProjects}
+            onClick={() => model.setShowProjects(true)}
           >
-            <FolderTree className="size-4" aria-hidden />
+            <FolderTree className="size-4" aria-hidden="true" />
             {t('home.projects')}
           </button>
         </div>
@@ -41,26 +36,29 @@ export const MobilePicker = observer(function MobilePicker({
           aria-label={t('common.close')}
           onClick={model.closeAndFocus}
         >
-          <Xmark className="size-5" aria-hidden />
+          <Xmark className="size-5" aria-hidden="true" />
         </button>
       </div>
-      <div className="workspace-drawer-list" ref={model.list}>
-        {children}
+      <div
+        class="workspace-drawer-list"
+        ref={(element) => bindElement(element, () => model.list)}
+      >
+        {_props.children}
       </div>
-      {(count > 1 || filter) && (
-        <label className="workspace-drawer-search">
-          <Magnifier className="size-4 shrink-0" aria-hidden />
+      {(_props.count > 1 || model.filter) && (
+        <label class="workspace-drawer-search">
+          <Magnifier className="size-4 shrink-0" aria-hidden="true" />
           <input
             type="search"
-            autoComplete="off"
+            autocomplete="off"
             autoCapitalize="none"
-            spellCheck={false}
+            spellcheck={false}
             aria-label={t('workbench.findTab')}
             placeholder={t('workbench.findTab')}
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            value={model.filter}
+            onInput={(event) => model.setFilter(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              if (event.key === 'Enter' && !event.isComposing) {
                 event.preventDefault();
                 model.openFirstMatch();
               }
@@ -70,4 +68,4 @@ export const MobilePicker = observer(function MobilePicker({
       )}
     </>
   );
-});
+};

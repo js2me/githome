@@ -1,5 +1,5 @@
 import { actionBound, computed, observable, runInAction } from 'mobx';
-import type { ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import { createRef } from 'yummies/mobx';
 import {
   collectDiffSearchMatchesAsync,
@@ -14,21 +14,24 @@ import { DiffSearchHighlightStore } from './search-highlights';
 const INITIAL_JUMP_DELAY_MS = 200;
 type SearchDirection = -1 | 1;
 type ScrollToMatch = (rowId: string, signal: AbortSignal) => void;
-
 export class DiffSearchVM extends VM<{
-  children: ReactNode;
+  children: JSX.Element;
   inlineOnTouch?: boolean;
 }> {
-  @observable accessor query = '';
-  @observable accessor activeIndex = 0;
-  @observable accessor matchCount = 0;
-  @observable accessor isOpen = false;
-  @observable accessor isSearching = false;
-
-  @computed get hasQuery() {
+  @observable
+  accessor query = '';
+  @observable
+  accessor activeIndex = 0;
+  @observable
+  accessor matchCount = 0;
+  @observable
+  accessor isOpen = false;
+  @observable
+  accessor isSearching = false;
+  @computed
+  get hasQuery() {
     return Boolean(this.query);
   }
-
   readonly highlights = new DiffSearchHighlightStore();
   readonly inputRef = createRef<HTMLInputElement>();
   private filesOwner?: object;
@@ -41,8 +44,10 @@ export class DiffSearchVM extends VM<{
   private focusFrame = 0;
   private scrollController?: AbortController;
   private jumpTimer?: ReturnType<typeof setTimeout>;
-  private initialJump?: { ready: boolean; direction: SearchDirection };
-
+  private initialJump?: {
+    ready: boolean;
+    direction: SearchDirection;
+  };
   willMount() {
     registerFindShortcutHandler(this.open);
     document.addEventListener('keydown', this.handleKeyDown, {
@@ -50,7 +55,6 @@ export class DiffSearchVM extends VM<{
       signal: this.unmountSignal,
     });
   }
-
   didUnmount() {
     registerFindShortcutHandler(null);
     this.cancelSearch();
@@ -58,7 +62,6 @@ export class DiffSearchVM extends VM<{
     this.clearInitialJump();
     this.scrollController?.abort();
   }
-
   private readonly handleKeyDown = (event: KeyboardEvent) => {
     if (
       (!this.isOpen &&
@@ -73,33 +76,33 @@ export class DiffSearchVM extends VM<{
     else if (event.shiftKey) this.onPrevious();
     else this.onNext();
   };
-
-  @actionBound open() {
+  @actionBound
+  open() {
     this.isOpen = true;
     cancelAnimationFrame(this.focusFrame);
     // Touch browsers can require focus within the original tap to show the keyboard.
     if (this.inputRef.current?.getClientRects().length) this.focusInput();
     else this.focusFrame = requestAnimationFrame(this.focusInput);
   }
-
   private readonly focusInput = () => {
     const input = this.inputRef.current;
-    input?.focus({ preventScroll: true });
+    input?.focus({
+      preventScroll: true,
+    });
     input?.select();
   };
-
-  @actionBound onClose() {
+  @actionBound
+  onClose() {
     this.isOpen = false;
     this.setQuery('');
     this.inputRef.current?.blur();
   }
-
-  @actionBound setQuery(query: string) {
+  @actionBound
+  setQuery(query: string) {
     const previous = this.query.trim();
     const next = query.trim();
     this.query = query;
     if (previous === next) return;
-
     this.cancelSearch();
     this.clearInitialJump();
     this.scrollController?.abort();
@@ -113,13 +116,15 @@ export class DiffSearchVM extends VM<{
       this.isSearching = false;
       return;
     }
-
-    this.initialJump = { ready: false, direction: 1 };
+    this.initialJump = {
+      ready: false,
+      direction: 1,
+    };
     this.jumpTimer = setTimeout(this.allowInitialJump, INITIAL_JUMP_DELAY_MS);
     this.scheduleSearch();
   }
-
-  @actionBound registerFiles(
+  @actionBound
+  registerFiles(
     owner: object,
     files: Iterable<readonly [string, DiffSearchFileEntry, ScrollToMatch]>,
   ) {
@@ -132,8 +137,8 @@ export class DiffSearchVM extends VM<{
     }
     this.invalidateFiles();
   }
-
-  @actionBound unregisterFiles(owner: object) {
+  @actionBound
+  unregisterFiles(owner: object) {
     if (this.filesOwner !== owner) return;
     this.filesOwner = undefined;
     this.files.clear();
@@ -141,11 +146,10 @@ export class DiffSearchVM extends VM<{
     this.scrollController?.abort();
     this.invalidateFiles();
   }
-
-  @actionBound invalidateFiles() {
+  @actionBound
+  invalidateFiles() {
     if (this.query.trim()) this.scheduleSearch();
   }
-
   private scheduleSearch() {
     this.isSearching = true;
     if (this.searchController) {
@@ -158,7 +162,6 @@ export class DiffSearchVM extends VM<{
       void this.search();
     });
   }
-
   private cancelSearch() {
     cancelAnimationFrame(this.searchFrame);
     this.searchFrame = 0;
@@ -166,7 +169,6 @@ export class DiffSearchVM extends VM<{
     this.searchController = undefined;
     this.needsRefresh = false;
   }
-
   private async search() {
     const controller = new AbortController();
     this.searchController = controller;
@@ -174,7 +176,9 @@ export class DiffSearchVM extends VM<{
       const matches = await collectDiffSearchMatchesAsync(
         new Map(this.files),
         this.query,
-        { signal: controller.signal },
+        {
+          signal: controller.signal,
+        },
       );
       if (controller.signal.aborted) return;
       runInAction(() => {
@@ -197,7 +201,6 @@ export class DiffSearchVM extends VM<{
       throw error;
     }
   }
-
   private publishResults(matches: DiffSearchMatch[]) {
     const previous = this.matches[this.activeIndex];
     const sameMatch = previous
@@ -217,30 +220,26 @@ export class DiffSearchVM extends VM<{
     this.matchCount = matches.length;
     this.isSearching = false;
     this.highlights.replaceMatches(matches, matches[this.activeIndex] ?? null);
-
     if (!matches.length) this.clearInitialJump();
     else this.tryInitialJump();
   }
-
-  @actionBound private allowInitialJump() {
+  @actionBound
+  private allowInitialJump() {
     if (!this.initialJump) return;
     this.initialJump.ready = true;
     this.tryInitialJump();
   }
-
   private clearInitialJump() {
     clearTimeout(this.jumpTimer);
     this.jumpTimer = undefined;
     this.initialJump = undefined;
   }
-
   private tryInitialJump() {
     if (!this.initialJump?.ready || !this.matchCount) return;
     const { direction } = this.initialJump;
     this.clearInitialJump();
     this.goTo(direction === 1 ? 0 : this.matchCount - 1);
   }
-
   private scrollTo(match: DiffSearchMatch) {
     this.scrollController?.abort();
     const controller = new AbortController();
@@ -248,8 +247,8 @@ export class DiffSearchVM extends VM<{
     revealDiffFile(match.fileKey);
     this.scrollHandlers.get(match.fileKey)?.(match.rowId, controller.signal);
   }
-
-  @actionBound private goTo(index: number) {
+  @actionBound
+  private goTo(index: number) {
     const previous = this.matches[this.activeIndex] ?? null;
     this.activeIndex = this.matchCount
       ? (index + this.matchCount) % this.matchCount
@@ -259,7 +258,6 @@ export class DiffSearchVM extends VM<{
     this.highlights.updateActiveMatch(previous, match);
     this.scrollTo(match);
   }
-
   private navigate(direction: SearchDirection) {
     if (this.initialJump) {
       this.initialJump.direction = direction;
@@ -269,11 +267,12 @@ export class DiffSearchVM extends VM<{
       this.goTo(this.activeIndex + direction);
     }
   }
-
-  @actionBound onNext() {
+  @actionBound
+  onNext() {
     this.navigate(1);
   }
-  @actionBound onPrevious() {
+  @actionBound
+  onPrevious() {
     this.navigate(-1);
   }
 }

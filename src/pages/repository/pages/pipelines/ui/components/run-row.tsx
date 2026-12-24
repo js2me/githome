@@ -1,13 +1,13 @@
+import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
+import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
+import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
 import {
   ChevronRight,
   CodeCommit,
   CodeFork,
   CodePullRequest,
-} from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
-import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
-import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
-import { t } from '@/shared/lib/i18n';
+} from '@/shared/lib/solid/icons';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
@@ -18,117 +18,132 @@ import { DateTime } from './date-time';
 import { MergeRequestLink } from './links/merge-request-link';
 import { RunAction } from './run-action';
 import type { RunProps } from './run-presentation';
-
-export const RunRow = observer(({ model, run }: RunProps) => {
-  const list = model.pipelineList;
-  const iid = getPipelineMergeRequestIid(run);
-  const mr = list.mergeRequestForPipeline(run);
-  const title =
-    mr?.title ||
-    (iid !== null ? t('pipelines.pipelineNumber', { id: run.id }) : run.ref);
-  const titleId = `pipeline-title-${run.id}`;
-  const statusId = `pipeline-status-${run.id}`;
-  const summary = list.pipelineJobSummariesQuery.data?.[run.id];
-  const duration = durationLabel(run.duration);
-  const user = list.userForPipeline(run);
-  const author = user?.name || user?.username;
-  const RefIcon = iid === null ? CodeFork : CodePullRequest;
+export const RunRow = (_props: RunProps) => {
+  const model = _props.model;
+  const list = derived(() => model.pipelineList);
+  const iid = derived(() => getPipelineMergeRequestIid(_props.run));
+  const mr = derived(() => list.value.mergeRequestForPipeline(_props.run));
+  const title = derived(
+    () =>
+      mr.value?.title ||
+      (iid.value !== null
+        ? t('pipelines.pipelineNumber', {
+            id: _props.run.id,
+          })
+        : _props.run.ref),
+  );
+  const titleId = `pipeline-title-${_props.run.id}`;
+  const statusId = `pipeline-status-${_props.run.id}`;
+  const summary = derived(
+    () => list.value.pipelineJobSummariesQuery.data?.[_props.run.id],
+  );
+  const duration = derived(() => durationLabel(_props.run.duration));
+  const user = derived(() => list.value.userForPipeline(_props.run));
+  const author = derived(() => user.value?.name || user.value?.username);
+  const RefIcon = iid.value === null ? CodeFork : CodePullRequest;
   return (
-    <li className="pipeline-run">
-      <div className="pipeline-identity">
-        <span className="pipeline-ref-icon" aria-hidden>
+    <li class="pipeline-run">
+      <div class="pipeline-identity">
+        <span class="pipeline-ref-icon" aria-hidden="true">
           <RefIcon width={18} height={18} />
         </span>
-        <div className="min-w-0">
+        <div class="min-w-0">
           <button
-            className="pipeline-open"
+            class="pipeline-open"
             type="button"
             aria-haspopup="dialog"
-            aria-label={t('pipelines.openPipeline', { v1: run.id })}
+            aria-label={t('pipelines.openPipeline', {
+              v1: _props.run.id,
+            })}
             aria-describedby={`${titleId} ${statusId}`}
-            onClick={() => model.openDetails(run)}
+            onClick={() => model.openDetails(_props.run)}
           >
-            <span id={titleId}>{title}</span>
+            <span id={titleId}>{title.value}</span>
           </button>
-          <div className="pipeline-meta">
-            <span className="font-mono">#{run.id}</span>
-            {run.sha && (
+          <div class="pipeline-meta">
+            <span class="font-mono">#{_props.run.id}</span>
+            {_props.run.sha && (
               <CommitFilesLink
                 className="relative inline-flex items-center gap-1"
-                href={model.commitFilesHref(run)}
-                sha={run.sha}
+                href={model.commitFilesHref(_props.run)}
+                sha={_props.run.sha}
               >
-                <CodeCommit width={13} height={13} aria-hidden />
+                <CodeCommit width={13} height={13} aria-hidden="true" />
               </CommitFilesLink>
             )}
-            {mr?.source_branch && (
-              <span className="truncate font-mono" title={mr.source_branch}>
-                {mr.source_branch}
+            {mr.value?.source_branch && (
+              <span class="truncate font-mono" title={mr.value.source_branch}>
+                {mr.value.source_branch}
               </span>
             )}
           </div>
         </div>
       </div>
-      <div className="pipeline-author">
-        {author && (
+      <div class="pipeline-author">
+        {author.value && (
           <>
-            <span className="sr-only">{t('pipelines.author')} </span>
-            <span aria-hidden>
+            <span class="sr-only">{t('pipelines.author')} </span>
+            <span aria-hidden="true">
               <GitlabAvatar
-                avatarUrl={user?.avatar_url}
-                name={author}
+                avatarUrl={user.value?.avatar_url}
+                name={author.value}
                 className="size-5 rounded-full object-cover"
               />
             </span>
             <GitlabUserPopover
               className="truncate [&:is(button)]:relative [&:is(button)]:z-10 [&:is(button)]:text-fg-link"
-              title={author}
-              user={user}
+              title={author.value}
+              user={user.value}
             >
-              {author}
+              {author.value}
             </GitlabUserPopover>
           </>
         )}
       </div>
-      <div className="pipeline-status">
-        {summary?.jobs.length || model.isLoadingJobSummary(run.id) ? (
+      <div class="pipeline-status">
+        {summary.value?.jobs.length ||
+        model.isLoadingJobSummary(_props.run.id) ? (
           <button
-            className="relative flex max-w-full cursor-pointer rounded-sm"
+            class="relative flex max-w-full cursor-pointer rounded-sm"
             type="button"
             aria-haspopup="dialog"
-            aria-label={t('pipelines.openPipeline', { v1: run.id })}
+            aria-label={t('pipelines.openPipeline', {
+              v1: _props.run.id,
+            })}
             aria-describedby={statusId}
-            onClick={() => model.openDetails(run)}
+            onClick={() => model.openDetails(_props.run)}
           >
             <PipelineStageChain
-              summary={summary}
-              status={run.status}
+              summary={summary.value}
+              status={_props.run.status}
               statusId={statusId}
             />
           </button>
         ) : (
           <span id={statusId}>
-            <PipelineStatus status={run.status} />
+            <PipelineStatus status={_props.run.status} />
           </span>
         )}
       </div>
-      <div className="pipeline-activity">
-        <DateTime value={run.updated_at || run.created_at} />
-        {duration && <span className="text-fg-muted text-xs">{duration}</span>}
+      <div class="pipeline-activity">
+        <DateTime value={_props.run.updated_at || _props.run.created_at} />
+        {duration.value && (
+          <span class="text-fg-muted text-xs">{duration.value}</span>
+        )}
       </div>
-      <div className="pipeline-row-actions">
-        {iid !== null && (
+      <div class="pipeline-row-actions">
+        {iid.value !== null && (
           <MergeRequestLink
             className="pipeline-mr-link"
-            iid={iid}
-            onOpen={list.openMergeRequest}
+            iid={iid.value}
+            onOpen={list.value.openMergeRequest}
           />
         )}
-        <RunAction model={model} run={run} compact />
-        {run.web_url && (
+        <RunAction model={model} run={_props.run} compact />
+        {_props.run.web_url && (
           <CopyButton
             className="pipeline-icon-action"
-            value={run.web_url}
+            value={_props.run.web_url}
             iconOnly
           />
         )}
@@ -137,8 +152,8 @@ export const RunRow = observer(({ model, run }: RunProps) => {
         className="pipeline-chevron"
         width={15}
         height={15}
-        aria-hidden
+        aria-hidden="true"
       />
     </li>
   );
-});
+};

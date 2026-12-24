@@ -1,51 +1,51 @@
-import { ChevronDown } from '@gravity-ui/icons';
-import { withViewModel } from 'mobx-view-model-react';
-import { type ReactNode, useId } from 'react';
+import { withViewModel } from 'mobx-view-model-solid';
+import { createUniqueId, type JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { bindElement, styleSize } from '@/shared/lib/solid/dom';
+import { ChevronDown } from '@/shared/lib/solid/icons';
 import { RequestDescriptionVM } from '../../../model/request-description';
 import './request-description.css';
-
 export const RequestDescription = withViewModel(
   RequestDescriptionVM,
-  ({
-    model,
-    children,
-  }: {
-    model: RequestDescriptionVM;
-    children: ReactNode;
-  }) => {
-    const contentId = useId();
-    const { collapsed, expanded, overflowing } = model;
-
+  (_props: { model: RequestDescriptionVM; children: JSX.Element }) => {
+    const model = _props.model;
+    const contentId = createUniqueId();
     return (
-      <div className="relative" data-mr-description="">
+      <div class="relative" data-mr-description="">
         <div
           id={contentId}
-          className="mr-description-preview"
-          data-collapsed={collapsed || undefined}
-          style={{ maxHeight: expanded ? undefined : model.maxHeight }}
-          onFocusCapture={model.revealFocusedContent}
+          class="mr-description-preview"
+          data-collapsed={model.collapsed || undefined}
+          style={{
+            'max-height': styleSize(
+              model.expanded ? undefined : model.maxHeight,
+            ),
+          }}
+          oncapture:focus={model.revealFocusedContent}
         >
-          <div className="flow-root" ref={model.attach}>
-            {children}
+          <div
+            class="flow-root"
+            ref={(element) => bindElement(element, () => model.attach)}
+          >
+            {_props.children}
           </div>
         </div>
-        {overflowing && (
-          <div className="mr-description-toggle">
+        {model.overflowing && (
+          <div class="mr-description-toggle">
             <button
               type="button"
-              className="glass-control inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-3 font-medium text-xs"
+              class="glass-control inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-3 font-medium text-xs"
               aria-controls={contentId}
-              aria-expanded={expanded}
+              aria-expanded={model.expanded}
               onClick={model.toggle}
             >
               {t(
-                expanded
+                model.expanded
                   ? 'review.collapseDescription'
                   : 'review.expandDescription',
               )}
               <ChevronDown
-                className={expanded ? 'size-3.5 rotate-180' : 'size-3.5'}
+                className={model.expanded ? 'size-3.5 rotate-180' : 'size-3.5'}
                 aria-hidden="true"
               />
             </button>

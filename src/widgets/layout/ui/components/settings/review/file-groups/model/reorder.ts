@@ -1,5 +1,4 @@
 import { actionBound, observable, observableRef } from 'mobx';
-import type { KeyboardEvent, PointerEvent } from 'react';
 import {
   type ChangeFileCategory,
   isCustomFileCategory,
@@ -11,6 +10,7 @@ import {
   reviewFileGroups,
 } from '@/shared/lib/file-tree/grouping/preferences';
 import { t } from '@/shared/lib/i18n';
+import type { ElementEvent } from '@/shared/lib/solid/dom';
 
 interface Drag {
   id: ChangeFileCategory;
@@ -20,31 +20,35 @@ interface Drag {
   startY: number;
   y: number;
 }
-
 const scrollParent = (list: HTMLElement) => {
   for (let el = list.parentElement; el; el = el.parentElement) {
     if (/^(auto|scroll)$/.test(getComputedStyle(el).overflowY)) return el;
   }
   return null;
 };
-
 export class FileGroupReorder {
-  @observable accessor dragging: ChangeFileCategory | null = null;
-  @observable accessor before: ChangeFileCategory | null = null;
-  @observableRef accessor announcement = '';
+  @observable
+  accessor dragging: ChangeFileCategory | null = null;
+  @observable
+  accessor before: ChangeFileCategory | null = null;
+  @observableRef
+  accessor announcement = '';
   private drag?: Drag;
   private frame = 0;
-
   @actionBound
-  start(id: ChangeFileCategory, event: PointerEvent<HTMLButtonElement>) {
+  start(
+    id: ChangeFileCategory,
+    event: ElementEvent<PointerEvent, HTMLButtonElement>,
+  ) {
     if (!event.isPrimary || event.button !== 0 || this.drag) return;
     const list = event.currentTarget.closest(
       'li[data-file-group]',
     )?.parentElement;
     if (!list) return;
-
     event.preventDefault();
-    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.focus({
+      preventScroll: true,
+    });
     event.currentTarget.setPointerCapture(event.pointerId);
     this.drag = {
       id,
@@ -55,9 +59,8 @@ export class FileGroupReorder {
       y: event.clientY,
     };
   }
-
   @actionBound
-  movePointer(event: PointerEvent<HTMLButtonElement>) {
+  movePointer(event: ElementEvent<PointerEvent, HTMLButtonElement>) {
     const drag = this.drag;
     if (!drag || drag.pointer !== event.pointerId) return;
     drag.y = event.clientY;
@@ -66,7 +69,6 @@ export class FileGroupReorder {
     this.updateTarget(drag);
     if (!this.frame) this.frame = requestAnimationFrame(this.tick);
   }
-
   private updateTarget(drag: Drag) {
     this.before = null;
     for (const node of drag.list.children) {
@@ -80,13 +82,11 @@ export class FileGroupReorder {
       }
     }
   }
-
   @actionBound
   private tick() {
     this.frame = 0;
     const drag = this.drag;
     if (!drag?.scroll || !this.dragging) return;
-
     const { top, bottom } = drag.scroll.getBoundingClientRect();
     const edge = Math.min(42, (bottom - top) / 2);
     const step =
@@ -104,9 +104,8 @@ export class FileGroupReorder {
       }
     }
   }
-
   @actionBound
-  drop(event: PointerEvent<HTMLButtonElement>) {
+  drop(event: ElementEvent<PointerEvent, HTMLButtonElement>) {
     if (this.drag?.pointer !== event.pointerId) return;
     if (this.dragging) {
       this.drag.y = event.clientY;
@@ -116,12 +115,10 @@ export class FileGroupReorder {
     }
     this.cancel();
   }
-
   @actionBound
-  cancelPointer(event: PointerEvent<HTMLButtonElement>) {
+  cancelPointer(event: ElementEvent<PointerEvent, HTMLButtonElement>) {
     if (this.drag?.pointer === event.pointerId) this.cancel();
   }
-
   @actionBound
   cancel() {
     cancelAnimationFrame(this.frame);
@@ -130,9 +127,11 @@ export class FileGroupReorder {
     this.dragging = null;
     this.before = null;
   }
-
   @actionBound
-  keyDown(id: ChangeFileCategory, event: KeyboardEvent<HTMLButtonElement>) {
+  keyDown(
+    id: ChangeFileCategory,
+    event: ElementEvent<KeyboardEvent, HTMLButtonElement>,
+  ) {
     if (event.key === 'Escape' && this.drag) {
       event.preventDefault();
       this.cancel();
@@ -140,7 +139,6 @@ export class FileGroupReorder {
     }
     if (this.drag || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown'))
       return;
-
     event.preventDefault();
     const grip = event.currentTarget;
     reviewFileGroups.move(id, event.key === 'ArrowUp' ? -1 : 1);
@@ -149,7 +147,6 @@ export class FileGroupReorder {
       if (grip.isConnected) grip.focus();
     });
   }
-
   private announce(id: ChangeFileCategory) {
     const index = reviewFileGroups.items.findIndex(
       (group) => getFileGroupId(group) === id,

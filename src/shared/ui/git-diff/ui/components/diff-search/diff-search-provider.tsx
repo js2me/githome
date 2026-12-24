@@ -1,18 +1,32 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { useCreateViewModel } from 'mobx-view-model-solid';
+import { createMemo, createSignal, onCleanup } from 'solid-js';
 import { DiffSearchVM } from '../../../model/diff-search';
 import { DiffSearchContext } from './diff-search-context';
 import { DiffSearchFindBar } from './diff-search-find-bar';
-
-export const DiffSearchProvider = withPropsViewModel(
-  DiffSearchVM,
-  ({ model }) => (
+export const DiffSearchProvider = (props: DiffSearchVM['payload']) => {
+  const media =
+    typeof window !== 'undefined'
+      ? window.matchMedia('(max-width: 850px), (any-pointer: coarse)')
+      : undefined;
+  const [touch, setTouch] = createSignal(media?.matches);
+  const update = () => setTouch(media?.matches);
+  media?.addEventListener('change', update);
+  onCleanup(() => media?.removeEventListener('change', update));
+  const model = useCreateViewModel(DiffSearchVM, () => ({
+    inlineOnTouch: props.inlineOnTouch,
+    children: null,
+  }));
+  const visible = createMemo(() =>
+    Boolean(
+      model.isOpen ||
+        model.hasQuery ||
+        (model.payload.inlineOnTouch && touch()),
+    ),
+  );
+  return (
     <DiffSearchContext.Provider value={model}>
-      {(model.isOpen || model.payload.inlineOnTouch) && (
-        <DiffSearchFindBar model={model} />
-      )}
-      {model.payload.children}
+      {visible() && <DiffSearchFindBar model={model} />}
+      {props.children}
     </DiffSearchContext.Provider>
-  ),
-  // React children can contain the whole diff. Compare their identity only.
-  { vmConfig: { payloadComputed: false, comparePayload: 'shallow' } },
-);
+  );
+};

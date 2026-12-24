@@ -13,28 +13,21 @@ interface TestSuitesTableProps {
   onSelect: (suite: string) => void;
   onSort: (key: SuiteMetric) => void;
 }
-
-export function TestSuitesTable({
-  suites,
-  sort,
-  onSelect,
-  onSort,
-}: TestSuitesTableProps) {
+export function TestSuitesTable(_props: TestSuitesTableProps) {
   return (
-    <div className="overflow-x-auto">
-      <table className="pipeline-test-report-table">
-        <caption className="sr-only">{t('pipelines.testsSuites')}</caption>
+    <div class="overflow-x-auto">
+      <table class="pipeline-test-report-table">
+        <caption class="sr-only">{t('pipelines.testsSuites')}</caption>
         <thead>
           <tr>
             <th scope="col">{t('pipelines.testsJob')}</th>
             {suiteMetrics.map(([key, label]) => (
               <th
-                key={key}
                 scope="col"
-                className="whitespace-nowrap text-end"
+                class="whitespace-nowrap text-end"
                 aria-sort={
-                  sort?.key === key
-                    ? sort.ascending
+                  _props.sort?.key === key
+                    ? _props.sort.ascending
                       ? 'ascending'
                       : 'descending'
                     : undefined
@@ -42,12 +35,15 @@ export function TestSuitesTable({
               >
                 <button
                   type="button"
-                  className="hover:underline"
-                  onClick={() => onSort(key)}
+                  class="hover:underline"
+                  onClick={() => _props.onSort(key)}
                 >
                   {t(label)}
-                  {sort?.key === key && (
-                    <span aria-hidden> {sort.ascending ? '↑' : '↓'}</span>
+                  {_props.sort?.key === key && (
+                    <span aria-hidden="true">
+                      {' '}
+                      {_props.sort.ascending ? '↑' : '↓'}
+                    </span>
                   )}
                 </button>
               </th>
@@ -55,27 +51,24 @@ export function TestSuitesTable({
           </tr>
         </thead>
         <tbody>
-          {suites.map((suite) => (
-            <tr key={suite.name}>
+          {_props.suites.map((suite) => (
+            <tr>
               <th scope="row">
                 <button
                   type="button"
-                  className="break-words text-left text-fg-link hover:underline"
-                  onClick={() => onSelect(suite.name)}
+                  class="break-words text-left text-fg-link hover:underline"
+                  onClick={() => _props.onSelect(suite.name)}
                 >
                   {suite.name}
                 </button>
                 {suite.suite_error && (
-                  <p className="text-[var(--color-danger-fg)] text-xs">
+                  <p class="text-[var(--color-danger-fg)] text-xs">
                     {suite.suite_error}
                   </p>
                 )}
               </th>
               {suiteMetrics.map(([key]) => (
-                <td
-                  key={key}
-                  className="whitespace-nowrap text-end tabular-nums"
-                >
+                <td class="whitespace-nowrap text-end tabular-nums">
                   {key === 'total_time'
                     ? formatTestDuration(suite[key])
                     : suite[key]}

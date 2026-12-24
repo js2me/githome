@@ -1,61 +1,57 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { createIssue } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
 import { IssueListVM } from '../../model/list/issue-list';
 import { IssueBoardLane } from './board/issue-board-lane';
 import { IssueForm } from './form/issue-form';
 import { IssueError } from './issue-error';
 import { IssueListFilters } from './issue-list-filters';
-
-export const IssueList = withPropsViewModel(IssueListVM, ({ model, scope }) => {
-  const { connection, projectId, workspace } = scope;
-  const {
-    creating,
-    setCreating,
-    filters,
-    setFilters,
-    lanes,
-    workflow,
-    revision,
-    labels,
-    move,
-  } = model;
-  const labelMap = new Map(labels.data?.map((label) => [label.name, label]));
+export const IssueList = withPropsViewModel(IssueListVM, (_props) => {
+  const model = _props.model;
+  const labelMap = derived(
+    () => new Map(model.labels.data?.map((label) => [label.name, label])),
+  );
   return (
-    <section className="issue-board-page" aria-label={t('issues.title')}>
+    <section class="issue-board-page" aria-label={t('issues.title')}>
       <IssueListFilters
-        filters={filters}
-        onChange={setFilters}
-        onCreate={creating ? undefined : () => setCreating(true)}
+        filters={model.filters}
+        onChange={model.setFilters}
+        onCreate={model.creating ? undefined : () => model.setCreating(true)}
       />
-      {creating && (
-        <div className="max-w-5xl">
+      {model.creating && (
+        <div class="max-w-5xl">
           <IssueForm
-            scope={scope}
-            onSave={(fields) => createIssue(connection, projectId, fields)}
+            scope={_props.scope}
+            onSave={(fields) =>
+              createIssue(
+                _props.scope.connection,
+                _props.scope.projectId,
+                fields,
+              )
+            }
             onSaved={(issue) =>
-              workspace.navigation.issues.open(
-                projectId,
+              _props.scope.workspace.navigation.issues.open(
+                _props.scope.projectId,
                 issue.iid,
                 issue.title,
               )
             }
-            onCancel={() => setCreating(false)}
+            onCancel={() => model.setCreating(false)}
           />
         </div>
       )}
-      <IssueError error={move.error} />
-      <div className="issue-board-scroll">
-        <div className="issue-board-grid" data-columns={lanes.length}>
-          {lanes.map((lane) => (
+      <IssueError error={model.move.error} />
+      <div class="issue-board-scroll">
+        <div class="issue-board-grid" data-columns={model.lanes.length}>
+          {model.lanes.map((lane) => (
             <IssueBoardLane
-              key={`${lane}/${revision}/${JSON.stringify(filters)}`}
               lane={lane}
               board={model}
-              scope={scope}
-              filters={filters}
-              workflow={workflow}
-              labels={labelMap}
+              scope={_props.scope}
+              filters={model.filters}
+              workflow={model.workflow}
+              labels={labelMap.value}
             />
           ))}
         </div>

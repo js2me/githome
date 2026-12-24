@@ -1,81 +1,76 @@
-import { Paperclip, Xmark } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
+import { Paperclip, Xmark } from '@/shared/lib/solid/icons';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { AI_MEDIA_ACCEPT } from '../../model/media';
 import type { AiDiscussionThread } from '../../model/thread';
-
 export const aiThreadButton =
   'glass-control cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60';
-
-export const AiThreadCompose = observer(
-  ({
-    thread,
-    focus,
-    onSubmit,
-  }: {
-    thread: AiDiscussionThread;
-    focus?: boolean;
-    onSubmit: () => void;
-  }) => (
+export const AiThreadCompose = (_props: {
+  thread: AiDiscussionThread;
+  focus?: boolean;
+  onSubmit: () => void;
+}) => {
+  return (
     <form
-      className="flex flex-col items-start gap-2"
+      class="flex flex-col items-start gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        _props.onSubmit();
       }}
     >
       <GitlabCommentEditor
-        onTextareaRef={focus ? thread.focusQuestion : undefined}
+        onTextareaRef={_props.focus ? _props.thread.focusQuestion : undefined}
         wrapperClassName="w-full"
         aria-label={t('ai.question')}
         placeholder={t('ai.question')}
         rows={2}
         maxLength={8000}
-        value={thread.draft}
-        onChange={thread.setDraft}
+        value={_props.thread.draft}
+        onChange={_props.thread.setDraft}
         localAttachments={{
           label: t('ai.mediaAttach'),
           accept: AI_MEDIA_ACCEPT,
-          onSelect: thread.addMedia,
+          onSelect: _props.thread.addMedia,
         }}
         onKeyDown={(event) => {
           if (
             event.key !== 'Enter' ||
             (!event.ctrlKey && !event.metaKey) ||
-            event.nativeEvent.isComposing
+            event.isComposing
           )
             return;
           event.preventDefault();
-          if (!event.repeat) onSubmit();
+          if (!event.repeat) _props.onSubmit();
         }}
         footer={
-          thread.media.length > 0 && (
-            <ul className="flex flex-wrap gap-2 px-3 pb-2.5">
-              {thread.media.map(({ id, file, previewUrl }) => (
-                <li
-                  className="glass-control flex min-w-0 max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs"
-                  key={id}
-                >
+          _props.thread.media.length > 0 && (
+            <ul class="flex flex-wrap gap-2 px-3 pb-2.5">
+              {_props.thread.media.map(({ id, file, previewUrl }) => (
+                <li class="glass-control flex min-w-0 max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs">
                   {previewUrl ? (
                     <img
                       src={previewUrl}
                       alt=""
-                      className="size-9 shrink-0 rounded object-cover"
+                      class="size-9 shrink-0 rounded object-cover"
                     />
                   ) : (
-                    <Paperclip className="size-3.5 shrink-0" aria-hidden />
+                    <Paperclip
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
                   )}
-                  <span className="truncate" title={file.name}>
+                  <span class="truncate" title={file.name}>
                     {file.name}
                   </span>
                   <button
                     type="button"
-                    className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded"
-                    aria-label={t('ai.mediaRemove', { name: file.name })}
-                    onClick={() => thread.removeMedia(id)}
+                    class="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded"
+                    aria-label={t('ai.mediaRemove', {
+                      name: file.name,
+                    })}
+                    onClick={() => _props.thread.removeMedia(id)}
                   >
-                    <Xmark className="size-3.5" aria-hidden />
+                    <Xmark className="size-3.5" aria-hidden="true" />
                   </button>
                 </li>
               ))}
@@ -83,24 +78,24 @@ export const AiThreadCompose = observer(
           )
         }
       />
-      {thread.mediaError && (
-        <p role="alert" className="text-red-700 dark:text-red-300">
+      {_props.thread.mediaError && (
+        <p role="alert" class="text-red-700 dark:text-red-300">
           {t(
-            thread.mediaError === 'format'
+            _props.thread.mediaError === 'format'
               ? 'ai.mediaFormat'
-              : thread.mediaError === 'limit'
+              : _props.thread.mediaError === 'limit'
                 ? 'ai.mediaLimit'
                 : 'ai.mediaRead',
           )}
         </p>
       )}
       <button
-        className="glass-primary cursor-pointer rounded-lg px-3.5 py-2 font-semibold text-[13px] disabled:cursor-not-allowed disabled:opacity-60"
+        class="glass-primary cursor-pointer rounded-lg px-3.5 py-2 font-semibold text-[13px] disabled:cursor-not-allowed disabled:opacity-60"
         type="submit"
-        disabled={!thread.draft.trim() && !thread.media.length}
+        disabled={!_props.thread.draft.trim() && !_props.thread.media.length}
       >
         {t('ai.send')}
       </button>
     </form>
-  ),
-);
+  );
+};

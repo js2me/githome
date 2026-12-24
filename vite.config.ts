@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react-swc';
 import dotenv from 'dotenv';
 import { defineConfig, type Plugin } from 'vite';
 import electron from 'vite-plugin-electron/simple';
@@ -65,6 +64,7 @@ export default defineConfig(({ mode, command }) => {
     },
     // Linked worktrees can share node_modules. Keep lazy chunks local to the running app.
     cacheDir: `.vite/${mode}/${isElectron ? 'electron' : 'web'}`,
+    esbuild: { target: 'es2022' },
     plugins: [
       gitProxyPlugin(appVersion),
       viteStaticCopy({
@@ -86,19 +86,9 @@ export default defineConfig(({ mode, command }) => {
         ],
       }),
       tailwindcss(),
-      solid({ include: /\.solid\.tsx$/, ssr: mode === 'test' }),
-      react({
-        useAtYourOwnRisk_mutateSwcOptions(options) {
-          // Solid compiles JSX first. SWC still strips TypeScript in dev,
-          // where the React plugin disables Vite's esbuild transform.
-          if (options.filename?.endsWith('.solid.tsx')) {
-            options.jsc!.transform!.react = { refresh: false };
-            return;
-          }
-          options.jsc!.parser!.decorators = true;
-          options.jsc!.transform!.decoratorVersion = '2022-03';
-        },
-        plugins: [],
+      solid({
+        ssr: mode === 'test',
+        solid: mode === 'test' ? { generate: 'ssr', hydratable: false } : {},
       }),
       ...(isElectron
         ? [

@@ -13,8 +13,8 @@ export default {
       // а app/mvm — проектный → dual mobx, observer не видит updates.
     },
     process.env.PACKALINK_VM_PATH && {
-      packageName: 'mobx-view-model-react',
-      dirName: `${process.env.PACKALINK_VM_PATH}/packages/react/dist`,
+      packageName: 'mobx-view-model-solid',
+      dirName: `${process.env.PACKALINK_VM_PATH}/packages/solid/dist`,
       depsPath: '../node_modules',
     },
     process.env.PACKALINK_ROUTE_PATH && {

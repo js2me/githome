@@ -1,5 +1,5 @@
-import { withViewModel } from 'mobx-view-model-react';
-import type { ReactNode } from 'react';
+import { withViewModel } from 'mobx-view-model-solid';
+import { For, type JSX } from 'solid-js';
 import {
   activeWorkspaceTabId,
   dismissWorkspaceTab,
@@ -10,6 +10,7 @@ import {
   selectWorkspaceTab,
 } from '@/features/workspace-navigation/model/workspace-tab';
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { WorkbenchTabs } from '@/shared/ui/workbench/ui';
 import { WorkbenchItemTab } from '@/shared/ui/workbench/ui/components/item-tab';
@@ -26,110 +27,151 @@ type Props = {
   model: WorkspaceTabsVM;
   layout: LayoutVM;
   mobile: boolean;
-  picker: ReactNode;
+  picker: JSX.Element;
 };
-
 export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
-  const { model, layout, mobile, picker } = props;
-  const { routes, stores } = model.globals;
-  const activeItemId = activeWorkspaceTabId(model.globals);
-  const { items, repositoriesByGroupId } = model;
-  const hasMobileTab = mobile && items.some((item) => item.id === activeItemId);
-  const accounts = new Map(
-    stores.settings.connectionOptions.map(({ id, label }) => [id, label]),
+  const model = props.model;
+  const activeItemId = derived(() => activeWorkspaceTabId(model.globals));
+  // MR metadata refreshes can replace a tab object while its button has focus.
+  const tabs = derived(
+    () => new Map(model.items.map((item) => [item.id, item])),
   );
-  const gitlabAccounts = new Map(
-    stores.settings.connections.map((connection) => [
-      connection.id,
-      connection,
-    ]),
+  const hasMobileTab = derived(
+    () =>
+      props.mobile &&
+      model.items.some((item) => item.id === activeItemId.value),
   );
-  const { activeTab, activeClose, closeKeyShortcuts, homeRef, restoreFocus } =
-    model.tabFocus;
-
+  const accounts = derived(
+    () =>
+      new Map(
+        model.globals.stores.settings.connectionOptions.map(({ id, label }) => [
+          id,
+          label,
+        ]),
+      ),
+  );
+  const gitlabAccounts = derived(
+    () =>
+      new Map(
+        model.globals.stores.settings.connections.map((connection) => [
+          connection.id,
+          connection,
+        ]),
+      ),
+  );
   return (
     <>
       <WorkbenchTabs
-        picker={picker}
-        homeRef={homeRef}
-        homeCurrent={routes.home.isOpened && !hasMobileTab}
+        picker={props.picker}
+        homeRef={model.tabFocus.homeRef}
+        homeCurrent={model.globals.routes.home.isOpened && !hasMobileTab.value}
         currentPage={
-          mobile && !hasMobileTab && !routes.home.isOpened
-            ? layout.currentPageTitle
+          props.mobile &&
+          !hasMobileTab.value &&
+          !model.globals.routes.home.isOpened
+            ? props.layout.currentPageTitle
             : undefined
         }
         onHome={model.openHome}
-        items={items.map((item) => {
-          const current = item.id === activeItemId;
-          const isMergeRequest = isMergeRequestNavItem(item);
-          const { connectionId } = item.payload;
-          const account =
-            accounts.size > 1 ? accounts.get(connectionId) : undefined;
-          const projectId =
-            'projectId' in item.payload ? item.payload.projectId : null;
-          const repository = repositoriesByGroupId.get(item.groupId);
-          const repositoryPath = workspaceRepositoryPath(
-            item,
-            repository?.title,
-          );
-          const pageTitle = workspaceTabTitle(item);
-          const title =
-            isPipelinesNavItem(item) || isFilesNavItem(item)
-              ? `${pageTitle} · ${repositoryPath.split('/').at(-1)}`
-              : pageTitle;
-          const label = isForgePullRequestNavItem(item)
-            ? `${repositoryPath}#${item.payload.number} · ${pageTitle}`
-            : repositoryPath
-              ? `${repositoryPath} · ${pageTitle}`
-              : pageTitle;
-          return (
-            <WorkbenchItemTab
-              key={item.id}
-              label={account ? `${account} · ${label}` : label}
-              title={title}
-              account={account}
-              current={current}
-              notice={
-                layout.tabCommitUpdates.hasUnread(item.id)
-                  ? t('navigation.newCommits')
-                  : undefined
-              }
-              icon={
-                <WorkspaceTabIcon
-                  item={item}
-                  agentBusy={
-                    isMergeRequest &&
-                    model.globals.navigation.mergeRequests.isChatBusy(item.id)
+        items={
+          <For each={Array.from(tabs.value.keys())}>
+            {(id) => {
+              const current = () => id === activeItemId.value;
+              const tab = derived(() => {
+                const item = tabs.value.get(id)!;
+                const { connectionId } = item.payload;
+                const account =
+                  accounts.value.size > 1
+                    ? accounts.value.get(connectionId)
+                    : undefined;
+                const projectId =
+                  'projectId' in item.payload ? item.payload.projectId : null;
+                const repository = model.repositoriesByGroupId.get(
+                  item.groupId,
+                );
+                const repositoryPath = workspaceRepositoryPath(
+                  item,
+                  repository?.title,
+                );
+                const pageTitle = workspaceTabTitle(item);
+                const title =
+                  isPipelinesNavItem(item) || isFilesNavItem(item)
+                    ? `${pageTitle} · ${repositoryPath.split('/').at(-1)}`
+                    : pageTitle;
+                const label = isForgePullRequestNavItem(item)
+                  ? `${repositoryPath}#${item.payload.number} · ${pageTitle}`
+                  : repositoryPath
+                    ? `${repositoryPath} · ${pageTitle}`
+                    : pageTitle;
+                return {
+                  account,
+                  item,
+                  connectionId,
+                  projectId,
+                  repository,
+                  repositoryPath,
+                  title,
+                  label,
+                };
+              });
+              return (
+                <WorkbenchItemTab
+                  label={
+                    tab.value.account
+                      ? `${tab.value.account} · ${tab.value.label}`
+                      : tab.value.label
+                  }
+                  title={tab.value.title}
+                  account={tab.value.account}
+                  current={current()}
+                  notice={
+                    props.layout.tabCommitUpdates.hasUnread(id)
+                      ? t('navigation.newCommits')
+                      : undefined
+                  }
+                  icon={
+                    <WorkspaceTabIcon
+                      item={tab.value.item}
+                      agentBusy={
+                        isMergeRequestNavItem(tab.value.item) &&
+                        model.globals.navigation.mergeRequests.isChatBusy(id)
+                      }
+                    />
+                  }
+                  targetRef={current() ? model.tabFocus.activeTab : undefined}
+                  closeRef={current() ? model.tabFocus.activeClose : undefined}
+                  closeKeyShortcuts={model.tabFocus.closeKeyShortcuts}
+                  onSelect={() =>
+                    selectWorkspaceTab(model.globals, tab.value.item)
+                  }
+                  onOpenMenu={(trigger, x, y) =>
+                    model.tabMenu.show(tab.value.item, trigger, x, y)
+                  }
+                  menuExpanded={model.tabMenu.context?.tab.id === id}
+                  onClose={(target) => {
+                    dismissWorkspaceTab(model.globals, tab.value.item);
+                    model.tabFocus.restoreFocus(target);
+                  }}
+                  avatar={
+                    !props.mobile &&
+                    tab.value.projectId !== null && (
+                      <ProjectAvatar
+                        id={tab.value.projectId!}
+                        avatarUrl={tab.value.repository?.payload?.avatarUrl}
+                        name={tab.value.repositoryPath}
+                        className="size-4 shrink-0 rounded-sm object-cover"
+                        connection={
+                          gitlabAccounts.value.get(tab.value.connectionId) ??
+                          null
+                        }
+                      />
+                    )
                   }
                 />
-              }
-              targetRef={current ? activeTab : undefined}
-              closeRef={current ? activeClose : undefined}
-              closeKeyShortcuts={closeKeyShortcuts}
-              onSelect={() => selectWorkspaceTab(model.globals, item)}
-              onOpenMenu={(trigger, x, y) =>
-                model.tabMenu.show(item, trigger, x, y)
-              }
-              menuExpanded={model.tabMenu.context?.tab.id === item.id}
-              onClose={(target) => {
-                dismissWorkspaceTab(model.globals, item);
-                restoreFocus(target);
-              }}
-              avatar={
-                !mobile &&
-                projectId !== null && (
-                  <ProjectAvatar
-                    id={projectId}
-                    avatarUrl={repository?.payload?.avatarUrl}
-                    name={repositoryPath}
-                    className="size-4 shrink-0 rounded-sm object-cover"
-                    connection={gitlabAccounts.get(connectionId) ?? null}
-                  />
-                )
-              }
-            />
-          );
-        })}
+              );
+            }}
+          </For>
+        }
       />
       <WorkspaceTabMenu model={model} />
     </>

@@ -1,4 +1,3 @@
-/** @jsxImportSource solid-js */
 import renamed from '@gravity-ui/icons/svgs/arrow-right-arrow-left.svg?inline';
 import deleted from '@gravity-ui/icons/svgs/circle-minus-fill.svg?inline';
 import added from '@gravity-ui/icons/svgs/circle-plus-fill.svg?inline';

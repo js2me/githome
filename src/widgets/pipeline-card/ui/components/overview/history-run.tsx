@@ -1,35 +1,40 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
+import { derived } from '@/shared/lib/solid/dom';
 import { PipelineHistoryRunVM } from '../../../model/commits/history-run';
 import { PipelineCommitSha } from './commit-sha';
-
 export const PipelineHistoryRun = withPropsViewModel(
   PipelineHistoryRunVM,
   ({ model }) => {
-    const { item, selected } = model.payload;
-    const { id, name, status, sha, open } = item;
-    const subject = model.subject;
+    const subject = derived(() => model.subject);
     return (
-      <li className="pipeline-manager-run">
+      <li class="pipeline-manager-run">
         <button
           type="button"
-          className="pipeline-manager-run-select pipeline-manager-run-line"
-          data-pipeline-id={id}
-          title={model.message || name}
-          aria-current={selected ? 'true' : undefined}
-          onClick={open}
+          class="pipeline-manager-run-select pipeline-manager-run-line"
+          data-pipeline-id={model.payload.item.id}
+          title={model.message || model.payload.item.name}
+          aria-current={model.payload.selected ? 'true' : undefined}
+          onClick={model.payload.item.open}
         >
-          <span className="font-mono font-semibold">#{id}</span>
-          <PipelineStatus status={status} />
+          <span class="font-mono font-semibold">#{model.payload.item.id}</span>
+          <PipelineStatus status={model.payload.item.status} />
         </button>
-        {subject && (
-          <span className="truncate text-fg-muted text-xs">{name}</span>
-        )}
-        <div className="pipeline-manager-run-info">
-          <span className={subject ? 'truncate text-fg-default' : 'truncate'}>
-            {subject || name}
+        {subject.value && (
+          <span class="truncate text-fg-muted text-xs">
+            {model.payload.item.name}
           </span>
-          {sha && <PipelineCommitSha sha={sha} href={item.commitFilesHref} />}
+        )}
+        <div class="pipeline-manager-run-info">
+          <span class={subject.value ? 'truncate text-fg-default' : 'truncate'}>
+            {subject.value || model.payload.item.name}
+          </span>
+          {model.payload.item.sha && (
+            <PipelineCommitSha
+              sha={model.payload.item.sha}
+              href={model.payload.item.commitFilesHref}
+            />
+          )}
         </div>
       </li>
     );

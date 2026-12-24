@@ -1,6 +1,6 @@
-import { observer } from 'mobx-react-lite';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { PipelineDetailsDialog } from '@/widgets/pipeline-card/ui/components/dialogs/pipeline-details-dialog';
@@ -13,24 +13,24 @@ import {
   pipelineSourceLabel,
   type RunProps,
 } from './run-presentation';
-
-export const RunDetails = observer(({ model, run }: RunProps) => {
-  const list = model.pipelineList;
-  const iid = getPipelineMergeRequestIid(run);
-  const mr = list.mergeRequestForPipeline(run);
-  const duration = durationLabel(run.duration);
-  const user = list.userForPipeline(run);
-  const author = user?.name || user?.username;
+export const RunDetails = (_props: RunProps) => {
+  const model = _props.model;
+  const list = derived(() => model.pipelineList);
+  const iid = derived(() => getPipelineMergeRequestIid(_props.run));
+  const mr = derived(() => list.value.mergeRequestForPipeline(_props.run));
+  const duration = derived(() => durationLabel(_props.run.duration));
+  const user = derived(() => list.value.userForPipeline(_props.run));
+  const author = derived(() => user.value?.name || user.value?.username);
   return (
     <PipelineDetailsDialog
-      projectId={run.project_id}
+      projectId={_props.run.project_id}
       projectPath={model.projectPath}
       onRefresh={model.refreshDetails}
       refreshing={model.jobs.isFetching}
-      pipelineId={run.id}
+      pipelineId={_props.run.id}
       linkedJobId={model.linkedJobId}
       onLinkedJobClose={model.clearLinkedJob}
-      pipeline={run}
+      pipeline={_props.run}
       jobs={model.jobs.data ?? []}
       loading={model.jobs.isLoading}
       onClose={model.closeDetails}
@@ -41,55 +41,58 @@ export const RunDetails = observer(({ model, run }: RunProps) => {
       }
       description={
         <>
-          {mr && (
-            <p className="mb-2 font-semibold text-fg-default">{mr.title}</p>
+          {mr.value && (
+            <p class="mb-2 font-semibold text-fg-default">{mr.value.title}</p>
           )}
-          <dl className="pipeline-details-meta">
+          <dl class="pipeline-details-meta">
             <div>
               <dt>{t('pipelines.branchOrTag')}</dt>
-              <dd className="font-mono">{mr?.source_branch || run.ref}</dd>
+              <dd class="font-mono">
+                {mr.value?.source_branch || _props.run.ref}
+              </dd>
             </div>
-            {run.sha && (
+            {_props.run.sha && (
               <div>
                 <dt>{t('common.commit')}</dt>
                 <dd>
                   <CommitFilesLink
-                    sha={run.sha}
-                    href={model.commitFilesHref(run)}
+                    sha={_props.run.sha}
+                    href={model.commitFilesHref(_props.run)}
                   />
                 </dd>
               </div>
             )}
-            {(run.source || iid !== null) && (
+            {(_props.run.source || iid.value !== null) && (
               <div>
                 <dt>{t('pipelines.source')}</dt>
-                <dd className="flex flex-wrap items-baseline gap-x-2">
-                  {run.source &&
-                    (run.source !== 'merge_request_event' || iid === null) && (
-                      <span>{pipelineSourceLabel(run.source)}</span>
+                <dd class="flex flex-wrap items-baseline gap-x-2">
+                  {_props.run.source &&
+                    (_props.run.source !== 'merge_request_event' ||
+                      iid.value === null) && (
+                      <span>{pipelineSourceLabel(_props.run.source)}</span>
                     )}
-                  {iid !== null && (
+                  {iid.value !== null && (
                     <MergeRequestLink
-                      iid={iid}
+                      iid={iid.value}
                       className="cursor-pointer text-fg-link underline underline-offset-2"
                       onOpen={(id) => {
                         model.closeDetails();
-                        list.openMergeRequest(id);
+                        list.value.openMergeRequest(id);
                       }}
                     />
                   )}
                 </dd>
               </div>
             )}
-            {author && (
+            {author.value && (
               <div>
                 <dt>{t('pipelines.author')}</dt>
                 <dd>
                   <GitlabUserPopover
                     className="[&:is(button)]:text-fg-link"
-                    user={user}
+                    user={user.value}
                   >
-                    {author}
+                    {author.value}
                   </GitlabUserPopover>
                 </dd>
               </div>
@@ -97,35 +100,37 @@ export const RunDetails = observer(({ model, run }: RunProps) => {
             <div>
               <dt>{t('common.updated')}</dt>
               <dd>
-                <DateTime value={run.updated_at || run.created_at} />
+                <DateTime
+                  value={_props.run.updated_at || _props.run.created_at}
+                />
               </dd>
             </div>
-            {duration && (
+            {duration.value && (
               <div>
                 <dt>{t('pipelines.duration')}</dt>
-                <dd>{duration}</dd>
+                <dd>{duration.value}</dd>
               </div>
             )}
           </dl>
-          {(list.actionError || model.jobActionError) && (
+          {(list.value.actionError || model.jobActionError) && (
             <p
               role="alert"
-              className="mt-3 whitespace-pre-line text-[var(--color-danger-fg)] text-sm"
+              class="mt-3 whitespace-pre-line text-[var(--color-danger-fg)] text-sm"
             >
-              {[list.actionError, model.jobActionError]
+              {[list.value.actionError, model.jobActionError]
                 .filter(Boolean)
                 .join('\n')}
             </p>
           )}
         </>
       }
-      actions={<RunAction model={model} run={run} />}
+      actions={<RunAction model={model} run={_props.run} />}
       jobControls={{
-        allowStatusFallback: list.canManageJobs,
-        blocked: list.busyPipelineId === run.id,
+        allowStatusFallback: list.value.canManageJobs,
+        blocked: list.value.busyPipelineId === _props.run.id,
         pendingAction: model.pendingJobAction,
         run: model.runJobs,
       }}
     />
   );
-});
+};

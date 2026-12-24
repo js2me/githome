@@ -29,7 +29,7 @@ let scheduled = false;
 let resumeAt = -Infinity;
 let completed: { job: Job; result: DiffDecorationResponse } | undefined;
 
-// Keep worker results out of React's rendering path during scrolling and typing.
+// Keep worker results out of the rendering path during scrolling and typing.
 export const deferDiffDecoration = () => {
   resumeAt = performance.now() + INPUT_IDLE_MS;
 };

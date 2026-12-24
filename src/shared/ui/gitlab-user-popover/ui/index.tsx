@@ -1,31 +1,46 @@
-import type { HTMLAttributes } from 'react';
+import { type JSX, splitProps } from 'solid-js';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import {
   parseUserReference,
   userReference,
 } from '@/shared/lib/navigation/user-profile';
+import { derived } from '@/shared/lib/solid/dom';
 import { useGitLabConnection } from '@/shared/ui/gitlab-connection-provider/ui';
 import { ConnectedUserPopover } from './components/connected-user-popover';
-
-export function GitlabUserPopover({
-  user,
-  connection,
-  ...props
-}: HTMLAttributes<HTMLElement> & {
-  user?: { id?: number; username?: string | null } | null;
-  connection?: GitLabConnection | null;
-}) {
+export function GitlabUserPopover(
+  _props: Omit<JSX.HTMLAttributes<HTMLElement>, 'onClick'> & {
+    onClick?: JSX.EventHandler<HTMLElement, MouseEvent>;
+    className?: string;
+  } & {
+    user?: {
+      id?: number;
+      username?: string | null;
+    } | null;
+    connection?: GitLabConnection | null;
+  },
+) {
+  const [, props] = splitProps(_props, ['user', 'connection']);
   const activeConnection = useGitLabConnection();
-  const account = connection ?? activeConnection;
-  const target = parseUserReference(userReference(user));
-  if (
-    !account ||
-    !target ||
-    (account.provider && account.provider !== 'gitlab')
-  ) {
-    return <span {...props} />;
-  }
+  const account = derived(() => _props.connection ?? activeConnection());
+  const target = derived(() => parseUserReference(userReference(_props.user)));
   return (
-    <ConnectedUserPopover {...props} connection={account} target={target} />
+    <>
+      {(() => {
+        if (
+          !account.value ||
+          !target.value ||
+          (account.value.provider && account.value.provider !== 'gitlab')
+        ) {
+          return <span {...props} />;
+        }
+        return (
+          <ConnectedUserPopover
+            {...props}
+            connection={account.value}
+            target={target.value}
+          />
+        );
+      })()}
+    </>
   );
 }

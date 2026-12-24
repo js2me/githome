@@ -1,5 +1,5 @@
-import { observer } from 'mobx-react-lite';
 import { getLocale } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
 
 const dateFormatOptions: Intl.DateTimeFormatOptions = {
   day: 'numeric',
@@ -7,13 +7,21 @@ const dateFormatOptions: Intl.DateTimeFormatOptions = {
   hour: '2-digit',
   minute: '2-digit',
 };
-
-export const DateTime = observer(({ value }: { value: string }) => {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return <>{value}</>;
+export const DateTime = (_props: { value: string }) => {
+  const date = derived(() => new Date(_props.value));
   return (
-    <time dateTime={value} title={date.toLocaleString(getLocale())}>
-      {date.toLocaleString(getLocale(), dateFormatOptions)}
-    </time>
+    <>
+      {(() => {
+        if (!Number.isFinite(date.value.getTime())) return <>{_props.value}</>;
+        return (
+          <time
+            dateTime={_props.value}
+            title={date.value.toLocaleString(getLocale())}
+          >
+            {date.value.toLocaleString(getLocale(), dateFormatOptions)}
+          </time>
+        );
+      })()}
+    </>
   );
-});
+};

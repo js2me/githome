@@ -1,4 +1,5 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { useCreateViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import {
   codeFontSizeKey,
@@ -7,53 +8,54 @@ import {
 import { HighlightedSourceCodeVM } from '../model/vm';
 import { ReviewSourceCode } from './components/review-code';
 import { sourceTokenSpans } from './components/token-spans';
-
-export const HighlightedSourceCode = withPropsViewModel(
-  HighlightedSourceCodeVM,
-  ({ model }) => {
-    const {
-      content,
-      review,
-      lineAnnotations,
-      linkedRange,
-      linkedLineRef,
-      renderLineActions,
-      renderCodeOverlay,
-    } = model.payload;
-    if (
-      review ||
-      linkedRange ||
-      lineAnnotations?.size ||
-      renderLineActions ||
-      renderCodeOverlay
-    )
-      return (
-        <ReviewSourceCode
-          lines={model.lines}
-          lineOffset={model.payload.lineOffset}
-          tokens={model.highlightedLines}
-          review={review}
-          lineAnnotations={lineAnnotations}
-          renderLineActions={renderLineActions}
-          renderCodeOverlay={renderCodeOverlay}
-          linkedRange={linkedRange}
-          linkedLineRef={linkedLineRef}
-        />
-      );
-
-    return (
-      <pre
-        data-source-code-block=""
-        className={cn(
-          'm-0 overflow-auto font-mono text-slate-800 leading-relaxed dark:text-slate-300',
-          wrapSourceCodeKey.value
-            ? 'whitespace-pre-wrap [overflow-wrap:anywhere]'
-            : 'whitespace-pre',
-        )}
-        style={{ fontSize: `${codeFontSizeKey.value}px` }}
-      >
-        {model.tokens ? <code>{sourceTokenSpans(model.tokens)}</code> : content}
-      </pre>
-    );
-  },
-);
+export const HighlightedSourceCode = (
+  props: HighlightedSourceCodeVM['payload'],
+) => {
+  const model = useCreateViewModel(HighlightedSourceCodeVM, () => ({
+    filePath: props.filePath,
+    content: props.content,
+  }));
+  return (
+    <Show
+      when={
+        props.review ||
+        props.linkedRange ||
+        props.lineAnnotations?.size ||
+        props.renderLineActions ||
+        props.renderCodeOverlay
+      }
+      fallback={
+        <pre
+          data-source-code-block=""
+          class={cn(
+            'm-0 overflow-auto font-mono text-slate-800 leading-relaxed dark:text-slate-300',
+            wrapSourceCodeKey.value
+              ? 'whitespace-pre-wrap [overflow-wrap:anywhere]'
+              : 'whitespace-pre',
+          )}
+          style={{
+            'font-size': `${codeFontSizeKey.value}px`,
+          }}
+        >
+          {model.tokens ? (
+            <code>{sourceTokenSpans(model.tokens)}</code>
+          ) : (
+            model.payload.content
+          )}
+        </pre>
+      }
+    >
+      <ReviewSourceCode
+        lines={model.lines}
+        lineOffset={props.lineOffset}
+        tokens={model.highlightedLines}
+        review={props.review}
+        lineAnnotations={props.lineAnnotations}
+        renderLineActions={props.renderLineActions}
+        renderCodeOverlay={props.renderCodeOverlay}
+        linkedRange={props.linkedRange}
+        linkedLineRef={props.linkedLineRef}
+      />
+    </Show>
+  );
+};

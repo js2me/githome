@@ -1,6 +1,7 @@
-import { observer } from 'mobx-react-lite';
+import { Show } from 'solid-js';
 import { LocalChangeCopyControls } from '@/features/local-changes/ui/components/copy-controls';
 import { t } from '@/shared/lib/i18n';
+import { bindElement, derived } from '@/shared/lib/solid/dom';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { ReviewCommitPicker } from '@/shared/ui/review-commit-picker/ui';
 import { RequestReview } from '@/widgets/request-review/ui';
@@ -15,27 +16,27 @@ import { MrReviewActions } from '../mr-review-actions';
 import { MrPipelineLabel } from '../pipelines/mr-pipeline-label';
 import { MrChatPanel } from './chat/mr-chat-panel';
 import { MrCommitList } from './mr-commit-list';
+export const MrOverviewWorkspace = ({
+  model,
+}: {
+  model: MergeRequestDetailVM;
+}) => {
+  const detail = derived(() => model.parentViewModel.mrInfo.detailView);
 
-export const MrOverviewWorkspace = observer(
-  ({ model }: { model: MergeRequestDetailVM }) => {
-    const { mrInfo } = model.parentViewModel;
-    const detail = mrInfo.detailView;
-    if (!detail) return null;
-    const { mergeRequest } = detail;
-    const { commits, localChanges } = model;
-    const { selected, selectedId } = commits;
-    const displayed = mrInfo.gitDiff.reviewDiff;
-    const codeRef =
-      selectedId ||
-      displayed?.headRef ||
-      (!mrInfo.gitDiff.showingPreviousDiff &&
-        (detail.headRef || mergeRequest.sha));
-    const description = mergeRequest.description?.trim();
-    const commitList = (
-      <MrCommitList model={commits} onSelect={model.selectCommit} />
-    );
-
-    return (
+  const mergeRequest = () => detail.value!.mergeRequest;
+  const { commits, localChanges } = model;
+  const selectedId = () => commits.selectedId;
+  const selected = () => commits.selected;
+  const displayed = () => model.parentViewModel.mrInfo.gitDiff.reviewDiff;
+  const codeRef = () =>
+    selectedId() ||
+    displayed()?.headRef ||
+    (!model.parentViewModel.mrInfo.gitDiff.showingPreviousDiff
+      ? detail.value!.headRef || mergeRequest().sha
+      : undefined);
+  const description = () => mergeRequest().description?.trim();
+  return (
+    <Show when={detail.value}>
       <RequestReview
         diff={
           localChanges.active
@@ -55,7 +56,7 @@ export const MrOverviewWorkspace = observer(
                 },
               }
             : {
-                ...(selectedId
+                ...(selectedId()
                   ? getGitlabCommitProps(model)
                   : getGitlabReviewProps(model)),
                 fileTreeState: model.reviewSession.fileTree,
@@ -68,20 +69,20 @@ export const MrOverviewWorkspace = observer(
         count={
           localChanges.active
             ? localChanges.fileCount
-            : selectedId
+            : selectedId()
               ? commits.changes.length
-              : (displayed?.changes.length ?? null)
+              : (displayed()?.changes.length ?? null)
         }
         codeHref={
-          !localChanges.active && codeRef
-            ? commits.filesHref(codeRef)
+          !localChanges.active && codeRef()
+            ? commits.filesHref(codeRef()!)
             : undefined
         }
         loading={
           !localChanges.active &&
-          (selectedId
+          (selectedId()
             ? commits.query.isLoading || commits.diffQuery.isLoading
-            : !displayed?.complete && detail.isPreparingDiffs)
+            : !displayed()?.complete && detail.value!.isPreparingDiffs)
         }
         filters={
           localChanges.active ? (
@@ -89,20 +90,20 @@ export const MrOverviewWorkspace = observer(
           ) : (
             <>
               <DiffVersionPicker
-                saved={mrInfo.gitDiff.showingPreviousDiff}
-                versions={detail.diffVersions}
-                selectedVersionId={detail.selectedDiffVersionId}
+                saved={model.parentViewModel.mrInfo.gitDiff.showingPreviousDiff}
+                versions={detail.value!.diffVersions}
+                selectedVersionId={detail.value!.selectedDiffVersionId}
                 onSelectVersion={model.selectVersion}
               />
-              <div className="inline-flex items-center gap-[5px]">
+              <div class="inline-flex items-center gap-[5px]">
                 <ReviewCommitPicker
                   pickerRef={model.commitPicker}
                   query={commits.query}
                   selected={
-                    selectedId
+                    selectedId()
                       ? {
-                          sha: selectedId,
-                          label: selected?.short_id,
+                          sha: selectedId()!,
+                          label: selected()?.short_id,
                         }
                       : null
                   }
@@ -123,12 +124,14 @@ export const MrOverviewWorkspace = observer(
         header={<MergeRequestHeader model={model} />}
         panel={model.overviewPanel}
         onSelectPanel={model.setOverviewPanel}
-        discussionCount={mergeRequest.user_notes_count || null}
-        hasUnreadDiscussion={mrInfo.reviewedFiles.hasUnreadDiscussion}
+        discussionCount={mergeRequest().user_notes_count || null}
+        hasUnreadDiscussion={
+          model.parentViewModel.mrInfo.reviewedFiles.hasUnreadDiscussion
+        }
         commitCount={model.metadata.metadata.data?.commitCount ?? commits.count}
         description={
-          description ? (
-            <GitLabMarkdown {...model.markdownScope} text={description} />
+          description() ? (
+            <GitLabMarkdown {...model.markdownScope} text={description()!} />
           ) : undefined
         }
         discussion={<MrDiscussionPanel model={model} />}
@@ -136,17 +139,17 @@ export const MrOverviewWorkspace = observer(
         chatBusy={model.reviewSession.chatBusy}
         commits={
           <div
-            ref={model.commitsPanel}
+            ref={(element) => bindElement(element, () => model.commitsPanel)}
             tabIndex={-1}
             role="region"
             aria-label={t('workbench.commits')}
           >
-            {commitList}
+            <MrCommitList model={commits} onSelect={model.selectCommit} />
           </div>
         }
         review={<MrReviewActions model={model} />}
         context={<MrContextPanel model={model} />}
-      />
-    );
-  },
-);
+      />{' '}
+    </Show>
+  );
+};

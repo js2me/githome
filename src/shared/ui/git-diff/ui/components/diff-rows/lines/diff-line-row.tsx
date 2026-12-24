@@ -1,9 +1,8 @@
-import { observer } from 'mobx-react-lite';
-import type { MouseEvent } from 'react';
 import { cn } from '@/shared/lib/cn';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
+import { derived, type ElementEvent } from '@/shared/lib/solid/dom';
 import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import { CollapsedThreadAvatar } from '../discussions/collapsed-thread-avatar';
 import { diffGridClassName } from '../grid-class';
@@ -41,206 +40,202 @@ const getLineSurfaceClasses = (type: DiffDisplayLine['type']) => {
       };
   }
 };
-
 const getAiActionLabel = (isOpen?: boolean, hasThread?: boolean) => {
   if (isOpen) return t('ai.close');
   return t(hasThread ? 'ai.openThread' : 'ai.discuss');
 };
-
-export const DiffLineRow = observer(
-  ({
-    line,
-    prefix,
-    lineKey,
-    rowId,
-    canComment,
-    hasThreads,
-    threads,
-    isThreadExpanded,
-    onToggleThreadExpand,
-    isSelected,
-    isSelectionStart,
-    isSelectionEnd,
-    pairedLine,
-    splitSide,
-    onCommentClick,
-    onDiscussClick,
-    hasAiThread,
-    aiBusy,
-    isDiscussionOpen,
-    onLineMouseDown,
-    onLineMouseEnter,
-  }: {
-    line: DiffDisplayLine;
-    prefix: '+' | '-' | ' ';
-    lineKey: string | null;
-    rowId?: string;
-    canComment: boolean;
-    hasThreads: boolean;
-    threads: InlineDiffThread[];
-    isThreadExpanded?: (thread: InlineDiffThread) => boolean;
-    onToggleThreadExpand?: (thread: InlineDiffThread) => void;
-    isSelected: boolean;
-    isSelectionStart: boolean;
-    isSelectionEnd: boolean;
-    pairedLine: DiffDisplayLine | null;
-    splitSide?: 'old' | 'new';
-    onCommentClick: (shiftKey: boolean) => void;
-    onDiscussClick?: () => void;
-    hasAiThread?: boolean;
-    aiBusy?: boolean;
-    isDiscussionOpen?: boolean;
-    onLineMouseDown?: () => void;
-    onLineMouseEnter?: () => void;
-  }) => {
-    const surface = getLineSurfaceClasses(line.type);
-    const isCommentable = canComment && lineKey;
-    const aiAction = getAiActionLabel(isDiscussionOpen, hasAiThread);
-    const edgeClassName =
-      (isSelectionStart || isSelectionEnd) &&
-      'shadow-[inset_2px_0_0_0_var(--color-accent-blue-emphasis)]';
-    const collapsedThreads = threads.filter(
-      (thread) => !(isThreadExpanded?.(thread) ?? !thread.resolved),
-    );
-    const hasVisibleThreads =
-      hasThreads && collapsedThreads.length < threads.length;
-    const selectionClassName = isSelected
-      ? 'bg-blue-50 dark:bg-blue-950/70'
-      : '';
-
-    const lineNumInteractionClassName = isCommentable
+export const DiffLineRow = (_props: {
+  line: DiffDisplayLine;
+  prefix: '+' | '-' | ' ';
+  lineKey: string | null;
+  rowId?: string;
+  canComment: boolean;
+  hasThreads: boolean;
+  threads: InlineDiffThread[];
+  isThreadExpanded?: (thread: InlineDiffThread) => boolean;
+  onToggleThreadExpand?: (thread: InlineDiffThread) => void;
+  isSelected: boolean;
+  isSelectionStart: boolean;
+  isSelectionEnd: boolean;
+  pairedLine: DiffDisplayLine | null;
+  splitSide?: 'old' | 'new';
+  onCommentClick: (shiftKey: boolean) => void;
+  onDiscussClick?: () => void;
+  hasAiThread?: boolean;
+  aiBusy?: boolean;
+  isDiscussionOpen?: boolean;
+  onLineMouseDown?: () => void;
+  onLineMouseEnter?: () => void;
+}) => {
+  const surface = derived(() => getLineSurfaceClasses(_props.line.type));
+  const isCommentable = derived(() => _props.canComment && _props.lineKey);
+  const aiAction = derived(() =>
+    getAiActionLabel(_props.isDiscussionOpen, _props.hasAiThread),
+  );
+  const edgeClassName = derived(
+    () =>
+      (_props.isSelectionStart || _props.isSelectionEnd) &&
+      'shadow-[inset_2px_0_0_0_var(--color-accent-blue-emphasis)]',
+  );
+  const collapsedThreads = derived(() =>
+    _props.threads.filter(
+      (thread) => !(_props.isThreadExpanded?.(thread) ?? !thread.resolved),
+    ),
+  );
+  const hasVisibleThreads = derived(
+    () =>
+      _props.hasThreads &&
+      collapsedThreads.value.length < _props.threads.length,
+  );
+  const selectionClassName = derived(() =>
+    _props.isSelected ? 'bg-blue-50 dark:bg-blue-950/70' : '',
+  );
+  const lineNumInteractionClassName = derived(() =>
+    isCommentable.value
       ? 'cursor-pointer hover:bg-blue-50/60 dark:hover:bg-blue-950/40'
-      : '';
-    const handleLineNumMouseDown = isCommentable
-      ? (event: MouseEvent) => {
+      : '',
+  );
+  const handleLineNumMouseDown = derived(() =>
+    isCommentable.value
+      ? (event: ElementEvent<MouseEvent, Element>) => {
           event.preventDefault();
-          onLineMouseDown?.();
+          _props.onLineMouseDown?.();
         }
-      : undefined;
-    const handleLineNumClick = isCommentable
-      ? (event: MouseEvent) => {
-          onCommentClick(event.shiftKey);
+      : undefined,
+  );
+  const handleLineNumClick = derived(() =>
+    isCommentable.value
+      ? (event: ElementEvent<MouseEvent, Element>) => {
+          _props.onCommentClick(event.shiftKey);
         }
-      : undefined;
-
-    return (
+      : undefined,
+  );
+  return (
+    <div
+      class={cn(
+        'group relative items-start overflow-visible',
+        diffGridClassName,
+        _props.splitSide && 'git-diff-grid--split',
+        _props.hasThreads && 'git-diff-line--has-thread',
+        hasVisibleThreads.value && 'git-diff-line--has-visible-thread',
+        _props.isSelected && 'git-diff-line--selected',
+      )}
+      data-diff-row-id={_props.rowId}
+      data-diff-review-unit={
+        _props.line.type === 'add' || _props.line.type === 'delete'
+          ? _props.rowId
+          : undefined
+      }
+      onMouseEnter={isCommentable.value ? _props.onLineMouseEnter : undefined}
+    >
+      {collapsedThreads.value.length > 0 && (
+        <div class="git-diff-line-thread-avatars">
+          {collapsedThreads.value.map((thread) => (
+            <CollapsedThreadAvatar
+              thread={thread}
+              onClick={() => _props.onToggleThreadExpand?.(thread)}
+            />
+          ))}
+        </div>
+      )}
       <div
-        className={cn(
-          'group relative items-start overflow-visible',
-          diffGridClassName,
-          splitSide && 'git-diff-grid--split',
-          hasThreads && 'git-diff-line--has-thread',
-          hasVisibleThreads && 'git-diff-line--has-visible-thread',
-          isSelected && 'git-diff-line--selected',
+        class={cn(
+          'git-diff-line-num',
+          !_props.splitSide && 'git-diff-line-num--old-border',
+          _props.splitSide === 'new'
+            ? surface.value.newNum
+            : surface.value.oldNum,
+          selectionClassName.value,
+          lineNumInteractionClassName.value,
+          edgeClassName.value,
         )}
-        data-diff-row-id={rowId}
-        data-diff-review-unit={
-          line.type === 'add' || line.type === 'delete' ? rowId : undefined
-        }
-        onMouseEnter={isCommentable ? onLineMouseEnter : undefined}
+        onMouseDown={handleLineNumMouseDown.value}
+        onClick={handleLineNumClick.value}
       >
-        {collapsedThreads.length > 0 && (
-          <div className="git-diff-line-thread-avatars">
-            {collapsedThreads.map((thread) => (
-              <CollapsedThreadAvatar
-                key={thread.discussionId}
-                thread={thread}
-                onClick={() => onToggleThreadExpand?.(thread)}
-              />
-            ))}
-          </div>
-        )}
-        <div
-          className={cn(
-            'git-diff-line-num',
-            !splitSide && 'git-diff-line-num--old-border',
-            splitSide === 'new' ? surface.newNum : surface.oldNum,
-            selectionClassName,
-            lineNumInteractionClassName,
-            edgeClassName,
-          )}
-          onMouseDown={handleLineNumMouseDown}
-          onClick={handleLineNumClick}
-        >
-          {(splitSide === 'new' ? line.newLine : line.oldLine) ?? ''}
-          {onDiscussClick && (
-            <button
-              className={cn(
-                'git-diff-comment-button git-diff-ai-button',
-                (hasAiThread || isDiscussionOpen) &&
-                  'git-diff-comment-button--visible',
-              )}
-              type="button"
-              title={aiAction}
-              aria-label={aiAction}
-              aria-expanded={isDiscussionOpen}
-              onMouseDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                onDiscussClick();
-              }}
-            >
-              <AiAgentIcon className="size-3.5" active={aiBusy} />
-            </button>
-          )}
-          {isCommentable && (
-            <button
-              className={cn(
-                'git-diff-comment-button',
-                isSelected && 'git-diff-comment-button--visible',
-              )}
-              type="button"
-              title={t('diff.addAComment')}
-              onMouseDown={(event) => {
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                event.stopPropagation();
-                onCommentClick(event.shiftKey);
-              }}
-            >
-              +
-            </button>
-          )}
-        </div>
-        {!splitSide && (
-          <div
-            className={cn(
-              'git-diff-line-num',
-              surface.newNum,
-              selectionClassName,
-              lineNumInteractionClassName,
-              edgeClassName,
+        {(_props.splitSide === 'new'
+          ? _props.line.newLine
+          : _props.line.oldLine) ?? ''}
+        {_props.onDiscussClick && (
+          <button
+            class={cn(
+              'git-diff-comment-button git-diff-ai-button',
+              (_props.hasAiThread || _props.isDiscussionOpen) &&
+                'git-diff-comment-button--visible',
             )}
-            onMouseDown={handleLineNumMouseDown}
-            onClick={handleLineNumClick}
+            type="button"
+            title={aiAction.value}
+            aria-label={aiAction.value}
+            aria-expanded={_props.isDiscussionOpen}
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              _props.onDiscussClick?.();
+            }}
           >
-            {line.newLine ?? ''}
-          </div>
+            <AiAgentIcon className="size-3.5" active={_props.aiBusy} />
+          </button>
         )}
-        <div
-          className={cn('git-diff-prefix', surface.prefix, selectionClassName)}
-          aria-hidden="true"
-        >
-          {prefix === ' ' ? '' : prefix}
-        </div>
-        <div
-          className={cn(
-            'git-diff-code',
-            surface.code,
-            selectionClassName,
-            isSelected &&
-              'shadow-[inset_0_0_0_1px_var(--color-accent-blue-emphasis)]',
-          )}
-        >
-          <DiffLineContent
-            line={line}
-            pairedLine={pairedLine}
-            rowId={rowId}
-            syntaxSide={splitSide}
-          />
-        </div>
+        {isCommentable.value && (
+          <button
+            class={cn(
+              'git-diff-comment-button',
+              _props.isSelected && 'git-diff-comment-button--visible',
+            )}
+            type="button"
+            title={t('diff.addAComment')}
+            onMouseDown={(event) => {
+              event.stopPropagation();
+            }}
+            onClick={(event) => {
+              event.stopPropagation();
+              _props.onCommentClick(event.shiftKey);
+            }}
+          >
+            +
+          </button>
+        )}
       </div>
-    );
-  },
-);
+      {!_props.splitSide && (
+        <div
+          class={cn(
+            'git-diff-line-num',
+            surface.value.newNum,
+            selectionClassName.value,
+            lineNumInteractionClassName.value,
+            edgeClassName.value,
+          )}
+          onMouseDown={handleLineNumMouseDown.value}
+          onClick={handleLineNumClick.value}
+        >
+          {_props.line.newLine ?? ''}
+        </div>
+      )}
+      <div
+        class={cn(
+          'git-diff-prefix',
+          surface.value.prefix,
+          selectionClassName.value,
+        )}
+        aria-hidden="true"
+      >
+        {_props.prefix === ' ' ? '' : _props.prefix}
+      </div>
+      <div
+        class={cn(
+          'git-diff-code',
+          surface.value.code,
+          selectionClassName.value,
+          _props.isSelected &&
+            'shadow-[inset_0_0_0_1px_var(--color-accent-blue-emphasis)]',
+        )}
+      >
+        <DiffLineContent
+          line={_props.line}
+          pairedLine={_props.pairedLine}
+          rowId={_props.rowId}
+          syntaxSide={_props.splitSide}
+        />
+      </div>
+    </div>
+  );
+};

@@ -1,4 +1,3 @@
-/** @jsxImportSource solid-js */
 import { createVirtualizer } from '@tanstack/solid-virtual';
 import { useCreateViewModel } from 'mobx-view-model-solid';
 import { For, onCleanup, onMount, Show } from 'solid-js';
@@ -11,7 +10,9 @@ import { TreeNodeView } from './nodes/tree-node-view.solid';
 export const FILE_ROW_HEIGHT = 26;
 
 export function FileList(props: { payload: ChangesFileTreePayload }) {
-  const model = useCreateViewModel(ChangesFileTreeVM, () => props.payload);
+  const model = useCreateViewModel(ChangesFileTreeVM, () => ({
+    ...props.payload,
+  }));
   let nav!: HTMLElement;
   const virtualizer = createVirtualizer<HTMLElement, HTMLDivElement>({
     get count() {

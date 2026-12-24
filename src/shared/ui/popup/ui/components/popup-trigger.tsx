@@ -1,12 +1,8 @@
-import type { ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import { usePopupContext } from '../popup-context';
-
-export const PopupTrigger = ({
-  children,
-}: {
-  children: (setTriggerRef: (node: HTMLElement | null) => void) => ReactNode;
+export const PopupTrigger = (_props: {
+  children: (setTriggerRef: (node: HTMLElement | null) => void) => JSX.Element;
 }) => {
   const { setTriggerRef } = usePopupContext();
-
-  return children(setTriggerRef);
+  return _props.children(setTriggerRef);
 };

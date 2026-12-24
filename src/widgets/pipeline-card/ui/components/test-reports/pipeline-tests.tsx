@@ -1,70 +1,68 @@
-import { ChevronLeft } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
+import { ChevronLeft } from '@/shared/lib/solid/icons';
 import { formatTestDuration } from '../../../model/test-reports/report-view';
 import { PipelineTestsVM } from '../../../model/test-reports/tests-view';
 import { TestCasesTable } from './test-cases-table';
 import { TestSuitesTable } from './test-suites-table';
 import './test-reports.css';
-
 export const PipelineTests = withPropsViewModel(
   PipelineTestsVM,
   ({ model }) => {
-    const { summary, pipelineWebUrl, sha } = model.payload;
-    const { report, isSearching, showCases, suiteError, metrics, failedQuery } =
-      model;
-    const data = summary.data;
-    const hasContent = data && (data.test_suites.length > 0 || showCases);
-
+    const data = derived(() => model.payload.summary.data);
+    const hasContent = derived(
+      () =>
+        data.value && (data.value.test_suites.length > 0 || model.showCases),
+    );
     return (
-      <div className="pipeline-test-report space-y-3">
-        {failedQuery && (
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[var(--color-danger-fg)] text-sm" role="alert">
+      <div class="pipeline-test-report space-y-3">
+        {model.failedQuery && (
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="text-[var(--color-danger-fg)] text-sm" role="alert">
               {t('pipelines.testsCouldNotLoad')}
-              {failedQuery.error && ` — ${failedQuery.error.message}`}
+              {model.failedQuery.error &&
+                ` — ${model.failedQuery.error.message}`}
             </p>
             <button
               type="button"
-              className="glass-control rounded-md px-2 py-1 text-sm"
-              disabled={failedQuery.isFetching}
-              onClick={() => void failedQuery.refetch()}
+              class="glass-control rounded-md px-2 py-1 text-sm"
+              disabled={model.failedQuery.isFetching}
+              onClick={() => void model.failedQuery!.refetch()}
             >
               {t('common.retry')}
             </button>
           </div>
         )}
-        {summary.isLoading && (
-          <p role="status" className="text-fg-muted text-sm">
+        {model.payload.summary.isLoading && (
+          <p role="status" class="text-fg-muted text-sm">
             {t('common.loading')}
           </p>
         )}
-        {data?.total.suite_error && (
-          <p role="alert" className="text-[var(--color-danger-fg)] text-sm">
-            {data.total.suite_error}
+        {data.value?.total.suite_error && (
+          <p role="alert" class="text-[var(--color-danger-fg)] text-sm">
+            {data.value.total.suite_error}
           </p>
         )}
-        {data && !hasContent && (
-          <p className="text-fg-muted text-sm">
-            {t('pipelines.testsNoReport')}
-          </p>
+        {data.value && !hasContent.value && (
+          <p class="text-fg-muted text-sm">{t('pipelines.testsNoReport')}</p>
         )}
-        {hasContent && (
+        {hasContent.value && (
           <>
-            <div className="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               {model.suiteName !== null && (
                 <button
                   type="button"
-                  className="glass-control grid size-8 place-items-center rounded-md"
+                  class="glass-control grid size-8 place-items-center rounded-md"
                   title={t('pipelines.testsSummary')}
                   aria-label={t('pipelines.testsSummary')}
                   onClick={() => model.selectSuite(null)}
                 >
-                  <ChevronLeft className="size-4" aria-hidden />
+                  <ChevronLeft className="size-4" aria-hidden="true" />
                 </button>
               )}
-              <h4 className="min-w-0 grow break-words font-semibold text-sm">
-                {isSearching
+              <h4 class="min-w-0 grow break-words font-semibold text-sm">
+                {model.isSearching
                   ? t('pipelines.testsSearchResults', {
                       total: model.cases.length,
                     })
@@ -72,15 +70,15 @@ export const PipelineTests = withPropsViewModel(
               </h4>
               <input
                 type="search"
-                className="glass-input min-w-0 rounded-md px-2.5 py-1.5 text-sm"
+                class="glass-input min-w-0 rounded-md px-2.5 py-1.5 text-sm"
                 value={model.search}
                 aria-label={t('pipelines.testsFilter')}
                 placeholder={t('pipelines.testsFilter')}
-                onChange={(event) => model.setSearch(event.target.value)}
+                onInput={(event) => model.setSearch(event.target.value)}
               />
             </div>
-            {isSearching && model.suiteName !== null && (
-              <div className="flex flex-wrap items-center gap-2 text-fg-muted text-xs">
+            {model.isSearching && model.suiteName !== null && (
+              <div class="flex flex-wrap items-center gap-2 text-fg-muted text-xs">
                 <span>
                   {model.allSuites
                     ? t('pipelines.testsAllSuites')
@@ -91,7 +89,7 @@ export const PipelineTests = withPropsViewModel(
                 {!model.allSuites && (
                   <button
                     type="button"
-                    className="text-fg-link hover:underline"
+                    class="text-fg-link hover:underline"
                     onClick={model.searchAllSuites}
                   >
                     {t('pipelines.testsSearchAll')}
@@ -99,31 +97,31 @@ export const PipelineTests = withPropsViewModel(
                 )}
               </div>
             )}
-            {!isSearching && metrics && (
-              <dl className="pipeline-test-report-metrics rounded-lg border border-[var(--glass-border)] p-3 text-sm">
+            {!model.isSearching && model.metrics && (
+              <dl class="pipeline-test-report-metrics rounded-lg border border-[var(--glass-border)] p-3 text-sm">
                 <div>
                   <dt>{t('pipelines.testsTotal')}</dt>
-                  <dd>{metrics.count}</dd>
+                  <dd>{model.metrics.count}</dd>
                 </div>
                 <div>
                   <dt>{t('pipelines.passed')}</dt>
-                  <dd>{metrics.success}</dd>
+                  <dd>{model.metrics.success}</dd>
                 </div>
                 <div>
                   <dt>{t('pipelines.failed')}</dt>
-                  <dd>{metrics.failed}</dd>
+                  <dd>{model.metrics.failed}</dd>
                 </div>
                 <div>
                   <dt>{t('pipelines.testsErrors')}</dt>
-                  <dd>{metrics.error}</dd>
+                  <dd>{model.metrics.error}</dd>
                 </div>
                 <div>
                   <dt>{t('pipelines.skipped')}</dt>
-                  <dd>{metrics.skipped}</dd>
+                  <dd>{model.metrics.skipped}</dd>
                 </div>
                 <div>
                   <dt>{t('pipelines.testsExecutionTime')}</dt>
-                  <dd>{formatTestDuration(metrics.time)}</dd>
+                  <dd>{formatTestDuration(model.metrics.time)}</dd>
                 </div>
                 <div>
                   <dt>{t('pipelines.testsSuccessRate')}</dt>
@@ -131,30 +129,30 @@ export const PipelineTests = withPropsViewModel(
                 </div>
               </dl>
             )}
-            {suiteError && (
-              <p className="text-[var(--color-danger-fg)] text-sm" role="alert">
-                {suiteError}
+            {model.suiteError && (
+              <p class="text-[var(--color-danger-fg)] text-sm" role="alert">
+                {model.suiteError}
               </p>
             )}
-            {showCases ? (
-              report.isLoading ? (
-                <p role="status" className="text-fg-muted text-sm">
+            {model.showCases ? (
+              model.report.isLoading ? (
+                <p role="status" class="text-fg-muted text-sm">
                   {t('common.loading')}
                 </p>
               ) : (
-                report.data && (
+                model.report.data && (
                   <TestCasesTable
                     rows={model.visibleCases}
                     showJob={
-                      isSearching &&
+                      model.isSearching &&
                       (model.suiteName === null || model.allSuites)
                     }
                     page={model.page}
                     pageCount={model.pageCount}
                     onPage={model.setPage}
                     emptyText={model.caseEmptyText}
-                    pipelineWebUrl={pipelineWebUrl}
-                    sha={sha}
+                    pipelineWebUrl={model.payload.pipelineWebUrl}
+                    sha={model.payload.sha}
                     attachmentBase={model.attachmentBase}
                   />
                 )

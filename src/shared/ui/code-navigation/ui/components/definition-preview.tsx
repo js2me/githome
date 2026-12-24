@@ -1,9 +1,10 @@
-import { useId } from 'react';
+import { createUniqueId } from 'solid-js';
 import type {
   CodeReference,
   Definition,
 } from '@/shared/lib/code-navigation/core/types';
 import { t } from '@/shared/lib/i18n';
+import { derived, styleSize } from '@/shared/lib/solid/dom';
 import { HighlightedSourceCode } from '@/shared/ui/highlighted-source-code/ui';
 import type { CodeNavigationVM, Preview, PreviewView } from '../../model/vm';
 import { DefinitionHeader } from './definition-header';
@@ -11,16 +12,7 @@ import { DefinitionList } from './definition-list';
 import { DefinitionTabs } from './definition-tabs';
 import { ReferenceCodeLens } from './reference-code-lens';
 import { ReferenceResults } from './reference-results';
-
-export function DefinitionPreview({
-  entry,
-  close,
-  back,
-  select,
-  selectView,
-  selectReference,
-  navigation,
-}: {
+export function DefinitionPreview(_props: {
   entry: Preview;
   close: () => void;
   back?: () => void;
@@ -29,76 +21,101 @@ export function DefinitionPreview({
   selectReference: (reference: CodeReference) => void;
   navigation: CodeNavigationVM;
 }) {
-  const { target, choices, content, x, y } = entry;
-  const line = target?.range.start.line ?? 1;
-  const offset = Math.max(0, line - 4);
-  const above = y > window.innerHeight / 2;
-  const old = navigation.isBasePreview(entry);
-  const panelId = useId();
-  const isReferences = entry.view === 'references';
-  const hasTabs = target && entry.view !== 'usage';
+  const line = derived(() => _props.entry.target?.range.start.line ?? 1);
+  const offset = derived(() => Math.max(0, line.value - 4));
+  const above = derived(() => _props.entry.y > window.innerHeight / 2);
+  const old = derived(() => _props.navigation.isBasePreview(_props.entry));
+  const panelId = createUniqueId();
+  const isReferences = derived(() => _props.entry.view === 'references');
+  const hasTabs = derived(
+    () => _props.entry.target && _props.entry.view !== 'usage',
+  );
   return (
     <div
       role="dialog"
       aria-label={t('navigation.definition')}
       data-definition-preview=""
-      className="code-navigation-preview"
+      class="code-navigation-preview"
       style={{
-        left: `clamp(8px, ${x - 20}px, calc(100% - var(--code-navigation-width) - 8px))`,
-        ...(above ? { bottom: window.innerHeight - y + 12 } : { top: y + 12 }),
+        left: `clamp(8px, ${_props.entry.x - 20}px, calc(100% - var(--code-navigation-width) - 8px))`,
+        ...(above.value
+          ? {
+              bottom: styleSize(window.innerHeight - _props.entry.y + 12),
+            }
+          : {
+              top: styleSize(_props.entry.y + 12),
+            }),
       }}
     >
-      <DefinitionHeader entry={entry} back={back} close={close} />
-      {hasTabs && (
-        <DefinitionTabs entry={entry} select={selectView} panelId={panelId} />
+      <DefinitionHeader
+        entry={_props.entry}
+        back={_props.back}
+        close={_props.close}
+      />
+      {hasTabs.value && (
+        <DefinitionTabs
+          entry={_props.entry}
+          select={_props.selectView}
+          panelId={panelId}
+        />
       )}
       <div
-        id={hasTabs ? panelId : undefined}
-        role={hasTabs ? 'tabpanel' : undefined}
-        aria-labelledby={hasTabs ? `${panelId}-${entry.view}` : undefined}
-        className="code-navigation-panel"
+        id={hasTabs.value ? panelId : undefined}
+        role={hasTabs.value ? 'tabpanel' : undefined}
+        aria-labelledby={
+          hasTabs.value ? `${panelId}-${_props.entry.view}` : undefined
+        }
+        class="code-navigation-panel"
       >
-        {target && isReferences ? (
+        {_props.entry.target && isReferences.value ? (
           <ReferenceResults
-            result={entry.referenceResult}
-            select={selectReference}
-            retry={() => selectView('references')}
+            result={_props.entry.referenceResult}
+            select={_props.selectReference}
+            retry={() => _props.selectView('references')}
           />
-        ) : target && content !== undefined ? (
+        ) : _props.entry.target && _props.entry.content !== undefined ? (
           <div
-            key={target.path + line}
-            className="code-navigation-source"
-            data-nav-path={target.path}
-            data-nav-old-path={old ? target.path : undefined}
-            data-nav-offset={offset}
+            class="code-navigation-source"
+            data-nav-path={_props.entry.target.path}
+            data-nav-old-path={old.value ? _props.entry.target.path : undefined}
+            data-nav-offset={offset.value}
           >
             <HighlightedSourceCode
-              filePath={target.path}
-              content={content}
-              linkedRange={{ start: line - offset, end: line - offset }}
-              lineOffset={offset}
+              filePath={_props.entry.target.path}
+              content={_props.entry.content}
+              linkedRange={{
+                start: line.value - offset.value,
+                end: line.value - offset.value,
+              }}
+              lineOffset={offset.value}
               renderCodeOverlay={
-                entry.view === 'definition'
+                _props.entry.view === 'definition'
                   ? (lineNumber, text) =>
-                      navigation.mayHaveReferenceLens(text, old) ? (
+                      _props.navigation.mayHaveReferenceLens(
+                        text,
+                        old.value,
+                      ) ? (
                         <ReferenceCodeLens
-                          navigation={navigation}
+                          navigation={_props.navigation}
                           line={lineNumber}
-                          old={old}
+                          old={old.value}
                         />
                       ) : undefined
                   : undefined
               }
             />
           </div>
-        ) : choices?.length ? (
-          <DefinitionList choices={choices} select={select} />
+        ) : _props.entry.choices?.length ? (
+          <DefinitionList
+            choices={_props.entry.choices}
+            select={_props.select}
+          />
         ) : (
-          <div role="status" className="p-3 text-sm">
+          <div role="status" class="p-3 text-sm">
             {t(
-              entry.error
+              _props.entry.error
                 ? 'navigation.error'
-                : choices
+                : _props.entry.choices
                   ? 'navigation.missing'
                   : 'common.loading',
             )}

@@ -1,52 +1,47 @@
-import { ArrowRotateLeft } from '@gravity-ui/icons';
-import { useId } from 'react';
+import { createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-
-export function MrMergeMessage({
-  label,
-  value,
-  defaultValue,
-  disabled,
-  onChange,
-}: {
+import { ArrowRotateLeft } from '@/shared/lib/solid/icons';
+export function MrMergeMessage(_props: {
   label: string;
   value: string;
   defaultValue: string;
   disabled: boolean;
   onChange: (value: string) => void;
 }) {
-  const id = useId();
+  let field!: HTMLTextAreaElement;
+  const id = createUniqueId();
   const labelId = `${id}-label`;
   return (
-    <div className="mr-merge-message">
-      <div className="mr-merge-message__header">
-        <label id={labelId} htmlFor={id}>
-          {label}
+    <div class="mr-merge-message">
+      <div class="mr-merge-message__header">
+        <label id={labelId} for={id}>
+          {_props.label}
         </label>
-        {value !== defaultValue && (
+        {_props.value !== _props.defaultValue && (
           <button
             type="button"
-            className="mr-merge-message__reset"
+            class="mr-merge-message__reset"
             aria-describedby={labelId}
-            disabled={disabled}
-            onClick={(event) => {
-              onChange(defaultValue);
-              event.currentTarget.ownerDocument.getElementById(id)?.focus();
+            disabled={_props.disabled}
+            onClick={() => {
+              _props.onChange(_props.defaultValue);
+              field.focus();
             }}
           >
-            <ArrowRotateLeft className="size-3.5 shrink-0" aria-hidden />
+            <ArrowRotateLeft className="size-3.5 shrink-0" aria-hidden="true" />
             {t('review.mergeRestoreMessage')}
           </button>
         )}
       </div>
       <textarea
+        ref={field}
         id={id}
         rows={4}
-        className="glass-input mr-merge-message__input"
-        value={value}
-        disabled={disabled}
+        class="glass-input mr-merge-message__input"
+        value={_props.value}
+        disabled={_props.disabled}
         placeholder={t('review.mergeDefaultMessage')}
-        onChange={(event) => onChange(event.target.value)}
+        onInput={(event) => _props.onChange(event.target.value)}
       />
     </div>
   );

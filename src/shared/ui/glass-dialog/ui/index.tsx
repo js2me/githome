@@ -1,23 +1,36 @@
-import { type DialogHTMLAttributes, forwardRef } from 'react';
+import { type JSX, mergeProps, splitProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
-
-export const GlassDialog = forwardRef<
-  HTMLDialogElement,
-  DialogHTMLAttributes<HTMLDialogElement> & { closeOnBackdrop?: boolean }
->(function GlassDialog(
-  { className, children, closeOnBackdrop = true, ...props },
-  ref,
+import { bindElement, type ElementRef } from '@/shared/lib/solid/dom';
+export function GlassDialog(
+  _props: JSX.DialogHtmlAttributes<HTMLDialogElement> & {
+    className?: string;
+    closeOnBackdrop?: boolean;
+    ref?: ElementRef<HTMLDialogElement>;
+  },
 ) {
+  const _values = mergeProps(
+    {
+      closeOnBackdrop: true,
+    },
+    _props,
+  );
+  const [, props] = splitProps(_values, [
+    'ref',
+    'className',
+    'children',
+    'closeOnBackdrop',
+  ]);
   return (
     <dialog
       {...props}
-      ref={ref}
-      className={cn(
+      ref={(element) => bindElement(element, () => _values.ref)}
+      class={cn(
         'glass-overlay fixed inset-0 m-auto rounded-2xl text-fg-default',
-        className,
+        _values.className,
       )}
       onClick={(event) => {
-        if (!closeOnBackdrop || event.target !== event.currentTarget) return;
+        if (!_values.closeOnBackdrop || event.target !== event.currentTarget)
+          return;
         const rect = event.currentTarget.getBoundingClientRect();
         if (
           event.clientX < rect.left ||
@@ -28,7 +41,7 @@ export const GlassDialog = forwardRef<
           event.currentTarget.close();
       }}
     >
-      {children}
+      {_values.children}
     </dialog>
   );
-});
+}

@@ -1,42 +1,39 @@
-import { ChevronLeft, ChevronRight } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { pipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
 import type { GitLabJobDC } from '@/shared/api/gitlab/data-contracts';
 import { t } from '@/shared/lib/i18n';
+import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { ChevronLeft, ChevronRight } from '@/shared/lib/solid/icons';
 import { PipelineGraphVM } from '../../model/graph/graph-view';
 import { PipelineDependencyLines } from './graph/pipeline-dependency-lines';
 import { PipelineJobItem } from './graph/pipeline-job-item';
 import { PipelineJobAction } from './jobs/pipeline-job-action';
 import '../stage-graph.css';
-
 export const PipelineStageGraph = withPropsViewModel(
   PipelineGraphVM,
   ({ model: graph }) => {
-    const { details: model } = graph.payload;
-    const { dependencyView, highlighted } = graph;
-    const controls = model.jobControls;
-    const { visibleJobIds: visible } = model;
-
+    const model = graph.payload.details;
+    const controls = derived(() => model.jobControls);
     return (
-      <div className="min-w-0 space-y-2">
+      <div class="min-w-0 space-y-2">
         {model.projectId != null && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+          <div class="flex flex-wrap items-center gap-2 text-sm">
             <div
               role="group"
               aria-label={t('pipelines.groupJobs')}
-              className="flex flex-wrap items-center gap-2"
+              class="flex flex-wrap items-center gap-2"
             >
-              <div className="pipeline-graph-view-toggle">
+              <div class="pipeline-graph-view-toggle">
                 <button
                   type="button"
-                  aria-pressed={!dependencyView}
+                  aria-pressed={!graph.dependencyView}
                   onClick={() => model.selectGraphView('stage')}
                 >
                   {t('pipelines.stage')}
                 </button>
                 <button
                   type="button"
-                  aria-pressed={dependencyView}
+                  aria-pressed={graph.dependencyView}
                   disabled={!model.graphMetadata.data?.stageOrder.length}
                   onClick={() => model.selectGraphView('dependencies')}
                 >
@@ -44,8 +41,8 @@ export const PipelineStageGraph = withPropsViewModel(
                 </button>
               </div>
             </div>
-            {dependencyView && (
-              <label className="flex items-center gap-2">
+            {graph.dependencyView && (
+              <label class="flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={model.showDependencies}
@@ -57,67 +54,74 @@ export const PipelineStageGraph = withPropsViewModel(
               </label>
             )}
             {(graph.previous || graph.next) && (
-              <div className="ms-auto flex gap-1">
+              <div class="ms-auto flex gap-1">
                 <button
                   type="button"
-                  className="glass-control grid size-8 place-items-center rounded-md disabled:opacity-40"
+                  class="glass-control grid size-8 place-items-center rounded-md disabled:opacity-40"
                   aria-label={t('pipelines.scrollGraphLeft')}
                   disabled={!graph.previous}
                   onClick={() => graph.scrollBy(-1)}
                 >
-                  <ChevronLeft className="size-4" aria-hidden />
+                  <ChevronLeft className="size-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  className="glass-control grid size-8 place-items-center rounded-md disabled:opacity-40"
+                  class="glass-control grid size-8 place-items-center rounded-md disabled:opacity-40"
                   aria-label={t('pipelines.scrollGraphRight')}
                   disabled={!graph.next}
                   onClick={() => graph.scrollBy(1)}
                 >
-                  <ChevronRight className="size-4" aria-hidden />
+                  <ChevronRight className="size-4" aria-hidden="true" />
                 </button>
               </div>
             )}
           </div>
         )}
         <div
-          ref={graph.viewport}
+          ref={(element) => bindElement(element, () => graph.viewport)}
           onScroll={graph.measureScroll}
-          className="pipeline-graph"
+          class="pipeline-graph"
           role="region"
           aria-label={t(
-            dependencyView
+            graph.dependencyView
               ? 'pipelines.jobDependencies'
               : 'pipelines.stageGraph',
           )}
           tabIndex={0}
         >
           <div
-            ref={graph.canvas}
-            className="pipeline-graph-content"
+            ref={(element) => bindElement(element, () => graph.canvas)}
+            class="pipeline-graph-content"
             data-view={model.graphView}
             onMouseOver={
-              dependencyView ? (event) => graph.hover(event.target) : undefined
+              graph.dependencyView
+                ? (event) => graph.hover(event.target)
+                : undefined
             }
-            onMouseLeave={dependencyView ? () => graph.hover(null) : undefined}
-            onFocus={
-              dependencyView ? (event) => graph.focus(event.target) : undefined
+            onMouseLeave={
+              graph.dependencyView ? () => graph.hover(null) : undefined
             }
-            onBlur={
-              dependencyView
+            onFocusIn={
+              graph.dependencyView
+                ? (event) => graph.focus(event.target)
+                : undefined
+            }
+            onFocusOut={
+              graph.dependencyView
                 ? (event) => graph.focus(event.relatedTarget)
                 : undefined
             }
           >
-            {dependencyView ? (
+            {graph.dependencyView ? (
               <>
                 {model.dependencyLayout.columns.map((column, index) => {
-                  const jobs = column.filter(({ id }) => visible.has(id));
+                  const jobs = column.filter(({ id }) =>
+                    model.visibleJobIds.has(id),
+                  );
                   return (
                     jobs.length > 0 && (
                       <section
-                        key={column[0].id}
-                        className="pipeline-graph-stage pipeline-graph-dependency-stage"
+                        class="pipeline-graph-stage pipeline-graph-dependency-stage"
                         aria-label={t('pipelines.dependencyColumn', {
                           number: index + 1,
                         })}
@@ -125,10 +129,9 @@ export const PipelineStageGraph = withPropsViewModel(
                         <ul>
                           {jobs.map((job) => (
                             <PipelineJobItem
-                              key={job.id}
                               model={model}
                               job={job}
-                              highlighted={highlighted.has(job.id)}
+                              highlighted={graph.highlighted.has(job.id)}
                             />
                           ))}
                         </ul>
@@ -140,40 +143,48 @@ export const PipelineStageGraph = withPropsViewModel(
               </>
             ) : (
               model.stages.map(({ stage, jobs: allJobs }) => {
-                const jobs = allJobs.filter(({ id }) => visible.has(id));
+                const jobs = allJobs.filter(({ id }) =>
+                  model.visibleJobIds.has(id),
+                );
                 if (!jobs.length) return null;
                 const playable: GitLabJobDC[] = [];
                 let starting = false;
-                if (controls && !model.hasJobFilter) {
+                if (controls.value && !model.hasJobFilter) {
                   for (const job of jobs) {
-                    const pending = controls.pendingAction(job.id);
+                    const pending = controls.value.pendingAction(job.id);
                     if (pending === 'play') starting = true;
                     // The stage button batches the same play actions as the job buttons.
                     if (
                       !pending &&
-                      pipelineJobAction(job, controls.allowStatusFallback) ===
-                        'play'
+                      pipelineJobAction(
+                        job,
+                        controls.value.allowStatusFallback,
+                      ) === 'play'
                     )
                       playable.push(job);
                   }
                 }
                 return (
-                  <section key={stage} className="pipeline-graph-stage">
-                    <div className="pipeline-graph-stage-header">
+                  <section class="pipeline-graph-stage">
+                    <div class="pipeline-graph-stage-header">
                       <h3>{stage}</h3>
-                      {controls && (starting || playable.length > 0) && (
+                      {controls.value && (starting || playable.length > 0) && (
                         <PipelineJobAction
                           action="play"
-                          target={{ stage }}
+                          target={{
+                            stage,
+                          }}
                           busy={playable.length === 0}
-                          disabled={controls.blocked || playable.length === 0}
-                          onRun={() => void controls.run(playable)}
+                          disabled={
+                            controls.value.blocked || playable.length === 0
+                          }
+                          onRun={() => void controls.value!.run(playable)}
                         />
                       )}
                     </div>
                     <ul>
                       {jobs.map((job) => (
-                        <PipelineJobItem key={job.id} model={model} job={job} />
+                        <PipelineJobItem model={model} job={job} />
                       ))}
                     </ul>
                   </section>

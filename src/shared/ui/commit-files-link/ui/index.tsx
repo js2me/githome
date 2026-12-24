@@ -1,46 +1,52 @@
-import { Link } from 'mobx-route/react';
-import type { MouseEventHandler, ReactNode } from 'react';
+import { type JSX, mergeProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-
-export function CommitFilesLink({
-  sha,
-  href,
-  label = sha.slice(0, 8),
-  className,
-  children,
-  onClick,
-}: {
+import { derived } from '@/shared/lib/solid/dom';
+import { Link } from '@/shared/ui/route-link/ui';
+export function CommitFilesLink(_props: {
   sha: string;
   href?: string;
   label?: string;
   className?: string;
-  children?: ReactNode;
-  onClick?: MouseEventHandler<HTMLAnchorElement>;
+  children?: JSX.Element;
+  onClick?: JSX.EventHandler<HTMLAnchorElement, MouseEvent>;
 }) {
+  const _values = mergeProps(
+    {
+      get label() {
+        return _props.sha.slice(0, 8);
+      },
+    },
+    _props,
+  );
   const content = (
     <>
-      {children}
-      {label}
+      {_values.children}
+      {_values.label}
     </>
   );
-  const style = cn('font-mono', className);
-  if (!href)
-    return (
-      <code className={style} title={sha}>
-        {content}
-      </code>
-    );
-
+  const style = derived(() => cn('font-mono', _values.className));
   return (
-    <Link
-      href={href}
-      className={cn(style, 'text-fg-link hover:underline')}
-      aria-label={`${t('common.files')} · ${label}`}
-      title={sha}
-      onClick={onClick}
-    >
-      {content}
-    </Link>
+    <>
+      {(() => {
+        if (!_values.href)
+          return (
+            <code class={style.value} title={_values.sha}>
+              {content}
+            </code>
+          );
+        return (
+          <Link
+            href={_values.href}
+            className={cn(style.value, 'text-fg-link hover:underline')}
+            aria-label={`${t('common.files')} · ${_values.label}`}
+            title={_values.sha}
+            onClick={_values.onClick}
+          >
+            {content}
+          </Link>
+        );
+      })()}
+    </>
   );
 }

@@ -2,8 +2,7 @@ import {
   observeWindowOffset,
   type VirtualItem,
   type Virtualizer,
-} from '@tanstack/react-virtual';
-import { flushSync } from 'react-dom';
+} from '@tanstack/solid-virtual';
 
 interface RenderedBand {
   top: number;
@@ -67,8 +66,7 @@ export class DiffRowScroll {
       return this.windowRef.attach;
 
     const attach = (element: HTMLDivElement | null) => {
-      // React invokes this after mounting the rows, not when it merely
-      // schedules the next window. No DOM measurement is needed here.
+      // The ref runs after the rows mount. No DOM measurement is needed.
       this.bands = element ? getRenderedBands(items, margin) : [];
     };
     this.windowRef = { items, margin, attach };
@@ -78,27 +76,34 @@ export class DiffRowScroll {
   observeOffset = (
     instance: Virtualizer<Window, HTMLDivElement>,
     update: (offset: number, scrolling: boolean) => void,
-  ) =>
-    observeWindowOffset(instance, (offset, scrolling) => {
+  ) => {
+    let frame = 0;
+    const stop = observeWindowOffset(instance, (offset, scrolling) => {
+      cancelAnimationFrame(frame);
       const previous = instance.scrollOffset ?? offset;
       const viewportHeight = instance.scrollRect?.height ?? 0;
       const bodyTop = instance.options.scrollMargin;
       if (
-        scrolling &&
-        offset !== previous &&
-        offset + viewportHeight / 2 >= bodyTop &&
-        needsImmediateDiffRows({
-          offset,
-          previous,
-          viewportHeight,
-          bodyTop,
-          bodyHeight: instance.getTotalSize(),
-          bands: this.bands,
-        })
+        !scrolling ||
+        (offset !== previous &&
+          offset + viewportHeight / 2 >= bodyTop &&
+          needsImmediateDiffRows({
+            offset,
+            previous,
+            viewportHeight,
+            bodyTop,
+            bodyHeight: instance.getTotalSize(),
+            bands: this.bands,
+          }))
       ) {
-        flushSync(() => update(offset, scrolling));
-      } else {
         update(offset, scrolling);
+      } else {
+        frame = requestAnimationFrame(() => update(offset, scrolling));
       }
     });
+    return () => {
+      cancelAnimationFrame(frame);
+      stop?.();
+    };
+  };
 }

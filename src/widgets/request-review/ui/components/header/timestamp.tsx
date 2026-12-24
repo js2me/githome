@@ -1,5 +1,5 @@
-import { observer } from 'mobx-react-lite';
 import { getLocale } from '@/shared/lib/i18n';
+import { derived } from '@/shared/lib/solid/dom';
 
 const shortDateOptions: Intl.DateTimeFormatOptions = {
   day: 'numeric',
@@ -7,25 +7,25 @@ const shortDateOptions: Intl.DateTimeFormatOptions = {
   hour: '2-digit',
   minute: '2-digit',
 };
-
 const fullDateOptions: Intl.DateTimeFormatOptions = {
   dateStyle: 'long',
   timeStyle: 'short',
 };
-
-export const Timestamp = observer(function Timestamp({
-  value,
-}: {
-  value: string;
-}) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return <>{value}</>;
+export const Timestamp = function Timestamp(_props: { value: string }) {
+  const date = derived(() => new Date(_props.value));
   return (
-    <time
-      dateTime={value}
-      title={date.toLocaleString(getLocale(), fullDateOptions)}
-    >
-      {date.toLocaleString(getLocale(), shortDateOptions)}
-    </time>
+    <>
+      {(() => {
+        if (Number.isNaN(date.value.getTime())) return <>{_props.value}</>;
+        return (
+          <time
+            dateTime={_props.value}
+            title={date.value.toLocaleString(getLocale(), fullDateOptions)}
+          >
+            {date.value.toLocaleString(getLocale(), shortDateOptions)}
+          </time>
+        );
+      })()}
+    </>
   );
-});
+};

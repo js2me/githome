@@ -1,82 +1,78 @@
+import { createMemo, For, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { ReviewAiThreads } from '../../ai/ui';
 import { GitDiffFile } from './file/git-diff-file';
 import { ReviewedDiffStack } from './file/reviewed-diff-stack';
 import '../styles.css';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { GitDiffVM } from '../../model/vm';
-
-export const GitDiffView = withPropsViewModel(
-  GitDiffVM,
-  ({
-    model: {
-      payload: { changes, hiddenFileKeys, fileReview },
-      visibleFiles,
-      aiDiscussions,
-      reviewedStackAnchor,
-      listRef,
-      collapseViewedFiles,
-      canCollapseViewedFiles,
-    },
-  }) => {
-    if (changes.length === 0) {
-      return (
-        <>
-          <ReviewAiThreads model={aiDiscussions} />
+export const GitDiffView = withPropsViewModel(GitDiffVM, ({ model }) => {
+  const reviewed = createMemo(() =>
+    model.visibleFiles.filter((file) => file.content.isInReviewedStack),
+  );
+  const stack = Symbol('reviewed files');
+  const files = createMemo(() => {
+    const group = reviewed();
+    if (!group.length) return model.visibleFiles;
+    const anchor =
+      group.find((file) => file.fileKey === model.reviewedStackAnchor) ??
+      group[0];
+    const result: (typeof anchor | typeof stack)[] = [];
+    for (const file of model.visibleFiles) {
+      if (file === anchor) result.push(stack, ...group);
+      else if (!file.content.isInReviewedStack) result.push(file);
+    }
+    return result;
+  });
+  const hidden = () =>
+    model.payload.hiddenFileKeys?.size === model.payload.changes.length;
+  return (
+    <>
+      <ReviewAiThreads model={model.aiDiscussions} />
+      <Show
+        when={model.payload.changes.length}
+        fallback={
           <StatusMessage>
             {t('diff.noChangesFoundInThisMergeRequest')}
           </StatusMessage>
-        </>
-      );
-    }
-
-    const reviewed = visibleFiles.filter(
-      (file) => file.content.isInReviewedStack,
-    );
-    const anchor =
-      reviewed.find((file) => file.fileKey === reviewedStackAnchor) ??
-      reviewed[0];
-    const files = visibleFiles
-      .filter((file) => !file.content.isInReviewedStack || file === anchor)
-      .flatMap((file) =>
-        file.content.isInReviewedStack
-          ? [
-              <ReviewedDiffStack key="reviewed-stack" files={reviewed} />,
-              ...reviewed.map((item) => (
-                <GitDiffFile key={item.fileKey} model={item} />
-              )),
-            ]
-          : [<GitDiffFile key={file.fileKey} model={file} />],
-      );
-
-    return (
-      <>
-        <ReviewAiThreads model={aiDiscussions} />
-        {fileReview && hiddenFileKeys?.size !== changes.length && (
-          <div className="mb-2 flex justify-end">
+        }
+      >
+        {model.payload.fileReview && !hidden() && (
+          <div class="mb-2 flex justify-end">
             <button
-              className="glass-control rounded-md px-2.5 py-1.5 font-semibold text-xs disabled:opacity-50"
+              class="glass-control rounded-md px-2.5 py-1.5 font-semibold text-xs disabled:opacity-50"
               type="button"
-              disabled={!canCollapseViewedFiles}
-              onClick={collapseViewedFiles}
+              disabled={!model.canCollapseViewedFiles}
+              onClick={model.collapseViewedFiles}
             >
               {t('diff.collapseViewedFiles')}
             </button>
           </div>
         )}
         <div
-          ref={listRef}
-          className="git-diff flex flex-col gap-4 [overflow-anchor:none]"
+          ref={(element) => bindElement(element, () => model.listRef)}
+          class="git-diff flex flex-col gap-4 [overflow-anchor:none]"
         >
-          {/* Keep the same React parent when a file moves into the stack. */}
-          {hiddenFileKeys?.size === changes.length ? (
-            <StatusMessage>{t('review.allFileGroupsHidden')}</StatusMessage>
-          ) : (
-            files
-          )}
+          <Show
+            when={!hidden()}
+            fallback={
+              <StatusMessage>{t('review.allFileGroupsHidden')}</StatusMessage>
+            }
+          >
+            <For each={files()}>
+              {(file) =>
+                file === stack ? (
+                  <ReviewedDiffStack files={reviewed()} />
+                ) : (
+                  <GitDiffFile model={file} />
+                )
+              }
+            </For>
+          </Show>
         </div>
-      </>
-    );
-  },
-);
+      </Show>
+    </>
+  );
+});

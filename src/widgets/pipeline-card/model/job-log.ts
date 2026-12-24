@@ -1,12 +1,12 @@
 import { actionBound, computed, observable, reaction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
-import type { Ref } from 'react';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import { CloudRequestError } from '@/shared/api/forge/cloud-client';
 import { GitLabApiError } from '@/shared/api/gitlab/client';
 import { createPipelineJobTraceQuery } from '@/shared/api/gitlab/queries/pipelines';
 import { t } from '@/shared/lib/i18n';
 import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
+import type { ElementRef } from '@/shared/lib/solid/dom';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { Globals } from '@/shared/model/globals';
 import { formatJobTrace } from './format-job-trace';
@@ -19,22 +19,19 @@ import { selectTraceLines, traceSearch } from './job-trace/select-lines';
 const isAccessError = (error: unknown) =>
   (error instanceof GitLabApiError || error instanceof CloudRequestError) &&
   (error.status === 401 || error.status === 403);
-
 export interface JobLogSource {
   key: readonly unknown[];
   load: (jobId: number, signal: AbortSignal) => Promise<string>;
 }
-
 interface JobLogProps {
   projectId?: number;
   source?: JobLogSource;
   jobId: number;
   status: string;
   name: string;
-  dialogFilterRef?: Ref<HTMLInputElement>;
+  dialogFilterRef?: ElementRef<HTMLInputElement>;
   aiJob?: JobAiInput;
 }
-
 export class JobLogVM extends VM<JobLogProps> {
   readonly trace;
   readonly discussion = new JobLogDiscussion(this);
@@ -44,36 +41,30 @@ export class JobLogVM extends VM<JobLogProps> {
   private output?: HTMLElement;
   private observer?: MutationObserver;
   private resizeObserver?: ResizeObserver;
-  @observable accessor filter = '';
-
+  @observable
+  accessor filter = '';
   @actionBound
   setFilter(value: string) {
     this.filter = value;
   }
-
   @computed
   get lines() {
     return parseJobTrace(this.trace.data ?? '');
   }
-
   @computed
   get search() {
     return traceSearch(this.filter);
   }
-
   @computed
   get visibleLines() {
     return selectTraceLines(this.lines, this.search, this.isCollapsed);
   }
-
   isCollapsed = (section: TraceSection) =>
     this.collapsed.get(section.id) ?? section.collapsed;
-
   @actionBound
   toggleSection(section: TraceSection) {
     this.collapsed.set(section.id, !this.isCollapsed(section));
   }
-
   @actionBound
   attachOutput(element: HTMLDivElement | null) {
     this.observer?.disconnect();
@@ -83,7 +74,6 @@ export class JobLogVM extends VM<JobLogProps> {
     this.lastAutoScrollTop = undefined;
     this.output = element ?? undefined;
     if (!element) return;
-
     let lastLines = this.lines;
     let wasFiltering = !!this.search;
     if (!wasFiltering) this.followOutput(element);
@@ -109,7 +99,6 @@ export class JobLogVM extends VM<JobLogProps> {
       characterData: true,
     });
   }
-
   private followOutput(element: HTMLElement) {
     const shouldFollow =
       this.follow ?? (Boolean(this.payload.dialogFilterRef) || this.isLive);
@@ -120,7 +109,6 @@ export class JobLogVM extends VM<JobLogProps> {
       this.lastAutoScrollTop = element.scrollTop;
     }
   }
-
   trackScroll(element: HTMLElement) {
     if (element.scrollTop === this.lastAutoScrollTop) return;
     this.lastAutoScrollTop = undefined;
@@ -129,19 +117,16 @@ export class JobLogVM extends VM<JobLogProps> {
         element.scrollHeight - element.scrollTop - element.clientHeight < 16;
     }
   }
-
   jumpTo(end: boolean) {
     const element = this.output;
     if (!element) return;
     if (!this.search) this.follow = end;
     element.scrollTop = end ? element.scrollHeight : 0;
   }
-
   @actionBound
   refresh() {
     if (!this.trace.isFetching) void this.trace.refetch();
   }
-
   constructor(globals: Globals, params: ViewModelParams<JobLogProps>) {
     super(globals, params);
     this.trace = this.payload.source
@@ -189,7 +174,6 @@ export class JobLogVM extends VM<JobLogProps> {
           },
         });
   }
-
   willMount() {
     reaction(
       () => this.payload.status,
@@ -199,32 +183,29 @@ export class JobLogVM extends VM<JobLogProps> {
           void this.trace.refetch();
         }
       },
-      { signal: this.unmountSignal },
+      {
+        signal: this.unmountSignal,
+      },
     );
   }
-
   @computed
   get isLive() {
     return isPipelineActive(this.payload.status);
   }
-
   @computed
   get isAutoRefreshing() {
     return (
       !this.payload.source && this.isLive && !isAccessError(this.trace.error)
     );
   }
-
   @computed
   get text() {
     return formatJobTrace(this.trace.data ?? '');
   }
-
   @computed
   get pushedImage() {
     return findPushedImage(this.text);
   }
-
   get errorMessage() {
     const error = this.trace.error;
     if (!error) return null;

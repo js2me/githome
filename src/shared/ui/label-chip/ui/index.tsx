@@ -1,18 +1,16 @@
 import { cn } from '@/shared/lib/cn';
-
+import { derived } from '@/shared/lib/solid/dom';
 export interface RequestLabel {
   name: string;
   color?: string;
   description?: string | null;
 }
-
 const hexColor = (value: string | undefined) => {
   const hex = value?.replace(/^#/, '');
   if (hex && /^[0-9a-f]{6}$/i.test(hex)) return hex;
   if (hex && /^[0-9a-f]{3}$/i.test(hex))
     return [...hex].map((ch) => ch.repeat(2)).join('');
 };
-
 const foreground = (hex: string) => {
   const rgb = [0, 2, 4].map((index) => {
     const channel = Number.parseInt(hex.slice(index, index + 2), 16) / 255;
@@ -24,38 +22,43 @@ const foreground = (hex: string) => {
     ? '#000'
     : '#fff';
 };
-
-export const LabelChip = ({
-  label,
-  className,
-}: {
+export const LabelChip = (_props: {
   label: RequestLabel;
   className?: string;
 }) => {
-  const hex = hexColor(label.color);
-  const split = label.name.lastIndexOf('::');
-  const scoped = split > 0 && split < label.name.length - 2;
+  const hex = derived(() => hexColor(_props.label.color));
+  const split = derived(() => _props.label.name.lastIndexOf('::'));
+  const scoped = derived(
+    () => split.value > 0 && split.value < _props.label.name.length - 2,
+  );
   return (
     <span
-      className={cn(
+      class={cn(
         'inline-flex min-w-0 max-w-full overflow-hidden rounded-full bg-[var(--glass-selected)] font-medium text-fg-default text-xs [overflow-wrap:anywhere]',
-        className,
+        _props.className,
       )}
       style={
-        hex ? { backgroundColor: `#${hex}`, color: foreground(hex) } : undefined
+        hex.value
+          ? {
+              'background-color': `#${hex.value}`,
+              color: foreground(hex.value),
+            }
+          : undefined
       }
-      title={label.description || label.name}
+      title={_props.label.description || _props.label.name}
     >
-      {scoped ? (
+      {scoped.value ? (
         <>
-          <span className="border-current/25 border-r px-2 py-0.5">
-            {label.name.slice(0, split)}
+          <span class="border-current/25 border-r px-2 py-0.5">
+            {_props.label.name.slice(0, split.value)}
           </span>
-          <span className="sr-only">::</span>
-          <span className="px-2 py-0.5">{label.name.slice(split + 2)}</span>
+          <span class="sr-only">::</span>
+          <span class="px-2 py-0.5">
+            {_props.label.name.slice(split.value + 2)}
+          </span>
         </>
       ) : (
-        <span className="px-2 py-0.5">{label.name}</span>
+        <span class="px-2 py-0.5">{_props.label.name}</span>
       )}
     </span>
   );

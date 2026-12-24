@@ -8,7 +8,6 @@ import type { CodeReviewProps } from '@/widgets/code-review/model/props';
 import type { GithubReviewTab } from '../../../model/github/navigation/review-tab';
 import type { GithubReviewModel } from '../../../model/github/review';
 import { ForgeQueryStatus } from '../query-status';
-
 export function getGithubReviewProps(
   model: GithubReviewModel,
   tab: GithubReviewTab,
@@ -25,7 +24,9 @@ export function getGithubReviewProps(
       : null;
   const total = request?.changedFiles ?? 0;
   if (!revision)
-    return { status: <p role="alert">{t('diff.couldNotLoadDiff2')}</p> };
+    return {
+      status: <p role="alert">{t('diff.couldNotLoadDiff2')}</p>,
+    };
   const diffRevision = JSON.stringify([
     model.parent.repository,
     model.parent.number,
@@ -53,7 +54,7 @@ export function getGithubReviewProps(
           </p>
         )}
         {state.threads.error && (
-          <p role="status" className="text-fg-muted text-sm">
+          <p role="status" class="text-fg-muted text-sm">
             {t('forge.reviewStateUnavailable')}
           </p>
         )}
