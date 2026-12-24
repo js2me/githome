@@ -1,19 +1,12 @@
-import { mergeProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import './icon.css';
-export function AiAgentIcon(_props: { className?: string; active?: boolean }) {
-  const _values = mergeProps(
-    {
-      active: false,
-    },
-    _props,
-  );
+export function AiAgentIcon(props: { className?: string; active?: boolean }) {
   return (
     <svg
       aria-hidden="true"
-      class={cn('ai-agent-icon', _values.className)}
+      class={cn('ai-agent-icon', props.className)}
       data-ai-agent-icon=""
-      data-active={_values.active || undefined}
+      data-active={props.active || undefined}
       viewBox="0 0 24 24"
       fill="currentColor"
     >

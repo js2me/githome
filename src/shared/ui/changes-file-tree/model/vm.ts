@@ -30,7 +30,6 @@ import {
   type ReviewDiscussionIndex,
 } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
-import { fontMetricsRevision } from '@/shared/lib/typography/model/font-metrics';
 import { VM } from '@/shared/lib/view-models/vm';
 import { changesTreeGrouping } from './grouping-preference';
 import { mountChangesScrollbar } from './scrollbar';
@@ -280,7 +279,14 @@ export class ChangesFileTreeVM extends VM<ChangesFileTreePayload> {
         this.nav(element);
         if (!element) return;
 
-        const scrollbar = mountChangesScrollbar(element);
+        // OverlayScrollbars reads geometry. Keep native scrolling during
+        // the initial render and attach the overlay once layout has settled.
+        let scrollbar: ReturnType<typeof mountChangesScrollbar>;
+        let attachFrame = requestAnimationFrame(() => {
+          attachFrame = requestAnimationFrame(() => {
+            scrollbar = mountChangesScrollbar(element);
+          });
+        });
         let frame = 0;
         const stop = reaction(
           // A refresh can replace the payload or move the active row without
@@ -302,6 +308,7 @@ export class ChangesFileTreeVM extends VM<ChangesFileTreePayload> {
         this.stopScrolling = () => {
           stop();
           cancelAnimationFrame(frame);
+          cancelAnimationFrame(attachFrame);
           scrollbar?.destroy();
         };
       };
@@ -321,7 +328,6 @@ export class ChangesFileTreeVM extends VM<ChangesFileTreePayload> {
       () => {
         const report = this.payload.onNaturalWidthChange;
         if (!report || !this.tree.length) return null;
-        fontMetricsRevision.get();
         const width = estimateChangesFileTreeWidth(
           this.tree,
           t('review.searchEGVue'),
@@ -333,7 +339,11 @@ export class ChangesFileTreeVM extends VM<ChangesFileTreePayload> {
         return { report, width };
       },
       (size) => size?.report(size.width),
-      { fireImmediately: true, signal: this.unmountSignal },
+      {
+        fireImmediately: true,
+        signal: this.unmountSignal,
+        equals: compareShallow,
+      },
     );
     reaction(
       () => ({

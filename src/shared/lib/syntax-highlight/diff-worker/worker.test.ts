@@ -1,10 +1,14 @@
 import { expect, it, vi } from 'vitest';
-import type { DiffDecorationRequest, DiffDecorationResponse } from './protocol';
+import type {
+  DiffDecorationRequest,
+  DiffDecorationResponse,
+  DiffGrammarPreload,
+} from './protocol';
 
 it('keeps distinct grammar checkpoints for hidden and visible chunks', async () => {
   const port = {
     onmessage: undefined as
-      | ((event: { data: DiffDecorationRequest }) => void)
+      | ((event: { data: DiffDecorationRequest | DiffGrammarPreload }) => void)
       | undefined,
     postMessage: (_response: DiffDecorationResponse) => {},
   };
@@ -26,6 +30,16 @@ it('keeps distinct grammar checkpoints for hidden and visible chunks', async () 
     });
   try {
     await import('./worker');
+    // No preload response should be mistaken for the first chunk, and the
+    // open comment must not leak into any real stream.
+    port.onmessage?.({
+      data: {
+        type: 'preload',
+        sample: '/*',
+        language: 'typescript',
+        theme: 'tokyo-night-light',
+      },
+    });
     const code = 'const x = 1;';
     const plain = await run(0, [code], true, 'new');
     expect(plain).toMatchObject({ type: 'syntax' });

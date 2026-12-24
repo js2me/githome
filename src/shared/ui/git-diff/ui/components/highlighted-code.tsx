@@ -37,6 +37,12 @@ export const HighlightedCode = (props: {
       {(() => {
         const { text, tokens, wordDiffSegments } = props;
         const searchHighlight = highlight();
+        if (
+          !tokens?.length &&
+          !wordDiffSegments?.length &&
+          !searchHighlight.ranges.length
+        )
+          return text || ' ';
         const syntax = tokens && mapTokensToGitlabDiffSyntax(tokens);
         let tokenIndex = 0;
         let wordIndex = 0;
@@ -58,8 +64,8 @@ export const HighlightedCode = (props: {
             nodes.push(
               token ? (
                 <span
-                  style={tokenStyle(token)}
-                  class={token.color ? 'git-diff-token' : undefined}
+                  style={/* @once */ tokenStyle(token)}
+                  class={/* @once */ token.color ? 'git-diff-token' : undefined}
                 >
                   {content}
                 </span>
@@ -94,7 +100,7 @@ export const HighlightedCode = (props: {
                 const fragments: JSX.Element[] = [];
                 appendSyntax(start, fragmentEnd, fragments);
                 nodes.push(
-                  <span class={wordChangeClasses[wordChange]}>
+                  <span class={/* @once */ wordChangeClasses[wordChange]}>
                     {fragments}
                   </span>,
                 );

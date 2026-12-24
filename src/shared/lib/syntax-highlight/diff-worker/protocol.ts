@@ -24,3 +24,10 @@ export type DiffDecorationResponse =
   | { type: 'syntax'; tokens: SyntaxToken[][] }
   | { type: 'missing-state' }
   | { type: 'error' };
+
+export interface DiffGrammarPreload {
+  type: 'preload';
+  language: SyntaxLanguage;
+  theme: SyntaxTheme;
+  sample: string;
+}

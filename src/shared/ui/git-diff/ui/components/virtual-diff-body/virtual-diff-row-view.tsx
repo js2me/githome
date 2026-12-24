@@ -12,7 +12,6 @@ export const VirtualDiffRowView = (_props: {
   file: FileGitDiff;
   splitSide?: 'old' | 'new';
 }) => {
-  const payload = derived(() => _props.file.parent.payload);
   return (
     <>
       {(() => {
@@ -35,8 +34,15 @@ export const VirtualDiffRowView = (_props: {
           return <DiffHunkRow header={row.header} />;
         }
         if (row.type === 'line') {
-          return renderLine(_props, row);
+          return (
+            <DiffLineRow
+              row={row}
+              file={_props.file}
+              splitSide={_props.splitSide}
+            />
+          );
         }
+        const payload = derived(() => _props.file.parent.payload);
         if (row.type === 'thread') {
           const expanded = _props.file.rows.isThreadExpanded(row.thread);
           return (
@@ -105,62 +111,3 @@ export const VirtualDiffRowView = (_props: {
     </>
   );
 };
-
-function lineHandlers(file: FileGitDiff, key: string | undefined | null) {
-  return {
-    onCommentClick: (shiftKey: boolean) => {
-      if (key) file.selection.handleLineClick(key, shiftKey);
-    },
-    onLineMouseDown: () => {
-      if (key) file.selection.handleLineMouseDown(key);
-    },
-    onLineMouseEnter: () => {
-      if (key) file.selection.handleLineMouseEnter(key);
-    },
-  };
-}
-
-function renderLine(
-  _props: Parameters<typeof VirtualDiffRowView>[0],
-  row: Extract<VirtualDiffRow, { type: 'line' }>,
-) {
-  const handlers = lineHandlers(_props.file, row.lineKey);
-  const selected = () => _props.file.selection.lineSelection;
-  const ai = row.lineKey ? _props.file.ai : undefined;
-  const lineKey = row.lineKey;
-  const lineAiThread = lineKey ? ai?.getLineThread(lineKey) : undefined;
-  return (
-    <DiffLineRow
-      line={row.line}
-      prefix={row.prefix}
-      lineKey={row.lineKey}
-      rowId={row.id}
-      canComment={_props.file.parent.payload.canComment}
-      hasThreads={row.threadsCount > 0}
-      threads={row.threads}
-      isThreadExpanded={_props.file.rows.isThreadExpanded}
-      onToggleThreadExpand={_props.file.rows.toggleThread}
-      isSelected={Boolean(
-        row.lineKey && _props.file.selection.selectedKeys.has(row.lineKey),
-      )}
-      isSelectionStart={Boolean(
-        row.lineKey && selected()?.startKey === row.lineKey,
-      )}
-      isSelectionEnd={Boolean(
-        row.lineKey && selected()?.endKey === row.lineKey,
-      )}
-      pairedLine={row.pairedLine}
-      splitSide={_props.splitSide}
-      onDiscussClick={ai && lineKey ? () => ai.toggleLine(lineKey) : undefined}
-      hasAiThread={Boolean(lineAiThread)}
-      aiBusy={Boolean(
-        (lineKey && ai?.lineAnchor?.endKey === lineKey
-          ? ai.lineThread
-          : lineAiThread
-        )?.pending,
-      )}
-      isDiscussionOpen={Boolean(lineKey && ai?.lineAnchor?.endKey === lineKey)}
-      {...handlers}
-    />
-  );
-}

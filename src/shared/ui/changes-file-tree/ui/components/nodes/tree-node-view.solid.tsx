@@ -21,21 +21,20 @@ export function TreeNodeView(props: {
   onToggleFolder: () => void;
   onSelectFile: (fileKey: string) => void;
 }) {
-  // Each row is keyed by its immutable snapshot in FileList.
-  const { node, guides } = props;
+  const { node } = props;
   const file = node.type === 'file' ? node : null;
   const group = file?.change.localGroup;
-  const depth = guides.length;
+  const depth = () => props.guides.length;
   const statusLabel = () => file && t(`review.${file.status}`);
   return (
     <button
       class="changes-file-tree__row"
       classList={{
-        'changes-file-tree__row--branch': depth > 0,
+        'changes-file-tree__row--branch': depth() > 0,
         'changes-file-tree__row--active': props.isActive,
       }}
       type="button"
-      style={{ '--tree-depth': depth }}
+      style={{ '--tree-depth': depth() }}
       data-changes-file-id={
         file ? getChangesTreeFileDataId(file.id) : undefined
       }
@@ -46,9 +45,9 @@ export function TreeNodeView(props: {
         file ? props.onSelectFile(file.id) : props.onToggleFolder()
       }
     >
-      {guides.map(
+      {props.guides.map(
         (continues, level) =>
-          (continues || level === depth - 1) && (
+          (continues || level === depth() - 1) && (
             <span
               class="changes-file-tree__guide"
               style={{ '--tree-level': level, bottom: continues ? '0' : '50%' }}

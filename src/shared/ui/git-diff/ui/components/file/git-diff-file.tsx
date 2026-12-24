@@ -1,19 +1,19 @@
-import type { JSX } from 'solid-js';
+import { type JSX, onCleanup, onMount } from 'solid-js';
 import { codeFontSizeKey } from '@/shared/lib/code-view-preferences';
 import { getDiffFileElementId } from '@/shared/lib/diff/diff-search';
-import { bindElement, derived, styleSize } from '@/shared/lib/solid/dom';
+import { derived, styleSize } from '@/shared/lib/solid/dom';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import { GitDiffFileCard } from './git-diff-file-card';
 export const GitDiffFile = ({ model }: { model: FileGitDiff }) => {
   const show = derived(() => model.viewport.showBody);
-  const collapsed = derived(
-    () => model.content.isContentCollapsed || model.meta.isDiffContentHidden,
-  );
+  let article!: HTMLElement;
+  onMount(() => {
+    model.viewport.attachArticle(article);
+    onCleanup(() => model.viewport.attachArticle(null));
+  });
   return (
     <article
-      ref={(element) =>
-        bindElement(element, () => model.viewport.attachArticle)
-      }
+      ref={article}
       data-nav-path={model.meta.change.new_path}
       data-nav-old-path={model.meta.change.old_path}
       id={getDiffFileElementId(model.fileKey)}
@@ -36,7 +36,8 @@ export const GitDiffFile = ({ model }: { model: FileGitDiff }) => {
               'min-height': styleSize(
                 model.viewport.measuredHeight > 0
                   ? model.viewport.measuredHeight
-                  : collapsed.value
+                  : model.content.isContentCollapsed ||
+                      model.meta.isDiffContentHidden
                     ? '3.5rem'
                     : `calc(${model.meta.deferredBodyHeight} + 3.5rem)`,
               ),

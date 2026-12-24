@@ -1,6 +1,6 @@
 import { createVirtualizer } from '@tanstack/solid-virtual';
 import { useCreateViewModel } from 'mobx-view-model-solid';
-import { For, onCleanup, onMount, Show } from 'solid-js';
+import { createMemo, For, onCleanup, onMount } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { type ChangesFileTreePayload, ChangesFileTreeVM } from '../../model/vm';
 import { FileSearch } from './file-search.solid';
@@ -27,6 +27,15 @@ export function FileList(props: { payload: ChangesFileTreePayload }) {
     paddingEnd: 4,
     overscan: 8,
   });
+  // A search can move a file to a different index. Keep its button mounted
+  // and only update the tree guides and position for retained nodes.
+  const visible = createMemo(() => {
+    const rows = model.rows;
+    return virtualizer.getVirtualItems().flatMap(({ index, start }) => {
+      const row = rows[index];
+      return row ? [{ row, index, start }] : [];
+    });
+  });
   onMount(() => {
     const bind = model.getNavRef(virtualizer);
     bind(nav);
@@ -46,14 +55,16 @@ export function FileList(props: { payload: ChangesFileTreePayload }) {
             class="changes-file-tree__items relative"
             style={{ height: `${virtualizer.getTotalSize()}px` }}
           >
-            <For each={virtualizer.getVirtualItems()}>
-              {(item) => (
-                <div
-                  class="absolute inset-x-0 top-0"
-                  style={{ transform: `translateY(${item.start}px)` }}
-                >
-                  <Show when={model.rows[item.index]} keyed>
-                    {({ node, key, guides }) => {
+            <For each={visible().map((item) => item.row.node)}>
+              {(node, position) => {
+                const item = () => visible()[position()];
+                const key = item().row.key;
+                return (
+                  <div
+                    class="absolute inset-x-0 top-0"
+                    style={{ transform: `translateY(${item().start}px)` }}
+                  >
+                    {(() => {
                       if (node.type === 'folder' && node.category) {
                         const category = node.category;
                         return (
@@ -75,9 +86,9 @@ export function FileList(props: { payload: ChangesFileTreePayload }) {
                       return (
                         <TreeNodeView
                           node={node}
-                          guides={guides}
+                          guides={item().row.guides}
                           expanded={!model.collapsedPaths.has(key)}
-                          isActive={item.index === model.activeIndex}
+                          isActive={item().index === model.activeIndex}
                           hasDiscussions={
                             node.type === 'file' &&
                             model.fileKeysWithDiscussions.has(node.id)
@@ -86,10 +97,10 @@ export function FileList(props: { payload: ChangesFileTreePayload }) {
                           onSelectFile={(id) => model.payload.onSelectFile(id)}
                         />
                       );
-                    }}
-                  </Show>
-                </div>
-              )}
+                    })()}
+                  </div>
+                );
+              }}
             </For>
           </div>
         </nav>

@@ -10,11 +10,9 @@ import '@/app/styles.css';
 import { connectScheduledPlays } from '@/entities/gitlab-pipelines/model/scheduling/transport';
 import { connectHistoryGestures } from '@/shared/lib/navigation/history-gestures';
 import { connectHistoryShortcuts } from '@/shared/lib/navigation/history-shortcuts';
-import { syntaxHighlighter } from '@/shared/lib/syntax-highlight/syntax-highlighter';
 import { connectTypography } from '@/shared/lib/typography/model/font-metrics';
 
 const disconnectTypography = connectTypography(document);
-syntaxHighlighter.preload();
 void startOfflineCache().then((offline) => {
   const workspace = new AppWorkspace(offline);
   const disconnectAutoClose = workspace.stores.autoClose.start();

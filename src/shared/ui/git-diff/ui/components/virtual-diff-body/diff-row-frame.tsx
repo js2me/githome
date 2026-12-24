@@ -2,7 +2,6 @@ import {
   DIFF_COMMENT_FORM_HEIGHT,
   type VirtualDiffRow,
 } from '@/shared/lib/diff/build-diff-virtual-rows';
-import { derived } from '@/shared/lib/solid/dom';
 import { DiffAiThread } from '../../../ai/ui/components/thread';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import { getDiffRowLayoutClassName } from './diff-row-layout';
@@ -13,50 +12,52 @@ export const DiffRowFrame = (_props: {
   file: FileGitDiff;
   hideRow?: boolean;
 }) => {
-  const form = derived(() => _props.file.rows.commentForm);
-  const ai = derived(() =>
-    _props.row.type === 'line' ? _props.file.ai : undefined,
-  );
-  const thread = derived(() => ai.value?.lineThread);
-  const anchor = derived(() => ai.value?.lineAnchor);
-  const showAi = derived(
-    () =>
-      _props.row.type === 'line' && anchor.value?.endKey === _props.row.lineKey,
-  );
-  const discussions = derived(() => _props.file.parent.aiDiscussions);
+  const { row, file, hideRow } = _props;
+  const layout = getDiffRowLayoutClassName(row);
+  const rowId = row.id;
   return (
     <>
-      {!_props.hideRow && (
-        <div
-          class={getDiffRowLayoutClassName(_props.row)}
-          data-diff-row-id={_props.row.id}
-        >
-          <VirtualDiffRowView row={_props.row} file={_props.file} />
+      {!hideRow && (
+        <div class={layout} data-diff-row-id={rowId}>
+          <VirtualDiffRowView row={row} file={file} />
         </div>
       )}
-      {showAi.value && thread.value && ai.value && (
-        <div class="w-full min-w-full">
-          <DiffAiThread
-            thread={thread.value}
-            anchor={anchor.value}
-            onClose={ai.value.closeLine}
-            onSubmit={() => void discussions.value.submit(thread.value!)}
-          />
-        </div>
-      )}
-      {form.value?.index === _props.index && (
-        <div class="w-full min-w-full" data-diff-row-id={form.value.id}>
-          <VirtualDiffRowView
-            row={{
-              type: 'comment-form',
-              id: form.value.id,
-              lineKey: form.value.lineKey,
-              estimatedHeight: DIFF_COMMENT_FORM_HEIGHT,
-            }}
-            file={_props.file}
-          />
-        </div>
-      )}
+      {(() => {
+        if (row.type !== 'line' || !row.lineKey) return null;
+        const ai = file.ai;
+        const anchor = ai?.lineAnchor;
+        if (!ai || anchor?.endKey !== row.lineKey) return null;
+        const thread = ai.lineThread;
+        return (
+          thread && (
+            <div class="w-full min-w-full">
+              <DiffAiThread
+                thread={thread}
+                anchor={anchor}
+                onClose={ai.closeLine}
+                onSubmit={() => void file.parent.aiDiscussions.submit(thread)}
+              />
+            </div>
+          )
+        );
+      })()}
+      {(() => {
+        const form = file.rows.commentForm;
+        if (!form || form.index !== _props.index) return null;
+        return (
+          <div class="w-full min-w-full" data-diff-row-id={form.id}>
+            <VirtualDiffRowView
+              row={{
+                type: 'comment-form',
+                id: form.id,
+                lineKey: form.lineKey,
+                estimatedHeight: DIFF_COMMENT_FORM_HEIGHT,
+              }}
+              file={file}
+            />
+          </div>
+        );
+      })()}
     </>
   );
 };

@@ -1,6 +1,5 @@
-import { useContext } from 'solid-js';
+import { createRenderEffect, onCleanup, useContext } from 'solid-js';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
 import { ReferenceCodeLens } from '@/shared/ui/code-navigation/ui/components/reference-code-lens';
 import { CodeNavigationContext } from '@/shared/ui/code-navigation/ui/context';
 import { useDiffSyntaxHighlight } from '../../diff-syntax-highlight';
@@ -12,22 +11,15 @@ export const DiffLineContent = (_props: {
   syntaxSide?: 'old' | 'new';
 }) => {
   const syntax = useDiffSyntaxHighlight(_props.syntaxSide);
-  const old = derived(
-    () => _props.syntaxSide === 'old' || _props.line.newLine === null,
-  );
+  const old = () => _props.syntaxSide === 'old' || _props.line.newLine === null;
   const navigation = useContext(CodeNavigationContext);
-  const lineNumber = derived(() =>
-    old.value ? _props.line.oldLine : _props.line.newLine,
-  );
+  const lineNumber = () => (old() ? _props.line.oldLine : _props.line.newLine);
+  let element!: HTMLElement;
   const code = (
     <code
-      data-nav-side={old.value ? 'old' : 'new'}
-      data-nav-line={lineNumber.value}
-      ref={(element) =>
-        bindElement(element, () =>
-          syntax?.lineRef(_props.line, _props.pairedLine),
-        )
-      }
+      ref={element}
+      data-nav-side={old() ? 'old' : 'new'}
+      data-nav-line={lineNumber()}
     >
       <HighlightedCode
         text={_props.line.text}
@@ -39,21 +31,30 @@ export const DiffLineContent = (_props: {
       />
     </code>
   );
+  if (syntax) {
+    // Highlighting only records demand. It does not read layout.
+    createRenderEffect(() => {
+      const attach = syntax.lineRef(_props.line, _props.pairedLine);
+      attach(element);
+      onCleanup(() => attach(null));
+    });
+  }
   return (
     <>
       {(() => {
+        const number = lineNumber();
         if (
           !navigation ||
-          !lineNumber.value ||
-          !navigation.mayHaveReferenceLens(_props.line.text, old.value)
+          !number ||
+          !navigation.mayHaveReferenceLens(_props.line.text, old())
         )
           return code;
         return (
           <div class="relative">
             <ReferenceCodeLens
               navigation={navigation}
-              line={lineNumber.value}
-              old={old.value}
+              line={number}
+              old={old()}
             />
             {code}
           </div>

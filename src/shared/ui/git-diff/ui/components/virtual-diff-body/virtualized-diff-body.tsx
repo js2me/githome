@@ -1,89 +1,107 @@
 import {
-  createWindowVirtualizer,
   measureElement,
+  observeWindowRect,
+  type VirtualItem,
+  Virtualizer,
+  type VirtualizerOptions,
+  windowScroll,
 } from '@tanstack/solid-virtual';
+import {
+  batch,
+  createComputed,
+  createSignal,
+  onCleanup,
+  untrack,
+} from 'solid-js';
 import {
   codeFontSizeKey,
   wrapSourceCodeKey,
 } from '@/shared/lib/code-view-preferences';
-import { bindElement, derived } from '@/shared/lib/solid/dom';
+import { bindElement } from '@/shared/lib/solid/dom';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import { DiffRenderWindow } from './diff-render-window';
-export const VirtualizedDiffBody = (_props: { file: FileGitDiff }) => {
-  const rows = derived(() => _props.file.rows.baseVirtualRows);
-  const fontSize = derived(() => codeFontSizeKey.value);
-  const lineHeight = derived(() => fontSize.value * 1.6);
-  const wrap = derived(() => wrapSourceCodeKey.value);
-  const formIndex = derived(() => _props.file.rows.commentForm?.index);
-  const aiAnchor = derived(() => _props.file.ai?.lineAnchor?.endKey);
-  const virtualizer = createWindowVirtualizer<HTMLDivElement>({
-    get count() {
-      return rows.value.length;
-    },
-    // Coalesce scroll updates with the file tree and other visible diffs.
 
-    get observeElementOffset() {
-      return _props.file.navigation.rowScroll.observeOffset;
-    },
-    // Keep the estimated body height on mount, but don't mount rows for the
-    // wrong range before the body has a document position.
-    getScrollElement: () =>
-      _props.file.navigation.scrollMargin === undefined ? null : window,
-    estimateSize: (index) => {
-      const row = rows.value[index];
-      if (!row || row.type === 'line' || row.type === 'hunk')
-        return lineHeight.value;
-      return row.estimatedHeight;
-    },
-    get getItemKey() {
-      return _props.file.rows.getItemKey;
-    },
-    overscan: 24,
-    get rangeExtractor() {
-      return _props.file.rows.extractVirtualRange;
-    },
-    get scrollMargin() {
-      return _props.file.navigation.scrollMargin ?? 0;
-    },
-    measureElement: (element, entry, instance) =>
-      entry?.borderBoxSize[0]?.blockSize ??
-      measureElement(element, entry, instance),
+// Publish one window per scroll. Reconciling every property of every item
+// through a Solid store costs more than updating the few changed positions.
+export function VirtualizedDiffBody({ file }: { file: FileGitDiff }) {
+  const { navigation, rows } = file;
+  const [items, setItems] = createSignal<VirtualItem[]>([]);
+  const [height, setHeight] = createSignal(0);
+  const sync = (instance: Virtualizer<Window, HTMLDivElement>) => {
+    instance._willUpdate();
+    batch(() => {
+      setItems(instance.getVirtualItems());
+      setHeight(instance.getTotalSize());
+    });
+  };
+  const options = (): VirtualizerOptions<Window, HTMLDivElement> => {
+    const margin = navigation.scrollMargin;
+    const data = rows.baseVirtualRows;
+    const lineHeight = codeFontSizeKey.value * 1.6;
+    return {
+      count: data.length,
+      getItemKey: rows.getItemKey,
+      rangeExtractor: rows.extractVirtualRange,
+      scrollMargin: margin ?? 0,
+      overscan: 24,
+      initialOffset: () => window.scrollY,
+      scrollToFn: windowScroll,
+      observeElementRect: observeWindowRect,
+      observeElementOffset: navigation.rowScroll.observeOffset,
+      // Wait for the body's document position before mounting virtual rows.
+      getScrollElement: () => (margin === undefined ? null : window),
+      estimateSize: (index) => {
+        const row = data[index];
+        return !row || row.type === 'line' || row.type === 'hunk'
+          ? lineHeight
+          : row.estimatedHeight;
+      },
+      measureElement: (element, entry, instance) =>
+        entry?.borderBoxSize[0]?.blockSize ??
+        measureElement(element, entry, instance),
+      onChange: sync,
+    };
+  };
+  const virtualizer = new Virtualizer(options());
+  onCleanup(virtualizer._didMount());
+  createComputed(() => {
+    const next = options();
+    untrack(() => {
+      virtualizer.setOptions(next);
+      sync(virtualizer);
+    });
   });
-  const items = derived(() => virtualizer.getVirtualItems().slice());
+
   return (
     <div
       ref={(element) =>
-        bindElement(element, () =>
-          _props.file.navigation.getViewportRef(virtualizer),
-        )
+        bindElement(element, () => navigation.getViewportRef(virtualizer))
       }
       class="diff-viewport git-diff-rows w-full"
     >
       <div
         ref={(element) =>
           bindElement(element, () =>
-            _props.file.navigation.rowScroll.getWindowRef(
-              items.value,
-              _props.file.navigation.scrollMargin ?? 0,
+            navigation.rowScroll.getWindowRef(
+              items(),
+              navigation.scrollMargin ?? 0,
             ),
           )
         }
         class="git-diff-virtual-rows"
-        style={{
-          height: `${virtualizer.getTotalSize()}px`,
-        }}
+        style={{ height: `${height()}px` }}
       >
         <DiffRenderWindow
-          file={_props.file}
-          rows={rows.value}
-          items={items.value}
+          file={file}
+          rows={rows.baseVirtualRows}
+          items={items()}
           virtualizer={virtualizer}
-          scrollMargin={_props.file.navigation.scrollMargin ?? 0}
-          formIndex={formIndex.value}
-          aiAnchor={aiAnchor.value}
-          wrap={wrap.value}
+          scrollMargin={navigation.scrollMargin ?? 0}
+          formIndex={rows.commentForm?.index}
+          aiAnchor={file.ai?.lineAnchor?.endKey}
+          wrap={wrapSourceCodeKey.value}
         />
       </div>
     </div>
   );
-};
+}

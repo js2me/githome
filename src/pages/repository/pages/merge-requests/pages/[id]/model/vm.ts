@@ -11,6 +11,7 @@ import {
   getJiraProjectUrl,
   splitJiraText,
 } from '@/shared/lib/gitlab/markdown/jira-links';
+import { preloadDiffWorker } from '@/shared/lib/syntax-highlight/diff-worker/queue';
 import type { RepositoryPageVM } from '../../../../../model/vm';
 import { MrInfoModel } from './mr-info';
 
@@ -146,6 +147,8 @@ export class MergeRequestPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   }
 
   protected override willMount() {
+    // Start the worker while the first batch of patches is in flight.
+    preloadDiffWorker();
     // A restored MR has details immediately. Update the workspace tabs only
     // after the page mounts, outside the render that creates this VM.
     reaction(

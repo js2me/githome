@@ -174,6 +174,7 @@ export class FileDiffHighlighting implements DiffDecorationSource {
   }
 
   getWords(line: DiffDisplayLine, pair: DiffDisplayLine | null) {
+    if (!pair) return null;
     const cached = this.words.get(line);
     return cached && cached.pair === pair && cached.engine === getDiffEngine()
       ? cached.segments
