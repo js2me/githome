@@ -767,3 +767,8 @@
   background: var(--diff-search-inactive-bg);
   color: var(--diff-search-inactive-fg);
 }
+
+.git-diff-code ::highlight(githome-diff-find) {
+  background-color: var(--diff-search-inactive-bg);
+  color: var(--diff-search-inactive-fg);
+}

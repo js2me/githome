@@ -29,6 +29,7 @@ export const DiffLineContent = ({
       data-nav-line={number}
     >
       <HighlightedCode
+        code={element}
         text={line.text}
         tokens={syntax?.getTokens(line)}
         wordDiffSegments={syntax?.getWords(line, pairedLine) ?? null}

@@ -7,6 +7,7 @@ import {
 } from 'solid-js';
 import type { DiffSearchVM } from '../../../model/diff-search';
 import { EMPTY_ROW_HIGHLIGHT } from '../../../model/search-highlights';
+import { paintMatches } from './paint-matches';
 
 export const DiffSearchContext = createContext<DiffSearchVM | null>(null);
 
@@ -26,6 +27,7 @@ export const useDiffSearchRegistrationOptional = () =>
 
 export const useRowSearchHighlight = (
   row: string | undefined | (() => string | undefined),
+  code?: HTMLElement,
 ) => {
   const store = useContext(DiffSearchContext)?.highlights;
   const [state, setState] = createSignal(EMPTY_ROW_HIGHLIGHT);
@@ -34,9 +36,31 @@ export const useRowSearchHighlight = (
       setState(EMPTY_ROW_HIGHLIGHT);
       return;
     }
-    const update = () => setState(store.getRowState(id));
+    let clear: (() => void) | undefined;
+    const update = () => {
+      clear?.();
+      clear = undefined;
+      const next = store.getRowState(id);
+      // Keep the active mark as a scroll target. Other matching lines can
+      // retain their token nodes as the query changes.
+      if (
+        code &&
+        next.ranges.length &&
+        !next.activeRange &&
+        globalThis.CSS?.highlights &&
+        typeof Highlight !== 'undefined' &&
+        typeof StaticRange !== 'undefined'
+      ) {
+        setState(EMPTY_ROW_HIGHLIGHT);
+        clear = paintMatches(code, next.ranges);
+      } else setState(next);
+    };
     update();
-    onCleanup(store.subscriptionFor(id)(update));
+    const unsubscribe = store.subscriptionFor(id)(update);
+    onCleanup(() => {
+      unsubscribe();
+      clear?.();
+    });
   };
   // Header IDs can change on a rename, individual line IDs are immutable.
   if (typeof row === 'function') createRenderEffect(() => subscribe(row()));

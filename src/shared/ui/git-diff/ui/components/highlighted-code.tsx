@@ -26,12 +26,13 @@ const tokenStyle = (
   };
 };
 export const HighlightedCode = (props: {
+  code: HTMLElement;
   text: string;
   tokens?: SyntaxToken[] | null;
   wordDiffSegments: WordDiffSegment[] | null;
   rowId?: string;
 }) => {
-  const highlight = useRowSearchHighlight(props.rowId);
+  const highlight = useRowSearchHighlight(props.rowId, props.code);
   return (
     <>
       {(() => {

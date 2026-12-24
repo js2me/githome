@@ -2269,6 +2269,18 @@ const checkProgressiveDiffs = async () => {
       composing && await page.$eval(diffFindStatus, el => el.textContent === '1 / 200'));
     await page.keyboard.press('Enter');
     await waitForDiffFindStatus('2 / 200');
+    check('inactive matches retain their text across syntax token boundaries',
+      await page.evaluate(() => {
+        const highlights = CSS.highlights?.get('githome-diff-find');
+        if (!CSS.highlights || typeof StaticRange === 'undefined')
+          return document.querySelector('.git-diff-search-mark--inactive')?.textContent === 'const value';
+        return highlights?.size > 0 && [...highlights].every(match => {
+          const range = new Range();
+          range.setStart(match.startContainer, match.startOffset);
+          range.setEnd(match.endContainer, match.endOffset);
+          return match.startContainer.isConnected && range.toString() === 'const value';
+        });
+      }));
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const tracker = await page.evaluateHandle(selector => {
       const status = document.querySelector(selector);
@@ -2307,6 +2319,8 @@ const checkProgressiveDiffs = async () => {
       await tracker.dispose();
     }
     await page.keyboard.press('Escape');
+    check('closing diff search clears the inactive highlight layer',
+      await page.evaluate(() => !CSS.highlights?.has('githome-diff-find')));
   } finally {
     progressiveDiffGate.release.resolve();
     progressiveDiffGate = undefined;
