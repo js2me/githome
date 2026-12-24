@@ -87,7 +87,7 @@
     "mobx": "^7.1.7",
     "mobx-location-history": "^9.5.1",
     "mobx-route": "^2.2.0",
-    "mobx-solid": "^0.4.0",
+    "mobx-solid": "^0.4.1",
     "mobx-tanstack-query": "^8.0.0",
     "mobx-view-model": "^11.2.0",
     "mobx-view-model-solid": "0.1.1",

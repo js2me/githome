@@ -108,8 +108,8 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(mobx-view-model@11.2.0(mobx@7.1.7))(mobx@7.1.7)
       mobx-solid:
-        specifier: ^0.4.0
-        version: 0.4.0(mobx@7.1.7)(solid-js@1.9.21)
+        specifier: ^0.4.1
+        version: 0.4.1(mobx@7.1.7)(solid-js@1.9.21)
       mobx-tanstack-query:
         specifier: ^8.0.0
         version: 8.0.0(@tanstack/query-core@5.101.0)(mobx@7.1.7)
@@ -118,7 +118,7 @@ importers:
         version: 11.2.0(mobx@7.1.7)
       mobx-view-model-solid:
         specifier: 0.1.1
-        version: 0.1.1(mobx-solid@0.4.0(mobx@7.1.7)(solid-js@1.9.21))(mobx@7.1.7)(solid-js@1.9.21)
+        version: 0.1.1(mobx-solid@0.4.1(mobx@7.1.7)(solid-js@1.9.21))(mobx@7.1.7)(solid-js@1.9.21)
       mobx-web-api:
         specifier: ^1.19.2
         version: 1.19.2(mobx@7.1.7)
@@ -2578,8 +2578,8 @@ packages:
       react-dom:
         optional: true
 
-  mobx-solid@0.4.0:
-    resolution: {integrity: sha512-UbOevizEI3lHWH/suoeOtBzVBIZDOjWgLoRbZxa60kErGzEfextwDN6aEaNHtwIzvegmZ2rsMCyziZ2LSN1h0A==}
+  mobx-solid@0.4.1:
+    resolution: {integrity: sha512-2mJEdit/B7flkTLjmq6oNs1g+jtf2LvUFB46udCpDwbXI7oErYdfqdZEtOQHBuaCDfJvQCO7GSfRXy10aTCt5Q==}
     peerDependencies:
       mobx: ^6.0.0 || ^7.0.0
       solid-js: ^1.6.0 || ^2.0.0-0
@@ -5921,7 +5921,7 @@ snapshots:
     optionalDependencies:
       mobx-view-model: 11.2.0(mobx@7.1.7)
 
-  mobx-solid@0.4.0(mobx@7.1.7)(solid-js@1.9.21):
+  mobx-solid@0.4.1(mobx@7.1.7)(solid-js@1.9.21):
     dependencies:
       mobx: 7.1.7
       solid-js: 1.9.21
@@ -5935,10 +5935,10 @@ snapshots:
     transitivePeerDependencies:
       - react
 
-  mobx-view-model-solid@0.1.1(mobx-solid@0.4.0(mobx@7.1.7)(solid-js@1.9.21))(mobx@7.1.7)(solid-js@1.9.21):
+  mobx-view-model-solid@0.1.1(mobx-solid@0.4.1(mobx@7.1.7)(solid-js@1.9.21))(mobx@7.1.7)(solid-js@1.9.21):
     dependencies:
       mobx: 7.1.7
-      mobx-solid: 0.4.0(mobx@7.1.7)(solid-js@1.9.21)
+      mobx-solid: 0.4.1(mobx@7.1.7)(solid-js@1.9.21)
       mobx-view-model: 11.2.0(mobx@7.1.7)
       solid-js: 1.9.21
       yummies: 7.23.2(mobx@7.1.7)
