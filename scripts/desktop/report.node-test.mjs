@@ -52,6 +52,19 @@ test('keeps keys below the Event Timing threshold in the sample', () => {
   assert.deepEqual(chatAfter, { keys: 20, over50: 0, p50: '<16', p95: '<16' });
 });
 
+test('sums slow and blank frames in scroll stress runs without chat or jumps', () => {
+  const sample = (frameMsP95, framesOver25Ms, blankFrames) => ({
+    stress: true,
+    scroll: { frameMsP95, framesOver25Ms, blankFrames, scriptMs: 10, layoutMs: 5 },
+  });
+  const result = summarize([sample(17, 2, 0), sample(33, 10, 1)]);
+  assert.equal(result.runs, 2);
+  assert.equal(result.stress, true);
+  assert.equal(result.blankFrames, 1);
+  assert.equal(result.framesOver25Ms, 12);
+  assert.deepEqual(result.frameMsP95, { p50: 25, p95: 33 });
+});
+
 test('pools keypresses by field and leaves a partially censored median unknown', () => {
   const sample = (durations) => ({
     fields: {

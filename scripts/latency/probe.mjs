@@ -167,7 +167,7 @@ async function jump(selector, percent) {
   throw Error(`No highlighted line at ${percent}%`);
 }
 
-export async function measure(page, url, fieldsOnly = false) {
+export async function measure(page, url, { fieldsOnly, stress } = {}) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const session = await page.createCDPSession();
@@ -198,6 +198,13 @@ export async function measure(page, url, fieldsOnly = false) {
     const fields = { home, ...(await measureReviewFields(page, type)) };
     assert.deepEqual(errors, []);
     return { initial, fields };
+  }
+  if (stress) {
+    // Start with a fresh viewport, before chat and jumps warm the token cache.
+    const id = await page.$eval(card, (el) => el.id);
+    const scroll = await measureDiffScroll(page, [id], { step: 960, jump: false });
+    assert.deepEqual(errors, []);
+    return { initial, scroll, stress };
   }
   const first = await typeChat(page, session, 'please review this code');
   await page.click('.mr-overview-segments button::-p-text(Description)');

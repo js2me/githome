@@ -57,6 +57,7 @@ export const measureDiffScroll = async (page, ids, { step = 480, jump = true } =
     samples.sort((a, b) => a - b);
     return {
       blankFrames,
+      framesOver25Ms: samples.filter((ms) => ms > 25).length,
       rowUpdates,
       frameMsP95: samples[Math.ceil(samples.length * 0.95) - 1],
       maxFrameMs: samples.at(-1),
