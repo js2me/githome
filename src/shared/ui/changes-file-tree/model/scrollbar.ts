@@ -4,7 +4,7 @@ export const mountChangesScrollbar = (viewport: HTMLElement) => {
   const host = viewport.parentElement;
   if (!host) return;
 
-  // Keep the actual scroll element owned by React and observed by TanStack.
+  // Keep the actual scroll element owned by Solid and observed by TanStack.
   return OverlayScrollbars(
     { target: host, elements: { viewport, padding: false, content: false } },
     {

@@ -1,4 +1,4 @@
-import type { Virtualizer } from '@tanstack/react-virtual';
+import type { Virtualizer } from '@tanstack/solid-virtual';
 import {
   actionBound,
   compareShallow,
@@ -6,7 +6,6 @@ import {
   type IObservableValue,
   reaction,
 } from 'mobx';
-import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
 import type {
   ReviewDiscussion,
@@ -154,20 +153,21 @@ const flattenVisibleRows = (
   return rows;
 };
 
-export class ChangesFileTreeVM extends VM<{
+export interface ChangesFileTreePayload {
   changes: ReviewFileChange[];
   hideCount?: boolean;
   discussions?: ReviewDiscussion[];
   discussionIndex?: ReviewDiscussionIndex;
   activeFile: IObservableValue<string | null>;
   onSelectFile: (fileKey: string) => void;
-  headerAction?: ReactNode;
   hiddenCategories?: ReadonlySet<ChangeFileCategory>;
   onToggleCategory: (category: ChangeFileCategory) => void;
   naturalWidthLimit?: number;
   onNaturalWidthChange?: (width: number) => void;
   treeState?: ReviewFileTreeState;
-}> {
+}
+
+export class ChangesFileTreeVM extends VM<ChangesFileTreePayload> {
   readonly nav = createRef<HTMLElement>();
   private readonly navRefs = new WeakMap<
     Virtualizer<HTMLElement, HTMLDivElement>,

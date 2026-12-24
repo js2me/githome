@@ -8,18 +8,7 @@ export const DiffSearchProvider = withPropsViewModel(
   ({ model }) => (
     <DiffSearchContext.Provider value={model}>
       {(model.isOpen || model.payload.inlineOnTouch) && (
-        <DiffSearchFindBar
-          open={model.isOpen || Boolean(model.query)}
-          inlineOnTouch={model.payload.inlineOnTouch}
-          query={model.query}
-          activeIndex={model.activeIndex}
-          matchCount={model.matchCount}
-          isSearching={model.isSearching}
-          inputRef={model.inputRef}
-          onQueryChange={model.setQuery}
-          onNext={model.onNext}
-          onPrevious={model.onPrevious}
-        />
+        <DiffSearchFindBar model={model} />
       )}
       {model.payload.children}
     </DiffSearchContext.Provider>

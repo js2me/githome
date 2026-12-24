@@ -1,4 +1,4 @@
-import { actionBound, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from 'mobx';
 import type { ReactNode } from 'react';
 import { createRef } from 'yummies/mobx';
 import {
@@ -24,6 +24,10 @@ export class DiffSearchVM extends VM<{
   @observable accessor matchCount = 0;
   @observable accessor isOpen = false;
   @observable accessor isSearching = false;
+
+  @computed get hasQuery() {
+    return Boolean(this.query);
+  }
 
   readonly highlights = new DiffSearchHighlightStore();
   readonly inputRef = createRef<HTMLInputElement>();

@@ -2257,6 +2257,16 @@ const checkProgressiveDiffs = async () => {
       const row = target?.closest('[data-diff-row-id]')?.getBoundingClientRect();
       return row && Math.abs((row.top + row.bottom) / 2 - innerHeight / 2) < 30;
     }, { timeout: 5000 });
+    const focusedSearch = await page.$(diffFindInput);
+    const composing = await focusedSearch.evaluate(input => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter', bubbles: true, cancelable: true, isComposing: true,
+      });
+      input.dispatchEvent(event);
+      return !event.defaultPrevented;
+    });
+    check('confirming IME composition leaves the current match selected',
+      composing && await page.$eval(diffFindStatus, el => el.textContent === '1 / 200'));
     await page.keyboard.press('Enter');
     await waitForDiffFindStatus('2 / 200');
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -2283,6 +2293,8 @@ const checkProgressiveDiffs = async () => {
           !el.closest('header')?.textContent.includes('Обновлён') &&
           [...el.querySelectorAll('span')].map(span => span.textContent).join(' ') === '608 файлов +6322 −7065'));
       await waitForDiffFindStatus('2 / 508');
+      check('loading more files keeps the same focused diff search input',
+        await focusedSearch.evaluate(input => document.activeElement === input && input.value === 'const value'));
       const { before, after, statuses } = await tracker.evaluate(tracker => {
         tracker.observer.disconnect();
         return { before: tracker.before, after: tracker.state(), statuses: tracker.statuses };
@@ -3810,6 +3822,8 @@ try {
   await page.type('.changes-file-tree__search-input', lastPath.split('/').at(-1));
   const lastRow = `${tree} [title="${lastPath}"]`;
   await page.waitForSelector(lastRow);
+  check('filtering a virtual file tree preserves keyboard focus',
+    await page.$eval('.changes-file-tree__search-input', input => document.activeElement === input));
   await page.click(lastRow);
   await sleep(200);
   check('search and click preserve the last file selection at the bottom', await page.$eval(

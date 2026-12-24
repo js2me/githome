@@ -6,9 +6,10 @@ import react from '@vitejs/plugin-react-swc';
 import dotenv from 'dotenv';
 import { defineConfig, type Plugin } from 'vite';
 import electron from 'vite-plugin-electron/simple';
+import solid from 'vite-plugin-solid';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
-import { createForgeProxyHandler } from './electron/forge-proxy';
 import { ScheduledPlayServer } from './electron/app-server/scheduled-plays';
+import { createForgeProxyHandler } from './electron/forge-proxy';
 import { handleGitlabProxyRequest } from './electron/gitlab-proxy';
 
 const gitProxyPlugin = (version: string): Plugin => ({
@@ -85,8 +86,15 @@ export default defineConfig(({ mode, command }) => {
         ],
       }),
       tailwindcss(),
+      solid({ include: /\.solid\.tsx$/, ssr: mode === 'test' }),
       react({
         useAtYourOwnRisk_mutateSwcOptions(options) {
+          // Solid compiles JSX first. SWC still strips TypeScript in dev,
+          // where the React plugin disables Vite's esbuild transform.
+          if (options.filename?.endsWith('.solid.tsx')) {
+            options.jsc!.transform!.react = { refresh: false };
+            return;
+          }
           options.jsc!.parser!.decorators = true;
           options.jsc!.transform!.decoratorVersion = '2022-03';
         },
