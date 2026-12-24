@@ -38,39 +38,51 @@ import { mountChangesScrollbar } from './scrollbar';
 
 const compileSearch = (query: string) => {
   const trimmed = query.trim().toLowerCase();
-  if (!trimmed.includes('*'))
-    return (path: string) => path.toLowerCase().includes(trimmed);
+  if (!trimmed.includes('*')) return (path: string) => path.includes(trimmed);
   const pattern = trimmed
     .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
     .replace(/\*/g, '.*');
   const regex = new RegExp(`(^|/)${pattern}$`);
-  return (path: string) => regex.test(path.toLowerCase());
+  return (path: string) => regex.test(path);
+};
+
+const indexPaths = (
+  nodes: ChangesTreeNode[],
+  paths: Map<ChangesTreeNode, string>,
+) => {
+  for (const node of nodes) {
+    if (node.type === 'folder') {
+      indexPaths(node.children, paths);
+      if (node.category) continue;
+    }
+    paths.set(node, node.path.toLowerCase());
+  }
 };
 
 const filterTreeNodes = (
   nodes: ChangesTreeNode[],
-  matches: (path: string) => boolean,
+  matches: Set<ChangesTreeNode>,
 ): ChangesTreeNode[] => {
   const filtered: ChangesTreeNode[] = [];
 
   for (const node of nodes) {
     if (node.type === 'file') {
-      if (matches(node.path)) {
+      if (matches.has(node)) {
         filtered.push(node);
       }
       continue;
     }
 
     const children = filterTreeNodes(node.children, matches);
-    if (children.length > 0 || (!node.category && matches(node.path))) {
-      filtered.push({
-        ...node,
-        children,
-      });
+    if (children.length > 0 || (!node.category && matches.has(node))) {
+      filtered.push(children === node.children ? node : { ...node, children });
     }
   }
 
-  return filtered;
+  return filtered.length === nodes.length &&
+    filtered.every((node, i) => node === nodes[i])
+    ? nodes
+    : filtered;
 };
 
 const getFolderKey = (
@@ -207,10 +219,28 @@ export class ChangesFileTreeVM extends VM<{
     return keys;
   }
 
+  @computed private get searchPaths() {
+    const paths = new Map<ChangesTreeNode, string>();
+    indexPaths(this.tree, paths);
+    return paths;
+  }
+
+  // Keep the virtualizer's rows and indices when typing narrows the query
+  // without changing the matching nodes.
+  @computed({ equals: compareShallow })
+  private get matchingNodes() {
+    if (!this.searchQuery.trim()) return null;
+    const matches = compileSearch(this.searchQuery);
+    const nodes: ChangesTreeNode[] = [];
+    for (const [node, path] of this.searchPaths) {
+      if (matches(path)) nodes.push(node);
+    }
+    return nodes;
+  }
+
   @computed private get filteredTree() {
-    return this.searchQuery.trim()
-      ? filterTreeNodes(this.tree, compileSearch(this.searchQuery))
-      : this.tree;
+    const nodes = this.matchingNodes;
+    return nodes ? filterTreeNodes(this.tree, new Set(nodes)) : this.tree;
   }
 
   @computed private get parents() {

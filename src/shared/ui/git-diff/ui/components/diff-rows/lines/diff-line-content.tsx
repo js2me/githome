@@ -3,7 +3,6 @@ import { useContext } from 'react';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
 import { ReferenceCodeLens } from '@/shared/ui/code-navigation/ui/components/reference-code-lens';
 import { CodeNavigationContext } from '@/shared/ui/code-navigation/ui/context';
-import { useRowSearchHighlight } from '../../diff-search';
 import { useDiffSyntaxHighlight } from '../../diff-syntax-highlight';
 import { HighlightedCode } from '../../highlighted-code';
 
@@ -20,7 +19,6 @@ export const DiffLineContent = observer(
     syntaxSide?: 'old' | 'new';
   }) => {
     const syntax = useDiffSyntaxHighlight(syntaxSide);
-    const searchHighlight = useRowSearchHighlight(rowId);
     const old = syntaxSide === 'old' || line.newLine === null;
     const navigation = useContext(CodeNavigationContext);
     const lineNumber = old ? line.oldLine : line.newLine;
@@ -34,7 +32,7 @@ export const DiffLineContent = observer(
           text={line.text}
           tokens={syntax?.getTokens(line)}
           wordDiffSegments={syntax?.getWords(line, pairedLine) ?? null}
-          searchHighlight={searchHighlight}
+          rowId={rowId}
         />
       </code>
     );

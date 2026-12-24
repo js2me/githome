@@ -29,6 +29,47 @@ describe('diff search', () => {
     vi.useRealTimers();
   });
 
+  it('loads offscreen matches on demand and follows the active range after remount', async () => {
+    model.registerFiles(owner, [
+      [
+        'file',
+        {
+          path: 'f',
+          lines: [
+            { rowId: 'first', text: 'AB' },
+            { rowId: 'later', text: 'ab Ab' },
+          ],
+        },
+        vi.fn(),
+      ],
+    ]);
+    model.setQuery('ab');
+    await vi.advanceTimersByTimeAsync(250);
+    model.onNext();
+    const store = model.highlights;
+    const subscribe = store.subscriptionFor('later');
+    const changed = vi.fn();
+    const stop = subscribe(changed);
+    expect(store.subscriptionFor('later')).toBe(subscribe);
+    expect(store.getRowState('later')).toEqual({
+      ranges: [
+        { start: 0, end: 2 },
+        { start: 3, end: 5 },
+      ],
+      activeRange: { start: 0, end: 2 },
+    });
+    model.onNext();
+    expect(changed).toHaveBeenCalledOnce();
+    expect(store.getRowState('later').activeRange).toEqual({
+      start: 3,
+      end: 5,
+    });
+    stop();
+    model.onNext();
+    expect(store.getRowState('later').activeRange).toBeNull();
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
   it('waits for typing to pause before jumping to the latest query', async () => {
     const scroll = vi.fn();
     model.registerFiles(owner, [
@@ -60,6 +101,39 @@ describe('diff search', () => {
       'second',
       expect.any(AbortSignal),
     );
+  });
+
+  it('updates matching rows once and clears immediately on close', async () => {
+    model.registerFiles(owner, [
+      [
+        'file',
+        { path: 'file.ts', lines: [{ rowId: 'row', text: 'alphabet' }] },
+        vi.fn(),
+      ],
+    ]);
+    model.setQuery('alp');
+    await vi.advanceTimersByTimeAsync(16);
+    const changed = vi.fn();
+    const stop = model.highlights.subscriptionFor('row')(changed);
+    try {
+      model.setQuery('alph');
+      model.setQuery('alpha');
+      expect(changed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(16);
+      expect(changed).toHaveBeenCalledOnce();
+      expect(model.highlights.getRowState('row').ranges).toEqual([
+        { start: 0, end: 5 },
+      ]);
+      model.setQuery('missing');
+      await vi.advanceTimersByTimeAsync(16);
+      expect(model.highlights.getRowState('row').ranges).toEqual([]);
+      model.setQuery('alpha');
+      await vi.advanceTimersByTimeAsync(16);
+      model.onClose();
+      expect(model.highlights.getRowState('row').ranges).toEqual([]);
+    } finally {
+      stop();
+    }
   });
 
   it('honors Enter during the initial search and cancels the jump on a new query', async () => {

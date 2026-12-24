@@ -102,8 +102,10 @@ export class DiffSearchVM extends VM<{
     this.matches = [];
     this.activeIndex = 0;
     this.matchCount = 0;
-    this.highlights.clear();
+    // replaceMatches diffs the previous ranges. Clearing here would redraw
+    // every matching row twice for each new character.
     if (!next) {
+      this.highlights.clear();
       this.isSearching = false;
       return;
     }
@@ -185,6 +187,7 @@ export class DiffSearchVM extends VM<{
       if (controller.signal.aborted) return;
       this.searchController = undefined;
       runInAction(() => {
+        if (!this.matches.length) this.highlights.clear();
         this.isSearching = false;
       });
       throw error;

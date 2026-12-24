@@ -2,7 +2,7 @@ import { type CSSProperties, memo, type ReactNode } from 'react';
 import type { WordDiffSegment } from '@/shared/lib/diff/compute-word-diff';
 import { mapTokensToGitlabDiffSyntax } from '@/shared/lib/gitlab/syntax/diff-syntax';
 import type { SyntaxToken } from '@/shared/lib/syntax-highlight/syntax-highlighter';
-import type { RowSearchHighlightState } from '../../model/search-highlights';
+import { useRowSearchHighlight } from './diff-search/diff-search-context';
 import { renderSearchHighlightedText } from './diff-search/search-highlighted-text';
 
 const wordChangeClasses = {
@@ -28,13 +28,14 @@ export const HighlightedCode = memo(
     text,
     tokens,
     wordDiffSegments,
-    searchHighlight,
+    rowId,
   }: {
     text: string;
     tokens?: SyntaxToken[] | null;
     wordDiffSegments: WordDiffSegment[] | null;
-    searchHighlight: RowSearchHighlightState;
+    rowId?: string;
   }) => {
+    const searchHighlight = useRowSearchHighlight(rowId);
     const syntax = tokens && mapTokensToGitlabDiffSyntax(tokens);
     let tokenIndex = 0;
     let wordIndex = 0;

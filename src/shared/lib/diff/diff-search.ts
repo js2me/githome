@@ -149,9 +149,13 @@ export const collectDiffSearchMatchesAsync = async (
   const linesPerChunk = options?.linesPerChunk ?? DIFF_SEARCH_LINES_PER_CHUNK;
   const signal = options?.signal;
   let itemsInChunk = 0;
+  const needle = trimmedQuery.toLowerCase();
   const addMatches = (fileKey: string, rowId: string, text: string) => {
-    for (const { start, end } of findTextRanges(text, trimmedQuery)) {
-      matches.push({ fileKey, rowId, start, end });
+    const haystack = text.toLowerCase();
+    let start = haystack.indexOf(needle);
+    while (start !== -1) {
+      matches.push({ fileKey, rowId, start, end: start + trimmedQuery.length });
+      start = haystack.indexOf(needle, start + needle.length);
     }
   };
 
@@ -187,25 +191,6 @@ export const getLineSearchRanges = (
   matches
     .filter((match) => match.rowId === rowId)
     .map((match) => ({ start: match.start, end: match.end }));
-
-export const indexMatchesByRowId = (
-  matches: DiffSearchMatch[],
-): Map<string, TextRange[]> => {
-  const map = new Map<string, TextRange[]>();
-
-  for (const match of matches) {
-    const range = { start: match.start, end: match.end };
-    const ranges = map.get(match.rowId);
-
-    if (ranges) {
-      ranges.push(range);
-    } else {
-      map.set(match.rowId, [range]);
-    }
-  }
-
-  return map;
-};
 
 export const areTextRangesEqual = (left: TextRange[], right: TextRange[]) => {
   if (left.length !== right.length) {

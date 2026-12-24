@@ -1,5 +1,5 @@
 import type { Virtualizer } from '@tanstack/react-virtual';
-import { observable, runInAction } from 'mobx';
+import { autorun, observable, runInAction } from 'mobx';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
@@ -180,5 +180,37 @@ it('persists grouping, filters real paths and keeps same-named folders independe
     expect(storage.get(storageKey)).toBe('false');
   } finally {
     model.unmount();
+  }
+});
+
+it('keeps virtual rows stable for equivalent searches and refreshes replaced files', async () => {
+  const { ChangesFileTreeVM } = await import('./vm');
+  const payload = {
+    changes: [makeChange('src/Main.ts'), makeChange('lib/test.js')],
+    activeFile: observable.box<string | null>(null),
+    onSelectFile: vi.fn(),
+    onToggleCategory: vi.fn(),
+  };
+  const model = new ChangesFileTreeVM({} as Globals, {
+    id: 'filtered-tree',
+    payload,
+  });
+  const render = vi.fn();
+  const stop = autorun(() => render(model.rows));
+  try {
+    model.search('ma');
+    const rows = model.rows;
+    expect(rows.filter((row) => row.node.type === 'file')).toHaveLength(1);
+    render.mockClear();
+    model.search('MAIN');
+    model.search('*.ts');
+    expect(model.rows).toBe(rows);
+    expect(render).not.toHaveBeenCalled();
+    model.setPayload({ ...payload, changes: [makeChange('new.ts')] });
+    expect(model.rows.some((row) => row.node.path === 'new.ts')).toBe(true);
+    model.search('*.js');
+    expect(model.rows).toHaveLength(0);
+  } finally {
+    stop();
   }
 });

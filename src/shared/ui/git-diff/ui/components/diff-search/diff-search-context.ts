@@ -18,17 +18,13 @@ export const useDiffSearchRegistration = () => {
 export const useDiffSearchRegistrationOptional = () =>
   useContext(DiffSearchContext);
 
+const noSubscription = () => () => {};
+
 export const useRowSearchHighlight = (rowId?: string) => {
   const store = useContext(DiffSearchContext)?.highlights;
 
   return useSyncExternalStore(
-    (onStoreChange) => {
-      if (!store || !rowId) {
-        return () => {};
-      }
-
-      return store.subscribeRow(rowId, onStoreChange);
-    },
+    store && rowId ? store.subscriptionFor(rowId) : noSubscription,
     () => {
       if (!store || !rowId) {
         return EMPTY_ROW_HIGHLIGHT;

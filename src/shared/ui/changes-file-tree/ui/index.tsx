@@ -1,9 +1,9 @@
-import { Magnifier } from '@gravity-ui/icons';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { withPropsViewModel } from 'mobx-view-model-react';
 import type { CSSProperties } from 'react';
 import { t } from '@/shared/lib/i18n';
 import { ChangesFileTreeVM } from '../model/vm';
+import { FileSearch } from './components/file-search';
 import 'overlayscrollbars/overlayscrollbars.css';
 import './styles.css';
 import { CategoryRow } from './components/nodes/category-row';
@@ -19,7 +19,6 @@ export const ChangesFileTree = withPropsViewModel(
       nav,
       activeIndex,
       collapsedPaths,
-      searchQuery,
       fileKeysWithDiscussions,
       getItemKey,
     } = model;
@@ -55,16 +54,7 @@ export const ChangesFileTree = withPropsViewModel(
 
         {changes.length > 0 && (
           <>
-            <label className="changes-file-tree__search">
-              <Magnifier width={16} height={16} />
-              <input
-                className="changes-file-tree__search-input"
-                placeholder={t('review.searchEGVue')}
-                type="search"
-                value={searchQuery}
-                onChange={(event) => model.search(event.target.value)}
-              />
-            </label>
+            <FileSearch model={model} />
 
             <div className="changes-file-tree__scroll">
               <nav
