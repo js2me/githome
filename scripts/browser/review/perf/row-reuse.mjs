@@ -19,7 +19,9 @@ try {
   const editor = list + ' [data-review-draft="line"] textarea';
   const comment = '.git-diff-comment-button:not(.git-diff-ai-button)';
   const move = async (fraction) => {
-    await page.$eval(list, (root, ratio) => {
+    await page.$eval(list, async (root, ratio) => {
+      // Let ResizeObserver apply the last editor or thread height before computing the jump.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const rect = root.getBoundingClientRect();
       window.scrollBy({ top: rect.top + rect.height * ratio - innerHeight / 2, behavior: 'instant' });
     }, fraction);
