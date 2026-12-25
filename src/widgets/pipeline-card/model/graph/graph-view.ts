@@ -12,9 +12,7 @@ import type { PipelineDependency } from './graph-layout';
 
 type Path = PipelineDependency & { path: string };
 
-export class PipelineGraphVM extends VM<{
-  details: PipelineDetailsDialogVM;
-}> {
+export class PipelineGraphVM extends VM<EmptyObject, PipelineDetailsDialogVM> {
   @observable accessor previous = false;
   @observable accessor next = false;
   @observableRef accessor paths: Path[] = [];
@@ -28,7 +26,7 @@ export class PipelineGraphVM extends VM<{
   readonly canvas = createRef<HTMLDivElement>({ onSet: this.scheduleMeasure });
 
   @computed get dependencyView() {
-    return this.payload.details.graphView === 'dependencies';
+    return this.parentViewModel.graphView === 'dependencies';
   }
 
   @computed get highlighted() {
@@ -36,7 +34,7 @@ export class PipelineGraphVM extends VM<{
     const visited = new Set<number>();
     if (active == null || !this.dependencyView) return visited;
     const incoming = new Map<number, number[]>();
-    for (const { from, to } of this.payload.details.dependencyLayout
+    for (const { from, to } of this.parentViewModel.dependencyLayout
       .dependencies) {
       const parents = incoming.get(to);
       if (parents) parents.push(from);
@@ -96,7 +94,7 @@ export class PipelineGraphVM extends VM<{
       nodes.set(Number(node.dataset.pipelineJobId), node);
     }
     const box = content.getBoundingClientRect();
-    const paths = this.payload.details.dependencyLayout.dependencies.flatMap(
+    const paths = this.parentViewModel.dependencyLayout.dependencies.flatMap(
       ({ from, to }) => {
         const start = nodes.get(from)?.getBoundingClientRect();
         const end = nodes.get(to)?.getBoundingClientRect();
@@ -163,7 +161,7 @@ export class PipelineGraphVM extends VM<{
       { signal: this.unmountSignal },
     );
     reaction(
-      () => this.payload.details.dependencyLayout.dependencies,
+      () => this.parentViewModel.dependencyLayout.dependencies,
       this.scheduleMeasure,
       { signal: this.unmountSignal },
     );

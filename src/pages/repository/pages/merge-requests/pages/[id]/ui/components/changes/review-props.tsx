@@ -20,7 +20,6 @@ import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 
 const emptyDiscussions: GitLabDiscussionDC[] = [];
 const ignoreStaleComment = async () => false;
-
 function getAiReviewLoaders(
   connection: GitLabConnection | null | undefined,
   project: GitLabProjectDC | null | undefined,
@@ -45,7 +44,6 @@ function getAiReviewLoaders(
       readGitlabReviewDiscussions(connection, project, iid, signal),
   };
 }
-
 function getAiCommentValidator(
   model: MergeRequestDetailVM,
   connection: GitLabConnection | null | undefined,
@@ -85,10 +83,12 @@ function getAiCommentValidator(
     );
   };
 }
-
 function getReviewStatus(
   error: string | false | null,
-  saveError: { path: string; message: string } | null,
+  saveError: {
+    path: string;
+    message: string;
+  } | null,
   preparing: boolean,
   unavailable: boolean,
 ) {
@@ -105,7 +105,6 @@ function getReviewStatus(
     </>
   );
 }
-
 export const getGitlabReviewProps = (
   model: MergeRequestDetailVM,
 ): CodeReviewProps => {
@@ -113,7 +112,6 @@ export const getGitlabReviewProps = (
   const info = page.mrInfo;
   const detail = info.detailView;
   if (!detail) return {};
-
   const review = info.reviewedFiles;
   const repository = page.parentViewModel;
   const project = page.project;
@@ -138,11 +136,13 @@ export const getGitlabReviewProps = (
     !unavailable &&
     !displayed?.complete &&
     (isPreparingDiffs || (!project && repository.isLoading));
-  const treeData = { changes, discussions: discussions ?? emptyDiscussions };
+  const treeData = {
+    changes,
+    discussions: discussions ?? emptyDiscussions,
+  };
   const validateAiComment = isStale
     ? undefined
     : getAiCommentValidator(model, connection, project, mergeRequest);
-
   const props: CodeReviewProps = {
     revision: diffRevision,
     navigation: model.fileNavigation,

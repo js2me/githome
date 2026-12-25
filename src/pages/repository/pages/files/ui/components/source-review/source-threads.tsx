@@ -1,22 +1,25 @@
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
+import { createMemo } from 'solid-js';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
-import { DiffThreadRow } from '@/shared/ui/git-diff/ui/components/diff-rows';
-import type { FilesPageVM } from '../../../model/vm';
+import { DiffThreadRow } from '@/shared/ui/git-diff/ui/components/diff-rows/discussions/diff-thread-row';
+import { FilesPageVM } from '../../../model/vm';
+export const SourceThreads = (props: { threads: InlineDiffThread[] }) => {
+  const model = useViewModel(FilesPageVM);
 
-export const SourceThreads = observer(
-  ({ model, threads }: { model: FilesPageVM; threads: InlineDiffThread[] }) => {
-    const markdownScope = {
-      projectId: model.projectId ?? 0,
-      projectPath: model.projectPath,
-      connection: model.connection,
-    };
-    return threads.map((thread) => (
-      <DiffThreadRow
-        key={thread.discussionId}
-        thread={thread}
-        placement="file"
-        markdownScope={markdownScope}
-      />
-    ));
-  },
-);
+  const markdownScope = createMemo(() => ({
+    projectId: model.projectId ?? 0,
+    projectPath: model.projectPath,
+    connection: model.connection,
+  }));
+  return (
+    <>
+      {props.threads.map((thread) => (
+        <DiffThreadRow
+          thread={thread}
+          placement="file"
+          markdownScope={markdownScope()}
+        />
+      ))}
+    </>
+  );
+};

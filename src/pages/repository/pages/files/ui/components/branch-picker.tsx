@@ -1,11 +1,11 @@
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { Popup } from '@/shared/ui/popup/ui';
-import type { FilesPageVM } from '../../model/vm';
-
-export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
-  const currentLabel = model.branchRef ?? t('files.branch');
+import { FilesPageVM } from '../../model/vm';
+export const BranchPicker = () => {
+  const model = useViewModel(FilesPageVM);
 
   return (
     <Popup
@@ -16,8 +16,8 @@ export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
       <Popup.Trigger>
         {(setTriggerRef) => (
           <button
-            ref={setTriggerRef}
-            className={cn(
+            ref={(element) => bindElement(element, () => setTriggerRef)}
+            class={cn(
               'glass-control inline-flex min-h-11 max-w-[min(100vw-10rem,320px)] items-center gap-1.5 rounded-[10px] px-3 py-1.5 font-semibold text-sm lg:min-h-0',
               model.isBranchPickerOpen &&
                 'border-[var(--glass-accent)] bg-[var(--glass-selected)] text-[var(--glass-accent)]',
@@ -27,10 +27,12 @@ export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
             aria-expanded={model.isBranchPickerOpen}
             aria-haspopup="listbox"
           >
-            <span className="min-w-0 truncate">{currentLabel}</span>
+            <span class="min-w-0 truncate">
+              {model.branchRef ?? t('files.branch')}
+            </span>
             <svg
-              aria-hidden
-              className="h-3.5 w-3.5 shrink-0"
+              aria-hidden="true"
+              class="h-3.5 w-3.5 shrink-0"
               viewBox="0 0 16 16"
               fill="currentColor"
             >
@@ -46,14 +48,14 @@ export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
         floating
       >
         {model.isBranchesLoading && (
-          <p className="px-3 py-2 text-slate-500 text-sm">
+          <p class="px-3 py-2 text-slate-500 text-sm">
             {t('files.loadingBranches')}
           </p>
         )}
 
         {model.branchesStatus && !model.isBranchesLoading && (
           <p
-            className={cn(
+            class={cn(
               'px-3 py-2 text-sm',
               model.branchesStatus.error
                 ? 'text-rose-600 dark:text-rose-400'
@@ -67,19 +69,17 @@ export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
         {!model.isBranchesLoading &&
           !model.branchesStatus &&
           model.branchOptions.length === 0 && (
-            <p className="px-3 py-2 text-slate-500 text-sm">
+            <p class="px-3 py-2 text-slate-500 text-sm">
               {t('files.noBranchesFound')}
             </p>
           )}
 
-        <div className="max-h-64 overflow-y-auto" role="listbox">
+        <div class="max-h-64 overflow-y-auto" role="listbox">
           {model.branchOptions.map((branch) => {
             const isSelected = model.branchRef === branch.name;
-
             return (
               <button
-                key={branch.name}
-                className={cn(
+                class={cn(
                   'flex w-full items-center border-none px-3 py-2 text-left text-sm transition',
                   isSelected
                     ? 'bg-brand-tint font-semibold text-brand-ink hover:bg-brand-selection'
@@ -90,9 +90,9 @@ export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
                 aria-selected={isSelected}
                 onClick={() => model.selectBranch(branch.name)}
               >
-                <span className="min-w-0 truncate">{branch.name}</span>
+                <span class="min-w-0 truncate">{branch.name}</span>
                 {branch.default && (
-                  <span className="ml-2 shrink-0 font-normal text-slate-400 text-xs">
+                  <span class="ml-2 shrink-0 font-normal text-slate-400 text-xs">
                     {t('files.default')}
                   </span>
                 )}
@@ -103,4 +103,4 @@ export const BranchPicker = observer(({ model }: { model: FilesPageVM }) => {
       </Popup.Panel>
     </Popup>
   );
-});
+};

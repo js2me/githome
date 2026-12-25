@@ -1,82 +1,72 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
-import { useId } from 'react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { IssueCommentFormVM } from '../../../../model/detail/activity/issue-comment-form';
 import { IssueError } from '../../issue-error';
 import { IssueMarkdownEditor } from '../../issue-markdown-editor';
-
 export const IssueCommentForm = withPropsViewModel(
   IssueCommentFormVM,
-  ({
-    model,
-    scope,
-    label,
-    initial = '',
-    allowThread = false,
-    save,
-    onSaved,
-    onCancel,
-  }) => {
-    const { body, thread, action, setBody, setThread } = model;
-    const id = useId();
+  (props) => {
+    const model = props.model;
+    const id = createUniqueId();
     return (
       <form
-        className="space-y-2"
+        class="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!body.trim()) return;
-          void action.run(
-            () => save(body, thread),
+          if (!model.body.trim()) return;
+          void model.action.run(
+            () => props.save(model.body, model.thread),
             () => {
-              setBody('');
-              onSaved();
+              model.setBody('');
+              props.onSaved();
             },
           );
         }}
       >
         <IssueMarkdownEditor
-          scope={scope}
+          scope={props.scope}
           id={id}
-          label={label}
-          value={body}
-          onChange={setBody}
-          pending={action.pending}
+          label={props.label}
+          value={model.body}
+          onChange={model.setBody}
+          pending={model.action.pending}
         />
-        {allowThread && (
-          <label className="flex items-center gap-2 text-sm">
+        {props.allowThread && (
+          <label class="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
-              checked={thread}
-              disabled={action.pending}
-              onChange={(event) => setThread(event.target.checked)}
+              checked={model.thread}
+              disabled={model.action.pending}
+              onChange={(event) => model.setThread(event.target.checked)}
             />
             {t('issues.startThread')}
           </label>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-2">
           <button
-            className="glass-primary issue-primary"
+            class="glass-primary issue-primary"
             type="submit"
-            disabled={action.pending || !body.trim()}
+            disabled={model.action.pending || !model.body.trim()}
           >
-            {action.pending
+            {model.action.pending
               ? t('common.saving')
-              : initial
+              : props.initial
                 ? t('common.save')
-                : label}
+                : props.label}
           </button>
-          {onCancel && (
+          {props.onCancel && (
             <button
-              className="glass-control issue-button"
+              class="glass-control issue-button"
               type="button"
-              disabled={action.pending}
-              onClick={onCancel}
+              disabled={model.action.pending}
+              onClick={props.onCancel}
             >
               {t('common.cancel')}
             </button>
           )}
         </div>
-        <IssueError error={action.error} />
+        <IssueError error={model.action.error} />
       </form>
     );
   },

@@ -1,48 +1,43 @@
-import type { ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import { getLocale } from '@/shared/lib/i18n';
 
 type VersionEntryProps = {
   title: string;
   href?: string;
-  label?: ReactNode;
+  label?: JSX.Element;
   date?: string | null;
-  children?: ReactNode;
+  children?: JSX.Element;
 };
-
-export const VersionEntry = ({
-  title,
-  href,
-  label,
-  date,
-  children,
-}: VersionEntryProps) => (
-  <li className="min-w-0 px-4 py-3">
-    <h3 className="wrap-anywhere font-semibold">
-      {href ? (
-        <a
-          className="hover:underline"
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {title}
-        </a>
-      ) : (
-        title
-      )}
-    </h3>
-    {(label || date) && (
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted text-xs">
-        {label && <code className="wrap-anywhere">{label}</code>}
-        {date && (
-          <time dateTime={date}>
-            {new Date(date).toLocaleDateString(getLocale(), {
-              dateStyle: 'medium',
-            })}
-          </time>
+export const VersionEntry = (props: VersionEntryProps) => {
+  return (
+    <li class="min-w-0 px-4 py-3">
+      <h3 class="wrap-anywhere font-semibold">
+        {props.href ? (
+          <a
+            class="hover:underline"
+            href={props.href}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {props.title}
+          </a>
+        ) : (
+          props.title
         )}
-      </div>
-    )}
-    {children}
-  </li>
-);
+      </h3>
+      {(props.label || props.date) && (
+        <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted text-xs">
+          {props.label && <code class="wrap-anywhere">{props.label}</code>}
+          {props.date && (
+            <time dateTime={props.date}>
+              {new Date(props.date).toLocaleDateString(getLocale(), {
+                dateStyle: 'medium',
+              })}
+            </time>
+          )}
+        </div>
+      )}
+      {props.children}
+    </li>
+  );
+};

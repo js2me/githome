@@ -1,5 +1,5 @@
-import { CircleMinusFill, TriangleExclamation } from '@gravity-ui/icons';
 import { type MessageKey, t } from '@/shared/lib/i18n';
+import { CircleMinusFill, TriangleExclamation } from '@/shared/lib/solid/icons';
 
 const reasons = new Map<string, MessageKey>([
   ['commits_status', 'mergeChecks.commitsStatus'],
@@ -23,33 +23,31 @@ const reasons = new Map<string, MessageKey>([
   ['merge_time', 'mergeChecks.mergeTime'],
   ['title_regex', 'mergeChecks.titleRegex'],
 ]);
-
-export function MrMergeBlockers({
-  checks,
-  waiting,
-}: {
+export function MrMergeBlockers(props: {
   checks: readonly string[];
   waiting: boolean;
 }) {
   return (
-    <div className="grid gap-2 rounded-lg border border-orange-500/40 p-3 text-sm">
-      <p className="flex items-center gap-2 font-semibold">
+    <div class="grid gap-2 rounded-lg border border-orange-500/40 p-3 text-sm">
+      <p class="flex items-center gap-2 font-semibold">
         <TriangleExclamation
           className="size-4 shrink-0 text-orange-500"
-          aria-hidden
+          aria-hidden="true"
         />
-        {waiting
+        {props.waiting
           ? t('review.mergeWaitingForChecks')
-          : t('mergeChecks.blocked', { count: checks.length })}
+          : t('mergeChecks.blocked', {
+              count: props.checks.length,
+            })}
       </p>
-      <ul className="grid gap-1.5">
-        {checks.map((identifier) => (
-          <li key={identifier} className="flex items-start gap-2">
+      <ul class="grid gap-1.5">
+        {props.checks.map((identifier) => (
+          <li class="flex items-start gap-2">
             <CircleMinusFill
               className="mt-0.5 size-4 shrink-0 text-orange-500"
-              aria-hidden
+              aria-hidden="true"
             />
-            <span className="wrap-break-word min-w-0">
+            <span class="wrap-break-word min-w-0">
               {t(reasons.get(identifier) ?? 'mergeChecks.unknown', {
                 identifier,
               })}

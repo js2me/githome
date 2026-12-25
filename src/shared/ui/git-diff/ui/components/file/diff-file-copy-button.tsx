@@ -1,5 +1,5 @@
-import { type ViewModelProps, withViewModel } from 'mobx-view-model-react';
-import type { ReactNode } from 'react';
+import { type ViewModelProps, withViewModel } from 'mobx-view-model-solid';
+import type { JSX } from 'solid-js';
 import { cva } from 'yummies/css';
 import { t } from '@/shared/lib/i18n';
 import { DiffFileCopyVM } from '../../../model/copy-file';
@@ -21,42 +21,43 @@ const diffFileCopyButtonVariants = cva(
     },
   },
 );
-
 interface DiffFileCopyButtonProps extends ViewModelProps<DiffFileCopyVM> {
   label: string;
   compact?: boolean;
-  icon: ReactNode;
+  icon: JSX.Element;
   getValue: () => string | Promise<string>;
 }
 
-// Keep the React icon out of the VM payload so MobX never compares its owner tree.
+// Keep DOM nodes out of the VM payload.
 export const DiffFileCopyButton = withViewModel(
   DiffFileCopyVM,
-  ({ model, label, compact, icon, getValue }: DiffFileCopyButtonProps) => {
-    const { status } = model;
+  (props: DiffFileCopyButtonProps) => {
+    const model = props.model;
     return (
       <button
-        className={diffFileCopyButtonVariants({ compact })}
+        class={diffFileCopyButtonVariants({
+          compact: props.compact,
+        })}
         type="button"
         title={
-          status === 'copied'
+          model.status === 'copied'
             ? t('review.copied')
-            : status === 'failed'
+            : model.status === 'failed'
               ? t('review.couldNotCopy')
-              : label
+              : props.label
         }
-        aria-label={label}
-        disabled={status === 'copied'}
+        aria-label={props.label}
+        disabled={model.status === 'copied'}
         onClick={() => {
-          void model.copy(getValue);
+          void model.copy(props.getValue);
         }}
       >
-        {status === 'copied' ? (
+        {model.status === 'copied' ? (
           <CopiedIcon />
-        ) : status === 'failed' ? (
+        ) : model.status === 'failed' ? (
           <CopyFailedIcon />
         ) : (
-          icon
+          props.icon
         )}
       </button>
     );

@@ -1,11 +1,11 @@
+import type { JSX } from 'solid-js';
+import { getLocale, t } from '@/shared/lib/i18n';
 import {
   ChevronRight,
   CodeFork,
   CodePullRequest,
   Comment,
-} from '@gravity-ui/icons';
-import type { ReactNode } from 'react';
-import { getLocale, t } from '@/shared/lib/i18n';
+} from '@/shared/lib/solid/icons';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import './review-row.css';
@@ -21,20 +21,7 @@ const formatUpdatedAt = (value: string) => {
         minute: '2-digit',
       });
 };
-
-export const HomeReviewRow = ({
-  title,
-  href,
-  reference,
-  path,
-  author,
-  sourceBranch,
-  targetBranch,
-  updatedAt,
-  comments,
-  statuses,
-  onSelect,
-}: {
+export const HomeReviewRow = (props: {
   title: string;
   href: string;
   reference: string;
@@ -49,95 +36,98 @@ export const HomeReviewRow = ({
   targetBranch?: string;
   updatedAt?: string;
   comments?: number;
-  statuses: ReactNode;
+  statuses: JSX.Element;
   onSelect: () => void;
 }) => {
-  const repositoryStart = path.lastIndexOf('/') + 1;
+  const repositoryStart = () => props.path.lastIndexOf('/') + 1;
   return (
-    <li className="home-list-item">
-      <div className="home-request-row group">
+    <li class="home-list-item">
+      <div class="home-request-row group">
         <button
-          className="home-request-open absolute inset-0 cursor-pointer"
+          class="home-request-open absolute inset-0 cursor-pointer"
           type="button"
-          aria-label={`${reference} ${title} · ${path}`}
-          data-workspace-href={href}
-          onClick={onSelect}
+          aria-label={`${props.reference} ${props.title} · ${props.path}`}
+          data-workspace-href={props.href}
+          onClick={props.onSelect}
         />
         <span
-          className="home-request-icon grid size-7 shrink-0 place-items-center rounded-md"
-          aria-hidden
+          class="home-request-icon grid size-7 shrink-0 place-items-center rounded-md"
+          aria-hidden="true"
         >
           <CodePullRequest className="size-4" />
         </span>
-        <span className="home-request-content">
-          <span className="flex min-w-0 items-baseline gap-2 font-mono text-xs">
-            <span className="shrink-0 font-mono font-semibold text-[var(--glass-accent)]">
-              {reference}
+        <span class="home-request-content">
+          <span class="flex min-w-0 items-baseline gap-2 font-mono text-xs">
+            <span class="shrink-0 font-mono font-semibold text-[var(--glass-accent)]">
+              {props.reference}
             </span>
-            <span className="truncate text-fg-muted" title={path}>
-              {repositoryStart > 0 && repositoryStart < path.length ? (
+            <span class="truncate text-fg-muted" title={props.path}>
+              {repositoryStart() > 0 &&
+              repositoryStart() < props.path.length ? (
                 <>
-                  {path.slice(0, repositoryStart)}
-                  <span className="home-request-repository">
-                    {path.slice(repositoryStart)}
+                  {props.path.slice(0, repositoryStart())}
+                  <span class="home-request-repository">
+                    {props.path.slice(repositoryStart())}
                   </span>
                 </>
               ) : (
-                path
+                props.path
               )}
             </span>
           </span>
-          <span className="mt-1 block font-semibold text-sm leading-snug [overflow-wrap:anywhere]">
-            {title}
+          <span class="mt-1 block font-semibold text-sm leading-snug [overflow-wrap:anywhere]">
+            {props.title}
           </span>
-          <span className="home-request-meta">
-            {author?.name && (
+          <span class="home-request-meta">
+            {props.author?.name && (
               <GitlabUserPopover
                 className="home-request-detail [&:is(button)]:relative [&:is(button)]:z-10 [&:is(button)]:text-fg-link"
-                user={author}
+                user={props.author}
               >
                 <GitlabAvatar
                   className="size-4 shrink-0 rounded-full object-cover text-[9px]"
-                  avatarUrl={author.avatarUrl}
-                  name={author.name}
+                  avatarUrl={props.author.avatarUrl}
+                  name={props.author.name}
                 />
-                <span className="truncate">{author.name}</span>
+                <span class="truncate">{props.author.name}</span>
               </GitlabUserPopover>
             )}
-            {sourceBranch && targetBranch && (
+            {props.sourceBranch && props.targetBranch && (
               <span
-                className="home-request-detail"
-                title={`${sourceBranch} → ${targetBranch}`}
+                class="home-request-detail"
+                title={`${props.sourceBranch} → ${props.targetBranch}`}
               >
-                <CodeFork className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate font-mono">
-                  {sourceBranch} → {targetBranch}
+                <CodeFork className="size-3.5 shrink-0" aria-hidden="true" />
+                <span class="truncate font-mono">
+                  {props.sourceBranch} → {props.targetBranch}
                 </span>
               </span>
             )}
-            {updatedAt && (
-              <time dateTime={updatedAt} title={t('review.lastUpdated')}>
-                {formatUpdatedAt(updatedAt)}
+            {props.updatedAt && (
+              <time dateTime={props.updatedAt} title={t('review.lastUpdated')}>
+                {formatUpdatedAt(props.updatedAt)}
               </time>
             )}
           </span>
         </span>
-        <span className="home-request-statuses">
-          {statuses}
-          {Boolean(comments) && (
+        <span class="home-request-statuses">
+          {props.statuses}
+          {Boolean(props.comments) && (
             <span
-              className="home-request-detail"
-              title={t('review.comments2', { v1: comments })}
+              class="home-request-detail"
+              title={t('review.comments2', {
+                v1: props.comments,
+              })}
             >
-              <Comment className="size-3.5" aria-hidden />
-              <span className="sr-only">{t('review.comments3')} </span>
-              {comments}
+              <Comment className="size-3.5" aria-hidden="true" />
+              <span class="sr-only">{t('review.comments3')} </span>
+              {props.comments}
             </span>
           )}
         </span>
         <ChevronRight
           className="home-request-chevron size-3.5 shrink-0 text-fg-muted group-hover:text-brand"
-          aria-hidden
+          aria-hidden="true"
         />
       </div>
     </li>

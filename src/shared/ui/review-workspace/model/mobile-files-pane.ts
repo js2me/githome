@@ -1,7 +1,7 @@
 import { actionBound, observable } from 'mobx';
-import type { KeyboardEvent, TouchEvent } from 'react';
 import { createRef } from 'yummies/mobx';
 import { startDrawerDrag } from '@/shared/lib/drawer-drag';
+import type { ElementEvent } from '@/shared/lib/solid/dom';
 
 const MOBILE_LAYOUT =
   '(max-width: 850px), (orientation: landscape) and (max-height: 480px) and (pointer: coarse)';
@@ -13,7 +13,6 @@ const MAX_OPEN_DISTANCE = 72;
 const FLICK_DISTANCE = 28;
 const FLICK_VELOCITY = 0.35; // CSS px/ms
 const FLICK_TIMEOUT = 100;
-
 type Drag = {
   motion: ReturnType<typeof startDrawerDrag>;
   width: number;
@@ -22,9 +21,9 @@ type Drag = {
   lastTime: number;
   velocity: number;
 };
-
 export class MobileFilesPane {
-  @observable accessor isOpen = false;
+  @observable
+  accessor isOpen = false;
   readonly trigger = createRef<HTMLButtonElement>();
   private workspace: HTMLDivElement | null = null;
   private start: {
@@ -35,41 +34,39 @@ export class MobileFilesPane {
     time: number;
     drag?: Drag;
   } | null = null;
-
   attach(workspace: HTMLDivElement | null) {
     if (this.workspace === workspace) return;
     this.workspace?.removeEventListener('touchmove', this.onTouchMove);
     this.onTouchCancel();
     this.workspace = workspace;
-    // React's touchmove listener is passive and cannot stop native panning.
+    // Use a non-passive touchmove listener to stop native panning.
     workspace?.addEventListener('touchmove', this.onTouchMove, {
       passive: false,
     });
   }
-
   @actionBound
   open() {
     this.onTouchCancel();
     this.isOpen = true;
   }
-
   @actionBound
   close() {
     this.onTouchCancel();
     this.isOpen = false;
   }
-
   @actionBound
   dismiss() {
     this.close();
-    this.trigger.current?.focus({ preventScroll: true });
+    this.trigger.current?.focus({
+      preventScroll: true,
+    });
   }
-
   readonly focusCloseButton = (button: HTMLButtonElement | null) => {
-    button?.focus({ preventScroll: true });
+    button?.focus({
+      preventScroll: true,
+    });
   };
-
-  readonly onKeyDown = (event: KeyboardEvent) => {
+  readonly onKeyDown = (event: ElementEvent<KeyboardEvent, Element>) => {
     if (
       event.key === 'Escape' &&
       !event.defaultPrevented &&
@@ -79,8 +76,7 @@ export class MobileFilesPane {
       this.dismiss();
     }
   };
-
-  readonly onTouchStart = (event: TouchEvent) => {
+  readonly onTouchStart = (event: ElementEvent<TouchEvent, Element>) => {
     this.onTouchCancel();
     if (
       event.touches.length !== 1 ||
@@ -99,11 +95,9 @@ export class MobileFilesPane {
       time: event.timeStamp,
     };
   };
-
   private readonly onTouchMove = (event: globalThis.TouchEvent) => {
     const origin = this.start;
     if (!origin) return;
-
     const touch = event.touches[0];
     if (
       event.touches.length !== 1 ||
@@ -113,7 +107,6 @@ export class MobileFilesPane {
       this.onTouchCancel();
       return;
     }
-
     const dx = touch.clientX - origin.x;
     if (!origin.drag) {
       const dy = Math.abs(touch.clientY - origin.y);
@@ -147,7 +140,6 @@ export class MobileFilesPane {
         velocity: 0,
       };
     }
-
     event.preventDefault();
     const drag = origin.drag;
     const offset = Math.max(-drag.width, Math.min(0, drag.initialOffset + dx));
@@ -159,8 +151,7 @@ export class MobileFilesPane {
     }
     drag.motion.move(offset, 1 + offset / drag.width);
   };
-
-  readonly onTouchEnd = (event: TouchEvent) => {
+  readonly onTouchEnd = (event: ElementEvent<TouchEvent, Element>) => {
     const origin = this.start;
     const drag = origin?.drag;
     const touch = event.changedTouches[0];
@@ -168,7 +159,6 @@ export class MobileFilesPane {
       this.onTouchCancel();
       return;
     }
-
     const dx = touch.clientX - origin.x;
     const distance = origin.direction * dx;
     const flick =
@@ -190,7 +180,6 @@ export class MobileFilesPane {
       commit ? (origin.direction === 1 ? this.open : this.dismiss) : undefined,
     );
   };
-
   readonly onTouchCancel = () => {
     this.start?.drag?.motion.finish();
     this.start = null;

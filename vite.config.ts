@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react-swc';
 import dotenv from 'dotenv';
 import { defineConfig, type Plugin } from 'vite';
 import electron from 'vite-plugin-electron/simple';
+import solid from 'vite-plugin-solid';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
-import { createForgeProxyHandler } from './electron/forge-proxy';
 import { ScheduledPlayServer } from './electron/app-server/scheduled-plays';
+import { createForgeProxyHandler } from './electron/forge-proxy';
 import { handleGitlabProxyRequest } from './electron/gitlab-proxy';
 
 const gitProxyPlugin = (version: string): Plugin => ({
@@ -64,6 +64,7 @@ export default defineConfig(({ mode, command }) => {
     },
     // Linked worktrees can share node_modules. Keep lazy chunks local to the running app.
     cacheDir: `.vite/${mode}/${isElectron ? 'electron' : 'web'}`,
+    esbuild: { target: 'es2022' },
     plugins: [
       gitProxyPlugin(appVersion),
       viteStaticCopy({
@@ -85,12 +86,9 @@ export default defineConfig(({ mode, command }) => {
         ],
       }),
       tailwindcss(),
-      react({
-        useAtYourOwnRisk_mutateSwcOptions(options) {
-          options.jsc!.parser!.decorators = true;
-          options.jsc!.transform!.decoratorVersion = '2022-03';
-        },
-        plugins: [],
+      solid({
+        ssr: mode === 'test',
+        solid: mode === 'test' ? { generate: 'ssr', hydratable: false } : {},
       }),
       ...(isElectron
         ? [

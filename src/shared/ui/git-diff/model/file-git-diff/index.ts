@@ -1,3 +1,4 @@
+import { computed } from 'mobx';
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { codexEnabledKey } from '@/shared/lib/ai/preferences';
 import { FileReviewDraft } from '@/shared/lib/diff/review-session/drafts';
@@ -55,7 +56,7 @@ export class FileGitDiff {
     this.comparisonModel?.reset();
   }
 
-  get ai() {
+  @computed get ai() {
     if (
       !this.parent.payload.aiReview ||
       typeof window === 'undefined' ||

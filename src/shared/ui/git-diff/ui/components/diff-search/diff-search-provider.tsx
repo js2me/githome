@@ -1,29 +1,35 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
+import {
+  ActiveViewModelProvider,
+  useCreateViewModel,
+} from 'mobx-view-model-solid';
+import { createSignal, onCleanup } from 'solid-js';
 import { DiffSearchVM } from '../../../model/diff-search';
 import { DiffSearchContext } from './diff-search-context';
 import { DiffSearchFindBar } from './diff-search-find-bar';
+export const DiffSearchProvider = (props: DiffSearchVM['payload']) => {
+  const media =
+    typeof window !== 'undefined'
+      ? window.matchMedia('(max-width: 850px), (any-pointer: coarse)')
+      : undefined;
+  const [touch, setTouch] = createSignal(media?.matches);
+  const update = () => setTouch(media?.matches);
+  media?.addEventListener('change', update);
+  onCleanup(() => media?.removeEventListener('change', update));
+  const model = useCreateViewModel(DiffSearchVM, () => ({
+    inlineOnTouch: props.inlineOnTouch,
+    children: null,
+  }));
 
-export const DiffSearchProvider = withPropsViewModel(
-  DiffSearchVM,
-  ({ model }) => (
+  return (
     <DiffSearchContext.Provider value={model}>
-      {(model.isOpen || model.payload.inlineOnTouch) && (
-        <DiffSearchFindBar
-          open={model.isOpen || Boolean(model.query)}
-          inlineOnTouch={model.payload.inlineOnTouch}
-          query={model.query}
-          activeIndex={model.activeIndex}
-          matchCount={model.matchCount}
-          isSearching={model.isSearching}
-          inputRef={model.inputRef}
-          onQueryChange={model.setQuery}
-          onNext={model.onNext}
-          onPrevious={model.onPrevious}
-        />
+      {(model.isOpen ||
+        model.hasQuery ||
+        (model.payload.inlineOnTouch && touch())) && (
+        <ActiveViewModelProvider value={model}>
+          <DiffSearchFindBar />
+        </ActiveViewModelProvider>
       )}
-      {model.payload.children}
+      {props.children}
     </DiffSearchContext.Provider>
-  ),
-  // React children can contain the whole diff. Compare their identity only.
-  { vmConfig: { payloadComputed: false, comparePayload: 'shallow' } },
-);
+  );
+};

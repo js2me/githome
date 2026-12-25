@@ -1,4 +1,8 @@
-import { readFontFamilies } from '@/shared/lib/typography/model/font-metrics';
+import { computed } from 'mobx';
+import {
+  fontMetricsRevision,
+  readFontFamilies,
+} from '@/shared/lib/typography/model/font-metrics';
 import type { ChangesTreeNode } from './build-changes-tree';
 import type { ChangeFileCategory } from './change-file-category';
 
@@ -11,26 +15,39 @@ const ROW_PADDING = 16;
 const GROUP_CONTROLS_WIDTH = 72;
 
 type MeasureText = (text: string, font: string) => number;
-let measureContext: CanvasRenderingContext2D | null = null;
-
-const measureText: MeasureText = (text, font) => {
-  if (!measureContext && typeof document !== 'undefined') {
-    measureContext = document.createElement('canvas').getContext('2d');
-  }
-  if (!measureContext) return Array.from(text).length * 7.5;
-  measureContext.font = font;
-  return measureContext.measureText(text).width;
-};
+// The MR can arrive in multiple pages. Share measurements until a font
+// changes or the last tree stops observing this computed value.
+const treeMetrics = computed(() => {
+  fontMetricsRevision.get();
+  const fonts = readFontFamilies();
+  const widths = new Map<string, number>();
+  let context: CanvasRenderingContext2D | null = null;
+  const measure: MeasureText = (text, font) => {
+    const key = `${font}\0${text}`;
+    const cached = widths.get(key);
+    if (cached !== undefined) return cached;
+    if (!context && typeof document !== 'undefined') {
+      context = document.createElement('canvas').getContext('2d');
+    }
+    if (!context) return Array.from(text).length * 7.5;
+    context.font = font;
+    const width = context.measureText(text).width;
+    if (widths.size < 4096) widths.set(key, width);
+    return width;
+  };
+  return { ...fonts, measure };
+});
 
 export const estimateChangesFileTreeWidth = (
   tree: ChangesTreeNode[],
   searchPlaceholder: string,
   fileKeysWithDiscussions: ReadonlySet<string>,
   groupName: (category: ChangeFileCategory) => string,
-  measure: MeasureText = measureText,
+  measureText?: MeasureText,
   limit = Infinity,
 ): number => {
-  const { sans, mono } = readFontFamilies();
+  const { sans, mono, measure: defaultMeasure } = treeMetrics.get();
+  const measure = measureText ?? defaultMeasure;
   const labelFont = `13px ${sans}`;
   const groupFont = `600 ${labelFont}`;
   const statsFont = `600 12px ${mono}`;

@@ -1,4 +1,4 @@
-import { observer } from 'mobx-react-lite';
+import { Show } from 'solid-js';
 import type {
   GitLabGroupDC,
   GitLabProjectDC,
@@ -10,66 +10,71 @@ const visibilityLabels = {
   internal: 'group.visibilityInternal',
   public: 'group.visibilityPublic',
 } as const;
-
-export const GroupTreeDetails = observer(function GroupTreeDetails({
-  item,
-}: {
+export function GroupTreeDetails(props: {
   item: GitLabGroupDC | GitLabProjectDC;
 }) {
-  const project = 'path_with_namespace' in item ? item : undefined;
-  const description = item.description?.trim();
-  const branch = project?.default_branch?.trim();
-  const activityAt = project?.last_activity_at;
-  const activityDate = activityAt ? new Date(activityAt) : undefined;
-  const visibility = item.visibility && visibilityLabels[item.visibility];
-  const locale = getLocale();
-  const empty = <span aria-hidden="true">—</span>;
+  const project = () =>
+    'path_with_namespace' in props.item ? props.item : undefined;
+  const description = () => props.item.description?.trim();
+  const branch = () => project()?.default_branch?.trim();
+  const activity = () => {
+    const timestamp = project()?.last_activity_at;
+    if (!timestamp) return;
+    const date = new Date(timestamp);
+    if (Number.isFinite(date.getTime())) return { timestamp, date };
+  };
 
+  const empty = () => <span aria-hidden="true">—</span>;
   return (
     <>
       <span
-        className="group-tree-detail group-tree-description"
-        title={description}
+        class="group-tree-detail group-tree-description"
+        title={description()}
       >
-        {description && (
-          <span className="sr-only">{t('group.description')} </span>
+        {description() && (
+          <span class="sr-only">{t('group.description')} </span>
         )}
-        {description || empty}
+        {description() || empty()}
       </span>
       <span
-        className="group-tree-detail group-tree-default-branch"
-        title={branch}
+        class="group-tree-detail group-tree-default-branch"
+        title={branch()}
       >
-        {branch && (
-          <span className="sr-only">{t('analytics.defaultBranch')} </span>
+        {branch() && (
+          <span class="sr-only">{t('analytics.defaultBranch')} </span>
         )}
-        {branch || empty}
+        {branch() || empty()}
       </span>
-      <span className="group-tree-detail group-tree-last-activity">
-        {activityAt &&
-        activityDate &&
-        Number.isFinite(activityDate.getTime()) ? (
-          <time
-            dateTime={activityAt}
-            title={activityDate.toLocaleString(locale)}
-          >
-            <span className="sr-only">{t('group.lastActivity')} </span>
-            {activityDate.toLocaleDateString(locale, { dateStyle: 'medium' })}
-          </time>
-        ) : (
-          empty
-        )}
+      <span class="group-tree-detail group-tree-last-activity">
+        <Show when={activity()} fallback={empty()}>
+          {(last) => (
+            <time
+              dateTime={last().timestamp}
+              title={last().date.toLocaleString(getLocale())}
+            >
+              <span class="sr-only">{t('group.lastActivity')} </span>
+              {last().date.toLocaleDateString(getLocale(), {
+                dateStyle: 'medium',
+              })}
+            </time>
+          )}
+        </Show>
       </span>
-      <span className="group-tree-detail group-tree-visibility">
-        {visibility ? (
-          <>
-            <span className="sr-only">{t('group.visibility')} </span>
-            {t(visibility)}
-          </>
-        ) : (
-          empty
-        )}
+      <span class="group-tree-detail group-tree-visibility">
+        <Show
+          when={
+            props.item.visibility && visibilityLabels[props.item.visibility]
+          }
+          fallback={empty()}
+        >
+          {(label) => (
+            <>
+              <span class="sr-only">{t('group.visibility')} </span>
+              {t(label())}
+            </>
+          )}
+        </Show>
       </span>
     </>
   );
-});
+}

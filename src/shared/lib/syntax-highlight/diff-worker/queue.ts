@@ -1,4 +1,8 @@
-import type { DiffDecorationRequest, DiffDecorationResponse } from './protocol';
+import type {
+  DiffDecorationRequest,
+  DiffDecorationResponse,
+  DiffGrammarPreload,
+} from './protocol';
 
 export interface DiffDecorationSource {
   distance(): number;
@@ -22,21 +26,30 @@ interface Job {
 const REQUEST_TIMEOUT_MS = 4_000;
 const INPUT_IDLE_MS = 120;
 const SCROLL_IDLE_MS = 48;
+const JUMP_IDLE_MS = 24;
 const sources = new Set<DiffDecorationSource>();
 let worker: Worker | undefined;
+let hasWork = false;
 let pending: Job | undefined;
 let scheduled = false;
 let resumeAt = -Infinity;
+let lastScrollAt = -Infinity;
 let completed: { job: Job; result: DiffDecorationResponse } | undefined;
 
-// Keep worker results out of React's rendering path during scrolling and typing.
+// Keep worker results out of the rendering path during scrolling and typing.
 export const deferDiffDecoration = () => {
   resumeAt = performance.now() + INPUT_IDLE_MS;
 };
 
 // A scroll triggered by the editor must not shorten the typing pause.
-export const deferDiffDecorationForScroll = () => {
-  resumeAt = Math.max(resumeAt, performance.now() + SCROLL_IDLE_MS);
+export const deferDiffDecorationForScroll = (jump = false) => {
+  const now = performance.now();
+  // Only shorten the first pause after a jump with no viewport overlap.
+  // A second scroll can arrive after that pause on a slow display.
+  const isolated = jump && now - lastScrollAt >= SCROLL_IDLE_MS;
+  lastScrollAt = now;
+  const delay = isolated ? JUMP_IDLE_MS : SCROLL_IDLE_MS;
+  resumeAt = Math.max(resumeAt, now + delay);
 };
 
 const complete = (job: Job, result?: DiffDecorationResponse) => {
@@ -55,6 +68,7 @@ const complete = (job: Job, result?: DiffDecorationResponse) => {
 const discardWorker = () => {
   const failed = worker;
   worker = undefined;
+  hasWork = false;
   failed?.terminate();
 };
 
@@ -93,10 +107,42 @@ const getWorker = () => {
   return instance;
 };
 
+// Start loading the first grammar while the review lays out file cards.
+// Preloading is one-way and must never consume a queued task's response.
+export function preloadDiffWorker(
+  request?: Omit<DiffGrammarPreload, 'type' | 'sample'> & { patch: string },
+) {
+  if (hasWork || typeof Worker === 'undefined') return;
+  try {
+    const instance = getWorker();
+    if (request) {
+      // Bound speculative work even for minified files or huge patches.
+      const sample = request.patch
+        .slice(0, 2048)
+        .split('\n')
+        .filter((line) => /^[ +-]/.test(line))
+        .slice(0, 8)
+        .map((line) => line.slice(1))
+        .join('\n');
+      instance.postMessage({
+        type: 'preload',
+        language: request.language,
+        theme: request.theme,
+        sample,
+      } satisfies DiffGrammarPreload);
+      hasWork = true;
+    }
+  } catch {
+    // Normal requests still get their own retry on a fresh worker.
+    discardWorker();
+  }
+}
+
 function send(job: Job) {
   pending = job;
   try {
     const instance = getWorker();
+    hasWork = true;
     job.timer = setTimeout(() => recover(job), REQUEST_TIMEOUT_MS);
     instance.postMessage(job.task.request);
   } catch {

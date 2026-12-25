@@ -1,24 +1,23 @@
 import { actionBound, observable } from 'mobx';
-import type { ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import { createRef } from 'yummies/mobx';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { MobileFilesPane } from './mobile-files-pane';
 
 interface ReviewWorkspaceFrameProps {
   mobileFiles: MobileFilesPane;
-  sidebar: ReactNode;
-  header: ReactNode;
-  panels: ReactNode;
-  overview: ReactNode;
-  review?: ReactNode;
-  context: ReactNode;
-  changes: ReactNode;
+  sidebar: JSX.Element;
+  header: JSX.Element;
+  panels: JSX.Element;
+  overview: JSX.Element;
+  review?: JSX.Element;
+  context: JSX.Element;
+  changes: JSX.Element;
   onAttach: (node: HTMLDivElement | null) => void;
 }
-
 export class ReviewWorkspaceFrameVM extends VM<ReviewWorkspaceFrameProps> {
-  @observable accessor showBackToTop = false;
-
+  @observable
+  accessor showBackToTop = false;
   readonly workspace = createRef<HTMLDivElement>({
     onChange: (element, previous) => {
       previous?.ownerDocument.documentElement.removeAttribute(
@@ -38,10 +37,13 @@ export class ReviewWorkspaceFrameVM extends VM<ReviewWorkspaceFrameProps> {
       }
     },
   });
-
-  @actionBound private updateBackToTop() {
+  @actionBound
+  private updateBackToTop() {
     this.showBackToTop = window.scrollY > 320;
   }
-
-  readonly backToTop = () => window.scrollTo({ top: 0, behavior: 'instant' });
+  readonly backToTop = () =>
+    window.scrollTo({
+      top: 0,
+      behavior: 'instant',
+    });
 }

@@ -1,17 +1,19 @@
+import { useViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
+import type { ProjectEnvironment } from '@/shared/api/gitlab/endpoints/environments/types';
+import { httpLink } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
+import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
+import { t } from '@/shared/lib/i18n';
+import type { ElementEvent } from '@/shared/lib/solid/dom';
 import {
   ArrowUpRightFromSquare,
   ChevronDown,
   EllipsisVertical,
   PlayFill,
   StopFill,
-} from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
-import type { ProjectEnvironment } from '@/shared/api/gitlab/endpoints/environments/types';
-import { httpLink } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
-import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
-import { t } from '@/shared/lib/i18n';
-import type {
-  EnvironmentOperation,
+} from '@/shared/lib/solid/icons';
+import {
+  type EnvironmentOperation,
   EnvironmentsPageVM,
 } from '../../../model/list/environments-page';
 import { environmentLink } from './style';
@@ -22,201 +24,237 @@ const menu =
   'glass-overlay absolute end-0 z-20 mt-1 min-w-44 list-none rounded-lg p-1 text-start shadow-lg';
 const option =
   'block w-full rounded-md px-2.5 py-1.5 text-start text-sm hover:bg-[var(--glass-hover)]';
+function getActions(model: EnvironmentsPageVM, item: ProjectEnvironment) {
+  if (!model.connection) return null;
+  const base = normalizeGitlabBaseUrl(model.connection.gitlabUrl);
+  const app = item.state !== 'stopped' && httpLink(item.external_url, base);
+  const continuous = item.last_deployment;
+  const actions = [
+    ...(continuous?.manual_actions ?? []),
+    ...(continuous?.scheduled_actions ?? []),
+    ...(item.upcoming_deployment?.manual_actions ?? []),
+  ].flatMap((job) => {
+    const id = model.jobId(job, 'play');
+    return id
+      ? [
+          {
+            id,
+            name: job.name,
+          },
+        ]
+      : [];
+  });
+  const retry =
+    continuous?.deployable && model.jobId(continuous.deployable, 'retry');
+  const terminal = httpLink(item.terminal_path, base);
+  const canPin =
+    item.cancel_auto_stop_path &&
+    item.auto_stop_at &&
+    Date.parse(item.auto_stop_at) > Date.now();
+  const canDelete = item.can_delete && item.state === 'stopped';
+  if (
+    !app &&
+    !actions.length &&
+    !item.can_stop &&
+    item.state !== 'stopping' &&
+    !retry &&
+    !item.can_force_stop &&
+    !canDelete &&
+    !terminal &&
+    !canPin
+  )
+    return null;
+  return { app, actions, retry, terminal, canPin, canDelete };
+}
 
-export const EnvironmentActions = observer(
-  ({
-    item,
-    model,
-    open,
-  }: {
-    item: ProjectEnvironment;
-    model: EnvironmentsPageVM;
-    open: (operation: EnvironmentOperation) => void;
-  }) => {
-    if (!model.connection) return null;
-    const base = normalizeGitlabBaseUrl(model.connection.gitlabUrl);
-    const app = item.state !== 'stopped' && httpLink(item.external_url, base);
-    const continuous = item.last_deployment;
-    const actions = [
-      ...(continuous?.manual_actions ?? []),
-      ...(continuous?.scheduled_actions ?? []),
-      ...(item.upcoming_deployment?.manual_actions ?? []),
-    ].flatMap((job) => {
-      const id = model.jobId(job, 'play');
-      return id ? [{ id, name: job.name }] : [];
-    });
-    const retry =
-      continuous?.deployable && model.jobId(continuous.deployable, 'retry');
-    const terminal = httpLink(item.terminal_path, base);
-    const canPin =
-      item.cancel_auto_stop_path &&
-      item.auto_stop_at &&
-      Date.parse(item.auto_stop_at) > Date.now();
-    const canDelete = item.can_delete && item.state === 'stopped';
+export const EnvironmentActions = (props: {
+  item: ProjectEnvironment;
+  open: (operation: EnvironmentOperation) => void;
+}) => {
+  const model = useViewModel(EnvironmentsPageVM);
 
-    function select(
-      event: React.MouseEvent<HTMLElement>,
-      operation: EnvironmentOperation,
-    ) {
-      const details = event.currentTarget.closest('details');
-      if (details) details.open = false;
-      open(operation);
-    }
+  function select(
+    event: ElementEvent<MouseEvent, HTMLElement>,
+    operation: EnvironmentOperation,
+  ) {
+    const details = event.currentTarget.closest('details');
+    if (details) details.open = false;
+    props.open(operation);
+  }
 
-    if (
-      !app &&
-      !actions.length &&
-      !item.can_stop &&
-      item.state !== 'stopping' &&
-      !retry &&
-      !item.can_force_stop &&
-      !canDelete &&
-      !terminal &&
-      !canPin
-    )
-      return null;
-
-    return (
-      <div
-        className="environments-action-group"
-        aria-label={t('environments.actionsFor', { name: item.name })}
-      >
-        {app && (
-          <a className={action} href={app} target="_blank" rel="noreferrer">
-            <ArrowUpRightFromSquare className="size-4" aria-hidden />
-            {t('environments.openApp')}
-          </a>
-        )}
-        {actions.length > 0 && (
-          <details className="relative">
-            <summary
-              className={action}
-              aria-label={t('environments.deployTo', { name: item.name })}
+  return (
+    <Show when={getActions(model, props.item)} keyed>
+      {({ app, actions, retry, terminal, canPin, canDelete }) => (
+        <div
+          class="environments-action-group"
+          aria-label={t('environments.actionsFor', {
+            name: props.item.name,
+          })}
+        >
+          {app && (
+            <a class={action} href={app} target="_blank" rel="noreferrer">
+              <ArrowUpRightFromSquare className="size-4" aria-hidden="true" />
+              {t('environments.openApp')}
+            </a>
+          )}
+          {actions.length > 0 && (
+            <details class="relative">
+              <summary
+                class={action}
+                aria-label={t('environments.deployTo', {
+                  name: props.item.name,
+                })}
+              >
+                <PlayFill className="size-3.5" aria-hidden="true" />
+                <ChevronDown className="size-3" aria-hidden="true" />
+              </summary>
+              <ul class={menu}>
+                {actions.map(({ id, name }) => (
+                  <li>
+                    <button
+                      type="button"
+                      class={option}
+                      disabled={model.pending}
+                      onClick={(event) =>
+                        select(event, {
+                          kind: 'play',
+                          environment: props.item,
+                          jobId: id,
+                          jobName: name,
+                        })
+                      }
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {(props.item.can_stop || props.item.state === 'stopping') && (
+            <button
+              type="button"
+              class={`${action} environments-stop`}
+              disabled={model.pending || props.item.state === 'stopping'}
+              aria-label={t('environments.stopNamed', {
+                name: props.item.name,
+              })}
+              title={t('environments.stopNamed', {
+                name: props.item.name,
+              })}
+              onClick={() =>
+                props.open({
+                  kind: 'stop',
+                  environment: props.item,
+                })
+              }
             >
-              <PlayFill className="size-3.5" aria-hidden />
-              <ChevronDown className="size-3" aria-hidden />
-            </summary>
-            <ul className={menu}>
-              {actions.map(({ id, name }) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    className={option}
-                    disabled={model.pending}
-                    onClick={(event) =>
-                      select(event, {
-                        kind: 'play',
-                        environment: item,
-                        jobId: id,
-                        jobName: name,
-                      })
-                    }
-                  >
-                    {name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {(item.can_stop || item.state === 'stopping') && (
-          <button
-            type="button"
-            className={`${action} environments-stop`}
-            disabled={model.pending || item.state === 'stopping'}
-            aria-label={t('environments.stopNamed', { name: item.name })}
-            title={t('environments.stopNamed', { name: item.name })}
-            onClick={() => open({ kind: 'stop', environment: item })}
-          >
-            <StopFill className="size-4" aria-hidden />
-          </button>
-        )}
-        {(retry || item.can_force_stop || canDelete || terminal || canPin) && (
-          <details className="relative">
-            <summary
-              className={action}
-              aria-label={t('environments.moreActions', { name: item.name })}
-            >
-              <EllipsisVertical className="size-4" aria-hidden />
-            </summary>
-            <ul className={menu}>
-              {retry && (
-                <li>
-                  <button
-                    type="button"
-                    className={option}
-                    disabled={model.pending}
-                    onClick={(event) =>
-                      select(event, {
-                        kind: 'retry',
-                        environment: item,
-                        jobId: retry,
-                        jobName: continuous?.deployable?.name ?? '',
-                      })
-                    }
-                  >
-                    {t('environments.redeploy')}
-                  </button>
-                </li>
-              )}
-              {canPin && (
-                <li>
-                  <button
-                    type="button"
-                    className={option}
-                    disabled={model.pending}
-                    onClick={(event) =>
-                      select(event, { kind: 'pin', environment: item })
-                    }
-                  >
-                    {t('environments.preventStop')}
-                  </button>
-                </li>
-              )}
-              {terminal && (
-                <li>
-                  <a
-                    className={`${option} ${environmentLink}`}
-                    href={terminal}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {t('environments.terminal')}
-                  </a>
-                </li>
-              )}
-              {item.can_force_stop && (
-                <li>
-                  <button
-                    type="button"
-                    className={option}
-                    disabled={model.pending}
-                    onClick={(event) =>
-                      select(event, { kind: 'force', environment: item })
-                    }
-                  >
-                    {t('environments.forceStop')}
-                  </button>
-                </li>
-              )}
-              {canDelete && (
-                <li>
-                  <button
-                    type="button"
-                    className={option}
-                    disabled={model.pending}
-                    onClick={(event) =>
-                      select(event, { kind: 'remove', environment: item })
-                    }
-                  >
-                    {t('environments.delete')}
-                  </button>
-                </li>
-              )}
-            </ul>
-          </details>
-        )}
-      </div>
-    );
-  },
-);
+              <StopFill className="size-4" aria-hidden="true" />
+            </button>
+          )}
+          {(retry ||
+            props.item.can_force_stop ||
+            canDelete ||
+            terminal ||
+            canPin) && (
+            <details class="relative">
+              <summary
+                class={action}
+                aria-label={t('environments.moreActions', {
+                  name: props.item.name,
+                })}
+              >
+                <EllipsisVertical className="size-4" aria-hidden="true" />
+              </summary>
+              <ul class={menu}>
+                {retry && (
+                  <li>
+                    <button
+                      type="button"
+                      class={option}
+                      disabled={model.pending}
+                      onClick={(event) =>
+                        select(event, {
+                          kind: 'retry',
+                          environment: props.item,
+                          jobId: retry,
+                          jobName:
+                            props.item.last_deployment?.deployable?.name ?? '',
+                        })
+                      }
+                    >
+                      {t('environments.redeploy')}
+                    </button>
+                  </li>
+                )}
+                {canPin && (
+                  <li>
+                    <button
+                      type="button"
+                      class={option}
+                      disabled={model.pending}
+                      onClick={(event) =>
+                        select(event, {
+                          kind: 'pin',
+                          environment: props.item,
+                        })
+                      }
+                    >
+                      {t('environments.preventStop')}
+                    </button>
+                  </li>
+                )}
+                {terminal && (
+                  <li>
+                    <a
+                      class={`${option} ${environmentLink}`}
+                      href={terminal}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {t('environments.terminal')}
+                    </a>
+                  </li>
+                )}
+                {props.item.can_force_stop && (
+                  <li>
+                    <button
+                      type="button"
+                      class={option}
+                      disabled={model.pending}
+                      onClick={(event) =>
+                        select(event, {
+                          kind: 'force',
+                          environment: props.item,
+                        })
+                      }
+                    >
+                      {t('environments.forceStop')}
+                    </button>
+                  </li>
+                )}
+                {canDelete && (
+                  <li>
+                    <button
+                      type="button"
+                      class={option}
+                      disabled={model.pending}
+                      onClick={(event) =>
+                        select(event, {
+                          kind: 'remove',
+                          environment: props.item,
+                        })
+                      }
+                    >
+                      {t('environments.delete')}
+                    </button>
+                  </li>
+                )}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+    </Show>
+  );
+};

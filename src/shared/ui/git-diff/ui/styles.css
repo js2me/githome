@@ -287,6 +287,7 @@
 }
 
 .group:hover .git-diff-comment-button,
+.git-diff-line--selected > .git-diff-line-num > .git-diff-comment-button:not(.git-diff-ai-button),
 .git-diff-comment-button--visible {
   opacity: 1;
   pointer-events: auto;
@@ -538,6 +539,26 @@
   height: 16px;
 }
 
+.git-diff-line--commentable > .git-diff-line-num {
+  cursor: pointer;
+}
+
+.git-diff-line--commentable > .git-diff-line-num:hover {
+  background-color: color-mix(in srgb, var(--color-blue-50) 60%, transparent);
+}
+
+.dark .git-diff-line--commentable > .git-diff-line-num:hover {
+  background-color: color-mix(in srgb, var(--color-blue-950) 40%, transparent);
+}
+
+.git-diff-line--edge > .git-diff-line-num {
+  box-shadow: inset 2px 0 0 var(--color-accent-blue-emphasis);
+}
+
+.git-diff-line--selected > .git-diff-code {
+  box-shadow: inset 0 0 0 1px var(--color-accent-blue-emphasis);
+}
+
 .git-diff-line--has-thread {
   --diff-thread-line-tint: color-mix(in srgb, var(--color-brand) 12%, transparent);
 }
@@ -736,5 +757,10 @@
 
 .git-diff-search-mark--inactive {
   background: var(--diff-search-inactive-bg);
+  color: var(--diff-search-inactive-fg);
+}
+
+.git-diff-code ::highlight(githome-diff-find) {
+  background-color: var(--diff-search-inactive-bg);
   color: var(--diff-search-inactive-fg);
 }

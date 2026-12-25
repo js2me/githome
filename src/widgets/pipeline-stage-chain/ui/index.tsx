@@ -1,5 +1,4 @@
-import { observer } from 'mobx-react-lite';
-import type { CSSProperties } from 'react';
+import { type JSX, Show } from 'solid-js';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import type { PipelineStageSummary } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-summary';
 import { t } from '@/shared/lib/i18n';
@@ -12,10 +11,11 @@ import './styles.css';
 type Segments = ReturnType<
   typeof buildRunStageChain
 >['stages'][number]['segments'];
-
 const stageStyle = (
   segments: Segments,
-): CSSProperties & { '--stage-blend': string } => {
+): JSX.CSSProperties & {
+  '--stage-blend': string;
+} => {
   const total = segments.reduce((sum, segment) => sum + segment.count, 0);
   let offset = 0;
   let blend = '';
@@ -36,7 +36,6 @@ const stageStyle = (
     '--stage-blend': blend,
   };
 };
-
 const describeStatuses = (segments: Segments, showCounts = true) =>
   segments
     .flatMap(({ statuses }) =>
@@ -47,99 +46,129 @@ const describeStatuses = (segments: Segments, showCounts = true) =>
       ),
     )
     .join(', ');
-
 const hasRunningJobs = (segments: Segments) =>
   segments.some(({ tone }) => tone === 'running');
-
 const nodeClass =
   'pipeline-stage-chain-node motion-safe:not-pointer-coarse:data-[running]:after:animate-ping';
-
 interface Props {
   summary: PipelineStageSummary | undefined;
   statusId: string;
   status?: string;
   size?: 's' | 'm';
 }
-
-export const PipelineStageChain = observer(
-  ({ summary, statusId, status, size = 'm' }: Props) => {
-    if (!summary) {
-      return (
-        <span className="pipeline-stage-chain" data-size={size} aria-busy>
-          <span className="sr-only" id={statusId}>
-            {status && `${pipelineStatusLabel(status)} · `}
+export const PipelineStageChain = (props: Props) => {
+  return (
+    <Show
+      when={props.summary && describeChain(props.summary)}
+      keyed
+      fallback={
+        <span
+          class="pipeline-stage-chain"
+          data-size={props.size ?? 'm'}
+          aria-busy="true"
+        >
+          <span class="sr-only" id={props.statusId}>
+            {props.status && `${pipelineStatusLabel(props.status)} · `}
             {t('pipelines.loadingJobs')}
           </span>
-          <span className="pipeline-stage-chain-nodes" aria-hidden>
-            {[1, 2, 3, 4].map((key) => (
-              <span key={key} className="pipeline-stage-chain-node" />
+          <span class="pipeline-stage-chain-nodes" aria-hidden="true">
+            {[1, 2, 3, 4].map((_key) => (
+              <span class="pipeline-stage-chain-node" />
             ))}
           </span>
         </span>
-      );
-    }
-    const { stages, overflow, jobLabel } =
-      'jobs' in summary
-        ? buildRunStageChain(summary.jobs, summary.stageOrder)
-        : buildStageStatusChain(summary.stages);
-    const compact = size === 's';
-    const stageLabels = stages.map(({ name, segments }) => {
-      const statuses = describeStatuses(segments, 'jobs' in summary);
-      return name ? `${name} — ${statuses}` : statuses;
-    });
-    const overflowNames = overflow?.names.filter(Boolean).join(', ');
-    const overflowNumber = overflow ? `+${overflow.names.length}` : null;
-    const overflowLabel = overflow
-      ? `${overflowNumber}${overflowNames ? ` (${overflowNames})` : ''} — ${describeStatuses(overflow.segments)}`
-      : null;
-    const jobDescription =
-      jobLabel && `${jobLabel.name} — ${pipelineStatusLabel(jobLabel.status)}`;
-    const title = (label: string, names: (string | null)[]) =>
-      compact && jobLabel && names.includes(jobLabel.stage)
-        ? `${label}\n${jobDescription}`
-        : label;
-    return (
-      <span className="pipeline-stage-chain" data-size={size}>
-        <span className="sr-only" id={statusId}>
-          {status && `${pipelineStatusLabel(status)} · `}
-          {stageLabels.join(' / ')}
-          {overflowLabel && ` / ${overflowLabel}`}
-          {jobDescription && ` · ${jobDescription}`}
-        </span>
-        <span className="pipeline-stage-chain-nodes" aria-hidden>
-          {stages.map(({ name, segments }, index) => (
-            <span
-              className={nodeClass}
-              key={name ?? ''}
-              data-running={hasRunningJobs(segments) || undefined}
-              title={title(stageLabels[index], [name])}
-              style={stageStyle(segments)}
-            />
-          ))}
-          {overflow && (
-            <span
-              className={`${nodeClass} pipeline-stage-chain-overflow`}
-              data-running={hasRunningJobs(overflow.segments) || undefined}
-              title={
-                overflowLabel ? title(overflowLabel, overflow.names) : undefined
-              }
-              style={stageStyle(overflow.segments)}
-            >
-              <span>{overflowNumber}</span>
+      }
+    >
+      {({
+        stages,
+        overflow,
+        jobLabel,
+        stageLabels,
+        overflowNumber,
+        overflowLabel,
+        jobDescription,
+      }) => {
+        const title = (label: string, names: (string | null)[]) =>
+          props.size === 's' && jobLabel && names.includes(jobLabel.stage)
+            ? `${label}\n${jobDescription}`
+            : label;
+
+        return (
+          <span class="pipeline-stage-chain" data-size={props.size ?? 'm'}>
+            <span class="sr-only" id={props.statusId}>
+              {props.status && `${pipelineStatusLabel(props.status)} · `}
+              {stageLabels.join(' / ')}
+              {overflowLabel && ` / ${overflowLabel}`}
+              {jobDescription && ` · ${jobDescription}`}
             </span>
-          )}
-        </span>
-        {!compact && jobLabel && (
-          <span
-            className="pipeline-stage-chain-job"
-            style={{ color: `var(--compact-stage-${jobLabel.status})` }}
-            title={jobDescription ?? undefined}
-            aria-hidden
-          >
-            {jobLabel.name}
+            <span class="pipeline-stage-chain-nodes" aria-hidden="true">
+              {stages.map(({ name, segments }, index) => (
+                <span
+                  class={nodeClass}
+                  data-running={hasRunningJobs(segments) || undefined}
+                  title={title(stageLabels[index], [name])}
+                  style={stageStyle(segments)}
+                />
+              ))}
+              {overflow && (
+                <span
+                  class={`${nodeClass} pipeline-stage-chain-overflow`}
+                  data-running={hasRunningJobs(overflow.segments) || undefined}
+                  title={
+                    overflowLabel
+                      ? title(overflowLabel, overflow.names)
+                      : undefined
+                  }
+                  style={stageStyle(overflow.segments)}
+                >
+                  <span>{overflowNumber}</span>
+                </span>
+              )}
+            </span>
+            {props.size !== 's' && jobLabel && (
+              <span
+                class="pipeline-stage-chain-job"
+                style={{
+                  color: `var(--compact-stage-${jobLabel.status})`,
+                }}
+                title={jobDescription ?? undefined}
+                aria-hidden="true"
+              >
+                {jobLabel.name}
+              </span>
+            )}
           </span>
-        )}
-      </span>
-    );
-  },
-);
+        );
+      }}
+    </Show>
+  );
+};
+
+function describeChain(summary: PipelineStageSummary) {
+  const { stages, overflow, jobLabel } =
+    'jobs' in summary
+      ? buildRunStageChain(summary.jobs, summary.stageOrder)
+      : buildStageStatusChain(summary.stages);
+
+  const stageLabels = stages.map(({ name, segments }) => {
+    const statuses = describeStatuses(segments, 'jobs' in summary);
+    return name ? `${name} — ${statuses}` : statuses;
+  });
+  const overflowNames = overflow?.names.filter(Boolean).join(', ');
+  const overflowNumber = overflow ? `+${overflow.names.length}` : null;
+  const overflowLabel = overflow
+    ? `${overflowNumber}${overflowNames ? ` (${overflowNames})` : ''} — ${describeStatuses(overflow.segments)}`
+    : null;
+  const jobDescription =
+    jobLabel && `${jobLabel.name} — ${pipelineStatusLabel(jobLabel.status)}`;
+
+  return {
+    stages,
+    overflow,
+    jobLabel,
+    stageLabels,
+    overflowNumber,
+    overflowLabel,
+    jobDescription,
+  };
+}

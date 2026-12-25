@@ -1,8 +1,7 @@
-import type { MouseEvent } from 'react';
-
+import type { ElementEvent } from '@/shared/lib/solid/dom';
 // Map rendered text back to UTF-16 offsets, even when search or word diff
 // splits a single identifier across multiple spans.
-export function symbolAt(event: MouseEvent) {
+export function symbolAt(event: ElementEvent<MouseEvent, Element>) {
   const target = event.target as HTMLElement;
   const code = target.closest<HTMLElement>(
     'code[data-nav-line],code[data-source-line-code]',
@@ -48,5 +47,12 @@ export function symbolAt(event: MouseEvent) {
   const path = old ? parent?.dataset.navOldPath : parent?.dataset.navPath;
   const line = Number(code.dataset.navLine ?? code.dataset.sourceLineCode);
   if (!path || !line) return;
-  return { old, path, line, column: match.index, range, code };
+  return {
+    old,
+    path,
+    line,
+    column: match.index,
+    range,
+    code,
+  };
 }

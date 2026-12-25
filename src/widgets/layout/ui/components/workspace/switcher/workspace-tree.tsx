@@ -1,58 +1,46 @@
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
+import { Match, Switch } from 'solid-js';
 import { isPageTab } from '@/features/workspace-navigation/model/tabs/page-tab';
 import { t } from '@/shared/lib/i18n';
-import type { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
+import { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
 import { WorkspaceItemRow } from './workspace-item-row';
 import { WorkspaceTreeBranch } from './workspace-tree-branch';
 import './workspace-tree.css';
+export const WorkspaceTree = (props: { onClose: () => void }) => {
+  const model = useViewModel(WorkspacePickerVM);
 
-export const WorkspaceTree = observer(
-  ({ model, onClose }: { model: WorkspacePickerVM; onClose: () => void }) => {
-    const { picker } = model;
-    if (picker.isMobile && !model.matchingTabs.length) {
-      return (
-        <p className="py-6 text-center text-fg-muted text-sm" role="status">
+  return (
+    <Switch
+      fallback={
+        <ul class="workspace-tree m-0 flex list-none flex-col gap-1 p-0">
+          {model.treeItems.filter(isPageTab).map((item) => (
+            <WorkspaceItemRow item={item} onClose={props.onClose} />
+          ))}
+          {model.branches.map((branch) => (
+            <WorkspaceTreeBranch branch={branch} onClose={props.onClose} />
+          ))}
+        </ul>
+      }
+    >
+      <Match when={model.picker.isMobile && !model.matchingTabs.length}>
+        <p class="py-6 text-center text-fg-muted text-sm" role="status">
           {t('palette.noResults')}
         </p>
-      );
-    }
-    if (picker.isMobile && !picker.showProjects) {
-      return (
+      </Match>
+      <Match when={model.picker.isMobile && !model.picker.showProjects}>
         <ul
-          className="workspace-tree workspace-tab-list"
+          class="workspace-tree workspace-tab-list"
           aria-label={t('workbench.openTabs')}
         >
           {model.matchingTabs.map(({ item, details }) => (
             <WorkspaceItemRow
-              key={item.id}
               item={item}
               details={details}
-              model={model}
-              onClose={onClose}
+              onClose={props.onClose}
             />
           ))}
         </ul>
-      );
-    }
-    return (
-      <ul className="workspace-tree m-0 flex list-none flex-col gap-1 p-0">
-        {model.treeItems.filter(isPageTab).map((item) => (
-          <WorkspaceItemRow
-            key={item.id}
-            item={item}
-            model={model}
-            onClose={onClose}
-          />
-        ))}
-        {model.branches.map((branch) => (
-          <WorkspaceTreeBranch
-            key={branch.id}
-            branch={branch}
-            model={model}
-            onClose={onClose}
-          />
-        ))}
-      </ul>
-    );
-  },
-);
+      </Match>
+    </Switch>
+  );
+};

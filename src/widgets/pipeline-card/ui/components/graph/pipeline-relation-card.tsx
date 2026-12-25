@@ -1,99 +1,107 @@
-import { ChevronLeft, ChevronRight } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
 import {
   PipelineStatus,
   pipelineStatusLabel,
-} from '@/entities/gitlab-pipelines';
+} from '@/entities/gitlab-pipelines/ui';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
+import { ChevronLeft, ChevronRight } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { PipelineRelationCardVM } from '../../../model/pipeline-relation-card';
 import { PipelineJobAction } from '../jobs/pipeline-job-action';
-
 export const PipelineRelationCard = withPropsViewModel(
   PipelineRelationCardVM,
-  ({ model }) => {
-    const { details, pipeline, name, upstream = false } = model.payload;
-    const href = parseWebUrl(pipeline.web_url)?.href;
-    const canOpen = model.project !== undefined;
-    const action = model.pending ?? model.action;
-    const Chevron = upstream ? ChevronLeft : ChevronRight;
-    const heading =
-      pipeline.name || name || pipeline.project_path || pipeline.ref;
-    const sameProject =
-      (pipeline.project_id != null &&
-        pipeline.project_id === details.projectId) ||
-      (details.projectPath && pipeline.project_path === details.projectPath);
-    const child =
-      !upstream &&
-      (pipeline.source === 'parent_pipeline' ||
-        (pipeline.source == null && sameProject));
+  (props) => {
+    const model = props.model;
+
+    const heading = () =>
+      props.pipeline.name ||
+      props.name ||
+      props.pipeline.project_path ||
+      props.pipeline.ref;
+    const sameProject = () =>
+      (props.pipeline.project_id != null &&
+        props.pipeline.project_id === model.parentViewModel.projectId) ||
+      (model.parentViewModel.projectPath &&
+        props.pipeline.project_path === model.parentViewModel.projectPath);
+    const child = () =>
+      !props.upstream &&
+      (props.pipeline.source === 'parent_pipeline' ||
+        (props.pipeline.source == null && sameProject()));
     const title = (
       <>
-        <PipelineStatus status={pipeline.status} iconOnly compact />
-        <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
-          {heading}
+        <PipelineStatus status={props.pipeline.status} iconOnly compact />
+        <span class="min-w-0 font-semibold [overflow-wrap:anywhere]">
+          {heading()}
         </span>
       </>
     );
-
     return (
-      <li className="pipeline-relation">
-        <div className="pipeline-relation-row">
-          {canOpen ? (
+      <li class="pipeline-relation">
+        <div class="pipeline-relation-row">
+          {model.project !== undefined ? (
             <button
               type="button"
-              className="pipeline-relation-title pipeline-relation-link"
-              aria-label={`${t('pipelines.openPipeline', { v1: pipeline.id })} · ${heading} · ${pipelineStatusLabel(pipeline.status)}`}
-              onClick={() => details.openRelated(pipeline)}
+              class="pipeline-relation-title pipeline-relation-link"
+              aria-label={`${t('pipelines.openPipeline', {
+                v1: props.pipeline.id,
+              })} · ${heading()} · ${pipelineStatusLabel(props.pipeline.status)}`}
+              onClick={() => model.parentViewModel.openRelated(props.pipeline)}
             >
-              {upstream && (
-                <Chevron
+              {props.upstream && (
+                <ChevronLeft
                   className="size-4 shrink-0 text-fg-muted"
-                  aria-hidden
+                  aria-hidden="true"
                 />
               )}
               {title}
-              {!upstream && (
-                <Chevron
+              {!props.upstream && (
+                <ChevronRight
                   className="size-4 shrink-0 text-fg-muted"
-                  aria-hidden
+                  aria-hidden="true"
                 />
               )}
             </button>
           ) : (
-            <div className="pipeline-relation-title">{title}</div>
+            <div class="pipeline-relation-title">{title}</div>
           )}
-          <div className="pipeline-relation-meta">
-            <span>#{pipeline.id}</span>
-            {href && (
-              <CopyButton
-                className="glass-control grid size-7 place-items-center rounded-md"
-                value={href}
-                iconOnly
-              />
-            )}
-            {child && <span>{t('pipelines.childPipeline')}</span>}
-            {action && (
-              <PipelineJobAction
-                action={action}
-                target={{ pipeline: pipeline.id }}
-                busy={Boolean(model.pending)}
-                disabled={Boolean(model.pending)}
-                onRun={() => void model.runAction()}
-              />
-            )}
+          <div class="pipeline-relation-meta">
+            <span>#{props.pipeline.id}</span>
+            <Show when={parseWebUrl(props.pipeline.web_url)?.href}>
+              {(link) => (
+                <CopyButton
+                  className="glass-control grid size-7 place-items-center rounded-md"
+                  value={link()}
+                  iconOnly
+                />
+              )}
+            </Show>
+            {child() && <span>{t('pipelines.childPipeline')}</span>}
+            <Show when={model.pending ?? model.action}>
+              {(jobAction) => (
+                <PipelineJobAction
+                  action={jobAction()}
+                  target={{
+                    pipeline: props.pipeline.id,
+                  }}
+                  busy={Boolean(model.pending)}
+                  disabled={Boolean(model.pending)}
+                  onRun={() => void model.runAction()}
+                />
+              )}
+            </Show>
           </div>
         </div>
-        {!!name && name !== heading && (
-          <p className="truncate text-fg-muted text-xs" title={name}>
-            {name}
+        {!!props.name && props.name !== heading() && (
+          <p class="truncate text-fg-muted text-xs" title={props.name}>
+            {props.name}
           </p>
         )}
         {model.error && (
           <p
             role="alert"
-            className="text-[var(--color-danger-fg)] text-xs [overflow-wrap:anywhere]"
+            class="text-[var(--color-danger-fg)] text-xs [overflow-wrap:anywhere]"
           >
             {model.error}
           </p>

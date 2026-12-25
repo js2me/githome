@@ -1,27 +1,30 @@
-import { Plus } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
 import { ConnectionButton } from '@/features/workspace-navigation/ui/components/accounts/connection-button';
 import type { ForgeProvider } from '@/shared/api/forge/contracts';
 import { t } from '@/shared/lib/i18n';
-import type { LayoutVM } from '../../../model/vm';
+import { bindElement } from '@/shared/lib/solid/dom';
+import { Plus } from '@/shared/lib/solid/icons';
+import { LayoutVM } from '../../../model/vm';
 import { BitbucketConnectionFields } from './bitbucket-connection-fields';
+export const AccountsSettings = () => {
+  const model = useViewModel(LayoutVM);
 
-export const AccountsSettings = observer(({ model }: { model: LayoutVM }) => {
   const settings = model.globals.stores.settings;
-  const session = settings.activeSession;
-
   return (
     <section id="settings-accounts" aria-labelledby="settings-accounts-title">
-      <h3 id="settings-accounts-title" className="mb-4 font-semibold text-lg">
+      <h3 id="settings-accounts-title" class="mb-4 font-semibold text-lg">
         {t('settings.accounts')}
       </h3>
       {settings.connectionOptions.length > 0 && (
-        <div className="mb-5 flex max-h-44 flex-col gap-1 overflow-y-auto border-[var(--glass-border)] border-b pb-4">
+        <div class="mb-5 flex max-h-44 flex-col gap-1 overflow-y-auto border-[var(--glass-border)] border-b pb-4">
           {settings.connectionOptions.map(({ id, label }) => (
             <ConnectionButton
-              key={id}
               placement="list"
-              session={session?.id === id ? session : null}
+              session={
+                settings.activeSession?.id === id
+                  ? settings.activeSession
+                  : null
+              }
               fallbackLabel={label}
               selected={model.draftConnectionId === id}
               onClick={() => model.selectConnection(id)}
@@ -30,10 +33,10 @@ export const AccountsSettings = observer(({ model }: { model: LayoutVM }) => {
           <button
             type="button"
             aria-pressed={!model.draftConnectionId}
-            className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 font-semibold text-[var(--glass-accent)] text-sm hover:bg-[var(--glass-hover)] aria-pressed:bg-[var(--glass-selected)]"
+            class="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 font-semibold text-[var(--glass-accent)] text-sm hover:bg-[var(--glass-hover)] aria-pressed:bg-[var(--glass-selected)]"
             onClick={model.selectNewConnection}
           >
-            <Plus className="size-4" aria-hidden />
+            <Plus className="size-4" aria-hidden="true" />
             {t('connection.newConnection')}
           </button>
         </div>
@@ -44,10 +47,10 @@ export const AccountsSettings = observer(({ model }: { model: LayoutVM }) => {
           model.saveConnection();
         }}
       >
-        <label className="mb-4 grid gap-1.5 font-semibold text-sm">
+        <label class="mb-4 grid gap-1.5 font-semibold text-sm">
           {t('forge.provider')}
           <select
-            className="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
+            class="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
             value={model.draftProvider}
             disabled={Boolean(model.draftConnectionId)}
             onChange={(event) =>
@@ -59,77 +62,74 @@ export const AccountsSettings = observer(({ model }: { model: LayoutVM }) => {
             <option value="bitbucket">Bitbucket Cloud</option>
           </select>
         </label>
-        {model.draftProvider === 'bitbucket' && (
-          <BitbucketConnectionFields model={model} />
-        )}
+        {model.draftProvider === 'bitbucket' && <BitbucketConnectionFields />}
         {model.draftProvider === 'gitlab' && (
-          <label className="mb-4 grid gap-1.5 font-semibold text-sm">
+          <label class="mb-4 grid gap-1.5 font-semibold text-sm">
             {t('connection.gitlabAddress')}
             <input
-              ref={model.connectionUrlInput}
-              className="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
+              ref={(element) =>
+                bindElement(element, () => model.connectionUrlInput)
+              }
+              class="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
               type="text"
               inputMode="url"
-              autoComplete="off"
+              autocomplete="off"
               autoCapitalize="none"
-              spellCheck={false}
+              spellcheck={false}
               placeholder="https://gitlab.com"
               value={model.draftGitlabUrl}
-              onChange={(event) => model.setDraftGitlabUrl(event.target.value)}
+              onInput={(event) => model.setDraftGitlabUrl(event.target.value)}
             />
           </label>
         )}
-        <label className="grid gap-1.5 font-semibold text-sm">
+        <label class="grid gap-1.5 font-semibold text-sm">
           {model.draftProvider === 'bitbucket'
             ? t('forge.apiToken')
             : t('connection.accessToken')}
           <input
-            className="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
+            class="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
             type="password"
-            autoComplete="off"
+            autocomplete="off"
             placeholder={
               model.draftProvider === 'gitlab' ? 'glpat-…' : undefined
             }
             value={model.draftGitToken}
-            onChange={(event) => model.setDraftGitToken(event.target.value)}
+            onInput={(event) => model.setDraftGitToken(event.target.value)}
           />
         </label>
         {model.draftProvider === 'gitlab' && (
           <>
-            <label className="mt-4 grid gap-1.5 font-semibold text-sm">
+            <label class="mt-4 grid gap-1.5 font-semibold text-sm">
               <span>
                 {t('connection.jiraAddress')}{' '}
-                <span className="font-normal text-fg-muted">
+                <span class="font-normal text-fg-muted">
                   {t('connection.optional')}
                 </span>
               </span>
               <input
-                className="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
+                class="glass-input min-w-0 rounded-xl px-3.5 py-2.5 font-normal"
                 type="url"
-                autoComplete="off"
+                autocomplete="off"
                 autoCapitalize="none"
-                spellCheck={false}
+                spellcheck={false}
                 placeholder="https://company.atlassian.net"
                 value={model.draftJiraUrl}
                 aria-invalid={model.isDraftJiraUrlInvalid || undefined}
                 aria-describedby="connection-jira-hint"
-                onChange={(event) => model.setDraftJiraUrl(event.target.value)}
+                onInput={(event) => model.setDraftJiraUrl(event.target.value)}
               />
             </label>
-            <p
-              id="connection-jira-hint"
-              className="mt-1.5 text-fg-muted text-xs"
-            >
+            <p id="connection-jira-hint" class="mt-1.5 text-fg-muted text-xs">
               {model.isDraftJiraUrlInvalid
                 ? t('connection.enterAFullHttpOrHttpsAddress')
                 : t('connection.usedForIssueAndProjectLinksWhen')}
             </p>
           </>
         )}
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+        <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
           {model.draftConnectionId && (
             <button
-              className="glass-control mr-auto rounded-xl px-3 py-2 text-red-700 text-sm dark:text-red-300"
+              class="glass-control mr-auto rounded-xl px-3 py-2 text-red-700 text-sm dark:text-red-300"
               type="button"
               onClick={model.removeConnection}
             >
@@ -137,7 +137,7 @@ export const AccountsSettings = observer(({ model }: { model: LayoutVM }) => {
             </button>
           )}
           <button
-            className="glass-primary rounded-xl px-4 py-2 font-semibold text-sm"
+            class="glass-primary rounded-xl px-4 py-2 font-semibold text-sm"
             type="submit"
             disabled={!model.canSubmitConnection}
           >
@@ -149,4 +149,4 @@ export const AccountsSettings = observer(({ model }: { model: LayoutVM }) => {
       </form>
     </section>
   );
-});
+};

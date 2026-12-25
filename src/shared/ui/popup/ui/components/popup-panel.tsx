@@ -1,51 +1,51 @@
-import type { PointerEventHandler, ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import type { JSX } from 'solid-js';
+import { Portal } from 'solid-js/web';
 import { cn } from '@/shared/lib/cn';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { supportsPopover } from '../../model/position-panel';
 import { usePopupContext } from '../popup-context';
 
 interface PopupPanelProps {
   ariaLabel: string;
   className?: string;
-  children: ReactNode;
+  children: JSX.Element;
   floating?: boolean;
-  onPointerEnter?: PointerEventHandler<HTMLDivElement>;
-  onPointerLeave?: PointerEventHandler<HTMLDivElement>;
+  onPointerEnter?: JSX.EventHandler<HTMLDivElement, PointerEvent>;
+  onPointerLeave?: JSX.EventHandler<HTMLDivElement, PointerEvent>;
 }
-
-export const PopupPanel = ({
-  ariaLabel,
-  className,
-  children,
-  floating = false,
-  onPointerEnter,
-  onPointerLeave,
-}: PopupPanelProps) => {
-  const { isOpen, setPopupRef, setFloatingPanel } = usePopupContext();
-
-  if (!isOpen) {
-    return null;
-  }
-
-  const panel = (
+export const PopupPanel = (props: PopupPanelProps) => {
+  const popup = usePopupContext();
+  const panel = () => (
     <div
-      ref={floating ? setFloatingPanel : setPopupRef}
-      className={cn(
+      ref={(element) =>
+        bindElement(element, () =>
+          props.floating ? popup.setFloatingPanel : popup.setPopupRef,
+        )
+      }
+      class={cn(
         'glass-overlay z-50 rounded-xl p-4',
-        floating
+        props.floating
           ? 'fixed inset-auto m-0 text-inherit'
           : 'absolute top-[calc(100%+6px)]',
-        className,
+        props.className,
       )}
       role="dialog"
-      aria-label={ariaLabel}
-      onPointerEnter={onPointerEnter}
-      onPointerLeave={onPointerLeave}
+      aria-label={props.ariaLabel}
+      onPointerEnter={props.onPointerEnter}
+      onPointerLeave={props.onPointerLeave}
     >
-      {children}
+      {props.children}
     </div>
   );
-  return floating && !supportsPopover
-    ? createPortal(panel, document.body)
-    : panel;
+
+  return (
+    <>
+      {popup.isOpen &&
+        (props.floating && !supportsPopover ? (
+          <Portal mount={document.body}>{panel()}</Portal>
+        ) : (
+          panel()
+        ))}
+    </>
+  );
 };

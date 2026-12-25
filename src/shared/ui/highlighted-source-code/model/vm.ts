@@ -6,29 +6,34 @@ import {
   reaction,
   runInAction,
 } from 'mobx';
-import type { ReactNode, RefCallback } from 'react';
-import { getLanguageFromPath } from '@/shared/lib/syntax-highlight/languages/language-from-path';
-import type { SyntaxToken } from '@/shared/lib/syntax-highlight/shiki-highlighter';
-import { highlightCodeBlockTokens } from '@/shared/lib/syntax-highlight/shiki-highlighter';
+import type { JSX } from 'solid-js';
+import type { ElementRef } from '@/shared/lib/solid/dom';
+import { getLanguageFromPath } from '@/shared/lib/syntax-highlight/languages/supported-languages';
+import {
+  highlightCodeBlockTokens,
+  type SyntaxToken,
+} from '@/shared/lib/syntax-highlight/shiki-highlighter';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { SourceCodeReview } from '../ui/components/review-code';
-
 export interface HighlightedSourceCodePayload {
   filePath: string;
   lineOffset?: number;
   content: string;
-  lineAnnotations?: ReadonlyMap<number, ReactNode>;
-  renderCodeOverlay?: (line: number, text: string) => ReactNode;
-  renderLineActions?: (line: number, text: string) => ReactNode;
+  lineAnnotations?: ReadonlyMap<number, JSX.Element>;
+  renderCodeOverlay?: (line: number, text: string) => JSX.Element;
+  renderLineActions?: (line: number, text: string) => JSX.Element;
   review?: SourceCodeReview;
-  linkedRange?: { start: number; end: number };
-  linkedLineRef?: RefCallback<HTMLDivElement>;
+  linkedRange?: {
+    start: number;
+    end: number;
+  };
+  linkedLineRef?: ElementRef<HTMLDivElement>;
 }
-
 export class HighlightedSourceCodeVM extends VM<HighlightedSourceCodePayload> {
-  @observableRef accessor highlightedLines: SyntaxToken[][] | null = null;
-
-  @computed get lines() {
+  @observableRef
+  accessor highlightedLines: SyntaxToken[][] | null = null;
+  @computed
+  get lines() {
     const { content } = this.payload;
     if (!content) return [];
     const lines = content.split(/\r?\n/);
@@ -36,15 +41,20 @@ export class HighlightedSourceCodeVM extends VM<HighlightedSourceCodePayload> {
     if (lines.at(-1) === '') lines.pop();
     return lines;
   }
-
-  @computed get tokens() {
+  @computed
+  get tokens() {
     return this.highlightedLines?.flatMap((line, index) =>
-      index ? [{ content: '\n' }, ...line] : line,
+      index
+        ? [
+            {
+              content: '\n',
+            },
+            ...line,
+          ]
+        : line,
     );
   }
-
   private highlightGeneration = 0;
-
   willMount() {
     reaction(
       () => ({
@@ -62,16 +72,13 @@ export class HighlightedSourceCodeVM extends VM<HighlightedSourceCodePayload> {
       },
     );
   }
-
   @actionBound
   private async highlight() {
     const generation = ++this.highlightGeneration;
     const { content, filePath } = this.payload;
     const language = getLanguageFromPath(filePath);
-
     this.highlightedLines = null;
     if (!content || !language) return;
-
     try {
       const lines = await highlightCodeBlockTokens(
         content,

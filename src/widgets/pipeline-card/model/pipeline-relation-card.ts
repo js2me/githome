@@ -5,7 +5,6 @@ import { VM } from '@/shared/lib/view-models/vm';
 import type { PipelineDetailsDialogVM } from './details-dialog';
 
 export interface PipelineRelationCardProps {
-  details: PipelineDetailsDialogVM;
   pipeline: GitLabPipelineRelationDC;
   name?: string;
   upstream?: boolean;
@@ -13,12 +12,15 @@ export interface PipelineRelationCardProps {
 
 type RelationAction = 'cancel' | 'retry';
 
-export class PipelineRelationCardVM extends VM<PipelineRelationCardProps> {
+export class PipelineRelationCardVM extends VM<
+  PipelineRelationCardProps,
+  PipelineDetailsDialogVM
+> {
   @observable accessor pending: RelationAction | null = null;
   @observable accessor error: string | null = null;
 
   @computed get project() {
-    return this.payload.details.related.projectFor(this.payload.pipeline);
+    return this.parentViewModel.related.projectFor(this.payload.pipeline);
   }
 
   @computed get action(): RelationAction | null {
@@ -31,7 +33,7 @@ export class PipelineRelationCardVM extends VM<PipelineRelationCardProps> {
 
   @actionBound
   async runAction() {
-    const { details, pipeline } = this.payload;
+    const { pipeline } = this.payload;
     const project = this.project;
     const action = this.action;
     const connection = this.globals.stores.settings.activeConnection;
@@ -46,7 +48,7 @@ export class PipelineRelationCardVM extends VM<PipelineRelationCardProps> {
           ? gitlabApi.cancelPipeline
           : gitlabApi.retryPipeline;
       await send(connection, project, pipeline.id, signal);
-      if (!signal.aborted) await details.refreshGraph();
+      if (!signal.aborted) await this.parentViewModel.refreshGraph();
     } catch (error) {
       if (!signal.aborted)
         runInAction(() => {

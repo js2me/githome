@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import type { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
 import type { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';
 import type { GitDiffProps } from '@/shared/ui/git-diff/model/vm';
@@ -15,19 +15,16 @@ export type CodeReviewDiff = Omit<
   | 'discussionIndex'
   | 'hiddenFileKeys'
 >;
-
 interface FileReview {
   store: ReviewedFiles;
   head: string;
   base: string | null;
   autoReview?: AutoReviewMode;
 }
-
 interface Regions {
-  tree: ReactNode;
-  content: ReactNode;
+  tree: JSX.Element;
+  content: JSX.Element;
 }
-
 export interface CodeReviewProps {
   revision?: string;
   diff?: CodeReviewDiff;
@@ -37,11 +34,11 @@ export interface CodeReviewProps {
   treeNaturalWidthLimit?: number;
   onTreeWidthChange?: (width: number) => void;
   fileTreeState?: ReviewFileTreeState;
-  treeHeaderAction?: ReactNode;
-  treeFooter?: ReactNode;
-  status?: ReactNode;
-  footer?: ReactNode;
+  treeHeaderAction?: JSX.Element;
+  treeFooter?: JSX.Element;
+  status?: JSX.Element;
+  footer?: JSX.Element;
   inlineSearchOnTouch?: boolean;
   fileReview?: FileReview;
-  layout?: (regions: Regions) => ReactNode;
+  layout?: (regions: Regions) => JSX.Element;
 }

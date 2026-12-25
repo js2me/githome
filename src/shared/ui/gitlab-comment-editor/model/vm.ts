@@ -1,11 +1,5 @@
 import { actionBound, computed, observable, runInAction } from 'mobx';
-import type {
-  ChangeEvent,
-  ClipboardEvent,
-  ComponentPropsWithoutRef,
-  ReactNode,
-  RefCallback,
-} from 'react';
+import type { ComponentProps, JSX } from 'solid-js';
 import { createRef } from 'yummies/mobx';
 import { gitlabApi } from '@/shared/api/gitlab';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
@@ -18,19 +12,37 @@ import {
   prefixMarkdownLines,
   wrapMarkdownSelection,
 } from '@/shared/lib/markdown/insert-markdown-at-selection';
+import type {
+  ElementEvent,
+  ElementRef,
+  InputChange,
+} from '@/shared/lib/solid/dom';
 import { VM } from '@/shared/lib/view-models/vm';
 
 type TextareaProps = Omit<
-  ComponentPropsWithoutRef<'textarea'>,
-  'onChange' | 'onInput' | 'onPaste' | 'value' | 'defaultValue'
-> & { value?: string; defaultValue?: string };
-
+  ComponentProps<'textarea'>,
+  | 'onChange'
+  | 'onInput'
+  | 'onPaste'
+  | 'value'
+  | 'defaultValue'
+  | 'style'
+  | 'onKeyDown'
+> & {
+  className?: string;
+  style?: JSX.CSSProperties;
+  onKeyDown?: JSX.EventHandler<HTMLTextAreaElement, KeyboardEvent>;
+  value?: string;
+  defaultValue?: string;
+};
 interface EditorOptions {
-  inputRef?: { readonly current: HTMLTextAreaElement | null };
-  onTextareaRef?: RefCallback<HTMLTextAreaElement>;
+  inputRef?: {
+    readonly current: HTMLTextAreaElement | null;
+  };
+  onTextareaRef?: ElementRef<HTMLTextAreaElement>;
   onChange?: (value: string) => void;
   onInput?: () => void;
-  onPaste?: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
+  onPaste?: (event: ElementEvent<ClipboardEvent, HTMLTextAreaElement>) => void;
   onSubmitShortcut?: () => void;
   projectId?: number | null;
   wrapperClassName?: string;
@@ -40,16 +52,13 @@ interface EditorOptions {
     accept: string;
     onSelect: (files: File[]) => void;
   };
-  footer?: ReactNode;
+  footer?: JSX.Element;
 }
-
 export type GitlabCommentEditorProps = TextareaProps & EditorOptions;
-
 interface EditorPayload extends EditorOptions {
   connection: GitLabConnection | null;
   textareaProps: TextareaProps;
 }
-
 const markdownCommands = {
   bold: (selection: MarkdownSelection) =>
     wrapMarkdownSelection(selection, '**', '**'),
@@ -64,26 +73,23 @@ const markdownCommands = {
   orderedList: (selection: MarkdownSelection) =>
     prefixMarkdownLines(selection, '1. '),
 };
-
 export class GitlabCommentEditorVM extends VM<EditorPayload> {
   private readonly internalTextarea = createRef<HTMLTextAreaElement>();
   readonly fileInput = createRef<HTMLInputElement>();
-  @observable accessor isUploadingImage = false;
-  @observable private accessor uploadErrorValue: Error | null = null;
-
+  @observable
+  accessor isUploadingImage = false;
+  @observable
+  private accessor uploadErrorValue: Error | null = null;
   get uploadError() {
     return this.uploadErrorValue?.message ?? null;
   }
-
   get textareaRef() {
     return this.payload.inputRef ?? this.internalTextarea;
   }
-
   @computed
   get toolbarDisabled() {
     return this.payload.textareaProps.disabled || this.isUploadingImage;
   }
-
   @computed
   get canUploadImage() {
     return (
@@ -92,17 +98,14 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
       !!this.payload.projectId
     );
   }
-
   private notifyValueChange(value: string) {
     this.payload.onChange?.(value);
     this.payload.onInput?.();
   }
-
   @actionBound
-  changeText(event: ChangeEvent<HTMLTextAreaElement>) {
+  changeText(event: InputChange<HTMLTextAreaElement>) {
     this.notifyValueChange(event.currentTarget.value);
   }
-
   private applySelection(
     textarea: HTMLTextAreaElement,
     result: MarkdownSelection,
@@ -113,14 +116,12 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
     this.notifyValueChange(result.value);
     if (focus) textarea.focus();
   }
-
   @actionBound
   formatSelection(command: keyof typeof markdownCommands) {
     const textarea = this.textareaRef.current;
     if (!textarea || this.toolbarDisabled) return;
     this.applySelection(textarea, markdownCommands[command](textarea), true);
   }
-
   @actionBound
   openFilePicker() {
     if (
@@ -130,9 +131,8 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
     )
       this.fileInput.current?.click();
   }
-
   @actionBound
-  selectAttachment(event: ChangeEvent<HTMLInputElement>) {
+  selectAttachment(event: InputChange<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = '';
     if (!files.length) return;
@@ -140,13 +140,13 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
     if (localAttachments) localAttachments.onSelect(files);
     else if (this.canUploadImage) void this.uploadImage(files[0], 'picker');
   }
-
   @actionBound
-  paste(event: ClipboardEvent<HTMLTextAreaElement>) {
+  paste(event: ElementEvent<ClipboardEvent, HTMLTextAreaElement>) {
     this.payload.onPaste?.(event);
     if (event.defaultPrevented) return;
     const { localAttachments } = this.payload;
     if (localAttachments) {
+      if (!event.clipboardData) return;
       const files = Array.from(event.clipboardData.files);
       if (!files.length) {
         for (const item of event.clipboardData.items) {
@@ -170,12 +170,10 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
       }
     }
   }
-
   private async uploadImage(image: File, source: 'picker' | 'clipboard') {
     const textarea = this.textareaRef.current;
     const { connection, projectId } = this.payload;
     if (!textarea || !connection || !projectId) return;
-
     const { selectionStart, selectionEnd } = textarea;
     const signal = this.unmountSignal;
     const fromPicker = source === 'picker';
@@ -183,13 +181,11 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
       this.isUploadingImage = true;
       this.uploadErrorValue = null;
     }
-
     const isCurrent = () =>
       !signal.aborted &&
       this.textareaRef.current === textarea &&
       this.payload.projectId === projectId &&
       this.payload.connection === connection;
-
     try {
       const upload = await gitlabApi.uploadProjectMarkdown(
         connection,
@@ -199,7 +195,11 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
       );
       if (isCurrent()) {
         const result = insertMarkdownAtSelection(
-          { value: textarea.value, selectionStart, selectionEnd },
+          {
+            value: textarea.value,
+            selectionStart,
+            selectionEnd,
+          },
           upload.markdown,
         );
         this.applySelection(textarea, result, fromPicker);

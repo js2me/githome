@@ -64,14 +64,8 @@ export class GitlabProjectsList {
     });
   }
 
-  @computed
-  get tabs() {
-    return PROJECT_LIST_TABS.map(({ id, labelKey }) => ({
-      id,
-      label: t(labelKey),
-      count: this.countQueries[id].data?.total ?? null,
-      isActive: this.activeTab === id,
-    }));
+  getTabCount(id: ProjectListTab) {
+    return this.countQueries[id].data?.total;
   }
 
   @computed
@@ -154,5 +148,3 @@ export class GitlabProjectsList {
     void this.projectsQuery.fetchNextPage();
   }
 }
-
-export type { ProjectListTab };

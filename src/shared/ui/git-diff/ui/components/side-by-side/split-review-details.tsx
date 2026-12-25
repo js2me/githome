@@ -1,33 +1,42 @@
-import { observer } from 'mobx-react-lite';
+import { createMemo } from 'solid-js';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import type { SplitReviewLine } from '../../../model/side-by-side/review-rows';
 import { DiffRowFrame } from '../virtual-diff-body/diff-row-frame';
-
-export const SplitReviewDetails = observer(
-  ({ file, line }: { file: FileGitDiff; line: SplitReviewLine }) => {
-    const { index, row, threads } = line;
-    const form = file.rows.commentForm;
-    const ai = file.ai;
-    const showAi = row.lineKey && ai?.lineAnchor?.endKey === row.lineKey;
-    const showLineExtras = showAi || form?.index === index;
-    const visibleThreads = threads.filter(
+export const SplitReviewDetails = (props: {
+  file: FileGitDiff;
+  line: SplitReviewLine;
+}) => {
+  const showAi = () =>
+    props.line.row.lineKey &&
+    props.file.ai?.lineAnchor?.endKey === props.line.row.lineKey;
+  const showLineExtras = () =>
+    showAi() || props.file.rows.commentForm?.index === props.line.index;
+  const visibleThreads = createMemo(() =>
+    props.line.threads.filter(
       (thread) =>
-        file.rows.isThreadExpanded(thread.row.thread) ||
-        form?.index === thread.index,
-    );
-    if (!showLineExtras && !visibleThreads.length) return null;
-
-    return (
-      <tr>
-        <td colSpan={2}>
-          {showLineExtras && (
-            <DiffRowFrame file={file} row={row} index={index} hideRow />
-          )}
-          {visibleThreads.map((thread) => (
-            <DiffRowFrame key={thread.row.id} file={file} {...thread} />
-          ))}
-        </td>
-      </tr>
-    );
-  },
-);
+        props.file.rows.isThreadExpanded(thread.row.thread) ||
+        props.file.rows.commentForm?.index === thread.index,
+    ),
+  );
+  return (
+    <>
+      {(showLineExtras() || visibleThreads().length > 0) && (
+        <tr>
+          <td colSpan={2}>
+            {showLineExtras() && (
+              <DiffRowFrame
+                file={props.file}
+                row={props.line.row}
+                index={props.line.index}
+                hideRow
+              />
+            )}
+            {visibleThreads().map((thread) => (
+              <DiffRowFrame file={props.file} {...thread} />
+            ))}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+};

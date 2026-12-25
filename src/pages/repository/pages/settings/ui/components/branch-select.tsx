@@ -1,30 +1,36 @@
-import { Check, ChevronDown, CodeFork, Magnifier } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
+import { bindElement } from '@/shared/lib/solid/dom';
+import {
+  Check,
+  ChevronDown,
+  CodeFork,
+  Magnifier,
+} from '@/shared/lib/solid/icons';
 import { Popup } from '@/shared/ui/popup/ui';
-import type { SettingsVM } from '../../model/vm';
+import { SettingsVM } from '../../model/vm';
+export const BranchSelect = () => {
+  const model = useViewModel(SettingsVM);
 
-export const BranchSelect = observer(({ model }: { model: SettingsVM }) => {
-  const { branches, draft } = model;
-  const open = model.picker === 'branch';
+  const open = () => model.picker === 'branch';
   return (
-    <Popup isOpen={open} onClose={model.closePicker} className="min-w-0">
+    <Popup isOpen={open()} onClose={model.closePicker} className="min-w-0">
       <Popup.Trigger>
         {(ref) => (
           <button
             type="button"
-            ref={ref}
-            className="glass-control flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start"
+            ref={(element) => bindElement(element, () => ref)}
+            class="glass-control flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start"
             aria-labelledby="protected-branch-label branch-value"
-            aria-expanded={open}
+            aria-expanded={open()}
             aria-haspopup="dialog"
             onClick={() => model.togglePicker('branch')}
           >
-            <CodeFork aria-hidden className="shrink-0" />
-            <span id="branch-value" className="min-w-0 flex-1 truncate">
-              {draft?.name || t('protection.choose')}
+            <CodeFork aria-hidden="true" className="shrink-0" />
+            <span id="branch-value" class="min-w-0 flex-1 truncate">
+              {model.draft?.name || t('protection.choose')}
             </span>
-            <ChevronDown aria-hidden />
+            <ChevronDown aria-hidden="true" />
           </button>
         )}
       </Popup.Trigger>
@@ -33,19 +39,19 @@ export const BranchSelect = observer(({ model }: { model: SettingsVM }) => {
         ariaLabel={t('files.branch')}
         className="flex w-[26rem] flex-col overflow-auto p-2! [--popup-max-height:22rem]"
       >
-        <div className="relative mb-1">
+        <div class="relative mb-1">
           <Magnifier
-            aria-hidden
+            aria-hidden="true"
             className="absolute start-2.5 top-2.5 text-fg-muted"
           />
           <input
             type="search"
-            className="glass-input w-full rounded-lg py-2 ps-8 pe-2 text-sm"
-            ref={model.focusInput}
+            class="glass-input w-full rounded-lg py-2 ps-8 pe-2 text-sm"
+            ref={(element) => bindElement(element, () => model.focusInput)}
             value={model.search}
             placeholder={t('protection.search')}
             aria-label={t('protection.search')}
-            onChange={(e) => model.filter(e.currentTarget.value)}
+            onInput={(e) => model.filter(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown' || e.key === 'Enter') {
                 e.preventDefault();
@@ -58,32 +64,34 @@ export const BranchSelect = observer(({ model }: { model: SettingsVM }) => {
             }}
           />
         </div>
-        {branches.error ? (
+        {model.branches.error ? (
           <button
             type="button"
-            className="glass-control rounded-lg p-2"
-            onClick={() => void branches.refetch()}
+            class="glass-control rounded-lg p-2"
+            onClick={() => void model.branches.refetch()}
           >
-            {String(branches.error)} · {t('common.retry')}
+            {String(model.branches.error)} · {t('common.retry')}
           </button>
-        ) : branches.isLoading ? (
-          <p className="p-2">{t('common.loading')}</p>
+        ) : model.branches.isLoading ? (
+          <p class="p-2">{t('common.loading')}</p>
         ) : !model.choices.length ? (
-          <p className="p-2 text-fg-muted">{t('files.noBranchesFound')}</p>
+          <p class="p-2 text-fg-muted">{t('files.noBranchesFound')}</p>
         ) : (
-          <div className="min-h-0 overflow-y-auto overscroll-contain">
+          <div class="min-h-0 overflow-y-auto overscroll-contain">
             {model.choices.map((name) => (
               <button
                 type="button"
-                key={name}
                 data-branch={name}
-                aria-pressed={draft?.name === name}
-                className="flex w-full items-center gap-2 rounded-lg p-2 text-start text-sm hover:bg-[var(--glass-hover)]"
+                aria-pressed={model.draft?.name === name}
+                class="flex w-full items-center gap-2 rounded-lg p-2 text-start text-sm hover:bg-[var(--glass-hover)]"
                 onClick={() => model.chooseBranch(name)}
               >
-                <CodeFork className="shrink-0 text-fg-muted" aria-hidden />
-                <span className="flex-1 break-all">{name}</span>
-                {draft?.name === name && <Check aria-hidden />}
+                <CodeFork
+                  className="shrink-0 text-fg-muted"
+                  aria-hidden="true"
+                />
+                <span class="flex-1 break-all">{name}</span>
+                {model.draft?.name === name && <Check aria-hidden="true" />}
               </button>
             ))}
           </div>
@@ -91,4 +99,4 @@ export const BranchSelect = observer(({ model }: { model: SettingsVM }) => {
       </Popup.Panel>
     </Popup>
   );
-});
+};

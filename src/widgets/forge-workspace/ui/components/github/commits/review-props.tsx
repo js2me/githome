@@ -6,7 +6,6 @@ import { ForgeQueryStatus } from '../../query-status';
 
 const ignore = () => {};
 const reject = async () => false;
-
 export function getGithubCommitProps(
   model: GithubReviewCommits,
 ): CodeReviewProps {
@@ -20,11 +19,11 @@ export function getGithubCommitProps(
         <ForgeQueryStatus query={changes} />
         {missing && <p role="alert">{t('workbench.commitUnavailable')}</p>}
         {selected && (
-          <div className="min-w-0">
-            <h2 className="font-semibold">
+          <div class="min-w-0">
+            <h2 class="font-semibold">
               {selected.commit.message.split('\n', 1)[0]}
             </h2>
-            <p className="text-fg-muted text-xs">
+            <p class="text-fg-muted text-xs">
               {selected.commit.author?.name} ·{' '}
               <CommitFilesLink
                 sha={selected.sha}

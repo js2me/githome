@@ -1,7 +1,9 @@
-import { ChevronDown } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createMemo, Show, splitProps } from 'solid-js';
 import { canToggleDiscussionResolution } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
+import { bindElement } from '@/shared/lib/solid/dom';
+import { ChevronDown } from '@/shared/lib/solid/icons';
 import { DiffThreadVersionHint } from '@/shared/ui/git-diff/ui/components/diff-rows/discussions/diff-thread-version-hint';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button/ui';
@@ -15,223 +17,248 @@ import { AuthorAvatar } from './author-avatar';
 import { DiscussionNote } from './discussion-note';
 import { DiscussionReply } from './discussion-reply';
 import { DiscussionSystemEvent } from './discussion-system-event';
-
 export const DiscussionThread = withPropsViewModel(
   DiscussionThreadVM,
-  ({ model }) => {
-    const {
-      discussion,
-      scrollTarget: _scrollTarget,
-      mergeRequestUrl,
-      getNoteVersionHint,
-      getDiffContext,
-      onOpenFile,
-      onResolveDiscussion,
-      resolvingDiscussionId,
-      onReplyDiscussion,
-      replyingDiscussionId,
-      replyErrorDiscussionId,
-      replyError,
-      onClearReplyError,
-      ...noteProps
-    } = model.payload;
-    const [firstNote, ...replies] = discussion.notes;
-    if (!firstNote) return null;
-    const { markdownScope } = noteProps;
-    if (firstNote.system && !replies.length) {
-      return (
-        <>
-          <div className="mr-discussion-rail-avatar" aria-hidden>
-            <AuthorAvatar note={firstNote} />
-          </div>
-          <DiscussionSystemEvent
-            note={firstNote}
-            markdownScope={markdownScope}
-          />
-        </>
-      );
-    }
+  (props) => {
+    const model = props.model;
+    const id = props.discussion.id;
+    const [, noteProps] = splitProps(props, [
+      'model',
+      'discussion',
+      'scrollTarget',
+      'mergeRequestUrl',
+      'getNoteVersionHint',
+      'getDiffContext',
+      'onOpenFile',
+      'onResolveDiscussion',
+      'resolvingDiscussionId',
+      'onReplyDiscussion',
+      'replyingDiscussionId',
+      'replyErrorDiscussionId',
+      'replyError',
+      'onClearReplyError',
+    ]);
 
-    const { resolved, expanded } = model;
-    const position = getDiscussionPosition(discussion);
-    const threaded =
-      Boolean(position) || (!discussion.individual_note && !firstNote.system);
-    const compact = threaded && resolved && !expanded;
-    const expandAction = compact ? (
-      <button
-        ref={model.setToggleRef}
-        className="mr-discussion-preview-toggle mr-discussion-toggle"
-        type="button"
-        aria-expanded={false}
-        onClick={model.toggle}
-      >
-        <ChevronDown className="size-3.5 shrink-0" aria-hidden />
-        {t('review.expandDescription')}
-      </button>
-    ) : null;
-    const canResolve = canToggleDiscussionResolution(discussion);
-    const canReply =
-      threaded && !discussion.individual_note && onReplyDiscussion;
-    const resolveAction = canResolve ? (
-      <ThreadResolutionButton
-        className="ms-auto mr-discussion-footer-action"
-        resolved={resolved}
-        pending={resolvingDiscussionId === discussion.id}
-        disabled={replyingDiscussionId === discussion.id}
-        onClick={() => onResolveDiscussion(discussion.id, !resolved)}
-      />
-    ) : null;
-
-    return (
-      <>
-        <div className="mr-discussion-rail-avatar">
-          <AuthorAvatar note={firstNote} />
-        </div>
-        <article
-          className="mr-discussion-thread"
-          data-system={firstNote.system || undefined}
+    const position = createMemo(() => getDiscussionPosition(props.discussion));
+    const threaded = () =>
+      Boolean(position()) ||
+      (!props.discussion.individual_note && !props.discussion.notes[0]?.system);
+    const compact = () => threaded() && model.resolved && !model.expanded;
+    const canResolve = createMemo(() =>
+      canToggleDiscussionResolution(props.discussion),
+    );
+    const canReply = () =>
+      threaded() &&
+      !props.discussion.individual_note &&
+      props.onReplyDiscussion;
+    const expandAction = () =>
+      compact() ? (
+        <button
+          ref={(element) => bindElement(element, () => model.setToggleRef)}
+          class="mr-discussion-preview-toggle mr-discussion-toggle"
+          type="button"
+          aria-expanded={false}
+          onClick={model.toggle}
         >
-          {threaded && (
-            <header className="mr-discussion-thread-heading">
-              <div className="mr-discussion-thread-summary">
-                <GitlabUserPopover
-                  className="font-semibold text-fg-default [&:is(button)]:text-fg-link"
-                  user={firstNote.author}
-                >
-                  {firstNote.author?.name ||
-                    firstNote.author?.username ||
-                    t('review.unknown')}
-                </GitlabUserPopover>
-                <span>
-                  {t(
-                    position
-                      ? 'discussion.startedOnFile'
-                      : 'discussion.startedThread',
-                  )}
-                </span>
-                <time dateTime={firstNote.created_at}>
-                  {formatDiscussionDate(firstNote.created_at)}
-                </time>
-              </div>
-              {resolved && (
-                <span className="mr-discussion-resolved">
-                  {t('review.threadResolved')}
-                </span>
-              )}
-              {!compact && (
-                <button
-                  ref={model.setToggleRef}
-                  className="mr-discussion-toggle"
-                  type="button"
-                  aria-expanded={expanded}
-                  onClick={model.toggle}
-                >
-                  <ChevronDown className="size-3.5 shrink-0" aria-hidden />
-                  {t(expanded ? 'diff.collapseThread' : 'diff.expandThread')}
-                </button>
-              )}
-            </header>
-          )}
-
-          {position && (
-            <DiscussionDiffCard
-              position={position}
-              avatar={{
-                thread: { notes: discussion.notes, resolved },
-                expanded,
-                onClick: model.toggleFromLine,
-              }}
-              threadUrl={
-                mergeRequestUrl
-                  ? `${mergeRequestUrl.split('#')[0]}#note_${firstNote.id}`
-                  : undefined
-              }
-              getDiffContext={getDiffContext}
-              onOpenFile={onOpenFile}
-              expandAction={expandAction}
-            />
-          )}
-          {!position && expandAction && (
-            <div className="mr-discussion-preview">{expandAction}</div>
-          )}
-
-          {(!threaded || expanded) && (
-            <>
-              {firstNote.system ? (
+          <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+          {t('review.expandDescription')}
+        </button>
+      ) : null;
+    const resolveAction = () =>
+      canResolve() && (
+        <ThreadResolutionButton
+          className="ms-auto mr-discussion-footer-action"
+          resolved={model.resolved}
+          pending={props.resolvingDiscussionId === id}
+          disabled={props.replyingDiscussionId === id}
+          onClick={() => props.onResolveDiscussion(id, !model.resolved)}
+        />
+      );
+    const singleEvent = () =>
+      props.discussion.notes.length === 1 && props.discussion.notes[0].system;
+    return (
+      <Show when={props.discussion.notes[0]}>
+        {(note) => (
+          <>
+            <div
+              class="mr-discussion-rail-avatar"
+              aria-hidden={singleEvent() || undefined}
+            >
+              <AuthorAvatar note={note()} />
+            </div>
+            <Show
+              when={!singleEvent()}
+              fallback={
                 <DiscussionSystemEvent
-                  note={firstNote}
-                  markdownScope={markdownScope}
+                  note={note()}
+                  markdownScope={props.markdownScope}
                 />
-              ) : (
-                <DiscussionNote
-                  key={firstNote.id}
-                  {...noteProps}
-                  note={firstNote}
-                  discussionId={discussion.id}
-                  showAvatar={false}
-                />
-              )}
-              {replies.length > 0 && (
-                <div className="mr-discussion-replies">
-                  {replies.map((note) => {
-                    const hint = position && getNoteVersionHint(note, position);
-                    return hint ? (
-                      <div
-                        className="mr-discussion-version-note"
-                        data-mr-note-id={note.id}
-                        key={note.id}
+              }
+            >
+              <article
+                class="mr-discussion-thread"
+                data-system={note().system || undefined}
+              >
+                {threaded() && (
+                  <header class="mr-discussion-thread-heading">
+                    <div class="mr-discussion-thread-summary">
+                      <GitlabUserPopover
+                        className="font-semibold text-fg-default [&:is(button)]:text-fg-link"
+                        user={note().author}
                       >
-                        <DiffThreadVersionHint {...hint} />
-                      </div>
-                    ) : note.system ? (
+                        {note().author?.name ||
+                          note().author?.username ||
+                          t('review.unknown')}
+                      </GitlabUserPopover>
+                      <span>
+                        {t(
+                          position()
+                            ? 'discussion.startedOnFile'
+                            : 'discussion.startedThread',
+                        )}
+                      </span>
+                      <time dateTime={note().created_at}>
+                        {formatDiscussionDate(note().created_at)}
+                      </time>
+                    </div>
+                    {model.resolved && (
+                      <span class="mr-discussion-resolved">
+                        {t('review.threadResolved')}
+                      </span>
+                    )}
+                    {!compact() && (
+                      <button
+                        ref={(element) =>
+                          bindElement(element, () => model.setToggleRef)
+                        }
+                        class="mr-discussion-toggle"
+                        type="button"
+                        aria-expanded={model.expanded}
+                        onClick={model.toggle}
+                      >
+                        <ChevronDown
+                          className="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        {t(
+                          model.expanded
+                            ? 'diff.collapseThread'
+                            : 'diff.expandThread',
+                        )}
+                      </button>
+                    )}
+                  </header>
+                )}
+
+                <Show when={position()}>
+                  {(anchor) => (
+                    <DiscussionDiffCard
+                      position={anchor()}
+                      avatar={{
+                        thread: {
+                          notes: props.discussion.notes,
+                          resolved: model.resolved,
+                        },
+                        expanded: model.expanded,
+                        onClick: model.toggleFromLine,
+                      }}
+                      threadUrl={
+                        props.mergeRequestUrl
+                          ? `${props.mergeRequestUrl.split('#')[0]}#note_${note().id}`
+                          : undefined
+                      }
+                      getDiffContext={props.getDiffContext}
+                      onOpenFile={props.onOpenFile}
+                      expandAction={expandAction()}
+                    />
+                  )}
+                </Show>
+                {!position() && compact() && (
+                  <div class="mr-discussion-preview">{expandAction()}</div>
+                )}
+
+                {(!threaded() || model.expanded) && (
+                  <>
+                    {note().system ? (
                       <DiscussionSystemEvent
-                        key={note.id}
-                        note={note}
-                        markdownScope={markdownScope}
+                        note={note()}
+                        markdownScope={noteProps.markdownScope}
                       />
                     ) : (
                       <DiscussionNote
-                        key={note.id}
                         {...noteProps}
-                        note={note}
-                        discussionId={discussion.id}
-                        showAvatar
+                        note={note()}
+                        discussionId={id}
+                        showAvatar={false}
                       />
-                    );
-                  })}
-                </div>
-              )}
-              {(canReply || canResolve) && (
-                <footer className="mr-discussion-footer">
-                  {canReply ? (
-                    <DiscussionReply
-                      projectId={noteProps.markdownScope.projectId}
-                      isSubmitting={replyingDiscussionId === discussion.id}
-                      submitBlocked={
-                        Boolean(replyingDiscussionId) ||
-                        resolvingDiscussionId === discussion.id
-                      }
-                      error={
-                        replyErrorDiscussionId === discussion.id
-                          ? replyError
-                          : null
-                      }
-                      onSubmit={(body) => canReply(discussion.id, body)}
-                      onClearError={() => {
-                        if (replyErrorDiscussionId === discussion.id)
-                          onClearReplyError();
-                      }}
-                      secondaryAction={resolveAction}
-                    />
-                  ) : (
-                    resolveAction
-                  )}
-                </footer>
-              )}
-            </>
-          )}
-        </article>
-      </>
+                    )}
+                    {props.discussion.notes.length > 1 && (
+                      <div class="mr-discussion-replies">
+                        {props.discussion.notes.slice(1).map((note) => {
+                          const anchor = position();
+                          const hint =
+                            anchor && props.getNoteVersionHint(note, anchor);
+                          return hint ? (
+                            <div
+                              class="mr-discussion-version-note"
+                              data-mr-note-id={note.id}
+                            >
+                              <DiffThreadVersionHint {...hint} />
+                            </div>
+                          ) : note.system ? (
+                            <DiscussionSystemEvent
+                              note={note}
+                              markdownScope={noteProps.markdownScope}
+                            />
+                          ) : (
+                            <DiscussionNote
+                              {...noteProps}
+                              note={note}
+                              discussionId={id}
+                              showAvatar
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                    {(canReply() || canResolve()) && (
+                      <footer class="mr-discussion-footer">
+                        <Show
+                          when={canReply()}
+                          keyed
+                          fallback={resolveAction()}
+                        >
+                          {(reply) => (
+                            <DiscussionReply
+                              projectId={noteProps.markdownScope.projectId}
+                              isSubmitting={props.replyingDiscussionId === id}
+                              submitBlocked={
+                                Boolean(props.replyingDiscussionId) ||
+                                props.resolvingDiscussionId === id
+                              }
+                              error={
+                                props.replyErrorDiscussionId === id
+                                  ? props.replyError
+                                  : null
+                              }
+                              onSubmit={(body) => reply(id, body)}
+                              onClearError={() => {
+                                if (props.replyErrorDiscussionId === id)
+                                  props.onClearReplyError();
+                              }}
+                              secondaryAction={resolveAction()}
+                            />
+                          )}
+                        </Show>
+                      </footer>
+                    )}
+                  </>
+                )}
+              </article>
+            </Show>
+          </>
+        )}
+      </Show>
     );
   },
 );

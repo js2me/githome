@@ -1,25 +1,44 @@
-import { observer } from 'mobx-react-lite';
-import { useViewModel } from 'mobx-view-model-react';
+import { useViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
+import { isResourceId } from '@/features/workspace-navigation/model/links/project-resource';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../../model/vm';
 import { IssueDetail } from './detail/issue-detail';
 import '../issues.css';
-
-export const IssuePage = observer(function IssuePage() {
+export function IssuePage() {
   const { globals: workspace } = useViewModel<RepositoryPageVM>();
-  const connection = workspace.stores.settings.activeConnection;
-  const projectId = Number(workspace.routes.issue.params?.projectId);
-  const issueIid = Number(workspace.routes.issue.params?.issueIid);
-  if (!connection)
-    return <StatusMessage>{t('common.connectToGitlab')}</StatusMessage>;
-  if (![projectId, issueIid].every((id) => Number.isSafeInteger(id) && id > 0))
-    return <StatusMessage error>{t('issues.invalidTarget')}</StatusMessage>;
+
+  const projectId = () => Number(workspace.routes.issue.params?.projectId);
+  const issueIid = () => Number(workspace.routes.issue.params?.issueIid);
   return (
-    <IssueDetail
-      key={`${connection.id}/${projectId}/${issueIid}`}
-      scope={{ workspace, connection, projectId }}
-      iid={issueIid}
-    />
+    <Show
+      when={workspace.stores.settings.activeConnection}
+      keyed
+      fallback={<StatusMessage>{t('common.connectToGitlab')}</StatusMessage>}
+    >
+      {(connection) => (
+        <Show
+          when={
+            isResourceId(projectId()) &&
+            isResourceId(issueIid()) &&
+            `${projectId()}/${issueIid()}`
+          }
+          keyed
+          fallback={
+            <StatusMessage error>{t('issues.invalidTarget')}</StatusMessage>
+          }
+        >
+          <IssueDetail
+            scope={{
+              workspace,
+              connection,
+              projectId: projectId(),
+            }}
+            iid={issueIid()}
+          />
+        </Show>
+      )}
+    </Show>
   );
-});
+}

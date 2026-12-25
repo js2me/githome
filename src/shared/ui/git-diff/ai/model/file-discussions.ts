@@ -35,12 +35,8 @@ export class FileAiDiscussions {
     return this.lineAnchor ? this.review.activeThread : undefined;
   }
 
-  @computed private get lineThreads() {
+  @computed get lineThreads() {
     return this.review.lineThreadsByFile.get(this.file.fileKey);
-  }
-
-  getLineThread(lineKey: string) {
-    return this.lineThreads?.get(lineKey);
   }
 
   @actionBound toggleFile() {
@@ -51,7 +47,7 @@ export class FileAiDiscussions {
     const existing =
       this.lineAnchor?.endKey === lineKey
         ? this.lineThread
-        : this.getLineThread(lineKey);
+        : this.lineThreads?.get(lineKey);
     if (existing) {
       this.review.toggleThread(existing);
       return;

@@ -1,37 +1,30 @@
-import { Link } from 'mobx-route/react';
-import type { CSSProperties } from 'react';
+import { useViewModel } from 'mobx-view-model-solid';
+import type { JSX } from 'solid-js';
 import type { GroupContents } from '@/shared/api/gitlab/endpoints/groups/get-group-overview';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
-import type { GroupPageVM } from '../../model/vm';
+import { Link } from '@/shared/ui/route-link/ui';
+import { GroupPageVM } from '../../model/vm';
 import { GroupTreeBranch } from './group-tree-branch';
 import { GroupTreeDetails } from './group-tree-details';
+export function GroupTree(props: { contents: GroupContents; depth?: number }) {
+  const tree = useViewModel(GroupPageVM);
 
-export function GroupTree({
-  contents,
-  tree,
-  depth = 0,
-}: {
-  contents: GroupContents;
-  tree: GroupPageVM;
-  depth?: number;
-}) {
   return (
     <ul
-      className="group-tree"
-      style={{ '--group-depth': Math.min(depth, 8) } as CSSProperties}
+      class="group-tree"
+      style={
+        {
+          '--group-depth': Math.min(props.depth ?? 0, 8),
+        } as JSX.CSSProperties
+      }
     >
-      {contents.subgroups.map((group) => (
-        <GroupTreeBranch
-          key={`group-${group.id}`}
-          group={group}
-          depth={depth}
-          tree={tree}
-        />
+      {props.contents.subgroups.map((group) => (
+        <GroupTreeBranch group={group} depth={props.depth ?? 0} />
       ))}
-      {contents.projects.map((project) => (
-        <li key={`project-${project.id}`} className="group-tree-row">
-          <div className="group-tree-name">
-            <span className="group-tree-toggle-spacer" aria-hidden />
+      {props.contents.projects.map((project) => (
+        <li class="group-tree-row">
+          <div class="group-tree-name">
+            <span class="group-tree-toggle-spacer" aria-hidden="true" />
             <Link
               className="group-tree-link"
               href={tree.globals.routes.repository.createUrl({
@@ -45,7 +38,7 @@ export function GroupTree({
                 avatarUrl={project.avatar_url}
                 name={project.name}
               />
-              <span className="truncate">{project.name}</span>
+              <span class="truncate">{project.name}</span>
             </Link>
           </div>
           <GroupTreeDetails item={project} />

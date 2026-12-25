@@ -1,17 +1,9 @@
-import { ArrowRight, ChevronDown, CodeCommits } from '@gravity-ui/icons';
-import { useId } from 'react';
+import { createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { ArrowRight, ChevronDown, CodeCommits } from '@/shared/lib/solid/icons';
 import type { MrCommits } from '../../../../model/changes/mr-commits';
 import { MrCommitList } from '../workspace/mr-commit-list';
-
-export function MrMergeCommitPreview({
-  model,
-  count,
-  expanded,
-  disabled,
-  onToggle,
-  onOpenCommits,
-}: {
+export function MrMergeCommitPreview(props: {
   model: MrCommits;
   count: number | null;
   expanded: boolean;
@@ -19,40 +11,47 @@ export function MrMergeCommitPreview({
   onToggle: () => void;
   onOpenCommits: () => void;
 }) {
-  const panelId = useId();
+  const model = props.model;
+  const panelId = createUniqueId();
   return (
-    <div className="mr-merge-commits">
+    <div class="mr-merge-commits">
       <button
         type="button"
-        className="mr-merge-commits__toggle"
+        class="mr-merge-commits__toggle"
         aria-controls={panelId}
-        aria-expanded={expanded}
-        disabled={disabled}
-        onClick={onToggle}
+        aria-expanded={props.expanded}
+        disabled={props.disabled}
+        onClick={props.onToggle}
       >
-        <CodeCommits className="size-4 shrink-0" aria-hidden />
-        <span className="flex-1">
-          {count == null
+        <CodeCommits className="size-4 shrink-0" aria-hidden="true" />
+        <span class="flex-1">
+          {props.count == null
             ? t('workbench.commits')
-            : t('review.mergeCommitCount', { count })}
+            : t('review.mergeCommitCount', {
+                count: props.count,
+              })}
         </span>
         <ChevronDown
           className="mr-merge-commits__chevron size-3 shrink-0"
-          aria-hidden
+          aria-hidden="true"
         />
       </button>
-      <div id={panelId} className="mr-merge-commits__panel" hidden={!expanded}>
-        {expanded && (
+      <div
+        id={panelId}
+        class="mr-merge-commits__panel"
+        hidden={!props.expanded}
+      >
+        {props.expanded && (
           <>
-            <MrCommitList model={model} disabled={disabled} />
+            <MrCommitList model={model} disabled={props.disabled} />
             <button
               type="button"
-              className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 font-medium text-fg-link text-xs hover:bg-canvas-subtle disabled:cursor-default disabled:opacity-50"
-              disabled={disabled}
-              onClick={onOpenCommits}
+              class="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 font-medium text-fg-link text-xs hover:bg-canvas-subtle disabled:cursor-default disabled:opacity-50"
+              disabled={props.disabled}
+              onClick={props.onOpenCommits}
             >
               {t('review.mergeOpenCommits')}
-              <ArrowRight className="size-3.5 shrink-0" aria-hidden />
+              <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
             </button>
           </>
         )}

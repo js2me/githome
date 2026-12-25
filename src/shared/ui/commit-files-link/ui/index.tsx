@@ -1,46 +1,43 @@
-import { Link } from 'mobx-route/react';
-import type { MouseEventHandler, ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
-
-export function CommitFilesLink({
-  sha,
-  href,
-  label = sha.slice(0, 8),
-  className,
-  children,
-  onClick,
-}: {
+import { Link } from '@/shared/ui/route-link/ui';
+export function CommitFilesLink(props: {
   sha: string;
   href?: string;
   label?: string;
   className?: string;
-  children?: ReactNode;
-  onClick?: MouseEventHandler<HTMLAnchorElement>;
+  children?: JSX.Element;
+  onClick?: JSX.EventHandler<HTMLAnchorElement, MouseEvent>;
 }) {
+  const label = () => props.label ?? props.sha.slice(0, 8);
   const content = (
     <>
-      {children}
-      {label}
+      {props.children}
+      {label()}
     </>
   );
-  const style = cn('font-mono', className);
-  if (!href)
-    return (
-      <code className={style} title={sha}>
-        {content}
-      </code>
-    );
-
   return (
-    <Link
-      href={href}
-      className={cn(style, 'text-fg-link hover:underline')}
-      aria-label={`${t('common.files')} · ${label}`}
-      title={sha}
-      onClick={onClick}
-    >
-      {content}
-    </Link>
+    <>
+      {props.href ? (
+        <Link
+          href={props.href}
+          className={cn(
+            'font-mono',
+            props.className,
+            'text-fg-link hover:underline',
+          )}
+          aria-label={`${t('common.files')} · ${label()}`}
+          title={props.sha}
+          onClick={props.onClick}
+        >
+          {content}
+        </Link>
+      ) : (
+        <code class={cn('font-mono', props.className)} title={props.sha}>
+          {content}
+        </code>
+      )}
+    </>
   );
 }

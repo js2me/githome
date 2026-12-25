@@ -1,4 +1,4 @@
-import { observer } from 'mobx-react-lite';
+import { createMemo } from 'solid-js';
 import { getLocale } from '@/shared/lib/i18n';
 
 const dateFormatOptions: Intl.DateTimeFormatOptions = {
@@ -7,13 +7,17 @@ const dateFormatOptions: Intl.DateTimeFormatOptions = {
   hour: '2-digit',
   minute: '2-digit',
 };
-
-export const DateTime = observer(({ value }: { value: string }) => {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return <>{value}</>;
+export const DateTime = (props: { value: string }) => {
+  const date = createMemo(() => new Date(props.value));
   return (
-    <time dateTime={value} title={date.toLocaleString(getLocale())}>
-      {date.toLocaleString(getLocale(), dateFormatOptions)}
-    </time>
+    <>
+      {!Number.isFinite(date().getTime()) ? (
+        props.value
+      ) : (
+        <time dateTime={props.value} title={date().toLocaleString(getLocale())}>
+          {date().toLocaleString(getLocale(), dateFormatOptions)}
+        </time>
+      )}
+    </>
   );
-});
+};

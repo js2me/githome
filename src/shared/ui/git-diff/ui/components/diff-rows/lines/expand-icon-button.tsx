@@ -1,26 +1,20 @@
-import { memo, type ReactNode } from 'react';
-
-export const ExpandIconButton = memo(
-  ({
-    title,
-    isLoading,
-    onClick,
-    children,
-  }: {
-    title: string;
-    isLoading: boolean;
-    onClick: () => void;
-    children: ReactNode;
-  }) => (
+import type { JSX } from 'solid-js';
+export const ExpandIconButton = (props: {
+  title: string;
+  isLoading: boolean;
+  onClick: () => void;
+  children: JSX.Element;
+}) => {
+  return (
     <button
-      className="git-diff-expand-button"
+      class="git-diff-expand-button"
       type="button"
-      title={title}
-      aria-label={title}
-      disabled={isLoading}
-      onClick={onClick}
+      title={props.title}
+      aria-label={props.title}
+      disabled={props.isLoading}
+      onClick={props.onClick}
     >
-      {children}
+      {props.children}
     </button>
-  ),
-);
+  );
+};

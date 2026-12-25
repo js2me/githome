@@ -36,6 +36,18 @@ export function summarize(rows) {
     return { ...common, fields: Object.fromEntries(fields) };
   }
   const metric = (select) => statistics(rows.map(select));
+  const scroll = {
+    frameMsP95: metric((row) => row.scroll.frameMsP95),
+    layoutMs: metric((row) => row.scroll.layoutMs),
+    scriptMs: metric((row) => row.scroll.scriptMs),
+    blankFrames: rows.reduce((count, row) => count + row.scroll.blankFrames, 0),
+  };
+  if (rows.every((row) => Number.isInteger(row.scroll.framesOver25Ms)))
+    scroll.framesOver25Ms = rows.reduce(
+      (count, row) => count + row.scroll.framesOver25Ms,
+      0,
+    );
+  if (rows[0].stress) return { ...common, stress: true, ...scroll };
   const jumps = {};
   for (const pct of Object.keys(rows[0].jumps)) {
     jumps[pct] = {};
@@ -50,9 +62,6 @@ export function summarize(rows) {
     codeMs: metric((row) => row.initial.codeMs),
     firstColorLagMs: metric((row) => row.initial.firstColorLagMs),
     jumps,
-    frameMsP95: metric((row) => row.scroll.frameMsP95),
-    layoutMs: metric((row) => row.scroll.layoutMs),
-    scriptMs: metric((row) => row.scroll.scriptMs),
-    blankFrames: rows.reduce((count, row) => count + row.scroll.blankFrames, 0),
+    ...scroll,
   };
 }

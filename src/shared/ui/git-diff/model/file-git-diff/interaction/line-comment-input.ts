@@ -1,4 +1,7 @@
-import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
+import type {
+  CreateDiffCommentInput,
+  ReviewFileChange,
+} from '@/shared/api/forge/review-contracts';
 import type { VirtualDiffRow } from '@/shared/lib/diff/build-diff-virtual-rows';
 import {
   type DiffLineSelection,
@@ -6,7 +9,6 @@ import {
   normalizeDiffLineSelection,
 } from '@/shared/lib/diff/diff-line-selection';
 import { getDiffLineSide } from '@/shared/lib/gitlab/diff/line-code';
-import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
 
 export function getLineCommentInput(
   change: Pick<ReviewFileChange, 'old_path' | 'new_path'>,

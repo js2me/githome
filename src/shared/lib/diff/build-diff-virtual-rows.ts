@@ -3,11 +3,9 @@ import {
   type DiffEngine,
   defaultDiffEngine,
 } from '@/shared/lib/diff/engines/options';
-import type {
-  DiffExpandGap,
-  DiffExpandState,
-} from '@/shared/lib/diff/expand-diff-context';
 import {
+  type DiffExpandGap,
+  type DiffExpandState,
   getEndExpandStateKey,
   shouldEmbedHunkHeaderInExpandBar,
   shouldShowGapExpandBar,

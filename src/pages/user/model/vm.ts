@@ -1,4 +1,4 @@
-import { WorkspaceVM } from '@/features/workspace-navigation';
+import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import { parseUserReference } from '@/shared/lib/navigation/user-profile';
 
 export class UserPageVM extends WorkspaceVM {

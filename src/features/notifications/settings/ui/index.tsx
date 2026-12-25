@@ -1,6 +1,6 @@
-import { ChevronRight } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
+import { ChevronRight } from '@/shared/lib/solid/icons';
 import { NotificationSettingsVM } from '../model/vm';
 
 const button =
@@ -9,55 +9,54 @@ export const NotificationSettings = withPropsViewModel(
   NotificationSettingsVM,
   ({ model }) => {
     const store = model.globals.stores.notifications;
-    const state = store.state;
-    const { permission, readError } = model;
     return (
       <section
         aria-labelledby="settings-notifications"
-        className="space-y-4 text-sm"
+        class="space-y-4 text-sm"
       >
-        <h3 id="settings-notifications" className="font-semibold text-lg">
+        <h3 id="settings-notifications" class="font-semibold text-lg">
           {t('notifications.title')}
         </h3>
-        <div className="glass-panel divide-y divide-border-default rounded-xl">
-          <label className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
+        <div class="glass-panel divide-y divide-border-default rounded-xl">
+          <label class="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
             <span>
-              <span className="block font-semibold">
+              <span class="block font-semibold">
                 {t('notifications.enable')}
               </span>
-              <span className="mt-1 block text-fg-muted">
+              <span class="mt-1 block text-fg-muted">
                 {t('notifications.device')}
               </span>
             </span>
             <input
               type="checkbox"
-              className="size-4 shrink-0 accent-brand"
+              class="size-4 shrink-0 accent-brand"
               checked={store.enabled}
               disabled={
-                !store.enabled && (store.busy || permission === 'unsupported')
+                !store.enabled &&
+                (store.busy || model.permission === 'unsupported')
               }
               onChange={(e) => void store.setEnabled(e.currentTarget.checked)}
             />
           </label>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <p className="min-w-40 flex-1 text-fg-muted" role="status">
-              {permission
-                ? t(`notifications.${permission}`)
+          <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <p class="min-w-40 flex-1 text-fg-muted" role="status">
+              {model.permission
+                ? t(`notifications.${model.permission}`)
                 : t('common.loading')}
             </p>
-            {permission === 'denied' ? (
+            {model.permission === 'denied' ? (
               <button
                 type="button"
-                className={button}
+                class={button}
                 onClick={() => void store.settingsPage()}
               >
                 {t('notifications.openSettings')}
               </button>
             ) : (
-              permission !== 'unsupported' && (
+              model.permission !== 'unsupported' && (
                 <button
                   type="button"
-                  className={button}
+                  class={button}
                   disabled={!store.enabled || !store.allowed || store.busy}
                   onClick={() => void store.test()}
                 >
@@ -66,14 +65,14 @@ export const NotificationSettings = withPropsViewModel(
               )
             )}
           </div>
-          {state?.fastBlocked ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <p className="min-w-40 flex-1 text-fg-muted">
+          {store.state?.fastBlocked ? (
+            <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <p class="min-w-40 flex-1 text-fg-muted">
                 {t('notifications.fastBlocked')}
               </p>
               <button
                 type="button"
-                className={button}
+                class={button}
                 onClick={() => void store.settingsPage()}
               >
                 {t('notifications.openSettings')}
@@ -81,19 +80,19 @@ export const NotificationSettings = withPropsViewModel(
             </div>
           ) : (
             store.platform?.kind === 'android' && (
-              <label className="flex items-center justify-between gap-3 px-4 py-3">
+              <label class="flex items-center justify-between gap-3 px-4 py-3">
                 <span>
-                  <span className="block font-semibold">
+                  <span class="block font-semibold">
                     {t('notifications.fast')}
                   </span>
-                  <span className="mt-1 block text-fg-muted">
+                  <span class="mt-1 block text-fg-muted">
                     {t('notifications.fastHelp')}
                   </span>
                 </span>
                 <input
                   type="checkbox"
-                  className="size-4 shrink-0 accent-brand"
-                  checked={!!state?.fast && store.enabled}
+                  class="size-4 shrink-0 accent-brand"
+                  checked={!!store.state?.fast && store.enabled}
                   disabled={
                     store.busy || store.syncing || !store.watches.length
                   }
@@ -103,29 +102,32 @@ export const NotificationSettings = withPropsViewModel(
             )
           )}
         </div>
-        {(store.error || store.syncError || readError) && (
-          <p role="alert" className="text-[var(--color-danger-fg)]">
-            {t(readError ? 'notifications.readError' : 'notifications.error')}
+        {(store.error || store.syncError || model.readError) && (
+          <p role="alert" class="text-[var(--color-danger-fg)]">
+            {t(
+              model.readError
+                ? 'notifications.readError'
+                : 'notifications.error',
+            )}
           </p>
         )}
-        <h4 className="font-semibold">{t('notifications.repositories')}</h4>
+        <h4 class="font-semibold">{t('notifications.repositories')}</h4>
         {!model.groups.length && (
-          <p className="text-fg-muted">{t('notifications.empty')}</p>
+          <p class="text-fg-muted">{t('notifications.empty')}</p>
         )}
-        {model.groups.map(({ id, label, projects }) => (
-          <div key={id}>
-            <h5 className="mb-2 font-medium text-fg-muted text-xs">{label}</h5>
-            <div className="glass-panel divide-y divide-border-default overflow-hidden rounded-xl">
+        {model.groups.map(({ label, projects }) => (
+          <div>
+            <h5 class="mb-2 font-medium text-fg-muted text-xs">{label}</h5>
+            <div class="glass-panel divide-y divide-border-default overflow-hidden rounded-xl">
               {projects.map((project) => (
                 <button
-                  key={project.projectId}
                   type="button"
                   onClick={() => model.open(project)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-start hover:bg-[var(--glass-hover)]"
+                  class="flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-start hover:bg-[var(--glass-hover)]"
                 >
-                  <span className="wrap-anywhere min-w-0">{project.path}</span>
+                  <span class="wrap-anywhere min-w-0">{project.path}</span>
                   <ChevronRight
-                    aria-hidden
+                    aria-hidden="true"
                     className="shrink-0 text-fg-muted"
                   />
                 </button>

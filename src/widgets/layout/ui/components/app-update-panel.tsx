@@ -1,8 +1,8 @@
-import { ArrowUpRightFromSquare } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
+import { createMemo } from 'solid-js';
 import { releasesUrl } from '@/shared/lib/app-update/github-release';
 import type { AppUpdateStatus } from '@/shared/lib/app-update/types';
 import { type MessageKey, t } from '@/shared/lib/i18n';
+import { ArrowUpRightFromSquare } from '@/shared/lib/solid/icons';
 import { Select } from '@/shared/ui/select/ui';
 import type { AppUpdates } from '../../model/app-updates';
 
@@ -13,128 +13,133 @@ const updateActions: Partial<Record<AppUpdateStatus, MessageKey>> = {
   ready: 'updates.installAndRestart',
   installing: 'updates.installing',
 };
-
-export const AppUpdatePanel = observer(({ model }: { model: AppUpdates }) => {
-  const {
-    status,
-    version,
-    nextVersion,
-    progress,
-    messageKey,
-    canDowngrade,
-    isDowngrade,
-  } = model.state;
-  const { rollbackVersions } = model;
-  const rollbackOptions =
-    typeof rollbackVersions !== 'string' && rollbackVersions.length > 0
-      ? rollbackVersions.map((target) => ({
+export const AppUpdatePanel = ({ model }: { model: AppUpdates }) => {
+  const rollbackOptions = createMemo(() =>
+    typeof model.rollbackVersions !== 'string' &&
+    model.rollbackVersions.length > 0
+      ? model.rollbackVersions.map((target) => ({
           id: target,
           label: target,
-          selected: isDowngrade && nextVersion === target,
+          selected:
+            model.state.isDowngrade && model.state.nextVersion === target,
           onSelect: () => void model.downgrade(target),
         }))
       : [
           {
             id: 'status',
             label: (
-              <span role="status" className="max-w-36 whitespace-normal">
+              <span role="status" class="max-w-36 whitespace-normal">
                 {t(
-                  rollbackVersions === 'error'
+                  model.rollbackVersions === 'error'
                     ? 'updates.downgradeFetchFailed'
-                    : rollbackVersions === 'loading'
+                    : model.rollbackVersions === 'loading'
                       ? 'updates.checkingGithubReleases'
                       : 'updates.noPreviousRelease',
                 )}
               </span>
             ),
           },
-        ];
-  const statusText = messageKey
-    ? t(messageKey)
-    : {
-        idle: t('updates.checkWhetherANewerVersionOfGithome'),
-        checking: t('updates.checkingGithubReleases'),
-        available: t(
-          isDowngrade
+        ],
+  );
+  const statusText = () => {
+    const state = model.state;
+    if (state.messageKey) return t(state.messageKey);
+    switch (state.status) {
+      case 'idle':
+        return t('updates.checkWhetherANewerVersionOfGithome');
+      case 'checking':
+        return t('updates.checkingGithubReleases');
+      case 'available':
+        return t(
+          state.isDowngrade
             ? 'updates.previousVersionAvailable'
             : 'updates.theUpdateIsReadyToDownload',
-        ),
-        downloading: t('updates.downloadingUpdate', { v1: progress ?? 0 }),
-        ready: t(
-          isDowngrade
+        );
+      case 'downloading':
+        return t('updates.downloadingUpdate', { v1: state.progress ?? 0 });
+      case 'ready':
+        return t(
+          state.isDowngrade
             ? 'updates.previousVersionReady'
             : 'updates.theUpdateIsDownloadedAndReadyTo',
-        ),
-        installing: t('updates.finishingTheInstallation'),
-        current: t('updates.youHaveTheLatestVersion'),
-        manual: '',
-        error: '',
-      }[status];
-
+        );
+      case 'installing':
+        return t('updates.finishingTheInstallation');
+      case 'current':
+        return t('updates.youHaveTheLatestVersion');
+      default:
+        return '';
+    }
+  };
   return (
     <section aria-labelledby="settings-updates">
-      <h3 id="settings-updates" className="font-semibold text-lg">
+      <h3 id="settings-updates" class="font-semibold text-lg">
         {t('updates.githomeUpdates')}
       </h3>
-      <p className="mt-1 mb-5 text-fg-muted text-sm">
+      <p class="mt-1 mb-5 text-fg-muted text-sm">
         {t('updates.latestStableVersionFromGithubReleases')}
       </p>
 
-      <div className="glass-panel rounded-xl p-4 sm:p-5">
-        <dl className="grid gap-4 text-sm sm:grid-cols-2">
+      <div class="glass-panel rounded-xl p-4 sm:p-5">
+        <dl class="grid gap-4 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-fg-muted">{t('updates.installedVersion')}</dt>
-            <dd className="mt-1 font-mono font-semibold">{version}</dd>
+            <dt class="text-fg-muted">{t('updates.installedVersion')}</dt>
+            <dd class="mt-1 font-mono font-semibold">{model.state.version}</dd>
           </div>
-          {nextVersion && (
+          {model.state.nextVersion && (
             <div>
-              <dt className="text-fg-muted">
+              <dt class="text-fg-muted">
                 {t(
-                  isDowngrade
+                  model.state.isDowngrade
                     ? 'updates.previousVersion'
                     : 'updates.newVersion',
                 )}
               </dt>
-              <dd className="mt-1 font-mono font-semibold">{nextVersion}</dd>
+              <dd class="mt-1 font-mono font-semibold">
+                {model.state.nextVersion}
+              </dd>
             </div>
           )}
         </dl>
 
-        <div className="mt-4 border-border-default border-t pt-4">
+        <div class="mt-4 border-border-default border-t pt-4">
           <p
             role="status"
-            className={
-              status === 'error'
+            class={
+              model.state.status === 'error'
                 ? 'text-red-700 text-sm dark:text-red-300'
                 : 'text-fg-muted text-sm'
             }
           >
-            {statusText}
+            {statusText()}
           </p>
 
-          {status === 'downloading' && (
+          {model.state.status === 'downloading' && (
             <progress
               aria-label={t('updates.updateDownloadProgress')}
-              className="mt-3 h-2 w-full accent-brand"
+              class="mt-3 h-2 w-full accent-brand"
               max={100}
-              value={progress ?? 0}
+              value={model.state.progress ?? 0}
             />
           )}
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+          <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
             <button
               type="button"
               disabled={model.isBusy}
               onClick={() => void model.perform()}
-              className="glass-primary rounded-lg px-3.5 py-2 font-semibold text-sm"
+              class="glass-primary rounded-lg px-3.5 py-2 font-semibold text-sm"
             >
-              {model.isAndroid && status === 'ready'
+              {model.isAndroid && model.state.status === 'ready'
                 ? t('updates.installUpdate')
-                : isDowngrade && status === 'available'
+                : model.state.isDowngrade && model.state.status === 'available'
                   ? t('updates.downloadPreviousVersion')
-                  : t(updateActions[status] ?? 'updates.checkForUpdates')}
+                  : t(
+                      updateActions[model.state.status] ??
+                        'updates.checkForUpdates',
+                    )}
             </button>
-            {canDowngrade && status !== 'ready' && (
+            {model.state.canDowngrade && model.state.status !== 'ready' && (
               <Select
                 menuLabel={t('updates.downgrade')}
                 menuAlign="start"
@@ -142,21 +147,21 @@ export const AppUpdatePanel = observer(({ model }: { model: AppUpdates }) => {
                 triggerClassName="gap-1.5 rounded-lg px-3.5 py-2 font-semibold text-sm"
                 disabled={model.isBusy}
                 onOpenChange={model.loadRollbackVersions}
-                options={rollbackOptions}
+                options={rollbackOptions()}
               />
             )}
             <a
               href={releasesUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 font-semibold text-fg-link text-sm hover:underline"
+              class="inline-flex items-center gap-1.5 font-semibold text-fg-link text-sm hover:underline"
             >
               {t('updates.githubReleases')}
-              <ArrowUpRightFromSquare className="size-3.5" aria-hidden />
+              <ArrowUpRightFromSquare className="size-3.5" aria-hidden="true" />
             </a>
           </div>
         </div>
       </div>
     </section>
   );
-});
+};

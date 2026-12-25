@@ -1,4 +1,4 @@
-import { observer } from 'mobx-react-lite';
+import { createMemo, For, Show, splitProps } from 'solid-js';
 import type { GitLabDiscussionDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import { collapseRoutineDiscussionEventsKey } from '@/shared/lib/storage';
@@ -9,52 +9,66 @@ import type { DiscussionsProps } from '../../../model/merge-request-discussions'
 import { DiscussionSystemEventStack } from './thread/discussion-system-event-stack';
 import { DiscussionThread } from './thread/discussion-thread';
 import './discussion.css';
-
-export const MergeRequestDiscussions = observer(
-  ({
-    discussions,
-    scrollTarget,
-    ...threadProps
-  }: DiscussionsProps & {
+export const MergeRequestDiscussions = (
+  props: DiscussionsProps & {
     discussions: GitLabDiscussionDC[];
     scrollTarget?: DiscussionScrollTarget;
-  }) => {
-    if (discussions.length === 0) {
-      return <StatusMessage>{t('review.noCommentsYet')}</StatusMessage>;
-    }
-
-    return (
-      <ol className="mr-discussion-timeline">
-        {groupDiscussionEvents(
-          discussions,
-          collapseRoutineDiscussionEventsKey.value,
-        ).map((entry) =>
-          entry.kind === 'system-stack' ? (
-            <DiscussionSystemEventStack
-              key={entry.routine ? `routine:${entry.id}` : entry.id}
-              notes={entry.notes}
-              markdownScope={threadProps.markdownScope}
-              routine={entry.routine}
-            />
-          ) : (
-            <li
-              key={entry.id}
-              className="mr-discussion-entry"
-              data-mr-discussion-id={entry.id}
-            >
-              <DiscussionThread
-                {...threadProps}
-                discussion={entry.discussion}
-                scrollTarget={
-                  scrollTarget?.discussionId === entry.id
-                    ? scrollTarget
-                    : undefined
-                }
-              />
-            </li>
-          ),
-        )}
-      </ol>
-    );
   },
-);
+) => {
+  const [, threadProps] = splitProps(props, ['discussions', 'scrollTarget']);
+  const timeline = createMemo(
+    () =>
+      new Map(
+        groupDiscussionEvents(
+          props.discussions,
+          collapseRoutineDiscussionEventsKey.value,
+        ).map((entry) => [entry.id, entry]),
+      ),
+  );
+  return (
+    <Show
+      when={timeline().size}
+      fallback={<StatusMessage>{t('review.noCommentsYet')}</StatusMessage>}
+    >
+      <ol class="mr-discussion-timeline">
+        <For each={Array.from(timeline().keys())}>
+          {(id) => {
+            const entry = createMemo(() => timeline().get(id)!);
+            const discussion = () => {
+              const value = entry();
+              return value.kind === 'discussion' ? value.discussion : null;
+            };
+            const stack = () => {
+              const value = entry();
+              return value.kind === 'system-stack' ? value : null;
+            };
+            return (
+              <Show
+                when={discussion()}
+                fallback={
+                  <DiscussionSystemEventStack
+                    notes={stack()!.notes}
+                    markdownScope={threadProps.markdownScope}
+                    routine={stack()!.routine}
+                  />
+                }
+              >
+                <li class="mr-discussion-entry" data-mr-discussion-id={id}>
+                  <DiscussionThread
+                    {...threadProps}
+                    discussion={discussion()!}
+                    scrollTarget={
+                      props.scrollTarget?.discussionId === id
+                        ? props.scrollTarget
+                        : undefined
+                    }
+                  />
+                </li>
+              </Show>
+            );
+          }}
+        </For>
+      </ol>
+    </Show>
+  );
+};

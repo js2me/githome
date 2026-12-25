@@ -185,3 +185,102 @@ it('resumes promptly after scrolling without interrupting typing', async () => {
   await vi.advanceTimersByTimeAsync(25);
   expect(first.receive).toHaveBeenCalledExactlyOnceWith(syntax);
 });
+
+it('warms only once and reuses the same worker for real requests', async () => {
+  const { preloadDiffWorker, requestDiffDecoration } = await import('./queue');
+  const first = fileTask('first', 'typescript');
+  const preload = {
+    patch: '@@ -0,0 +1 @@\n+const x = 1;',
+    language: 'typescript',
+    theme: 'dracula-official',
+  } as const;
+  preloadDiffWorker();
+  preloadDiffWorker(preload);
+  preloadDiffWorker(preload);
+  const [worker] = MockWorker.instances;
+  expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({
+    type: 'preload',
+    language: preload.language,
+    theme: preload.theme,
+    sample: 'const x = 1;',
+  });
+  requestDiffDecoration(first.source);
+  await vi.advanceTimersToNextTimerAsync();
+  expect(MockWorker.instances).toHaveLength(1);
+  expect(worker.postMessage).toHaveBeenLastCalledWith(first.request);
+  worker.respond(syntax);
+  expect(first.receive).toHaveBeenCalledExactlyOnceWith(syntax);
+});
+
+it('replaces a worker that failed before the first request', async () => {
+  const { preloadDiffWorker, requestDiffDecoration } = await import('./queue');
+  preloadDiffWorker();
+  const [failed] = MockWorker.instances;
+  failed.onerror?.();
+  expect(failed.terminate).toHaveBeenCalledOnce();
+  const first = fileTask('first', 'typescript');
+  requestDiffDecoration(first.source);
+  await vi.advanceTimersToNextTimerAsync();
+  failed.respond(syntax);
+  expect(first.receive).not.toHaveBeenCalled();
+  MockWorker.instances[1].respond(syntax);
+  expect(first.receive).toHaveBeenCalledExactlyOnceWith(syntax);
+});
+
+it('starts a distant jump sooner but keeps the full pause on subsequent frames', async () => {
+  const { deferDiffDecorationForScroll, requestDiffDecoration } = await import(
+    './queue'
+  );
+  const first = fileTask('first', 'tsx');
+  deferDiffDecorationForScroll(true);
+  requestDiffDecoration(first.source);
+  await vi.advanceTimersByTimeAsync(17);
+  expect(MockWorker.instances).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(8);
+  const [worker] = MockWorker.instances;
+  expect(worker.postMessage).toHaveBeenCalledWith(first.request);
+
+  deferDiffDecorationForScroll(true);
+  worker.respond(syntax);
+  await vi.advanceTimersByTimeAsync(16);
+  deferDiffDecorationForScroll(true);
+  await vi.advanceTimersByTimeAsync(40);
+  expect(first.receive).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(first.receive).toHaveBeenCalledExactlyOnceWith(syntax);
+});
+
+it('preserves the full typing pause when the editor moves by a viewport', async () => {
+  const {
+    deferDiffDecoration,
+    deferDiffDecorationForScroll,
+    requestDiffDecoration,
+  } = await import('./queue');
+  const first = fileTask('first', 'tsx');
+  deferDiffDecoration();
+  deferDiffDecorationForScroll(true);
+  requestDiffDecoration(first.source);
+  await vi.advanceTimersByTimeAsync(116);
+  expect(MockWorker.instances).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(5);
+  expect(MockWorker.instances[0].postMessage).toHaveBeenCalledWith(
+    first.request,
+  );
+});
+
+it('keeps a full scroll pause across large steps at 30 Hz', async () => {
+  const { deferDiffDecorationForScroll, requestDiffDecoration } = await import(
+    './queue'
+  );
+  const first = fileTask('first', 'tsx');
+  deferDiffDecorationForScroll(true);
+  await vi.advanceTimersByTimeAsync(33);
+  deferDiffDecorationForScroll(true);
+  requestDiffDecoration(first.source);
+  await vi.advanceTimersByTimeAsync(40);
+  expect(MockWorker.instances).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(MockWorker.instances[0].postMessage).toHaveBeenCalledWith(
+    first.request,
+  );
+});

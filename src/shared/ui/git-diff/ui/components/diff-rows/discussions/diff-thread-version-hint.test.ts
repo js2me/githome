@@ -1,5 +1,5 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { createComponent } from 'solid-js';
+import { renderToString } from 'solid-js/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLanguage } from '@/shared/lib/i18n';
 import { DiffThreadVersionHint } from './diff-thread-version-hint';
@@ -28,38 +28,41 @@ describe('diff thread version hint', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2026-10-12T22:00:00Z'));
       setLanguage(lang);
-      const html = renderToStaticMarkup(
-        createElement(DiffThreadVersionHint, props),
+      const html = renderToString(() =>
+        createComponent(DiffThreadVersionHint, props),
       );
 
       expect(html).toContain(props.authorName);
       expect(html).toContain(action);
       expect(html).toContain(`href="${props.href}"`);
       expect(html).toContain(`>${version}</a>`);
-      expect(html).toContain(`dateTime="${props.changedAt}"`);
+      expect(html).toContain(`datetime="${props.changedAt}"`);
       expect(html).toContain(`>${time}</time>`);
     },
   );
 
   it('describes a file change without claiming that it changed a line', () => {
-    const html = renderToStaticMarkup(
-      createElement(DiffThreadVersionHint, { ...props, target: 'file' }),
+    const html = renderToString(() =>
+      createComponent(DiffThreadVersionHint, { ...props, target: 'file' }),
     );
     expect(html).toContain('changed this file in');
     expect(html).not.toContain('changed this line in');
   });
 
   it('shows the known version as text when GitLab did not link it', () => {
-    const html = renderToStaticMarkup(
-      createElement(DiffThreadVersionHint, { ...props, href: undefined }),
+    const html = renderToString(() =>
+      createComponent(DiffThreadVersionHint, { ...props, href: undefined }),
     );
     expect(html).toContain('version 3 of the diff');
     expect(html).not.toContain('<a ');
   });
 
   it('does not imply a version change when the time is invalid', () => {
-    const html = renderToStaticMarkup(
-      createElement(DiffThreadVersionHint, { ...props, changedAt: 'unknown' }),
+    const html = renderToString(() =>
+      createComponent(DiffThreadVersionHint, {
+        ...props,
+        changedAt: 'unknown',
+      }),
     );
     expect(html).toBe('');
   });

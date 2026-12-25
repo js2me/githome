@@ -17,6 +17,8 @@ import { summarize } from './report.mjs';
 
 const gpu = process.env.BENCH_GPU === '1';
 const fieldsOnly = process.env.FIELDS === '1';
+const stress = process.env.SCROLL_STRESS === '1';
+assert.ok(!(fieldsOnly && stress), 'Choose either FIELDS or SCROLL_STRESS');
 const runs = Number(process.env.RUNS ?? 20);
 assert.ok(
   Number.isSafeInteger(runs) && runs > 0,
@@ -68,8 +70,8 @@ async function launch(origin) {
       (t) => t.type() === 'page' && t.url() === 'about:blank#ready',
     );
     const page = await target.page();
-    const data = await measure(page, origin, fieldsOnly);
-    data.control = await measureControl(page, origin);
+    const data = await measure(page, origin, { fieldsOnly, stress });
+    if (!stress) data.control = await measureControl(page, origin);
     if (gpu) data.graphics = await readGraphics(browser);
     return data;
   } finally {

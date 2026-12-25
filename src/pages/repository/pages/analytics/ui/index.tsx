@@ -1,24 +1,20 @@
-import { observer } from 'mobx-react-lite';
-import { useViewModel } from 'mobx-view-model-react';
+import { useViewModel } from 'mobx-view-model-solid';
 import { AnalyticsDashboard } from '@/widgets/analytics/ui';
 import { RepositoryPageVM } from '../../../model/vm';
-
-export const AnalyticsPage = observer(() => {
+export const AnalyticsPage = () => {
   const model = useViewModel(RepositoryPageVM);
-  const { projectId, project } = model;
-
   return (
     <AnalyticsDashboard
       scope={
-        projectId === null
+        model.projectId === null
           ? null
           : {
               kind: 'repository',
-              projectId,
-              defaultBranch: project?.default_branch?.trim() || null,
+              projectId: model.projectId,
+              defaultBranch: model.project?.default_branch?.trim() || null,
             }
       }
-      project={project}
+      project={model.project}
     />
   );
-});
+};

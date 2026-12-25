@@ -1,25 +1,26 @@
-import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
+import { bindElement } from '@/shared/lib/solid/dom';
 import type { MrFilesPane } from '../../model/files-pane';
-
-export const MrFilesResizer = observer(({ pane }: { pane: MrFilesPane }) => (
-  <div
-    ref={pane.attach}
-    className="mr-files-resizer"
-    role="separator"
-    aria-label={t('review.resizeFilesPane')}
-    aria-controls="mr-files-pane"
-    aria-orientation="vertical"
-    aria-valuemin={pane.minWidth}
-    aria-valuemax={pane.maxWidth}
-    aria-valuenow={pane.width}
-    tabIndex={0}
-    data-resizing={pane.resizing || undefined}
-    onPointerDown={pane.startDrag}
-    onPointerMove={pane.moveDrag}
-    onPointerUp={pane.endDrag}
-    onPointerCancel={pane.endDrag}
-    onLostPointerCapture={pane.endDrag}
-    onKeyDown={pane.resizeWithKeyboard}
-  />
-));
+export const MrFilesResizer = (props: { pane: MrFilesPane }) => {
+  return (
+    <div
+      ref={(element) => bindElement(element, () => props.pane.attach)}
+      class="mr-files-resizer"
+      role="separator"
+      aria-label={t('review.resizeFilesPane')}
+      aria-controls="mr-files-pane"
+      aria-orientation="vertical"
+      aria-valuemin={props.pane.minWidth}
+      aria-valuemax={props.pane.maxWidth}
+      aria-valuenow={props.pane.width}
+      tabIndex={0}
+      data-resizing={props.pane.resizing || undefined}
+      onPointerDown={props.pane.startDrag}
+      onPointerMove={props.pane.moveDrag}
+      onPointerUp={props.pane.endDrag}
+      onPointerCancel={props.pane.endDrag}
+      onLostPointerCapture={props.pane.endDrag}
+      onKeyDown={props.pane.resizeWithKeyboard}
+    />
+  );
+};

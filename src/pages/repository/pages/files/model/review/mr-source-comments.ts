@@ -6,11 +6,9 @@ import {
   reaction,
   runInAction,
 } from 'mobx';
-import {
-  CreateMrComment,
-  MergeRequestGitDiff,
-} from '@/features/merge-requests';
-import type { Workspace } from '@/features/workspace-navigation';
+import { CreateMrComment } from '@/features/merge-requests/model/create-mr-comment';
+import { MergeRequestGitDiff } from '@/features/merge-requests/model/mr-git-diff';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { cacheMergeRequestDiscussion } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import {
   createMergeRequestDetailQuery,

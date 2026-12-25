@@ -1,10 +1,12 @@
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
 import { LocalChangeCopyControls } from '@/features/local-changes/ui/components/copy-controls';
 import { t } from '@/shared/lib/i18n';
+import { bindElement } from '@/shared/lib/solid/dom';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { ReviewCommitPicker } from '@/shared/ui/review-commit-picker/ui';
 import { RequestReview } from '@/widgets/request-review/ui';
-import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
+import { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { getGitlabCommitProps } from '../../changes/commit-review-props';
 import { DiffVersionPicker } from '../../changes/diff-version-picker';
 import { getGitlabReviewProps } from '../../changes/review-props';
@@ -15,138 +17,145 @@ import { MrReviewActions } from '../mr-review-actions';
 import { MrPipelineLabel } from '../pipelines/mr-pipeline-label';
 import { MrChatPanel } from './chat/mr-chat-panel';
 import { MrCommitList } from './mr-commit-list';
+export const MrOverviewWorkspace = () => {
+  const model = useViewModel(MergeRequestDetailVM);
 
-export const MrOverviewWorkspace = observer(
-  ({ model }: { model: MergeRequestDetailVM }) => {
-    const { mrInfo } = model.parentViewModel;
-    const detail = mrInfo.detailView;
-    if (!detail) return null;
-    const { mergeRequest } = detail;
-    const { commits, localChanges } = model;
-    const { selected, selectedId } = commits;
-    const displayed = mrInfo.gitDiff.reviewDiff;
-    const codeRef =
-      selectedId ||
-      displayed?.headRef ||
-      (!mrInfo.gitDiff.showingPreviousDiff &&
-        (detail.headRef || mergeRequest.sha));
-    const description = mergeRequest.description?.trim();
-    const commitList = (
-      <MrCommitList model={commits} onSelect={model.selectCommit} />
-    );
-
-    return (
-      <RequestReview
-        diff={
-          localChanges.active
-            ? {
-                revision: `local:${localChanges.selectedId}`,
-                fileTreeState: localChanges.fileTreeState,
-                onSelectFile: model.selectDiffFile,
-                inlineSearchOnTouch: true,
-                diff: {
-                  changes: localChanges.changes,
-                  discussions: [],
-                  canComment: false,
-                  isSubmittingComment: false,
-                  submitCommentError: null,
-                  onAddComment: async () => false,
-                  onClearSubmitError: () => {},
-                },
-              }
-            : {
-                ...(selectedId
-                  ? getGitlabCommitProps(model)
-                  : getGitlabReviewProps(model)),
-                fileTreeState: model.reviewSession.fileTree,
-                inlineSearchOnTouch: true,
-              }
-        }
-        mobileFiles={model.mobileFiles}
-        filesPane={model.filesPane}
-        onAttach={model.attachReviewWorkspace}
-        count={
-          localChanges.active
-            ? localChanges.fileCount
-            : selectedId
-              ? commits.changes.length
-              : (displayed?.changes.length ?? null)
-        }
-        codeHref={
-          !localChanges.active && codeRef
-            ? commits.filesHref(codeRef)
-            : undefined
-        }
-        loading={
-          !localChanges.active &&
-          (selectedId
-            ? commits.query.isLoading || commits.diffQuery.isLoading
-            : !displayed?.complete && detail.isPreparingDiffs)
-        }
-        filters={
-          localChanges.active ? (
-            <LocalChangeCopyControls model={localChanges} />
-          ) : (
-            <>
-              <DiffVersionPicker
-                saved={mrInfo.gitDiff.showingPreviousDiff}
-                versions={detail.diffVersions}
-                selectedVersionId={detail.selectedDiffVersionId}
-                onSelectVersion={model.selectVersion}
-              />
-              <div className="inline-flex items-center gap-[5px]">
-                <ReviewCommitPicker
-                  pickerRef={model.commitPicker}
-                  query={commits.query}
-                  selected={
-                    selectedId
-                      ? {
-                          sha: selectedId,
-                          label: selected?.short_id,
-                        }
-                      : null
+  const {
+    commits,
+    localChanges,
+    parentViewModel: { mrInfo },
+  } = model;
+  const { gitDiff } = mrInfo;
+  return (
+    <Show when={mrInfo.detailView}>
+      {(detail) => {
+        const codeHref = () => {
+          if (localChanges.active) return;
+          const ref =
+            commits.selectedId ||
+            gitDiff.reviewDiff?.headRef ||
+            (!gitDiff.showingPreviousDiff &&
+              (detail().headRef || detail().mergeRequest.sha));
+          return ref ? commits.filesHref(ref) : undefined;
+        };
+        const description = () => detail().mergeRequest.description?.trim();
+        return (
+          <RequestReview
+            diff={
+              localChanges.active
+                ? {
+                    revision: `local:${localChanges.selectedId}`,
+                    fileTreeState: localChanges.fileTreeState,
+                    onSelectFile: model.selectDiffFile,
+                    inlineSearchOnTouch: true,
+                    diff: {
+                      changes: localChanges.changes,
+                      discussions: [],
+                      canComment: false,
+                      isSubmittingComment: false,
+                      submitCommentError: null,
+                      onAddComment: async () => false,
+                      onClearSubmitError: () => {},
+                    },
                   }
-                  onOpen={() => commits.load()}
-                  onReset={() => model.selectCommit(null)}
-                >
-                  <MrCommitList
-                    model={commits}
-                    onSelect={model.selectCommit}
-                    inPicker
+                : {
+                    ...(commits.selectedId
+                      ? getGitlabCommitProps(model)
+                      : getGitlabReviewProps(model)),
+                    fileTreeState: model.reviewSession.fileTree,
+                    inlineSearchOnTouch: true,
+                  }
+            }
+            mobileFiles={model.mobileFiles}
+            filesPane={model.filesPane}
+            onAttach={model.attachReviewWorkspace}
+            count={
+              localChanges.active
+                ? localChanges.fileCount
+                : commits.selectedId
+                  ? commits.changes.length
+                  : (gitDiff.reviewDiff?.changes.length ?? null)
+            }
+            codeHref={codeHref()}
+            loading={
+              !localChanges.active &&
+              (commits.selectedId
+                ? commits.query.isLoading || commits.diffQuery.isLoading
+                : !gitDiff.reviewDiff?.complete && detail().isPreparingDiffs)
+            }
+            filters={
+              localChanges.active ? (
+                <LocalChangeCopyControls model={localChanges} />
+              ) : (
+                <>
+                  <DiffVersionPicker
+                    saved={gitDiff.showingPreviousDiff}
+                    versions={detail().diffVersions}
+                    selectedVersionId={detail().selectedDiffVersionId}
+                    onSelectVersion={model.selectVersion}
                   />
-                </ReviewCommitPicker>
-                <MrPipelineLabel model={model.pipelines} />
+                  <div class="inline-flex items-center gap-[5px]">
+                    <ReviewCommitPicker
+                      pickerRef={model.commitPicker}
+                      query={commits.query}
+                      selected={
+                        commits.selectedId
+                          ? {
+                              sha: commits.selectedId,
+                              label: commits.selected?.short_id,
+                            }
+                          : null
+                      }
+                      onOpen={() => commits.load()}
+                      onReset={() => model.selectCommit(null)}
+                    >
+                      <MrCommitList
+                        model={commits}
+                        onSelect={model.selectCommit}
+                        inPicker
+                      />
+                    </ReviewCommitPicker>
+                    <MrPipelineLabel model={model.pipelines} />
+                  </div>
+                </>
+              )
+            }
+            header={<MergeRequestHeader />}
+            panel={model.overviewPanel}
+            onSelectPanel={model.setOverviewPanel}
+            discussionCount={detail().mergeRequest.user_notes_count || null}
+            hasUnreadDiscussion={mrInfo.reviewedFiles.hasUnreadDiscussion}
+            commitCount={
+              model.metadata.metadata.data?.commitCount ?? commits.count
+            }
+            description={
+              description() ? (
+                <GitLabMarkdown
+                  {...model.markdownScope}
+                  text={description()!}
+                />
+              ) : undefined
+            }
+            discussion={<MrDiscussionPanel />}
+            chat={window.githomeAi && <MrChatPanel />}
+            chatBusy={model.reviewSession.chatBusy}
+            commits={
+              <div
+                ref={(element) =>
+                  bindElement(element, () => model.commitsPanel)
+                }
+                tabIndex={-1}
+                role="region"
+                aria-label={t('workbench.commits')}
+              >
+                <MrCommitList model={commits} onSelect={model.selectCommit} />
               </div>
-            </>
-          )
-        }
-        header={<MergeRequestHeader model={model} />}
-        panel={model.overviewPanel}
-        onSelectPanel={model.setOverviewPanel}
-        discussionCount={mergeRequest.user_notes_count || null}
-        hasUnreadDiscussion={mrInfo.reviewedFiles.hasUnreadDiscussion}
-        commitCount={model.metadata.metadata.data?.commitCount ?? commits.count}
-        description={
-          description ? (
-            <GitLabMarkdown {...model.markdownScope} text={description} />
-          ) : undefined
-        }
-        discussion={<MrDiscussionPanel model={model} />}
-        chat={window.githomeAi && <MrChatPanel model={model} />}
-        chatBusy={model.reviewSession.chatBusy}
-        commits={
-          <div
-            ref={model.commitsPanel}
-            tabIndex={-1}
-            role="region"
-            aria-label={t('workbench.commits')}
-          >
-            {commitList}
-          </div>
-        }
-        review={<MrReviewActions model={model} />}
-        context={<MrContextPanel model={model} />}
-      />
-    );
-  },
-);
+            }
+            review={<MrReviewActions />}
+            context={<MrContextPanel />}
+          />
+        );
+      }}
+    </Show>
+  );
+};

@@ -1,20 +1,16 @@
 import type { InfiniteData } from '@tanstack/query-core';
 import { actionBound, computed, observable, runInAction } from 'mobx';
+import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
+import { PipelineJobRunner } from '@/entities/gitlab-pipelines/model/pipeline-job-runner';
+import type { PipelinesTabState } from '@/features/workspace-navigation/model/pipelines/pipelines-tab-state';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import {
-  isPipelineActive,
-  PipelineJobRunner,
-} from '@/entities/gitlab-pipelines';
-import type {
-  PipelinesTabState,
-  Workspace,
-} from '@/features/workspace-navigation';
-import type {
-  GitLabMergeRequestDC,
-  GitLabPipelineDC,
-  GitLabPipelineVariableDC,
-  GitLabProjectDC,
+  type GitLabMergeRequestDC,
+  type GitLabPipelineDC,
+  type GitLabPipelineVariableDC,
+  type GitLabProjectDC,
+  gitlabApi,
 } from '@/shared/api/gitlab';
-import { gitlabApi } from '@/shared/api/gitlab';
 import { createConnectionProfileQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import {
   createPipelineMergeRequestDetailsQuery,

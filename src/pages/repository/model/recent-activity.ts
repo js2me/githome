@@ -1,6 +1,6 @@
 import { actionBound, computed } from 'mobx';
-import type { GitLabReviewRow } from '@/entities/gitlab-merge-requests';
-import { WorkspaceVM } from '@/features/workspace-navigation';
+import type { GitLabReviewRow } from '@/entities/gitlab-merge-requests/model/review-rows';
+import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
 import { createProjectOpenMergeRequestsPreviewQuery } from '@/shared/api/gitlab/queries/merge-requests/list';
 import { createRecentProjectPipelinesQuery } from '@/shared/api/gitlab/queries/pipelines';

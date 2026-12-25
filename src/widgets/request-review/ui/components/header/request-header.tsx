@@ -1,3 +1,8 @@
+import { createMemo, type JSX, Show } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
+import type { MergeRequestStateSource } from '@/entities/gitlab-merge-requests/model/state';
+import { cn } from '@/shared/lib/cn';
+import { t } from '@/shared/lib/i18n';
 import {
   ArrowRight,
   ArrowUpRightFromSquare,
@@ -6,12 +11,7 @@ import {
   CodeFork,
   Persons,
   TriangleExclamation,
-} from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
-import { Fragment, type ReactNode } from 'react';
-import type { MergeRequestStateSource } from '@/entities/gitlab-merge-requests/model/state';
-import { cn } from '@/shared/lib/cn';
-import { t } from '@/shared/lib/i18n';
+} from '@/shared/lib/solid/icons';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { actionClass } from './action-classes';
@@ -36,7 +36,6 @@ const mergeStates: Record<string, string> = {
     return t('review.mergeNotCheckedYet');
   },
 };
-
 interface RequestHeaderData extends MergeRequestStateSource {
   iid: number;
   title: string;
@@ -49,12 +48,15 @@ interface RequestHeaderData extends MergeRequestStateSource {
     username?: string;
     avatar_url?: string | null;
   };
-  assignees?: { id?: number; username?: string; name?: string }[];
+  assignees?: {
+    id?: number;
+    username?: string;
+    name?: string;
+  }[];
   merge_status?: string;
   has_conflicts?: boolean;
   created_at?: string;
 }
-
 interface JiraLinks {
   titleParts: readonly {
     text: string;
@@ -62,138 +64,143 @@ interface JiraLinks {
     url?: string;
     offset: number;
   }[];
-  branchIssues: readonly { key: string; url: string }[];
+  branchIssues: readonly {
+    key: string;
+    url: string;
+  }[];
 }
-
-export const RequestHeader = observer(function RequestHeader({
-  mergeRequest,
-  isMerging,
-  jira,
-  provider,
-  projectPath,
-  actions,
-  trailingActions,
-  branchActions,
-  reactions,
-  diffStats,
-}: {
+export function RequestHeader(props: {
   mergeRequest: RequestHeaderData;
   isMerging?: boolean;
   provider: 'GitHub' | 'GitLab';
   jira?: JiraLinks;
-  projectPath?: ReactNode;
-  actions?: ReactNode;
-  trailingActions?: ReactNode;
-  branchActions?: ReactNode;
-  reactions?: ReactNode;
-  diffStats?: ReactNode;
+  projectPath?: JSX.Element;
+  actions?: JSX.Element;
+  trailingActions?: JSX.Element;
+  branchActions?: JSX.Element;
+  reactions?: JSX.Element;
+  diffStats?: JSX.Element;
 }) {
-  const mr = mergeRequest;
-  const author = mr.author?.name || mr.author?.username;
-  const assignees = mr.assignees?.filter((user) => user.name || user.username);
-  const blocked = mr.has_conflicts || mr.merge_status === 'cannot_be_merged';
-  const mergeLabel = mr.has_conflicts
-    ? t('review.hasConflicts')
-    : mr.merge_status &&
-      (mergeStates[mr.merge_status] ?? mr.merge_status.replaceAll('_', ' '));
-  const MergeIcon = blocked
-    ? TriangleExclamation
-    : mr.merge_status === 'can_be_merged'
-      ? CircleCheck
-      : Clock;
-
-  const toolbarReactions = provider === 'GitLab' ? reactions : null;
-  const toolbar =
-    toolbarReactions || actions || trailingActions || mr.web_url ? (
-      <div className="flex max-w-full flex-wrap items-center gap-1.5">
-        {toolbarReactions && (
-          <div className="me-2.5 min-w-0">{toolbarReactions}</div>
+  const author = () =>
+    props.mergeRequest.author?.name || props.mergeRequest.author?.username;
+  const assignees = createMemo(() =>
+    props.mergeRequest.assignees?.filter((user) => user.name || user.username),
+  );
+  const blocked = () =>
+    props.mergeRequest.has_conflicts ||
+    props.mergeRequest.merge_status === 'cannot_be_merged';
+  const mergeLabel = () =>
+    props.mergeRequest.has_conflicts
+      ? t('review.hasConflicts')
+      : props.mergeRequest.merge_status &&
+        (mergeStates[props.mergeRequest.merge_status] ??
+          props.mergeRequest.merge_status.replaceAll('_', ' '));
+  const getMergeIcon = () =>
+    blocked()
+      ? TriangleExclamation
+      : props.mergeRequest.merge_status === 'can_be_merged'
+        ? CircleCheck
+        : Clock;
+  const toolbarReactions = () =>
+    props.provider === 'GitLab' ? props.reactions : null;
+  const toolbar = createMemo(() =>
+    toolbarReactions() ||
+    props.actions ||
+    props.trailingActions ||
+    props.mergeRequest.web_url ? (
+      <div class="flex max-w-full flex-wrap items-center gap-1.5">
+        {toolbarReactions() && (
+          <div class="me-2.5 min-w-0">{toolbarReactions()}</div>
         )}
-        {actions}
-        {mr.web_url && (
-          <CopyControl
-            key={mr.web_url}
-            value={mr.web_url}
-            label={t('review.copyMergeRequestLink')}
-            showLabel={provider === 'GitLab'}
-          />
-        )}
-        {provider === 'GitHub' && mr.web_url && (
+        {props.actions}
+        <Show when={props.mergeRequest.web_url} keyed>
+          {(url) => (
+            <CopyControl
+              value={url}
+              label={t('review.copyMergeRequestLink')}
+              showLabel={props.provider === 'GitLab'}
+            />
+          )}
+        </Show>
+        {props.provider === 'GitHub' && props.mergeRequest.web_url && (
           <a
-            className={cn(actionClass, 'no-underline')}
-            href={mr.web_url}
+            class={cn(actionClass, 'no-underline')}
+            href={props.mergeRequest.web_url}
             target="_blank"
             rel="noreferrer"
             aria-label={t('forge.openOnProvider')}
             title={t('forge.openOnProvider')}
           >
-            <span className="sr-only @xs:not-sr-only">{provider}</span>
+            <span class="sr-only @xs:not-sr-only">{props.provider}</span>
             <ArrowUpRightFromSquare aria-hidden="true" width={14} height={14} />
           </a>
         )}
-        {trailingActions}
+        {props.trailingActions}
       </div>
-    ) : null;
-
+    ) : null,
+  );
   return (
     <header
       aria-label={t('review.mergeRequestSummary')}
-      className="@container min-w-0"
+      class="@container min-w-0"
     >
       <MergeRequestTitle
-        mergeRequest={mr}
-        isMerging={isMerging}
+        mergeRequest={props.mergeRequest}
+        isMerging={props.isMerging}
         beforeTitle={
-          provider === 'GitHub' && (
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <div className="flex min-w-0 max-w-full items-center gap-2 text-fg-muted text-xs">
-                {projectPath}
-                <span className="shrink-0 rounded-md border border-border-default px-1.5 py-0.5 font-medium font-mono text-fg-muted">
-                  #{mr.iid}
+          props.provider === 'GitHub' && (
+            <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div class="flex min-w-0 max-w-full items-center gap-2 text-fg-muted text-xs">
+                {props.projectPath}
+                <span class="shrink-0 rounded-md border border-border-default px-1.5 py-0.5 font-medium font-mono text-fg-muted">
+                  #{props.mergeRequest.iid}
                 </span>
               </div>
-              {toolbar}
+              {toolbar()}
             </div>
           )
         }
-        afterBranches={provider === 'GitLab' && toolbar}
+        afterBranches={props.provider === 'GitLab' && toolbar()}
         branches={
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border-default bg-canvas-default/75 p-1 @md:ps-2 text-fg-muted">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <div class="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border-default bg-canvas-default/75 p-1 @md:ps-2 text-fg-muted">
               <CodeFork
                 aria-hidden="true"
                 width={15}
                 height={15}
                 className="@md:block hidden shrink-0"
               />
-              <CopyControl
-                key={`source-${mr.source_branch}`}
-                branch="source"
-                value={mr.source_branch}
-                label={t('review.copySourceBranch')}
-              />
+              <Show when={props.mergeRequest.source_branch} keyed>
+                <CopyControl
+                  branch="source"
+                  value={props.mergeRequest.source_branch}
+                  label={t('review.copySourceBranch')}
+                />
+              </Show>
               <ArrowRight
                 aria-hidden="true"
                 width={14}
                 height={14}
                 className="shrink-0 text-fg-link"
               />
-              <CopyControl
-                key={`target-${mr.target_branch}`}
-                branch="target"
-                value={mr.target_branch}
-                label={t('review.copyTargetBranch')}
-              />
+              <Show when={props.mergeRequest.target_branch} keyed>
+                <CopyControl
+                  branch="target"
+                  value={props.mergeRequest.target_branch}
+                  label={t('review.copyTargetBranch')}
+                />
+              </Show>
             </div>
-            {branchActions}
-            {jira?.branchIssues.map(({ key, url }) => (
+            {props.branchActions}
+            {props.jira?.branchIssues.map(({ key, url }) => (
               <a
-                key={key}
-                className="inline-flex items-center gap-1 rounded-sm font-medium text-fg-link text-xs underline underline-offset-2"
+                class="inline-flex items-center gap-1 rounded-sm font-medium text-fg-link text-xs underline underline-offset-2"
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={t('review.openIssueInJira', { v1: key })}
+                aria-label={t('review.openIssueInJira', {
+                  v1: key,
+                })}
               >
                 {key}
                 <ArrowUpRightFromSquare
@@ -203,76 +210,85 @@ export const RequestHeader = observer(function RequestHeader({
                 />
               </a>
             ))}
-            {mr.state === 'opened' && !isMerging && mergeLabel && (
-              <span
-                className={cn(
-                  'inline-flex max-w-full items-center gap-1.5 rounded-full bg-current/10 px-2 py-1 font-medium text-xs',
-                  blocked
-                    ? 'text-[var(--color-danger-fg)]'
-                    : mr.merge_status === 'can_be_merged'
-                      ? 'text-[var(--color-success-fg)]'
-                      : 'text-fg-muted',
-                )}
-              >
-                <MergeIcon
-                  aria-hidden="true"
-                  width={15}
-                  height={15}
-                  className="shrink-0"
-                />
-                {mergeLabel}
-              </span>
-            )}
+            {props.mergeRequest.state === 'opened' &&
+              !props.isMerging &&
+              mergeLabel() && (
+                <span
+                  class={cn(
+                    'inline-flex max-w-full items-center gap-1.5 rounded-full bg-current/10 px-2 py-1 font-medium text-xs',
+                    blocked()
+                      ? 'text-[var(--color-danger-fg)]'
+                      : props.mergeRequest.merge_status === 'can_be_merged'
+                        ? 'text-[var(--color-success-fg)]'
+                        : 'text-fg-muted',
+                  )}
+                >
+                  <Dynamic
+                    component={getMergeIcon()}
+                    aria-hidden="true"
+                    width={15}
+                    height={15}
+                    className="shrink-0"
+                  />
+                  {mergeLabel()}
+                </span>
+              )}
           </div>
         }
       >
-        {jira?.titleParts.map(({ text, key, url, offset }) =>
+        {props.jira?.titleParts.map(({ text, key, url }) =>
           key && url ? (
             <a
-              key={offset}
-              className="rounded-sm text-fg-link underline decoration-1 underline-offset-4 hover:decoration-2"
+              class="rounded-sm text-fg-link underline decoration-1 underline-offset-4 hover:decoration-2"
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={t('review.openIssueInJira', { v1: key })}
+              aria-label={t('review.openIssueInJira', {
+                v1: key,
+              })}
             >
               {text}
             </a>
           ) : (
             text
           ),
-        ) ?? mr.title}
+        ) ?? props.mergeRequest.title}
       </MergeRequestTitle>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 pb-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-fg-muted text-xs">
-          <div className="flex min-w-0 items-center gap-2">
-            {author && (
-              <GitlabAvatar
-                className="size-5 shrink-0 rounded-md object-cover"
-                avatarUrl={mr.author?.avatar_url}
-                name={author}
-              />
-            )}
-            <div className="min-w-0">
-              {author && (
-                <GitlabUserPopover
-                  className="font-medium text-fg-default [overflow-wrap:anywhere]"
-                  user={mr.author}
-                >
-                  {author}
-                </GitlabUserPopover>
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 pb-1">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 text-fg-muted text-xs">
+          <div class="flex min-w-0 items-center gap-2">
+            <Show when={author()}>
+              {(name) => (
+                <GitlabAvatar
+                  className="size-5 shrink-0 rounded-md object-cover"
+                  avatarUrl={props.mergeRequest.author?.avatar_url}
+                  name={name()}
+                />
               )}
-              {mr.created_at && (
+            </Show>
+            <div class="min-w-0">
+              <Show when={author()}>
+                {(name) => (
+                  <GitlabUserPopover
+                    className="font-medium text-fg-default [overflow-wrap:anywhere]"
+                    user={props.mergeRequest.author}
+                  >
+                    {name()}
+                  </GitlabUserPopover>
+                )}
+              </Show>
+              {props.mergeRequest.created_at && (
                 <div>
-                  {t('review.created')} <Timestamp value={mr.created_at} />
+                  {t('review.created')}{' '}
+                  <Timestamp value={props.mergeRequest.created_at} />
                 </div>
               )}
             </div>
           </div>
-          {Boolean(assignees?.length) && (
+          {Boolean(assignees()?.length) && (
             <div
-              className="inline-flex max-w-full items-center gap-1.5"
+              class="inline-flex max-w-full items-center gap-1.5"
               title={t('review.assignees')}
             >
               <Persons
@@ -281,29 +297,29 @@ export const RequestHeader = observer(function RequestHeader({
                 height={15}
                 className="shrink-0"
               />
-              <span className="min-w-0">
-                <span className="block">
-                  {assignees?.length === 1
+              <span class="min-w-0">
+                <span class="block">
+                  {assignees()?.length === 1
                     ? t('review.assignee')
                     : t('review.assignees')}
                 </span>
-                <span className="font-medium text-fg-default [overflow-wrap:anywhere]">
-                  {assignees?.map((user, index) => (
-                    <Fragment key={user.id ?? user.username ?? index}>
+                <span class="font-medium text-fg-default [overflow-wrap:anywhere]">
+                  {assignees()?.map((user, index) => (
+                    <>
                       {index > 0 && ', '}
                       <GitlabUserPopover user={user}>
                         {user.name || user.username}
                       </GitlabUserPopover>
-                    </Fragment>
+                    </>
                   ))}
                 </span>
               </span>
             </div>
           )}
-          {diffStats}
+          {props.diffStats}
         </div>
-        {provider === 'GitHub' && reactions}
+        {props.provider === 'GitHub' && props.reactions}
       </div>
     </header>
   );
-});
+}

@@ -1,31 +1,34 @@
 import { actionBound, observable } from 'mobx';
-import type { KeyboardEvent, PointerEvent } from 'react';
-
 import { createFileTreePanelRef } from '@/shared/lib/file-tree/track-file-tree-panel';
+import type { ElementEvent } from '@/shared/lib/solid/dom';
 
 const MAX_WIDTH = 520;
 const MAX_AUTO_WIDTH = 425;
 const PANE_GUTTER = 19; // Aside border and padding around the file tree.
 const MAX_SHARE = 0.42;
 const KEYBOARD_STEP = 16;
-
 export class MrFilesPane {
   readonly attachPanel = createFileTreePanelRef();
   readonly minWidth = 400;
-  @observable accessor width = this.minWidth;
-  @observable accessor maxWidth = MAX_WIDTH;
-  @observable accessor resizing = false;
-
-  @observable accessor manualWidth = false;
-
+  @observable
+  accessor width = this.minWidth;
+  @observable
+  accessor maxWidth = MAX_WIDTH;
+  @observable
+  accessor resizing = false;
+  @observable
+  accessor manualWidth = false;
   private sidebar: HTMLElement | null = null;
   private workspace: HTMLElement | null = null;
   private observer?: ResizeObserver;
   private naturalWidth: number | null = null;
-  constructor(private readonly state: { filesPaneWidth: number | null }) {
+  constructor(
+    private readonly state: {
+      filesPaneWidth: number | null;
+    },
+  ) {
     this.manualWidth = state.filesPaneWidth !== null;
   }
-
   get autoTreeWidthLimit() {
     return MAX_AUTO_WIDTH - PANE_GUTTER;
   }
@@ -35,8 +38,8 @@ export class MrFilesPane {
     startWidth: number;
     direction: number;
   };
-
-  @actionBound attach(handle: HTMLDivElement | null) {
+  @actionBound
+  attach(handle: HTMLDivElement | null) {
     this.observer?.disconnect();
     this.observer = undefined;
     this.workspace?.style.removeProperty('--mr-tree-custom-width');
@@ -45,7 +48,6 @@ export class MrFilesPane {
     this.drag = undefined;
     this.resizing = false;
     if (!this.sidebar || !this.workspace) return;
-
     const width = this.state.filesPaneWidth ?? this.naturalWidth;
     if (width !== null) this.applyWidth(width);
     this.measure();
@@ -53,8 +55,8 @@ export class MrFilesPane {
     this.observer.observe(this.sidebar);
     this.observer.observe(this.workspace);
   }
-
-  @actionBound private measure() {
+  @actionBound
+  private measure() {
     if (!this.sidebar || !this.workspace) return;
     this.width = Math.round(this.sidebar.getBoundingClientRect().width);
     this.maxWidth = Math.max(
@@ -62,20 +64,19 @@ export class MrFilesPane {
       Math.min(MAX_WIDTH, Math.floor(this.workspace.clientWidth * MAX_SHARE)),
     );
   }
-
   private applyWidth(width: number) {
     this.workspace?.style.setProperty(
       '--mr-tree-custom-width',
       `clamp(${this.minWidth}px, ${width}px, min(${MAX_WIDTH}px, ${MAX_SHARE * 100}%))`,
     );
   }
-
-  @actionBound setNaturalWidth(treeWidth: number) {
+  @actionBound
+  setNaturalWidth(treeWidth: number) {
     this.naturalWidth = Math.min(MAX_AUTO_WIDTH, treeWidth + PANE_GUTTER);
     if (this.state.filesPaneWidth === null) this.applyWidth(this.naturalWidth);
   }
-
-  @actionBound private resize(width: number) {
+  @actionBound
+  private resize(width: number) {
     const next = Math.min(
       this.maxWidth,
       Math.max(this.minWidth, Math.round(width)),
@@ -86,8 +87,8 @@ export class MrFilesPane {
     this.manualWidth = true;
     this.applyWidth(next);
   }
-
-  @actionBound startDrag(event: PointerEvent<HTMLDivElement>) {
+  @actionBound
+  startDrag(event: ElementEvent<PointerEvent, HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0 || this.drag) return;
     event.preventDefault();
     this.measure();
@@ -98,26 +99,28 @@ export class MrFilesPane {
       direction:
         getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1,
     };
-    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.focus({
+      preventScroll: true,
+    });
     event.currentTarget.setPointerCapture(event.pointerId);
     this.resizing = true;
   }
-
-  @actionBound moveDrag(event: PointerEvent<HTMLDivElement>) {
+  @actionBound
+  moveDrag(event: ElementEvent<PointerEvent, HTMLDivElement>) {
     const drag = this.drag;
     if (drag?.pointerId !== event.pointerId) return;
     this.resize(
       drag.startWidth + (event.clientX - drag.startX) * drag.direction,
     );
   }
-
-  @actionBound endDrag(event: PointerEvent<HTMLDivElement>) {
+  @actionBound
+  endDrag(event: ElementEvent<PointerEvent, HTMLDivElement>) {
     if (this.drag?.pointerId !== event.pointerId) return;
     this.drag = undefined;
     this.resizing = false;
   }
-
-  @actionBound resizeWithKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+  @actionBound
+  resizeWithKeyboard(event: ElementEvent<KeyboardEvent, HTMLDivElement>) {
     const direction =
       getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
     const width = {

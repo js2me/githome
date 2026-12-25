@@ -1,4 +1,4 @@
-import { observer } from 'mobx-react-lite';
+import { createMemo } from 'solid-js';
 import { getLocale } from '@/shared/lib/i18n';
 
 const shortDateOptions: Intl.DateTimeFormatOptions = {
@@ -7,25 +7,24 @@ const shortDateOptions: Intl.DateTimeFormatOptions = {
   hour: '2-digit',
   minute: '2-digit',
 };
-
 const fullDateOptions: Intl.DateTimeFormatOptions = {
   dateStyle: 'long',
   timeStyle: 'short',
 };
-
-export const Timestamp = observer(function Timestamp({
-  value,
-}: {
-  value: string;
-}) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return <>{value}</>;
+export function Timestamp(props: { value: string }) {
+  const date = createMemo(() => new Date(props.value));
   return (
-    <time
-      dateTime={value}
-      title={date.toLocaleString(getLocale(), fullDateOptions)}
-    >
-      {date.toLocaleString(getLocale(), shortDateOptions)}
-    </time>
+    <>
+      {Number.isNaN(date().getTime()) ? (
+        props.value
+      ) : (
+        <time
+          dateTime={props.value}
+          title={date().toLocaleString(getLocale(), fullDateOptions)}
+        >
+          {date().toLocaleString(getLocale(), shortDateOptions)}
+        </time>
+      )}
+    </>
   );
-});
+}

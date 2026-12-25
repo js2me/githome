@@ -1,37 +1,38 @@
-import { withViewModel } from 'mobx-view-model-react';
+import { withViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MergeRequestDetailVM } from '../../model/merge-request-detail';
 import { MrOverviewWorkspace } from './overview/workspace/mr-overview-workspace';
-
 export const MergeRequestDetail = withViewModel(
   MergeRequestDetailVM,
   ({ model }) => {
-    const { mrInfo: info } = model.parentViewModel;
-    const { merge } = model;
-
     return (
       <>
-        <MrOverviewWorkspace model={model} />
-        <div className="px-3 text-fg-muted text-sm empty:hidden" role="status">
-          {info.detailView?.mergeRequest.state === 'opened' &&
-            !merge.isMerging &&
-            !merge.completionError &&
-            merge.result &&
+        <MrOverviewWorkspace />
+        <div class="px-3 text-fg-muted text-sm empty:hidden" role="status">
+          {model.parentViewModel.mrInfo.detailView?.mergeRequest.state ===
+            'opened' &&
+            !model.merge.isMerging &&
+            !model.merge.completionError &&
+            model.merge.result &&
             t(
-              merge.result === 'sent'
+              model.merge.result === 'sent'
                 ? 'review.mergeSentToGitLab'
                 : 'review.autoMergeCancelled',
             )}
         </div>
-        {merge.completionError && (
-          <StatusMessage error>{merge.completionError}</StatusMessage>
+        {model.merge.completionError && (
+          <StatusMessage error>{model.merge.completionError}</StatusMessage>
         )}
-        {info.lifecycleActionError && (
-          <StatusMessage error>{info.lifecycleActionError}</StatusMessage>
+        {model.parentViewModel.mrInfo.lifecycleActionError && (
+          <StatusMessage error>
+            {model.parentViewModel.mrInfo.lifecycleActionError}
+          </StatusMessage>
         )}
-        {info.resolveDiscussionError && (
-          <StatusMessage error>{info.resolveDiscussionError}</StatusMessage>
+        {model.parentViewModel.mrInfo.resolveDiscussionError && (
+          <StatusMessage error>
+            {model.parentViewModel.mrInfo.resolveDiscussionError}
+          </StatusMessage>
         )}
       </>
     );

@@ -1,26 +1,28 @@
-import { Funnel, Magnifier } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import type { JiraFilter } from '../../model/dashboard';
+import { Funnel, Magnifier } from '@/shared/lib/solid/icons';
+import { JIRA_SEGMENTS, type JiraFilter } from '../../model/dashboard';
 import { formatNumber } from '../../model/format';
-import type { AnalyticsDashboardVM } from '../../model/vm';
+import { AnalyticsDashboardVM } from '../../model/vm';
+export const AnalyticsFilters = () => {
+  const model = useViewModel(AnalyticsDashboardVM);
 
-export const AnalyticsFilters = observer(
-  ({ model }: { model: AnalyticsDashboardVM }) => (
+  return (
     <section
-      className="analytics-panel analytics-filters"
+      class="analytics-panel analytics-filters"
       aria-label={t('analytics.mergeRequestFilters')}
     >
-      <div className="analytics-panel-head">
+      <div class="analytics-panel-head">
         <div>
           <h3>
-            <Funnel aria-hidden /> {t('analytics.mergeRequestFilters')}
+            <Funnel aria-hidden="true" /> {t('analytics.mergeRequestFilters')}
           </h3>
           <p>{t('analytics.filtersHint')}</p>
         </div>
         <button
           type="button"
-          className="analytics-reset"
+          class="analytics-reset"
           disabled={!model.hasFilters}
           onClick={model.clearFilters}
         >
@@ -28,15 +30,15 @@ export const AnalyticsFilters = observer(
         </button>
       </div>
       <div
-        className="analytics-fields"
+        class="analytics-fields"
         data-user={model.isUserAnalytics || undefined}
       >
-        <label className="analytics-field">
+        <label class="analytics-field">
           {t('analytics.search')}
-          <span className="analytics-search">
-            <Magnifier aria-hidden />
+          <span class="analytics-search">
+            <Magnifier aria-hidden="true" />
             <input
-              className="glass-input"
+              class="glass-input"
               type="search"
               placeholder={t(
                 model.isUserAnalytics
@@ -44,21 +46,21 @@ export const AnalyticsFilters = observer(
                   : 'analytics.searchPlaceholder',
               )}
               value={model.search}
-              onChange={(event) => model.setSearch(event.currentTarget.value)}
+              onInput={(event) => model.setSearch(event.currentTarget.value)}
             />
           </span>
         </label>
         {!model.isUserAnalytics && (
-          <label className="analytics-field">
+          <label class="analytics-field">
             {t('analytics.author')}
             <select
-              className="glass-input"
+              class="glass-input"
               value={model.author}
               onChange={(event) => model.setAuthor(event.currentTarget.value)}
             >
               <option value="">{t('analytics.allAuthors')}</option>
               {model.filterOptions.authors.map(({ key, name, username }) => (
-                <option key={key} value={key}>
+                <option value={key}>
                   {name || t('analytics.unnamed')}
                   {username && name !== username ? ` (@${username})` : ''}
                 </option>
@@ -66,36 +68,39 @@ export const AnalyticsFilters = observer(
             </select>
           </label>
         )}
-        <label className="analytics-field">
+        <label class="analytics-field">
           {t('analytics.targetBranch')}
           <select
-            className="glass-input"
+            class="glass-input"
             value={model.branch}
             onChange={(event) => model.setBranch(event.currentTarget.value)}
           >
             <option value="">{t('analytics.allBranches')}</option>
             {model.filterOptions.branches.map((branch) => (
-              <option key={branch}>{branch}</option>
+              <option>{branch}</option>
             ))}
           </select>
         </label>
-        <label className="analytics-field">
+        <label class="analytics-field">
           {t('analytics.jira')}
           <select
-            className="glass-input"
+            class="glass-input"
             value={model.jira}
             onChange={(event) =>
               model.setJira(event.currentTarget.value as JiraFilter)
             }
           >
             <option value="all">{t('analytics.anyJira')}</option>
-            <option value="with">{t('analytics.withJira')}</option>
-            <option value="without">{t('analytics.withoutJira')}</option>
+            <For each={JIRA_SEGMENTS}>
+              {(key) => (
+                <option value={key}>{t(`analytics.${key}Jira`)}</option>
+              )}
+            </For>
           </select>
         </label>
       </div>
       {model.hasFilters && (
-        <p className="analytics-filter-count" aria-live="polite">
+        <p class="analytics-filter-count" aria-live="polite">
           {t('analytics.matchedRequests', {
             shown: formatNumber(model.filteredRows.length),
             total: formatNumber(model.rows.length),
@@ -103,5 +108,5 @@ export const AnalyticsFilters = observer(
         </p>
       )}
     </section>
-  ),
-);
+  );
+};

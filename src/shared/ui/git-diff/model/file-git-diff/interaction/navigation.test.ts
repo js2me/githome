@@ -1,4 +1,4 @@
-import type { Virtualizer } from '@tanstack/react-virtual';
+import type { Virtualizer } from '@tanstack/solid-virtual';
 import { observable, runInAction } from 'mobx';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { DiffExpandState } from '@/shared/lib/diff/expand-diff-context';

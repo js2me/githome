@@ -3,13 +3,13 @@ import type {
   MergeRequestGitDiff,
   MergeRequestGitDiffContext,
 } from '@/features/merge-requests/model/mr-git-diff';
-import type {
-  GitLabMergeRequestChangeDC,
-  GitLabMergeRequestDC,
-  GitLabMergeRequestVersionDC,
-  GitLabNotePositionDC,
+import {
+  type GitLabMergeRequestChangeDC,
+  type GitLabMergeRequestDC,
+  type GitLabMergeRequestVersionDC,
+  type GitLabNotePositionDC,
+  gitlabApi,
 } from '@/shared/api/gitlab';
-import { gitlabApi } from '@/shared/api/gitlab';
 import { defineGitlabApiQuery } from '@/shared/api/gitlab/queries/core/define-query';
 import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
 import { createMergeRequestChangesQuery } from '@/shared/api/gitlab/queries/merge-requests/diff';

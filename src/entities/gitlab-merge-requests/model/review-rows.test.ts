@@ -1,7 +1,7 @@
 import { environmentManager, isServer } from '@tanstack/query-core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { Workspace } from '@/features/workspace-navigation';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { type GitLabReviewRow, GitLabReviewRowsVM } from './review-rows';
 
 const connection = {

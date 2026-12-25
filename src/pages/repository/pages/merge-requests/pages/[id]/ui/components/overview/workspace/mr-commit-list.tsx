@@ -1,34 +1,28 @@
-import { CodeCommits } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { CodeCommits } from '@/shared/lib/solid/icons';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { MrCommits } from '../../../../model/changes/mr-commits';
-
-export const MrCommitList = observer(
-  ({
-    model,
-    onSelect,
-    disabled = false,
-    inPicker = false,
-  }: {
-    model: MrCommits;
-    onSelect?: (id: string) => void;
-    disabled?: boolean;
-    inPicker?: boolean;
-  }) => (
-    <div className="mr-commit-list">
+export const MrCommitList = (props: {
+  model: MrCommits;
+  onSelect?: (id: string) => void;
+  disabled?: boolean;
+  inPicker?: boolean;
+}) => {
+  const model = props.model;
+  return (
+    <div class="mr-commit-list">
       {model.query.isLoading && (
         <StatusMessage>{t('common.loading')}</StatusMessage>
       )}
       {model.query.error && (
         <StatusMessage error>
           {model.query.error.message}{' '}
-          {(!inPicker || !model.query.isFetchNextPageError) && (
+          {(!props.inPicker || !model.query.isFetchNextPageError) && (
             <button
               type="button"
-              className="cursor-pointer underline disabled:cursor-default disabled:opacity-50"
-              disabled={disabled}
+              class="cursor-pointer underline disabled:cursor-default disabled:opacity-50"
+              disabled={props.disabled}
               onClick={() => void model.query.refetch()}
             >
               {t('common.retry')}
@@ -37,7 +31,7 @@ export const MrCommitList = observer(
         </StatusMessage>
       )}
       {!model.query.isLoading && !model.query.error && !model.items.length && (
-        <p className="mr-pane-message">{t('workbench.noCommits')}</p>
+        <p class="mr-pane-message">{t('workbench.noCommits')}</p>
       )}
       {model.items.length > 0 && (
         <ul>
@@ -46,21 +40,21 @@ export const MrCommitList = observer(
               <>
                 <CodeCommits
                   className="size-4 shrink-0 text-fg-muted"
-                  aria-hidden
+                  aria-hidden="true"
                 />
-                <span className="min-w-0 flex-1">
+                <span class="min-w-0 flex-1">
                   <strong
-                    className="mr-commit-message block break-words font-medium"
-                    title={onSelect ? commit.title : undefined}
+                    class="mr-commit-message block break-words font-medium"
+                    title={props.onSelect ? commit.title : undefined}
                   >
                     {commit.title}
                   </strong>
-                  <span className="mt-0.5 flex flex-wrap gap-x-2 text-fg-muted text-xs">
+                  <span class="mt-0.5 flex flex-wrap gap-x-2 text-fg-muted text-xs">
                     <span>{commit.author_name}</span>
-                    {(commit.committed_date || inPicker) && (
+                    {(commit.committed_date || props.inPicker) && (
                       <span
-                        className={
-                          inPicker
+                        class={
+                          props.inPicker
                             ? 'inline-flex gap-x-2 whitespace-nowrap'
                             : undefined
                         }
@@ -72,7 +66,7 @@ export const MrCommitList = observer(
                             }).format(new Date(commit.committed_date))}
                           </time>
                         )}
-                        {inPicker && (
+                        {props.inPicker && (
                           <code title={commit.id}>{commit.short_id}</code>
                         )}
                       </span>
@@ -83,27 +77,26 @@ export const MrCommitList = observer(
             );
             return (
               <li
-                key={commit.id}
-                className={
-                  inPicker ? undefined : 'flex items-center gap-1.5 pe-2'
+                class={
+                  props.inPicker ? undefined : 'flex items-center gap-1.5 pe-2'
                 }
               >
-                {onSelect ? (
+                {props.onSelect ? (
                   <button
-                    className="mr-commit-row"
+                    class="mr-commit-row"
                     type="button"
                     aria-current={
                       model.selectedId === commit.id ? 'true' : undefined
                     }
-                    disabled={disabled}
-                    onClick={() => onSelect(commit.id)}
+                    disabled={props.disabled}
+                    onClick={() => props.onSelect?.(commit.id)}
                   >
                     {content}
                   </button>
                 ) : (
-                  <div className="mr-commit-row">{content}</div>
+                  <div class="mr-commit-row">{content}</div>
                 )}
-                {!inPicker && (
+                {!props.inPicker && (
                   <CommitFilesLink
                     sha={commit.id}
                     label={commit.short_id}
@@ -116,16 +109,16 @@ export const MrCommitList = observer(
           })}
         </ul>
       )}
-      {!inPicker && model.query.hasNextPage && (
+      {!props.inPicker && model.query.hasNextPage && (
         <button
           type="button"
-          className="glass-control m-1 rounded-md px-2 py-1 text-xs"
+          class="glass-control m-1 rounded-md px-2 py-1 text-xs"
           onClick={model.loadMore}
-          disabled={disabled || model.query.isFetching}
+          disabled={props.disabled || model.query.isFetching}
         >
           {t('home.showMore')}
         </button>
       )}
     </div>
-  ),
-);
+  );
+};

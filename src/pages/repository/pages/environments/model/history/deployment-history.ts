@@ -1,9 +1,7 @@
 import { actionBound, observable, runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
-import {
-  projectResourceLinks,
-  type Workspace,
-} from '@/features/workspace-navigation';
+import { projectResourceLinks } from '@/features/workspace-navigation/model/links/project-resource';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { gitlabPost } from '@/shared/api/gitlab/client';
 import { getDeploymentHistory } from '@/shared/api/gitlab/endpoints/environments/history';
 import { environmentJobId } from '@/shared/api/gitlab/endpoints/environments/paths';

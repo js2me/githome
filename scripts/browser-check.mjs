@@ -65,6 +65,7 @@
 import puppeteer from 'puppeteer-core';
 import { checkDiscussion } from './browser/discussion/check.mjs';
 import { checkCompactDiscussion } from './browser/discussion/compact-check.mjs';
+import { checkFilesCommits, commitPage } from './browser/files/check-commits.mjs';
 import { checkFileFind } from './browser/files/check-find.mjs';
 import { checkFileMermaid, mermaidFilePath, mermaidGitLabHtml, mermaidMarkdown } from './browser/files/check-mermaid.mjs';
 import { checkRepositoryPalette } from './browser/files/check-palette.mjs';
@@ -402,6 +403,11 @@ const imageResponses = new Map([
   ['head-sha:assets/new screenshot.png', pngAfter],
   ['head-sha:assets/added.JPG', jpeg],
   ['base-sha:assets/deleted.png', pngBefore],
+]);
+// The current image panels can still be visible while the older patch loads.
+const previousImageResponses = new Map([
+  ['previous-head-sha:assets/new screenshot.png', pngAfter],
+  ['previous-head-sha:assets/added.JPG', jpeg],
 ]);
 const fileSource = [
   'const pattern = platform.set(0);',
@@ -1179,14 +1185,43 @@ try {
 }
 
 const page = await browser.newPage();
+// Scenarios that replace server fixtures must not hydrate snapshots of the
+// previous fixture. Keep preferences and credentials across these navigations.
+const resetSnapshots = async () => {
+  await page.goto('about:blank');
+  const session = await page.createCDPSession();
+  try {
+    await session.send('Storage.clearDataForOrigin', {
+      origin: new URL(BASE).origin, storageTypes: 'indexeddb',
+    });
+  } finally {
+    await session.detach();
+  }
+};
 const pageErrors = [];
 const consoleErrors = [];
+// Chromium logs HTTP failures even when the application handles a deliberate
+// negative response. Match only the exact requests served by these fixtures.
+const expectedHttpErrors = new Map();
+function expectHttpError(url, status) {
+  const key = `${status} ${url}`;
+  expectedHttpErrors.set(key, (expectedHttpErrors.get(key) ?? 0) + 1);
+}
 
 page.on('pageerror', (e) => pageErrors.push(String(e)));
 page.on('console', async (msg) => {
   if (msg.type() !== 'error') return;
+  const { url } = msg.location();
+  const status = msg.text().match(/^Failed to load resource: the server responded with a status of (\d+) /)?.[1];
+  const key = `${status} ${url}`;
+  const remaining = expectedHttpErrors.get(key);
+  if (remaining) {
+    if (remaining === 1) expectedHttpErrors.delete(key);
+    else expectedHttpErrors.set(key, remaining - 1);
+    return;
+  }
   const parts = await Promise.all(msg.args().slice(1).map(arg => arg.jsonValue().catch(() => undefined)));
-  consoleErrors.push([msg.text(), ...parts].filter(Boolean).join(' '));
+  consoleErrors.push([msg.text(), url?.split(/[?#]/)[0], ...parts].filter(Boolean).join(' '));
 });
 
 const { identifier: connectionSetup } = await page.evaluateOnNewDocument((connection, other) => {
@@ -1338,6 +1373,8 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
         return;
       }
     }
+    const fileCommits = commitPage(requestUrl);
+    if (fileCommits) return req.respond(fileCommits);
     const commitListIid = requestUrl.pathname.match(/\/projects\/1\/merge_requests\/(\d+)\/commits$/)?.[1];
     const commits = mergeCommits.get(commitListIid);
     if (commits) {
@@ -1466,6 +1503,7 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
     }
     if (markdownFallback && requestUrl.pathname.endsWith('/api/v4/markdown') &&
       JSON.parse(req.postData() ?? '{}').text === mermaidMarkdown) {
+      expectHttpError(req.url(), 403);
       req.respond({ status: 403, contentType: 'application/json', body: '{}' });
       return;
     }
@@ -1497,6 +1535,7 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
     const refRequest = requestUrl.pathname.match(/^\/git-proxy\/gitlab\.mock\/api\/v4\/projects\/1\/repository\/commits\/(draft%2F[^/]+)$/i);
     if (refRequest) {
       const match = decodeURIComponent(refRequest[1]) === 'draft/vk-one-shell';
+      if (!match) expectHttpError(req.url(), 404);
       req.respond({
         status: match ? 200 : 404,
         contentType: 'application/json',
@@ -1521,7 +1560,7 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
     if (imagePath && decodeURIComponent(imagePath).startsWith('assets/')) {
       const key = `${requestUrl.searchParams.get('ref')}:${decodeURIComponent(imagePath)}`;
       imageRequests.push(key);
-      const body = imageResponses.get(key);
+      const body = imageResponses.get(key) ?? previousImageResponses.get(key);
       req.respond({ status: body ? 200 : 404, contentType: 'application/octet-stream', body });
       return;
     }
@@ -1575,6 +1614,7 @@ if (filesOnly) {
     await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
     await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
     await checkFileFind({ page, base: BASE, check, filePath: tsxChange.new_path });
+    await checkFilesCommits({ page, base: BASE, check });
     check('Files has no unhandled page errors', pageErrors.length === 0, pageErrors.join('\n'));
   } finally {
     await browser.close();
@@ -1735,7 +1775,7 @@ if (mrListReactionsOnly) {
     check('search updates both MR counts, including zero for the inactive tab', true);
 
     await page.setViewport({ width: 1280, height: 800 });
-    await page.click('.workbench-command');
+    await page.locator('.workbench-command').click();
     await page.waitForSelector('dialog[open][aria-labelledby="command-palette-title"]');
     const filteredList = page.waitForRequest(request => {
       const url = new URL(request.url());
@@ -2004,6 +2044,7 @@ if (reviewPerf) {
 
 const runAutoReviewComments = async () => {
   const viewport = page.viewport();
+  await resetSnapshots();
   const previousDiscussionCount = sourceReviewDiscussions.length;
   const previousReviewWriteCount = reviewWrites.length;
   const previousReviewNote = reviewNote;
@@ -2019,6 +2060,8 @@ const runAutoReviewComments = async () => {
   } catch (error) {
     check('commenting with automatic diff review', false, error.stack ?? String(error));
   } finally {
+    // Unload the MR before its pending activity save can overwrite the restored note.
+    await page.goto('about:blank');
     sourceReviewDiscussions.length = previousDiscussionCount;
     reviewWrites.length = previousReviewWriteCount;
     reviewCommentsEnabled = previousCommentsEnabled;
@@ -2257,8 +2300,30 @@ const checkProgressiveDiffs = async () => {
       const row = target?.closest('[data-diff-row-id]')?.getBoundingClientRect();
       return row && Math.abs((row.top + row.bottom) / 2 - innerHeight / 2) < 30;
     }, { timeout: 5000 });
+    const focusedSearch = await page.$(diffFindInput);
+    const composing = await focusedSearch.evaluate(input => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter', bubbles: true, cancelable: true, isComposing: true,
+      });
+      input.dispatchEvent(event);
+      return !event.defaultPrevented;
+    });
+    check('confirming IME composition leaves the current match selected',
+      composing && await page.$eval(diffFindStatus, el => el.textContent === '1 / 200'));
     await page.keyboard.press('Enter');
     await waitForDiffFindStatus('2 / 200');
+    check('inactive matches retain their text across syntax token boundaries',
+      await page.evaluate(() => {
+        const highlights = CSS.highlights?.get('githome-diff-find');
+        if (!CSS.highlights || typeof StaticRange === 'undefined')
+          return document.querySelector('.git-diff-search-mark--inactive')?.textContent === 'const value';
+        return highlights?.size > 0 && [...highlights].every(match => {
+          const range = new Range();
+          range.setStart(match.startContainer, match.startOffset);
+          range.setEnd(match.endContainer, match.endOffset);
+          return match.startContainer.isConnected && range.toString() === 'const value';
+        });
+      }));
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const tracker = await page.evaluateHandle(selector => {
       const status = document.querySelector(selector);
@@ -2283,6 +2348,8 @@ const checkProgressiveDiffs = async () => {
           !el.closest('header')?.textContent.includes('Обновлён') &&
           [...el.querySelectorAll('span')].map(span => span.textContent).join(' ') === '608 файлов +6322 −7065'));
       await waitForDiffFindStatus('2 / 508');
+      check('loading more files keeps the same focused diff search input',
+        await focusedSearch.evaluate(input => document.activeElement === input && input.value === 'const value'));
       const { before, after, statuses } = await tracker.evaluate(tracker => {
         tracker.observer.disconnect();
         return { before: tracker.before, after: tracker.state(), statuses: tracker.statuses };
@@ -2295,6 +2362,8 @@ const checkProgressiveDiffs = async () => {
       await tracker.dispose();
     }
     await page.keyboard.press('Escape');
+    check('closing diff search clears the inactive highlight layer',
+      await page.evaluate(() => !CSS.highlights?.has('githome-diff-find')));
   } finally {
     progressiveDiffGate.release.resolve();
     progressiveDiffGate = undefined;
@@ -2625,6 +2694,8 @@ if (diffSearchOnly) {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.emulateMediaFeatures([]);
     await checkReviewUpdatePosition();
+    // The revision check ends in the second file. Return to the first before testing its virtual window.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await checkLongDiffSearch();
     await checkProgressiveDiffs();
     await checkTouchDiffSearch();
@@ -2780,7 +2851,7 @@ try {
     }), { timeout: 5000 }, expectedStatuses);
     check(`MR rows show accurate review statuses within the ${width}px viewport`, true);
     await checkMrListReactions(width);
-    check(`Long MR title wraps beside its number at ${width}px`, await page.$eval(
+    check(`Long MR title wraps without overlapping its number at ${width}px`, await page.$eval(
       'main button[aria-label^="Открыть !4 "]',
       (row, expectedTitle) => {
         const number = row.closest('li')?.querySelector('span');
@@ -2791,9 +2862,10 @@ try {
         const lines = [...range.getClientRects()];
         const numberRect = number.getBoundingClientRect();
         const titleRect = title.getBoundingClientRect();
-        return lines.length > 1 && numberRect.right <= lines[0].left &&
-          numberRect.top < lines[0].bottom && lines[0].top < numberRect.bottom &&
-          lines.every(line => line.right <= titleRect.right + 1);
+        return lines.length > 1 && lines.every(line =>
+          (numberRect.right <= line.left || numberRect.bottom <= line.top) &&
+          line.left >= titleRect.left - 1 && line.right <= titleRect.right + 1 &&
+          line.right <= innerWidth + 1);
       },
       longMrTitle,
     ));
@@ -2816,8 +2888,12 @@ try {
     return ids.length === expected.length && expected.every(id => ids.includes(id));
   }, { timeout: 5000 }, iids);
 
-  await page.click('main [data-mr-list-filter="mine"]');
+  const mineFilter = await page.waitForSelector('main [data-mr-list-filter="mine"]');
+  await mineFilter.focus();
+  await page.keyboard.press('Enter');
   await waitForRows([11, 12, 13]);
+  check('switching MR filters keeps keyboard focus on the selected button',
+    await mineFilter.evaluate(button => document.activeElement === button && button.getAttribute('aria-pressed') === 'true'));
   check('Мои shows only authored MRs across all states', true);
 
   await page.type(search, 'release notes');
@@ -2905,7 +2981,7 @@ try {
         const header = document.querySelector('.mr-overview-header').getBoundingClientRect();
         const context = card.closest('.mr-context-panel');
         const positioned = innerWidth > 1139
-          ? context?.firstElementChild.contains(card) && bounds.left >= header.right && bounds.top < title.top
+          ? context?.firstElementChild.contains(card) && bounds.left >= header.right && bounds.top >= header.top && bounds.top < title.bottom
           : title.bottom <= bounds.top && bounds.bottom <= tabs.top;
         return positioned &&
           actions.bottom <= innerHeight && bounds.right <= innerWidth &&
@@ -3240,6 +3316,7 @@ const checkTsxColors = async (cardSelector, label, search = false) => {
     const after = rows.find(row => row.textContent.includes('state="ready"'));
     // Tokenization is lazy. Wait for the grammar to reach this visible file.
     if (!context || countColors(context) < 3 || !added || !before || !after) return false;
+    if ([added, before, after].some(row => countColors(row) < 3)) return false;
     if (searching && !added.querySelector('mark')) return false;
     return {
       added: countColors(added),
@@ -3267,7 +3344,7 @@ try {
   await page.waitForSelector(openFile, { visible: true });
   const fileHref = await page.$eval(openFile, link => link.href);
   const expectedFileQuery = new URL(fileHref).searchParams;
-  await page.click(openFile);
+  await page.locator(openFile).setTimeout(5000).click();
   await page.waitForSelector(backToMr, { visible: true });
   const filesUrl = new URL(page.url());
   check('Files displays a return button for the originating MR',
@@ -3331,11 +3408,13 @@ try {
   markdownFallback = false;
 }
 await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
+await checkFilesCommits({ page, base: BASE, check });
 await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });
 await checkFileFind({ page, base: BASE, check, filePath: tsxChange.new_path });
 
 try {
   await page.setViewport({ width: 1280, height: 800 });
+  await resetSnapshots();
   reviewCommentsEnabled = true;
   showSourceThreadFixtures = true;
   const mrPath = '/repository/1/merge-requests/157';
@@ -3344,7 +3423,7 @@ try {
   await page.goto(BASE + mrPath, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(openFile, { visible: true });
   const linkedFiles = await page.$eval(openFile, el => el.href);
-  await page.click(openFile);
+  await page.locator(openFile).setTimeout(5000).click();
 
   await page.waitForSelector(lineButton(2), { visible: true });
   const statusIcon = 'main aside nav button[aria-current="true"] [role="img"][aria-label="Изменён"]';
@@ -3361,9 +3440,9 @@ try {
     document.querySelector('[data-source-line="3"] + .git-diff-discussion')?.textContent.includes('Resolved source thread'));
   check('Files places open and resolved MR threads on their source lines', true);
 
-  await page.click(lineButton(2));
+  await page.locator(lineButton(2)).setTimeout(5000).click();
   await page.keyboard.down('Shift');
-  await page.click(lineButton(3));
+  await page.locator(lineButton(3)).setTimeout(5000).click();
   await page.keyboard.up('Shift');
   const draft = '[data-review-draft="line"]';
   const editor = `${draft} textarea`;
@@ -3412,7 +3491,7 @@ try {
   await page.waitForSelector(lineButton(2), { visible: true });
   check('Back and forward do not restore a submitted Files draft', !(await page.$(editor)));
 
-  await page.click(lineButton(2));
+  await page.locator(lineButton(2)).setTimeout(5000).click();
   await page.type(editor, 'Discard this draft');
   await page.click(`${draft} button::-p-text(Отмена)`);
   await page.waitForSelector(editor, { hidden: true });
@@ -3449,9 +3528,9 @@ try {
   await page.waitForFunction(selector =>
     new URL(document.querySelector(selector)?.href ?? location.href).searchParams.get('fromMrVersion') === '1',
   {}, openFile);
-  await page.click(openFile);
+  await page.locator(openFile).setTimeout(5000).click();
   await page.waitForSelector(lineButton(1), { visible: true });
-  await page.click(lineButton(1));
+  await page.locator(lineButton(1)).setTimeout(5000).click();
   await page.type(`${draft} textarea`, 'Comment on a historical MR version');
   const [historicalRequest] = await Promise.all([
     page.waitForRequest(isFileDiscussionPost, { timeout: 5000 }),
@@ -3810,6 +3889,8 @@ try {
   await page.type('.changes-file-tree__search-input', lastPath.split('/').at(-1));
   const lastRow = `${tree} [title="${lastPath}"]`;
   await page.waitForSelector(lastRow);
+  check('filtering a virtual file tree preserves keyboard focus',
+    await page.$eval('.changes-file-tree__search-input', input => document.activeElement === input));
   await page.click(lastRow);
   await sleep(200);
   check('search and click preserve the last file selection at the bottom', await page.$eval(
@@ -3907,6 +3988,7 @@ try {
 }
 
 try {
+  await resetSnapshots();
   reviewCommentsEnabled = true;
   await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.workbench-tab-target[title$=" · TSX MR"]');
@@ -3943,7 +4025,7 @@ try {
   await openTab(157);
   await page.waitForSelector('.git-diff > article:first-child header');
   check('a different MR does not show the inline draft', !(await page.$(inline)));
-  await page.click('.git-diff > article:first-child header ::-p-xpath(.//button[normalize-space(.)="Комментарий к файлу"])');
+  await page.locator('.git-diff > article:first-child header ::-p-xpath(.//button[normalize-space(.)="Комментарий к файлу"])').setTimeout(5000).click();
   await page.waitForSelector(file, { visible: true });
   await page.type(file, 'File draft on a different MR');
   const treeSearch = '.changes-file-tree__search-input';
@@ -4003,6 +4085,7 @@ try {
   };
   const inspect = () => page.$eval(thread, el => {
     const viewport = el.closest('.git-diff-body-scroll');
+    const rows = viewport.querySelector('.git-diff-virtual-rows');
     const bounds = viewport.getBoundingClientRect();
     const rect = el.getBoundingClientRect();
     const markdown = el.querySelector('.gitlab-markdown');
@@ -4011,6 +4094,8 @@ try {
       rect: button.getBoundingClientRect(),
     }));
     return {
+      viewportHeight: viewport.clientHeight - parseFloat(getComputedStyle(viewport).paddingBlockStart),
+      virtualHeight: rows?.getBoundingClientRect().height,
       codeOverflows: viewport.scrollWidth > viewport.clientWidth + 500,
       codeFits: viewport.scrollWidth <= viewport.clientWidth + 1,
       threadFits: rect.left >= bounds.left - 1 && rect.right <= Math.min(bounds.right, innerWidth) + 1,
@@ -4044,6 +4129,10 @@ try {
       await page.$eval(scroll, (el, left) => { el.scrollLeft = left; }, offset);
       await sleep(80);
       const result = await inspect();
+      if (iid === 159 && offset === 0) {
+        check(`virtualized diff fits above the horizontal scrollbar at ${width}px`,
+          Math.abs(result.viewportHeight - result.virtualHeight) <= 1, JSON.stringify(result));
+      }
       check(`inline discussion !${iid} fits at ${width}px after scrolling ${offset}px`,
         result.codeOverflows && result.threadFits && result.markdownFits &&
         expected.every(label => result.visibleButtons.includes(label)), JSON.stringify(result));
@@ -4062,6 +4151,10 @@ try {
 
     await setCodeWrap(true);
     const wrapped = await inspect();
+    if (iid === 159) {
+      check(`virtualized diff height follows wrapped rows at ${width}px`,
+        Math.abs(wrapped.viewportHeight - wrapped.virtualHeight) <= 1, JSON.stringify(wrapped));
+    }
     check(`global setting wraps diff !${iid} and keeps discussions in view at ${width}px`,
       wrapped.codeFits && wrapped.threadFits && wrapped.markdownFits &&
       expected.every(label => wrapped.visibleButtons.includes(label)), JSON.stringify(wrapped));
@@ -4084,7 +4177,7 @@ try {
   const generalThread = await collapseGeneral.evaluateHandle(button => button.closest('.mr-discussion-thread, section'));
   await collapseGeneral.click();
   await waitGeneral(false);
-  const showGeneral = await generalThread.$('button[aria-expanded="false"]');
+  const showGeneral = await generalThread.$('button.mr-discussion-toggle[aria-expanded="false"]');
   await showGeneral.click();
   await waitGeneral(true);
   check('the unresolved thread in the discussion panel collapses and expands', true);
@@ -4097,6 +4190,7 @@ try {
 }
 
 try {
+  await resetSnapshots();
   imageRequests.length = 0;
   await page.goto(`${BASE}/repository/1/merge-requests/156`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelectorAll('.git-diff > article').length === 3);
@@ -4117,8 +4211,8 @@ try {
   check('renamed PNG compares both GitLab snapshots with no binary diff lines', await getImagePanels(0, [4, 8]));
   check('added JPEG shows only the new snapshot', await getImagePanels(1, [null, 7]));
   check('deleted PNG shows only the old snapshot', await getImagePanels(2, [4, null]));
-  check('image diff fetches only existing paths at the correct SHAs', imageRequests.length === 4 &&
-    imageRequests.every(key => imageResponses.has(key)), imageRequests.join(', '));
+  check('image diff fetches only existing paths at the correct SHAs', imageRequests.length === imageResponses.size &&
+    [...imageResponses.keys()].every(key => imageRequests.includes(key)), imageRequests.join(', '));
 
   const firstImageDiff = '.git-diff > article:first-child';
   const beforeButton = `${firstImageDiff} button[aria-label="Открыть изображение «Было»"]`;
@@ -4392,6 +4486,8 @@ try {
     });
     for (let y = start; y < end; y += step) {
       await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), y);
+      // After jumping back from the end, start the dwell time once the first rows mount.
+      if (y === start) await page.waitForSelector(`${body} [data-index="0"]`);
       await sleep(900); // Hold each overlapping part of the virtualized diff on screen.
     }
     await goNearEnd();
@@ -4625,7 +4721,7 @@ try {
         const actions = header.querySelector(`a[href="${projectUrl}"]`)?.parentElement;
         if (state?.innerText !== 'Открыт' || !actions) return false;
         const style = getComputedStyle(title);
-        const path = title.querySelector('nav');
+        const path = document.querySelector('.workbench-breadcrumbs');
         if (style.borderInlineStartWidth !== '4px' || style.borderInlineStartColor !== style.color ||
             !path || style.color === getComputedStyle(path).color ||
             getComputedStyle(state).backgroundColor === 'rgba(0, 0, 0, 0)') return false;
@@ -4634,7 +4730,7 @@ try {
         if (Math.abs(cardRect.left - panelRect.left) > 0.5 ||
             Math.abs(cardRect.top - panelRect.top) > 0.5) return false;
         const label = state.getBoundingClientRect();
-        return [...title.querySelectorAll('nav a, button'), ...actions.querySelectorAll('a')].every(control => {
+        return [...title.querySelectorAll('button'), ...path.querySelectorAll('a'), ...actions.querySelectorAll('a')].every(control => {
           const rect = control.getBoundingClientRect();
           return rect.left >= 0 && rect.right <= innerWidth &&
             (rect.left >= label.right || rect.right <= label.left || rect.top >= label.bottom || rect.bottom <= label.top);
@@ -4831,7 +4927,7 @@ try {
 
 try {
   const dialog = 'dialog[open][aria-labelledby="command-palette-title"]';
-  await page.click('.workbench-command');
+  await page.locator('.workbench-command').click();
   await page.waitForSelector(dialog);
   check('the command palette focuses the search field', await page.$eval(
     dialog + ' input', input => input === document.activeElement,
@@ -4852,7 +4948,7 @@ try {
 
 try {
   const dialog = 'dialog[open][aria-labelledby="command-palette-title"]';
-  await page.click('.workbench-command');
+  await page.locator('.workbench-command').click();
   await page.waitForSelector(dialog);
   await page.keyboard.type(linkedPipeline.web_url + '?ref=main');
   await page.keyboard.press('Enter');
@@ -4875,7 +4971,7 @@ await checkGitLabProjectLink();
 
 async function checkGitLabProjectLink() {
   try {
-    await page.click('.workbench-command');
+    await page.locator('.workbench-command').click();
     await page.waitForSelector('dialog[open][aria-labelledby="command-palette-title"]');
     await page.keyboard.type('https://gitlab.mock/oneui/frontend/nova');
     await page.keyboard.press('Enter');
@@ -4892,7 +4988,7 @@ try {
   const file = tsxChange.new_path;
   const dialog = 'dialog[open][aria-labelledby="command-palette-title"]';
   await page.goto(`${BASE}/repository/1`, { waitUntil: 'domcontentloaded' });
-  await page.click('.workbench-command');
+  await page.locator('.workbench-command').click();
   await page.waitForSelector(dialog);
   await page.keyboard.type(`https://gitlab.mock/group/alpha/-/blob/${branch}/${file}`);
   const content = page.waitForResponse(response => {
@@ -5145,13 +5241,15 @@ try {
 
   await page.setViewport({ width: 980, height: 760 });
   accountProfiles.set(secondConnection.gitToken, secondUser);
-  await page.reload({ waitUntil: 'networkidle0' });
+  await resetSnapshots();
+  await page.goto(BASE, { waitUntil: 'networkidle0' });
   check('an account without a photo displays its initial next to its name',
     await page.$eval(trigger, (button, name) =>
       button.innerText.includes(name) && button.querySelector(`[title="${name}"]`)?.innerText === name[0] &&
       !button.querySelector('img'), secondUser.name));
   accountProfiles.delete(secondConnection.gitToken);
-  await page.reload({ waitUntil: 'networkidle0' });
+  await resetSnapshots();
+  await page.goto(BASE, { waitUntil: 'networkidle0' });
   check('missing profile details fall back to the host and keep the picker usable',
     await page.$eval(trigger, button => button.innerText.trim().endsWith('gitlab.mock') && !button.disabled &&
       !button.innerText.includes('Mira Rivera')));
@@ -5591,6 +5689,7 @@ try {
   check('the manager copies the GitLab link for the selected run', true);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.pipeline-manager[open]', { hidden: true, timeout: 3000 });
+  await page.waitForSelector(`${managerTrigger}:focus`, { timeout: 3000 });
   check('Escape from the pipeline manager returns focus to its opener',
     await page.$eval(managerTrigger, trigger => trigger === document.activeElement));
   branchOnly = true;
@@ -5617,6 +5716,7 @@ try {
 }
 
 const pipelineManagerViewport = page.viewport();
+await resetSnapshots();
 await checkPipelineParity({ page, base: BASE, check, fixture: pipelineParityFixture });
 try {
   const mrPath = '/repository/1/merge-requests/156';
@@ -5682,6 +5782,7 @@ try {
 }
 
 try {
+  await resetSnapshots();
   testDeploymentActions = true;
   await page.setViewport({ width: 1280, height: 800 });
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
@@ -5749,6 +5850,7 @@ try {
 
 async function checkMrMetadata() {
 try {
+  await resetSnapshots();
   testMrMetadata = true;
   await page.setViewport({ width: 1280, height: 800 });
   const mrUrl = BASE + '/repository/1/merge-requests/156';
@@ -6013,11 +6115,15 @@ try {
     appliedLabels.has(13));
   await page.setViewport({ width: 390, height: 640, isMobile: true, hasTouch: true });
   await page.waitForSelector(addLabels, { visible: true });
-  await page.$eval(addLabels, button => window.scrollTo({
-    top: scrollY + button.getBoundingClientRect().bottom - innerHeight + 24,
-    behavior: 'instant',
-  }));
-  await page.click(addLabels);
+  await page.waitForSelector('.workbench-footer', { visible: true });
+  await page.$eval(addLabels, button => {
+    const footer = document.querySelector('.workbench-footer').getBoundingClientRect();
+    window.scrollTo({
+      top: scrollY + button.getBoundingClientRect().bottom - footer.top + 24,
+      behavior: 'instant',
+    });
+  });
+  await page.locator(addLabels).setTimeout(5000).click();
   await page.waitForSelector(picker, { visible: true });
   check('on a narrow viewport the label popup opens upward when space below is tight', await page.$eval(picker, popup => {
     const anchor = popup.parentElement.firstElementChild.getBoundingClientRect();
@@ -6056,21 +6162,21 @@ try {
       return root.textContent === 'oneui' && nested.textContent === 'frontend' &&
         repo.textContent.endsWith('nova') && repo.firstElementChild?.nextElementSibling?.textContent === 'nova';
     }));
-  await page.click(`${repoCrumbs} ${nestedLink}`);
+  await page.locator(`${repoCrumbs} ${nestedLink}`).setTimeout(5000).click();
   await page.waitForSelector(repoLink);
   check('frontend opens its own page with the nova repository',
     new URL(page.url()).pathname === '/group/oneui%2Ffrontend');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector(repoLink);
-  await page.click(`${groupCrumbs} ${rootLink}`);
+  await page.locator(`${groupCrumbs} ${rootLink}`).setTimeout(5000).click();
   await page.waitForSelector(`main ${nestedLink}`);
   check('oneui opens the parent group with a frontend subgroup',
     new URL(page.url()).pathname === '/group/oneui');
-  await page.click(`main ${nestedLink}`);
+  await page.locator(`main ${nestedLink}`).setTimeout(5000).click();
   await page.waitForSelector(repoLink);
-  await page.click(repoLink);
+  await page.locator(repoLink).setTimeout(5000).click();
   await page.waitForSelector(`${repoCrumbs} ${rootLink}`);
-  await page.click(`${repoCrumbs} ${rootLink}`);
+  await page.locator(`${repoCrumbs} ${rootLink}`).setTimeout(5000).click();
   await page.waitForSelector(`main ${nestedLink}`);
   check('oneui also opens directly from the repository breadcrumb',
     new URL(page.url()).pathname === '/group/oneui');
@@ -6094,10 +6200,10 @@ try {
     [rootLink, '/group/oneui', `main ${nestedLink}`],
     [nestedLink, '/group/oneui%2Ffrontend', repoLink],
     ['button[title="oneui/frontend/nova"]', '/repository/4', 'main > section'],
-    ['button::-p-text(Мерж-реквесты)', mrList, 'section[aria-labelledby="mr-list-heading"]'],
+    ['a::-p-text(Мерж-реквесты)', mrList, 'section[aria-labelledby="mr-list-heading"]'],
   ]) {
     await page.waitForSelector(`${mrCrumbs} ${link}`, { visible: true, timeout: 5000 });
-    await page.click(`${mrCrumbs} ${link}`);
+    await page.locator(`${mrCrumbs} ${link}`).setTimeout(5000).click();
     await page.waitForSelector(destination, { visible: true, timeout: 5000 });
     check(`MR breadcrumb opens ${pathname}`, new URL(page.url()).pathname === pathname);
     await page.goBack({ waitUntil: 'domcontentloaded' });
@@ -6132,6 +6238,7 @@ try {
   check('expandable group explorer', false, String(error));
 }
 
+await resetSnapshots();
 await checkGroupTreeColumns({ page, base: BASE, check });
 await checkGroupTreeKeyboard({ page, base: BASE, check });
 
@@ -6146,10 +6253,10 @@ try {
   await page.goto(BASE + '/repository/1/merge-requests/11', { waitUntil: 'domcontentloaded' });
   await openMrActions(page, header);
   await page.waitForSelector(close, { visible: true });
-  check('draft stripe spans the repository path, title, and branch row',
+  check('draft stripe spans the title and branch row below the repository path',
     await page.$eval(`${header} [data-mr-state="draft"]`, title => {
       const label = title.querySelector('[data-mr-status-label]');
-      const path = title.querySelector('nav');
+      const path = document.querySelector('.workbench-breadcrumbs');
       const from = title.querySelector('button[aria-label^="Скопировать исходную ветку"]');
       const to = title.querySelector('button[aria-label^="Скопировать целевую ветку"]');
       const activeIcon = document.querySelector('.workbench-tab-target[aria-current="page"] svg');
@@ -6228,7 +6335,7 @@ try {
     await page.keyboard.press('ArrowDown');
     check('keyboard can open and navigate the tab menu',
       await page.$eval(closeOthers, el => el === document.activeElement));
-    await page.click('main h1');
+    await page.locator('main h1').setTimeout(5000).click();
     await page.waitForSelector(menu, { hidden: true });
 
     await page.click(tab, { button: 'right' });
@@ -6333,7 +6440,7 @@ try {
 }
 
 check('no page errors', pageErrors.length === 0, pageErrors[0]?.slice(0, 150));
-check('no console errors', consoleErrors.length === 0, consoleErrors[0]?.slice(0, 800));
+check('no console errors', consoleErrors.length === 0, [...new Set(consoleErrors)].join('\n').slice(0, 1600));
 
 await browser.close();
 

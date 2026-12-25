@@ -1,12 +1,14 @@
-import { observer } from 'mobx-react-lite';
 import { t } from '@/shared/lib/i18n';
 import { RequestLabels } from '@/widgets/request-review/ui/components/metadata/label-section';
 import type { GithubPullMetadata } from '../../../../model/github/pull-request/metadata';
 import { ForgeLoadMore } from '../../load-more';
 import { ForgeQueryStatus } from '../../query-status';
-
-export const GithubPullMetadataPanel = observer(
-  ({ model }: { model: GithubPullMetadata }) => (
+export const GithubPullMetadataPanel = ({
+  model,
+}: {
+  model: GithubPullMetadata;
+}) => {
+  return (
     <RequestLabels
       labels={model.appliedLabels}
       onEdit={model.canSetLabels ? model.toggleLabels : undefined}
@@ -17,7 +19,7 @@ export const GithubPullMetadataPanel = observer(
           ? (label) => (
               <button
                 type="button"
-                className="glass-control rounded px-1 text-xs"
+                class="glass-control rounded px-1 text-xs"
                 disabled={model.busy}
                 title={label.name}
                 onClick={() => void model.changeLabel(label.name, false)}
@@ -32,7 +34,7 @@ export const GithubPullMetadataPanel = observer(
         <>
           <select
             aria-label={t('mrMetadata.labels')}
-            className="glass-input rounded px-2 py-1 text-sm"
+            class="glass-input rounded px-2 py-1 text-sm"
             value=""
             disabled={model.busy}
             onChange={(event) =>
@@ -40,10 +42,8 @@ export const GithubPullMetadataPanel = observer(
             }
           >
             <option value="">{t('mrMetadata.editLabels')}</option>
-            {model.availableLabels.map(({ name, id }) => (
-              <option key={id} value={name}>
-                {name}
-              </option>
+            {model.availableLabels.map(({ name }) => (
+              <option value={name}>{name}</option>
             ))}
           </select>
           <ForgeQueryStatus query={model.labels} />
@@ -52,5 +52,5 @@ export const GithubPullMetadataPanel = observer(
       )}
       {model.error && <p role="alert">{model.error}</p>}
     </RequestLabels>
-  ),
-);
+  );
+};

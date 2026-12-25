@@ -1,3 +1,4 @@
+import { For } from 'solid-js';
 import type { GitLabTestSuiteSummary } from '@/shared/api/gitlab/endpoints/pipelines/tests/types';
 import { t } from '@/shared/lib/i18n';
 import {
@@ -13,74 +14,71 @@ interface TestSuitesTableProps {
   onSelect: (suite: string) => void;
   onSort: (key: SuiteMetric) => void;
 }
-
-export function TestSuitesTable({
-  suites,
-  sort,
-  onSelect,
-  onSort,
-}: TestSuitesTableProps) {
+export function TestSuitesTable(props: TestSuitesTableProps) {
   return (
-    <div className="overflow-x-auto">
-      <table className="pipeline-test-report-table">
-        <caption className="sr-only">{t('pipelines.testsSuites')}</caption>
+    <div class="overflow-x-auto">
+      <table class="pipeline-test-report-table">
+        <caption class="sr-only">{t('pipelines.testsSuites')}</caption>
         <thead>
           <tr>
             <th scope="col">{t('pipelines.testsJob')}</th>
-            {suiteMetrics.map(([key, label]) => (
-              <th
-                key={key}
-                scope="col"
-                className="whitespace-nowrap text-end"
-                aria-sort={
-                  sort?.key === key
-                    ? sort.ascending
-                      ? 'ascending'
-                      : 'descending'
-                    : undefined
-                }
-              >
-                <button
-                  type="button"
-                  className="hover:underline"
-                  onClick={() => onSort(key)}
+            <For each={suiteMetrics}>
+              {([key, label]) => (
+                <th
+                  scope="col"
+                  class="whitespace-nowrap text-end"
+                  aria-sort={
+                    props.sort?.key === key
+                      ? props.sort.ascending
+                        ? 'ascending'
+                        : 'descending'
+                      : undefined
+                  }
                 >
-                  {t(label)}
-                  {sort?.key === key && (
-                    <span aria-hidden> {sort.ascending ? '↑' : '↓'}</span>
-                  )}
-                </button>
-              </th>
-            ))}
+                  <button
+                    type="button"
+                    class="hover:underline"
+                    onClick={() => props.onSort(key)}
+                  >
+                    {t(label)}
+                    {props.sort?.key === key && (
+                      <span aria-hidden="true">
+                        {' '}
+                        {props.sort.ascending ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </button>
+                </th>
+              )}
+            </For>
           </tr>
         </thead>
         <tbody>
-          {suites.map((suite) => (
-            <tr key={suite.name}>
+          {props.suites.map((suite) => (
+            <tr>
               <th scope="row">
                 <button
                   type="button"
-                  className="break-words text-left text-fg-link hover:underline"
-                  onClick={() => onSelect(suite.name)}
+                  class="break-words text-left text-fg-link hover:underline"
+                  onClick={() => props.onSelect(suite.name)}
                 >
                   {suite.name}
                 </button>
                 {suite.suite_error && (
-                  <p className="text-[var(--color-danger-fg)] text-xs">
+                  <p class="text-[var(--color-danger-fg)] text-xs">
                     {suite.suite_error}
                   </p>
                 )}
               </th>
-              {suiteMetrics.map(([key]) => (
-                <td
-                  key={key}
-                  className="whitespace-nowrap text-end tabular-nums"
-                >
-                  {key === 'total_time'
-                    ? formatTestDuration(suite[key])
-                    : suite[key]}
-                </td>
-              ))}
+              <For each={suiteMetrics}>
+                {([key]) => (
+                  <td class="whitespace-nowrap text-end tabular-nums">
+                    {key === 'total_time'
+                      ? formatTestDuration(suite[key])
+                      : suite[key]}
+                  </td>
+                )}
+              </For>
             </tr>
           ))}
         </tbody>

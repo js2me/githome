@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { autorun, observable, runInAction } from 'mobx';
+import { describe, expect, it, vi } from 'vitest';
+import { fontMetricsRevision } from '@/shared/lib/typography/model/font-metrics';
 import {
   buildChangesTree,
   buildGroupedChangesTree,
@@ -70,4 +72,41 @@ it('stops measuring once the pane cap is reached', () => {
   );
   expect(estimate).toBe(361);
   expect(measured).toEqual(['Search', paths[0]]);
+});
+
+it('shares text widths across pages only while the font metrics stay current', () => {
+  const measureText = vi.fn((text: string) => ({ width: text.length * 8 }));
+  const style = vi.fn(() => ({ getPropertyValue: () => 'TestFont' }));
+  vi.stubGlobal('getComputedStyle', style);
+  vi.stubGlobal('document', {
+    createElement: () => ({ getContext: () => ({ measureText }) }),
+  });
+  const pages = observable.box(1);
+  const measure = () => {
+    const paths = ['one.ts', 'two.ts'].slice(0, pages.get());
+    return estimateChangesFileTreeWidth(
+      buildChangesTree(paths.map((path) => change(path))),
+      'Search',
+      new Set(),
+      (category) => category,
+    );
+  };
+  const stop = autorun(() => {
+    measure();
+  });
+  try {
+    expect(measureText).toHaveBeenCalledTimes(2);
+    runInAction(() => pages.set(2));
+    expect(style).toHaveBeenCalledOnce();
+    expect(measureText).toHaveBeenCalledTimes(3);
+    runInAction(() => fontMetricsRevision.set(fontMetricsRevision.get() + 1));
+    expect(style).toHaveBeenCalledTimes(2);
+    expect(measureText).toHaveBeenCalledTimes(6);
+    stop();
+    measure();
+    expect(measureText).toHaveBeenCalledTimes(9);
+  } finally {
+    stop();
+    vi.unstubAllGlobals();
+  }
 });

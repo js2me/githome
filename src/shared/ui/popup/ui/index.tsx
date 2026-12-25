@@ -1,30 +1,37 @@
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { useCreateViewModel } from 'mobx-view-model-solid';
 import { cn } from '@/shared/lib/cn';
 import { PopupVM } from '../model/vm';
 import { PopupPanel } from './components/popup-panel';
 import { PopupTrigger } from './components/popup-trigger';
 import { PopupContext } from './popup-context';
 
-const PopupRoot = withPropsViewModel(PopupVM, ({ model }) => {
-  const { isOpen, className, children, unwrapped } = model.payload;
+const PopupRoot = (props: PopupVM['payload']) => {
+  const model = useCreateViewModel(PopupVM, () => ({
+    isOpen: props.isOpen,
+    onClose: props.onClose,
+    className: props.className,
+    unwrapped: props.unwrapped,
+    children: null,
+  }));
   return (
     <PopupContext.Provider
       value={{
-        isOpen,
+        get isOpen() {
+          return props.isOpen;
+        },
         setTriggerRef: model.trigger,
         setPopupRef: model.panel,
         setFloatingPanel: model.setFloatingPanel,
       }}
     >
-      {unwrapped ? (
-        children
+      {props.unwrapped ? (
+        props.children
       ) : (
-        <div className={cn('relative', className)}>{children}</div>
+        <div class={cn('relative', props.className)}>{props.children}</div>
       )}
     </PopupContext.Provider>
   );
-});
-
+};
 export const Popup = Object.assign(PopupRoot, {
   Trigger: PopupTrigger,
   Panel: PopupPanel,

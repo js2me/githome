@@ -1,10 +1,5 @@
 import { t } from '@/shared/lib/i18n';
-
-export function MergeRequestLink({
-  iid,
-  className,
-  onOpen,
-}: {
+export function MergeRequestLink(props: {
   iid: number;
   className: string;
   onOpen: (iid: number) => void;
@@ -12,11 +7,15 @@ export function MergeRequestLink({
   return (
     <button
       type="button"
-      className={className}
-      title={t('pipelines.openMergeRequest2', { v1: iid })}
-      onClick={() => onOpen(iid)}
+      class={props.className}
+      title={t('pipelines.openMergeRequest2', {
+        v1: props.iid,
+      })}
+      onClick={() => props.onOpen(props.iid)}
     >
-      {t('pipelines.mergeRequest2', { v1: iid })}
+      {t('pipelines.mergeRequest2', {
+        v1: props.iid,
+      })}
     </button>
   );
 }

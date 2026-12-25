@@ -1,12 +1,13 @@
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import type { AnalyticsDashboardVM } from '../../../model/vm';
+import { AnalyticsDashboardVM } from '../../../model/vm';
 import { AnalyticsChart } from '../analytics-chart';
+export const AnalyticsActivity = () => {
+  const model = useViewModel(AnalyticsDashboardVM);
 
-export const AnalyticsActivity = observer(
-  ({ model }: { model: AnalyticsDashboardVM }) => (
-    <section className="analytics-panel analytics-activity">
-      <div className="analytics-panel-head">
+  return (
+    <section class="analytics-panel analytics-activity">
+      <div class="analytics-panel-head">
         <div>
           <h3>{t('analytics.activityOverTime')}</h3>
           <p>
@@ -18,7 +19,7 @@ export const AnalyticsActivity = observer(
           </p>
         </div>
         <div
-          className="analytics-segment"
+          class="analytics-segment"
           role="group"
           aria-label={t('analytics.groupBy')}
         >
@@ -38,9 +39,9 @@ export const AnalyticsActivity = observer(
           </button>
         </div>
       </div>
-      <div className="analytics-legend">
+      <div class="analytics-legend">
         <span>
-          <i className="analytics-line-key" />
+          <i class="analytics-line-key" />
           {t('analytics.commits')}
         </span>
         <span>
@@ -50,5 +51,5 @@ export const AnalyticsActivity = observer(
       </div>
       <AnalyticsChart />
     </section>
-  ),
-);
+  );
+};

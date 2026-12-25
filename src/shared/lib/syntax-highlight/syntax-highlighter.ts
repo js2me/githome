@@ -1,5 +1,9 @@
-import type { BundledLanguage, Highlighter } from 'shiki/bundle/web';
-import { bundledLanguages, createHighlighter } from 'shiki/bundle/web';
+import {
+  type BundledLanguage,
+  bundledLanguages,
+  createHighlighter,
+  type Highlighter,
+} from 'shiki/bundle/web';
 import type { GrammarState, ThemeRegistration } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import type { ParsedFileDiff } from '@/shared/lib/diff/parse-unified-diff';

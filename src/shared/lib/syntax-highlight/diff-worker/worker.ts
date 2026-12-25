@@ -2,7 +2,11 @@ import type { GrammarState } from 'shiki/core';
 import { computeWordDiffSegments } from '@/shared/lib/diff/compute-word-diff';
 import { computeVSCodeInlineSegments } from '@/shared/lib/diff/engines/vscode-inline';
 import { syntaxHighlighter } from '../syntax-highlighter';
-import type { DiffDecorationRequest, DiffDecorationResponse } from './protocol';
+import type {
+  DiffDecorationRequest,
+  DiffDecorationResponse,
+  DiffGrammarPreload,
+} from './protocol';
 
 // Each stream ID includes the content generation, side and hunk.
 const grammars = new Map<string, GrammarState | undefined>();
@@ -43,13 +47,38 @@ const run = async (
   return { type: 'syntax', tokens: result.tokens };
 };
 
+let ready: Promise<unknown> | undefined;
+
 const port = self as unknown as {
-  onmessage: ((event: MessageEvent<DiffDecorationRequest>) => void) | null;
+  onmessage:
+    | ((
+        event: MessageEvent<DiffDecorationRequest | DiffGrammarPreload>,
+      ) => void)
+    | null;
   postMessage(response: DiffDecorationResponse): void;
 };
 
 port.onmessage = ({ data }) => {
-  void run(data).then(
+  if (data.type === 'preload') {
+    // Shiki compiles regexes lazily. Warm the grammar without advancing
+    // any stream's checkpoint or emitting a response to the task queue.
+    ready = syntaxHighlighter
+      .tokenizeDiffChunk(
+        [data.sample],
+        data.language,
+        data.theme,
+        undefined,
+        false,
+      )
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+    return;
+  }
+  const result =
+    ready && data.type === 'syntax' ? ready.then(() => run(data)) : run(data);
+  void result.then(
     (result) => port.postMessage(result),
     () => port.postMessage({ type: 'error' }),
   );

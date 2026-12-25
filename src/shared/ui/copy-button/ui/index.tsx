@@ -1,36 +1,46 @@
-import { Check, Copy, Xmark } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
+import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
+import { Check, Copy, Xmark } from '@/shared/lib/solid/icons';
 import { CopyButtonVM } from '../model/vm';
-
 export const CopyButton = withPropsViewModel(CopyButtonVM, ({ model }) => {
-  const {
-    label = t('common.copyLink'),
-    ariaLabel,
-    className,
-    icon,
-    iconOnly,
-  } = model.payload;
-  const { status } = model.clipboard;
-  const feedback =
-    status === 'copied'
+  const label = () => model.payload.label ?? t('common.copyLink');
+  const feedback = () =>
+    model.clipboard.status === 'copied'
       ? t('review.copied')
-      : status === 'failed'
+      : model.clipboard.status === 'failed'
         ? t('review.couldNotCopy')
         : '';
-  const Icon = status === 'copied' ? Check : status === 'failed' ? Xmark : Copy;
   return (
     <button
-      className={className}
+      class={model.payload.className}
       type="button"
-      aria-label={ariaLabel ?? label}
-      title={iconOnly || ariaLabel ? feedback || ariaLabel || label : undefined}
+      aria-label={model.payload.ariaLabel ?? label()}
+      title={
+        model.payload.iconOnly || model.payload.ariaLabel
+          ? feedback() || model.payload.ariaLabel || label()
+          : undefined
+      }
       onClick={model.copy}
     >
-      {!feedback && icon ? icon : <Icon className="size-3.5" aria-hidden />}
-      {!iconOnly && (feedback || label)}
-      <span className="sr-only" role="status">
-        {feedback}
+      {!feedback() && model.payload.icon ? (
+        model.payload.icon
+      ) : (
+        <Dynamic
+          component={
+            model.clipboard.status === 'copied'
+              ? Check
+              : model.clipboard.status === 'failed'
+                ? Xmark
+                : Copy
+          }
+          className="size-3.5"
+          aria-hidden="true"
+        />
+      )}
+      {!model.payload.iconOnly && (feedback() || label())}
+      <span class="sr-only" role="status">
+        {feedback()}
       </span>
     </button>
   );

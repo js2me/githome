@@ -1,6 +1,6 @@
+import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { buildGitLabLineRangePayload } from '@/shared/lib/gitlab/diff/line-code';
-import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
 import { gitlabPost } from '../../../../client';
 import type {
   GitLabDiscussionDC,

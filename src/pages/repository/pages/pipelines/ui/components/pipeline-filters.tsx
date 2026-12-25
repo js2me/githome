@@ -1,7 +1,7 @@
-import { Magnifier, Play, Xmark } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
-import { pipelineStatusLabel } from '@/entities/gitlab-pipelines';
+import { For } from 'solid-js';
+import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
+import { Magnifier, Play, Xmark } from '@/shared/lib/solid/icons';
 import type { PipelineList } from '../../model/pipeline-list';
 import { PipelineRefInput } from './pipeline-ref-input';
 import {
@@ -25,114 +25,117 @@ const filterStatuses = [
   'waiting_for_callback',
   'canceling',
 ];
-
-export const PipelineFilters = observer(({ list }: { list: PipelineList }) => (
-  <div className="pipeline-toolbar">
-    <label className="grid min-w-0 gap-1.5 font-semibold text-fg-muted text-xs">
-      {t('pipelines.status')}
-      <select
-        className="glass-input h-9 min-w-0 rounded-lg px-2 font-normal text-fg-default text-sm"
-        value={list.state.statusFilter}
-        onChange={(event) => list.setStatusFilter(event.target.value)}
-      >
-        <option value="">{t('pipelines.allStatuses')}</option>
-        {filterStatuses.map((status) => (
-          <option key={status} value={status}>
-            {pipelineStatusLabel(status)}
-          </option>
-        ))}
-      </select>
-    </label>
-    <form
-      className="flex min-w-0 items-end gap-1.5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        list.applyRefFilter();
-      }}
-    >
-      <PipelineRefInput list={list} />
-      <button
-        className="glass-control grid size-9 shrink-0 place-items-center rounded-lg"
-        type="submit"
-        aria-label={t('pipelines.applyBranchFilter')}
-        title={t('pipelines.applyBranchFilter')}
-      >
-        <Magnifier width={16} height={16} aria-hidden />
-      </button>
-      {list.state.refFilter && (
-        <button
-          className="glass-control grid size-9 shrink-0 place-items-center rounded-lg"
-          type="button"
-          aria-label={t('pipelines.resetBranchFilter')}
-          title={t('pipelines.resetBranchFilter')}
-          onClick={() => {
-            list.setRefSearch('');
-            list.applyRefFilter();
-          }}
+export const PipelineFilters = (props: { list: PipelineList }) => {
+  return (
+    <div class="pipeline-toolbar">
+      <label class="grid min-w-0 gap-1.5 font-semibold text-fg-muted text-xs">
+        {t('pipelines.status')}
+        <select
+          class="glass-input h-9 min-w-0 rounded-lg px-2 font-normal text-fg-default text-sm"
+          value={props.list.state.statusFilter}
+          onChange={(event) => props.list.setStatusFilter(event.target.value)}
         >
-          <Xmark width={15} height={15} aria-hidden />
-        </button>
-      )}
-    </form>
-    <label className="grid min-w-0 gap-1.5 font-semibold text-fg-muted text-xs">
-      {t('pipelines.source')}
-      <select
-        className="glass-input h-9 min-w-0 rounded-lg px-2 font-normal text-fg-default text-sm"
-        value={list.state.sourceFilter}
-        onChange={(event) => list.setSourceFilter(event.target.value)}
+          <option value="">{t('pipelines.allStatuses')}</option>
+          <For each={filterStatuses}>
+            {(status) => (
+              <option value={status}>{pipelineStatusLabel(status)}</option>
+            )}
+          </For>
+        </select>
+      </label>
+      <form
+        class="flex min-w-0 items-end gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          props.list.applyRefFilter();
+        }}
       >
-        <option value="">{t('pipelines.allSources')}</option>
-        {pipelineSources.map((source) => (
-          <option key={source} value={source}>
-            {pipelineSourceLabel(source)}
-          </option>
-        ))}
-      </select>
-    </label>
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="glass-control inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold text-sm">
-        <input
-          type="checkbox"
-          className="size-4 accent-[var(--glass-accent)]"
-          checked={list.state.latestByTag}
-          onChange={(event) => list.setLatestByTag(event.target.checked)}
-        />
-        {t('pipelines.latestByTag')}
-      </label>
-      <label className="glass-control inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold text-sm">
-        <input
-          type="checkbox"
-          className="size-4 accent-[var(--glass-accent)]"
-          checked={list.state.onlyMine}
-          onChange={(event) => list.setOnlyMine(event.target.checked)}
-        />
-        {t('pipelines.onlyMine')}
-      </label>
-      <div className="flex min-w-0 max-w-full gap-2">
+        <PipelineRefInput list={props.list} />
         <button
-          type="button"
-          className={`${control} min-w-0 disabled:opacity-50`}
-          disabled={!list.hasFilters && !list.state.refSearch}
-          onClick={list.clearFilters}
+          class="glass-control grid size-9 shrink-0 place-items-center rounded-lg"
+          type="submit"
+          aria-label={t('pipelines.applyBranchFilter')}
+          title={t('pipelines.applyBranchFilter')}
         >
-          <span className="wrap-anywhere min-w-0">
-            {t('pipelines.clearFilters')}
-          </span>
+          <Magnifier width={16} height={16} aria-hidden="true" />
         </button>
-        {list.canManagePipelines && (
+        {props.list.state.refFilter && (
           <button
-            className="glass-primary inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
+            class="glass-control grid size-9 shrink-0 place-items-center rounded-lg"
             type="button"
-            aria-expanded={list.state.isCreateFormOpen}
-            onClick={list.toggleCreateForm}
+            aria-label={t('pipelines.resetBranchFilter')}
+            title={t('pipelines.resetBranchFilter')}
+            onClick={() => {
+              props.list.setRefSearch('');
+              props.list.applyRefFilter();
+            }}
           >
-            <Play className="size-3.5 shrink-0" aria-hidden />
-            <span className="wrap-anywhere min-w-0">
-              {t('pipelines.runPipeline')}
-            </span>
+            <Xmark width={15} height={15} aria-hidden="true" />
           </button>
         )}
+      </form>
+      <label class="grid min-w-0 gap-1.5 font-semibold text-fg-muted text-xs">
+        {t('pipelines.source')}
+        <select
+          class="glass-input h-9 min-w-0 rounded-lg px-2 font-normal text-fg-default text-sm"
+          value={props.list.state.sourceFilter}
+          onChange={(event) => props.list.setSourceFilter(event.target.value)}
+        >
+          <option value="">{t('pipelines.allSources')}</option>
+          <For each={pipelineSources}>
+            {(source) => (
+              <option value={source}>{pipelineSourceLabel(source)}</option>
+            )}
+          </For>
+        </select>
+      </label>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="glass-control inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold text-sm">
+          <input
+            type="checkbox"
+            class="size-4 accent-[var(--glass-accent)]"
+            checked={props.list.state.latestByTag}
+            onChange={(event) =>
+              props.list.setLatestByTag(event.target.checked)
+            }
+          />
+          {t('pipelines.latestByTag')}
+        </label>
+        <label class="glass-control inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold text-sm">
+          <input
+            type="checkbox"
+            class="size-4 accent-[var(--glass-accent)]"
+            checked={props.list.state.onlyMine}
+            onChange={(event) => props.list.setOnlyMine(event.target.checked)}
+          />
+          {t('pipelines.onlyMine')}
+        </label>
+        <div class="flex min-w-0 max-w-full gap-2">
+          <button
+            type="button"
+            class={`${control} min-w-0 disabled:opacity-50`}
+            disabled={!props.list.hasFilters && !props.list.state.refSearch}
+            onClick={props.list.clearFilters}
+          >
+            <span class="wrap-anywhere min-w-0">
+              {t('pipelines.clearFilters')}
+            </span>
+          </button>
+          {props.list.canManagePipelines && (
+            <button
+              class="glass-primary inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
+              type="button"
+              aria-expanded={props.list.state.isCreateFormOpen}
+              onClick={props.list.toggleCreateForm}
+            >
+              <Play className="size-3.5 shrink-0" aria-hidden="true" />
+              <span class="wrap-anywhere min-w-0">
+                {t('pipelines.runPipeline')}
+              </span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
-  </div>
-));
+  );
+};

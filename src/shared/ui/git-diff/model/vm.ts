@@ -35,7 +35,9 @@ import { getReviewedFilePath } from '@/shared/lib/reviewed-files/fingerprint';
 import {
   deferDiffDecoration,
   deferDiffDecorationForScroll,
+  preloadDiffWorker,
 } from '@/shared/lib/syntax-highlight/diff-worker/queue';
+import { getLanguageFromPath } from '@/shared/lib/syntax-highlight/languages/supported-languages';
 import type { DiffFileContentLoader } from '@/shared/lib/syntax-highlight/types';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
@@ -302,10 +304,18 @@ export class GitDiffVM extends VM<GitDiffPayload> {
         capture: true,
         signal: this.inputEvents.signal,
       });
-      window.addEventListener('scroll', deferDiffDecorationForScroll, {
-        passive: true,
-        signal: this.inputEvents.signal,
-      });
+      let lastTop = window.scrollY;
+      window.addEventListener(
+        'scroll',
+        () => {
+          const top = window.scrollY;
+          deferDiffDecorationForScroll(
+            Math.abs(top - lastTop) >= window.innerHeight,
+          );
+          lastTop = top;
+        },
+        { passive: true, signal: this.inputEvents.signal },
+      );
       for (const name of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
         window.addEventListener(name, this.noteInput, {
           passive: true,
@@ -519,6 +529,21 @@ export class GitDiffVM extends VM<GitDiffPayload> {
   }
 
   private syncFiles(changes: ReviewFileChange[]) {
+    const first = changes.find(
+      (change) => change.diff && !change.generated_file,
+    );
+    if (first) {
+      const language =
+        getLanguageFromPath(first.new_path) ??
+        getLanguageFromPath(first.old_path);
+      if (language && typeof Worker !== 'undefined') {
+        preloadDiffWorker({
+          language,
+          theme: this.globals.stores.theme.syntaxTheme,
+          patch: first.diff,
+        });
+      }
+    }
     const activeKeys = new Set<string>();
 
     const models = changes.map((change) => {

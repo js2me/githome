@@ -1,82 +1,82 @@
-import { observer } from 'mobx-react-lite';
-import { MrStateBadge } from '@/entities/gitlab-merge-requests';
+import { useViewModel } from 'mobx-view-model-solid';
+import { createMemo, Show } from 'solid-js';
+import { MrStateBadge } from '@/entities/gitlab-merge-requests/ui/components/mr-state-badge';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
 import { MarkdownBaseUrl } from '@/shared/ui/markdown/model/context';
 import { Markdown } from '@/shared/ui/markdown/ui';
-import type { ForgeWorkspaceVM } from '../../model/vm';
+import { ForgeWorkspaceVM } from '../../model/vm';
 import { BitbucketChanges } from './bitbucket/changes';
 import { ForgeQueryStatus } from './query-status';
 import { ForgeRequestDiscussion } from './request-discussion';
 import { ForgeTabs } from './tabs';
 
-export const ForgeRequestDetails = observer(
-  ({ model }: { model: ForgeWorkspaceVM }) => {
-    const pullRequest = model.pullRequest.data;
-    const { showChanges } = model;
-    const webUrl = pullRequest && parseWebUrl(pullRequest.webUrl);
-    return (
-      <div className="grid min-w-0 gap-4">
-        <ForgeQueryStatus query={model.pullRequest} />
-        {pullRequest && (
-          <MarkdownBaseUrl.Provider value={webUrl?.href}>
-            <h1 className="break-words font-bold text-xl">
-              #{pullRequest.number} {pullRequest.title}
-            </h1>
-            <p className="break-all text-fg-muted text-sm">
-              {pullRequest.author?.name} · {pullRequest.sourceBranch} →{' '}
-              {pullRequest.targetBranch}
-            </p>
-            {Boolean(pullRequest.revision) && (
-              <div className="flex flex-wrap items-center gap-3">
-                <MrStateBadge
-                  mergeRequest={{
-                    state:
-                      pullRequest.state === 'open'
-                        ? 'opened'
-                        : pullRequest.state,
-                    draft: pullRequest.draft,
-                  }}
-                />
-                <ForgeTabs
-                  label={t('forge.pullRequests')}
-                  tabs={[
-                    {
-                      label: t('workbench.overview'),
-                      active: !showChanges,
-                      onSelect: () => model.setChangesView(false),
-                    },
-                    {
-                      label: t('review.changes'),
-                      active: showChanges,
-                      onSelect: () => model.setChangesView(true),
-                    },
-                  ]}
-                />
-              </div>
-            )}
-            {webUrl && (
+const tabs = [
+  [false, 'workbench.overview'],
+  [true, 'review.changes'],
+] as const;
+
+export const ForgeRequestDetails = () => {
+  const model = useViewModel(ForgeWorkspaceVM);
+
+  const webUrl = createMemo(
+    () => model.pullRequest.data && parseWebUrl(model.pullRequest.data.webUrl),
+  );
+  return (
+    <div class="grid min-w-0 gap-4">
+      <ForgeQueryStatus query={model.pullRequest} />
+      {model.pullRequest.data && (
+        <MarkdownBaseUrl.Provider value={webUrl()?.href}>
+          <h1 class="break-words font-bold text-xl">
+            #{model.pullRequest.data.number} {model.pullRequest.data.title}
+          </h1>
+          <p class="break-all text-fg-muted text-sm">
+            {model.pullRequest.data.author?.name} ·{' '}
+            {model.pullRequest.data.sourceBranch} →{' '}
+            {model.pullRequest.data.targetBranch}
+          </p>
+          {Boolean(model.pullRequest.data.revision) && (
+            <div class="flex flex-wrap items-center gap-3">
+              <MrStateBadge
+                mergeRequest={{
+                  state:
+                    model.pullRequest.data.state === 'open'
+                      ? 'opened'
+                      : model.pullRequest.data.state,
+                  draft: model.pullRequest.data.draft,
+                }}
+              />
+              <ForgeTabs
+                label={t('forge.pullRequests')}
+                tabs={tabs}
+                value={model.showChanges}
+                onSelect={model.setChangesView}
+              />
+            </div>
+          )}
+          <Show when={webUrl()}>
+            {(url) => (
               <a
-                className="w-fit text-[var(--glass-accent)] underline"
-                href={webUrl.href}
+                class="w-fit text-[var(--glass-accent)] underline"
+                href={url().href}
                 target="_blank"
                 rel="noreferrer"
               >
                 {t('forge.openOnProvider')}
               </a>
             )}
-            {!showChanges && (
-              <>
-                <Markdown text={pullRequest.description} />
-                <ForgeRequestDiscussion model={model} />
-              </>
-            )}
-            {(showChanges || pullRequest.revision) && (
-              <BitbucketChanges model={model.bitbucketReview} />
-            )}
-          </MarkdownBaseUrl.Provider>
-        )}
-      </div>
-    );
-  },
-);
+          </Show>
+          {!model.showChanges && (
+            <>
+              <Markdown text={model.pullRequest.data.description} />
+              <ForgeRequestDiscussion />
+            </>
+          )}
+          {(model.showChanges || model.pullRequest.data.revision) && (
+            <BitbucketChanges model={model.bitbucketReview} />
+          )}
+        </MarkdownBaseUrl.Provider>
+      )}
+    </div>
+  );
+};

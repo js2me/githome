@@ -312,10 +312,12 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
     const attempts = `${jobDialog} select[aria-label="Попытки запуска"]`;
     await page.click(`${graph} ${job(replayId)} button.pipeline-graph-job-name`);
     await page.waitForSelector(`${attempts} option[value="${previousAttemptId}"]`, { timeout: 5000 });
+    const status = await page.waitForSelector(`${jobDialog} > header h2 + span`, { timeout: 5000 });
     const oldTrace = page.waitForResponse(response =>
       new URL(response.url()).pathname.endsWith(`/jobs/${previousAttemptId}/trace`), { timeout: 5000 });
     await page.select(attempts, String(previousAttemptId));
     await oldTrace;
+    const showedFailure = await status.evaluate(el => el.isConnected && el.textContent === 'Ошибка');
     check('a job opened from the graph can switch to the status and log of an earlier attempt',
       await page.$eval(attempts, el => el.selectedOptions[0]?.textContent.includes('Предыдущая попытка')) &&
       await page.$eval(`${jobDialog} > header`, el =>
@@ -323,6 +325,9 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
       await page.$eval(`${graph} ${job(replayId)} button.pipeline-graph-job-name`, el =>
         el.dataset.selected === 'true'));
     await page.select(attempts, String(replayId));
+    check('switching attempts updates the same job status element',
+      showedFailure && await status.evaluate(el => el.isConnected && el.textContent === 'Успешно'));
+    await status.dispose();
     check('the same attempt picker returns to the current job',
       await page.$eval(attempts, el => el.selectedOptions[0]?.textContent.includes('Текущая попытка')));
     await page.mouse.click(1, 1);

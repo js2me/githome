@@ -1,5 +1,3 @@
-import { flushSync } from 'react-dom';
-
 export function startDrawerDrag(
   root: HTMLElement,
   draggingAttribute: string,
@@ -19,9 +17,9 @@ export function startDrawerDrag(
       backdrop.style.opacity = String(progress);
     },
     finish(commit?: () => void) {
-      // Keep the finger position through React's attribute and focus updates.
+      // Keep the finger position through attribute and focus updates.
       // Removing it earlier starts a transition back to the previous state.
-      if (commit) flushSync(commit);
+      commit?.();
       root.removeAttribute(draggingAttribute);
       panel.style.removeProperty('transform');
       backdrop.style.removeProperty('opacity');

@@ -1,4 +1,3 @@
-import { observer } from 'mobx-react-lite';
 import { AccountSwitcher } from '@/features/workspace-navigation/ui';
 import { t } from '@/shared/lib/i18n';
 import { HomeDashboard } from '@/shared/ui/home-dashboard/ui';
@@ -7,9 +6,8 @@ import { HomeRecentRequests } from '@/shared/ui/home-dashboard/ui/components/rec
 import type { GithubNavigation } from '../../../../model/github/navigation/inbox';
 import { GithubInbox } from './inbox';
 import { GithubRepositories } from './repositories';
-
-export const GithubDashboard = observer(
-  ({ model }: { model: GithubNavigation }) => (
+export const GithubDashboard = ({ model }: { model: GithubNavigation }) => {
+  return (
     <HomeDashboard
       connection="https://github.com"
       account={<AccountSwitcher />}
@@ -43,5 +41,5 @@ export const GithubDashboard = observer(
         />
       }
     />
-  ),
-);
+  );
+};

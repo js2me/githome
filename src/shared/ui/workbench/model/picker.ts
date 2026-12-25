@@ -56,9 +56,9 @@ export class WorkbenchPickerModel {
     const { height, offsetTop } = viewportInfo;
     return {
       top: 'auto',
-      bottom: Math.max(0, window.innerHeight - height - offsetTop),
-      maxHeight: `calc(${height}px - var(--app-safe-top))`,
-      paddingBlock: 0,
+      bottom: `${Math.max(0, window.innerHeight - height - offsetTop)}px`,
+      'max-height': `calc(${height}px - var(--app-safe-top))`,
+      'padding-block': '0',
     };
   }
 

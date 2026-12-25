@@ -1,5 +1,7 @@
 {
-  "extends": ["js2me-biome-config/base.json"],
+  "extends": [
+    "js2me-biome-config/base.json"
+  ],
   "linter": {
     "rules": {
       "nursery": {
@@ -7,27 +9,6 @@
       },
       "suspicious": {
         "noArrayIndexKey": "warn"
-      },
-      "style": {
-        "noRestrictedImports": {
-          "level": "error",
-          "options": {
-            "paths": {
-              "react": {
-                "importNames": [
-                  "useRef",
-                  "useState",
-                  "useEffect",
-                  "useCallback",
-                  "useLayoutEffect",
-                  "useReducer",
-                  "useMemo"
-                ],
-                "message": "Храните состояние, DOM-ссылки и эффекты в VM."
-              }
-            }
-          }
-        }
       }
     }
   }

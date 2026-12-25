@@ -1,11 +1,9 @@
 import { actionBound, computed, observable, observableRef } from 'mobx';
-import type { PointerEvent } from 'react';
 import { createRef } from 'yummies/mobx';
+import type { ElementEvent } from '@/shared/lib/solid/dom';
 import { VM } from '@/shared/lib/view-models/vm';
-
 export const MAX_SCALE = 4;
 export const ZOOM_STEP = 1.25;
-
 export class DiffImageViewerVM extends VM<{
   url: string;
   title: string;
@@ -31,16 +29,31 @@ export class DiffImageViewerVM extends VM<{
       this.resizeObserver = new ResizeObserver(this.measure);
       this.resizeObserver.observe(view);
       this.measure();
-      view.addEventListener('wheel', this.wheel, { passive: false });
+      view.addEventListener('wheel', this.wheel, {
+        passive: false,
+      });
     },
   });
-
-  @observableRef accessor size = { width: 0, height: 0 };
-  @observableRef private accessor viewport = { width: 0, height: 0 };
-  @observable accessor zoom: number | null = null;
+  @observableRef
+  accessor size = {
+    width: 0,
+    height: 0,
+  };
+  @observableRef
+  private accessor viewport = {
+    width: 0,
+    height: 0,
+  };
+  @observable
+  accessor zoom: number | null = null;
   private resizeObserver?: ResizeObserver;
   private imageResizeObserver?: ResizeObserver;
-  private anchor?: { x: number; y: number; clientX: number; clientY: number };
+  private anchor?: {
+    x: number;
+    y: number;
+    clientX: number;
+    clientY: number;
+  };
   private drag?: {
     pointerId: number;
     x: number;
@@ -48,8 +61,8 @@ export class DiffImageViewerVM extends VM<{
     left: number;
     top: number;
   };
-
-  @computed get fitScale() {
+  @computed
+  get fitScale() {
     return this.size.width && this.viewport.width
       ? Math.min(
           1,
@@ -58,31 +71,37 @@ export class DiffImageViewerVM extends VM<{
         )
       : 1;
   }
-
-  @computed get scale() {
+  @computed
+  get scale() {
     return this.zoom ?? this.fitScale;
   }
-
-  @computed get canPan() {
+  @computed
+  get canPan() {
     return (
       this.size.width * this.scale > this.viewport.width ||
       this.size.height * this.scale > this.viewport.height
     );
   }
-
-  @actionBound private measure() {
+  @actionBound
+  private measure() {
     const view = this.viewportRef.current;
     if (view)
-      this.viewport = { width: view.clientWidth, height: view.clientHeight };
+      this.viewport = {
+        width: view.clientWidth,
+        height: view.clientHeight,
+      };
   }
-
-  @actionBound setSize(size: { width: number; height: number }) {
+  @actionBound
+  setSize(size: { width: number; height: number }) {
     this.size = size;
   }
-
-  @actionBound changeScale(
+  @actionBound
+  changeScale(
     value: number | null,
-    point?: { clientX: number; clientY: number },
+    point?: {
+      clientX: number;
+      clientY: number;
+    },
   ) {
     const view = this.viewportRef.current;
     const image = this.imageRef.current;
@@ -110,8 +129,8 @@ export class DiffImageViewerVM extends VM<{
     }
     this.zoom = nextScale;
   }
-
-  @actionBound private restoreAnchor() {
+  @actionBound
+  private restoreAnchor() {
     const view = this.viewportRef.current;
     const image = this.imageRef.current;
     const point = this.anchor;
@@ -121,7 +140,6 @@ export class DiffImageViewerVM extends VM<{
     view.scrollLeft += rect.left + rect.width * point.x - point.clientX;
     view.scrollTop += rect.top + rect.height * point.y - point.clientY;
   }
-
   private readonly wheel = (event: WheelEvent) => {
     event.preventDefault();
     if (event.deltaY)
@@ -130,8 +148,8 @@ export class DiffImageViewerVM extends VM<{
         event,
       );
   };
-
-  @actionBound startDrag(event: PointerEvent<HTMLDivElement>) {
+  @actionBound
+  startDrag(event: ElementEvent<PointerEvent, HTMLDivElement>) {
     const view = this.viewportRef.current;
     if (
       !view ||
@@ -149,8 +167,8 @@ export class DiffImageViewerVM extends VM<{
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
-
-  @actionBound moveDrag(event: PointerEvent<HTMLDivElement>) {
+  @actionBound
+  moveDrag(event: ElementEvent<PointerEvent, HTMLDivElement>) {
     const start = this.drag;
     if (start && start.pointerId === event.pointerId) {
       this.viewportRef.current?.scrollTo(
@@ -159,8 +177,8 @@ export class DiffImageViewerVM extends VM<{
       );
     }
   }
-
-  @actionBound endDrag() {
+  @actionBound
+  endDrag() {
     this.drag = undefined;
   }
 }

@@ -1,12 +1,13 @@
+import { withPropsViewModel } from 'mobx-view-model-solid';
+import { For } from 'solid-js';
+import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
+import { t } from '@/shared/lib/i18n';
 import {
   BarsAscendingAlignLeftArrowUp,
   BarsDescendingAlignLeftArrowDown,
   ChevronLeft,
   ChevronRight,
-} from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
-import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
-import { t } from '@/shared/lib/i18n';
+} from '@/shared/lib/solid/icons';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { DeploymentHistoryVM } from '../../../model/history/deployment-history';
 import { HistoryRow } from './history-row';
@@ -22,30 +23,25 @@ const columns = [
   'environments.finished',
   'environments.actions',
 ] as const;
-
 export const DeploymentHistory = withPropsViewModel(
   DeploymentHistoryVM,
   ({ model }) => {
-    const { history, action, pending, target } = model;
-    const rows = history.data?.items;
-    const base = normalizeGitlabBaseUrl(target.connection.gitlabUrl);
-    const ascending = model.direction === 'asc';
-    const Direction = ascending
+    const ascending = () => model.direction === 'asc';
+    const Direction = ascending()
       ? BarsAscendingAlignLeftArrowUp
       : BarsDescendingAlignLeftArrowDown;
-
     return (
       <section
-        className="deployment-history min-w-0"
+        class="deployment-history min-w-0"
         aria-label={t('environments.history')}
-        aria-busy={history.isFetching || undefined}
+        aria-busy={model.history.isFetching || undefined}
       >
-        <div className="mb-2 flex justify-end">
-          <div className="deployment-sort">
+        <div class="mb-2 flex justify-end">
+          <div class="deployment-sort">
             <select
               aria-label={t('environments.sortBy')}
               value={model.orderBy}
-              disabled={pending}
+              disabled={model.pending}
               onChange={(event) =>
                 model.sort(
                   event.target.value === 'finished' ? 'finished' : 'created',
@@ -56,55 +52,57 @@ export const DeploymentHistory = withPropsViewModel(
               <option value="finished">{t('environments.finishedOn')}</option>
             </select>
             <button
-              className="deployment-button"
+              class="deployment-button"
               type="button"
-              disabled={pending}
+              disabled={model.pending}
               aria-label={t(
-                ascending
+                ascending()
                   ? 'environments.sortAscending'
                   : 'environments.sortDescending',
               )}
               onClick={model.reverse}
             >
-              <Direction className="size-4" aria-hidden />
+              <Direction className="size-4" aria-hidden="true" />
             </button>
           </div>
         </div>
-        {action && (
+        {model.action && (
           <div
-            className="glass-panel my-2 flex flex-wrap items-center gap-2 rounded-lg p-3"
+            class="glass-panel my-2 flex flex-wrap items-center gap-2 rounded-lg p-3"
             role="group"
             aria-label={t('environments.confirmAction')}
           >
-            <p className="me-auto">
+            <p class="me-auto">
               {t(
-                action.kind === 'play'
+                model.action.kind === 'play'
                   ? 'environments.confirmDeploy'
-                  : action.deployment.is_last
+                  : model.action.deployment.is_last
                     ? 'environments.confirmRetry'
                     : 'environments.confirmRollback',
                 {
-                  name: target.environmentName,
-                  job: action.name,
-                  id: action.deployment.iid ?? action.deployment.id,
+                  name: model.target.environmentName,
+                  job: model.action.name,
+                  id: model.action.deployment.iid ?? model.action.deployment.id,
                 },
               )}
             </p>
             <button
-              className="deployment-button"
+              class="deployment-button"
               type="button"
-              disabled={pending}
+              disabled={model.pending}
               onClick={() => model.select(null)}
             >
               {t('common.cancel')}
             </button>
             <button
-              className="glass-primary rounded-lg px-3 py-1.5"
+              class="glass-primary rounded-lg px-3 py-1.5"
               type="button"
-              disabled={pending}
+              disabled={model.pending}
               onClick={() => void model.run()}
             >
-              {t(pending ? 'common.loading' : 'environments.confirmAction')}
+              {t(
+                model.pending ? 'common.loading' : 'environments.confirmAction',
+              )}
             </button>
             {model.error && (
               <StatusMessage className="basis-full" error>
@@ -113,86 +111,88 @@ export const DeploymentHistory = withPropsViewModel(
             )}
           </div>
         )}
-        {history.isLoading && (
+        {model.history.isLoading && (
           <StatusMessage>{t('common.loading')}</StatusMessage>
         )}
-        {history.error && (
-          <div className="flex flex-wrap items-center gap-2">
+        {model.history.error && (
+          <div class="flex flex-wrap items-center gap-2">
             <StatusMessage error>
               {t('environments.historyError')}
             </StatusMessage>
             <button
-              className="deployment-button"
+              class="deployment-button"
               type="button"
-              onClick={() => void history.refetch()}
+              onClick={() => void model.history.refetch()}
             >
               {t('common.retry')}
             </button>
           </div>
         )}
-        {rows?.length ? (
+        {model.history.data?.items?.length ? (
           <div
-            className="deployment-table-scroll"
+            class="deployment-table-scroll"
             tabIndex={0}
             role="region"
             aria-label={t('environments.history')}
           >
             <table
-              className="deployment-table"
+              class="deployment-table"
               aria-label={t('environments.history')}
             >
               <thead>
                 <tr>
-                  {columns.map((label) => (
-                    <th key={label} scope="col">
-                      {t(label)}
-                    </th>
-                  ))}
+                  <For each={columns}>
+                    {(label) => <th scope="col">{t(label)}</th>}
+                  </For>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((item) => (
+                {model.history.data?.items.map((item) => (
                   <HistoryRow
-                    key={item.id}
                     item={item}
-                    base={base}
-                    model={model}
+                    base={normalizeGitlabBaseUrl(
+                      model.target.connection.gitlabUrl,
+                    )}
                   />
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          rows &&
-          !history.error && (
+          model.history.data?.items &&
+          !model.history.error && (
             <StatusMessage>{t('environments.empty')}</StatusMessage>
           )
         )}
-        {(model.page > 1 || history.data?.hasNextPage) && (
+        {(model.page > 1 || model.history.data?.hasNextPage) && (
           <nav
-            className="mt-3 flex items-center justify-center gap-2"
+            class="mt-3 flex items-center justify-center gap-2"
             aria-label={t('environments.pages')}
           >
             <button
               type="button"
-              className="deployment-button"
+              class="deployment-button"
               aria-label={t('environments.previous')}
-              disabled={model.page <= 1 || history.isFetching || pending}
+              disabled={
+                model.page <= 1 || model.history.isFetching || model.pending
+              }
               onClick={model.previous}
             >
-              <ChevronLeft className="size-4" aria-hidden />
+              <ChevronLeft className="size-4" aria-hidden="true" />
             </button>
             <span>{model.page}</span>
             <button
               type="button"
-              className="deployment-button"
+              class="deployment-button"
               aria-label={t('environments.next')}
               disabled={
-                !history.data?.hasNextPage || history.isFetching || pending
+                !model.history.data?.hasNextPage ||
+                model.history.isFetching ||
+                model.pending
               }
               onClick={model.next}
             >
-              <ChevronRight className="size-4" aria-hidden />
+              <ChevronRight className="size-4" aria-hidden="true" />
             </button>
           </nav>
         )}

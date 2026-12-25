@@ -1,91 +1,96 @@
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
+import { createMemo, Show } from 'solid-js';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { pipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import type { GitLabJobDC } from '@/shared/api/gitlab/data-contracts';
 import { t } from '@/shared/lib/i18n';
-import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
+import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 import { PipelineJobAction } from '../jobs/pipeline-job-action';
 import { PipelineJobRow } from '../jobs/pipeline-job-row';
+export const PipelineJobItem = (props: {
+  job: GitLabJobDC;
+  showMetadata?: boolean;
+  highlighted?: boolean;
+}) => {
+  const model = useViewModel(PipelineDetailsDialogVM);
 
-export const PipelineJobItem = observer(
-  ({
-    model,
-    job,
-    highlighted,
-    showMetadata = false,
-  }: {
-    model: PipelineDetailsDialogVM;
-    job: GitLabJobDC;
-    showMetadata?: boolean;
-    highlighted?: boolean;
-  }) => {
-    const controls = model.jobControls;
-    const pending = controls?.pendingAction(job.id);
-    const action =
-      pending ?? pipelineJobAction(job, controls?.allowStatusFallback);
-    const schedule = controls && model.playSchedule(job);
-    const scheduleLabel = t(
-      schedule?.queued
+  const pending = createMemo(() =>
+    model.jobControls?.pendingAction(props.job.id),
+  );
+  const action = createMemo(
+    () =>
+      pending() ??
+      pipelineJobAction(props.job, model.jobControls?.allowStatusFallback),
+  );
+  const schedule = createMemo(
+    () => model.jobControls && model.playSchedule(props.job),
+  );
+  const scheduleLabel = () =>
+    t(
+      schedule()?.queued
         ? 'pipelines.cancelScheduledPlay'
         : 'pipelines.schedulePlay',
-      { name: job.name },
+      {
+        name: props.job.name,
+      },
     );
-    return (
-      <PipelineJobRow
-        job={job}
-        selected={model.openedJob?.id === job.id}
-        highlighted={highlighted}
-        onOpen={(trigger) => model.openJob(job.id, trigger)}
-        metadata={
-          showMetadata && (
-            <dl className="pipeline-jobs-metadata">
-              <div>
-                <dt className="sr-only">{t('pipelines.stage')}</dt>
-                <dd>{job.stage}</dd>
-              </div>
-              <div>
-                <dt className="sr-only">{t('pipelines.status')}</dt>
-                <dd>{pipelineStatusLabel(job.status)}</dd>
-              </div>
-              <div>
-                <dt className="sr-only">{t('pipelines.duration')}</dt>
-                <dd>{durationLabel(job.duration) ?? '—'}</dd>
-              </div>
-            </dl>
-          )
-        }
-        actions={
-          (schedule || (controls && action)) && (
-            <div className="pipeline-job-actions flex shrink-0 items-center gap-1">
-              {schedule && (
+  return (
+    <PipelineJobRow
+      job={props.job}
+      selected={model.openedJob?.id === props.job.id}
+      highlighted={props.highlighted}
+      onOpen={(trigger) => model.openJob(props.job.id, trigger)}
+      metadata={
+        props.showMetadata && (
+          <dl class="pipeline-jobs-metadata">
+            <div>
+              <dt class="sr-only">{t('pipelines.stage')}</dt>
+              <dd>{props.job.stage}</dd>
+            </div>
+            <div>
+              <dt class="sr-only">{t('pipelines.status')}</dt>
+              <dd>{pipelineStatusLabel(props.job.status)}</dd>
+            </div>
+            <div>
+              <dt class="sr-only">{t('pipelines.duration')}</dt>
+              <dd>{durationLabel(props.job.duration) ?? '—'}</dd>
+            </div>
+          </dl>
+        )
+      }
+      actions={
+        (schedule() || (model.jobControls && action())) && (
+          <div class="pipeline-job-actions flex shrink-0 items-center gap-1">
+            <Show when={schedule()}>
+              {(play) => (
                 <button
                   type="button"
-                  className="pipeline-graph-action"
-                  aria-pressed={schedule.queued}
-                  title={scheduleLabel}
-                  aria-label={scheduleLabel}
+                  class="pipeline-graph-action"
+                  aria-pressed={play().queued}
+                  title={scheduleLabel()}
+                  aria-label={scheduleLabel()}
                   disabled={
-                    schedule.busy ||
-                    (!schedule.queued &&
-                      (controls?.blocked || Boolean(pending)))
+                    play().busy ||
+                    (!play().queued &&
+                      (model.jobControls?.blocked || Boolean(pending())))
                   }
-                  onClick={schedule.toggle}
+                  onClick={play().toggle}
                 >
                   <svg
-                    className="block size-4"
+                    class="block size-4"
                     viewBox="0 0 16 16"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    aria-hidden
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    aria-hidden="true"
                   >
                     <circle cx="8" cy="8" r="6.25" />
                     <path d="M5.75 6.25 8 8" />
                     <path
-                      className={
-                        schedule.queued
+                      class={
+                        play().queued
                           ? 'origin-center [animation-duration:3s] motion-safe:not-pointer-coarse:animate-spin'
                           : undefined
                       }
@@ -101,23 +106,27 @@ export const PipelineJobItem = observer(
                   </svg>
                 </button>
               )}
-              {controls && action && (
+            </Show>
+            <Show when={model.jobControls && action()}>
+              {(jobAction) => (
                 <PipelineJobAction
-                  action={action}
-                  target={{ job: job.name }}
-                  busy={Boolean(pending)}
+                  action={jobAction()}
+                  target={{
+                    job: props.job.name,
+                  }}
+                  busy={Boolean(pending())}
                   disabled={
-                    controls.blocked ||
-                    Boolean(pending) ||
-                    (action === 'play' && schedule?.queued)
+                    model.jobControls?.blocked ||
+                    Boolean(pending()) ||
+                    (jobAction() === 'play' && schedule()?.queued)
                   }
-                  onRun={() => void controls.run([job])}
+                  onRun={() => void model.jobControls?.run([props.job])}
                 />
               )}
-            </div>
-          )
-        }
-      />
-    );
-  },
-);
+            </Show>
+          </div>
+        )
+      }
+    />
+  );
+};

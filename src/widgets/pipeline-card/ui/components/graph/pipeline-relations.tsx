@@ -1,45 +1,39 @@
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
+import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 import { PipelineRelationCard } from './pipeline-relation-card';
 import './pipeline-relations.css';
+export const PipelineRelations = () => {
+  const model = useViewModel(PipelineDetailsDialogVM);
 
-export const PipelineRelations = observer(
-  ({ model }: { model: PipelineDetailsDialogVM }) => {
-    const { upstream, downstream } = model;
-    if (!upstream && !downstream.length) return null;
-
-    return (
-      <div className="pipeline-relations">
-        {upstream && (
-          <section aria-label={t('pipelines.upstream')}>
-            <h3>{t('pipelines.upstream')}</h3>
-            <ul className="pipeline-relations-list">
-              <PipelineRelationCard
-                details={model}
-                pipeline={upstream}
-                name={upstream.job_name}
-                upstream
-              />
-            </ul>
-          </section>
-        )}
-        {downstream.length > 0 && (
-          <section aria-label={t('pipelines.downstream')}>
-            <h3>{t('pipelines.downstream')}</h3>
-            <ul className="pipeline-relations-list">
-              {downstream.map(({ name, pipeline }) => (
+  return (
+    <>
+      {(model.upstream || model.downstream.length > 0) && (
+        <div class="pipeline-relations">
+          {model.upstream && (
+            <section aria-label={t('pipelines.upstream')}>
+              <h3>{t('pipelines.upstream')}</h3>
+              <ul class="pipeline-relations-list">
                 <PipelineRelationCard
-                  key={`${name}/${pipeline.id}`}
-                  details={model}
-                  name={name}
-                  pipeline={pipeline}
+                  pipeline={model.upstream}
+                  name={model.upstream.job_name}
+                  upstream
                 />
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
-    );
-  },
-);
+              </ul>
+            </section>
+          )}
+          {model.downstream.length > 0 && (
+            <section aria-label={t('pipelines.downstream')}>
+              <h3>{t('pipelines.downstream')}</h3>
+              <ul class="pipeline-relations-list">
+                {model.downstream.map(({ name, pipeline }) => (
+                  <PipelineRelationCard name={name} pipeline={pipeline} />
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+    </>
+  );
+};

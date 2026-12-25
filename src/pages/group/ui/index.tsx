@@ -1,111 +1,106 @@
-import { ChevronUp, Folders } from '@gravity-ui/icons';
-import { withViewModel } from 'mobx-view-model-react';
+import { withViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
+import { bindElement } from '@/shared/lib/solid/dom';
+import { ChevronUp, Folders } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { GroupPageVM } from '../model/vm';
 import { GroupTree } from './components/group-tree';
 import { GroupTreeSkeleton } from './components/group-tree-skeleton';
 import './group-workspace.css';
-
 export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
-  const { routes, stores } = model.globals;
-  const { data, error, isLoading } = model.overview ?? {};
-  const groupPath =
-    data?.group.full_path || routes.group.params?.groupPath || '';
-  const groupName = data?.group.name || groupPath.split('/').at(-1);
-  const hasContents =
-    data && (data.subgroups.length > 0 || data.projects.length > 0);
+  const groupPath = () =>
+    model.overview?.data?.group.full_path ||
+    model.globals.routes.group.params?.groupPath ||
+    '';
 
+  const hasContents = () =>
+    model.overview?.data &&
+    (model.overview?.data.subgroups.length > 0 ||
+      model.overview?.data.projects.length > 0);
   return (
     <section
-      ref={model.keyboard.root}
-      className="group-workspace"
+      ref={(element) => bindElement(element, () => model.keyboard.root)}
+      class="group-workspace"
       aria-labelledby="group-workspace-title"
     >
-      <header className="group-workspace-summary">
-        <span className="group-workspace-icon" aria-hidden="true">
+      <header class="group-workspace-summary">
+        <span class="group-workspace-icon" aria-hidden="true">
           <Folders className="size-5" />
         </span>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 id="group-workspace-title" className="min-w-0">
-              {groupName}
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 id="group-workspace-title" class="min-w-0">
+              {model.overview?.data?.group.name ||
+                groupPath().split('/').at(-1)}
             </h1>
-            {data?.group.web_url && (
+            {model.overview?.data?.group.web_url && (
               <CopyButton
                 className="glass-control grid size-7 shrink-0 place-items-center rounded-md"
-                value={data.group.web_url}
+                value={model.overview?.data.group.web_url}
                 iconOnly
               />
             )}
           </div>
-          <p className="group-workspace-path">{groupPath}</p>
-          {data?.group.description && (
-            <p className="group-workspace-description">
-              {data.group.description}
+          <p class="group-workspace-path">{groupPath()}</p>
+          {model.overview?.data?.group.description && (
+            <p class="group-workspace-description">
+              {model.overview?.data.group.description}
             </p>
           )}
         </div>
       </header>
-      {!stores.settings.activeConnection && (
+      {!model.globals.stores.settings.activeConnection && (
         <StatusMessage className="m-4">
           {t('group.connectToGitlabToOpenTheGroup')}
         </StatusMessage>
       )}
-      {error && (
+      {model.overview?.error && (
         <StatusMessage className="m-4" error>
-          {t('group.couldNotLoadTheGroup')} {error.message}{' '}
+          {t('group.couldNotLoadTheGroup')} {model.overview?.error.message}{' '}
           <button
             type="button"
-            className="cursor-pointer underline"
+            class="cursor-pointer underline"
             onClick={() => void model.overview?.refetch()}
           >
             {t('common.retry')}
           </button>
         </StatusMessage>
       )}
-      {isLoading || hasContents ? (
-        <section
-          className="group-tree-section"
-          aria-labelledby="group-tree-title"
-        >
-          <header className="group-tree-toolbar">
+      {model.overview?.isLoading || hasContents() ? (
+        <section class="group-tree-section" aria-labelledby="group-tree-title">
+          <header class="group-tree-toolbar">
             <h2 id="group-tree-title">{t('group.tree')}</h2>
-            {!!data?.subgroups.length && (
+            {!!model.overview?.data?.subgroups.length && (
               <button
                 type="button"
-                className="glass-control group-tree-collapse"
+                class="glass-control group-tree-collapse"
                 disabled={model.expanded.size === 0}
                 onClick={model.collapseAll}
               >
-                <ChevronUp className="size-3.5" aria-hidden />
+                <ChevronUp className="size-3.5" aria-hidden="true" />
                 {t('group.collapseAll')}
               </button>
             )}
           </header>
-          <div className="group-tree-columns" aria-hidden="true">
+          <div class="group-tree-columns" aria-hidden="true">
             <span>{t('group.name')}</span>
-            <span className="group-tree-description">
-              {t('group.description')}
-            </span>
-            <span className="group-tree-default-branch">
+            <span class="group-tree-description">{t('group.description')}</span>
+            <span class="group-tree-default-branch">
               {t('analytics.defaultBranch')}
             </span>
-            <span className="group-tree-last-activity">
+            <span class="group-tree-last-activity">
               {t('group.lastActivity')}
             </span>
-            <span className="group-tree-visibility">
-              {t('group.visibility')}
-            </span>
+            <span class="group-tree-visibility">{t('group.visibility')}</span>
           </div>
-          {isLoading ? (
+          {model.overview?.isLoading ? (
             <GroupTreeSkeleton />
-          ) : data ? (
-            <GroupTree contents={data} tree={model} />
+          ) : model.overview?.data ? (
+            <GroupTree contents={model.overview?.data} />
           ) : null}
         </section>
-      ) : data ? (
+      ) : model.overview?.data ? (
         <StatusMessage className="m-4">
           {t('group.thisGroupHasNoSubgroupsOrRepositories')}
         </StatusMessage>

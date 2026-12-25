@@ -1,40 +1,40 @@
+import { bindElement } from '@/shared/lib/solid/dom';
 import './styles.css';
-import { Magnifier } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
+import { Magnifier } from '@/shared/lib/solid/icons';
 import { FileFindVM } from '../../../model/files/file-find-vm';
 
 const buttonClass =
   'glass-control shrink-0 rounded-md px-2 py-1 text-xs disabled:opacity-40';
-
 export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
-  const label = t('files.findInFile');
+  const label = () => t('files.findInFile');
   return (
     <>
       <button
         aria-expanded={model.isOpen}
-        aria-label={label}
+        aria-label={label()}
         aria-keyshortcuts="Control+F Meta+F"
-        className="glass-control inline-flex min-h-7 items-center gap-1.5 rounded-md px-2 font-medium text-xs [@media(pointer:coarse)]:min-h-11"
+        class="glass-control inline-flex min-h-7 items-center gap-1.5 rounded-md px-2 font-medium text-xs [@media(pointer:coarse)]:min-h-11"
         onClick={model.toggle}
-        ref={model.trigger}
-        title={`${label} (Ctrl/⌘+F)`}
+        ref={(element) => bindElement(element, () => model.trigger)}
+        title={`${label()} (Ctrl/⌘+F)`}
         type="button"
       >
         <Magnifier className="size-4 shrink-0" aria-hidden="true" />
-        {label}
+        {label()}
       </button>
       {model.isOpen && (
         <div
-          className="glass-overlay absolute inset-x-2 top-full z-10 mt-1 flex flex-wrap items-center gap-2 rounded-lg p-2 sm:start-auto"
+          class="glass-overlay absolute inset-x-2 top-full z-10 mt-1 flex flex-wrap items-center gap-2 rounded-lg p-2 sm:start-auto"
           data-file-find-panel=""
         >
           <input
-            aria-label={label}
-            className="glass-input w-36 rounded-md px-2 py-1 text-sm"
-            onChange={(event) => model.setQuery(event.target.value)}
+            aria-label={label()}
+            class="glass-input w-36 rounded-md px-2 py-1 text-sm"
+            onInput={(event) => model.setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
+              if (event.isComposing) return;
               if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
@@ -44,12 +44,12 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
                 model.move(event.shiftKey ? -1 : 1);
               }
             }}
-            placeholder={label}
-            ref={model.input}
+            placeholder={label()}
+            ref={(element) => bindElement(element, () => model.input)}
             type="search"
             value={model.query}
           />
-          <output className="text-fg-muted text-xs" aria-live="polite">
+          <output class="text-fg-muted text-xs" aria-live="polite">
             {model.payload.ready &&
               !model.isSearching &&
               model.query.trim() &&
@@ -60,7 +60,7 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
           <button
             aria-label={t('diff.previousMatchShiftEnter')}
             title={t('diff.previousMatchShiftEnter')}
-            className={buttonClass}
+            class={buttonClass}
             disabled={model.isSearching || !model.matchCount}
             onClick={() => model.move(-1)}
             type="button"
@@ -70,7 +70,7 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
           <button
             aria-label={t('diff.nextMatchEnter')}
             title={t('diff.nextMatchEnter')}
-            className={buttonClass}
+            class={buttonClass}
             disabled={model.isSearching || !model.matchCount}
             onClick={() => model.move(1)}
             type="button"

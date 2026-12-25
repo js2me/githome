@@ -1,5 +1,5 @@
 import '@/app/bootstrap/base';
-import { createRoot } from 'react-dom/client';
+import { render } from 'solid-js/web';
 import { connectAgentProxyConnections } from '@/app/bootstrap/agent-proxy-connections';
 import { startOfflineCache } from '@/app/bootstrap/offline';
 import { connectAndroidBack } from '@/app/model/android-back';
@@ -10,12 +10,9 @@ import '@/app/styles.css';
 import { connectScheduledPlays } from '@/entities/gitlab-pipelines/model/scheduling/transport';
 import { connectHistoryGestures } from '@/shared/lib/navigation/history-gestures';
 import { connectHistoryShortcuts } from '@/shared/lib/navigation/history-shortcuts';
-import { syntaxHighlighter } from '@/shared/lib/syntax-highlight/syntax-highlighter';
 import { connectTypography } from '@/shared/lib/typography/model/font-metrics';
 
 const disconnectTypography = connectTypography(document);
-syntaxHighlighter.preload();
-
 void startOfflineCache().then((offline) => {
   const workspace = new AppWorkspace(offline);
   const disconnectAutoClose = workspace.stores.autoClose.start();
@@ -57,8 +54,9 @@ void startOfflineCache().then((offline) => {
     disconnectHistoryGestures?.();
     disconnectAndroidBack?.();
   });
-
-  createRoot(document.getElementById('root')!).render(
-    <App globals={workspace} />,
+  const dispose = render(
+    () => <App globals={workspace} />,
+    document.getElementById('root')!,
   );
+  import.meta.hot?.dispose(dispose);
 });

@@ -1,6 +1,6 @@
 import { configure } from 'mobx';
-import { enableStaticRendering } from 'mobx-react-lite';
 import { queryClient } from 'mobx-tanstack-query/preset';
+import { enableObservableTracking } from 'mobx-view-model-solid';
 
 queryClient.setDefaultOptions({
   queries: {
@@ -10,4 +10,4 @@ queryClient.setDefaultOptions({
 
 configure({ enforceActions: 'never' });
 
-enableStaticRendering(typeof window === 'undefined');
+enableObservableTracking();

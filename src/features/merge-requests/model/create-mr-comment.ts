@@ -1,12 +1,12 @@
 import { actionBound, computed, observable, runInAction } from 'mobx';
-import type {
-  GitLabDiscussionDC,
-  GitLabMergeRequestDC,
-  GitLabProjectDC,
+import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
+import {
+  type GitLabDiscussionDC,
+  type GitLabMergeRequestDC,
+  type GitLabProjectDC,
+  gitlabApi,
 } from '@/shared/api/gitlab';
-import { gitlabApi } from '@/shared/api/gitlab';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import type { CreateDiffCommentInput } from '@/shared/lib/gitlab/discussions/diff-comment';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { Globals } from '@/shared/model/globals';
 

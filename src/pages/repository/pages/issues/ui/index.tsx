@@ -1,23 +1,40 @@
-import { observer } from 'mobx-react-lite';
-import { useViewModel } from 'mobx-view-model-react';
+import { useViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
+import { isResourceId } from '@/features/workspace-navigation/model/links/project-resource';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { IssueList } from './components/issue-list';
 import './issues.css';
-
-export const IssuesPage = observer(function IssuesPage() {
+export function IssuesPage() {
   const { globals: workspace } = useViewModel<RepositoryPageVM>();
-  const connection = workspace.stores.settings.activeConnection;
-  const projectId = Number(workspace.routes.issues.params?.projectId);
-  if (!connection)
-    return <StatusMessage>{t('common.connectToGitlab')}</StatusMessage>;
-  if (!Number.isSafeInteger(projectId) || projectId <= 0)
-    return <StatusMessage error>{t('issues.invalidTarget')}</StatusMessage>;
+
+  const projectId = () => Number(workspace.routes.issues.params?.projectId);
   return (
-    <IssueList
-      key={`${connection.id}/${projectId}`}
-      scope={{ workspace, connection, projectId }}
-    />
+    <Show
+      when={workspace.stores.settings.activeConnection}
+      keyed
+      fallback={<StatusMessage>{t('common.connectToGitlab')}</StatusMessage>}
+    >
+      {(connection) => (
+        <Show
+          when={isResourceId(projectId()) && projectId()}
+          keyed
+          fallback={
+            <StatusMessage error>{t('issues.invalidTarget')}</StatusMessage>
+          }
+        >
+          {(id) => (
+            <IssueList
+              scope={{
+                workspace,
+                connection,
+                projectId: id,
+              }}
+            />
+          )}
+        </Show>
+      )}
+    </Show>
   );
-});
+}

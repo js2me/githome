@@ -1,9 +1,7 @@
 import { actionBound, observable, observableRef, runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
-import {
-  projectResourceLinks,
-  WorkspaceVM,
-} from '@/features/workspace-navigation';
+import { projectResourceLinks } from '@/features/workspace-navigation/model/links/project-resource';
+import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import {
   fetchGitlabWebJson,
   gitlabDelete,

@@ -1,23 +1,21 @@
-import type { ReactNode } from 'react';
+import type { JSX } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
-
-export const DiffFileCopyIcon = ({
-  children,
-  className,
-}: {
-  children: ReactNode;
+export const DiffFileCopyIcon = (props: {
+  children: JSX.Element;
   className?: string;
-}) => (
-  <svg
-    aria-hidden="true"
-    className={cn('size-4', className)}
-    viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.75"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {children}
-  </svg>
-);
+}) => {
+  return (
+    <svg
+      aria-hidden="true"
+      class={cn('size-4', props.className)}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.75"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      {props.children}
+    </svg>
+  );
+};

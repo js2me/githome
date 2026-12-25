@@ -1,87 +1,98 @@
-import { ArrowUpRightFromSquare, Code, Copy, Eye } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
-import type { ReactNode } from 'react';
+import { useViewModel } from 'mobx-view-model-solid';
+import { createMemo, type JSX, Show } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
+import {
+  ArrowUpRightFromSquare,
+  Code,
+  Copy,
+  Eye,
+} from '@/shared/lib/solid/icons';
 import { CopyContentIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-content-icon';
 import { CopyNameIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-name-icon';
 import { CopyPathIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-path-icon';
 import type { SelectOption } from '@/shared/ui/select/model/vm';
 import { Select } from '@/shared/ui/select/ui';
-import type { FilesPageVM } from '../../model/vm';
+import { FilesPageVM } from '../../model/vm';
+export const FileActions = (props: { canToggleSource: boolean }) => {
+  const model = useViewModel(FilesPageVM);
 
-export const FileActions = observer(
-  ({
-    model,
-    canToggleSource,
-  }: {
-    model: FilesPageVM;
-    canToggleSource: boolean;
-  }) => {
-    const link = model.fileUrl();
-    const fileContent =
-      !model.isImageFile &&
-      !model.isFileContentLoading &&
-      !model.fileContentStatus
-        ? model.fileContent
-        : null;
-    const copy = (
-      key: MessageKey,
-      icon: ReactNode,
-      value: string | null | undefined,
-    ) => ({
-      id: key,
-      label: <span className="first-letter:uppercase">{t(key)}</span>,
-      icon,
-      onSelect:
-        value == null
-          ? undefined
-          : () => void model.clipboard.copy(() => value),
-    });
-    const pathAction = copy(
-      'diff.copyPath',
-      <CopyPathIcon />,
-      model.selectedFilePath,
-    );
-    const options: SelectOption[] = [
-      pathAction,
-      copy('diff.copyName', <CopyNameIcon />, model.selectedFileName),
-      copy('diff.copyContents', <CopyContentIcon />, fileContent),
-    ];
-    const canOpenOnProvider = Boolean(link && model.provider !== 'gitlab');
-    if (link && canOpenOnProvider) {
-      options.push({
-        id: 'open-on-provider',
-        label: t('forge.openOnProvider'),
-        icon: <ArrowUpRightFromSquare />,
-        href: link,
-        target: '_blank',
-        separatorBefore: true,
-      });
-    }
-    if (canToggleSource) {
-      options.push({
-        id: 'toggle-markdown',
-        label: t(
-          model.showMarkdownSource ? 'files.showPreview' : 'files.showSource',
-        ),
-        icon: model.showMarkdownSource ? <Eye /> : <Code />,
-        onSelect: model.toggleMarkdownSource,
-        separatorBefore: !canOpenOnProvider,
-      });
-    }
-    const { status } = model.clipboard;
-
-    return (
+  const fileContent = () =>
+    !model.isImageFile &&
+    !model.isFileContentLoading &&
+    !model.fileContentStatus
+      ? model.fileContent
+      : null;
+  const copy = (
+    key: MessageKey,
+    icon: JSX.Element,
+    read: () => string | null | undefined,
+  ) => ({
+    id: key,
+    label: <span class="first-letter:uppercase">{t(key)}</span>,
+    icon,
+    get onSelect() {
+      const value = read();
+      return value == null
+        ? undefined
+        : () => void model.clipboard.copy(() => value);
+    },
+  });
+  const pathAction = copy(
+    'diff.copyPath',
+    <CopyPathIcon />,
+    () => model.selectedFilePath,
+  );
+  const copyActions = [
+    pathAction,
+    copy('diff.copyName', <CopyNameIcon />, () => model.selectedFileName),
+    copy('diff.copyContents', <CopyContentIcon />, fileContent),
+  ];
+  const providerUrl = createMemo(() =>
+    model.provider === 'gitlab' ? undefined : model.fileUrl(),
+  );
+  const providerAction: SelectOption = {
+    id: 'open-on-provider',
+    get label() {
+      return t('forge.openOnProvider');
+    },
+    icon: <ArrowUpRightFromSquare />,
+    get href() {
+      return providerUrl() ?? '';
+    },
+    target: '_blank',
+    separatorBefore: true,
+  };
+  const sourceAction: SelectOption = {
+    id: 'toggle-markdown',
+    get label() {
+      return t(
+        model.showMarkdownSource ? 'files.showPreview' : 'files.showSource',
+      );
+    },
+    icon: <>{model.showMarkdownSource ? <Eye /> : <Code />}</>,
+    onSelect: model.toggleMarkdownSource,
+    get separatorBefore() {
+      return !providerUrl();
+    },
+  };
+  return (
+    <Show
+      when={JSON.stringify([
+        model.sourceConnection?.id,
+        model.projectPath,
+        model.ref,
+        model.selectedFilePath,
+      ])}
+      keyed
+    >
       <Select
-        key={JSON.stringify([
-          model.sourceConnection?.id,
-          model.projectPath,
-          model.ref,
-          model.selectedFilePath,
-        ])}
         className="repository-file-select"
         menuLabel={t('files.fileActions')}
-        options={options}
+        options={[
+          ...copyActions,
+          ...(providerUrl() ? [providerAction] : []),
+          ...(props.canToggleSource ? [sourceAction] : []),
+        ]}
         primaryAction={{
           label: t('files.copy'),
           ariaLabel: t('diff.copyPath'),
@@ -90,13 +101,13 @@ export const FileActions = observer(
         }}
         openOnHover
         feedback={
-          status === 'copied'
+          model.clipboard.status === 'copied'
             ? t('files.copied')
-            : status === 'failed'
+            : model.clipboard.status === 'failed'
               ? t('files.copyFailed')
               : undefined
         }
       />
-    );
-  },
-);
+    </Show>
+  );
+};

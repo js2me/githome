@@ -1,68 +1,77 @@
-import { observer } from 'mobx-react-lite';
+import { createMemo, For, Show } from 'solid-js';
 import type { ReviewInbox } from '@/features/review-inbox';
 import { mergeReadinessStatuses } from '@/features/review-inbox/model/merge-readiness';
 import { getLocale, t } from '@/shared/lib/i18n';
-
-export const MergeReadinessSummary = observer(
-  ({ inbox }: { inbox: ReviewInbox }) => {
-    const { mergeSummary, mergeStatusFilter } = inbox;
-    if (!mergeSummary || (!mergeSummary.total && !mergeStatusFilter))
-      return null;
-
-    const { counts, total } = mergeSummary;
-    const number = new Intl.NumberFormat(getLocale());
-
-    return (
-      <div className="home-merge-summary">
-        <div
-          className="home-merge-filters"
-          role="group"
-          aria-label={t('home.mergeSummary.label')}
-        >
-          <button
-            className="home-merge-filter"
-            type="button"
-            aria-pressed={mergeStatusFilter === null}
-            onClick={() => inbox.setMergeStatusFilter(null)}
+export const MergeReadinessSummary = (props: { inbox: ReviewInbox }) => {
+  const number = createMemo(() => new Intl.NumberFormat(getLocale()));
+  const visibleSummary = () => {
+    const summary = props.inbox.mergeSummary;
+    return summary?.total || props.inbox.mergeStatusFilter ? summary : null;
+  };
+  return (
+    <Show when={visibleSummary()}>
+      {(summary) => (
+        <div class="home-merge-summary">
+          <div
+            class="home-merge-filters"
+            role="group"
+            aria-label={t('home.mergeSummary.label')}
           >
-            {t('home.mergeSummary.all')}
-            <strong>{number.format(total)}</strong>
-          </button>
-          {mergeReadinessStatuses.map((status) => (
             <button
-              key={status}
-              className="home-merge-filter"
+              class="home-merge-filter"
               type="button"
-              data-status={status}
-              aria-pressed={mergeStatusFilter === status}
-              disabled={counts[status] === 0 && mergeStatusFilter !== status}
-              onClick={() => inbox.setMergeStatusFilter(status)}
+              aria-pressed={props.inbox.mergeStatusFilter === null}
+              onClick={() => props.inbox.setMergeStatusFilter(null)}
             >
-              <span className="home-merge-dot" aria-hidden />
-              {t(`home.mergeSummary.${status}`)}
-              <strong>{number.format(counts[status])}</strong>
+              {t('home.mergeSummary.all')}
+              <strong>{number().format(summary().total)}</strong>
             </button>
-          ))}
-        </div>
-        {total > 0 && (
-          <div className="home-merge-distribution" aria-hidden>
-            {mergeReadinessStatuses.map((status) =>
-              counts[status] > 0 ? (
-                <span
-                  key={status}
+            <For each={mergeReadinessStatuses}>
+              {(status) => (
+                <button
+                  class="home-merge-filter"
+                  type="button"
                   data-status={status}
-                  style={{ flexGrow: counts[status] }}
-                />
-              ) : null,
-            )}
+                  aria-pressed={props.inbox.mergeStatusFilter === status}
+                  disabled={
+                    summary().counts[status] === 0 &&
+                    props.inbox.mergeStatusFilter !== status
+                  }
+                  onClick={() => props.inbox.setMergeStatusFilter(status)}
+                >
+                  <span class="home-merge-dot" aria-hidden="true" />
+                  {t(`home.mergeSummary.${status}`)}
+                  <strong>{number().format(summary().counts[status])}</strong>
+                </button>
+              )}
+            </For>
           </div>
-        )}
-        {(inbox.query.hasNextPage || inbox.resultQuery.hasNextPage) && (
-          <span className="home-merge-partial">
-            {t('home.mergeSummary.loaded')}
-          </span>
-        )}
-      </div>
-    );
-  },
-);
+          {summary().total > 0 && (
+            <div class="home-merge-distribution" aria-hidden="true">
+              <For
+                each={mergeReadinessStatuses.filter(
+                  (status) => summary().counts[status] > 0,
+                )}
+              >
+                {(status) => (
+                  <span
+                    data-status={status}
+                    style={{
+                      'flex-grow': summary().counts[status],
+                    }}
+                  />
+                )}
+              </For>
+            </div>
+          )}
+          {(props.inbox.query.hasNextPage ||
+            props.inbox.resultQuery.hasNextPage) && (
+            <span class="home-merge-partial">
+              {t('home.mergeSummary.loaded')}
+            </span>
+          )}
+        </div>
+      )}
+    </Show>
+  );
+};

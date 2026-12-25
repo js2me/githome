@@ -187,8 +187,19 @@ export class FilesPageVM extends WorkspaceVM<
       },
       (pending) => {
         if (!pending) return;
-        selection.set(null);
-        this.openFile(pending.path, pending.target);
+        // Let the tree finish resetting for the incoming branch before
+        // applying the search result from the command palette.
+        queueMicrotask(() => {
+          if (
+            this.unmountSignal.aborted ||
+            selection.get() !== pending ||
+            !this.isFileRouteOpen ||
+            this.globals.query.data.file !== pending.path
+          )
+            return;
+          selection.set(null);
+          this.openFile(pending.path, pending.target);
+        });
       },
       { fireImmediately: true, signal: this.unmountSignal },
     );

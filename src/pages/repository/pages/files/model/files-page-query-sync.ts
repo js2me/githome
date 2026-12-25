@@ -1,5 +1,5 @@
 import { reaction } from 'mobx';
-import type { Workspace } from '@/features/workspace-navigation';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 
 export const FILES_QUERY_KEYS = {
   branch: 'branch',

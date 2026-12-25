@@ -7,10 +7,12 @@ const colors = {
   group: 'text-[color:var(--syntax-type)]',
   operator: 'text-[color:var(--syntax-keyword)]',
 } as const;
-
-export const RegexHighlight = ({ value }: { value: string }) =>
-  tokenizeRegex(value).map(({ offset, text, type }) => (
-    <span key={offset} className={colors[type]}>
-      {text}
-    </span>
-  ));
+export const RegexHighlight = (props: { value: string }) => {
+  return (
+    <>
+      {tokenizeRegex(props.value).map(({ text, type }) => (
+        <span class={colors[type]}>{text}</span>
+      ))}
+    </>
+  );
+};

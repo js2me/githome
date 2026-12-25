@@ -1,16 +1,18 @@
-import type { MouseEvent, PointerEvent } from 'react';
+import type { ElementEvent } from '@/shared/lib/solid/dom';
 
 const directionSlop = 12;
 const switchDistance = 48;
 const horizontalBias = 1.4;
-
 export class MrListSwipe {
-  private start?: { id: number; x: number; y: number; horizontal: boolean };
+  private start?: {
+    id: number;
+    x: number;
+    y: number;
+    horizontal: boolean;
+  };
   private suppressClick = false;
-
   constructor(private readonly switchFilter: (step: 1 | -1) => void) {}
-
-  readonly onPointerDown = (event: PointerEvent) => {
+  readonly onPointerDown = (event: ElementEvent<PointerEvent, Element>) => {
     this.start = undefined;
     this.suppressClick = false;
     if (
@@ -29,8 +31,7 @@ export class MrListSwipe {
       horizontal: false,
     };
   };
-
-  readonly onPointerMove = (event: PointerEvent) => {
+  readonly onPointerMove = (event: ElementEvent<PointerEvent, Element>) => {
     const start = this.start;
     if (!start || start.id !== event.pointerId || start.horizontal) return;
     const x = Math.abs(event.clientX - start.x);
@@ -39,8 +40,7 @@ export class MrListSwipe {
     if (x >= y * horizontalBias) start.horizontal = true;
     else this.start = undefined;
   };
-
-  readonly onPointerUp = (event: PointerEvent) => {
+  readonly onPointerUp = (event: ElementEvent<PointerEvent, Element>) => {
     const start = this.start;
     if (!start || start.id !== event.pointerId) return;
     this.start = undefined;
@@ -53,19 +53,16 @@ export class MrListSwipe {
     const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
     this.switchFilter(dx < 0 !== rtl ? 1 : -1);
   };
-
   readonly onPointerCancel = () => {
     this.start = undefined;
   };
-
-  readonly onClickCapture = (event: MouseEvent) => {
+  readonly onClickCapture = (event: ElementEvent<MouseEvent, Element>) => {
     // A touch drag with native horizontal panning disabled can still emit a click.
     if (!this.suppressClick || event.detail === 0) return;
     this.suppressClick = false;
     event.preventDefault();
     event.stopPropagation();
   };
-
   readonly revealFilter = (button: HTMLButtonElement | null) => {
     const strip = button?.parentElement;
     if (!strip || !button || strip.scrollWidth <= strip.clientWidth) return;

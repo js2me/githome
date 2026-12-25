@@ -1,6 +1,7 @@
-import { Minus, Plus, Xmark } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
+import { bindElement, styleSize } from '@/shared/lib/solid/dom';
+import { Minus, Plus, Xmark } from '@/shared/lib/solid/icons';
 import {
   DiffImageViewerVM,
   MAX_SCALE,
@@ -9,120 +10,106 @@ import {
 
 const toolButton =
   'grid h-9 min-w-9 place-items-center rounded-md px-2 text-sm font-semibold hover:bg-canvas-muted focus-visible:outline-2 focus-visible:outline-accent-blue disabled:opacity-40';
-
 export const DiffImageViewer = withPropsViewModel(
   DiffImageViewerVM,
   ({ model }) => {
-    const {
-      payload: { url, title, onClose },
-      dialogRef,
-      viewportRef,
-      imageRef,
-      size,
-      canPan,
-      scale,
-      fitScale,
-      changeScale,
-      setSize,
-    } = model;
-
     return (
       <dialog
-        ref={dialogRef}
-        aria-label={title}
-        onClose={onClose}
+        ref={(element) => bindElement(element, () => model.dialogRef)}
+        aria-label={model.payload.title}
+        onClose={model.payload.onClose}
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="fixed inset-0 m-auto h-[calc(100dvh-1rem)] max-h-none w-[calc(100%-1rem)] max-w-none overflow-hidden rounded-xl border border-border-default bg-canvas-overlay p-0 text-fg-default shadow-2xl backdrop:bg-black/70 sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
+        class="fixed inset-0 m-auto h-[calc(100dvh-1rem)] max-h-none w-[calc(100%-1rem)] max-w-none overflow-hidden rounded-xl border border-border-default bg-canvas-overlay p-0 text-fg-default shadow-2xl backdrop:bg-black/70 sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
       >
-        <div className="flex h-full flex-col">
-          <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-border-default border-b px-3 py-2">
+        <div class="flex h-full flex-col">
+          <header class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-border-default border-b px-3 py-2">
             <h2
-              title={title}
-              className="min-w-0 flex-1 basis-44 truncate font-semibold text-sm"
+              title={model.payload.title}
+              class="min-w-0 flex-1 basis-44 truncate font-semibold text-sm"
             >
-              {title}
+              {model.payload.title}
             </h2>
-            <div className="flex items-center gap-1">
+            <div class="flex items-center gap-1">
               <button
                 type="button"
-                className={toolButton}
+                class={toolButton}
                 aria-label={t('diff.zoomOut')}
                 title={t('diff.zoomOut')}
-                disabled={scale <= fitScale}
-                onClick={() => changeScale(scale / ZOOM_STEP)}
+                disabled={model.scale <= model.fitScale}
+                onClick={() => model.changeScale(model.scale / ZOOM_STEP)}
               >
-                <Minus className="size-4" aria-hidden />
+                <Minus className="size-4" aria-hidden="true" />
               </button>
               <output
                 aria-label={t('diff.zoom')}
-                className="min-w-12 text-center text-xs tabular-nums"
+                class="min-w-12 text-center text-xs tabular-nums"
               >
-                {Math.round(scale * 100)}%
+                {Math.round(model.scale * 100)}%
               </output>
               <button
                 type="button"
-                className={toolButton}
+                class={toolButton}
                 aria-label={t('diff.zoomIn')}
                 title={t('diff.zoomIn')}
-                disabled={!size.width || scale >= MAX_SCALE}
-                onClick={() => changeScale(scale * ZOOM_STEP)}
+                disabled={!model.size.width || model.scale >= MAX_SCALE}
+                onClick={() => model.changeScale(model.scale * ZOOM_STEP)}
               >
-                <Plus className="size-4" aria-hidden />
+                <Plus className="size-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
-                className={toolButton}
-                onClick={() => changeScale(null)}
+                class={toolButton}
+                onClick={() => model.changeScale(null)}
               >
                 {t('diff.fitToView')}
               </button>
               <button
                 type="button"
-                className={toolButton}
+                class={toolButton}
                 aria-label={t('diff.actualSize')}
                 title={t('diff.actualSize')}
-                onClick={() => changeScale(1)}
+                onClick={() => model.changeScale(1)}
               >
                 1:1
               </button>
               <button
                 type="button"
-                className={toolButton}
+                class={toolButton}
                 aria-label={t('diff.closeImage')}
                 title={t('common.close')}
-                onClick={() => dialogRef.current?.close()}
+                onClick={() => model.dialogRef.current?.close()}
               >
-                <Xmark className="size-5" aria-hidden />
+                <Xmark className="size-5" aria-hidden="true" />
               </button>
             </div>
           </header>
           <div
-            ref={viewportRef}
+            ref={(element) => bindElement(element, () => model.viewportRef)}
             role="region"
             aria-label={t('diff.imageViewport')}
             tabIndex={0}
-            className="min-h-0 flex-1 overflow-auto overscroll-contain bg-canvas-subtle focus-visible:outline-2 focus-visible:outline-accent-blue focus-visible:-outline-offset-2"
+            class="min-h-0 flex-1 overflow-auto overscroll-contain bg-canvas-subtle focus-visible:outline-2 focus-visible:outline-accent-blue focus-visible:-outline-offset-2"
           >
             <div
-              className={`flex min-h-full w-max min-w-full ${canPan ? 'cursor-grab active:cursor-grabbing' : ''}`}
+              class={`flex min-h-full w-max min-w-full ${model.canPan ? 'cursor-grab active:cursor-grabbing' : ''}`}
               onPointerDown={model.startDrag}
               onPointerMove={model.moveDrag}
               onLostPointerCapture={model.endDrag}
             >
               <img
-                ref={imageRef}
-                src={url}
-                alt={title}
+                ref={(element) => bindElement(element, () => model.imageRef)}
+                src={model.payload.url}
+                alt={model.payload.title}
                 draggable={false}
-                className="m-auto block max-w-none shrink-0 select-none"
+                class="m-auto block max-w-none shrink-0 select-none"
                 style={{
-                  width: size.width * scale,
-                  height: size.height * scale,
+                  width: styleSize(model.size.width * model.scale),
+                  height: styleSize(model.size.height * model.scale),
                 }}
                 onLoad={({ currentTarget }) =>
-                  setSize({
+                  model.setSize({
                     width: currentTarget.naturalWidth,
                     height: currentTarget.naturalHeight,
                   })

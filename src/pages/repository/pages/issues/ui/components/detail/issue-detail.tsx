@@ -1,8 +1,9 @@
-import { ArrowLeft, Lock } from '@gravity-ui/icons';
-import { withPropsViewModel } from 'mobx-view-model-react';
+import { withPropsViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
 import { updateIssue } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { ArrowLeft, Lock } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -13,146 +14,162 @@ import { IssueError } from '../issue-error';
 import { IssueActivity } from './activity/issue-activity';
 import { IssueActions } from './issue-actions';
 import { IssueSidebar } from './sidebar/issue-sidebar';
+export const IssueDetail = withPropsViewModel(IssueDetailVM, (props) => {
+  const model = props.model;
 
-export const IssueDetail = withPropsViewModel(
-  IssueDetailVM,
-  ({ model, scope, iid }) => {
-    const { target, resource, editing, setEditing, viewer } = model;
-    const { connection, workspace, projectId } = scope;
-    const issue = resource.data;
-    const nav = workspace.navigation.issues;
+  const projectPath = () =>
+    props.scope.workspace.stores.repository.project?.id ===
+    props.scope.projectId
+      ? props.scope.workspace.stores.repository.project.path_with_namespace
+      : undefined;
 
-    const project = workspace.stores.repository.project;
-    const projectPath =
-      project?.id === projectId ? project.path_with_namespace : undefined;
-    const webUrl = issue && parseWebUrl(issue.web_url)?.href;
-    const canEdit = issue?.user?.can_edit !== false;
-
-    return (
-      <section className="w-full min-w-0 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+  return (
+    <section class="w-full min-w-0 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button
+          class="glass-control issue-button"
+          type="button"
+          onClick={() =>
+            props.scope.workspace.navigation.issues.openList(
+              props.scope.projectId,
+            )
+          }
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {t('issues.title')}
+        </button>
+        <div class="flex gap-2">
           <button
-            className="glass-control issue-button"
+            class="glass-control issue-button"
             type="button"
-            onClick={() => nav.openList(projectId)}
+            onClick={model.resource.reload}
+            disabled={model.resource.loading}
           >
-            <ArrowLeft className="size-4" aria-hidden />
-            {t('issues.title')}
+            {t('issues.refresh')}
           </button>
-          <div className="flex gap-2">
-            <button
-              className="glass-control issue-button"
-              type="button"
-              onClick={resource.reload}
-              disabled={resource.loading}
-            >
-              {t('issues.refresh')}
-            </button>
-            {webUrl && (
+          <Show
+            when={
+              model.resource.data &&
+              parseWebUrl(model.resource.data.web_url)?.href
+            }
+          >
+            {(url) => (
               <CopyButton
                 className="glass-control issue-button"
-                value={webUrl}
+                value={url()}
               />
             )}
-          </div>
+          </Show>
         </div>
-        {resource.loading && !issue && (
-          <StatusMessage>{t('common.loading')}</StatusMessage>
-        )}
-        <IssueError error={resource.error} retry={resource.reload} />
-        {issue && (
-          <>
-            <header className="glass-panel issue-card space-y-2">
-              <div className="flex flex-wrap items-center gap-2 text-fg-muted text-sm">
-                <span>{projectPath ? `${projectPath}#${iid}` : `#${iid}`}</span>
-                <span className="issue-tag">
-                  {t(`issues.status.${issue.state}`)}
+      </div>
+      {model.resource.loading && !model.resource.data && (
+        <StatusMessage>{t('common.loading')}</StatusMessage>
+      )}
+      <IssueError error={model.resource.error} retry={model.resource.reload} />
+      {model.resource.data && (
+        <>
+          <header class="glass-panel issue-card space-y-2">
+            <div class="flex flex-wrap items-center gap-2 text-fg-muted text-sm">
+              <span>
+                {projectPath()
+                  ? `${projectPath()}#${props.iid}`
+                  : `#${props.iid}`}
+              </span>
+              <span class="issue-tag">
+                {t(`issues.status.${model.resource.data.state}`)}
+              </span>
+              <span class="issue-tag">
+                {t(`issues.type.${model.resource.data.issue_type ?? 'issue'}`)}
+              </span>
+              {model.resource.data.confidential && (
+                <span class="issue-tag">
+                  <Lock className="size-3" aria-hidden="true" />
+                  {t('issues.confidential')}
                 </span>
-                <span className="issue-tag">
-                  {t(`issues.type.${issue.issue_type ?? 'issue'}`)}
-                </span>
-                {issue.confidential && (
-                  <span className="issue-tag">
-                    <Lock className="size-3" aria-hidden />
-                    {t('issues.confidential')}
-                  </span>
-                )}
-              </div>
-              <h1 className="break-words font-semibold text-2xl leading-tight">
-                {issue.title}
-              </h1>
-              <div className="flex flex-wrap items-center gap-2 text-fg-muted text-sm">
-                <IssuePerson
-                  user={issue.author}
-                  connection={connection}
-                  role={t('issues.author')}
-                />
-                <time dateTime={issue.created_at}>
-                  {new Date(issue.created_at).toLocaleString(getLocale())}
-                </time>
-              </div>
-              <IssueActions
-                scope={scope}
-                target={target}
-                issue={issue}
-                onEdit={() => setEditing(true)}
-                editing={editing}
-                reload={resource.reload}
+              )}
+            </div>
+            <h1 class="break-words font-semibold text-2xl leading-tight">
+              {model.resource.data.title}
+            </h1>
+            <div class="flex flex-wrap items-center gap-2 text-fg-muted text-sm">
+              <IssuePerson
+                user={model.resource.data.author}
+                connection={props.scope.connection}
+                role={t('issues.author')}
               />
-            </header>
-            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,22vw,24rem)]">
-              <div className="min-w-0 space-y-4">
-                {editing && canEdit ? (
-                  <IssueForm
-                    scope={scope}
-                    issue={issue}
-                    onSave={(fields) => updateIssue(connection, target, fields)}
-                    onSaved={(updated) => {
-                      nav.updateTitle(
-                        { ...target, connectionId: connection.id },
-                        updated.title,
-                      );
-                      setEditing(false);
-                      resource.reload();
-                    }}
-                    onCancel={() => setEditing(false)}
-                  />
-                ) : (
-                  <article className="glass-panel issue-card space-y-3">
-                    <h2 className="font-semibold">{t('review.description')}</h2>
-                    {issue.description?.trim() ? (
-                      <GitLabMarkdown
-                        connection={connection}
-                        projectId={projectId}
-                        projectPath={projectPath ?? ''}
-                        text={issue.description}
-                      />
-                    ) : (
-                      <p className="text-fg-muted text-sm">
-                        {t('issues.noDescription')}
-                      </p>
-                    )}
-                  </article>
+              <time dateTime={model.resource.data.created_at}>
+                {new Date(model.resource.data.created_at).toLocaleString(
+                  getLocale(),
                 )}
-                <IssueActivity
-                  scope={scope}
-                  target={target}
-                  projectPath={projectPath}
-                  viewerId={viewer.data?.id}
-                  reloadIssue={resource.reload}
+              </time>
+            </div>
+            <IssueActions
+              scope={props.scope}
+              target={model.target}
+              issue={model.resource.data}
+              onEdit={() => model.setEditing(true)}
+              editing={model.editing}
+              reload={model.resource.reload}
+            />
+          </header>
+          <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,22vw,24rem)]">
+            <div class="min-w-0 space-y-4">
+              {model.editing &&
+              model.resource.data?.user?.can_edit !== false ? (
+                <IssueForm
+                  scope={props.scope}
+                  issue={model.resource.data}
+                  onSave={(fields) =>
+                    updateIssue(props.scope.connection, model.target, fields)
+                  }
+                  onSaved={(updated) => {
+                    props.scope.workspace.navigation.issues.updateTitle(
+                      {
+                        ...model.target,
+                        connectionId: props.scope.connection.id,
+                      },
+                      updated.title,
+                    );
+                    model.setEditing(false);
+                    model.resource.reload();
+                  }}
+                  onCancel={() => model.setEditing(false)}
                 />
-              </div>
-              <IssueSidebar
-                scope={scope}
-                target={target}
-                issue={issue}
-                viewerId={viewer.data?.id}
-                reload={resource.reload}
+              ) : (
+                <article class="glass-panel issue-card space-y-3">
+                  <h2 class="font-semibold">{t('review.description')}</h2>
+                  {model.resource.data.description?.trim() ? (
+                    <GitLabMarkdown
+                      connection={props.scope.connection}
+                      projectId={props.scope.projectId}
+                      projectPath={projectPath() ?? ''}
+                      text={model.resource.data.description}
+                    />
+                  ) : (
+                    <p class="text-fg-muted text-sm">
+                      {t('issues.noDescription')}
+                    </p>
+                  )}
+                </article>
+              )}
+              <IssueActivity
+                scope={props.scope}
+                target={model.target}
+                projectPath={projectPath()}
+                viewerId={model.viewer.data?.id}
+                reloadIssue={model.resource.reload}
               />
             </div>
-          </>
-        )}
-      </section>
-    );
-  },
-);
+            <IssueSidebar
+              scope={props.scope}
+              target={model.target}
+              issue={model.resource.data}
+              viewerId={model.viewer.data?.id}
+              reload={model.resource.reload}
+            />
+          </div>
+        </>
+      )}
+    </section>
+  );
+});

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { parseUnifiedDiff } from '../../diff/parse-unified-diff';
 import { DiffSyntaxHighlight } from '../diff-syntax-highlight';
 import { syntaxHighlighter } from '../syntax-highlighter';
-import { getLanguageFromPath } from './language-from-path';
-import { resolveSyntaxLanguage } from './supported-languages';
+import {
+  getLanguageFromPath,
+  resolveSyntaxLanguage,
+} from './supported-languages';
 
 const source = [
   'language js',

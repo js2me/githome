@@ -1,51 +1,54 @@
-import { ChevronDown, ChevronRight, File, Folder } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
+import { useViewModel } from 'mobx-view-model-solid';
+import {
+  ChevronDown,
+  ChevronRight,
+  File,
+  Folder,
+} from '@/shared/lib/solid/icons';
 import type { LocalFileNode } from '../../model/tree';
-import type { LocalFilesVM } from '../../model/vm';
+import { LocalFilesVM } from '../../model/vm';
+export const LocalTreeNode = (props: { node: LocalFileNode }) => {
+  const model = useViewModel(LocalFilesVM);
 
-export const LocalTreeNode = observer(
-  ({ node, model }: { node: LocalFileNode; model: LocalFilesVM }) => {
-    const expanded = model.expanded.has(node.path);
-    const directory = Boolean(node.children);
-    return (
-      <li>
-        <button
-          type="button"
-          className="glass-control flex w-full min-w-0 items-center gap-1 rounded-md p-1 text-start text-xs aria-current:font-bold"
-          aria-expanded={directory ? expanded : undefined}
-          aria-current={
-            !directory && model.file === node.path ? 'true' : undefined
-          }
-          title={node.path}
-          onClick={() =>
-            directory ? model.toggle(node.path) : void model.select(node.path)
-          }
-        >
-          {directory &&
-            (expanded ? (
-              <ChevronDown className="size-3 shrink-0" aria-hidden />
-            ) : (
-              <ChevronRight className="size-3 shrink-0" aria-hidden />
-            ))}
-          {directory ? (
-            <Folder className="size-4 shrink-0" aria-hidden />
+  const expanded = () => model.expanded.has(props.node.path);
+  return (
+    <li>
+      <button
+        type="button"
+        class="glass-control flex w-full min-w-0 items-center gap-1 rounded-md p-1 text-start text-xs aria-current:font-bold"
+        aria-expanded={props.node.children ? expanded() : undefined}
+        aria-current={
+          !props.node.children && model.file === props.node.path
+            ? 'true'
+            : undefined
+        }
+        title={props.node.path}
+        onClick={() =>
+          props.node.children
+            ? model.toggle(props.node.path)
+            : void model.select(props.node.path)
+        }
+      >
+        {props.node.children &&
+          (expanded() ? (
+            <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
           ) : (
-            <File className="size-4 shrink-0" aria-hidden />
-          )}
-          <span className="truncate">{node.name}</span>
-        </button>
-        {expanded && node.children && (
-          <ul className="ms-3 grid gap-0.5">
-            {node.children.map((child) => (
-              <LocalTreeNode
-                key={`${Boolean(child.children)}:${child.path}`}
-                node={child}
-                model={model}
-              />
-            ))}
-          </ul>
+            <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+          ))}
+        {props.node.children ? (
+          <Folder className="size-4 shrink-0" aria-hidden="true" />
+        ) : (
+          <File className="size-4 shrink-0" aria-hidden="true" />
         )}
-      </li>
-    );
-  },
-);
+        <span class="truncate">{props.node.name}</span>
+      </button>
+      {expanded() && props.node.children && (
+        <ul class="ms-3 grid gap-0.5">
+          {props.node.children.map((child) => (
+            <LocalTreeNode node={child} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+};

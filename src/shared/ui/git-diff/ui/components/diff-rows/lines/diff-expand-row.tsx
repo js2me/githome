@@ -1,75 +1,59 @@
-import { ArrowDownToLine, ArrowUpToLine } from '@gravity-ui/icons';
-import { observer } from 'mobx-react-lite';
 import { cn } from '@/shared/lib/cn';
-import type {
-  DiffExpandGap,
-  DiffExpandMode,
-  DiffExpandState,
-} from '@/shared/lib/diff/expand-diff-context';
 import {
+  type DiffExpandGap,
+  type DiffExpandMode,
+  type DiffExpandState,
   getChunkExpandTooltip,
   getExpandBarLabel,
 } from '@/shared/lib/diff/expand-diff-context';
+import { ArrowDownToLine, ArrowUpToLine } from '@/shared/lib/solid/icons';
 import { diffGridClassName } from '../grid-class';
 import { ExpandIconButton } from './expand-icon-button';
-
-export const DiffExpandRow = observer(
-  ({
-    gap,
-    expandState,
-    isLoading,
-    onExpand,
-    hunkHeader,
-    split = false,
-  }: {
-    gap: DiffExpandGap;
-    expandState: DiffExpandState;
-    isLoading: boolean;
-    onExpand: (gap: DiffExpandGap, mode: DiffExpandMode) => void;
-    hunkHeader?: string;
-    split?: boolean;
-  }) => {
-    const isBetweenGap = gap.id.startsWith('between:');
-    const showUp = gap.direction === 'up' || isBetweenGap;
-    const showDown = gap.direction === 'down' || isBetweenGap;
-
-    return (
-      <div
-        className={cn(
-          diffGridClassName,
-          'git-diff-expand-row',
-          hunkHeader && 'git-diff-expand-row--collapsed-hunk',
-          split && 'git-diff-expand-row--split',
+export const DiffExpandRow = (props: {
+  gap: DiffExpandGap;
+  expandState: DiffExpandState;
+  isLoading: boolean;
+  onExpand: (gap: DiffExpandGap, mode: DiffExpandMode) => void;
+  hunkHeader?: string;
+  split?: boolean;
+}) => {
+  const isBetweenGap = () => props.gap.id.startsWith('between:');
+  return (
+    <div
+      class={cn(
+        diffGridClassName,
+        'git-diff-expand-row',
+        props.hunkHeader && 'git-diff-expand-row--collapsed-hunk',
+        props.split && 'git-diff-expand-row--split',
+      )}
+    >
+      <div class="git-diff-expand-gutter">
+        {(props.gap.direction === 'down' || isBetweenGap()) && (
+          <ExpandIconButton
+            title={getChunkExpandTooltip('down', props.expandState, props.gap)}
+            isLoading={props.isLoading}
+            onClick={() => props.onExpand(props.gap, 'chunk-down')}
+          >
+            <ArrowDownToLine />
+          </ExpandIconButton>
         )}
-      >
-        <div className="git-diff-expand-gutter">
-          {showDown && (
-            <ExpandIconButton
-              title={getChunkExpandTooltip('down', expandState, gap)}
-              isLoading={isLoading}
-              onClick={() => onExpand(gap, 'chunk-down')}
-            >
-              <ArrowDownToLine />
-            </ExpandIconButton>
-          )}
-          {showUp && (
-            <ExpandIconButton
-              title={getChunkExpandTooltip('up', expandState, gap)}
-              isLoading={isLoading}
-              onClick={() => onExpand(gap, 'chunk-up')}
-            >
-              <ArrowUpToLine />
-            </ExpandIconButton>
-          )}
-        </div>
-        {hunkHeader ? (
-          <div className="git-diff-expand-hunk">{hunkHeader}</div>
-        ) : (
-          <div className="git-diff-expand-label">
-            {getExpandBarLabel(gap, expandState)}
-          </div>
+        {(props.gap.direction === 'up' || isBetweenGap()) && (
+          <ExpandIconButton
+            title={getChunkExpandTooltip('up', props.expandState, props.gap)}
+            isLoading={props.isLoading}
+            onClick={() => props.onExpand(props.gap, 'chunk-up')}
+          >
+            <ArrowUpToLine />
+          </ExpandIconButton>
         )}
       </div>
-    );
-  },
-);
+      {props.hunkHeader ? (
+        <div class="git-diff-expand-hunk">{props.hunkHeader}</div>
+      ) : (
+        <div class="git-diff-expand-label">
+          {getExpandBarLabel(props.gap, props.expandState)}
+        </div>
+      )}
+    </div>
+  );
+};
