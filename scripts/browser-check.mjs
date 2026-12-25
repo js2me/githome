@@ -402,8 +402,12 @@ const imageResponses = new Map([
   ['base-sha:assets/old screenshot.PNG', pngBefore],
   ['head-sha:assets/new screenshot.png', pngAfter],
   ['head-sha:assets/added.JPG', jpeg],
-  ['previous-head-sha:assets/added.JPG', jpeg],
   ['base-sha:assets/deleted.png', pngBefore],
+]);
+// The current image panels can still be visible while the older patch loads.
+const previousImageResponses = new Map([
+  ['previous-head-sha:assets/new screenshot.png', pngAfter],
+  ['previous-head-sha:assets/added.JPG', jpeg],
 ]);
 const fileSource = [
   'const pattern = platform.set(0);',
@@ -1199,17 +1203,25 @@ const consoleErrors = [];
 // Chromium logs HTTP failures even when the application handles a deliberate
 // negative response. Match only the exact requests served by these fixtures.
 const expectedHttpErrors = new Map();
+function expectHttpError(url, status) {
+  const key = `${status} ${url}`;
+  expectedHttpErrors.set(key, (expectedHttpErrors.get(key) ?? 0) + 1);
+}
 
 page.on('pageerror', (e) => pageErrors.push(String(e)));
 page.on('console', async (msg) => {
   if (msg.type() !== 'error') return;
-  const status = expectedHttpErrors.get(msg.location().url);
-  if (status && msg.text().startsWith(`Failed to load resource: the server responded with a status of ${status} `)) {
-    expectedHttpErrors.delete(msg.location().url);
+  const { url } = msg.location();
+  const status = msg.text().match(/^Failed to load resource: the server responded with a status of (\d+) /)?.[1];
+  const key = `${status} ${url}`;
+  const remaining = expectedHttpErrors.get(key);
+  if (remaining) {
+    if (remaining === 1) expectedHttpErrors.delete(key);
+    else expectedHttpErrors.set(key, remaining - 1);
     return;
   }
   const parts = await Promise.all(msg.args().slice(1).map(arg => arg.jsonValue().catch(() => undefined)));
-  consoleErrors.push([msg.text(), ...parts].filter(Boolean).join(' '));
+  consoleErrors.push([msg.text(), url?.split(/[?#]/)[0], ...parts].filter(Boolean).join(' '));
 });
 
 const { identifier: connectionSetup } = await page.evaluateOnNewDocument((connection, other) => {
@@ -1491,7 +1503,7 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
     }
     if (markdownFallback && requestUrl.pathname.endsWith('/api/v4/markdown') &&
       JSON.parse(req.postData() ?? '{}').text === mermaidMarkdown) {
-      expectedHttpErrors.set(req.url(), 403);
+      expectHttpError(req.url(), 403);
       req.respond({ status: 403, contentType: 'application/json', body: '{}' });
       return;
     }
@@ -1523,7 +1535,7 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
     const refRequest = requestUrl.pathname.match(/^\/git-proxy\/gitlab\.mock\/api\/v4\/projects\/1\/repository\/commits\/(draft%2F[^/]+)$/i);
     if (refRequest) {
       const match = decodeURIComponent(refRequest[1]) === 'draft/vk-one-shell';
-      if (!match) expectedHttpErrors.set(req.url(), 404);
+      if (!match) expectHttpError(req.url(), 404);
       req.respond({
         status: match ? 200 : 404,
         contentType: 'application/json',
@@ -1548,7 +1560,7 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
     if (imagePath && decodeURIComponent(imagePath).startsWith('assets/')) {
       const key = `${requestUrl.searchParams.get('ref')}:${decodeURIComponent(imagePath)}`;
       imageRequests.push(key);
-      const body = imageResponses.get(key);
+      const body = imageResponses.get(key) ?? previousImageResponses.get(key);
       req.respond({ status: body ? 200 : 404, contentType: 'application/octet-stream', body });
       return;
     }
@@ -4199,8 +4211,8 @@ try {
   check('renamed PNG compares both GitLab snapshots with no binary diff lines', await getImagePanels(0, [4, 8]));
   check('added JPEG shows only the new snapshot', await getImagePanels(1, [null, 7]));
   check('deleted PNG shows only the old snapshot', await getImagePanels(2, [4, null]));
-  check('image diff fetches only existing paths at the correct SHAs', imageRequests.length === 4 &&
-    imageRequests.every(key => imageResponses.has(key)), imageRequests.join(', '));
+  check('image diff fetches only existing paths at the correct SHAs', imageRequests.length === imageResponses.size &&
+    [...imageResponses.keys()].every(key => imageRequests.includes(key)), imageRequests.join(', '));
 
   const firstImageDiff = '.git-diff > article:first-child';
   const beforeButton = `${firstImageDiff} button[aria-label="Открыть изображение «Было»"]`;
@@ -6428,7 +6440,7 @@ try {
 }
 
 check('no page errors', pageErrors.length === 0, pageErrors[0]?.slice(0, 150));
-check('no console errors', consoleErrors.length === 0, consoleErrors[0]?.slice(0, 800));
+check('no console errors', consoleErrors.length === 0, [...new Set(consoleErrors)].join('\n').slice(0, 1600));
 
 await browser.close();
 
