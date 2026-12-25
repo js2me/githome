@@ -11,7 +11,7 @@ export const VirtualDiffRowView = (props: {
   file: FileGitDiff;
   splitSide?: 'old' | 'new';
 }) => {
-  // Row objects are immutable and keyed by the parent list.
+  // Only plain code lines can be reused. Other row types keep their identity.
   const { row, file } = props;
   if (row.type === 'expand') {
     return (
@@ -29,8 +29,10 @@ export const VirtualDiffRowView = (props: {
   if (row.type === 'hunk') {
     return <DiffHunkRow header={row.header} />;
   }
-  if (row.type === 'line') {
-    return <DiffLineRow row={row} file={file} splitSide={props.splitSide} />;
+  if (props.row.type === 'line') {
+    return (
+      <DiffLineRow row={props.row} file={file} splitSide={props.splitSide} />
+    );
   }
 
   if (row.type === 'thread') {

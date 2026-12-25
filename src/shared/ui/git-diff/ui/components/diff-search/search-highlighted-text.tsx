@@ -11,7 +11,7 @@ export const renderSearchHighlightedText = (
     text.slice(start, end),
 ) => {
   if (ranges.length === 0) {
-    return <>{text.length ? renderPlain(0, text.length) : ' '}</>;
+    return text.length ? renderPlain(0, text.length) : ' ';
   }
   const nodes: JSX.Element[] = [];
   let cursor = 0;
@@ -38,7 +38,7 @@ export const renderSearchHighlightedText = (
   if (cursor < text.length) {
     nodes.push(renderPlain(cursor, text.length));
   }
-  return <>{nodes.length ? nodes : ' '}</>;
+  return nodes.length ? nodes : ' ';
 };
 export const SearchHighlightedText = (props: SearchHighlightedTextProps) => {
   return <>{renderSearchHighlightedText(props)}</>;

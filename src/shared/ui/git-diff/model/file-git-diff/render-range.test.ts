@@ -49,3 +49,12 @@ it('clips the window at both ends and rebuilds it after the row count changes', 
   expect(smaller.at(-1)).toBe(969);
   expect(smaller).not.toContain(990);
 });
+
+it('keeps a spare row when fractional positioning changes the visible count by one', () => {
+  const extract = createDiffRenderRange(new Set());
+  const initial = extract(range(100, 145));
+  expect(extract(range(124, 168))).toHaveLength(initial.length);
+  expect(extract(range(148, 193))).toHaveLength(initial.length);
+  expect(extract(range(220, 253))).toHaveLength(34 + 48);
+  expect(extract(range(972, 999)).at(-1)).toBe(999);
+});

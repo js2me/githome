@@ -2,7 +2,6 @@ import { computed } from 'mobx';
 import { createMemo, createSignal } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import type { VirtualDiffRow } from '@/shared/lib/diff/build-diff-virtual-rows';
-import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
 import { t } from '@/shared/lib/i18n';
 import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import type { FileGitDiff } from '../../../../model/file-git-diff';
@@ -10,37 +9,26 @@ import { CollapsedThreadAvatar } from '../discussions/collapsed-thread-avatar';
 import { diffGridClassName } from '../grid-class';
 import { DiffLineContent } from './diff-line-content';
 
-const getLineSurfaceClasses = (type: DiffDisplayLine['type']) => {
-  switch (type) {
-    case 'add':
-      return {
-        oldNum: '',
-        newNum: 'git-diff-line-num--new-added',
-        prefix: 'git-diff-prefix--added',
-        code: 'git-diff-code--added',
-      };
-    case 'delete':
-      return {
-        oldNum: 'git-diff-line-num--old-removed',
-        newNum: '',
-        prefix: 'git-diff-prefix--removed',
-        code: 'git-diff-code--removed',
-      };
-    case 'no-newline':
-      return {
-        oldNum: '',
-        newNum: '',
-        prefix: '',
-        code: 'italic text-[var(--diff-hunk-text)]',
-      };
-    default:
-      return {
-        oldNum: '',
-        newNum: '',
-        prefix: '',
-        code: '',
-      };
-  }
+const lineClasses = {
+  add: {
+    oldNum: '',
+    newNum: 'git-diff-line-num--new-added',
+    prefix: 'git-diff-prefix--added',
+    code: 'git-diff-code--added',
+  },
+  delete: {
+    oldNum: 'git-diff-line-num--old-removed',
+    newNum: '',
+    prefix: 'git-diff-prefix--removed',
+    code: 'git-diff-code--removed',
+  },
+  'no-newline': {
+    oldNum: '',
+    newNum: '',
+    prefix: '',
+    code: 'italic text-[var(--diff-hunk-text)]',
+  },
+  context: { oldNum: '', newNum: '', prefix: '', code: '' },
 };
 
 // Translation is shared across the mounted lines and follows language changes.
@@ -51,49 +39,60 @@ const labels = computed(() => ({
   discuss: t('ai.discuss'),
 }));
 
-// VirtualDiffRowView mounts a new line for each immutable row.
-export function DiffLineRow({
-  row,
-  file,
-  splitSide,
-}: {
+export function DiffLineRow(props: {
   row: Extract<VirtualDiffRow, { type: 'line' }>;
   file: FileGitDiff;
   splitSide?: 'old' | 'new';
 }) {
-  const { line, lineKey, id, threads } = row;
-  const surface = getLineSurfaceClasses(line.type);
-  const unit = line.type === 'add' || line.type === 'delete' ? id : undefined;
-  const firstNumber = (splitSide === 'new' ? line.newLine : line.oldLine) ?? '';
-  const secondNumber = line.newLine ?? '';
-  const prefix = row.prefix === ' ' ? '' : row.prefix;
+  const { file, splitSide } = props;
+  const { threads } = props.row;
+  // The same line kind shares one class set across all positions. Only
+  // switching kinds needs to update the four cells.
+  const surface = createMemo(() => lineClasses[props.row.line.type]);
   const { selection, rows } = file;
-  const canComment = () => !!lineKey && file.parent.payload.canComment;
-  const edge = () =>
-    !!lineKey &&
-    (selection.lineSelection?.startKey === lineKey ||
-      selection.lineSelection?.endKey === lineKey);
+  const hasKey = !!props.row.lineKey;
+  const canComment = () => hasKey && file.parent.payload.canComment;
+  const edge = () => {
+    const { lineSelection } = selection;
+    return (
+      lineSelection &&
+      (lineSelection.startKey === props.row.lineKey ||
+        lineSelection.endKey === props.row.lineKey)
+    );
+  };
   const collapsed = threads.length
     ? createMemo(() =>
         threads.filter((thread) => !rows.isThreadExpanded(thread)),
       )
     : undefined;
   const numberMouseDown = (event: MouseEvent) => {
+    const { lineKey } = props.row;
     if (!lineKey || !canComment()) return;
     event.preventDefault();
     selection.handleLineMouseDown(lineKey);
   };
   const comment = (event: MouseEvent) => {
+    const { lineKey } = props.row;
     if (lineKey && canComment())
       selection.handleLineClick(lineKey, event.shiftKey);
   };
   // Keep the keyboard target mounted. The two SVG paths are only needed
   // once the action is exposed, or when a discussion is already present.
-  const [showIcon, setShowIcon] = createSignal(false);
-  const revealIcon = () => setShowIcon(true);
-  const ai = () => (lineKey ? file.ai : undefined);
-  const existing = () => (lineKey ? ai()?.getLineThread(lineKey) : undefined);
-  const open = () => !!lineKey && ai()?.lineAnchor?.endKey === lineKey;
+  const [revealed, setRevealed] = createSignal<string>();
+  const revealIcon = () => setRevealed(props.row.id);
+  const showIcon = () =>
+    revealed() !== undefined && revealed() === props.row.id;
+  const ai = () => (hasKey ? file.ai : undefined);
+  const existing = () => {
+    const threads = ai()?.lineThreads;
+    return threads && props.row.lineKey
+      ? threads.get(props.row.lineKey)
+      : undefined;
+  };
+  const open = () => {
+    const anchor = ai()?.lineAnchor;
+    return !!anchor && anchor.endKey === props.row.lineKey;
+  };
   const aiLabel = () =>
     open()
       ? labels.get().close
@@ -104,7 +103,7 @@ export function DiffLineRow({
     cn(
       'git-diff-line-num',
       !splitSide && side === 'old' && 'git-diff-line-num--old-border',
-      side === 'new' ? surface.newNum : surface.oldNum,
+      side === 'new' ? surface().newNum : surface().oldNum,
     );
   return (
     <div
@@ -116,16 +115,19 @@ export function DiffLineRow({
         collapsed &&
           collapsed().length < threads.length &&
           'git-diff-line--has-visible-thread',
-        !!lineKey &&
-          selection.selectedKeys.has(lineKey) &&
+        !!props.row.lineKey &&
+          selection.selectedKeys.has(props.row.lineKey) &&
           'git-diff-line--selected',
         edge() && 'git-diff-line--edge',
         canComment() && 'git-diff-line--commentable',
       )}
-      data-diff-row-id={id}
-      data-diff-review-unit={unit}
+      data-diff-row-id={props.row.id}
+      data-diff-review-unit={
+        props.row.prefix === ' ' ? undefined : props.row.id
+      }
       onMouseEnter={() => {
         revealIcon();
+        const { lineKey } = props.row;
         if (lineKey && canComment()) selection.handleLineMouseEnter(lineKey);
       }}
     >
@@ -140,11 +142,13 @@ export function DiffLineRow({
         </div>
       )}
       <div
-        class={/* @once */ numberClass(splitSide ?? 'old')}
+        class={numberClass(splitSide ?? 'old')}
         onMouseDown={numberMouseDown}
         onClick={comment}
       >
-        {firstNumber}
+        {(splitSide === 'new'
+          ? props.row.line.newLine
+          : props.row.line.oldLine) ?? ''}
         {ai() && (
           <button
             class={cn(
@@ -159,7 +163,7 @@ export function DiffLineRow({
             onMouseDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
-              if (lineKey) ai()?.toggleLine(lineKey);
+              if (props.row.lineKey) ai()?.toggleLine(props.row.lineKey);
             }}
           >
             {(showIcon() || existing() || open()) && (
@@ -187,24 +191,21 @@ export function DiffLineRow({
       </div>
       {!splitSide && (
         <div
-          class={/* @once */ numberClass('new')}
+          class={numberClass('new')}
           onMouseDown={numberMouseDown}
           onClick={comment}
         >
-          {secondNumber}
+          {props.row.line.newLine ?? ''}
         </div>
       )}
-      <div
-        class={/* @once */ cn('git-diff-prefix', surface.prefix)}
-        aria-hidden="true"
-      >
-        {prefix}
+      <div class={cn('git-diff-prefix', surface().prefix)} aria-hidden="true">
+        {props.row.prefix.trim()}
       </div>
-      <div class={/* @once */ cn('git-diff-code', surface.code)}>
+      <div class={cn('git-diff-code', surface().code)}>
         <DiffLineContent
-          line={line}
-          pairedLine={row.pairedLine}
-          rowId={id}
+          line={props.row.line}
+          pairedLine={props.row.pairedLine}
+          rowId={props.row.id}
           syntaxSide={splitSide}
         />
       </div>

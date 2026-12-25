@@ -94,29 +94,17 @@ export function VirtualizedDiffBody({ file }: { file: FileGitDiff }) {
 
   return (
     <div ref={attachViewport} class="diff-viewport git-diff-rows w-full">
-      <div
-        ref={(element) =>
-          bindElement(element, () =>
-            navigation.rowScroll.getWindowRef(
-              items(),
-              navigation.scrollMargin ?? 0,
-            ),
-          )
-        }
-        class="git-diff-virtual-rows"
-        style={{ height: `${height()}px` }}
-      >
-        <DiffRenderWindow
-          file={file}
-          rows={rows.baseVirtualRows}
-          items={items()}
-          virtualizer={virtualizer}
-          scrollMargin={navigation.scrollMargin ?? 0}
-          formIndex={rows.commentForm?.index}
-          aiAnchor={file.ai?.lineAnchor?.endKey}
-          wrap={wrapSourceCodeKey.value}
-        />
-      </div>
+      <DiffRenderWindow
+        file={file}
+        rows={rows.baseVirtualRows}
+        items={items()}
+        virtualizer={virtualizer}
+        height={height()}
+        scrollMargin={navigation.scrollMargin ?? 0}
+        formIndex={rows.commentForm?.index}
+        aiAnchor={file.ai?.lineAnchor?.endKey}
+        wrap={wrapSourceCodeKey.value}
+      />
     </div>
   );
 }

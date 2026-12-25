@@ -112,6 +112,9 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
     this.sources?.base?.engine.dispose();
     this.sources = undefined;
   }
+  clearHoverFor(element: HTMLElement) {
+    if (this.hovered === element) this.clear();
+  }
   @actionBound
   clear() {
     if (!this.hovered) return;

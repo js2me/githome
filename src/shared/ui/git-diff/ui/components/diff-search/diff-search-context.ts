@@ -12,12 +12,13 @@ import { paintMatches } from './paint-matches';
 export const DiffSearchContext = createContext<DiffSearchVM | null>(null);
 
 export const useRowSearchHighlight = (
-  row: string | undefined | (() => string | undefined),
+  row: () => string | undefined,
   code?: HTMLElement,
 ) => {
   const store = useContext(DiffSearchContext)?.highlights;
   const [state, setState] = createSignal(EMPTY_ROW_HIGHLIGHT);
-  const subscribe = (id: string | undefined) => {
+  createRenderEffect(() => {
+    const id = row();
     if (!id || !store) {
       setState(EMPTY_ROW_HIGHLIGHT);
       return;
@@ -47,9 +48,6 @@ export const useRowSearchHighlight = (
       unsubscribe();
       clear?.();
     });
-  };
-  // Header IDs can change on a rename, individual line IDs are immutable.
-  if (typeof row === 'function') createRenderEffect(() => subscribe(row()));
-  else subscribe(row);
+  });
   return state;
 };

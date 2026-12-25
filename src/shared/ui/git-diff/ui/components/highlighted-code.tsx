@@ -33,7 +33,7 @@ export const HighlightedCode = (props: {
   wordDiffSegments: WordDiffSegment[] | null;
   rowId?: string;
 }) => {
-  const highlight = useRowSearchHighlight(props.rowId, props.code);
+  const highlight = useRowSearchHighlight(() => props.rowId, props.code);
   return (
     <>
       {renderHighlightedCode(

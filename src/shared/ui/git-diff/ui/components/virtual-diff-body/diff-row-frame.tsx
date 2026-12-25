@@ -13,31 +13,36 @@ export const DiffRowFrame = (props: {
   file: FileGitDiff;
   hideRow?: boolean;
 }) => {
-  const { row, file, hideRow } = props;
+  const { file, hideRow } = props;
+  const atAnchor = () => {
+    const key = file.ai?.lineAnchor?.endKey;
+    return key && props.row.type === 'line' && props.row.lineKey === key;
+  };
   return (
     <>
       {!hideRow && (
-        <div class={getDiffRowLayoutClassName(row)} data-diff-row-id={row.id}>
-          <VirtualDiffRowView row={row} file={file} />
+        <div
+          class={/* @once */ getDiffRowLayoutClassName(props.row)}
+          data-diff-row-id={props.row.id}
+        >
+          <VirtualDiffRowView row={props.row} file={file} />
         </div>
       )}
-      {row.type === 'line' &&
-        row.lineKey &&
-        file.ai?.lineAnchor?.endKey === row.lineKey && (
-          <Show when={file.ai.lineThread} keyed>
-            {(thread) => (
-              <div class="w-full min-w-full">
-                <DiffAiThread
-                  thread={thread}
-                  anchor={file.ai?.lineAnchor ?? undefined}
-                  onClose={file.ai?.closeLine}
-                  onSubmit={() => void file.parent.aiDiscussions.submit(thread)}
-                />
-              </div>
-            )}
-          </Show>
-        )}
-      {file.rows.commentForm?.index === props.index && (
+      {atAnchor() && (
+        <Show when={file.ai?.lineThread} keyed>
+          {(thread) => (
+            <div class="w-full min-w-full">
+              <DiffAiThread
+                thread={thread}
+                anchor={file.ai?.lineAnchor ?? undefined}
+                onClose={file.ai?.closeLine}
+                onSubmit={() => void file.parent.aiDiscussions.submit(thread)}
+              />
+            </div>
+          )}
+        </Show>
+      )}
+      {file.rows.commentForm && file.rows.commentForm.index === props.index && (
         <div
           class="w-full min-w-full"
           data-diff-row-id={file.rows.commentForm.id}
