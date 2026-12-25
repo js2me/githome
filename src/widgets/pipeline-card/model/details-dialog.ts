@@ -512,8 +512,17 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
   }
   @actionBound
   handleJobClose() {
+    const id = this.selectedJobId;
     this.clearJobSelection();
     this.payload.onLinkedJobClose?.();
+    // A refresh may have replaced the original button while the log was open.
+    if (id != null) {
+      this.dialog.current
+        ?.querySelector<HTMLButtonElement>(
+          `[data-pipeline-job-id="${id}"] > button`,
+        )
+        ?.focus({ preventScroll: true });
+    }
   }
   closeJob = () => this.jobDialog.current?.close();
   private focusJobFilter(input: HTMLInputElement | null) {
@@ -563,9 +572,15 @@ export class PipelineDetailsDialogVM extends VM<PipelineDetailsDialogProps> {
     if (this.payload.manager) {
       // Native focus restoration happens before the workbench stops being inert.
       delete dialog.ownerDocument.body.dataset.pipelineManagerOpen;
-      this.managerTrigger?.focus({
-        preventScroll: true,
-      });
+      const trigger = this.managerTrigger;
+      const id = trigger?.dataset.pipelineOpener;
+      const opener =
+        !trigger?.isConnected && id
+          ? dialog.ownerDocument.querySelector<HTMLButtonElement>(
+              `[data-pipeline-opener="${CSS.escape(id)}"]`,
+            )
+          : trigger;
+      opener?.focus({ preventScroll: true });
     }
     this.payload.onClose();
   };

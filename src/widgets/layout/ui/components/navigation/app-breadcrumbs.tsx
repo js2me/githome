@@ -1,5 +1,5 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { ChevronRight } from '@/shared/lib/solid/icons';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
@@ -73,46 +73,50 @@ export const AppBreadcrumbs = () => {
               </>
             );
           })}
-          {model.repositoryBreadcrumb && (
-            <>
-              {groups().length > 0 && <span aria-hidden="true">/</span>}
-              <button
-                type="button"
-                title={model.repositoryBreadcrumb.path_with_namespace}
-                aria-current={model.currentSection ? undefined : 'page'}
-                data-workspace-href={model.sectionHref(
-                  model.globals.routes.repository,
-                )}
-                onClick={model.openRepository}
-                class={`flex cursor-pointer items-center gap-1.5 ${linkClass}`}
-              >
-                <ProjectAvatar
-                  className="size-3.5 shrink-0 rounded-sm"
-                  id={model.repositoryBreadcrumb.id}
-                  avatarUrl={model.repositoryBreadcrumb.avatar_url}
-                  name={model.repositoryBreadcrumb.name}
-                />
-                <span class="truncate">
-                  {projectParts().at(-1) || model.repositoryBreadcrumb.name}
-                </span>
-              </button>
-            </>
-          )}
-          {model.currentSection && (
-            <>
-              <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
-              <Link
-                href={model.currentSection.href}
-                onClick={(event) => {
-                  event.preventDefault();
-                  model.currentSection!.open();
-                }}
-                className="shrink-0 cursor-pointer rounded-md px-1.5 py-1 text-fg-default hover:bg-[var(--glass-hover)]"
-              >
-                {model.currentSection.label}
-              </Link>
-            </>
-          )}
+          <Show when={model.repositoryBreadcrumb} keyed>
+            {(project) => (
+              <>
+                {groups().length > 0 && <span aria-hidden="true">/</span>}
+                <button
+                  type="button"
+                  title={project.path_with_namespace}
+                  aria-current={model.currentSection ? undefined : 'page'}
+                  data-workspace-href={model.sectionHref(
+                    model.globals.routes.repository,
+                  )}
+                  onClick={model.openRepository}
+                  class={`flex cursor-pointer items-center gap-1.5 ${linkClass}`}
+                >
+                  <ProjectAvatar
+                    className="size-3.5 shrink-0 rounded-sm"
+                    id={project.id}
+                    avatarUrl={project.avatar_url}
+                    name={project.name}
+                  />
+                  <span class="truncate">
+                    {projectParts().at(-1) || project.name}
+                  </span>
+                </button>
+              </>
+            )}
+          </Show>
+          <Show when={model.currentSection} keyed>
+            {(section) => (
+              <>
+                <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+                <Link
+                  href={section.href}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    section.open();
+                  }}
+                  className="shrink-0 cursor-pointer rounded-md px-1.5 py-1 text-fg-default hover:bg-[var(--glass-hover)]"
+                >
+                  {section.label}
+                </Link>
+              </>
+            )}
+          </Show>
           {model.showMergeRequestBreadcrumb && (
             <>
               <ChevronRight className="size-3 shrink-0" aria-hidden="true" />

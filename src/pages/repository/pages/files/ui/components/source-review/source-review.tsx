@@ -88,8 +88,8 @@ export const SourceReview = () => {
                     onSelect: model.mrComments.select,
                     selection: model.mrComments.draft,
                     disabled: model.mrComments.mutation.isSubmitting,
-                    editor: (
-                      <Show when={model.mrComments.draft} keyed>
+                    editor: () => (
+                      <Show when={model.mrComments?.draft} keyed>
                         {(draft) => {
                           const comments = model.mrComments!;
                           return (

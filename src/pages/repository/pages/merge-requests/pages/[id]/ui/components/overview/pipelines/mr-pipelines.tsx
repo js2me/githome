@@ -42,20 +42,23 @@ export const MrPipelines = () => {
   return (
     <PipelinesSection
       cards={manager.visibleCards.map(item)}
-      renderCard={(card, index) => (
-        <MrPipelineCard
-          card={card}
-          pipeline={manager.visibleCards[index].pipeline}
-          stageSummary={manager.stageSummaryFor(manager.visibleCards[index])}
-          environments={
-            card.key ===
-            (manager.environmentPipeline &&
-              pipelineSelectionKey(manager.environmentPipeline))
-              ? manager.environments
-              : undefined
-          }
-        />
-      )}
+      renderCard={(card, index) => {
+        const entry = manager.visibleCards[index];
+        return (
+          <MrPipelineCard
+            card={card}
+            pipeline={entry.pipeline}
+            stageSummary={manager.stageSummaryFor(entry)}
+            environments={
+              card.key ===
+              (manager.environmentPipeline &&
+                pipelineSelectionKey(manager.environmentPipeline))
+                ? manager.environments
+                : undefined
+            }
+          />
+        );
+      }}
       loading={manager.historyLoading}
       empty={!manager.history.length && !manager.unavailable}
       error={manager.hasError}

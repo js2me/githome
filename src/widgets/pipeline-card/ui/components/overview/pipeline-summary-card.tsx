@@ -74,6 +74,7 @@ export const PipelineSummaryCard = (props: {
           type="button"
           class="mr-pipeline-card-details"
           aria-haspopup="dialog"
+          data-pipeline-opener={props.card.key}
           aria-describedby={props.stageSummary ? statusId : undefined}
           aria-label={t('pipelines.openPipelineDetails', {
             v1: props.card.id,

@@ -16,7 +16,7 @@ export interface SourceCodeReview {
     start: number;
     end: number;
   };
-  editor?: JSX.Element;
+  editor?: () => JSX.Element;
   disabled?: boolean;
 }
 export const ReviewSourceCode = (props: {
@@ -124,7 +124,7 @@ export const ReviewSourceCode = (props: {
               )}
             </div>
             {props.lineAnnotations?.get(line)}
-            {props.review?.selection?.end === line && props.review.editor}
+            {props.review?.selection?.end === line && props.review.editor?.()}
           </>
         );
       })}

@@ -138,9 +138,17 @@ export class GitlabAvatarVM extends VM<GitlabAvatarPayload> {
 
   @actionBound
   private showBlob(blob: Blob) {
-    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+    this.releaseObjectUrl();
     this.objectUrl = URL.createObjectURL(blob);
     this.displaySrc = this.objectUrl;
+  }
+
+  private releaseObjectUrl() {
+    const url = this.objectUrl;
+    this.objectUrl = null;
+    // An <img> created and removed in the same update can still have a
+    // pending image request until the browser processes the DOM changes.
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   private releaseSource() {
@@ -148,8 +156,7 @@ export class GitlabAvatarVM extends VM<GitlabAvatarPayload> {
     this.stopAvatar?.();
     this.stopAvatar = undefined;
     this.triedDirect = false;
-    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
-    this.objectUrl = null;
+    this.releaseObjectUrl();
   }
 
   private loadSource() {
