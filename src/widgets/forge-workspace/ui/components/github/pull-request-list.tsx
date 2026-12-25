@@ -1,5 +1,6 @@
 import { createMemo, For } from 'solid-js';
-import { MrStateBadge, RequestRow } from '@/entities/gitlab-merge-requests';
+import { MrStateBadge } from '@/entities/gitlab-merge-requests/ui/components/mr-state-badge';
+import { RequestRow } from '@/entities/gitlab-merge-requests/ui/components/request-row';
 import type { ForgePullRequestFilter } from '@/shared/api/forge/contracts';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { CodePullRequest, Magnifier, Xmark } from '@/shared/lib/solid/icons';
@@ -106,40 +107,38 @@ export const GithubPullRequestList = ({
           </div>
         )}
         <ul class="m-0 list-none divide-y divide-[var(--glass-border)] p-0">
-          {items()?.map((pr) => (
-            <For each={[pr.number]}>
-              {() => (
-                <RequestRow
-                  href={
-                    model.parent.repository
-                      ? model.parent.resourceHref(
-                          model.parent.repository,
-                          pr.number,
-                        )
-                      : undefined
-                  }
-                  statusId={`pr-list-status-${pr.number}`}
-                  label={`#${pr.number} ${pr.title}`}
-                  number={`#${pr.number}`}
-                  title={pr.title}
-                  authorName={pr.author?.name ?? t('review.unknownAuthor')}
-                  avatarUrl={pr.author?.avatarUrl}
-                  updatedAt={pr.updatedAt}
-                  sourceBranch={pr.sourceBranch}
-                  targetBranch={pr.targetBranch}
-                  status={
-                    <MrStateBadge
-                      mergeRequest={{
-                        state: pr.state === 'open' ? 'opened' : pr.state,
-                        draft: pr.draft,
-                      }}
-                    />
-                  }
-                  onSelect={() => model.parent.openPullRequest(pr.number)}
-                />
-              )}
-            </For>
-          ))}
+          <For each={items()}>
+            {(pr) => (
+              <RequestRow
+                href={
+                  model.parent.repository
+                    ? model.parent.resourceHref(
+                        model.parent.repository,
+                        pr.number,
+                      )
+                    : undefined
+                }
+                statusId={`pr-list-status-${pr.number}`}
+                label={`#${pr.number} ${pr.title}`}
+                number={`#${pr.number}`}
+                title={pr.title}
+                authorName={pr.author?.name ?? t('review.unknownAuthor')}
+                avatarUrl={pr.author?.avatarUrl}
+                updatedAt={pr.updatedAt}
+                sourceBranch={pr.sourceBranch}
+                targetBranch={pr.targetBranch}
+                status={
+                  <MrStateBadge
+                    mergeRequest={{
+                      state: pr.state === 'open' ? 'opened' : pr.state,
+                      draft: pr.draft,
+                    }}
+                  />
+                }
+                onSelect={() => model.parent.openPullRequest(pr.number)}
+              />
+            )}
+          </For>
         </ul>
         {model.pullRequests.hasNextPage && (
           <div class="px-4 pb-4">

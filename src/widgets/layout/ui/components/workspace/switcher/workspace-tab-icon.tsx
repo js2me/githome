@@ -1,3 +1,4 @@
+import { Dynamic } from 'solid-js/web';
 import { getMergeRequestState } from '@/entities/gitlab-merge-requests/model/state';
 import { getMergeRequestStateColor } from '@/entities/gitlab-merge-requests/ui/components/mr-state-color';
 import {
@@ -22,39 +23,29 @@ export function WorkspaceTabIcon(props: {
 }) {
   return (
     <>
-      {(() => {
-        if (props.item.kind === 'page')
-          return <File className="size-4 text-brand" aria-hidden="true" />;
-        if (props.agentBusy)
-          return (
-            <AiAgentIcon className="size-4 shrink-0 text-accent-blue" active />
-          );
-        if (isFilesNavItem(props.item))
-          return <Code className="size-4 text-brand" aria-hidden="true" />;
-        if (isPipelinesNavItem(props.item))
-          return <Timeline className="size-4 text-brand" aria-hidden="true" />;
-        if (isIssueNavItem(props.item))
-          return (
-            <CircleExclamation
-              className="size-4 text-brand"
-              aria-hidden="true"
-            />
-          );
-        const status = isMergeRequestNavItem(props.item)
-          ? props.item.payload.status
-          : undefined;
-        return (
-          <CodePullRequest
-            className={cn(
-              'size-4',
-              status
-                ? getMergeRequestStateColor(getMergeRequestState(status))
-                : 'text-brand',
-            )}
-            aria-hidden="true"
-          />
-        );
-      })()}
+      {props.item.kind !== 'page' && props.agentBusy ? (
+        <AiAgentIcon className="size-4 shrink-0 text-accent-blue" active />
+      ) : (
+        <Dynamic
+          component={tabIcon(props.item)}
+          className={cn('size-4', tabColor(props.item))}
+          aria-hidden="true"
+        />
+      )}
     </>
   );
+}
+
+function tabIcon(item: WorkspaceTab) {
+  if (item.kind === 'page') return File;
+  if (isFilesNavItem(item)) return Code;
+  if (isPipelinesNavItem(item)) return Timeline;
+  if (isIssueNavItem(item)) return CircleExclamation;
+  return CodePullRequest;
+}
+function tabColor(item: WorkspaceTab) {
+  const status = isMergeRequestNavItem(item) && item.payload.status;
+  return status
+    ? getMergeRequestStateColor(getMergeRequestState(status))
+    : 'text-brand';
 }

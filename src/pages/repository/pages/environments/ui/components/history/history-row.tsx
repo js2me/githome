@@ -1,5 +1,5 @@
 import { createMemo } from 'solid-js';
-import { PipelineStatus } from '@/entities/gitlab-pipelines';
+import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import type { EnvironmentDeployment } from '@/shared/api/gitlab/endpoints/environments/types';
 import { t } from '@/shared/lib/i18n';
 import {
@@ -24,11 +24,10 @@ export const HistoryRow = (props: {
   const href = createMemo(() =>
     model.links.deployment(props.item.id, model.target.environmentId),
   );
-  const waiting = createMemo(() =>
+  const waiting = () =>
     ['created', 'manual', 'blocked', 'pending', 'scheduled'].includes(
       props.item.status,
-    ),
-  );
+    );
   const status = (
     <span class="deployment-status" data-status={props.item.status}>
       {waiting() ? (
@@ -42,9 +41,8 @@ export const HistoryRow = (props: {
     </span>
   );
   const retry = createMemo(() => model.retry(props.item));
-  const retryLabel = createMemo(() =>
-    t(props.item.is_last ? 'environments.redeploy' : 'environments.rollback'),
-  );
+  const retryLabel = () =>
+    t(props.item.is_last ? 'environments.redeploy' : 'environments.rollback');
   const RetryIcon = props.item.is_last ? ArrowRotateRight : ArrowRotateLeft;
   const actions = createMemo(() =>
     props.item.manual_actions?.flatMap((entry) => {

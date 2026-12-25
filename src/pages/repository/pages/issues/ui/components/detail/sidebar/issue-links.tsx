@@ -15,7 +15,7 @@ export const IssueLinks = withPropsViewModel(IssueLinksVM, (props) => {
   const match = createMemo(() =>
     /^(\d+|[\w.-]+(?:\/[\w.-]+)+)?#([1-9]\d*)$/.exec(model.reference.trim()),
   );
-  const iid = createMemo(() => Number(match()?.[2]));
+  const iid = () => Number(match()?.[2]);
   return (
     <section class="glass-panel issue-card space-y-2">
       <div class="flex items-center justify-between gap-2">

@@ -16,97 +16,91 @@ import { WorkbenchProjectSidebar } from '@/shared/ui/workbench/ui/components/pro
 import type { LayoutVM } from '../../../model/vm';
 export const ProjectSections = () => {
   const model = useViewModel<LayoutVM>();
+  const { routes } = model.globals;
   return (
     <>
-      {(() => {
-        if (
-          !model.globals.routes.repository.isOpened &&
-          !model.globals.routes.repository.hasOpenedChildren
-        )
-          return null;
-        if (!model.projectIdParam || model.isMergeRequestDetailOpen)
-          return null;
-        const sections = [
-          {
-            label: t('workbench.overview'),
-            icon: BookOpen,
-            current:
-              model.globals.routes.repository.isOpened &&
-              !model.globals.routes.repository.hasOpenedChildren,
-            href: model.sectionHref(model.globals.routes.repository),
-            open: model.openRepository,
-          },
-          {
-            label: t('common.files'),
-            icon: Code,
-            current: model.globals.routes.files.isOpened,
-            href: model.sectionHref(model.globals.routes.files),
-            open: model.openFiles,
-          },
-          {
-            label: t('versions.title'),
-            icon: Tag,
-            current: model.globals.routes.versions.isOpened,
-            href: model.sectionHref(model.globals.routes.versions),
-            open: model.openVersions,
-          },
-          {
-            label: t('common.mergeRequests'),
-            icon: CodePullRequest,
-            count: model.openMergeRequestCount,
-            current: model.globals.routes.mergeRequests.isOpened,
-            href: model.sectionHref(model.globals.routes.mergeRequests),
-            open: model.openMergeRequests,
-          },
-          {
-            label: t('issues.title'),
-            icon: CircleExclamation,
-            current:
-              model.globals.routes.issues.isOpened ||
-              model.globals.routes.issue.isOpened,
-            href: model.sectionHref(model.globals.routes.issues),
-            open: model.openIssues,
-          },
-          {
-            label: t('pipelines.pipelines'),
-            icon: Timeline,
-            current: model.globals.routes.pipelines.isOpened,
-            href: model.sectionHref(model.globals.routes.pipelines),
-            open: model.openPipelines,
-          },
-          {
-            label: t('environments.title'),
-            icon: Layers,
-            current:
-              model.globals.routes.environments.isOpened ||
-              model.globals.routes.environment.isOpened,
-            href: model.sectionHref(model.globals.routes.environments),
-            open: model.openEnvironments,
-          },
-          {
-            label: t('team.title'),
-            icon: Persons,
-            current: model.globals.routes.team.isOpened,
-            href: model.sectionHref(model.globals.routes.team),
-            open: model.openTeam,
-          },
-          {
-            label: t('analytics.analytics'),
-            icon: ChartLine,
-            current: model.globals.routes.analytics.isOpened,
-            href: model.sectionHref(model.globals.routes.analytics),
-            open: model.openAnalytics,
-          },
-          {
-            label: t('settings.title'),
-            icon: Gear,
-            current: model.globals.routes.projectSettings.isOpened,
-            href: model.sectionHref(model.globals.routes.projectSettings),
-            open: model.openProjectSettings,
-          },
-        ];
-        return <WorkbenchProjectSidebar sections={sections} />;
-      })()}
+      {(routes.repository.isOpened || routes.repository.hasOpenedChildren) &&
+        !!model.projectIdParam &&
+        !model.isMergeRequestDetailOpen && (
+          <WorkbenchProjectSidebar
+            sections={[
+              {
+                label: t('workbench.overview'),
+                icon: BookOpen,
+                current:
+                  routes.repository.isOpened &&
+                  !routes.repository.hasOpenedChildren,
+                href: model.sectionHref(routes.repository),
+                open: model.openRepository,
+              },
+              {
+                label: t('common.files'),
+                icon: Code,
+                current: routes.files.isOpened,
+                href: model.sectionHref(routes.files),
+                open: model.openFiles,
+              },
+              {
+                label: t('versions.title'),
+                icon: Tag,
+                current: routes.versions.isOpened,
+                href: model.sectionHref(routes.versions),
+                open: model.openVersions,
+              },
+              {
+                label: t('common.mergeRequests'),
+                icon: CodePullRequest,
+                count: model.openMergeRequestCount,
+                current: routes.mergeRequests.isOpened,
+                href: model.sectionHref(routes.mergeRequests),
+                open: model.openMergeRequests,
+              },
+              {
+                label: t('issues.title'),
+                icon: CircleExclamation,
+                current: routes.issues.isOpened || routes.issue.isOpened,
+                href: model.sectionHref(routes.issues),
+                open: model.openIssues,
+              },
+              {
+                label: t('pipelines.pipelines'),
+                icon: Timeline,
+                current: routes.pipelines.isOpened,
+                href: model.sectionHref(routes.pipelines),
+                open: model.openPipelines,
+              },
+              {
+                label: t('environments.title'),
+                icon: Layers,
+                current:
+                  routes.environments.isOpened || routes.environment.isOpened,
+                href: model.sectionHref(routes.environments),
+                open: model.openEnvironments,
+              },
+              {
+                label: t('team.title'),
+                icon: Persons,
+                current: routes.team.isOpened,
+                href: model.sectionHref(routes.team),
+                open: model.openTeam,
+              },
+              {
+                label: t('analytics.analytics'),
+                icon: ChartLine,
+                current: routes.analytics.isOpened,
+                href: model.sectionHref(routes.analytics),
+                open: model.openAnalytics,
+              },
+              {
+                label: t('settings.title'),
+                icon: Gear,
+                current: routes.projectSettings.isOpened,
+                href: model.sectionHref(routes.projectSettings),
+                open: model.openProjectSettings,
+              },
+            ]}
+          />
+        )}
     </>
   );
 };

@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import {
   ChevronDown,
   ChevronRight,
@@ -12,7 +11,7 @@ export const LocalTreeNode = (props: {
   model: LocalFilesVM;
 }) => {
   const model = props.model;
-  const expanded = createMemo(() => model.expanded.has(props.node.path));
+  const expanded = () => model.expanded.has(props.node.path);
   return (
     <li>
       <button

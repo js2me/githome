@@ -1,5 +1,4 @@
-import type { JSX } from 'solid-js';
-import { createMemo } from 'solid-js';
+import { createMemo, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import {
   getMergeRequestState,

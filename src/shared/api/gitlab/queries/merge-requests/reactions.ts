@@ -1,8 +1,8 @@
-import type {
-  MergeRequestAwardEmoji,
-  MergeRequestReactionTarget,
+import {
+  getMergeRequestAwardEmoji,
+  type MergeRequestAwardEmoji,
+  type MergeRequestReactionTarget,
 } from '@/shared/api/gitlab/endpoints/merge-requests/reactions/award-emoji';
-import { getMergeRequestAwardEmoji } from '@/shared/api/gitlab/endpoints/merge-requests/reactions/award-emoji';
 import { defineGitlabApiQuery } from '@/shared/api/gitlab/queries/core/define-query';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';

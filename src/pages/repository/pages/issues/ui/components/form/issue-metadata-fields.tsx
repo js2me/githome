@@ -1,42 +1,31 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { IssueMetadataFieldsVM } from '../../../model/form/issue-metadata-fields';
 export const IssueMetadataFields = withPropsViewModel(
   IssueMetadataFieldsVM,
   (props) => {
     const model = props.model;
-    const userOptions = createMemo(
-      () =>
-        new Map(
-          [...(props.issue?.assignees ?? []), ...(model.users.data ?? [])].map(
-            (user) => [user.id, user],
-          ),
+    const userOptions = () =>
+      new Map(
+        [...(props.issue?.assignees ?? []), ...(model.users.data ?? [])].map(
+          (user) => [user.id, user],
         ),
-    );
-    const labelOptions = createMemo(
-      () =>
-        new Set([
-          ...(props.issue?.labels ?? []),
-          ...(model.labels.data ?? [])
-            .filter((label) => !label.archived)
-            .map(({ name }) => name),
-        ]),
-    );
-    const milestoneOptions = createMemo(
-      () =>
-        new Map(
-          [
-            ...(props.issue?.milestone ? [props.issue.milestone] : []),
-            ...(model.milestones.data ?? []),
-          ].map((item) => [item.id, item]),
-        ),
-    );
-    const resources = createMemo(() => [
-      model.users,
-      model.labels,
-      model.milestones,
-    ]);
+      );
+    const labelOptions = () =>
+      new Set([
+        ...(props.issue?.labels ?? []),
+        ...(model.labels.data ?? [])
+          .filter((label) => !label.archived)
+          .map(({ name }) => name),
+      ]);
+    const milestoneOptions = () =>
+      new Map(
+        [
+          ...(props.issue?.milestone ? [props.issue.milestone] : []),
+          ...(model.milestones.data ?? []),
+        ].map((item) => [item.id, item]),
+      );
+    const resources = [model.users, model.labels, model.milestones];
     return (
       <div class="space-y-2">
         <div class="grid gap-3 sm:grid-cols-3">
@@ -119,19 +108,19 @@ export const IssueMetadataFields = withPropsViewModel(
             </select>
           </label>
         </div>
-        {resources().some(({ loading }) => loading) && (
+        {resources.some(({ loading }) => loading) && (
           <p role="status" class="text-fg-muted text-xs">
             {t('common.loading')}
           </p>
         )}
-        {resources().some(({ error }) => error != null) && (
+        {resources.some(({ error }) => error != null) && (
           <div role="alert" class="flex items-center gap-2 text-sm">
             {t('issues.metadataError')}
             <button
               type="button"
               class="glass-control issue-button"
               onClick={() =>
-                resources()
+                resources
                   .filter(({ error }) => error != null)
                   .forEach(({ reload }) => {
                     reload();

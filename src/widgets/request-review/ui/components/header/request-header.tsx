@@ -1,4 +1,4 @@
-import { createMemo, For, type JSX, Show } from 'solid-js';
+import { createMemo, type JSX, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import type { MergeRequestStateSource } from '@/entities/gitlab-merge-requests/model/state';
 import { cn } from '@/shared/lib/cn';
@@ -89,13 +89,12 @@ export function RequestHeader(props: {
   const blocked = () =>
     props.mergeRequest.has_conflicts ||
     props.mergeRequest.merge_status === 'cannot_be_merged';
-  const mergeLabel = createMemo(() =>
+  const mergeLabel = () =>
     props.mergeRequest.has_conflicts
       ? t('review.hasConflicts')
       : props.mergeRequest.merge_status &&
         (mergeStates[props.mergeRequest.merge_status] ??
-          props.mergeRequest.merge_status.replaceAll('_', ' ')),
-  );
+          props.mergeRequest.merge_status.replaceAll('_', ' '));
   const getMergeIcon = () =>
     blocked()
       ? TriangleExclamation
@@ -114,17 +113,15 @@ export function RequestHeader(props: {
           <div class="me-2.5 min-w-0">{toolbarReactions()}</div>
         )}
         {props.actions}
-        {props.mergeRequest.web_url && (
-          <For each={[props.mergeRequest.web_url]}>
-            {() => (
-              <CopyControl
-                value={props.mergeRequest.web_url!}
-                label={t('review.copyMergeRequestLink')}
-                showLabel={props.provider === 'GitLab'}
-              />
-            )}
-          </For>
-        )}
+        <Show when={props.mergeRequest.web_url} keyed>
+          {(url) => (
+            <CopyControl
+              value={url}
+              label={t('review.copyMergeRequestLink')}
+              showLabel={props.provider === 'GitLab'}
+            />
+          )}
+        </Show>
         {props.provider === 'GitHub' && props.mergeRequest.web_url && (
           <a
             class={cn(actionClass, 'no-underline')}
@@ -173,30 +170,26 @@ export function RequestHeader(props: {
                 height={15}
                 className="@md:block hidden shrink-0"
               />
-              <For each={[`source-${props.mergeRequest.source_branch}`]}>
-                {() => (
-                  <CopyControl
-                    branch="source"
-                    value={props.mergeRequest.source_branch}
-                    label={t('review.copySourceBranch')}
-                  />
-                )}
-              </For>
+              <Show when={props.mergeRequest.source_branch} keyed>
+                <CopyControl
+                  branch="source"
+                  value={props.mergeRequest.source_branch}
+                  label={t('review.copySourceBranch')}
+                />
+              </Show>
               <ArrowRight
                 aria-hidden="true"
                 width={14}
                 height={14}
                 className="shrink-0 text-fg-link"
               />
-              <For each={[`target-${props.mergeRequest.target_branch}`]}>
-                {() => (
-                  <CopyControl
-                    branch="target"
-                    value={props.mergeRequest.target_branch}
-                    label={t('review.copyTargetBranch')}
-                  />
-                )}
-              </For>
+              <Show when={props.mergeRequest.target_branch} keyed>
+                <CopyControl
+                  branch="target"
+                  value={props.mergeRequest.target_branch}
+                  label={t('review.copyTargetBranch')}
+                />
+              </Show>
             </div>
             {props.branchActions}
             {props.jira?.branchIssues.map(({ key, url }) => (

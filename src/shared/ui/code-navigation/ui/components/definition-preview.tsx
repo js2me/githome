@@ -1,4 +1,4 @@
-import { createMemo, createUniqueId } from 'solid-js';
+import { createUniqueId } from 'solid-js';
 import type {
   CodeReference,
   Definition,
@@ -22,8 +22,8 @@ export function DefinitionPreview(props: {
   navigation: CodeNavigationVM;
 }) {
   const line = () => props.entry.target?.range.start.line ?? 1;
-  const offset = createMemo(() => Math.max(0, line() - 4));
-  const old = createMemo(() => props.navigation.isBasePreview(props.entry));
+  const offset = () => Math.max(0, line() - 4);
+  const old = () => props.navigation.isBasePreview(props.entry);
   const panelId = createUniqueId();
   const hasTabs = () => props.entry.target && props.entry.view !== 'usage';
   return (

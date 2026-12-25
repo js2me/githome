@@ -1,5 +1,4 @@
-import type { JSX } from 'solid-js';
-import { createMemo } from 'solid-js';
+import { createMemo, type JSX, Show } from 'solid-js';
 import type { GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import { Copy, FileCode } from '@/shared/lib/solid/icons';
@@ -41,40 +40,15 @@ export const DiscussionDiffCard = (
     context().change &&
     path() &&
     (!context().outdated || context().versionId !== undefined);
-  const lineLabel = createMemo(() => {
+  const lineLabel = () => {
     const anchor = getDiscussionRawAnchor(props.position);
     if (!anchor) return;
     const { start, end } = anchor;
     return start === end
       ? t('discussion.line', { line: start })
       : t('discussion.lineRange', { start, end });
-  });
-  const preview = createMemo(() =>
-    context().lines.length ? (
-      <DiscussionDiffSnippet
-        path={path() ?? ''}
-        lines={context().lines}
-        avatar={props.avatar}
-        compact={Boolean(props.expandAction)}
-      />
-    ) : (
-      <div class="mr-discussion-diff-message">
-        <p>
-          {t(
-            context().loading
-              ? 'diff.loadingDiff'
-              : 'discussion.diffUnavailable',
-          )}
-        </p>
-        {!context().loading && props.threadUrl && (
-          <CopyButton
-            className="mr-discussion-file-link inline-flex items-center gap-1.5"
-            value={props.threadUrl}
-          />
-        )}
-      </div>
-    ),
-  );
+  };
+
   return (
     <section class="mr-discussion-diff" aria-busy={context().loading}>
       <div class="mr-discussion-diff-head">
@@ -102,9 +76,9 @@ export const DiscussionDiffCard = (
             {context().change!.a_mode} → {context().change!.b_mode}
           </code>
         )}
-        {lineLabel() && (
-          <span class="mr-discussion-diff-tag">{lineLabel()}</span>
-        )}
+        <Show when={lineLabel()}>
+          {(label) => <span class="mr-discussion-diff-tag">{label()}</span>}
+        </Show>
         {context().outdated && (
           <span class="mr-discussion-diff-tag" data-outdated>
             {t('discussion.olderDiff')}
@@ -130,7 +104,30 @@ export const DiscussionDiffCard = (
             : undefined
         }
       >
-        {preview()}
+        {context().lines.length ? (
+          <DiscussionDiffSnippet
+            path={path() ?? ''}
+            lines={context().lines}
+            avatar={props.avatar}
+            compact={Boolean(props.expandAction)}
+          />
+        ) : (
+          <div class="mr-discussion-diff-message">
+            <p>
+              {t(
+                context().loading
+                  ? 'diff.loadingDiff'
+                  : 'discussion.diffUnavailable',
+              )}
+            </p>
+            {!context().loading && props.threadUrl && (
+              <CopyButton
+                className="mr-discussion-file-link inline-flex items-center gap-1.5"
+                value={props.threadUrl}
+              />
+            )}
+          </div>
+        )}
         {context().lines.length > 0 && props.expandAction}
       </div>
       {!context().lines.length && props.expandAction && (

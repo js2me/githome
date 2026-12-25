@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { Code, CodePullRequest } from '@/shared/lib/solid/icons';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
@@ -8,7 +7,7 @@ import type { GithubNavigation } from '../../../../model/github/navigation/inbox
 
 const avatarClass = 'size-6 shrink-0 rounded-md object-cover';
 export const GithubRepositories = ({ model }: { model: GithubNavigation }) => {
-  const tabs = createMemo(() => [
+  const tabs = () => [
     {
       id: 'all',
       label: `${t('forge.repositories')} · ${model.loadedRepositories.length}`,
@@ -21,7 +20,7 @@ export const GithubRepositories = ({ model }: { model: GithubNavigation }) => {
           },
         ]
       : []),
-  ]);
+  ];
   return (
     <HomeProjectExplorer
       title={t('forge.repositories')}

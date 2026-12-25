@@ -1,4 +1,4 @@
-import { createMemo, createUniqueId } from 'solid-js';
+import { createUniqueId } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { CodePullRequest, Magnifier, Xmark } from '@/shared/lib/solid/icons';
@@ -25,12 +25,10 @@ export const GithubPullNavigation = ({
 
   const repositorySearch = () =>
     model.paletteScope !== 'requests' ? model.repositorySearch : null;
-  const showingRecents = createMemo(
-    () => !model.draft.trim() && model.paletteOptions.length > 0,
-  );
-  const resultsLabel = createMemo(() =>
-    t(showingRecents() ? 'forge.recentPullRequests' : 'palette.results'),
-  );
+  const showingRecents = () =>
+    !model.draft.trim() && model.paletteOptions.length > 0;
+  const resultsLabel = () =>
+    t(showingRecents() ? 'forge.recentPullRequests' : 'palette.results');
   return (
     <>
       <WorkbenchCommandTrigger onClick={model.openPalette} />

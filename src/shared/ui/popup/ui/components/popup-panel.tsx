@@ -15,40 +15,37 @@ interface PopupPanelProps {
 }
 export const PopupPanel = (props: PopupPanelProps) => {
   const popup = usePopupContext();
+  const panel = () => (
+    <div
+      ref={(element) =>
+        bindElement(element, () =>
+          props.floating ? popup.setFloatingPanel : popup.setPopupRef,
+        )
+      }
+      class={cn(
+        'glass-overlay z-50 rounded-xl p-4',
+        props.floating
+          ? 'fixed inset-auto m-0 text-inherit'
+          : 'absolute top-[calc(100%+6px)]',
+        props.className,
+      )}
+      role="dialog"
+      aria-label={props.ariaLabel}
+      onPointerEnter={props.onPointerEnter}
+      onPointerLeave={props.onPointerLeave}
+    >
+      {props.children}
+    </div>
+  );
+
   return (
     <>
-      {(() => {
-        if (!popup.isOpen) {
-          return null;
-        }
-        const panel = (
-          <div
-            ref={(element) =>
-              bindElement(element, () =>
-                props.floating ? popup.setFloatingPanel : popup.setPopupRef,
-              )
-            }
-            class={cn(
-              'glass-overlay z-50 rounded-xl p-4',
-              props.floating
-                ? 'fixed inset-auto m-0 text-inherit'
-                : 'absolute top-[calc(100%+6px)]',
-              props.className,
-            )}
-            role="dialog"
-            aria-label={props.ariaLabel}
-            onPointerEnter={props.onPointerEnter}
-            onPointerLeave={props.onPointerLeave}
-          >
-            {props.children}
-          </div>
-        );
-        return props.floating && !supportsPopover ? (
-          <Portal mount={document.body}>{panel}</Portal>
+      {popup.isOpen &&
+        (props.floating && !supportsPopover ? (
+          <Portal mount={document.body}>{panel()}</Portal>
         ) : (
-          panel
-        );
-      })()}
+          panel()
+        ))}
     </>
   );
 };

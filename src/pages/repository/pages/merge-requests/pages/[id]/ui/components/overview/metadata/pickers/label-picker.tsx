@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { Check } from '@/shared/lib/solid/icons';
@@ -8,7 +7,7 @@ import { CreateLabelForm } from './create-label-form';
 import { MetadataPopup } from './metadata-popup';
 export const LabelPicker = ({ model }: { model: MrMetadataEditor }) => {
   const labels = () => (model.field === 'labels' ? model.labelsToShow : []);
-  const searchLabel = createMemo(() => t('mrMetadata.searchLabels'));
+  const searchLabel = () => t('mrMetadata.searchLabels');
   return (
     <MetadataPopup
       field="labels"

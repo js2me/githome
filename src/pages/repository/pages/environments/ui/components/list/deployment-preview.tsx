@@ -1,4 +1,5 @@
-import { PipelineStatus } from '@/entities/gitlab-pipelines';
+import { Show } from 'solid-js';
+import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import type { EnvironmentDeployment } from '@/shared/api/gitlab/endpoints/environments/types';
 import { httpLink } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
@@ -17,20 +18,34 @@ export const DeploymentPreview = (props: {
   const model = props.model;
 
   return (
-    <>
-      {(() => {
-        if (!model.connection) return null;
-        const {
-          commit,
-          sha,
-          user,
-          avatar,
-          date,
-          ref,
-          tag,
-          waiting,
-          commitUser,
-        } = previewData(props.item, model.connection.gitlabUrl);
+    <Show
+      when={
+        model.connection &&
+        previewData(
+          props.item,
+          model.connection.gitlabUrl,
+          model.links,
+          props.environmentId,
+        )
+      }
+      keyed
+    >
+      {({
+        commit,
+        sha,
+        user,
+        avatar,
+        date,
+        ref,
+        tag,
+        waiting,
+        commitUser,
+        links,
+        statusHref,
+        commitHref,
+        userHref,
+        refHref,
+      }) => {
         const status = (
           <span class="environments-badge" data-status={props.item.status}>
             {waiting ? (
@@ -43,25 +58,12 @@ export const DeploymentPreview = (props: {
             )}
           </span>
         );
-        const pipeline = props.item.deployable?.pipeline;
-        const links = model.links;
-        const pipelineHref = links?.pipeline(pipeline);
-        const statusHref = links?.deployment(
-          props.item.id,
-          props.environmentId,
-        );
-        const commitHref = links?.commit(sha, commit?.commit_path);
-        const userHref = links?.user(user);
-        const refHref = links?.branch(ref);
+
         return (
           <li class="min-w-0 [overflow-wrap:anywhere]">
             <div class="mb-1 flex flex-wrap items-center gap-2">
               {statusHref ? (
                 <Link className="hover:underline" href={statusHref}>
-                  {status}
-                </Link>
-              ) : pipelineHref ? (
-                <Link className="hover:underline" href={pipelineHref}>
                   {status}
                 </Link>
               ) : (
@@ -146,11 +148,16 @@ export const DeploymentPreview = (props: {
             )}
           </li>
         );
-      })()}
-    </>
+      }}
+    </Show>
   );
 };
-function previewData(item: EnvironmentDeployment, gitlabUrl: string) {
+function previewData(
+  item: EnvironmentDeployment,
+  gitlabUrl: string,
+  links: EnvironmentsPageVM['links'],
+  environmentId: number,
+) {
   const base = normalizeGitlabBaseUrl(gitlabUrl);
   const commit = item.commit ?? item.deployable?.commit;
   const sha = item.sha ?? commit?.id ?? commit?.short_id;
@@ -176,6 +183,13 @@ function previewData(item: EnvironmentDeployment, gitlabUrl: string) {
     ? rawAvatar
     : httpLink(rawAvatar, base);
   return {
+    links,
+    statusHref:
+      links?.deployment(item.id, environmentId) ??
+      links?.pipeline(item.deployable?.pipeline),
+    commitHref: links?.commit(sha, commit?.commit_path),
+    userHref: links?.user(user),
+    refHref: links?.branch(ref),
     commit,
     sha,
     user,

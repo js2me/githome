@@ -1,5 +1,6 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { createMemo, For } from 'solid-js';
+import { Show } from 'solid-js';
+import { isResourceId } from '@/features/workspace-navigation/model/links/project-resource';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../model/vm';
@@ -8,36 +9,32 @@ import './issues.css';
 export function IssuesPage() {
   const { globals: workspace } = useViewModel<RepositoryPageVM>();
 
-  const projectId = createMemo(() =>
-    Number(workspace.routes.issues.params?.projectId),
-  );
+  const projectId = () => Number(workspace.routes.issues.params?.projectId);
   return (
-    <>
-      {(() => {
-        if (!workspace.stores.settings.activeConnection)
-          return <StatusMessage>{t('common.connectToGitlab')}</StatusMessage>;
-        if (!Number.isSafeInteger(projectId()) || projectId() <= 0)
-          return (
+    <Show
+      when={workspace.stores.settings.activeConnection}
+      keyed
+      fallback={<StatusMessage>{t('common.connectToGitlab')}</StatusMessage>}
+    >
+      {(connection) => (
+        <Show
+          when={isResourceId(projectId()) && projectId()}
+          keyed
+          fallback={
             <StatusMessage error>{t('issues.invalidTarget')}</StatusMessage>
-          );
-        return (
-          <For
-            each={[
-              `${workspace.stores.settings.activeConnection.id}/${projectId()}`,
-            ]}
-          >
-            {() => (
-              <IssueList
-                scope={{
-                  workspace,
-                  connection: workspace.stores.settings.activeConnection!,
-                  projectId: projectId(),
-                }}
-              />
-            )}
-          </For>
-        );
-      })()}
-    </>
+          }
+        >
+          {(id) => (
+            <IssueList
+              scope={{
+                workspace,
+                connection,
+                projectId: id,
+              }}
+            />
+          )}
+        </Show>
+      )}
+    </Show>
   );
 }

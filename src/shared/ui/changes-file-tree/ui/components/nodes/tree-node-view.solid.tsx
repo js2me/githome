@@ -7,8 +7,8 @@ import { createMemo, Show } from 'solid-js';
 import { getChangesTreeFileDataId } from '@/shared/lib/diff/diff-search';
 import type { ChangesTreeNode } from '@/shared/lib/file-tree/build-changes-tree';
 import { t } from '@/shared/lib/i18n';
+import { FileTypeIcon } from '@/shared/ui/file-type-icon/ui';
 import { Icon } from '../icon.solid';
-import { FileIcon } from './file-icon.solid';
 import './file-status-icon.css';
 
 const icons = { added, deleted, modified, renamed };
@@ -70,7 +70,7 @@ export function TreeNodeView(props: {
           ),
       )}
       <span class="changes-file-tree__row-icon">
-        <FileIcon
+        <FileTypeIcon
           path={props.node.path}
           folder={!file()}
           expanded={props.expanded}

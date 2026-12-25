@@ -26,7 +26,7 @@ export const PipelineJobItem = (props: {
   const schedule = createMemo(
     () => model.jobControls && model.playSchedule(props.job),
   );
-  const scheduleLabel = createMemo(() =>
+  const scheduleLabel = () =>
     t(
       schedule()?.queued
         ? 'pipelines.cancelScheduledPlay'
@@ -34,8 +34,7 @@ export const PipelineJobItem = (props: {
       {
         name: props.job.name,
       },
-    ),
-  );
+    );
   return (
     <PipelineJobRow
       job={props.job}

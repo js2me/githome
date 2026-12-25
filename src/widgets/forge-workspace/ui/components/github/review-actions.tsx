@@ -41,18 +41,17 @@ export const GithubReviewActions = ({
   const approved = createMemo(
     () => decisions().filter(({ state }) => state === 'APPROVED').length,
   );
-  const tone = createMemo(() =>
-    decisions().some(({ state }) => state === 'CHANGES_REQUESTED')
-      ? 'changes'
-      : approved()
-        ? 'success'
-        : undefined,
-  );
 
   return (
     <ReviewPanel
       tone={
-        model.parent.pullRequest.data?.state === 'open' ? tone() : undefined
+        model.parent.pullRequest.data?.state === 'open'
+          ? decisions().some(({ state }) => state === 'CHANGES_REQUESTED')
+            ? 'changes'
+            : approved()
+              ? 'success'
+              : undefined
+          : undefined
       }
       error={model.reviewError}
       summary={

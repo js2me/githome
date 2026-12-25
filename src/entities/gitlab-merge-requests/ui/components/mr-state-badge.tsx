@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { cva, type VariantProps } from 'yummies/css';
 import {
   getMergeRequestState,
@@ -48,7 +47,7 @@ export const MrStateBadge = (props: {
   mergeRequest: MergeRequestStateSource;
   size?: NonNullable<VariantProps<typeof mrStateBadgeVariants>['size']>;
 }) => {
-  const stateKey = createMemo(() => getMergeRequestState(props.mergeRequest));
+  const stateKey = () => getMergeRequestState(props.mergeRequest);
   return (
     <span
       class={mrStateBadgeVariants({

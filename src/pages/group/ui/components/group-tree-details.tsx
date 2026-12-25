@@ -1,4 +1,4 @@
-import { createMemo, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import type {
   GitLabGroupDC,
   GitLabProjectDC,
@@ -15,15 +15,15 @@ export function GroupTreeDetails(props: {
 }) {
   const project = () =>
     'path_with_namespace' in props.item ? props.item : undefined;
-  const description = createMemo(() => props.item.description?.trim());
-  const branch = createMemo(() => project()?.default_branch?.trim());
-  const activity = createMemo(() => {
+  const description = () => props.item.description?.trim();
+  const branch = () => project()?.default_branch?.trim();
+  const activity = () => {
     const timestamp = project()?.last_activity_at;
     if (!timestamp) return;
     const date = new Date(timestamp);
     if (Number.isFinite(date.getTime())) return { timestamp, date };
-  });
-  const locale = createMemo(() => getLocale());
+  };
+
   const empty = () => <span aria-hidden="true">—</span>;
   return (
     <>
@@ -50,10 +50,10 @@ export function GroupTreeDetails(props: {
           {(last) => (
             <time
               dateTime={last().timestamp}
-              title={last().date.toLocaleString(locale())}
+              title={last().date.toLocaleString(getLocale())}
             >
               <span class="sr-only">{t('group.lastActivity')} </span>
-              {last().date.toLocaleDateString(locale(), {
+              {last().date.toLocaleDateString(getLocale(), {
                 dateStyle: 'medium',
               })}
             </time>

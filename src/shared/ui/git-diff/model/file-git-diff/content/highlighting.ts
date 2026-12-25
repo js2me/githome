@@ -20,7 +20,7 @@ import {
 import {
   getLanguageFromPath,
   type SyntaxLanguage,
-} from '@/shared/lib/syntax-highlight/languages/language-from-path';
+} from '@/shared/lib/syntax-highlight/languages/supported-languages';
 import type {
   SyntaxTheme,
   SyntaxToken,

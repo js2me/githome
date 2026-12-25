@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { Link } from '@/shared/lib/solid/icons';
@@ -15,19 +14,16 @@ export const SourceLineActions = (props: {
   canAsk: boolean;
 }) => {
   const model = props.model;
-  const discussion = createMemo(() =>
-    props.canAsk ? model.sourceAi.threads.get(props.line) : undefined,
-  );
-  const linkLabel = createMemo(() =>
+  const discussion = () =>
+    props.canAsk ? model.sourceAi.threads.get(props.line) : undefined;
+  const linkLabel = () =>
     t('files.copyLineLink', {
       line: props.line,
-    }),
-  );
-  const aiLabel = createMemo(() =>
+    });
+  const aiLabel = () =>
     t('files.askAiAboutLine', {
       line: props.line,
-    }),
-  );
+    });
   return (
     <div
       class={cn(

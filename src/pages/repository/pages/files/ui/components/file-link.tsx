@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import type { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { t } from '@/shared/lib/i18n';
 import { Link } from '@/shared/lib/solid/icons';
@@ -6,14 +5,13 @@ export const FileLink = (props: {
   url: string;
   clipboard: ClipboardFeedback;
 }) => {
-  const feedback = createMemo(() =>
+  const feedback = () =>
     props.clipboard.status === 'copied'
       ? t('files.copied')
       : props.clipboard.status === 'failed'
         ? t('files.copyFailed')
-        : '',
-  );
-  const label = createMemo(() => t('common.copyLink'));
+        : '';
+  const label = () => t('common.copyLink');
   return (
     <div class="relative shrink-0">
       <button

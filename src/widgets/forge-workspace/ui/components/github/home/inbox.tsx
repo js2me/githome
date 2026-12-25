@@ -1,5 +1,6 @@
 import { createMemo } from 'solid-js';
-import { MrStateBadge, ReviewStatuses } from '@/entities/gitlab-merge-requests';
+import { MrStateBadge } from '@/entities/gitlab-merge-requests/ui/components/mr-state-badge';
+import { ReviewStatuses } from '@/entities/gitlab-merge-requests/ui/components/review-statuses';
 import { t } from '@/shared/lib/i18n';
 import { CircleCheck, CodePullRequestCheck } from '@/shared/lib/solid/icons';
 import { HomeReviewPanel } from '@/shared/ui/home-dashboard/ui/components/review-panel';

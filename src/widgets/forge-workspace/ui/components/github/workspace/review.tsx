@@ -1,3 +1,4 @@
+import { createMemo, Show } from 'solid-js';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { MarkdownBaseUrl } from '@/shared/ui/markdown/model/context';
 import { Markdown } from '@/shared/ui/markdown/ui';
@@ -20,107 +21,122 @@ export const GithubReviewWorkspace = ({
   model: ForgeWorkspaceVM;
 }) => {
   return (
-    <>
-      {(() => {
-        const tab = model.githubNavigation.activeReview;
-        if (!model.pullRequest.data || !tab)
-          return <ForgeQueryStatus query={model.pullRequest} />;
-        const review = model.githubReview;
-        const { commits } = review;
-        const { selectedSha } = commits;
-        const codeRef = selectedSha ?? model.pullRequest.data.revision?.head;
-        const props = selectedSha
-          ? getGithubCommitProps(commits)
-          : getGithubReviewProps(review, tab);
-        const loadedCount = props.diff?.changes.length ?? 0;
-        const changesQuery = selectedSha ? commits.changes : review.changes;
+    <Show
+      when={model.githubNavigation.activeReview}
+      keyed
+      fallback={<ForgeQueryStatus query={model.pullRequest} />}
+    >
+      {(tab) => {
         const selectCommit = (sha: string | null) => {
-          commits.select(sha);
+          model.githubReview.commits.select(sha);
           tab.revealChanges();
         };
-        const commitList = (
-          <GithubCommitList model={commits} onSelect={selectCommit} />
-        );
         return (
-          <MarkdownBaseUrl.Provider
-            value={parseWebUrl(model.pullRequest.data.webUrl)?.href}
+          <Show
+            when={model.pullRequest.data}
+            fallback={<ForgeQueryStatus query={model.pullRequest} />}
           >
-            <RequestReview
-              diff={{
-                ...props,
-                fileTreeState: tab.fileTree,
-                onSelectFile: tab.selectFile,
-                treeFooter: <ForgeLoadMore query={changesQuery} />,
-              }}
-              mobileFiles={tab.mobileFiles}
-              filesPane={tab.filesPane}
-              onAttach={tab.attach}
-              count={
-                selectedSha
-                  ? loadedCount
-                  : (model.pullRequest.data.changedFiles ?? loadedCount)
-              }
-              codeHref={codeRef ? review.commitFilesHref(codeRef) : undefined}
-              loading={changesQuery.isLoading}
-              filters={
-                model.pullRequest.data.revision && (
-                  <ReviewCommitPicker
-                    pickerRef={tab.commitPicker}
-                    query={commits.history}
-                    selected={
-                      selectedSha
-                        ? {
-                            sha: selectedSha,
-                            label: selectedSha.slice(0, 7),
-                          }
-                        : null
+            {(request) => {
+              const review = model.githubReview;
+              const { commits } = review;
+              const reviewProps = createMemo(() =>
+                commits.selectedSha
+                  ? getGithubCommitProps(commits)
+                  : getGithubReviewProps(review, tab),
+              );
+              const loadedCount = () => reviewProps().diff?.changes.length ?? 0;
+              const changesQuery = () =>
+                commits.selectedSha ? commits.changes : review.changes;
+
+              const codeHref = () => {
+                const ref = commits.selectedSha ?? request().revision?.head;
+                return ref ? review.commitFilesHref(ref) : undefined;
+              };
+              return (
+                <MarkdownBaseUrl.Provider
+                  value={parseWebUrl(request().webUrl)?.href}
+                >
+                  <RequestReview
+                    diff={{
+                      ...reviewProps(),
+                      fileTreeState: tab.fileTree,
+                      onSelectFile: tab.selectFile,
+                      treeFooter: <ForgeLoadMore query={changesQuery()} />,
+                    }}
+                    mobileFiles={tab.mobileFiles}
+                    filesPane={tab.filesPane}
+                    onAttach={tab.attach}
+                    count={
+                      commits.selectedSha
+                        ? loadedCount()
+                        : (request().changedFiles ?? loadedCount())
                     }
-                    onReset={() => selectCommit(null)}
-                  >
-                    <GithubCommitList
-                      model={commits}
-                      onSelect={selectCommit}
-                      inPicker
-                    />
-                  </ReviewCommitPicker>
-                )
-              }
-              header={
-                <GithubReviewHeader
-                  model={model}
-                  request={model.pullRequest.data}
-                />
-              }
-              panel={tab.overviewPanel}
-              onSelectPanel={tab.selectPanel}
-              discussionCount={model.pullRequest.data.discussionCount || null}
-              commitCount={
-                model.pullRequest.data.commitCount ??
-                (commits.history.hasNextPage
-                  ? null
-                  : (commits.history.data?.pages.reduce(
-                      (sum, page) => sum + page.items.length,
-                      0,
-                    ) ?? null))
-              }
-              description={
-                model.pullRequest.data.description.trim() ? (
-                  <Markdown text={model.pullRequest.data.description} />
-                ) : undefined
-              }
-              discussion={<ForgeRequestDiscussion model={model} />}
-              commits={commitList}
-              review={<GithubReviewActions model={review} />}
-              context={
-                <>
-                  <GithubPullMetadataPanel model={review.metadata} />
-                  <GithubPipelines model={review.checks} />
-                </>
-              }
-            />
-          </MarkdownBaseUrl.Provider>
+                    codeHref={codeHref()}
+                    loading={changesQuery().isLoading}
+                    filters={
+                      request().revision && (
+                        <ReviewCommitPicker
+                          pickerRef={tab.commitPicker}
+                          query={commits.history}
+                          selected={
+                            commits.selectedSha
+                              ? {
+                                  sha: commits.selectedSha,
+                                  label: commits.selectedSha.slice(0, 7),
+                                }
+                              : null
+                          }
+                          onReset={() => selectCommit(null)}
+                        >
+                          <GithubCommitList
+                            model={commits}
+                            onSelect={selectCommit}
+                            inPicker
+                          />
+                        </ReviewCommitPicker>
+                      )
+                    }
+                    header={
+                      <GithubReviewHeader model={model} request={request()} />
+                    }
+                    panel={tab.overviewPanel}
+                    onSelectPanel={tab.selectPanel}
+                    discussionCount={request().discussionCount || null}
+                    commitCount={
+                      request().commitCount ??
+                      (commits.history.hasNextPage
+                        ? null
+                        : (commits.history.data?.pages.reduce(
+                            (sum, page) => sum + page.items.length,
+                            0,
+                          ) ?? null))
+                    }
+                    description={
+                      request().description.trim() ? (
+                        <Markdown text={request().description} />
+                      ) : undefined
+                    }
+                    discussion={<ForgeRequestDiscussion model={model} />}
+                    commits={
+                      <GithubCommitList
+                        model={commits}
+                        onSelect={selectCommit}
+                      />
+                    }
+                    review={<GithubReviewActions model={review} />}
+                    context={
+                      <>
+                        <GithubPullMetadataPanel model={review.metadata} />
+                        <GithubPipelines model={review.checks} />
+                      </>
+                    }
+                  />
+                </MarkdownBaseUrl.Provider>
+              );
+            }}
+          </Show>
         );
-      })()}
-    </>
+      }}
+    </Show>
   );
 };

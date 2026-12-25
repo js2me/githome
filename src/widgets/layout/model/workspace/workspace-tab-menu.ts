@@ -1,5 +1,5 @@
 import { actionBound, observableRef } from 'mobx';
-import type { WorkspaceTab } from '@/features/workspace-navigation';
+import type { WorkspaceTab } from '@/features/workspace-navigation/model/workspace-tab';
 import type { ElementEvent } from '@/shared/lib/solid/dom';
 
 interface MenuContext {

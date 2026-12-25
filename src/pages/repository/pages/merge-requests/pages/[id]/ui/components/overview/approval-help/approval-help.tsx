@@ -1,5 +1,4 @@
 import type { JSX } from 'solid-js';
-import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -16,11 +15,11 @@ export const ApprovalHelp = (props: {
   progress: JSX.Element;
 }) => {
   const model = props.model;
-  const label = createMemo(() => t('review.approvalHelpTitle'));
+  const label = () => t('review.approvalHelpTitle');
   const open = () => props.enabled && model.approvalHelpOpen;
   const rules = () => (open() ? model.outstandingApprovalRules : []);
 
-  const noCandidates = createMemo(() => t('review.approvalHelpNoCandidates'));
+  const noCandidates = () => t('review.approvalHelpNoCandidates');
   return (
     <Popup isOpen={open()} onClose={model.closeApprovalHelp}>
       <div class="mr-approval-summary-row flex items-center gap-2 text-fg-muted text-sm">

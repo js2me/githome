@@ -1,5 +1,5 @@
 import { createMemo, createUniqueId } from 'solid-js';
-import type { WorkspaceBranch } from '@/features/workspace-navigation';
+import type { WorkspaceBranch } from '@/features/workspace-navigation/model/workspace-tree';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { ChevronDown, Folder, FolderCode } from '@/shared/lib/solid/icons';
@@ -12,9 +12,8 @@ export function WorkspaceTreeBranch(props: {
 }) {
   const model = props.model;
   const childrenId = createUniqueId();
-  const expanded = createMemo(
-    () => Boolean(model.picker.filter) || !model.collapsed.has(props.branch.id),
-  );
+  const expanded = () =>
+    Boolean(model.picker.filter) || !model.collapsed.has(props.branch.id);
 
   const path = () =>
     props.branch.kind === 'namespace'
@@ -37,11 +36,10 @@ export function WorkspaceTreeBranch(props: {
       : undefined,
   );
   const name = () => (account() ? `${path()} · ${account()}` : path());
-  const label = createMemo(() =>
+  const label = () =>
     props.branch.label && props.branch.label !== 'Загрузка репозитория…'
       ? props.branch.label
-      : t('common.loadingRepository'),
-  );
+      : t('common.loadingRepository');
   const Icon = props.branch.kind === 'namespace' ? Folder : FolderCode;
   return (
     <li class="min-w-0">

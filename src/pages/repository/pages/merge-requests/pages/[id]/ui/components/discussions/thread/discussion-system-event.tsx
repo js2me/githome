@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
@@ -10,12 +9,10 @@ export const DiscussionSystemEvent = (props: {
   note: GitLabNoteDC;
   markdownScope: GitlabMarkdownScope;
 }) => {
-  const author = createMemo(
-    () =>
-      props.note.author?.name ||
-      props.note.author?.username ||
-      t('review.unknown'),
-  );
+  const author = () =>
+    props.note.author?.name ||
+    props.note.author?.username ||
+    t('review.unknown');
   return (
     <div class="mr-discussion-system-event" data-mr-note-id={props.note.id}>
       <GitlabUserPopover

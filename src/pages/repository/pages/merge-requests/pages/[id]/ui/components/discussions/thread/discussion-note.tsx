@@ -1,5 +1,4 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
 import {
   canEditGitLabNote,
   getDiscussionNoteKey,
@@ -18,9 +17,7 @@ import { AuthorAvatar } from './author-avatar';
 export const DiscussionNote = withPropsViewModel(DiscussionNoteVM, (props) => {
   const model = props.model;
   const authorUsername = () => props.note.author?.username ?? '';
-  const noteKey = createMemo(() =>
-    getDiscussionNoteKey(props.discussionId, props.note.id),
-  );
+  const noteKey = () => getDiscussionNoteKey(props.discussionId, props.note.id);
   const isSaving = () => props.updatingNoteKey === noteKey();
   const noteDeleteError = () =>
     props.deleteNoteErrorKey === noteKey() ? props.deleteNoteError : null;

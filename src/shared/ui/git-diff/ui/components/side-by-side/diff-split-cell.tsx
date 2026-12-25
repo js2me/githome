@@ -1,3 +1,4 @@
+import { Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import type { SplitDiffRow } from '../../../model/side-by-side/align-lines';
@@ -24,11 +25,15 @@ export const DiffSplitCell = (props: {
     >
       {props.review ? (
         <>
-          <VirtualDiffRowView
-            row={props.review.row}
-            file={props.file}
-            splitSide={props.side}
-          />
+          <Show when={props.review.row} keyed>
+            {(row) => (
+              <VirtualDiffRowView
+                row={row}
+                file={props.file}
+                splitSide={props.side}
+              />
+            )}
+          </Show>
           {props.cell?.noNewline && (
             <div class="git-diff-split-marker text-fg-muted">
               {props.cell.noNewline}

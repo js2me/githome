@@ -11,9 +11,8 @@ export const ReviewPeople = (props: {
   approvals: MergeRequestApprovalView | null;
 }) => {
   const approvers = () => props.approvals?.approved_by ?? [];
-  const error = createMemo(
-    () => props.metadata.field === null && props.metadata.errorFor('reviewers'),
-  );
+  const error = () =>
+    props.metadata.field === null && props.metadata.errorFor('reviewers');
   const approvedIds = createMemo(
     () => new Set(approvers().map(({ user }) => user.id)),
   );
@@ -46,25 +45,23 @@ export const ReviewPeople = (props: {
               <ReviewerPicker model={props.metadata} />
             </li>
           )}
-          {Array.from(reviewers().values(), (reviewer) => (
-            <For each={[reviewer.user.id]}>
-              {() => (
-                <Reviewer
-                  reviewer={reviewer}
-                  approved={approvedIds().has(reviewer.user.id)}
-                  onRemove={
-                    props.metadata.canUpdate && reviewer.user.username
-                      ? () =>
-                          void props.metadata.removeReviewer(
-                            reviewer.user.username,
-                          )
-                      : undefined
-                  }
-                  removeDisabled={props.metadata.busy}
-                />
-              )}
-            </For>
-          ))}
+          <For each={[...reviewers().values()]}>
+            {(reviewer) => (
+              <Reviewer
+                reviewer={reviewer}
+                approved={approvedIds().has(reviewer.user.id)}
+                onRemove={
+                  props.metadata.canUpdate && reviewer.user.username
+                    ? () =>
+                        void props.metadata.removeReviewer(
+                          reviewer.user.username,
+                        )
+                    : undefined
+                }
+                removeDisabled={props.metadata.busy}
+              />
+            )}
+          </For>
           {!reviewers().size && (
             <li class="text-fg-muted text-xs">{t('mrMetadata.noReviewers')}</li>
           )}

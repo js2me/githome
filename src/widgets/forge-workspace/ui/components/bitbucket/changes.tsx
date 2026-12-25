@@ -1,3 +1,4 @@
+import { Show } from 'solid-js';
 import { loadLatestBitbucketAiReview } from '@/shared/lib/ai/latest/bitbucket';
 import { createAiReviewPublisher } from '@/shared/lib/ai/latest/publish';
 import { createAiReviewContext } from '@/shared/lib/ai/review-context';
@@ -13,24 +14,25 @@ export const BitbucketChanges = ({
   model: BitbucketReviewModel;
 }) => {
   return (
-    <>
-      {(() => {
-        if (!model.scope)
-          return <p role="alert">{t('diff.couldNotLoadDiff2')}</p>;
-        const aiRevision = model.aiHeadRevision;
+    <Show
+      when={model.scope}
+      keyed
+      fallback={<p role="alert">{t('diff.couldNotLoadDiff2')}</p>}
+    >
+      {(scope) => {
         const account = model.workspace.globals.stores.settings.activeForgeItem;
         const connection =
-          account?.provider === 'bitbucket' &&
-          account.id === model.scope.session.id
+          account?.provider === 'bitbucket' && account.id === scope.session.id
             ? account
             : null;
+
         return (
           <CodeReview
             revision={JSON.stringify([
-              model.scope.resource.repositoryId,
-              model.scope.resource.number,
-              model.scope.revision.head,
-              model.scope.revision.base,
+              scope.resource.repositoryId,
+              scope.resource.number,
+              scope.revision.head,
+              scope.revision.base,
             ])}
             status={
               <>
@@ -44,23 +46,23 @@ export const BitbucketChanges = ({
                     changes: model.changes.data,
                     sideBySideScope: [
                       'bitbucket',
-                      model.scope.session.id,
-                      model.scope.resource.repositoryId,
-                      model.scope.resource.number,
+                      scope.session.id,
+                      scope.resource.repositoryId,
+                      scope.resource.number,
                     ],
                     aiReview:
                       model.workspace.pullRequest.data &&
                       createAiReviewContext({
                         connection,
-                        repository: model.scope.resource.repositoryId,
-                        number: model.scope.resource.number,
-                        revision: aiRevision,
-                        baseRevision: model.scope.revision.base,
+                        repository: scope.resource.repositoryId,
+                        number: scope.resource.number,
+                        revision: model.aiHeadRevision,
+                        baseRevision: scope.revision.base,
                         title: model.workspace.pullRequest.data.title,
                         description:
                           model.workspace.pullRequest.data.description,
                         reviewUrl: model.workspace.pullRequest.data.webUrl,
-                        sourceRepository: model.scope.revision.headRepository,
+                        sourceRepository: scope.revision.headRepository,
                         sourceBranch:
                           model.workspace.pullRequest.data.sourceBranch,
                       }),
@@ -68,13 +70,13 @@ export const BitbucketChanges = ({
                       ? (signal: AbortSignal) =>
                           loadLatestBitbucketAiReview(
                             connection,
-                            model.scope!.bitbucket,
-                            model.scope!.resource,
+                            scope.bitbucket,
+                            scope.resource,
                             signal,
                             createAiReviewPublisher(
                               forgePullRequestKey(
-                                model.scope!.session,
-                                model.scope!.resource,
+                                scope.session,
+                                scope.resource,
                               ),
                               cloudReviewHeadKey,
                               () => !signal.aborted,
@@ -104,7 +106,7 @@ export const BitbucketChanges = ({
             }
           />
         );
-      })()}
-    </>
+      }}
+    </Show>
   );
 };

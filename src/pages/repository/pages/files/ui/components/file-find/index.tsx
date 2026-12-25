@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { bindElement } from '@/shared/lib/solid/dom';
 import './styles.css';
 import { withPropsViewModel } from 'mobx-view-model-solid';
@@ -9,7 +8,7 @@ import { FileFindVM } from '../../../model/files/file-find-vm';
 const buttonClass =
   'glass-control shrink-0 rounded-md px-2 py-1 text-xs disabled:opacity-40';
 export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
-  const label = createMemo(() => t('files.findInFile'));
+  const label = () => t('files.findInFile');
   return (
     <>
       <button

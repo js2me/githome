@@ -1,4 +1,4 @@
-import { pipelineStatusLabel } from '@/entities/gitlab-pipelines';
+import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import { Magnifier, Play, Xmark } from '@/shared/lib/solid/icons';
 import type { PipelineList } from '../../model/pipeline-list';

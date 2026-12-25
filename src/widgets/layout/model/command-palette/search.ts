@@ -1,5 +1,5 @@
 import { actionBound, computed, observable } from 'mobx';
-import type { Workspace } from '@/features/workspace-navigation';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import type { GitLabProjectDC } from '@/shared/api/gitlab';
 import { createMergeRequestPaletteQuery } from '@/shared/api/gitlab/queries/merge-requests/list';
 import { createProjectPaletteQuery } from '@/shared/api/gitlab/queries/projects';

@@ -5,12 +5,12 @@ import type {
   CreateDiffCommentInput,
   ReviewFileChange,
 } from '@/shared/api/forge/review-contracts';
-import type {
-  GithubReview,
-  GithubReviewComment,
-  GithubReviewEvent,
+import {
+  type GithubReview,
+  type GithubReviewComment,
+  type GithubReviewEvent,
+  githubDiffDiscussions,
 } from '@/shared/api/github/workspace/review';
-import { githubDiffDiscussions } from '@/shared/api/github/workspace/review';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import {
   createForgeAccountQuery,

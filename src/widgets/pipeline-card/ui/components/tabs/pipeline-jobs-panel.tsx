@@ -1,4 +1,4 @@
-import { createMemo, For } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
@@ -41,9 +41,9 @@ export const PipelineJobsPanel = ({
         </p>
       )}
       {!showList() && (
-        <For each={[`relations/${model.runKey}`]}>
-          {() => <PipelineRelations model={model} />}
-        </For>
+        <Show when={model.runKey} keyed>
+          <PipelineRelations model={model} />
+        </Show>
       )}
       {!loading() &&
         !error() &&
@@ -90,9 +90,9 @@ export const PipelineJobsPanel = ({
           <p class="text-fg-muted text-sm">{t('pipelines.noMatchingJobs')}</p>
         )}
       {!showList() && model.visibleJobs.length > 0 && (
-        <For each={[model.runKey]}>
-          {() => <PipelineStageGraph details={model} />}
-        </For>
+        <Show when={model.runKey} keyed>
+          <PipelineStageGraph details={model} />
+        </Show>
       )}
       {showList() && model.visibleJobs.length > 0 && (
         <ul class="pipeline-jobs-list">

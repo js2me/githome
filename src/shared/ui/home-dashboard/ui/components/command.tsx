@@ -1,4 +1,4 @@
-import { createMemo, createUniqueId } from 'solid-js';
+import { createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { ArrowRight, Magnifier } from '@/shared/lib/solid/icons';
 export const HomeCommand = (props: {
@@ -12,9 +12,8 @@ export const HomeCommand = (props: {
   onSubmit: () => void;
 }) => {
   const errorId = createUniqueId();
-  const submitLabel = createMemo(() =>
-    props.busy ? t('navigation.opening') : t('navigation.open'),
-  );
+  const submitLabel = () =>
+    props.busy ? t('navigation.opening') : t('navigation.open');
   return (
     <form
       class="home-command"

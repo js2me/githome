@@ -1,5 +1,5 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { For } from 'solid-js';
+import { Show } from 'solid-js';
 import { AccountSwitcher } from '@/features/workspace-navigation/ui';
 import { t } from '@/shared/lib/i18n';
 import { ArrowRight, ChartColumn, LogoGitlab } from '@/shared/lib/solid/icons';
@@ -45,18 +45,16 @@ export const HomePage = withViewModel(
             account={<AccountSwitcher showProfile />}
             activity={
               <div class="home-activity-actions">
-                <For each={[model.connectionId]}>
-                  {() => (
-                    <ActivityHeatmap
-                      calendar={model.activity.data}
-                      snapshot={model.activitySnapshot}
-                      panel={model.activityPanel}
-                      fetching={model.activity.isFetching}
-                      eventHref={model.activityEventHref}
-                      loading={model.activity.isLoading}
-                    />
-                  )}
-                </For>
+                <Show when={model.connectionId ?? 'none'} keyed>
+                  <ActivityHeatmap
+                    calendar={model.activity.data}
+                    snapshot={model.activitySnapshot}
+                    panel={model.activityPanel}
+                    fetching={model.activity.isFetching}
+                    eventHref={model.activityEventHref}
+                    loading={model.activity.isLoading}
+                  />
+                </Show>
                 {model.analyticsHref && (
                   <Link
                     href={model.analyticsHref}

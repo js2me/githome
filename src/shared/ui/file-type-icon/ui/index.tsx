@@ -13,9 +13,13 @@ interface FileTypeIconProps {
 }
 export function FileTypeIcon(props: FileTypeIconProps) {
   const icon = createMemo(() =>
-    resolveFileTypeIcon(props.path, props.folder, props.expanded),
+    resolveFileTypeIcon(
+      props.path,
+      props.folder,
+      props.folder && props.expanded,
+    ),
   );
-  const light = createMemo(() => getFileTypeIconUrl(`${icon()}_light`));
+  const light = () => getFileTypeIconUrl(`${icon()}_light`);
   return (
     <>
       <img

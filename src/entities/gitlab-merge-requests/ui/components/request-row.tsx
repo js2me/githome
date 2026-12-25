@@ -1,4 +1,4 @@
-import { createMemo, For, type JSX, Show } from 'solid-js';
+import { For, type JSX, Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { ChevronRight, CodeFork } from '@/shared/lib/solid/icons';
@@ -27,9 +27,6 @@ interface Props {
   onSelect: () => void;
 }
 export const RequestRow = (props: Props) => {
-  const date = createMemo(() =>
-    props.updatedAt ? new Date(props.updatedAt) : null,
-  );
   return (
     <li
       class={cn(
@@ -53,9 +50,9 @@ export const RequestRow = (props: Props) => {
           <span class="min-w-0 flex-1 font-semibold text-[15px] leading-snug [overflow-wrap:anywhere]">
             {props.title}
           </span>
-          {props.labels?.map((label) => (
-            <For each={[label.name]}>{() => <LabelChip label={label} />}</For>
-          ))}
+          <For each={props.labels}>
+            {(label) => <LabelChip label={label} />}
+          </For>
         </div>
         <div class="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-fg-muted text-xs">
           <GitlabUserPopover
@@ -69,7 +66,7 @@ export const RequestRow = (props: Props) => {
             />
             <span class="truncate">{props.authorName}</span>
           </GitlabUserPopover>
-          <Show when={date()}>
+          <Show when={props.updatedAt ? new Date(props.updatedAt) : null}>
             {(updated) => (
               <time dateTime={props.updatedAt} title={t('review.lastUpdated')}>
                 {Number.isNaN(updated().getTime())

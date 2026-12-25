@@ -1,3 +1,5 @@
+import { Match, Switch } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import {
   Check,
@@ -91,90 +93,79 @@ export const PipelineStatus = (props: {
   iconOnly?: boolean;
   compact?: boolean;
 }) => {
+  const spinning = () =>
+    props.status === 'running' || props.status === 'canceling';
+  const icon = () => {
+    const appearance = statuses[props.status];
+    if (props.iconOnly && appearance?.outlined) return appearance.outlined;
+    return appearance?.icon ?? CircleDashed;
+  };
+  const label = () => pipelineStatusLabel(props.status);
+  const border = () => (props.compact ? 'border' : 'border-2');
   return (
-    <>
-      {(() => {
-        const { status, iconOnly, compact } = props;
-        const appearance = statuses[status];
-        const Icon = appearance?.icon ?? CircleDashed;
-        const label = pipelineStatusLabel(status);
-        const color = pipelineStatusColors[pipelineStatusTone(status)];
-        const border = compact ? 'border' : 'border-2';
-        const spinner = (status === 'running' || status === 'canceling') && (
-          <span
-            class={`size-full rounded-full border-current border-r-transparent motion-safe:not-pointer-coarse:animate-spin ${border}`}
+    <span
+      role={props.iconOnly ? 'img' : undefined}
+      aria-label={props.iconOnly ? label() : undefined}
+      title={props.iconOnly ? label() : undefined}
+      class={
+        props.iconOnly
+          ? `grid shrink-0 place-items-center rounded-full bg-current/10 ${props.compact ? 'size-3.5' : 'size-6'} ${spinning() ? '' : `${border()} border-current`}`
+          : 'inline-flex min-w-0 items-center gap-1.5 font-semibold text-xs'
+      }
+      style={{ color: pipelineStatusColors[pipelineStatusTone(props.status)] }}
+    >
+      <Switch
+        fallback={
+          <Dynamic
+            component={icon()}
+            className={
+              !props.iconOnly
+                ? 'size-4 shrink-0'
+                : props.compact
+                  ? 'size-2'
+                  : 'size-3.5'
+            }
             aria-hidden="true"
           />
-        );
-
-        if (!iconOnly) {
-          return (
-            <span
-              class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-xs"
-              style={{ color }}
-            >
-              {spinner ? (
-                <span class="grid size-4 shrink-0">{spinner}</span>
-              ) : (
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
-              )}
-              <span>{label}</span>
-            </span>
-          );
         }
-
-        const StatusIcon = appearance?.outlined ?? Icon;
-        return (
+      >
+        <Match when={spinning()}>
           <span
-            role="img"
-            aria-label={label}
-            title={label}
-            class={`grid shrink-0 place-items-center rounded-full bg-current/10 ${compact ? 'size-3.5' : 'size-6'} ${spinner ? '' : `${border} border-current`}`}
-            style={{ color }}
+            class={`rounded-full border-current border-r-transparent motion-safe:not-pointer-coarse:animate-spin ${props.iconOnly ? 'size-full' : 'size-4 shrink-0'} ${border()}`}
+            aria-hidden="true"
+          />
+        </Match>
+        <Match when={props.iconOnly && icon() === Clock}>
+          <svg
+            viewBox="0 0 16 16"
+            class="block size-full"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            aria-hidden="true"
           >
-            {spinner ||
-              (Icon === Clock ? (
-                <svg
-                  viewBox="0 0 16 16"
-                  class="block size-full"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M8 8l3 2" />
-                  <path
-                    d="M8 8V3.5"
-                    class="origin-center motion-safe:not-pointer-coarse:animate-[spin_12s_linear_infinite]"
-                  />
-                  <circle
-                    cx="8"
-                    cy="8"
-                    r="1"
-                    fill="currentColor"
-                    stroke="none"
-                  />
-                </svg>
-              ) : Icon === CirclePause ? (
-                <svg
-                  viewBox="0 0 12 12"
-                  class={compact ? 'size-2' : 'size-3'}
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <rect x="1" width="4" height="12" rx="1.5" />
-                  <rect x="7" width="4" height="12" rx="1.5" />
-                </svg>
-              ) : (
-                <StatusIcon
-                  className={compact ? 'size-2' : 'size-3.5'}
-                  aria-hidden="true"
-                />
-              ))}
-          </span>
-        );
-      })()}
-    </>
+            <path d="M8 8l3 2" />
+            <path
+              d="M8 8V3.5"
+              class="origin-center motion-safe:not-pointer-coarse:animate-[spin_12s_linear_infinite]"
+            />
+            <circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />
+          </svg>
+        </Match>
+        <Match when={props.iconOnly && icon() === CirclePause}>
+          <svg
+            viewBox="0 0 12 12"
+            class={props.compact ? 'size-2' : 'size-3'}
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <rect x="1" width="4" height="12" rx="1.5" />
+            <rect x="7" width="4" height="12" rx="1.5" />
+          </svg>
+        </Match>
+      </Switch>
+      {!props.iconOnly && <span>{label()}</span>}
+    </span>
   );
 };

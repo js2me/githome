@@ -1,7 +1,6 @@
 import dockerIcon from 'material-icon-theme/icons/docker.svg';
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import type { JSX } from 'solid-js';
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import {
@@ -19,15 +18,14 @@ import '../job-trace/job-trace.css';
 const control =
   'glass-control inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 font-semibold text-xs disabled:opacity-50';
 export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
-  const aiStatus = createMemo(() =>
+  const aiStatus = () =>
     model.discussion.thread?.pending
       ? t(
           model.discussion.thread.pending.phase === 'preparing'
             ? 'ai.preparing'
             : 'ai.running',
         )
-      : undefined,
-  );
+      : undefined;
   return (
     <div class="job-log min-w-0 space-y-2">
       <div class="flex flex-wrap items-center gap-2">

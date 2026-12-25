@@ -1,5 +1,5 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { createMemo, For, lazy, Match, Suspense, Switch } from 'solid-js';
+import { createMemo, lazy, Match, Show, Suspense, Switch } from 'solid-js';
 import { LocalCopies } from '@/features/local-copies/ui';
 import { t } from '@/shared/lib/i18n';
 import { localCopiesApi } from '@/shared/lib/local-copies/platform';
@@ -28,27 +28,33 @@ const ProjectSettingsPage = lazy(() =>
   })),
 );
 export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
-  const localFiles = createMemo(() => {
-    const id = localCopiesApi() && model.globals.query.data.localCopy;
-    const connection = model.globals.stores.settings.activeConnection;
-    const projectId = model.projectId;
-    return typeof id === 'string' && connection && projectId !== null
-      ? { id, connectionId: connection.id, projectId }
-      : null;
-  });
-  const copyProjectLink = createMemo(
-    () =>
-      model.project?.web_url && (
-        <For each={[model.project.web_url]}>
-          {() => (
-            <CopyControl
-              value={model.project!.web_url}
-              label={t('repository.copyProjectLink')}
-              showLabel
-            />
-          )}
-        </For>
-      ),
+  const localFiles = createMemo(
+    () => {
+      const id = localCopiesApi() && model.globals.query.data.localCopy;
+      const connection = model.globals.stores.settings.activeConnection;
+      const projectId = model.projectId;
+      return typeof id === 'string' && connection && projectId !== null
+        ? { id, connectionId: connection.id, projectId }
+        : null;
+    },
+    null,
+    {
+      equals: (a, b) =>
+        a?.id === b?.id &&
+        a?.connectionId === b?.connectionId &&
+        a?.projectId === b?.projectId,
+    },
+  );
+  const copyProjectLink = (
+    <Show when={model.project?.web_url} keyed>
+      {(url) => (
+        <CopyControl
+          value={url}
+          label={t('repository.copyProjectLink')}
+          showLabel
+        />
+      )}
+    </Show>
   );
   return (
     <Suspense>
@@ -59,13 +65,9 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
             model.globals.routes.files.isOpening
           }
         >
-          {localFiles() ? (
-            <For each={[JSON.stringify(localFiles())]}>
-              {() => <LocalFiles {...localFiles()!} />}
-            </For>
-          ) : (
-            <FilesPage />
-          )}
+          <Show when={localFiles()} keyed fallback={<FilesPage />}>
+            {(files) => <LocalFiles {...files} />}
+          </Show>
         </Match>
         <Match
           when={
@@ -180,10 +182,8 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                 <div class="min-w-0">
                   {!model.readme &&
                     !model.isReadmeLoading &&
-                    copyProjectLink() && (
-                      <div class="mb-3 flex justify-end">
-                        {copyProjectLink()}
-                      </div>
+                    model.project?.web_url && (
+                      <div class="mb-3 flex justify-end">{copyProjectLink}</div>
                     )}
                   {model.isReadmeLoading && (
                     <StatusMessage>
@@ -208,7 +208,7 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                       <OverviewCardHeader
                         title={model.readme.file_name}
                         icon={BookOpen}
-                        action={copyProjectLink()}
+                        action={copyProjectLink}
                       />
                       <GitLabMarkdown
                         connection={
@@ -230,20 +230,17 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                 <div class="grid min-w-0 gap-4">
                   {localCopiesApi() &&
                     model.globals.stores.settings.activeConnection && (
-                      <For
-                        each={[
-                          `${model.globals.stores.settings.activeConnection.id}:${model.project.id}`,
-                        ]}
+                      <Show
+                        when={`${model.globals.stores.settings.activeConnection.id}:${model.project.id}`}
+                        keyed
                       >
-                        {() => (
-                          <LocalCopies
-                            connection={
-                              model.globals.stores.settings.activeConnection!
-                            }
-                            project={model.project!}
-                          />
-                        )}
-                      </For>
+                        <LocalCopies
+                          connection={
+                            model.globals.stores.settings.activeConnection!
+                          }
+                          project={model.project!}
+                        />
+                      </Show>
                     )}
                   <RecentActivity />
                 </div>

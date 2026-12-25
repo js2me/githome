@@ -1,4 +1,4 @@
-import { createUniqueId } from 'solid-js';
+import { createUniqueId, Show } from 'solid-js';
 import {
   type CiSource,
   sources,
@@ -12,16 +12,9 @@ export const CiEditor = ({ model }: { model: RepositoryNotificationsVM }) => {
   const id = createUniqueId();
 
   return (
-    <>
-      {(() => {
-        const editor = model.editor;
-        if (!editor) return null;
-        const pattern = editor.source === 'tagPattern';
-        const refLabel = pattern
-          ? 'notifications.tagPattern'
-          : editor.source === 'branch'
-            ? 'files.branch'
-            : 'pipelines.tag';
+    <Show when={model.editor} keyed>
+      {(editor) => {
+        const pattern = () => editor.source === 'tagPattern';
         return (
           <form
             ref={(element) => bindElement(element, () => editor.form)}
@@ -61,16 +54,22 @@ export const CiEditor = ({ model }: { model: RepositoryNotificationsVM }) => {
               {editor.needsRef && (
                 <div class="grid min-w-0 gap-1">
                   <label class="font-medium" for={`${id}-ref`}>
-                    {t(refLabel)}
+                    {t(
+                      pattern()
+                        ? 'notifications.tagPattern'
+                        : editor.source === 'branch'
+                          ? 'files.branch'
+                          : 'pipelines.tag',
+                    )}
                   </label>
                   <input
                     id={`${id}-ref`}
                     class={input}
                     required
-                    list={pattern ? undefined : `${id}-refs`}
-                    placeholder={pattern ? 'release-*' : undefined}
+                    list={pattern() ? undefined : `${id}-refs`}
+                    placeholder={pattern() ? 'release-*' : undefined}
                     aria-describedby={
-                      pattern ? `${id}-pattern-help` : undefined
+                      pattern() ? `${id}-pattern-help` : undefined
                     }
                     value={editor.ref}
                     autocomplete="off"
@@ -81,7 +80,7 @@ export const CiEditor = ({ model }: { model: RepositoryNotificationsVM }) => {
                     onBlur={() => editor.setField(null)}
                     onInput={(e) => editor.setRef(e.currentTarget.value)}
                   />
-                  {pattern && (
+                  {pattern() && (
                     <p id={`${id}-pattern-help`} class="text-fg-muted text-xs">
                       {t('notifications.tagPatternHelp')}
                     </p>
@@ -145,7 +144,7 @@ export const CiEditor = ({ model }: { model: RepositoryNotificationsVM }) => {
             </div>
           </form>
         );
-      })()}
-    </>
+      }}
+    </Show>
   );
 };

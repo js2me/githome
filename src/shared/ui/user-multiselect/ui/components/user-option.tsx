@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import type { GitLabUserDC } from '@/shared/api/gitlab/data-contracts';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
@@ -20,13 +19,11 @@ export const UserOption = (props: {
 }) => {
   const self = () => props.controls.selfId === props.user.id;
   const remaining = () => (props.approvalRules?.length ?? 0) - 1;
-  const hint = createMemo(
-    () =>
-      props.approvalRules?.[0] &&
-      t('mrMetadata.approvalSuggestion', {
-        rules: props.approvalRules?.join(', '),
-      }),
-  );
+  const hint = () =>
+    props.approvalRules?.[0] &&
+    t('mrMetadata.approvalSuggestion', {
+      rules: props.approvalRules?.join(', '),
+    });
   return (
     <li class="flex items-center gap-2">
       <button

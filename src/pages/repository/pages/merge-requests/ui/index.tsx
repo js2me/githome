@@ -1,4 +1,5 @@
 import { withViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -13,15 +14,15 @@ export const MergeRequestsPage = withViewModel(
   MergeRequestsPageVM,
   ({ model }) => {
     return (
-      <>
-        {(() => {
-          const mrList = model.mrList;
-          if (!mrList) return null;
-          const filtered = Boolean(
-            mrList.appliedSearch ||
-              mrList.appliedAuthor ||
-              mrList.appliedAssignee,
-          );
+      <Show when={model.mrList} keyed>
+        {(mrList) => {
+          const filtered = () =>
+            Boolean(
+              mrList.appliedSearch ||
+                mrList.appliedAuthor ||
+                mrList.appliedAssignee,
+            );
+
           return (
             <section
               ref={(element) =>
@@ -163,10 +164,10 @@ export const MergeRequestsPage = withViewModel(
                       class="grid size-11 place-items-center rounded-md bg-[var(--glass-control)] text-fg-muted"
                       aria-hidden="true"
                     >
-                      {filtered ? <Magnifier /> : <CodePullRequest />}
+                      {filtered() ? <Magnifier /> : <CodePullRequest />}
                     </span>
                     <p class="font-semibold text-sm">
-                      {filtered
+                      {filtered()
                         ? t('review.noResultsMatchYourSearch')
                         : t(mrList.activeFilter.emptyKey)}
                     </p>
@@ -244,8 +245,8 @@ export const MergeRequestsPage = withViewModel(
               </div>
             </section>
           );
-        })()}
-      </>
+        }}
+      </Show>
     );
   },
 );

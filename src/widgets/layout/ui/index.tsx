@@ -3,7 +3,7 @@ import {
   type ViewModelProps,
   withViewModel,
 } from 'mobx-view-model-solid';
-import { For, type JSX, Suspense } from 'solid-js';
+import { type JSX, Show, Suspense } from 'solid-js';
 import { GitLabConnectionProvider } from '@/shared/ui/gitlab-connection-provider/ui';
 import { WorkbenchCommandTrigger } from '@/shared/ui/workbench/ui/components/command-trigger';
 import {
@@ -68,19 +68,16 @@ export const Layout = withViewModel(LayoutVM, (props: LayoutProps) => {
     >
       <CommandPalette model={palette} />
       {model.cloudSession ? (
-        <For
-          each={[
-            JSON.stringify([
-              model.cloudSession.id,
-              model.cloudSession.credentialsRevision,
-              model.cloudSession.provider,
-            ]),
-          ]}
+        <Show
+          when={JSON.stringify([
+            model.cloudSession.id,
+            model.cloudSession.credentialsRevision,
+            model.cloudSession.provider,
+          ])}
+          keyed
         >
-          {() => (
-            <ForgeWorkspace session={model.cloudSession!} render={render} />
-          )}
-        </For>
+          <ForgeWorkspace session={model.cloudSession!} render={render} />
+        </Show>
       ) : (
         render({
           content: props.children,

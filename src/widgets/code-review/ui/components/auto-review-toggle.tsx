@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { ListCheck } from '@/shared/lib/solid/icons';
@@ -7,7 +6,7 @@ export const AutoReviewToggle = (props: {
   checked: boolean;
   onToggle: () => void;
 }) => {
-  const label = createMemo(() => t('review.autoMarkAsViewed'));
+  const label = () => t('review.autoMarkAsViewed');
   return (
     <button
       type="button"

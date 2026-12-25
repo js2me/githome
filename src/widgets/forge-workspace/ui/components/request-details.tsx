@@ -1,5 +1,5 @@
 import { createMemo, Show } from 'solid-js';
-import { MrStateBadge } from '@/entities/gitlab-merge-requests';
+import { MrStateBadge } from '@/entities/gitlab-merge-requests/ui/components/mr-state-badge';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
 import { MarkdownBaseUrl } from '@/shared/ui/markdown/model/context';

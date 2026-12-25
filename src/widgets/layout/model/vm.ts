@@ -1,9 +1,11 @@
 import { action, actionBound, computed, observable } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
 import { createRef } from 'yummies/mobx';
-import type { Workspace } from '@/features/workspace-navigation';
-import { WorkspaceVM } from '@/features/workspace-navigation';
 import { connectPageLinks } from '@/features/workspace-navigation/model/tabs/page-tab';
+import {
+  type Workspace,
+  WorkspaceVM,
+} from '@/features/workspace-navigation/model/workspace';
 import {
   type CloudCredentials,
   type ForgeConnection,

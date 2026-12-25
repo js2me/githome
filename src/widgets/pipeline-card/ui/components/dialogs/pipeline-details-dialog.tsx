@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createUniqueId, For } from 'solid-js';
+import { createUniqueId, Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
@@ -83,17 +83,15 @@ export const PipelineDetailsDialog = withPropsViewModel(
             >
               {gitlab() && model.tab === 'tests' ? (
                 model.projectId != null && (
-                  <For each={[model.runKey]}>
-                    {() => (
-                      <PipelineTests
-                        projectId={model.projectId!}
-                        pipelineId={model.pipelineId}
-                        summary={model.testReportSummary}
-                        pipelineWebUrl={model.pipeline?.web_url}
-                        sha={model.pipeline?.sha}
-                      />
-                    )}
-                  </For>
+                  <Show when={model.runKey} keyed>
+                    <PipelineTests
+                      projectId={model.projectId!}
+                      pipelineId={model.pipelineId}
+                      summary={model.testReportSummary}
+                      pipelineWebUrl={model.pipeline?.web_url}
+                      sha={model.pipeline?.sha}
+                    />
+                  </Show>
                 )
               ) : (
                 <PipelineJobsPanel model={model} />

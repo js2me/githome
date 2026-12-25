@@ -1,5 +1,4 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { PipelineRunDialog } from '@/widgets/pipeline-card/ui/components/dialogs/pipeline-run-dialog';
@@ -8,9 +7,8 @@ import { PipelineSummaryCard } from '@/widgets/pipeline-card/ui/components/overv
 import { TagPipelineVM } from '../../model/tag-pipeline';
 export const TagPipeline = withPropsViewModel(TagPipelineVM, (props) => {
   const model = props.model;
-  const unavailable = createMemo(() =>
-    model.query.error ? t('pipelines.statusUnavailable') : undefined,
-  );
+  const unavailable = () =>
+    model.query.error ? t('pipelines.statusUnavailable') : undefined;
   return (
     <>
       {props.variant === 'compact' ? (

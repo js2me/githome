@@ -1,4 +1,4 @@
-import { createMemo, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import {
   PipelineStatus,
   pipelineStatusLabel,
@@ -17,58 +17,30 @@ export const MrPipelineEnvironment = (props: {
   model: MergeRequestEnvironments;
 }) => {
   const model = props.model;
-  const pending = createMemo(() => model.isPending(props.environment));
+  const pending = () => model.isPending(props.environment);
   const deployed = () =>
     props.environment.status === 'success' ||
     (!props.environment.status && !!props.environment.deployedAt);
   const timestamp = () => deployed() && props.environment.deployedAt;
-  const manual = createMemo(
-    () =>
-      Boolean(props.environment.deploy) ||
-      props.environment.status === 'manual',
-  );
-  const deployLabel = createMemo(() =>
+  const manual = () =>
+    Boolean(props.environment.deploy) || props.environment.status === 'manual';
+  const deployLabel = () =>
     t('pipelines.deployToEnvironment', {
       name: props.environment.name,
-    }),
-  );
-  const appLabel = createMemo(() =>
+    });
+  const appLabel = () =>
     t(
       deployed()
         ? 'pipelines.viewEnvironmentApp'
         : 'pipelines.viewLatestEnvironmentApp',
-    ),
-  );
-  const stopLabel = createMemo(() =>
+    );
+  const stopLabel = () =>
     t('pipelines.stopEnvironment', {
       name: props.environment.name,
-    }),
-  );
+    });
   const environmentHref = () =>
     model.environmentHref(props.environment) ?? props.environment.href;
-  const link = createMemo(() =>
-    environmentHref() ? (
-      <a
-        class="truncate text-fg-link hover:underline"
-        href={environmentHref()}
-        title={props.environment.name}
-        aria-haspopup="dialog"
-        aria-expanded={model.history?.environment.id === props.environment.id}
-        onClick={(event) => {
-          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
-            return;
-          event.preventDefault();
-          void model.openEnvironment(props.environment, event.currentTarget);
-        }}
-      >
-        {props.environment.name}
-      </a>
-    ) : (
-      <strong class="truncate font-medium" title={props.environment.name}>
-        {props.environment.name}
-      </strong>
-    ),
-  );
+
   return (
     <li class="mr-pipeline-environment" aria-busy={pending() || undefined}>
       <div class="flex min-w-0 items-center gap-1.5">
@@ -96,7 +68,37 @@ export const MrPipelineEnvironment = (props: {
             )}
           </span>
         )}
-        {link()}
+        {environmentHref() ? (
+          <a
+            class="truncate text-fg-link hover:underline"
+            href={environmentHref()}
+            title={props.environment.name}
+            aria-haspopup="dialog"
+            aria-expanded={
+              model.history?.environment.id === props.environment.id
+            }
+            onClick={(event) => {
+              if (
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              event.preventDefault();
+              void model.openEnvironment(
+                props.environment,
+                event.currentTarget,
+              );
+            }}
+          >
+            {props.environment.name}
+          </a>
+        ) : (
+          <strong class="truncate font-medium" title={props.environment.name}>
+            {props.environment.name}
+          </strong>
+        )}
         {!manual() && !deployed() && props.environment.status && (
           <span class="@2xl:inline hidden shrink-0 text-fg-muted">
             {pipelineStatusLabel(props.environment.status)}

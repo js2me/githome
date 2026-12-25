@@ -1,5 +1,4 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -7,9 +6,7 @@ import { MergeRequestCommentFormVM } from '../../../model/merge-request-comment-
 export const MergeRequestCommentForm = withPropsViewModel(
   MergeRequestCommentFormVM,
   ({ model }) => {
-    const canSubmit = createMemo(
-      () => !model.payload.isSubmitting && !!model.body.trim(),
-    );
+    const canSubmit = () => !model.payload.isSubmitting && !!model.body.trim();
     const submit = () => {
       if (canSubmit()) void model.submit();
     };

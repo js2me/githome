@@ -16,7 +16,7 @@ export const ActivityHeatmap = (props: {
   panel: ActivityPanelModel;
 }) => {
   const dialogId = createUniqueId();
-  const title = createMemo(() => t('home.activityTitle'));
+  const title = () => t('home.activityTitle');
   const number = createMemo(() => new Intl.NumberFormat(getLocale()));
   const countLabel = (count: number, complete: boolean) =>
     complete
@@ -37,15 +37,14 @@ export const ActivityHeatmap = (props: {
       }
     >
       {(calendar) => {
-        const progress = createMemo(() =>
+        const progress = () =>
           props.snapshot || calendar().partial
             ? t(
                 props.fetching
                   ? 'home.activityLoadingHistory'
                   : 'home.activityIncomplete',
               )
-            : undefined,
-        );
+            : undefined;
         return (
           <>
             <button

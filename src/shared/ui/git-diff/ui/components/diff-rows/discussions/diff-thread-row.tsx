@@ -1,4 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { For, Show, splitProps } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button/ui';
 import { DiffThreadVM } from '../../../../model/discussion-rows';
@@ -8,72 +9,65 @@ import { InlineThreadNote } from './inline-thread-note';
 import { DiffThreadReply } from './reply/diff-thread-reply';
 export const DiffThreadRow = withPropsViewModel(DiffThreadVM, (props) => {
   const model = props.model;
+  const [, noteProps] = splitProps(props, [
+    'model',
+    'thread',
+    'versionHint',
+    'onResolveThread',
+    'resolvingDiscussionId',
+    'onReplyThread',
+    'replyingDiscussionId',
+    'replyErrorDiscussionId',
+    'replyError',
+    'onClearReplyError',
+    'expanded',
+    'onToggleExpand',
+    'placement',
+  ]);
   return (
-    <>
-      {(() => {
-        if (!props.thread.notes.length) return null;
-        if (!model.expanded) {
-          if (props.placement !== 'file') return null;
-          return (
-            <div class="border-slate-200 border-b px-3.5 py-2 dark:border-[var(--color-border-default)]">
-              <CollapsedThreadAvatar
-                thread={props.thread}
-                onClick={model.toggleExpanded}
-              />
-            </div>
-          );
-        }
-        const [firstNote, ...replies] = props.thread.notes;
-        const resolvedBy = props.thread.resolved
-          ? (firstNote.author?.name ?? t('review.unknown'))
-          : null;
-        return (
+    <Show when={props.thread.notes[0]}>
+      {(firstNote) => (
+        <Show
+          when={model.expanded}
+          fallback={
+            props.placement === 'file' && (
+              <div class="border-slate-200 border-b px-3.5 py-2 dark:border-[var(--color-border-default)]">
+                <CollapsedThreadAvatar
+                  thread={props.thread}
+                  onClick={model.toggleExpanded}
+                />
+              </div>
+            )
+          }
+        >
           <div class="git-diff-discussion w-full min-w-0">
             <div class="bg-brand-tint px-3.5 py-3">
               <div class="overflow-hidden rounded-lg border border-info-border border-s-4 border-s-brand bg-canvas-overlay">
                 <div class="p-3.5">
                   <InlineThreadNote
-                    markdownScope={props.markdownScope}
-                    note={firstNote}
+                    {...noteProps}
+                    note={firstNote()}
                     discussionId={props.thread.discussionId}
-                    resolvedBy={resolvedBy}
-                    currentUserId={props.currentUserId}
-                    onUpdateNote={props.onUpdateNote}
-                    onDeleteNote={props.onDeleteNote}
-                    updatingNoteKey={props.updatingNoteKey}
-                    deletingNoteKey={props.deletingNoteKey}
-                    updateNoteError={props.updateNoteError}
-                    deleteNoteErrorKey={props.deleteNoteErrorKey}
-                    deleteNoteError={props.deleteNoteError}
-                    onClearUpdateNoteError={props.onClearUpdateNoteError}
-                    onClearDeleteNoteError={props.onClearDeleteNoteError}
-                    onEditing={props.onEditing}
+                    resolvedBy={
+                      props.thread.resolved
+                        ? (firstNote().author?.name ?? t('review.unknown'))
+                        : null
+                    }
                   />
-
-                  {replies.length > 0 && (
+                  {props.thread.notes.length > 1 && (
                     <div class="mt-3 space-y-3 border-slate-200 border-t pt-3 dark:border-slate-700">
-                      {replies.map((note) => (
-                        <InlineThreadNote
-                          markdownScope={props.markdownScope}
-                          note={note}
-                          discussionId={props.thread.discussionId}
-                          isReply
-                          currentUserId={props.currentUserId}
-                          onUpdateNote={props.onUpdateNote}
-                          onDeleteNote={props.onDeleteNote}
-                          updatingNoteKey={props.updatingNoteKey}
-                          deletingNoteKey={props.deletingNoteKey}
-                          updateNoteError={props.updateNoteError}
-                          deleteNoteErrorKey={props.deleteNoteErrorKey}
-                          deleteNoteError={props.deleteNoteError}
-                          onClearUpdateNoteError={props.onClearUpdateNoteError}
-                          onClearDeleteNoteError={props.onClearDeleteNoteError}
-                          onEditing={props.onEditing}
-                        />
-                      ))}
+                      <For each={props.thread.notes.slice(1)}>
+                        {(note) => (
+                          <InlineThreadNote
+                            {...noteProps}
+                            note={note}
+                            discussionId={props.thread.discussionId}
+                            isReply
+                          />
+                        )}
+                      </For>
                     </div>
                   )}
-
                   {props.versionHint && (
                     <DiffThreadVersionHint {...props.versionHint} />
                   )}
@@ -111,8 +105,8 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, (props) => {
               </div>
             </div>
           </div>
-        );
-      })()}
-    </>
+        </Show>
+      )}
+    </Show>
   );
 });

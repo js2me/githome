@@ -4,19 +4,18 @@ import type { MergeRequestDetailVM } from '../../../../../model/merge-request-de
 export const MrChatPanel = ({ model }: { model: MergeRequestDetailVM }) => {
   return (
     <>
-      {(() => {
-        if (model.chat.availability)
-          return <p class="mr-pane-message">{t(model.chat.availability)}</p>;
-        if (!model.chat.thread) return null;
-        return (
+      {model.chat.availability ? (
+        <p class="mr-pane-message">{t(model.chat.availability)}</p>
+      ) : (
+        model.chat.thread && (
           <DiffAiThread
             mergeRequest
             focus={model.overviewPanel === 'chat'}
             thread={model.chat.thread}
             onSubmit={model.chat.submit}
           />
-        );
-      })()}
+        )
+      )}
     </>
   );
 };

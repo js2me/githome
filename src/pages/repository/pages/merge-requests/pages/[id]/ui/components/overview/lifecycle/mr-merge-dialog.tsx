@@ -52,13 +52,11 @@ export const MrMergeDialog = (props: {
   const cancelling = () => merge.options?.autoMergeEnabled === true;
   const immediate = () => merge.mode === 'immediate';
   const scheduled = () => merge.mode != null && !immediate();
-  const pipelineWarning = createMemo(
-    () =>
-      immediate() &&
-      ['failed', 'canceled'].includes(
-        merge.options?.headPipeline?.status.toLowerCase() ?? '',
-      ),
-  );
+  const pipelineWarning = () =>
+    immediate() &&
+    ['failed', 'canceled'].includes(
+      merge.options?.headPipeline?.status.toLowerCase() ?? '',
+    );
   const labels = createMemo(() =>
     cancelling()
       ? ({

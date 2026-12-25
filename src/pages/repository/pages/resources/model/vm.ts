@@ -3,8 +3,8 @@ import {
   isResourceId,
   type ProjectResource,
   projectResourceLinks,
-  WorkspaceVM,
-} from '@/features/workspace-navigation';
+} from '@/features/workspace-navigation/model/links/project-resource';
+import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { GitLabCommitDC, GitLabJobDC } from '@/shared/api/gitlab';
 import type {
   EnvironmentActor,

@@ -26,12 +26,7 @@ export const EnvironmentRow = (props: {
       ),
     ).values(),
   ]);
-  const label = createMemo(() =>
-    model.folder
-      ? props.item.name_without_type ||
-        props.item.name.slice(model.folder.length + 1)
-      : props.item.name,
-  );
+
   return (
     <tr>
       <td>
@@ -41,7 +36,10 @@ export const EnvironmentRow = (props: {
             href={model.environmentHref(props.item.id)}
             title={props.item.name}
           >
-            {label()}
+            {model.folder
+              ? props.item.name_without_type ||
+                props.item.name.slice(model.folder.length + 1)
+              : props.item.name}
           </Link>
           {tier() && <code class="environments-badge">{tier()}</code>}
         </div>

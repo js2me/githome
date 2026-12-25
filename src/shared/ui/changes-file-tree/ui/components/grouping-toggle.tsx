@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { Layers } from '@/shared/lib/solid/icons';
@@ -7,8 +6,8 @@ import {
   toggleChangesTreeGrouping,
 } from '../../model/grouping-preference';
 export const ChangesFileGroupingToggle = () => {
-  const grouped = createMemo(() => changesTreeGrouping.get());
-  const label = createMemo(() => t('review.groupFiles'));
+  const grouped = () => changesTreeGrouping.get();
+  const label = () => t('review.groupFiles');
   return (
     <button
       type="button"

@@ -1,5 +1,5 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { createMemo, For } from 'solid-js';
+import { Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { LoadingState } from '@/shared/ui/loading-state/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -8,13 +8,12 @@ import { MergeRequestDetail } from './components/merge-request-detail';
 export const MergeRequestPage = withViewModel(
   MergeRequestPageVM,
   ({ model }) => {
-    const showRefresh = createMemo(() =>
+    const showRefresh = () =>
       Boolean(
         model.mrInfo.detailView &&
           !model.mrInfo.connectionFailed &&
           model.mrInfo.isRefreshing,
-      ),
-    );
+      );
     return (
       <section
         class={showRefresh() ? '[--mr-back-to-top-offset:48px]' : undefined}
@@ -32,15 +31,15 @@ export const MergeRequestPage = withViewModel(
           <StatusMessage error>{model.mrInfo.errorMessage}</StatusMessage>
         )}
 
-        {model.mrInfo.detailView && (
-          <For
-            each={[
-              `${model.globals.stores.settings.activeId}/${model.mrInfo.detailView.mergeRequest.id}`,
-            ]}
-          >
-            {() => <MergeRequestDetail />}
-          </For>
-        )}
+        <Show
+          when={
+            model.mrInfo.detailView &&
+            `${model.globals.stores.settings.activeId}/${model.mrInfo.detailView.mergeRequest.id}`
+          }
+          keyed
+        >
+          <MergeRequestDetail />
+        </Show>
 
         {showRefresh() && (
           <div class="pointer-events-none fixed right-[calc(16px+var(--app-safe-right))] bottom-[calc(16px+var(--workbench-footer-height))] z-50 rounded-full border border-slate-200 bg-canvas-overlay p-2 shadow-lg dark:border-slate-700">

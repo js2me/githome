@@ -23,13 +23,13 @@ export const AnalyticsMergeTime = ({
         unitDisplay: 'narrow',
       }),
   );
-  const labels = createMemo(() => [
+  const labels = () => [
     `< ${hour().format(1)}`,
     `${hour().format(1)} – ${day().format(1)}`,
     day().formatRange(1, 3),
     day().formatRange(3, 7),
     `≥ ${day().format(7)}`,
-  ]);
+  ];
   return (
     <section class="analytics-panel">
       <div class="analytics-panel-head">

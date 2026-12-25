@@ -1,5 +1,4 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { ChevronUp, Folders } from '@/shared/lib/solid/icons';
@@ -14,9 +13,7 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
     model.overview?.data?.group.full_path ||
     model.globals.routes.group.params?.groupPath ||
     '';
-  const groupName = createMemo(
-    () => model.overview?.data?.group.name || groupPath().split('/').at(-1),
-  );
+
   const hasContents = () =>
     model.overview?.data &&
     (model.overview?.data.subgroups.length > 0 ||
@@ -34,7 +31,8 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 id="group-workspace-title" class="min-w-0">
-              {groupName()}
+              {model.overview?.data?.group.name ||
+                groupPath().split('/').at(-1)}
             </h1>
             {model.overview?.data?.group.web_url && (
               <CopyButton

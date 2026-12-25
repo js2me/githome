@@ -1,18 +1,16 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
 import { Check, Copy, Xmark } from '@/shared/lib/solid/icons';
 import { CopyButtonVM } from '../model/vm';
 export const CopyButton = withPropsViewModel(CopyButtonVM, ({ model }) => {
   const label = () => model.payload.label ?? t('common.copyLink');
-  const feedback = createMemo(() =>
+  const feedback = () =>
     model.clipboard.status === 'copied'
       ? t('review.copied')
       : model.clipboard.status === 'failed'
         ? t('review.couldNotCopy')
-        : '',
-  );
+        : '';
   return (
     <button
       class={model.payload.className}

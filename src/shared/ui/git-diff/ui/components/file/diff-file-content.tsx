@@ -1,4 +1,4 @@
-import type { JSX } from 'solid-js';
+import { type JSX, Match, Show, Switch } from 'solid-js';
 import {
   codeFontSizeKey,
   wrapSourceCodeKey,
@@ -13,18 +13,9 @@ import { DiffBody } from '../virtual-diff-body/virtual-diff-body';
 import { DiffFileCollapseBanner } from './diff-file-collapse-banner';
 export const DiffFileContent = ({ model }: { model: FileGitDiff }) => {
   return (
-    <>
-      {(() => {
-        if (model.content.isContentCollapsed) return null;
-        if (model.images) return <DiffImages images={model.images} />;
-        if (
-          model.parent.sideBySide &&
-          !model.meta.isDiffContentHidden &&
-          model.content.parsed?.hunks.length
-        ) {
-          return <SplitDiffBody model={model} />;
-        }
-        return (
+    <Show when={!model.content.isContentCollapsed}>
+      <Switch
+        fallback={
           <div
             ref={(element) =>
               bindElement(element, () => model.viewport.attachBodyScroll)
@@ -70,9 +61,22 @@ export const DiffFileContent = ({ model }: { model: FileGitDiff }) => {
               {renderDiffContent(model)}
             </div>
           </div>
-        );
-      })()}
-    </>
+        }
+      >
+        <Match when={model.images}>
+          {(images) => <DiffImages images={images()} />}
+        </Match>
+        <Match
+          when={
+            model.parent.sideBySide &&
+            !model.meta.isDiffContentHidden &&
+            model.content.parsed?.hunks.length
+          }
+        >
+          <SplitDiffBody model={model} />
+        </Match>
+      </Switch>
+    </Show>
   );
 };
 

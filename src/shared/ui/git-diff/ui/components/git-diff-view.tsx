@@ -13,7 +13,7 @@ export const GitDiffView = withPropsViewModel(GitDiffVM, ({ model }) => {
     model.visibleFiles.filter((file) => file.content.isInReviewedStack),
   );
   const stack = Symbol('reviewed files');
-  const files = createMemo(() => {
+  const files = () => {
     const group = reviewed();
     if (!group.length) return model.visibleFiles;
     const anchor =
@@ -25,7 +25,7 @@ export const GitDiffView = withPropsViewModel(GitDiffVM, ({ model }) => {
       else if (!file.content.isInReviewedStack) result.push(file);
     }
     return result;
-  });
+  };
   const hidden = () =>
     model.payload.hiddenFileKeys?.size === model.payload.changes.length;
   return (

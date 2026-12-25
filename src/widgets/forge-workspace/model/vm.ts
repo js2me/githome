@@ -1,6 +1,6 @@
 import { actionBound, computed, reaction } from 'mobx';
-import { WorkspaceVM } from '@/features/workspace-navigation';
 import { ReviewTabSession } from '@/features/workspace-navigation/model/review-tab-session';
+import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { ForgeSession } from '@/shared/api/forge/adapter';
 import type { ForgeRepository } from '@/shared/api/forge/contracts';
 import { createForgeCommentMutation } from '@/shared/lib/forge/mutations';

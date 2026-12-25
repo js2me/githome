@@ -32,10 +32,10 @@ export const ActivityDetails = (props: {
       ({ timestamp }) => timestamp === day().timestamp,
     ),
   );
-  const locale = createMemo(() => getLocale());
+
   const date = createMemo(
     () =>
-      new Intl.DateTimeFormat(locale(), {
+      new Intl.DateTimeFormat(getLocale(), {
         day: 'numeric',
         month: 'long',
         weekday: 'short',
@@ -44,17 +44,11 @@ export const ActivityDetails = (props: {
   );
   const time = createMemo(
     () =>
-      new Intl.DateTimeFormat(locale(), {
+      new Intl.DateTimeFormat(getLocale(), {
         timeStyle: 'short',
       }),
   );
-  const range = createMemo(() =>
-    new Intl.DateTimeFormat(locale(), {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    }).formatRange(props.calendar.days[0].timestamp, props.calendar.today),
-  );
+
   return (
     <GlassDialog
       ref={props.panel.dialog}
@@ -67,7 +61,14 @@ export const ActivityDetails = (props: {
           <h2 id={`${props.id}-title`}>{t('home.activityTitle')}</h2>
           <p>
             {t('home.activityRange', {
-              range: range(),
+              range: new Intl.DateTimeFormat(getLocale(), {
+                day: 'numeric',
+                month: 'short',
+                timeZone: 'UTC',
+              }).formatRange(
+                props.calendar.days[0].timestamp,
+                props.calendar.today,
+              ),
             })}
           </p>
           {props.progress && <p role="status">{props.progress}</p>}

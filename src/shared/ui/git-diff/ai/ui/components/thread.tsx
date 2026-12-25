@@ -1,4 +1,4 @@
-import { createMemo, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import type { AiReviewCommentResult } from '@/shared/lib/ai/types';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { Xmark } from '@/shared/lib/solid/icons';
@@ -37,17 +37,15 @@ export const DiffAiThread = (props: {
     (props.thread.status ? statusKeys[props.thread.status] : undefined) ??
     (props.detached ? 'ai.fragmentUnattached' : undefined);
   const standalone = () => props.mergeRequest || props.jobLog;
-  const title = createMemo(() =>
-    t(standalone() ? 'ai.chatTitle' : 'ai.privateThread'),
-  );
-  const label = createMemo(() => {
+  const title = () => t(standalone() ? 'ai.chatTitle' : 'ai.privateThread');
+  const label = () => {
     if (standalone()) return t('ai.chatLocal');
     const anchor = props.anchor ?? props.thread.anchor;
     if (!anchor) return t('ai.fileAnchor');
     return anchor.startKey === anchor.endKey
       ? t('ai.lineAnchor', { line: anchor.start })
       : t('ai.lineRange', { start: anchor.start, end: anchor.end });
-  });
+  };
   return (
     <section
       class={`w-full min-w-0 max-w-full border-info-border bg-info-surface px-3.5 py-3 text-sm ${standalone() ? 'rounded-lg border' : 'git-diff-discussion border-t'}`}

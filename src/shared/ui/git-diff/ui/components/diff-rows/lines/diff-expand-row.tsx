@@ -1,11 +1,8 @@
-import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
-import type {
-  DiffExpandGap,
-  DiffExpandMode,
-  DiffExpandState,
-} from '@/shared/lib/diff/expand-diff-context';
 import {
+  type DiffExpandGap,
+  type DiffExpandMode,
+  type DiffExpandState,
   getChunkExpandTooltip,
   getExpandBarLabel,
 } from '@/shared/lib/diff/expand-diff-context';
@@ -20,7 +17,7 @@ export const DiffExpandRow = (props: {
   hunkHeader?: string;
   split?: boolean;
 }) => {
-  const isBetweenGap = createMemo(() => props.gap.id.startsWith('between:'));
+  const isBetweenGap = () => props.gap.id.startsWith('between:');
   return (
     <div
       class={cn(

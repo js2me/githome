@@ -1,13 +1,15 @@
 import { actionBound, computed, observable } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
-import type { GitlabProjectInfo } from '@/entities/gitlab-projects';
+import type { GitlabProjectInfo } from '@/entities/gitlab-projects/model/gitlab-project-info';
 import { ReviewInbox } from '@/features/review-inbox';
+import {
+  type Workspace,
+  WorkspaceVM,
+} from '@/features/workspace-navigation/model/workspace';
 import {
   isMergeRequestNavItem,
   type MergeRequestNavItem,
-  type Workspace,
-  WorkspaceVM,
-} from '@/features/workspace-navigation';
+} from '@/features/workspace-navigation/model/workspace-tab';
 import { createFrequentProjectIdsQuery } from '@/shared/api/gitlab/queries/projects';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { userAnalyticsHref } from '@/shared/lib/navigation/user-profile';

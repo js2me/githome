@@ -1,5 +1,5 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { For } from 'solid-js';
+import { Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { ArrowUpRightFromSquare } from '@/shared/lib/solid/icons';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -43,20 +43,18 @@ export const EnvironmentPage = withViewModel(EnvironmentPageVM, ({ model }) => {
       {(invalid() || model.environment.error) && (
         <StatusMessage error>{t('environments.loadError')}</StatusMessage>
       )}
-      {model.historyTarget && (
-        <For
-          each={[
-            `${model.historyTarget.connection.id}:${model.historyTarget.projectId}:${model.historyTarget.environmentId}`,
-          ]}
-        >
-          {() => (
-            <DeploymentHistory
-              target={model.historyTarget!}
-              workspace={model.globals}
-            />
-          )}
-        </For>
-      )}
+      <Show
+        when={
+          model.historyTarget &&
+          `${model.historyTarget.connection.id}:${model.historyTarget.projectId}:${model.historyTarget.environmentId}`
+        }
+        keyed
+      >
+        <DeploymentHistory
+          target={model.historyTarget!}
+          workspace={model.globals}
+        />
+      </Show>
     </section>
   );
 });

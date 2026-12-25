@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import type { ElementEvent } from '@/shared/lib/solid/dom';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
@@ -60,7 +59,7 @@ export const OperationDialog = (props: {
     }
     if (await model.run(props.operation, body)) model.closeDialog();
   }
-  const label = createMemo(() => t(title[props.operation.kind]));
+  const label = () => t(title[props.operation.kind]);
   const destructive = () =>
     props.operation.kind === 'stop' ||
     props.operation.kind === 'force' ||

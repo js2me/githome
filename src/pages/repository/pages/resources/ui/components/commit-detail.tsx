@@ -1,3 +1,4 @@
+import { createMemo, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
@@ -8,33 +9,34 @@ import { Timestamp } from '@/widgets/request-review/ui/components/header/timesta
 import type { ProjectResourcePageVM } from '../../model/vm';
 export const CommitDetail = ({ model }: { model: ProjectResourcePageVM }) => {
   return (
-    <>
-      {(() => {
-        if (!model.commit || !model.projectId || !model.connection) return null;
-        const changes =
-          model.diff.data?.pages.flatMap(({ items }) => items) ?? [];
+    <Show when={!!model.projectId && model.connection && model.commit}>
+      {(commit) => {
+        const changes = createMemo(
+          () => model.diff.data?.pages.flatMap(({ items }) => items) ?? [],
+        );
         const filesHref = (file?: string) =>
           gitlabCommitFilesHref(
             model.projectId,
             model.connection!.id,
-            model.commit!.id,
+            commit().id,
             file,
           );
+
         return (
           <>
             <header class="space-y-2">
               <h2 class="break-words font-semibold text-2xl">
-                {model.commit.title}
+                {commit().title}
               </h2>
               <p class="flex flex-wrap items-center gap-2 text-fg-muted text-sm">
                 <CommitFilesLink
-                  sha={model.commit.id}
-                  label={model.commit.short_id}
+                  sha={commit().id}
+                  label={commit().short_id}
                   href={filesHref()}
                 />
-                {model.commit.author_name}
-                {model.commit.committed_date && (
-                  <Timestamp value={model.commit.committed_date} />
+                {commit().author_name}
+                {commit().committed_date && (
+                  <Timestamp value={commit().committed_date} />
                 )}
                 <Link
                   className="text-fg-link hover:underline"
@@ -43,10 +45,10 @@ export const CommitDetail = ({ model }: { model: ProjectResourcePageVM }) => {
                   {t('common.files')}
                 </Link>
               </p>
-              {model.commit.message &&
-                model.commit.message.trim() !== model.commit.title && (
+              {commit().message &&
+                commit().message.trim() !== commit().title && (
                   <p class="whitespace-pre-wrap break-words text-sm">
-                    {model.commit.message}
+                    {commit().message}
                   </p>
                 )}
             </header>
@@ -56,16 +58,16 @@ export const CommitDetail = ({ model }: { model: ProjectResourcePageVM }) => {
             {model.diff.error && (
               <StatusMessage error>{t('resources.diffError')}</StatusMessage>
             )}
-            {changes.length > 0 && (
+            {changes().length > 0 && (
               <GitDiff
-                changes={changes}
+                changes={changes()}
                 discussions={[]}
                 canComment={false}
                 isSubmittingComment={false}
                 submitCommentError={null}
                 onAddComment={async () => false}
                 onClearSubmitError={() => undefined}
-                headRef={model.commit.id}
+                headRef={commit().id}
                 openFileHref={(change) =>
                   filesHref(
                     change.deleted_file ? change.old_path : change.new_path,
@@ -85,7 +87,7 @@ export const CommitDetail = ({ model }: { model: ProjectResourcePageVM }) => {
             )}
           </>
         );
-      })()}
-    </>
+      }}
+    </Show>
   );
 };

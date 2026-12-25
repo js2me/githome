@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo, createUniqueId } from 'solid-js';
+import { createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { PipelineRefInputVM } from '../../model/pipeline-ref-input';
 export const PipelineRefInput = withPropsViewModel(
@@ -7,13 +7,12 @@ export const PipelineRefInput = withPropsViewModel(
   (props) => {
     const model = props.model;
     const id = createUniqueId();
-    const label = createMemo(() =>
+    const label = () =>
       t(
         props.list.state.latestByTag
           ? 'pipelines.tag'
           : 'pipelines.branchOrTag',
-      ),
-    );
+      );
     const expanded = () => model.options.length > 0;
     const optionId = (index: number) => `${id}-option-${index}`;
     return (

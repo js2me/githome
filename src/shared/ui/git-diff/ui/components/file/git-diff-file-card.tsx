@@ -1,4 +1,4 @@
-import { createMemo, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import { cva } from 'yummies/css';
 import { cn } from '@/shared/lib/cn';
 import { getDiffFileHeaderRowId } from '@/shared/lib/diff/diff-search';
@@ -66,16 +66,13 @@ const diffFileHeaderTextButtonVariants = cva(
 export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
   const isExpanded = () =>
     model.content.isFileExpanded && !model.content.isContentCollapsed;
-  const toggleLabel = createMemo(() =>
-    t(isExpanded() ? 'diff.collapseFile' : 'diff.expandFile'),
-  );
+  const toggleLabel = () =>
+    t(isExpanded() ? 'diff.collapseFile' : 'diff.expandFile');
 
   const headerSearchHighlight = useRowSearchHighlight(() =>
     getDiffFileHeaderRowId(model.meta.fileKey),
   );
-  const fileNameStart = createMemo(
-    () => model.meta.searchFilePath.lastIndexOf('/') + 1,
-  );
+  const fileNameStart = () => model.meta.searchFilePath.lastIndexOf('/') + 1;
   return (
     <>
       <div

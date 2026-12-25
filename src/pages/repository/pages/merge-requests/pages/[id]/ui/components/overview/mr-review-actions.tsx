@@ -1,3 +1,4 @@
+import { Show } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import {
   ArrowUturnCcwLeft,
@@ -35,21 +36,17 @@ const actionLabels = {
   }
 >;
 export const MrReviewActions = ({ model }: { model: MergeRequestDetailVM }) => {
+  const info = model.parentViewModel.mrInfo;
   return (
-    <>
-      {(() => {
-        const detail = model.parentViewModel.mrInfo.detailView;
-        if (!detail) return null;
+    <Show when={info.detailView} keyed>
+      {(detail) => {
         const { mergeRequest, approvals } = detail;
         const isOpenForReview =
           mergeRequest.state === 'opened' &&
           !(mergeRequest.draft ?? mergeRequest.work_in_progress);
-        const reviewActionInProgress =
-          model.parentViewModel.mrInfo.actionInProgress;
-        const isBusy = reviewActionInProgress !== null;
+        const isBusy = () => info.actionInProgress !== null;
         const actionDisabled = (retracting = false) =>
-          isBusy ||
-          (!retracting && !model.parentViewModel.mrInfo.canReviewCurrentHead);
+          isBusy() || (!retracting && !info.canReviewCurrentHead);
         const userApproved = approvals?.current_user_approved;
         const userRequestedChanges = approvals?.current_user_requested_changes;
         const approvalAction = userApproved ? 'unapprove' : 'approve';
@@ -59,11 +56,11 @@ export const MrReviewActions = ({ model }: { model: MergeRequestDetailVM }) => {
         const actionLabel = (action: MrReviewAction) => {
           const labels = actionLabels[action];
           return t(
-            reviewActionInProgress === action ? labels.busy : labels.idle,
+            info.actionInProgress === action ? labels.busy : labels.idle,
           );
         };
-        const approvalLabel = actionLabel(approvalAction);
-        const changesLabel = actionLabel(changesAction);
+        const approvalLabel = () => actionLabel(approvalAction);
+        const changesLabel = () => actionLabel(changesAction);
         const ApprovalIcon = userApproved ? ArrowUturnCcwLeft : Check;
         const ChangesIcon = userRequestedChanges
           ? ArrowUturnCcwLeft
@@ -83,6 +80,7 @@ export const MrReviewActions = ({ model }: { model: MergeRequestDetailVM }) => {
           approvalsRequired,
           approvalsLeft,
         );
+
         return (
           <ReviewPanel
             tone={tone}
@@ -102,60 +100,52 @@ export const MrReviewActions = ({ model }: { model: MergeRequestDetailVM }) => {
                   class="mr-review-actions"
                   role="group"
                   aria-label={t('review.reviewActions')}
-                  aria-busy={isBusy}
+                  aria-busy={isBusy()}
                 >
                   {(userApproved || approvals.current_user_can_approve) && (
                     <button
                       type="button"
                       class="mr-review-button"
-                      title={approvalLabel}
+                      title={approvalLabel()}
                       data-primary={!userApproved || undefined}
                       disabled={actionDisabled(userApproved)}
-                      onClick={
-                        userApproved
-                          ? model.parentViewModel.mrInfo.unapprove
-                          : model.parentViewModel.mrInfo.approve
-                      }
+                      onClick={userApproved ? info.unapprove : info.approve}
                     >
                       <ApprovalIcon
                         className="size-4 shrink-0"
                         aria-hidden="true"
                       />
-                      <span class="truncate">{approvalLabel}</span>
+                      <span class="truncate">{approvalLabel()}</span>
                     </button>
                   )}
                   <button
                     type="button"
                     class="mr-review-button"
-                    title={changesLabel}
+                    title={changesLabel()}
                     disabled={actionDisabled(userRequestedChanges)}
                     onClick={
                       userRequestedChanges
-                        ? model.parentViewModel.mrInfo.cancelRequestChanges
-                        : model.parentViewModel.mrInfo.requestChanges
+                        ? info.cancelRequestChanges
+                        : info.requestChanges
                     }
                   >
                     <ChangesIcon
                       className="size-4 shrink-0"
                       aria-hidden="true"
                     />
-                    <span class="truncate">{changesLabel}</span>
+                    <span class="truncate">{changesLabel()}</span>
                   </button>
                 </div>
               )
             }
-            error={
-              isOpenForReview
-                ? model.parentViewModel.mrInfo.reviewActionError
-                : null
-            }
+            error={isOpenForReview ? info.reviewActionError : null}
             people={
               <ReviewPeople metadata={model.metadata} approvals={approvals} />
             }
           />
         );
-      })()}
-    </>
+      }}
+    </Show>
   );
 };
 

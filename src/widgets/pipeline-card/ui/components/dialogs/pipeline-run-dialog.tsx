@@ -1,7 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { createMemo, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { durationLabel } from '@/entities/gitlab-pipelines';
+import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { ArrowRotateRight, CircleStop } from '@/shared/lib/solid/icons';
 import { commitSubject } from '../../../model/commits/commit';
@@ -13,7 +13,6 @@ export const PipelineRunDialog = withPropsViewModel(
   ({ model }) => {
     const message = () =>
       model.commitQuery.data?.message || model.commitQuery.data?.title;
-    const subject = createMemo(() => commitSubject(message()));
     const date = () =>
       model.pipelineQuery.data?.updated_at ||
       model.pipelineQuery.data?.created_at;
@@ -21,9 +20,8 @@ export const PipelineRunDialog = withPropsViewModel(
       durationLabel(model.pipelineQuery.data?.duration),
     );
     const cancel = () => model.pipelineAction === 'cancel';
-    const actionLabel = createMemo(() =>
-      cancel() ? t('common.cancel2') : t('common.retry'),
-    );
+    const actionLabel = () =>
+      cancel() ? t('common.cancel2') : t('common.retry');
     return (
       <PipelineDetailsDialog
         projectId={model.payload.projectId}
@@ -55,7 +53,9 @@ export const PipelineRunDialog = withPropsViewModel(
                 <div>
                   <dt>{t('common.commit')}</dt>
                   <dd class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                    {subject() && <span title={message()}>{subject()}</span>}
+                    <Show when={commitSubject(message())}>
+                      {(subject) => <span title={message()}>{subject()}</span>}
+                    </Show>
                     <PipelineCommitSha
                       sha={model.pipeline?.sha}
                       href={model.commitFilesHref}

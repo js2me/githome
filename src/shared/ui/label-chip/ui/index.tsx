@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 
 export interface RequestLabel {
@@ -23,24 +22,24 @@ const foreground = (hex: string) => {
     ? '#000'
     : '#fff';
 };
+const labelStyle = (color: string | undefined) => {
+  const hex = hexColor(color);
+  return hex
+    ? { 'background-color': `#${hex}`, color: foreground(hex) }
+    : undefined;
+};
 export const LabelChip = (props: {
   label: RequestLabel;
   className?: string;
 }) => {
-  const style = createMemo(() => {
-    const hex = hexColor(props.label.color);
-    return hex
-      ? { 'background-color': `#${hex}`, color: foreground(hex) }
-      : undefined;
-  });
-  const split = createMemo(() => props.label.name.lastIndexOf('::'));
+  const split = () => props.label.name.lastIndexOf('::');
   return (
     <span
       class={cn(
         'inline-flex min-w-0 max-w-full overflow-hidden rounded-full bg-[var(--glass-selected)] font-medium text-fg-default text-xs [overflow-wrap:anywhere]',
         props.className,
       )}
-      style={style()}
+      style={labelStyle(props.label.color)}
       title={props.label.description || props.label.name}
     >
       {split() > 0 && split() < props.label.name.length - 2 ? (

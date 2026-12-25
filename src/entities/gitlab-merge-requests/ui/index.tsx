@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { PipelineStatus } from '@/entities/gitlab-pipelines';
+import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { HomeReviewRow } from '@/shared/ui/home-dashboard/ui/components/review-row';
 import { GitLabReviewRowsVM } from '../model/review-rows';
 import { MrStateBadge } from './components/mr-state-badge';

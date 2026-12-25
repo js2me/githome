@@ -1,6 +1,8 @@
 import { actionBound, observable, runInAction } from 'mobx';
-import type { LocalCopiesContext } from '@/features/local-copies/model/context';
-import { localError } from '@/features/local-copies/model/context';
+import {
+  type LocalCopiesContext,
+  localError,
+} from '@/features/local-copies/model/context';
 import { createMergeRequestNavItemId } from '@/features/workspace-navigation/model/merge-requests/merge-request-nav';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab/data-contracts';

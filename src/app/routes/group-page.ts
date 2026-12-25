@@ -1,6 +1,6 @@
 import { lazy } from 'solid-js';
 export const GroupPage = lazy(() =>
-  import('@/pages/group').then(({ GroupPage }) => ({
+  import('@/pages/group/ui').then(({ GroupPage }) => ({
     default: GroupPage,
   })),
 );

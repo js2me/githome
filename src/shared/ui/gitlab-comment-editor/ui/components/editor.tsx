@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo, type JSX, splitProps } from 'solid-js';
+import { type JSX, splitProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -40,9 +40,7 @@ export const Editor = withPropsViewModel(GitlabCommentEditorVM, (props) => {
     'style',
   ]);
   const FileIcon = props.localAttachments ? Paperclip : Picture;
-  const fileLabel = createMemo(
-    () => props.localAttachments?.label ?? t('common.image'),
-  );
+  const fileLabel = () => props.localAttachments?.label ?? t('common.image');
   return (
     <div class={props.wrapperClassName}>
       <div

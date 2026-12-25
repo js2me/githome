@@ -1,5 +1,5 @@
 import { createMemo } from 'solid-js';
-import { PipelineStatus } from '@/entities/gitlab-pipelines';
+import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import type { GithubChecks } from '../../../../model/github/ci/checks';
 import {

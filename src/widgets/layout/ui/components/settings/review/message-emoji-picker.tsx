@@ -1,5 +1,4 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { Popup } from '@/shared/ui/popup/ui';
@@ -34,7 +33,7 @@ const choices = [
 export const ReviewMessageEmojiPicker = withPropsViewModel(
   ReviewMessageEmojiPickerVM,
   ({ model }) => {
-    const label = createMemo(() => t('settings.reviewSystemMessageEmoji'));
+    const label = () => t('settings.reviewSystemMessageEmoji');
     return (
       <Popup isOpen={model.open} onClose={model.close} className="shrink-0">
         <Popup.Trigger>

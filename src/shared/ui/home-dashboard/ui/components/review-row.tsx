@@ -1,5 +1,4 @@
 import type { JSX } from 'solid-js';
-import { createMemo } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
 import {
   ChevronRight,
@@ -40,7 +39,7 @@ export const HomeReviewRow = (props: {
   statuses: JSX.Element;
   onSelect: () => void;
 }) => {
-  const repositoryStart = createMemo(() => props.path.lastIndexOf('/') + 1);
+  const repositoryStart = () => props.path.lastIndexOf('/') + 1;
   return (
     <li class="home-list-item">
       <div class="home-request-row group">

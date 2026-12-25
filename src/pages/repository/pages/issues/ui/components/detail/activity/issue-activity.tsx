@@ -48,21 +48,19 @@ export const IssueActivity = withPropsViewModel(IssueActivityVM, (props) => {
         <p class="text-fg-muted text-sm">{t('issues.noActivity')}</p>
       )}
       <div class="space-y-3">
-        {threads()?.map((thread) => (
-          <For each={[thread.id]}>
-            {() => (
-              <IssueDiscussion
-                scope={props.scope}
-                target={props.target}
-                thread={thread}
-                projectPath={props.projectPath}
-                viewerId={props.viewerId}
-                showSystem={model.showSystem}
-                reload={reload}
-              />
-            )}
-          </For>
-        ))}
+        <For each={threads()}>
+          {(thread) => (
+            <IssueDiscussion
+              scope={props.scope}
+              target={props.target}
+              thread={thread}
+              projectPath={props.projectPath}
+              viewerId={props.viewerId}
+              showSystem={model.showSystem}
+              reload={reload}
+            />
+          )}
+        </For>
       </div>
       <IssueCommentForm
         scope={props.scope}

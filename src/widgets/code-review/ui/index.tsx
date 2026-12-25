@@ -1,5 +1,5 @@
 import { useCreateViewModel } from 'mobx-view-model-solid';
-import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
+import { createEffect, createSignal, onCleanup, Show } from 'solid-js';
 import { ChangesFileTree } from '@/shared/ui/changes-file-tree/ui';
 import { ChangesFileGroupingToggle } from '@/shared/ui/changes-file-tree/ui/components/grouping-toggle';
 import { GitDiff } from '@/shared/ui/git-diff/ui';
@@ -73,20 +73,16 @@ export const CodeReview = (props: CodeReviewVM['payload']) => {
   const content = () => (
     <>
       {props.status}
-      <Show when={props.diff}>
-        <For each={[revision()]}>
-          {() => (
-            <GitDiff
-              {...props.diff!}
-              discussionIndex={model.diffDiscussionIndex}
-              hiddenFileKeys={model.hiddenFileKeys}
-              activeFile={model.navigation.activeFile}
-              onActiveFileChange={model.navigation.selectActiveFile}
-              fileReview={props.fileReview}
-              autoReviewEnabled={props.fileReview?.autoReview?.enabled}
-            />
-          )}
-        </For>
+      <Show when={props.diff && (revision() || 'unversioned')} keyed>
+        <GitDiff
+          {...props.diff!}
+          discussionIndex={model.diffDiscussionIndex}
+          hiddenFileKeys={model.hiddenFileKeys}
+          activeFile={model.navigation.activeFile}
+          onActiveFileChange={model.navigation.selectActiveFile}
+          fileReview={props.fileReview}
+          autoReviewEnabled={props.fileReview?.autoReview?.enabled}
+        />
       </Show>
       {props.footer}
     </>

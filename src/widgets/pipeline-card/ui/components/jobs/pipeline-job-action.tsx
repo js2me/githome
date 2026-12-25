@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
 import {
@@ -43,7 +42,7 @@ interface PipelineJobActionProps {
   onRun: () => void;
 }
 export const PipelineJobAction = (props: PipelineJobActionProps) => {
-  const label = createMemo(() =>
+  const label = () =>
     'job' in props.target
       ? props.action === 'cancel'
         ? t('pipelines.cancelJob', {
@@ -60,8 +59,7 @@ export const PipelineJobAction = (props: PipelineJobActionProps) => {
           })
         : t('pipelines.runStage', {
             stage: props.target.stage,
-          }),
-  );
+          });
   return (
     <button
       class="pipeline-graph-action"

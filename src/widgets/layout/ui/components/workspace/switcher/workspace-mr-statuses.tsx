@@ -18,25 +18,14 @@ export function WorkspaceMrStatuses(props: {
   compact?: boolean;
 }) {
   return (
-    <>
-      {(() => {
-        const badges = getBadges(props);
-        return (
-          <span class="workspace-tree-statuses flex shrink-0 items-center gap-1.5 empty:hidden">
-            {badges.map(({ Icon, label, color, slot }) => (
-              <span
-                data-status={slot}
-                title={label}
-                class={cn('inline-flex', color)}
-              >
-                <Icon className="size-3.5" aria-hidden="true" />
-                <span class="sr-only">{label}</span>
-              </span>
-            ))}
-          </span>
-        );
-      })()}
-    </>
+    <span class="workspace-tree-statuses flex shrink-0 items-center gap-1.5 empty:hidden">
+      {getBadges(props).map(({ Icon, label, color, slot }) => (
+        <span data-status={slot} title={label} class={cn('inline-flex', color)}>
+          <Icon className="size-3.5" aria-hidden="true" />
+          <span class="sr-only">{label}</span>
+        </span>
+      ))}
+    </span>
   );
 }
 

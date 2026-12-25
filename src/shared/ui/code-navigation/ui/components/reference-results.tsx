@@ -1,3 +1,4 @@
+import { Match, Switch } from 'solid-js';
 import type { CodeReference } from '@/shared/lib/code-navigation/core/types';
 import { t } from '@/shared/lib/i18n';
 import { ArrowUpRight, FileCode } from '@/shared/lib/solid/icons';
@@ -33,97 +34,93 @@ export function ReferenceResults(props: {
   retry: () => void;
 }) {
   return (
-    <>
-      {(() => {
-        if (!props.result || props.result === 'loading')
-          return (
-            <div class="p-4 text-fg-muted text-sm" role="status">
-              {t('common.loading')}
-            </div>
-          );
-        if (props.result === 'error')
-          return (
-            <div
-              class="flex items-center justify-between gap-2 p-4 text-sm"
-              role="status"
-            >
-              {t('navigation.referencesError')}
-              <button
-                type="button"
-                class="code-navigation-action"
-                onClick={props.retry}
-              >
-                {t('navigation.referencesRetry')}
-              </button>
-            </div>
-          );
-        if (props.result === 'unsupported')
-          return (
-            <div class="p-4 text-fg-muted text-sm" role="status">
-              {t('navigation.referencesUnavailable')}
-            </div>
-          );
-        return (
+    <Switch
+      fallback={
+        <div class="p-4 text-fg-muted text-sm" role="status">
+          {t('common.loading')}
+        </div>
+      }
+    >
+      <Match when={props.result === 'error'}>
+        <div
+          class="flex items-center justify-between gap-2 p-4 text-sm"
+          role="status"
+        >
+          {t('navigation.referencesError')}
+          <button
+            type="button"
+            class="code-navigation-action"
+            onClick={props.retry}
+          >
+            {t('navigation.referencesRetry')}
+          </button>
+        </div>
+      </Match>
+      <Match when={props.result === 'unsupported'}>
+        <div class="p-4 text-fg-muted text-sm" role="status">
+          {t('navigation.referencesUnavailable')}
+        </div>
+      </Match>
+      <Match when={typeof props.result === 'object' && props.result}>
+        {(result) => (
           <div class="code-navigation-results" data-reference-results="">
-            {!props.result.complete && (
+            {!result().complete && (
               <p class="px-2 py-1 text-fg-muted text-xs">
                 {t('navigation.referencesPartial')}
               </p>
             )}
-            {!props.result.references.length && (
+            {!result().references.length && (
               <p class="px-2 py-1 text-fg-muted text-sm">
                 {t('navigation.referencesEmpty')}
               </p>
             )}
-            {groupReferences(props.result.references).map(
-              ([path, references]) => {
-                const divider = path.lastIndexOf('/');
-                return (
-                  <div class="code-navigation-file" data-reference-file={path}>
-                    <div class="code-navigation-file-header" title={path}>
-                      <FileCode
-                        aria-hidden="true"
-                        className="size-3.5 shrink-0 text-accent-blue"
-                      />
-                      <span class="min-w-0 truncate font-medium">
-                        {path.slice(divider + 1)}
+            {groupReferences(result().references).map(([path, references]) => {
+              const divider = path.lastIndexOf('/');
+              return (
+                <div class="code-navigation-file" data-reference-file={path}>
+                  <div class="code-navigation-file-header" title={path}>
+                    <FileCode
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 text-accent-blue"
+                    />
+                    <span class="min-w-0 truncate font-medium">
+                      {path.slice(divider + 1)}
+                    </span>
+                    {divider >= 0 && (
+                      <span class="min-w-0 truncate text-fg-muted">
+                        {path.slice(0, divider)}
                       </span>
-                      {divider >= 0 && (
-                        <span class="min-w-0 truncate text-fg-muted">
-                          {path.slice(0, divider)}
-                        </span>
-                      )}
-                    </div>
-                    {references.map((reference) => (
-                      <button
-                        data-code-reference=""
-                        aria-label={`${path}:${reference.range.start.line} ${reference.preview}`}
-                        type="button"
-                        class="code-navigation-reference"
-                        onClick={() => props.select(reference)}
-                      >
-                        <span
-                          class="code-navigation-reference-number"
-                          aria-hidden="true"
-                        >
-                          {reference.range.start.line}
-                        </span>
-                        <code class="truncate" title={reference.preview}>
-                          {highlightReference(reference)}
-                        </code>
-                        <ArrowUpRight
-                          aria-hidden="true"
-                          className="code-navigation-reference-arrow size-3"
-                        />
-                      </button>
-                    ))}
+                    )}
                   </div>
-                );
-              },
-            )}
+                  {references.map((reference) => (
+                    <button
+                      data-code-reference=""
+                      aria-label={`${path}:${reference.range.start.line} ${reference.preview}`}
+                      type="button"
+                      class="code-navigation-reference"
+                      onClick={() => props.select(reference)}
+                    >
+                      <span
+                        class="code-navigation-reference-number"
+                        aria-hidden="true"
+                      >
+                        {reference.range.start.line}
+                      </span>
+                      <code class="truncate" title={reference.preview}>
+                        {highlightReference(reference)}
+                      </code>
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className="code-navigation-reference-arrow size-3"
+                      />
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
           </div>
-        );
-      })()}
-    </>
+        )}
+      </Match>
+    </Switch>
   );
 }

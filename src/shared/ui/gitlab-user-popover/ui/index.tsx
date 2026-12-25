@@ -1,4 +1,4 @@
-import { createMemo, type JSX, splitProps } from 'solid-js';
+import { type JSX, Show, splitProps } from 'solid-js';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import {
   parseUserReference,
@@ -20,27 +20,25 @@ export function GitlabUserPopover(
 ) {
   const [, rest] = splitProps(props, ['user', 'connection']);
   const activeConnection = useGitLabConnection();
-  const reference = createMemo(() => userReference(props.user));
+  const profile = () => {
+    const connection = props.connection ?? activeConnection();
+    if (
+      !connection ||
+      (connection.provider && connection.provider !== 'gitlab')
+    )
+      return;
+    const target = parseUserReference(userReference(props.user));
+    return target ? { connection, target } : undefined;
+  };
   return (
-    <>
-      {(() => {
-        const account = props.connection ?? activeConnection();
-        const target = parseUserReference(reference());
-        if (
-          !account ||
-          !target ||
-          (account.provider && account.provider !== 'gitlab')
-        ) {
-          return <span {...rest} />;
-        }
-        return (
-          <ConnectedUserPopover
-            {...rest}
-            connection={account}
-            target={target}
-          />
-        );
-      })()}
-    </>
+    <Show when={profile()} fallback={<span {...rest} />}>
+      {(user) => (
+        <ConnectedUserPopover
+          {...rest}
+          connection={user().connection}
+          target={user().target}
+        />
+      )}
+    </Show>
   );
 }

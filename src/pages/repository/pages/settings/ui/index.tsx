@@ -1,7 +1,8 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { createMemo, For } from 'solid-js';
+import { Show } from 'solid-js';
 import { MergeRequestAutoClose } from '@/features/merge-request-auto-close/ui';
 import { RepositoryNotifications } from '@/features/notifications/repository/ui';
+import { isResourceId } from '@/features/workspace-navigation/model/links/project-resource';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../model/vm';
@@ -10,52 +11,43 @@ import { SectionTabs } from './components/section-tabs';
 export function ProjectSettingsPage() {
   const repository = useViewModel<RepositoryPageVM>();
 
-  const projectId = createMemo(() =>
-    Number(repository.globals.routes.projectSettings.params?.projectId),
-  );
+  const projectId = () =>
+    Number(repository.globals.routes.projectSettings.params?.projectId);
   return (
-    <>
-      {(() => {
-        if (!repository.globals.stores.settings.activeConnection)
-          return <StatusMessage>{t('common.connectToGitlab')}</StatusMessage>;
-        if (!Number.isSafeInteger(projectId()) || projectId() <= 0)
-          return (
+    <Show
+      when={repository.globals.stores.settings.activeConnection}
+      keyed
+      fallback={<StatusMessage>{t('common.connectToGitlab')}</StatusMessage>}
+    >
+      {(connection) => (
+        <Show
+          when={
+            isResourceId(projectId()) &&
+            `${projectId()}/${connection.credentialsRevision ?? ''}`
+          }
+          keyed
+          fallback={
             <StatusMessage error>
               {t('repository.couldNotLoadTheRepository')}
             </StatusMessage>
-          );
-        const key = `${repository.globals.stores.settings.activeConnection.id}/${repository.globals.stores.settings.activeConnection.credentialsRevision ?? ''}/${projectId()}`;
-        if (repository.settingsSection === 'protection')
-          return (
-            <For each={[key]}>
-              {() => (
-                <ProtectionPanel
-                  scope={{
-                    connection:
-                      repository.globals.stores.settings.activeConnection!,
-                    projectId: projectId(),
-                  }}
-                />
-              )}
-            </For>
-          );
-        return (
-          <div class="flex w-full min-w-0 flex-col items-start gap-4">
-            <SectionTabs model={repository} />
-            <div class="w-full min-w-0">
-              {repository.settingsSection === 'auto-close' ? (
-                <For each={[key]}>
-                  {() => <MergeRequestAutoClose projectId={projectId()} />}
-                </For>
-              ) : (
-                <For each={[key]}>
-                  {() => <RepositoryNotifications projectId={projectId()} />}
-                </For>
-              )}
+          }
+        >
+          {repository.settingsSection === 'protection' ? (
+            <ProtectionPanel scope={{ connection, projectId: projectId() }} />
+          ) : (
+            <div class="flex w-full min-w-0 flex-col items-start gap-4">
+              <SectionTabs model={repository} />
+              <div class="w-full min-w-0">
+                {repository.settingsSection === 'auto-close' ? (
+                  <MergeRequestAutoClose projectId={projectId()} />
+                ) : (
+                  <RepositoryNotifications projectId={projectId()} />
+                )}
+              </div>
             </div>
-          </div>
-        );
-      })()}
-    </>
+          )}
+        </Show>
+      )}
+    </Show>
   );
 }

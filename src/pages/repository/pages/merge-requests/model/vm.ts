@@ -1,5 +1,5 @@
 import { computed, observableRef } from 'mobx';
-import { WorkspaceVM } from '@/features/workspace-navigation';
+import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { MrList } from './mr-list';
 

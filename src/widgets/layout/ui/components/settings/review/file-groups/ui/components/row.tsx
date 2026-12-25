@@ -18,21 +18,19 @@ export const FileGroupRow = (props: {
   reorderHelpId: string;
   onEdit?: () => void;
 }) => {
-  const id = createMemo(() => getFileGroupId(props.group));
+  const id = () => getFileGroupId(props.group);
   const name = createMemo(() => getReviewFileGroupLabel(id()));
   const patterns = createMemo(() => [
     ...new Set(getFileGroupPatterns(props.group)),
   ]);
-  const drag = createMemo(() =>
+  const drag = () =>
     t('settings.reviewFileGroupsReorder', {
       group: name(),
-    }),
-  );
-  const edit = createMemo(() =>
+    });
+  const edit = () =>
     t('settings.reviewFileGroupsEdit', {
       group: name(),
-    }),
-  );
+    });
   return (
     <div class="relative">
       <details class="group min-w-0">

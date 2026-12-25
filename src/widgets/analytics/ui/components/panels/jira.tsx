@@ -1,24 +1,21 @@
 import type { JSX } from 'solid-js';
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { formatNumber, formatPercent } from '../../../model/format';
 import type { AnalyticsDashboardVM } from '../../../model/vm';
 export const AnalyticsJira = ({ model }: { model: AnalyticsDashboardVM }) => {
-  const segments = createMemo(
-    () =>
-      [
-        {
-          key: 'with',
-          title: t('analytics.withJira'),
-          count: model.jiraCoverage.linked,
-        },
-        {
-          key: 'without',
-          title: t('analytics.withoutJira'),
-          count: model.jiraCoverage.total - model.jiraCoverage.linked,
-        },
-      ] as const,
-  );
+  const segments = () =>
+    [
+      {
+        key: 'with',
+        title: t('analytics.withJira'),
+        count: model.jiraCoverage.linked,
+      },
+      {
+        key: 'without',
+        title: t('analytics.withoutJira'),
+        count: model.jiraCoverage.total - model.jiraCoverage.linked,
+      },
+    ] as const;
   return (
     <section class="analytics-panel analytics-jira">
       <div class="analytics-panel-head">

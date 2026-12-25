@@ -1,5 +1,4 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
 import { addIssueComment } from '@/shared/api/gitlab/endpoints/issues/activity';
 import { t } from '@/shared/lib/i18n';
 import { IssueDiscussionVM } from '../../../../model/detail/activity/issue-discussion';
@@ -9,13 +8,15 @@ export const IssueDiscussion = withPropsViewModel(
   IssueDiscussionVM,
   (props) => {
     const model = props.model;
-    const className = createMemo(() =>
-      props.thread.notes.every((note) => note.system)
-        ? 'space-y-2 border-border-default border-l pl-3'
-        : 'space-y-3 rounded-lg border border-border-default p-3',
-    );
+
     return (
-      <div class={className()}>
+      <div
+        class={
+          props.thread.notes.every((note) => note.system)
+            ? 'space-y-2 border-border-default border-l pl-3'
+            : 'space-y-3 rounded-lg border border-border-default p-3'
+        }
+      >
         {props.thread.notes
           .filter((note) => props.showSystem || !note.system)
           .map((note) => (

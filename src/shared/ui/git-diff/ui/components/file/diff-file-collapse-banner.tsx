@@ -12,16 +12,11 @@ export const DiffFileCollapseBanner = (props: {
   onExpand: () => void;
 }) => {
   return (
-    <>
-      {(() => {
-        if (props.change.too_large) {
-          return (
-            <div class={bannerClassName}>
-              <p class="m-0">{t('diff.thisDiffIsTooLargeToDisplay')}</p>
-            </div>
-          );
-        }
-        const message = props.change.generated_file ? (
+    <div class={bannerClassName}>
+      <p class="m-0">
+        {props.change.too_large ? (
+          t('diff.thisDiffIsTooLargeToDisplay')
+        ) : props.change.generated_file ? (
           <>
             {t('diff.generatedFilesAreCollapsedByDefaultTo')}{' '}
             <code class="rounded bg-canvas-subtle px-1 py-0.5 font-mono text-[13px]">
@@ -40,30 +35,27 @@ export const DiffFileCollapseBanner = (props: {
           </>
         ) : (
           t('diff.theDiffForThisFileIsCollapsed')
-        );
-        return (
-          <div class={bannerClassName}>
-            <p class="m-0">{message}</p>
-            <button
-              class="glass-control inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 font-semibold text-xs disabled:cursor-wait"
-              type="button"
-              aria-busy={props.isLoading}
-              disabled={props.isLoading}
-              onClick={props.onExpand}
-            >
-              {props.isLoading ? (
-                <span
-                  aria-hidden="true"
-                  class="size-3.5 rounded-full border border-current border-t-transparent motion-safe:animate-spin"
-                />
-              ) : (
-                <ChevronDown aria-hidden="true" className="size-3.5" />
-              )}
-              {props.isLoading ? t('common.loading') : t('diff.expandFile')}
-            </button>
-          </div>
-        );
-      })()}
-    </>
+        )}
+      </p>
+      {!props.change.too_large && (
+        <button
+          class="glass-control inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 font-semibold text-xs disabled:cursor-wait"
+          type="button"
+          aria-busy={props.isLoading}
+          disabled={props.isLoading}
+          onClick={props.onExpand}
+        >
+          {props.isLoading ? (
+            <span
+              aria-hidden="true"
+              class="size-3.5 rounded-full border border-current border-t-transparent motion-safe:animate-spin"
+            />
+          ) : (
+            <ChevronDown aria-hidden="true" className="size-3.5" />
+          )}
+          {props.isLoading ? t('common.loading') : t('diff.expandFile')}
+        </button>
+      )}
+    </div>
   );
 };

@@ -1,4 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
 import { bindElement, styleSize } from '@/shared/lib/solid/dom';
@@ -23,14 +24,9 @@ export const CollapsedThreadAvatar = withPropsViewModel(
   (props) => {
     const model = props.model;
     return (
-      <>
-        {(() => {
-          const firstNote = props.thread.notes[0];
-          if (!firstNote) {
-            return null;
-          }
-          const authorName = firstNote.author?.name ?? t('review.unknown');
-          const preview = getNotePreview(firstNote.body);
+      <Show when={props.thread.notes[0]}>
+        {(note) => {
+          const authorName = () => note().author?.name ?? t('review.unknown');
           return (
             <div
               ref={(element) => bindElement(element, () => model.anchor)}
@@ -46,12 +42,12 @@ export const CollapsedThreadAvatar = withPropsViewModel(
                 aria-expanded={props.expanded ?? false}
                 aria-label={
                   props.expanded
-                    ? `${t('diff.collapseThread')}: ${authorName}`
+                    ? `${t('diff.collapseThread')}: ${authorName()}`
                     : props.thread.resolved
                       ? t('diff.resolvedComment', {
-                          v1: authorName,
+                          v1: authorName(),
                         })
-                      : `${t('diff.expandThread')}: ${authorName}`
+                      : `${t('diff.expandThread')}: ${authorName()}`
                 }
                 onClick={(event) => {
                   event.stopPropagation();
@@ -60,31 +56,34 @@ export const CollapsedThreadAvatar = withPropsViewModel(
               >
                 <GitlabAvatar
                   className="h-5 w-5 rounded-full object-cover"
-                  avatarUrl={firstNote.author?.avatar_url}
-                  name={authorName}
+                  avatarUrl={note().author?.avatar_url}
+                  name={authorName()}
                 />
               </button>
-              {model.position && (
-                <Portal mount={document.body}>
-                  {
+
+              <Show when={model.position}>
+                {(position) => (
+                  <Portal mount={document.body}>
                     <div
                       class="git-diff-thread-tooltip"
                       role="tooltip"
                       style={{
-                        top: styleSize(model.position.top),
-                        left: `clamp(0.5rem, ${model.position.left}px, 100vw - var(--diff-thread-tooltip-width) - 0.5rem)`,
+                        top: styleSize(position().top),
+                        left: `clamp(0.5rem, ${position().left}px, 100vw - var(--diff-thread-tooltip-width) - 0.5rem)`,
                       }}
                     >
-                      <strong>{authorName}</strong>
-                      {preview && <div>{preview}</div>}
+                      <strong>{authorName()}</strong>
+                      <Show when={getNotePreview(note().body)}>
+                        {(preview) => <div>{preview()}</div>}
+                      </Show>
                     </div>
-                  }
-                </Portal>
-              )}
+                  </Portal>
+                )}
+              </Show>
             </div>
           );
-        })()}
-      </>
+        }}
+      </Show>
     );
   },
 );

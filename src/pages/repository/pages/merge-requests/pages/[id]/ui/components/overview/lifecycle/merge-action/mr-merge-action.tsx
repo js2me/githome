@@ -1,4 +1,4 @@
-import { createUniqueId, Show } from 'solid-js';
+import { createMemo, createUniqueId, Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { CodeMerge, TriangleExclamation } from '@/shared/lib/solid/icons';
@@ -21,20 +21,15 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
   const merge = model.merge;
   const warningId = createUniqueId();
   return (
-    <>
-      {(() => {
-        const mr = model.parentViewModel.mrInfo.mergeRequestDetail;
-        if (!mr) return null;
-        const checks = merge.failedChecks;
-        const blocked =
-          !merge.isMerging && checks.length > 0 && mr.state === 'opened';
-        const tone = merge.actionTone;
-        const hintKey = mergeHint(tone, mr);
-        const hint = blocked
-          ? t('mergeChecks.blocked', {
-              count: checks.length,
-            })
-          : hintKey && t(hintKey);
+    <Show when={model.parentViewModel.mrInfo.mergeRequestDetail}>
+      {(mr) => {
+        const hint = createMemo(() => {
+          const checks = merge.failedChecks;
+          if (!merge.isMerging && checks.length && mr().state === 'opened')
+            return t('mergeChecks.blocked', { count: checks.length });
+          const key = mergeHint(merge.actionTone, mr());
+          return key && t(key);
+        });
         return (
           <>
             <span class="isolate inline-flex">
@@ -45,7 +40,7 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
                   merge.isMerging && 'mr-merge-action--pending',
                   'mr-merge-action',
                 )}
-                data-merge-tone={tone}
+                data-merge-tone={merge.actionTone}
                 aria-haspopup={merge.isMerging ? undefined : 'dialog'}
                 aria-keyshortcuts={
                   merge.canOpenFromShortcut ? 'Control+M' : undefined
@@ -54,8 +49,8 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
                 aria-label={
                   merge.isMerging ? t('review.mergingAction') : undefined
                 }
-                aria-describedby={hint ? warningId : undefined}
-                title={hint}
+                aria-describedby={hint() ? warningId : undefined}
+                title={hint()}
                 disabled={!merge.canOpen}
                 onPointerEnter={merge.preload}
                 onFocus={merge.preload}
@@ -77,7 +72,8 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
                   </>
                 ) : (
                   <>
-                    {(tone === 'warning' || tone === 'blocked') && (
+                    {(merge.actionTone === 'warning' ||
+                      merge.actionTone === 'blocked') && (
                       <TriangleExclamation
                         className="size-4 shrink-0 text-[var(--merge-accent)]"
                         aria-hidden="true"
@@ -95,21 +91,18 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
             <span class="sr-only" role="status">
               {merge.isMerging && t('review.mergingAction')}
             </span>
-            {hint && (
+            {hint() && (
               <span id={warningId} class="sr-only">
-                {hint}
+                {hint()}
               </span>
             )}
+            <MrMergeDialog model={model} mr={mr()} />
           </>
         );
-      })()}
-      <Show when={model.parentViewModel.mrInfo.mergeRequestDetail}>
-        {(value) => <MrMergeDialog model={model} mr={value()} />}
-      </Show>
-    </>
+      }}
+    </Show>
   );
 };
-
 function mergeHint(
   tone: MrMerge['actionTone'],
   mr: NonNullable<

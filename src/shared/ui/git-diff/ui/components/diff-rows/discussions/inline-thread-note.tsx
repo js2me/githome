@@ -1,5 +1,4 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import {
   canEditGitLabNote,
@@ -15,13 +14,9 @@ import { InlineNoteVM } from '../../../../model/discussion-rows';
 import { formatRelativeTime } from './format-relative-time';
 export const InlineThreadNote = withPropsViewModel(InlineNoteVM, (props) => {
   const model = props.model;
-  const authorName = createMemo(
-    () => props.note.author?.name ?? t('review.unknown'),
-  );
+  const authorName = () => props.note.author?.name ?? t('review.unknown');
   const authorUsername = () => props.note.author?.username ?? '';
-  const noteKey = createMemo(() =>
-    getDiscussionNoteKey(props.discussionId, props.note.id),
-  );
+  const noteKey = () => getDiscussionNoteKey(props.discussionId, props.note.id);
   const isSaving = () => props.updatingNoteKey === noteKey();
   const noteDeleteError = () =>
     props.deleteNoteErrorKey === noteKey() ? props.deleteNoteError : null;

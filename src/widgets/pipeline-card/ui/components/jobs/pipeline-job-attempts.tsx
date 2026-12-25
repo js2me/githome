@@ -1,4 +1,4 @@
-import { pipelineStatusLabel } from '@/entities/gitlab-pipelines';
+import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 export const PipelineJobAttempts = ({

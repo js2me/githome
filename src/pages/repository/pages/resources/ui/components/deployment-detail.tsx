@@ -1,4 +1,5 @@
-import { PipelineStatus } from '@/entities/gitlab-pipelines';
+import { Show } from 'solid-js';
+import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { Link } from '@/shared/ui/route-link/ui';
@@ -10,35 +11,34 @@ export const DeploymentDetail = ({
   model: ProjectResourcePageVM;
 }) => {
   return (
-    <>
-      {(() => {
-        if (!model.deployment) return null;
+    <Show when={model.deployment} keyed>
+      {(deployment) => {
         const { links, environmentHref } = model;
-        const job = links?.job(model.deployment.deployable);
-        const commit =
-          model.deployment.commit ?? model.deployment.deployable?.commit;
+        const job = links?.job(deployment.deployable);
+        const commit = deployment.commit ?? deployment.deployable?.commit;
         const commitDetails = links?.commit(
-          model.deployment.sha,
+          deployment.sha,
           commit?.commit_path,
         );
-        const sha = model.deployment.sha ?? commit?.id ?? commit?.short_id;
-        const user = links?.user(model.deployment.user);
-        const pipeline = links?.pipeline(model.deployment.deployable?.pipeline);
+        const sha = deployment.sha ?? commit?.id ?? commit?.short_id;
+        const user = links?.user(deployment.user);
+        const pipeline = links?.pipeline(deployment.deployable?.pipeline);
+
         return (
           <article class="glass-panel max-w-3xl space-y-3 rounded-xl p-5">
             <h2 class="font-semibold text-2xl">
               {t('environments.deployment', {
-                id: model.deployment.iid ?? model.deployment.id,
+                id: deployment.iid ?? deployment.id,
               })}
             </h2>
             <div class="flex flex-wrap items-center gap-3 text-sm">
-              <PipelineStatus status={model.deployment.status} />
-              {model.deployment.created_at && (
-                <Timestamp value={model.deployment.created_at} />
+              <PipelineStatus status={deployment.status} />
+              {deployment.created_at && (
+                <Timestamp value={deployment.created_at} />
               )}
               {user && (
                 <Link className="text-fg-link hover:underline" href={user}>
-                  @{model.deployment.user?.username}
+                  @{deployment.user?.username}
                 </Link>
               )}
             </div>
@@ -53,7 +53,7 @@ export const DeploymentDetail = ({
               )}
               {job && (
                 <Link className="text-fg-link hover:underline" href={job}>
-                  {model.deployment.deployable?.name}
+                  {deployment.deployable?.name}
                 </Link>
               )}
               {commitDetails && commit?.title && (
@@ -74,14 +74,14 @@ export const DeploymentDetail = ({
               {pipeline && (
                 <Link className="text-fg-link hover:underline" href={pipeline}>
                   {t('environments.pipeline', {
-                    id: model.deployment.deployable?.pipeline?.id,
+                    id: deployment.deployable?.pipeline?.id,
                   })}
                 </Link>
               )}
             </div>
           </article>
         );
-      })()}
-    </>
+      }}
+    </Show>
   );
 };

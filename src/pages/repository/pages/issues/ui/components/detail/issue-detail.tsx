@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import { updateIssue } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { getLocale, t } from '@/shared/lib/i18n';
@@ -22,9 +22,7 @@ export const IssueDetail = withPropsViewModel(IssueDetailVM, (props) => {
     props.scope.projectId
       ? props.scope.workspace.stores.repository.project.path_with_namespace
       : undefined;
-  const webUrl = createMemo(
-    () => model.resource.data && parseWebUrl(model.resource.data.web_url)?.href,
-  );
+
   return (
     <section class="w-full min-w-0 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -49,7 +47,12 @@ export const IssueDetail = withPropsViewModel(IssueDetailVM, (props) => {
           >
             {t('issues.refresh')}
           </button>
-          <Show when={webUrl()}>
+          <Show
+            when={
+              model.resource.data &&
+              parseWebUrl(model.resource.data.web_url)?.href
+            }
+          >
             {(url) => (
               <CopyButton
                 className="glass-control issue-button"

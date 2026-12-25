@@ -46,11 +46,10 @@ export function WorkspaceItemRow(props: {
         )?.label
       : undefined,
   );
-  const label = createMemo(() =>
+  const label = () =>
     isForgeWorkspaceTab(props.item)
       ? `${props.item.payload.owner}/${props.item.payload.repo} · ${title()}`
-      : title(),
-  );
+      : title();
   return (
     <li
       data-workbench-row

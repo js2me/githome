@@ -1,17 +1,15 @@
 import { actionBound, computed, observable, runInAction } from 'mobx';
 import type { ViewModelParams } from 'mobx-view-model';
 import type { JSX } from 'solid-js';
+import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
+import { PipelineJobRunner } from '@/entities/gitlab-pipelines/model/pipeline-job-runner';
 import {
-  isPipelineActive,
-  PipelineJobRunner,
-} from '@/entities/gitlab-pipelines';
-import type {
-  GitLabJobDC,
-  GitLabPipelineDC,
-  GitLabPipelineSummaryDC,
-  GitLabProjectDC,
+  type GitLabJobDC,
+  type GitLabPipelineDC,
+  type GitLabPipelineSummaryDC,
+  type GitLabProjectDC,
+  gitlabApi,
 } from '@/shared/api/gitlab';
-import { gitlabApi } from '@/shared/api/gitlab';
 import {
   createPipelineJobsQuery,
   createPipelineQuery,

@@ -1,6 +1,6 @@
-import { createMemo, For } from 'solid-js';
+import { Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { PipelineStatus } from '@/entities/gitlab-pipelines';
+import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import {
   ArrowRotateRight,
@@ -21,13 +21,12 @@ export const PipelineDialogToolbar = ({
   const refreshing = () =>
     model.related.target ? model.related.refreshing : model.payload.refreshing;
 
-  const copyFeedback = createMemo(() =>
+  const copyFeedback = () =>
     model.clipboard.status === 'copied'
       ? t('review.copied')
       : model.clipboard.status === 'failed'
         ? t('review.couldNotCopy')
-        : '',
-  );
+        : '';
   const getCopyIcon = () =>
     model.clipboard.status === 'copied'
       ? Check
@@ -131,17 +130,15 @@ export const PipelineDialogToolbar = ({
           </button>
         )}
         {model.jobFixPrompt && (
-          <For each={[model.runKey]}>
-            {() => (
-              <CopyButton
-                className="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
-                value={model.jobFixPrompt!}
-                label={t('pipelines.fixPromptLabel')}
-                ariaLabel={t('pipelines.copyJobFixPrompt')}
-                icon={<span aria-hidden="true">🤖</span>}
-              />
-            )}
-          </For>
+          <Show when={model.runKey} keyed>
+            <CopyButton
+              className="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
+              value={model.jobFixPrompt!}
+              label={t('pipelines.fixPromptLabel')}
+              ariaLabel={t('pipelines.copyJobFixPrompt')}
+              icon={<span aria-hidden="true">🤖</span>}
+            />
+          </Show>
         )}
       </div>
     </>

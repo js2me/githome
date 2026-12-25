@@ -88,15 +88,15 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
           {t('pipelines.couldNotLoadThePipeline')}
         </StatusMessage>
       )}
-      {model.selectedPipeline && (
-        <For
-          each={[
-            `${model.globals.stores.settings.activeId}/${model.selectedPipeline.project_id}/${model.selectedPipeline.id}`,
-          ]}
-        >
-          {() => <RunDetails model={model} run={model.selectedPipeline!} />}
-        </For>
-      )}
+      <Show
+        when={
+          model.selectedPipeline &&
+          `${model.globals.stores.settings.activeId}/${model.selectedPipeline.project_id}/${model.selectedPipeline.id}`
+        }
+        keyed
+      >
+        <RunDetails model={model} run={model.selectedPipeline!} />
+      </Show>
     </section>
   );
 });

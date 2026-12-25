@@ -1,10 +1,10 @@
 import { actionBound, computed, observable, reaction, runInAction } from 'mobx';
-import type {
-  GitLabMergeRequestDC,
-  GitLabProjectLabelDC,
-  GitLabUserDC,
+import {
+  type GitLabMergeRequestDC,
+  type GitLabProjectLabelDC,
+  type GitLabUserDC,
+  gitlabApi,
 } from '@/shared/api/gitlab';
-import { gitlabApi } from '@/shared/api/gitlab';
 import { createConnectionProfileQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import {
   createLabelCandidatesQuery,

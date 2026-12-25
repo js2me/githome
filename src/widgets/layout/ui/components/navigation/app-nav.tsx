@@ -1,5 +1,4 @@
-import type { JSX } from 'solid-js';
-import { createMemo } from 'solid-js';
+import { createMemo, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';

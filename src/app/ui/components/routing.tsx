@@ -1,5 +1,5 @@
-import { For, Match, Suspense, Switch } from 'solid-js';
-import type { Workspace } from '@/features/workspace-navigation';
+import { Match, Show, Suspense, Switch } from 'solid-js';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { Layout } from '@/widgets/layout/ui';
 import { GroupPage } from '../../routes/group-page';
 import { HomePage } from '../../routes/home-page';
@@ -33,13 +33,12 @@ export const Routing = (props: { globals: Workspace }) => {
               props.globals.routes.userAnalytics.isOpening
             }
           >
-            <For
-              each={[
-                `user-analytics:${props.globals.stores.settings.activeConnection?.id ?? 'none'}:${props.globals.routes.userAnalytics.params?.userRef ?? ''}`,
-              ]}
+            <Show
+              when={`user-analytics:${props.globals.stores.settings.activeConnection?.id ?? 'none'}:${props.globals.routes.userAnalytics.params?.userRef ?? ''}`}
+              keyed
             >
-              {() => <UserAnalyticsPage />}
-            </For>
+              <UserAnalyticsPage />
+            </Show>
           </Match>
           <Match
             when={
@@ -63,13 +62,14 @@ export const Routing = (props: { globals: Workspace }) => {
               props.globals.routes.group.isOpening
             }
           >
-            <For
-              each={[
-                props.globals.stores.settings.activeConnection?.id ?? 'none',
-              ]}
+            <Show
+              when={
+                props.globals.stores.settings.activeConnection?.id ?? 'none'
+              }
+              keyed
             >
-              {() => <GroupPage />}
-            </For>
+              <GroupPage />
+            </Show>
           </Match>
           <Match
             when={
@@ -77,13 +77,12 @@ export const Routing = (props: { globals: Workspace }) => {
               props.globals.routes.repository.isOpening
             }
           >
-            <For
-              each={[
-                `repository:${props.globals.stores.settings.activeConnection?.id ?? 'none'}`,
-              ]}
+            <Show
+              when={`repository:${props.globals.stores.settings.activeConnection?.id ?? 'none'}`}
+              keyed
             >
-              {() => <RepositoryPage />}
-            </For>
+              <RepositoryPage />
+            </Show>
           </Match>
         </Switch>
       </Suspense>

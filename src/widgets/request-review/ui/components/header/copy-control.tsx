@@ -1,5 +1,4 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
@@ -11,13 +10,12 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
     model.payload.branch
       ? `${model.payload.label} ${model.payload.value}`
       : model.payload.label;
-  const feedback = createMemo(() =>
+  const feedback = () =>
     model.clipboard.status === 'copied'
       ? t('review.copied')
       : model.clipboard.status === 'failed'
         ? t('review.couldNotCopy')
-        : '',
-  );
+        : '';
   const getIcon = () =>
     model.clipboard.status === 'copied'
       ? Check

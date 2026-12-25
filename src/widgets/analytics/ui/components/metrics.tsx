@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import {
   Clock,
@@ -19,7 +18,7 @@ export const AnalyticsMetrics = ({
 }: {
   model: AnalyticsDashboardVM;
 }) => {
-  const metrics = createMemo(() => [
+  const metrics = () => [
     {
       label: t('analytics.commits'),
       value: formatNumber(model.analytics.commits.length),
@@ -72,7 +71,7 @@ export const AnalyticsMetrics = ({
       icon: Files,
       tone: 'pink',
     },
-  ]);
+  ];
   return (
     <dl class="analytics-metrics">
       {metrics().map(({ label, value, hint, icon: Icon, tone }) => (

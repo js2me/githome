@@ -1,5 +1,6 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { createMemo, For } from 'solid-js';
+import { Show } from 'solid-js';
+import { isResourceId } from '@/features/workspace-navigation/model/links/project-resource';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../model/vm';
@@ -7,37 +8,34 @@ import { TeamPanel } from './components/team-panel';
 export function TeamPage() {
   const { globals } = useViewModel<RepositoryPageVM>();
 
-  const projectId = createMemo(() =>
-    Number(globals.routes.team.params?.projectId),
-  );
+  const projectId = () => Number(globals.routes.team.params?.projectId);
   return (
-    <>
-      {(() => {
-        if (!globals.stores.settings.activeConnection)
-          return <StatusMessage>{t('common.connectToGitlab')}</StatusMessage>;
-        if (!Number.isSafeInteger(projectId()) || projectId() <= 0)
-          return (
+    <Show
+      when={globals.stores.settings.activeConnection}
+      keyed
+      fallback={<StatusMessage>{t('common.connectToGitlab')}</StatusMessage>}
+    >
+      {(connection) => (
+        <Show
+          when={
+            isResourceId(projectId()) &&
+            `${projectId()}/${connection.credentialsRevision ?? ''}`
+          }
+          keyed
+          fallback={
             <StatusMessage error>
               {t('repository.couldNotLoadTheRepository')}
             </StatusMessage>
-          );
-        return (
-          <For
-            each={[
-              `${globals.stores.settings.activeConnection.id}/${globals.stores.settings.activeConnection.credentialsRevision ?? ''}/${projectId()}`,
-            ]}
-          >
-            {() => (
-              <TeamPanel
-                scope={{
-                  connection: globals.stores.settings.activeConnection!,
-                  projectId: projectId(),
-                }}
-              />
-            )}
-          </For>
-        );
-      })()}
-    </>
+          }
+        >
+          <TeamPanel
+            scope={{
+              connection,
+              projectId: projectId(),
+            }}
+          />
+        </Show>
+      )}
+    </Show>
   );
 }

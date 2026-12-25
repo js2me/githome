@@ -1,4 +1,4 @@
-import { For, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import { LocalChangesToggle } from '@/features/local-changes/ui';
 import { RequestHeader } from '@/widgets/request-review/ui/components/header/request-header';
 import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
@@ -32,25 +32,13 @@ export const MergeRequestHeader = ({
             )
           }
           branchActions={<LocalChangesToggle model={model.localChanges} />}
-          actions={
-            <For each={[`lifecycle-${current().mergeRequest.web_url}`]}>
-              {() => <MrLifecycleActions model={model} />}
-            </For>
-          }
+          actions={<MrLifecycleActions model={model} />}
           trailingActions={
-            <For
-              each={[
-                `${model.globals.stores.settings.activeConnection?.id}:${model.parentViewModel.projectId}:${current().mergeRequest.iid}`,
-              ]}
-            >
-              {() => (
-                <MrActionsMenu
-                  context={context()}
-                  detail={model}
-                  request={current().mergeRequest}
-                />
-              )}
-            </For>
+            <MrActionsMenu
+              context={context()}
+              detail={model}
+              request={current().mergeRequest}
+            />
           }
         />
       )}

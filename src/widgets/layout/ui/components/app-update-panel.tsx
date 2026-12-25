@@ -41,31 +41,36 @@ export const AppUpdatePanel = ({ model }: { model: AppUpdates }) => {
           },
         ],
   );
-  const statusText = createMemo(() =>
-    model.state.messageKey
-      ? t(model.state.messageKey)
-      : {
-          idle: t('updates.checkWhetherANewerVersionOfGithome'),
-          checking: t('updates.checkingGithubReleases'),
-          available: t(
-            model.state.isDowngrade
-              ? 'updates.previousVersionAvailable'
-              : 'updates.theUpdateIsReadyToDownload',
-          ),
-          downloading: t('updates.downloadingUpdate', {
-            v1: model.state.progress ?? 0,
-          }),
-          ready: t(
-            model.state.isDowngrade
-              ? 'updates.previousVersionReady'
-              : 'updates.theUpdateIsDownloadedAndReadyTo',
-          ),
-          installing: t('updates.finishingTheInstallation'),
-          current: t('updates.youHaveTheLatestVersion'),
-          manual: '',
-          error: '',
-        }[model.state.status],
-  );
+  const statusText = () => {
+    const state = model.state;
+    if (state.messageKey) return t(state.messageKey);
+    switch (state.status) {
+      case 'idle':
+        return t('updates.checkWhetherANewerVersionOfGithome');
+      case 'checking':
+        return t('updates.checkingGithubReleases');
+      case 'available':
+        return t(
+          state.isDowngrade
+            ? 'updates.previousVersionAvailable'
+            : 'updates.theUpdateIsReadyToDownload',
+        );
+      case 'downloading':
+        return t('updates.downloadingUpdate', { v1: state.progress ?? 0 });
+      case 'ready':
+        return t(
+          state.isDowngrade
+            ? 'updates.previousVersionReady'
+            : 'updates.theUpdateIsDownloadedAndReadyTo',
+        );
+      case 'installing':
+        return t('updates.finishingTheInstallation');
+      case 'current':
+        return t('updates.youHaveTheLatestVersion');
+      default:
+        return '';
+    }
+  };
   return (
     <section aria-labelledby="settings-updates">
       <h3 id="settings-updates" class="font-semibold text-lg">

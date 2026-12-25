@@ -1,8 +1,6 @@
 import { actionBound, observable, observableRef, runInAction } from 'mobx';
-import {
-  resolveProjectTarget,
-  type Workspace,
-} from '@/features/workspace-navigation';
+import { resolveProjectTarget } from '@/features/workspace-navigation/model/links/resolve-project-target';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
 import { pipelineProjectPath } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
 import {

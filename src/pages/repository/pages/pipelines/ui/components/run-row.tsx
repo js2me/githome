@@ -1,4 +1,5 @@
 import { createMemo, Show } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
@@ -24,26 +25,22 @@ export const RunRow = (props: RunProps) => {
 
   const iid = createMemo(() => getPipelineMergeRequestIid(props.run));
   const mr = createMemo(() => list.mergeRequestForPipeline(props.run));
-  const title = createMemo(
-    () =>
-      mr()?.title ||
-      (iid() !== null
-        ? t('pipelines.pipelineNumber', {
-            id: props.run.id,
-          })
-        : props.run.ref),
-  );
+
   const titleId = `pipeline-title-${props.run.id}`;
   const statusId = `pipeline-status-${props.run.id}`;
   const summary = () => list.pipelineJobSummariesQuery.data?.[props.run.id];
-  const duration = createMemo(() => durationLabel(props.run.duration));
+
   const user = createMemo(() => list.userForPipeline(props.run));
-  const RefIcon = iid() === null ? CodeFork : CodePullRequest;
+
   return (
     <li class="pipeline-run">
       <div class="pipeline-identity">
         <span class="pipeline-ref-icon" aria-hidden="true">
-          <RefIcon width={18} height={18} />
+          <Dynamic
+            component={iid() === null ? CodeFork : CodePullRequest}
+            width={18}
+            height={18}
+          />
         </span>
         <div class="min-w-0">
           <button
@@ -56,7 +53,14 @@ export const RunRow = (props: RunProps) => {
             aria-describedby={`${titleId} ${statusId}`}
             onClick={() => model.openDetails(props.run)}
           >
-            <span id={titleId}>{title()}</span>
+            <span id={titleId}>
+              {mr()?.title ||
+                (iid() !== null
+                  ? t('pipelines.pipelineNumber', {
+                      id: props.run.id,
+                    })
+                  : props.run.ref)}
+            </span>
           </button>
           <div class="pipeline-meta">
             <span class="font-mono">#{props.run.id}</span>
@@ -126,7 +130,11 @@ export const RunRow = (props: RunProps) => {
       </div>
       <div class="pipeline-activity">
         <DateTime value={props.run.updated_at || props.run.created_at} />
-        {duration() && <span class="text-fg-muted text-xs">{duration()}</span>}
+        <Show when={durationLabel(props.run.duration)}>
+          {(duration) => (
+            <span class="text-fg-muted text-xs">{duration()}</span>
+          )}
+        </Show>
       </div>
       <div class="pipeline-row-actions">
         <Show when={iid()}>

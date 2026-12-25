@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import {
@@ -81,19 +81,17 @@ export const IssueBoardLane = withPropsViewModel(IssueBoardLaneVM, (props) => {
         ref={(element) => bindElement(element, () => model.scrollRoot)}
         class="issue-board-cards"
       >
-        {model.result.data?.issues.map((issue) => (
-          <For each={[issue.id]}>
-            {() => (
-              <IssueBoardCard
-                issue={issue}
-                scope={props.scope}
-                lane={props.lane}
-                board={props.board}
-                labels={props.labels}
-              />
-            )}
-          </For>
-        ))}
+        <For each={model.result.data?.issues}>
+          {(issue) => (
+            <IssueBoardCard
+              issue={issue}
+              scope={props.scope}
+              lane={props.lane}
+              board={props.board}
+              labels={props.labels}
+            />
+          )}
+        </For>
         {model.result.data?.nextPage && (
           <li class="col-span-full">
             {model.result.loading && (
@@ -105,19 +103,17 @@ export const IssueBoardLane = withPropsViewModel(IssueBoardLaneVM, (props) => {
               error={model.result.error}
               retry={model.result.reload}
             />
-            <For each={[model.result.data.nextPage]}>
-              {() => (
-                <LoadMoreSentinel
-                  root={model.scrollRoot.current}
-                  disabled={
-                    model.result.loading ||
-                    model.result.error != null ||
-                    !model.scrollRoot.current
-                  }
-                  onLoadMore={model.loadMore}
-                />
-              )}
-            </For>
+            <Show when={model.result.data.nextPage} keyed>
+              <LoadMoreSentinel
+                root={model.scrollRoot.current}
+                disabled={
+                  model.result.loading ||
+                  model.result.error != null ||
+                  !model.scrollRoot.current
+                }
+                onLoadMore={model.loadMore}
+              />
+            </Show>
           </li>
         )}
       </ul>

@@ -11,20 +11,6 @@ import { paintMatches } from './paint-matches';
 
 export const DiffSearchContext = createContext<DiffSearchVM | null>(null);
 
-export const useDiffSearchRegistration = () => {
-  const context = useContext(DiffSearchContext);
-  if (!context) {
-    throw new Error(
-      'useDiffSearchRegistration must be used within DiffSearchProvider',
-    );
-  }
-
-  return context;
-};
-
-export const useDiffSearchRegistrationOptional = () =>
-  useContext(DiffSearchContext);
-
 export const useRowSearchHighlight = (
   row: string | undefined | (() => string | undefined),
   code?: HTMLElement,
@@ -67,6 +53,3 @@ export const useRowSearchHighlight = (
   else subscribe(row);
   return state;
 };
-
-/** @deprecated Use useDiffSearchRegistrationOptional */
-export const useDiffSearchOptional = () => useContext(DiffSearchContext);

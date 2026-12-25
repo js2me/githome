@@ -1,12 +1,10 @@
-import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { Check } from '@/shared/lib/solid/icons';
 import type { FileReviewState } from '../model/vm';
 export const ReviewFileButton = ({ model }: { model: FileReviewState }) => {
-  const label = createMemo(() =>
-    model.checked ? t('review.unmarkAsViewed') : t('review.markAsViewed'),
-  );
+  const label = () =>
+    model.checked ? t('review.unmarkAsViewed') : t('review.markAsViewed');
   return (
     <button
       type="button"

@@ -28,7 +28,7 @@ export function UserCard(props: {
       });
   };
   const website = createMemo(() => publicWebHref(props.user.website_url));
-  const email = createMemo(() => props.user.public_email?.trim());
+  const email = () => props.user.public_email?.trim();
   const details = createMemo(() =>
     [
       {

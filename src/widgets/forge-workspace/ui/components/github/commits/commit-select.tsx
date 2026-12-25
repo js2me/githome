@@ -25,10 +25,7 @@ export const GithubCommitSelect = (props: {
   const commits = createMemo(
     () => props.query.data?.pages.flatMap(({ items }) => items) ?? [],
   );
-  const missing = createMemo(
-    () =>
-      props.selected && !commits().some(({ sha }) => sha === props.selected),
-  );
+
   return (
     <div class="flex min-w-0 flex-wrap items-center gap-2 p-2">
       <select
@@ -38,11 +35,12 @@ export const GithubCommitSelect = (props: {
         onChange={(event) => props.onSelect(event.target.value || null)}
       >
         <option value="">{props.defaultLabel}</option>
-        {missing() && (
-          <option value={props.selected!}>
-            {props.selected!.slice(0, 12)}
-          </option>
-        )}
+        {props.selected &&
+          !commits().some(({ sha }) => sha === props.selected) && (
+            <option value={props.selected!}>
+              {props.selected!.slice(0, 12)}
+            </option>
+          )}
         {commits().map(({ sha, commit }) => (
           <option value={sha}>
             {sha.slice(0, 7)} · {commit.message.split('\n', 1)[0]}

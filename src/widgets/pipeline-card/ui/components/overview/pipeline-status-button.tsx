@@ -1,4 +1,3 @@
-import { createMemo } from 'solid-js';
 import {
   PipelineStatus,
   pipelineStatusLabel,
@@ -13,12 +12,11 @@ export const PipelineStatusButton = (props: {
   plain?: boolean;
   onOpen: () => void;
 }) => {
-  const label = createMemo(() =>
+  const label = () =>
     t('pipelines.openPipelineDetails', {
       v1: props.pipeline.id,
       v2: pipelineStatusLabel(props.pipeline.status),
-    }),
-  );
+    });
   return (
     <button
       type="button"

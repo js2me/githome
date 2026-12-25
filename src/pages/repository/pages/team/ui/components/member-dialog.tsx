@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo, createUniqueId } from 'solid-js';
+import { createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { MemberDialogVM } from '../../model/member-dialog';
@@ -8,7 +8,7 @@ import { MemberPicker } from './member-picker';
 export const MemberDialog = withPropsViewModel(MemberDialogVM, (props) => {
   const model = props.model;
   const titleId = createUniqueId();
-  const title = createMemo(() => t(model.title));
+  const title = () => t(model.title);
   return (
     <GlassDialog
       ref={model.bindDialog}

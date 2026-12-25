@@ -1,5 +1,5 @@
 import { useCreateViewModel } from 'mobx-view-model-solid';
-import { createMemo, createSignal, onCleanup } from 'solid-js';
+import { createSignal, onCleanup } from 'solid-js';
 import { DiffSearchVM } from '../../../model/diff-search';
 import { DiffSearchContext } from './diff-search-context';
 import { DiffSearchFindBar } from './diff-search-find-bar';
@@ -16,16 +16,14 @@ export const DiffSearchProvider = (props: DiffSearchVM['payload']) => {
     inlineOnTouch: props.inlineOnTouch,
     children: null,
   }));
-  const visible = createMemo(() =>
-    Boolean(
-      model.isOpen ||
-        model.hasQuery ||
-        (model.payload.inlineOnTouch && touch()),
-    ),
-  );
+
   return (
     <DiffSearchContext.Provider value={model}>
-      {visible() && <DiffSearchFindBar model={model} />}
+      {(model.isOpen ||
+        model.hasQuery ||
+        (model.payload.inlineOnTouch && touch())) && (
+        <DiffSearchFindBar model={model} />
+      )}
       {props.children}
     </DiffSearchContext.Provider>
   );

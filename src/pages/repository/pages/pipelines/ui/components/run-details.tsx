@@ -19,7 +19,6 @@ export const RunDetails = (props: RunProps) => {
 
   const iid = createMemo(() => getPipelineMergeRequestIid(props.run));
   const mr = createMemo(() => list.mergeRequestForPipeline(props.run));
-  const duration = createMemo(() => durationLabel(props.run.duration));
   const user = createMemo(() => list.userForPipeline(props.run));
   const description = (
     <>
@@ -89,12 +88,14 @@ export const RunDetails = (props: RunProps) => {
             <DateTime value={props.run.updated_at || props.run.created_at} />
           </dd>
         </div>
-        {duration() && (
-          <div>
-            <dt>{t('pipelines.duration')}</dt>
-            <dd>{duration()}</dd>
-          </div>
-        )}
+        <Show when={durationLabel(props.run.duration)}>
+          {(duration) => (
+            <div>
+              <dt>{t('pipelines.duration')}</dt>
+              <dd>{duration()}</dd>
+            </div>
+          )}
+        </Show>
       </dl>
       {(list.actionError || model.jobActionError) && (
         <p

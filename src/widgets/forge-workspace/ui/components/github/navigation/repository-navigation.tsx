@@ -1,3 +1,4 @@
+import { Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { Code, CodePullRequest } from '@/shared/lib/solid/icons';
 import { WorkbenchProjectSidebar } from '@/shared/ui/workbench/ui/components/project-sidebar';
@@ -8,30 +9,9 @@ export const GithubRepositoryNavigation = ({
   model: GithubRepositoryModel;
 }) => {
   return (
-    <>
-      {(() => {
-        if (!model.scope?.repository) return null;
-        const [owner, repo] = model.scope.repository.split('/');
-        const sections = [
-          {
-            label: t('forge.pullRequests'),
-            icon: CodePullRequest,
-            current: !model.isFiles,
-            href: model.parent.resourceHref(model.scope?.repository, null),
-            open: () => model.setView('pulls'),
-          },
-          {
-            label: t('common.files'),
-            icon: Code,
-            current: model.isFiles,
-            href: model.parent.resourceHref(
-              model.scope?.repository,
-              null,
-              'files',
-            ),
-            open: () => model.setView('files'),
-          },
-        ] as const;
+    <Show when={model.scope?.repository} keyed>
+      {(repository) => {
+        const [owner, repo] = repository.split('/');
         return (
           <>
             <nav
@@ -44,10 +24,27 @@ export const GithubRepositoryNavigation = ({
                 {repo}
               </span>
             </nav>
-            <WorkbenchProjectSidebar sections={sections} />
+            <WorkbenchProjectSidebar
+              sections={[
+                {
+                  label: t('forge.pullRequests'),
+                  icon: CodePullRequest,
+                  current: !model.isFiles,
+                  href: model.parent.resourceHref(repository, null),
+                  open: () => model.setView('pulls'),
+                },
+                {
+                  label: t('common.files'),
+                  icon: Code,
+                  current: model.isFiles,
+                  href: model.parent.resourceHref(repository, null, 'files'),
+                  open: () => model.setView('files'),
+                },
+              ]}
+            />
           </>
         );
-      })()}
-    </>
+      }}
+    </Show>
   );
 };

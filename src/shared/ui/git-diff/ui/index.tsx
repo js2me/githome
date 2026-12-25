@@ -1,16 +1,16 @@
-import { createMemo, Show } from 'solid-js';
+import { Show, useContext } from 'solid-js';
 import { CodeNavigation } from '@/shared/ui/code-navigation/ui';
 import { revisionSource } from '../model/code-navigation';
 import type { GitDiffProps } from '../model/vm';
-import { useDiffSearchRegistrationOptional } from './components/diff-search/diff-search-context';
+import { DiffSearchContext } from './components/diff-search/diff-search-context';
 import { GitDiffView } from './components/git-diff-view';
 export const GitDiff = (props: GitDiffProps) => {
-  const searchRegistration = useDiffSearchRegistrationOptional();
+  const searchRegistration = useContext(DiffSearchContext);
 
   const view = () => (
     <GitDiffView {...props} searchRegistration={searchRegistration} />
   );
-  const scope = createMemo(() => {
+  const scope = () => {
     const { connection, projectId } = props.markdownScope ?? {};
     if (!connection || !projectId || !props.navigationProjectId) return;
     return JSON.stringify([
@@ -24,7 +24,7 @@ export const GitDiff = (props: GitDiffProps) => {
       props.mergeRequestIid,
       props.mergeRequestVersionId,
     ]);
-  });
+  };
   return (
     <Show when={scope()} fallback={view()}>
       {(scope) => {

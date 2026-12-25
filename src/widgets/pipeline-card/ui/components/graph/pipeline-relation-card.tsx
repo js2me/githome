@@ -1,9 +1,9 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import {
   PipelineStatus,
   pipelineStatusLabel,
-} from '@/entities/gitlab-pipelines';
+} from '@/entities/gitlab-pipelines/ui';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
 import { ChevronLeft, ChevronRight } from '@/shared/lib/solid/icons';
@@ -14,7 +14,7 @@ export const PipelineRelationCard = withPropsViewModel(
   PipelineRelationCardVM,
   (props) => {
     const model = props.model;
-    const href = createMemo(() => parseWebUrl(props.pipeline.web_url)?.href);
+
     const heading = () =>
       props.pipeline.name ||
       props.name ||
@@ -68,7 +68,7 @@ export const PipelineRelationCard = withPropsViewModel(
           )}
           <div class="pipeline-relation-meta">
             <span>#{props.pipeline.id}</span>
-            <Show when={href()}>
+            <Show when={parseWebUrl(props.pipeline.web_url)?.href}>
               {(link) => (
                 <CopyButton
                   className="glass-control grid size-7 place-items-center rounded-md"

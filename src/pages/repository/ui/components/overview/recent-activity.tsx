@@ -1,6 +1,6 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { GitLabReviewRows } from '@/entities/gitlab-merge-requests';
-import { PipelineStatus } from '@/entities/gitlab-pipelines';
+import { GitLabReviewRows } from '@/entities/gitlab-merge-requests/ui';
+import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import { CodePullRequest, Timeline } from '@/shared/lib/solid/icons';
 import { RecentActivityVM } from '../../../model/recent-activity';

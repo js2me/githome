@@ -1,5 +1,4 @@
 import type { JSX } from 'solid-js';
-import { createMemo } from 'solid-js';
 import type { GitLabUserDC } from '@/shared/api/gitlab/data-contracts';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -23,17 +22,14 @@ interface Props {
   footer?: JSX.Element;
 }
 export function UserMultiselect(props: Props) {
-  const focusInput = createMemo(
-    () =>
-      props.autofocusInput ??
-      ((input: HTMLInputElement | null) => input?.focus()),
-  );
-  const focusSearch = (element: HTMLElement) =>
-    focusInput()(
+  const focusSearch = (element: HTMLElement) => {
+    const input =
       element
         .closest('[data-user-picker]')
-        ?.querySelector('input[type="search"]') ?? null,
-    );
+        ?.querySelector<HTMLInputElement>('input[type="search"]') ?? null;
+    if (props.autofocusInput) props.autofocusInput(input);
+    else input?.focus();
+  };
   const rowButtons = (element: HTMLElement) =>
     Array.from(
       element

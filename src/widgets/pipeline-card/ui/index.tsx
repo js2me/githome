@@ -1,7 +1,7 @@
 import {
   PipelineStatus,
   pipelineStatusLabel,
-} from '@/entities/gitlab-pipelines';
+} from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import { ArrowUpRightFromSquare, ChevronRight } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';

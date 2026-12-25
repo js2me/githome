@@ -1,5 +1,6 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { createMemo, For } from 'solid-js';
+import { Show } from 'solid-js';
+import { isResourceId } from '@/features/workspace-navigation/model/links/project-resource';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../../model/vm';
@@ -8,44 +9,36 @@ import '../issues.css';
 export function IssuePage() {
   const { globals: workspace } = useViewModel<RepositoryPageVM>();
 
-  const projectId = createMemo(() =>
-    Number(workspace.routes.issue.params?.projectId),
-  );
-  const issueIid = createMemo(() =>
-    Number(workspace.routes.issue.params?.issueIid),
-  );
+  const projectId = () => Number(workspace.routes.issue.params?.projectId);
+  const issueIid = () => Number(workspace.routes.issue.params?.issueIid);
   return (
-    <>
-      {(() => {
-        if (!workspace.stores.settings.activeConnection)
-          return <StatusMessage>{t('common.connectToGitlab')}</StatusMessage>;
-        if (
-          ![projectId(), issueIid()].every(
-            (id) => Number.isSafeInteger(id) && id > 0,
-          )
-        )
-          return (
+    <Show
+      when={workspace.stores.settings.activeConnection}
+      keyed
+      fallback={<StatusMessage>{t('common.connectToGitlab')}</StatusMessage>}
+    >
+      {(connection) => (
+        <Show
+          when={
+            isResourceId(projectId()) &&
+            isResourceId(issueIid()) &&
+            `${projectId()}/${issueIid()}`
+          }
+          keyed
+          fallback={
             <StatusMessage error>{t('issues.invalidTarget')}</StatusMessage>
-          );
-        return (
-          <For
-            each={[
-              `${workspace.stores.settings.activeConnection.id}/${projectId()}/${issueIid()}`,
-            ]}
-          >
-            {() => (
-              <IssueDetail
-                scope={{
-                  workspace,
-                  connection: workspace.stores.settings.activeConnection!,
-                  projectId: projectId(),
-                }}
-                iid={issueIid()}
-              />
-            )}
-          </For>
-        );
-      })()}
-    </>
+          }
+        >
+          <IssueDetail
+            scope={{
+              workspace,
+              connection,
+              projectId: projectId(),
+            }}
+            iid={issueIid()}
+          />
+        </Show>
+      )}
+    </Show>
   );
 }
