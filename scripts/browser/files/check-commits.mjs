@@ -33,6 +33,8 @@ export async function checkFilesCommits({ page, base, check }) {
   await page.waitForSelector(last, { timeout: 5000 });
   check('Files loads another page of commits without resetting the virtual list',
     await page.$eval(list, el => el.scrollTop > 0 && el.querySelectorAll('[role="option"]').length < 31));
+  // The next page is mounted in overscan, just below the visible list.
+  await page.$eval(list, el => { el.scrollTop = el.scrollHeight; });
   await page.locator(last).setTimeout(5000).click();
   await page.waitForFunction(id => new URLSearchParams(location.search).get('commit') === id, { timeout: 5000 }, sha(31));
   check('Files selects the commit from the loaded page and closes the picker',

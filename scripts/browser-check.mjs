@@ -3332,7 +3332,7 @@ try {
   await page.waitForSelector(openFile, { visible: true });
   const fileHref = await page.$eval(openFile, link => link.href);
   const expectedFileQuery = new URL(fileHref).searchParams;
-  await page.click(openFile);
+  await page.locator(openFile).setTimeout(5000).click();
   await page.waitForSelector(backToMr, { visible: true });
   const filesUrl = new URL(page.url());
   check('Files displays a return button for the originating MR',
@@ -3402,6 +3402,7 @@ await checkFileFind({ page, base: BASE, check, filePath: tsxChange.new_path });
 
 try {
   await page.setViewport({ width: 1280, height: 800 });
+  await resetSnapshots();
   reviewCommentsEnabled = true;
   showSourceThreadFixtures = true;
   const mrPath = '/repository/1/merge-requests/157';
@@ -3410,7 +3411,7 @@ try {
   await page.goto(BASE + mrPath, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(openFile, { visible: true });
   const linkedFiles = await page.$eval(openFile, el => el.href);
-  await page.click(openFile);
+  await page.locator(openFile).setTimeout(5000).click();
 
   await page.waitForSelector(lineButton(2), { visible: true });
   const statusIcon = 'main aside nav button[aria-current="true"] [role="img"][aria-label="Изменён"]';
@@ -3427,9 +3428,9 @@ try {
     document.querySelector('[data-source-line="3"] + .git-diff-discussion')?.textContent.includes('Resolved source thread'));
   check('Files places open and resolved MR threads on their source lines', true);
 
-  await page.click(lineButton(2));
+  await page.locator(lineButton(2)).setTimeout(5000).click();
   await page.keyboard.down('Shift');
-  await page.click(lineButton(3));
+  await page.locator(lineButton(3)).setTimeout(5000).click();
   await page.keyboard.up('Shift');
   const draft = '[data-review-draft="line"]';
   const editor = `${draft} textarea`;
@@ -3478,7 +3479,7 @@ try {
   await page.waitForSelector(lineButton(2), { visible: true });
   check('Back and forward do not restore a submitted Files draft', !(await page.$(editor)));
 
-  await page.click(lineButton(2));
+  await page.locator(lineButton(2)).setTimeout(5000).click();
   await page.type(editor, 'Discard this draft');
   await page.click(`${draft} button::-p-text(Отмена)`);
   await page.waitForSelector(editor, { hidden: true });
@@ -3515,9 +3516,9 @@ try {
   await page.waitForFunction(selector =>
     new URL(document.querySelector(selector)?.href ?? location.href).searchParams.get('fromMrVersion') === '1',
   {}, openFile);
-  await page.click(openFile);
+  await page.locator(openFile).setTimeout(5000).click();
   await page.waitForSelector(lineButton(1), { visible: true });
-  await page.click(lineButton(1));
+  await page.locator(lineButton(1)).setTimeout(5000).click();
   await page.type(`${draft} textarea`, 'Comment on a historical MR version');
   const [historicalRequest] = await Promise.all([
     page.waitForRequest(isFileDiscussionPost, { timeout: 5000 }),
@@ -3975,6 +3976,7 @@ try {
 }
 
 try {
+  await resetSnapshots();
   reviewCommentsEnabled = true;
   await page.goto(`${BASE}/repository/1/merge-requests/157`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.workbench-tab-target[title$=" · TSX MR"]');
@@ -4011,7 +4013,7 @@ try {
   await openTab(157);
   await page.waitForSelector('.git-diff > article:first-child header');
   check('a different MR does not show the inline draft', !(await page.$(inline)));
-  await page.click('.git-diff > article:first-child header ::-p-xpath(.//button[normalize-space(.)="Комментарий к файлу"])');
+  await page.locator('.git-diff > article:first-child header ::-p-xpath(.//button[normalize-space(.)="Комментарий к файлу"])').setTimeout(5000).click();
   await page.waitForSelector(file, { visible: true });
   await page.type(file, 'File draft on a different MR');
   const treeSearch = '.changes-file-tree__search-input';
