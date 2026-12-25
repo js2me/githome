@@ -1,10 +1,11 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, Show } from 'solid-js';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { MarkdownBaseUrl } from '@/shared/ui/markdown/model/context';
 import { Markdown } from '@/shared/ui/markdown/ui';
 import { ReviewCommitPicker } from '@/shared/ui/review-commit-picker/ui';
 import { RequestReview } from '@/widgets/request-review/ui';
-import type { ForgeWorkspaceVM } from '../../../../model/vm';
+import { ForgeWorkspaceVM } from '../../../../model/vm';
 import { ForgeLoadMore } from '../../load-more';
 import { ForgeQueryStatus } from '../../query-status';
 import { ForgeRequestDiscussion } from '../../request-discussion';
@@ -15,11 +16,9 @@ import { GithubPullMetadataPanel } from '../pull-request/metadata';
 import { GithubReviewActions } from '../review-actions';
 import { getGithubReviewProps } from '../review-props';
 import { GithubReviewHeader } from './review-header';
-export const GithubReviewWorkspace = ({
-  model,
-}: {
-  model: ForgeWorkspaceVM;
-}) => {
+export const GithubReviewWorkspace = () => {
+  const model = useViewModel(ForgeWorkspaceVM);
+
   return (
     <Show
       when={model.githubNavigation.activeReview}
@@ -96,9 +95,7 @@ export const GithubReviewWorkspace = ({
                         </ReviewCommitPicker>
                       )
                     }
-                    header={
-                      <GithubReviewHeader model={model} request={request()} />
-                    }
+                    header={<GithubReviewHeader request={request()} />}
                     panel={tab.overviewPanel}
                     onSelectPanel={tab.selectPanel}
                     discussionCount={request().discussionCount || null}
@@ -116,7 +113,7 @@ export const GithubReviewWorkspace = ({
                         <Markdown text={request().description} />
                       ) : undefined
                     }
-                    discussion={<ForgeRequestDiscussion model={model} />}
+                    discussion={<ForgeRequestDiscussion />}
                     commits={
                       <GithubCommitList
                         model={commits}

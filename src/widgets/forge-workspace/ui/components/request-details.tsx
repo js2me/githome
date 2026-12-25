@@ -1,10 +1,11 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, Show } from 'solid-js';
 import { MrStateBadge } from '@/entities/gitlab-merge-requests/ui/components/mr-state-badge';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
 import { MarkdownBaseUrl } from '@/shared/ui/markdown/model/context';
 import { Markdown } from '@/shared/ui/markdown/ui';
-import type { ForgeWorkspaceVM } from '../../model/vm';
+import { ForgeWorkspaceVM } from '../../model/vm';
 import { BitbucketChanges } from './bitbucket/changes';
 import { ForgeQueryStatus } from './query-status';
 import { ForgeRequestDiscussion } from './request-discussion';
@@ -15,7 +16,9 @@ const tabs = [
   [true, 'review.changes'],
 ] as const;
 
-export const ForgeRequestDetails = ({ model }: { model: ForgeWorkspaceVM }) => {
+export const ForgeRequestDetails = () => {
+  const model = useViewModel(ForgeWorkspaceVM);
+
   const webUrl = createMemo(
     () => model.pullRequest.data && parseWebUrl(model.pullRequest.data.webUrl),
   );
@@ -66,7 +69,7 @@ export const ForgeRequestDetails = ({ model }: { model: ForgeWorkspaceVM }) => {
           {!model.showChanges && (
             <>
               <Markdown text={model.pullRequest.data.description} />
-              <ForgeRequestDiscussion model={model} />
+              <ForgeRequestDiscussion />
             </>
           )}
           {(model.showChanges || model.pullRequest.data.revision) && (

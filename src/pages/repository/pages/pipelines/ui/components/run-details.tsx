@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, Show } from 'solid-js';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { t } from '@/shared/lib/i18n';
@@ -5,6 +6,7 @@ import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { PipelineDetailsDialog } from '@/widgets/pipeline-card/ui/components/dialogs/pipeline-details-dialog';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
+import { PipelinesPageVM } from '../../model/vm';
 import { DateTime } from './date-time';
 import { MergeRequestLink } from './links/merge-request-link';
 import { RunAction } from './run-action';
@@ -14,7 +16,8 @@ import {
   type RunProps,
 } from './run-presentation';
 export const RunDetails = (props: RunProps) => {
-  const model = props.model;
+  const model = useViewModel(PipelinesPageVM);
+
   const list = model.pipelineList;
 
   const iid = createMemo(() => getPipelineMergeRequestIid(props.run));
@@ -107,7 +110,7 @@ export const RunDetails = (props: RunProps) => {
       )}
     </>
   );
-  const actions = <RunAction model={model} run={props.run} />;
+  const actions = <RunAction run={props.run} />;
 
   return (
     <PipelineDetailsDialog

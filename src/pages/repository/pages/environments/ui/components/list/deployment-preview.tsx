@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Show } from 'solid-js';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import type { EnvironmentDeployment } from '@/shared/api/gitlab/endpoints/environments/types';
@@ -8,14 +9,13 @@ import { CodeCommit, Gear, Tag } from '@/shared/lib/solid/icons';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
-import type { EnvironmentsPageVM } from '../../../model/list/environments-page';
+import { EnvironmentsPageVM } from '../../../model/list/environments-page';
 import { environmentLink } from './style';
 export const DeploymentPreview = (props: {
   item: EnvironmentDeployment;
-  model: EnvironmentsPageVM;
   environmentId: number;
 }) => {
-  const model = props.model;
+  const model = useViewModel(EnvironmentsPageVM);
 
   return (
     <Show

@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { SearchScopes } from '@/shared/ui/search-scopes/ui';
 import type {
@@ -13,7 +14,9 @@ const labels: Record<PaletteScope, MessageKey> = {
   files: 'common.files',
   content: 'files.contents',
 };
-export const PaletteScopes = ({ model }: { model: CommandPaletteVM }) => {
+export const PaletteScopes = () => {
+  const model = useViewModel<CommandPaletteVM>();
+
   return (
     <SearchScopes
       scopes={model.scopes}

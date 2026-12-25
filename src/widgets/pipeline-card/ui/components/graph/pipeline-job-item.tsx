@@ -1,19 +1,19 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, Show } from 'solid-js';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { pipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import type { GitLabJobDC } from '@/shared/api/gitlab/data-contracts';
 import { t } from '@/shared/lib/i18n';
-import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
+import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 import { PipelineJobAction } from '../jobs/pipeline-job-action';
 import { PipelineJobRow } from '../jobs/pipeline-job-row';
 export const PipelineJobItem = (props: {
-  model: PipelineDetailsDialogVM;
   job: GitLabJobDC;
   showMetadata?: boolean;
   highlighted?: boolean;
 }) => {
-  const model = props.model;
+  const model = useViewModel(PipelineDetailsDialogVM);
 
   const pending = createMemo(() =>
     model.jobControls?.pendingAction(props.job.id),

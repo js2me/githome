@@ -1,19 +1,20 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { Link } from '@/shared/lib/solid/icons';
 import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
-import type { FilesPageVM } from '../../../model/vm';
+import { FilesPageVM } from '../../../model/vm';
 
 const control =
   'inline-flex size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-info-surface hover:text-fg-default focus-visible:outline focus-visible:outline-accent-blue';
 export const SourceLineActions = (props: {
-  model: FilesPageVM;
   line: number;
   text: string;
   canLink: boolean;
   canAsk: boolean;
 }) => {
-  const model = props.model;
+  const model = useViewModel(FilesPageVM);
+
   const discussion = () =>
     props.canAsk ? model.sourceAi.threads.get(props.line) : undefined;
   const linkLabel = () =>

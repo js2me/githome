@@ -43,7 +43,6 @@ export const IssueList = withPropsViewModel(IssueListVM, (props) => {
           {model.lanes.map((lane) => (
             <IssueBoardLane
               lane={lane}
-              board={model}
               scope={props.scope}
               filters={model.filters}
               workflow={model.workflow}

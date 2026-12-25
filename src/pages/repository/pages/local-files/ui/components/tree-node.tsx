@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import {
   ChevronDown,
   ChevronRight,
@@ -5,12 +6,10 @@ import {
   Folder,
 } from '@/shared/lib/solid/icons';
 import type { LocalFileNode } from '../../model/tree';
-import type { LocalFilesVM } from '../../model/vm';
-export const LocalTreeNode = (props: {
-  node: LocalFileNode;
-  model: LocalFilesVM;
-}) => {
-  const model = props.model;
+import { LocalFilesVM } from '../../model/vm';
+export const LocalTreeNode = (props: { node: LocalFileNode }) => {
+  const model = useViewModel(LocalFilesVM);
+
   const expanded = () => model.expanded.has(props.node.path);
   return (
     <li>
@@ -46,7 +45,7 @@ export const LocalTreeNode = (props: {
       {expanded() && props.node.children && (
         <ul class="ms-3 grid gap-0.5">
           {props.node.children.map((child) => (
-            <LocalTreeNode node={child} model={model} />
+            <LocalTreeNode node={child} />
           ))}
         </ul>
       )}

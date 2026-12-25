@@ -13,7 +13,7 @@ export const ProtectionPanel = withPropsViewModel(SettingsVM, ({ model }) => {
       aria-label={t('protection.features')}
     >
       <header class="flex min-h-[38px] flex-wrap items-center justify-between gap-2">
-        <SectionTabs model={model.parentViewModel} />
+        <SectionTabs />
         <h2 class="flex flex-wrap items-center gap-2 font-semibold text-base">
           {model.draft && (
             <ShieldCheck
@@ -93,11 +93,7 @@ export const ProtectionPanel = withPropsViewModel(SettingsVM, ({ model }) => {
       )}
       {(model.draft || model.project) && (
         <div class="glass-panel min-w-0 rounded-xl">
-          {model.draft ? (
-            <RuleEditor model={model} />
-          ) : (
-            <RuleList model={model} />
-          )}
+          {model.draft ? <RuleEditor /> : <RuleList />}
         </div>
       )}
     </section>

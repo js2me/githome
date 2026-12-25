@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import {
@@ -7,12 +8,14 @@ import {
   Pencil,
 } from '@/shared/lib/solid/icons';
 import { accessFields, accessLabels, overlaps } from '../../model/rules';
-import type { SettingsVM } from '../../model/vm';
+import { SettingsVM } from '../../model/vm';
 import { AccessSummary } from './access-summary';
 
 const columns =
   'md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_5rem] gap-3 px-4';
-export const RuleList = ({ model }: { model: SettingsVM }) => {
+export const RuleList = () => {
+  const model = useViewModel(SettingsVM);
+
   return (
     <>
       {!model.visibleRules.length ? (
@@ -60,7 +63,7 @@ export const RuleList = ({ model }: { model: SettingsVM }) => {
                       {t(accessLabels[field])}
                     </span>
                     <div class="min-w-0">
-                      <AccessSummary model={model} levels={rule[field]} />
+                      <AccessSummary levels={rule[field]} />
                       {field === 'push_access_levels' &&
                         rule.allow_force_push && (
                           <p class="mt-1 text-xs">Force push ✓</p>

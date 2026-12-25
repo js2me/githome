@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Show } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import {
@@ -6,7 +7,7 @@ import {
   PencilToLine,
 } from '@/shared/lib/solid/icons';
 import { ReviewPanel } from '@/widgets/request-review/ui/components/review/review-panel';
-import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
+import { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 import type { MrReviewAction } from '../../../model/mr-info';
 import { ApprovalSummary } from './approval-summary';
 import { ReviewPeople } from './metadata/review-people';
@@ -35,7 +36,9 @@ const actionLabels = {
     busy: MessageKey;
   }
 >;
-export const MrReviewActions = ({ model }: { model: MergeRequestDetailVM }) => {
+export const MrReviewActions = () => {
+  const model = useViewModel(MergeRequestDetailVM);
+
   const info = model.parentViewModel.mrInfo;
   return (
     <Show when={info.detailView} keyed>

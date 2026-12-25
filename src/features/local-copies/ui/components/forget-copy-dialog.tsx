@@ -1,8 +1,11 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
-import type { LocalCopiesVM } from '../../model/vm';
-export const ForgetCopyDialog = ({ model }: { model: LocalCopiesVM }) => {
+import { LocalCopiesVM } from '../../model/vm';
+export const ForgetCopyDialog = () => {
+  const model = useViewModel(LocalCopiesVM);
+
   const title = createUniqueId();
   const path = createUniqueId();
   return (

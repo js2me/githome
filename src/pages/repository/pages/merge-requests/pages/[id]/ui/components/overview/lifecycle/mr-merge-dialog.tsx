@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, createUniqueId, Show } from 'solid-js';
 import { Dynamic, Portal } from 'solid-js/web';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab/data-contracts';
@@ -13,7 +14,7 @@ import {
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { MergeMode } from '../../../../model/merge/strategy';
-import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
+import { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrMergeBlockers } from './mr-merge-blockers';
 import { MrMergeCommitPreview } from './mr-merge-commit-preview';
 import { MrMergeFields } from './mr-merge-fields';
@@ -41,11 +42,9 @@ const modeLabels = {
     status: MessageKey;
   }
 >;
-export const MrMergeDialog = (props: {
-  model: MergeRequestDetailVM;
-  mr: GitLabMergeRequestDC;
-}) => {
-  const model = props.model;
+export const MrMergeDialog = (props: { mr: GitLabMergeRequestDC }) => {
+  const model = useViewModel(MergeRequestDetailVM);
+
   const merge = model.merge;
   const titleId = createUniqueId();
   const checks = () => (props.mr.state === 'opened' ? merge.failedChecks : []);

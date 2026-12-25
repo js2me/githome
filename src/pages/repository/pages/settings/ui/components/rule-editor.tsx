@@ -1,14 +1,17 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { CircleInfo, CodeFork } from '@/shared/lib/solid/icons';
 import { accessFields, accessLabels, overlaps } from '../../model/rules';
-import type { SettingsVM } from '../../model/vm';
+import { SettingsVM } from '../../model/vm';
 import { AccessPicker } from './access-picker';
 import { BranchSelect } from './branch-select';
 
 const row =
   'grid min-w-0 items-center gap-2 sm:grid-cols-[30%_minmax(0,1fr)] sm:gap-5';
-export const RuleEditor = ({ model }: { model: SettingsVM }) => {
+export const RuleEditor = () => {
+  const model = useViewModel(SettingsVM);
+
   return (
     <>
       {model.draft && (
@@ -24,7 +27,7 @@ export const RuleEditor = ({ model }: { model: SettingsVM }) => {
                   {model.draft.name}
                 </code>
               ) : (
-                <BranchSelect model={model} />
+                <BranchSelect />
               )}
             </div>
             {overlaps(model.draft.name, model.rules) && (
@@ -42,7 +45,7 @@ export const RuleEditor = ({ model }: { model: SettingsVM }) => {
                   <span class="font-medium" id={field}>
                     {t(accessLabels[field])}
                   </span>
-                  <AccessPicker model={model} field={field} />
+                  <AccessPicker field={field} />
                 </div>
               )}
             </For>

@@ -1,7 +1,10 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { DiffAiThread } from '@/shared/ui/git-diff/ai/ui/components/thread';
-import type { MergeRequestDetailVM } from '../../../../../model/merge-request-detail';
-export const MrChatPanel = ({ model }: { model: MergeRequestDetailVM }) => {
+import { MergeRequestDetailVM } from '../../../../../model/merge-request-detail';
+export const MrChatPanel = () => {
+  const model = useViewModel(MergeRequestDetailVM);
+
   return (
     <>
       {model.chat.availability ? (

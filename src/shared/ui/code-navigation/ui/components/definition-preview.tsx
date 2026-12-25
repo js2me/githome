@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createUniqueId } from 'solid-js';
 import type {
   CodeReference,
@@ -19,11 +20,12 @@ export function DefinitionPreview(props: {
   select: (target: Definition) => void;
   selectView: (view: Exclude<PreviewView, 'usage'>) => void;
   selectReference: (reference: CodeReference) => void;
-  navigation: CodeNavigationVM;
 }) {
+  const navigation = useViewModel<CodeNavigationVM>();
+
   const line = () => props.entry.target?.range.start.line ?? 1;
   const offset = () => Math.max(0, line() - 4);
-  const old = () => props.navigation.isBasePreview(props.entry);
+  const old = () => navigation.isBasePreview(props.entry);
   const panelId = createUniqueId();
   const hasTabs = () => props.entry.target && props.entry.view !== 'usage';
   return (
@@ -87,12 +89,8 @@ export function DefinitionPreview(props: {
               renderCodeOverlay={
                 props.entry.view === 'definition'
                   ? (lineNumber, text) =>
-                      props.navigation.mayHaveReferenceLens(text, old()) ? (
-                        <ReferenceCodeLens
-                          navigation={props.navigation}
-                          line={lineNumber}
-                          old={old()}
-                        />
+                      navigation.mayHaveReferenceLens(text, old()) ? (
+                        <ReferenceCodeLens line={lineNumber} old={old()} />
                       ) : undefined
                   : undefined
               }

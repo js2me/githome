@@ -1,15 +1,14 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import type { JSX } from 'solid-js';
 import type { GroupContents } from '@/shared/api/gitlab/endpoints/groups/get-group-overview';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { Link } from '@/shared/ui/route-link/ui';
-import type { GroupPageVM } from '../../model/vm';
+import { GroupPageVM } from '../../model/vm';
 import { GroupTreeBranch } from './group-tree-branch';
 import { GroupTreeDetails } from './group-tree-details';
-export function GroupTree(props: {
-  contents: GroupContents;
-  tree: GroupPageVM;
-  depth?: number;
-}) {
+export function GroupTree(props: { contents: GroupContents; depth?: number }) {
+  const tree = useViewModel(GroupPageVM);
+
   return (
     <ul
       class="group-tree"
@@ -20,11 +19,7 @@ export function GroupTree(props: {
       }
     >
       {props.contents.subgroups.map((group) => (
-        <GroupTreeBranch
-          group={group}
-          depth={props.depth ?? 0}
-          tree={props.tree}
-        />
+        <GroupTreeBranch group={group} depth={props.depth ?? 0} />
       ))}
       {props.contents.projects.map((project) => (
         <li class="group-tree-row">
@@ -32,7 +27,7 @@ export function GroupTree(props: {
             <span class="group-tree-toggle-spacer" aria-hidden="true" />
             <Link
               className="group-tree-link"
-              href={props.tree.globals.routes.repository.createUrl({
+              href={tree.globals.routes.repository.createUrl({
                 projectId: project.id,
               })}
               title={project.path_with_namespace}

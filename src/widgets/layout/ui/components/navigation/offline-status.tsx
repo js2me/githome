@@ -1,8 +1,11 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { isOnline } from '@/shared/lib/query/connectivity';
 import { CloudSlash } from '@/shared/lib/solid/icons';
-import type { LayoutVM } from '../../../model/vm';
-export const OfflineStatus = ({ model }: { model: LayoutVM }) => {
+import { LayoutVM } from '../../../model/vm';
+export const OfflineStatus = () => {
+  const model = useViewModel(LayoutVM);
+
   const interrupted = () => {
     const account = model.globals.stores.settings.activeForgeItem;
     return account && model.globals.offline?.hasFailedReads(account);

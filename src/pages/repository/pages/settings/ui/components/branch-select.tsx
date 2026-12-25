@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import {
@@ -7,8 +8,10 @@ import {
   Magnifier,
 } from '@/shared/lib/solid/icons';
 import { Popup } from '@/shared/ui/popup/ui';
-import type { SettingsVM } from '../../model/vm';
-export const BranchSelect = ({ model }: { model: SettingsVM }) => {
+import { SettingsVM } from '../../model/vm';
+export const BranchSelect = () => {
+  const model = useViewModel(SettingsVM);
+
   const open = () => model.picker === 'branch';
   return (
     <Popup isOpen={open()} onClose={model.closePicker} className="min-w-0">

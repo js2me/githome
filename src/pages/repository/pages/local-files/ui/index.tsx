@@ -39,7 +39,7 @@ export const LocalFiles = withPropsViewModel(LocalFilesVM, ({ model }) => {
             {model.tree.length > 0 ? (
               <ul class="grid gap-0.5">
                 {model.tree.map((node) => (
-                  <LocalTreeNode node={node} model={model} />
+                  <LocalTreeNode node={node} />
                 ))}
               </ul>
             ) : (

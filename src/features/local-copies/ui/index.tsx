@@ -127,7 +127,7 @@ export const LocalCopies = withPropsViewModel(LocalCopiesVM, ({ model }) => {
           </div>
         )}
       </div>
-      <ForgetCopyDialog model={model} />
+      <ForgetCopyDialog />
     </section>
   );
 });

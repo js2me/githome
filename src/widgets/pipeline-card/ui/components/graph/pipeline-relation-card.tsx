@@ -22,9 +22,9 @@ export const PipelineRelationCard = withPropsViewModel(
       props.pipeline.ref;
     const sameProject = () =>
       (props.pipeline.project_id != null &&
-        props.pipeline.project_id === props.details.projectId) ||
-      (props.details.projectPath &&
-        props.pipeline.project_path === props.details.projectPath);
+        props.pipeline.project_id === model.parentViewModel.projectId) ||
+      (model.parentViewModel.projectPath &&
+        props.pipeline.project_path === model.parentViewModel.projectPath);
     const child = () =>
       !props.upstream &&
       (props.pipeline.source === 'parent_pipeline' ||
@@ -47,7 +47,7 @@ export const PipelineRelationCard = withPropsViewModel(
               aria-label={`${t('pipelines.openPipeline', {
                 v1: props.pipeline.id,
               })} · ${heading()} · ${pipelineStatusLabel(props.pipeline.status)}`}
-              onClick={() => props.details.openRelated(props.pipeline)}
+              onClick={() => model.parentViewModel.openRelated(props.pipeline)}
             >
               {props.upstream && (
                 <ChevronLeft

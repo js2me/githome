@@ -1,11 +1,14 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { ConnectionButton } from '@/features/workspace-navigation/ui/components/accounts/connection-button';
 import type { ForgeProvider } from '@/shared/api/forge/contracts';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { Plus } from '@/shared/lib/solid/icons';
-import type { LayoutVM } from '../../../model/vm';
+import { LayoutVM } from '../../../model/vm';
 import { BitbucketConnectionFields } from './bitbucket-connection-fields';
-export const AccountsSettings = ({ model }: { model: LayoutVM }) => {
+export const AccountsSettings = () => {
+  const model = useViewModel(LayoutVM);
+
   const settings = model.globals.stores.settings;
   return (
     <section id="settings-accounts" aria-labelledby="settings-accounts-title">
@@ -59,9 +62,7 @@ export const AccountsSettings = ({ model }: { model: LayoutVM }) => {
             <option value="bitbucket">Bitbucket Cloud</option>
           </select>
         </label>
-        {model.draftProvider === 'bitbucket' && (
-          <BitbucketConnectionFields model={model} />
-        )}
+        {model.draftProvider === 'bitbucket' && <BitbucketConnectionFields />}
         {model.draftProvider === 'gitlab' && (
           <label class="mb-4 grid gap-1.5 font-semibold text-sm">
             {t('connection.gitlabAddress')}

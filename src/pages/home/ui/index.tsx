@@ -71,8 +71,8 @@ export const HomePage = withViewModel(
             }
             command={<InboxCommand model={model.command} />}
             review={<ReviewInbox reviewInbox={model.reviewInbox} />}
-            projects={<ProjectExplorer model={model} />}
-            recent={<RecentRequests model={model} />}
+            projects={<ProjectExplorer />}
+            recent={<RecentRequests />}
           />
         )}
       </>

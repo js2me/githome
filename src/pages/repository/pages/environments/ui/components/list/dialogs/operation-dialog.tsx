@@ -1,11 +1,12 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import type { ElementEvent } from '@/shared/lib/solid/dom';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
-import type {
-  EnvironmentOperation,
+import {
+  type EnvironmentOperation,
   EnvironmentsPageVM,
 } from '../../../../model/list/environments-page';
 import { environmentButton, environmentInput, environmentLink } from '../style';
@@ -51,11 +52,9 @@ const dateValue = (date: Date) => {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 10);
 };
-export const OperationDialog = (props: {
-  model: EnvironmentsPageVM;
-  operation: EnvironmentOperation;
-}) => {
-  const model = props.model;
+export const OperationDialog = (props: { operation: EnvironmentOperation }) => {
+  const model = useViewModel(EnvironmentsPageVM);
+
   async function submit(event: ElementEvent<Event, HTMLFormElement>) {
     event.preventDefault();
     const body = Object.fromEntries(

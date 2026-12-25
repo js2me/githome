@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, createRenderEffect, onCleanup } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import type { DiffSearchVM } from '../../../model/diff-search';
@@ -5,9 +6,10 @@ import type { DiffSearchVM } from '../../../model/diff-search';
 const diffSearchControlButtonClassName =
   'glass-control inline-flex size-6 shrink-0 items-center justify-center rounded-md text-xs';
 
-export function DiffSearchControls(props: { payload: DiffSearchVM }) {
+export function DiffSearchControls() {
+  const model = useViewModel<DiffSearchVM>();
+
   const status = createMemo(() => {
-    const model = props.payload;
     if (!model.query.trim()) return '';
     return model.matchCount > 0
       ? `${model.activeIndex + 1} / ${model.matchCount}`
@@ -15,7 +17,7 @@ export function DiffSearchControls(props: { payload: DiffSearchVM }) {
   });
   const attach = (element: HTMLInputElement) => {
     createRenderEffect(() => {
-      const ref = props.payload.inputRef;
+      const ref = model.inputRef;
       ref(element);
       onCleanup(() => ref(null));
     });
@@ -28,13 +30,13 @@ export function DiffSearchControls(props: { payload: DiffSearchVM }) {
         placeholder={t('diff.searchFilesAndCode')}
         aria-label={t('diff.searchFilesAndCode2')}
         type="search"
-        value={props.payload.query}
-        onInput={(event) => props.payload.setQuery(event.currentTarget.value)}
+        value={model.query}
+        onInput={(event) => model.setQuery(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || event.isComposing) return;
           event.preventDefault();
-          if (event.shiftKey) props.payload.onPrevious();
-          else props.payload.onNext();
+          if (event.shiftKey) model.onPrevious();
+          else model.onNext();
         }}
       />
       <span
@@ -48,8 +50,8 @@ export function DiffSearchControls(props: { payload: DiffSearchVM }) {
         class={diffSearchControlButtonClassName}
         type="button"
         title={t('diff.previousMatchShiftEnter')}
-        disabled={props.payload.matchCount === 0}
-        onClick={() => props.payload.onPrevious()}
+        disabled={model.matchCount === 0}
+        onClick={() => model.onPrevious()}
       >
         ↑
       </button>
@@ -57,8 +59,8 @@ export function DiffSearchControls(props: { payload: DiffSearchVM }) {
         class={diffSearchControlButtonClassName}
         type="button"
         title={t('diff.nextMatchEnter')}
-        disabled={props.payload.matchCount === 0}
-        onClick={() => props.payload.onNext()}
+        disabled={model.matchCount === 0}
+        onClick={() => model.onNext()}
       >
         ↓
       </button>

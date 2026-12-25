@@ -1,16 +1,15 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import type { ForgePullRequest } from '@/shared/api/forge/contracts';
 import { cn } from '@/shared/lib/cn';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { repositoryLinkClass } from '@/widgets/request-review/ui/components/header/action-classes';
 import { RequestHeader } from '@/widgets/request-review/ui/components/header/request-header';
-import type { ForgeWorkspaceVM } from '../../../../model/vm';
+import { ForgeWorkspaceVM } from '../../../../model/vm';
 import { GithubManagePullRequest } from '../pull-request/manage';
 import { GithubReactions } from '../pull-request/reactions';
-export const GithubReviewHeader = (props: {
-  model: ForgeWorkspaceVM;
-  request: ForgePullRequest;
-}) => {
-  const model = props.model;
+export const GithubReviewHeader = (props: { request: ForgePullRequest }) => {
+  const model = useViewModel(ForgeWorkspaceVM);
+
   return (
     <RequestHeader
       provider="GitHub"

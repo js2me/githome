@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, Show } from 'solid-js';
 import type { EnvironmentDeployment } from '@/shared/api/gitlab/endpoints/environments/types';
 import { t } from '@/shared/lib/i18n';
@@ -10,9 +11,9 @@ import { HistoryAvatar } from './history-avatar';
 export const HistoryCommit = (props: {
   deployment: EnvironmentDeployment;
   base: string;
-  model: DeploymentHistoryVM;
 }) => {
-  const model = props.model;
+  const model = useViewModel<DeploymentHistoryVM>();
+
   const commit = () =>
     props.deployment.commit ?? props.deployment.deployable?.commit;
   const sha = () => props.deployment.sha ?? commit()?.id ?? commit()?.short_id;

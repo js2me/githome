@@ -1,9 +1,10 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import { PipelineRunDialog } from '@/widgets/pipeline-card/ui/components/dialogs/pipeline-run-dialog';
 import { PipelineHistory } from '@/widgets/pipeline-card/ui/components/overview/history';
 import { PipelinesSection } from '@/widgets/pipeline-card/ui/components/overview/section';
-import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
+import { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import {
   pipelineSelectionKey,
   type SelectedPipeline,
@@ -16,7 +17,9 @@ const pipelineKindLabel = (kind: SelectedPipeline['kind']) =>
     : kind === 'branch'
       ? 'pipelines.branchPipeline'
       : 'pipelines.pipeline2';
-export const MrPipelines = ({ model }: { model: MergeRequestDetailVM }) => {
+export const MrPipelines = () => {
+  const model = useViewModel(MergeRequestDetailVM);
+
   const manager = model.pipelines;
 
   const sameProject = () =>

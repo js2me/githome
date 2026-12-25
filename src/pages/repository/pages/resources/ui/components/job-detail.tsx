@@ -1,11 +1,14 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Show } from 'solid-js';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { JobLog } from '@/widgets/pipeline-card/ui/components/jobs/job-log';
-import type { ProjectResourcePageVM } from '../../model/vm';
-export const JobDetail = ({ model }: { model: ProjectResourcePageVM }) => {
+import { ProjectResourcePageVM } from '../../model/vm';
+export const JobDetail = () => {
+  const model = useViewModel(ProjectResourcePageVM);
+
   return (
     <Show when={!!model.projectId && model.job} keyed>
       {(job) => {

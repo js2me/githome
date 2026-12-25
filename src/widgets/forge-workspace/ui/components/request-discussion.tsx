@@ -1,14 +1,13 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { readReviewNote } from '@/shared/lib/reviewed-files/note';
 import { Markdown } from '@/shared/ui/markdown/ui';
-import type { ForgeWorkspaceVM } from '../../model/vm';
+import { ForgeWorkspaceVM } from '../../model/vm';
 import { ForgeLoadMore } from './load-more';
 import { ForgeQueryStatus } from './query-status';
-export const ForgeRequestDiscussion = ({
-  model,
-}: {
-  model: ForgeWorkspaceVM;
-}) => {
+export const ForgeRequestDiscussion = () => {
+  const model = useViewModel(ForgeWorkspaceVM);
+
   return (
     <div class="grid min-w-0 gap-3">
       <h2 class="font-semibold text-lg">{t('review.comments')}</h2>

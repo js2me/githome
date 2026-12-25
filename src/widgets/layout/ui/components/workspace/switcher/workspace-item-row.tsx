@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo } from 'solid-js';
 import {
   activeWorkspaceTabId,
@@ -13,7 +14,7 @@ import {
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { CircleExclamation, Code, Timeline } from '@/shared/lib/solid/icons';
-import type { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
+import { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
 import { workspaceTabTitle } from '../../../../model/workspace/workspace-tab-title';
 import { CloseIcon } from '../../close-icon';
 import { WorkspaceMrStatuses } from './workspace-mr-statuses';
@@ -21,10 +22,10 @@ import { WorkspaceTabIcon } from './workspace-tab-icon';
 export function WorkspaceItemRow(props: {
   item: WorkspaceTab;
   details?: string;
-  model: WorkspacePickerVM;
   onClose: () => void;
 }) {
-  const model = props.model;
+  const model = useViewModel(WorkspacePickerVM);
+
   const isList = () => props.details !== undefined;
   const TreeIcon = isPipelinesNavItem(props.item)
     ? Timeline

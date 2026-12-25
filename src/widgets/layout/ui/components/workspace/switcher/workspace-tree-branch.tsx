@@ -1,16 +1,17 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, createUniqueId } from 'solid-js';
 import type { WorkspaceBranch } from '@/features/workspace-navigation/model/workspace-tree';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { ChevronDown, Folder, FolderCode } from '@/shared/lib/solid/icons';
-import type { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
+import { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
 import { WorkspaceItemRow } from './workspace-item-row';
 export function WorkspaceTreeBranch(props: {
   branch: WorkspaceBranch;
-  model: WorkspacePickerVM;
   onClose: () => void;
 }) {
-  const model = props.model;
+  const model = useViewModel(WorkspacePickerVM);
+
   const childrenId = createUniqueId();
   const expanded = () =>
     Boolean(model.picker.filter) || !model.collapsed.has(props.branch.id);
@@ -111,18 +112,10 @@ export function WorkspaceTreeBranch(props: {
         {expanded() &&
           (props.branch.kind === 'namespace'
             ? props.branch.children.map((child) => (
-                <WorkspaceTreeBranch
-                  branch={child}
-                  model={model}
-                  onClose={props.onClose}
-                />
+                <WorkspaceTreeBranch branch={child} onClose={props.onClose} />
               ))
             : props.branch.items.map((item) => (
-                <WorkspaceItemRow
-                  item={item}
-                  model={model}
-                  onClose={props.onClose}
-                />
+                <WorkspaceItemRow item={item} onClose={props.onClose} />
               )))}
       </ul>
     </li>

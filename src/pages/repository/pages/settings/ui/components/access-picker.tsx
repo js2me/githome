@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, For } from 'solid-js';
 import type { Access } from '@/shared/api/gitlab/endpoints/protection/rules';
 import { t } from '@/shared/lib/i18n';
@@ -6,13 +7,14 @@ import { Check, ChevronDown, Persons } from '@/shared/lib/solid/icons';
 import { Popup } from '@/shared/ui/popup/ui';
 import { UserMultiselect } from '@/shared/ui/user-multiselect/ui';
 import { accessLabels, type Field, granted, has } from '../../model/rules';
-import type { SettingsVM } from '../../model/vm';
+import { SettingsVM } from '../../model/vm';
 import { AccessSummary } from './access-summary';
 
 const roleModes = [false, true] as const;
 
-export const AccessPicker = (props: { model: SettingsVM; field: Field }) => {
-  const model = props.model;
+export const AccessPicker = (props: { field: Field }) => {
+  const model = useViewModel(SettingsVM);
+
   const open = () => model.picker === props.field;
 
   const levels = () => model.draft?.[props.field] ?? [];
@@ -65,7 +67,7 @@ export const AccessPicker = (props: { model: SettingsVM; field: Field }) => {
             onClick={() => model.togglePicker(props.field)}
           >
             <span id={`${props.field}-value`} class="min-w-0">
-              <AccessSummary model={model} levels={levels()} />
+              <AccessSummary levels={levels()} />
             </span>
             <ChevronDown aria-hidden="true" className="shrink-0" />
           </button>

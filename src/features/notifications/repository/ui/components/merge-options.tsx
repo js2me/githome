@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import {
   type MergeScope,
@@ -13,11 +14,9 @@ const eventGroups = [
   ['review.review', reviewEvents],
 ] as const;
 
-export const MergeOptions = ({
-  model,
-}: {
-  model: RepositoryNotificationsVM;
-}) => {
+export const MergeOptions = () => {
+  const model = useViewModel<RepositoryNotificationsVM>();
+
   return (
     <>
       {model.subscription && (

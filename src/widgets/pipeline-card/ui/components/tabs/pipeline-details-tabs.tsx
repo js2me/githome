@@ -1,14 +1,13 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, For } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
-import type {
+import {
   PipelineDetailsDialogVM,
-  PipelineDetailsTab,
+  type PipelineDetailsTab,
 } from '../../../model/details-dialog';
-export const PipelineDetailsTabs = (props: {
-  model: PipelineDetailsDialogVM;
-  id: string;
-}) => {
-  const model = props.model;
+export const PipelineDetailsTabs = (props: { id: string }) => {
+  const model = useViewModel(PipelineDetailsDialogVM);
+
   const format = createMemo(() => new Intl.NumberFormat(getLocale()));
   const tabs = createMemo<PipelineDetailsTab[]>(() => [
     'pipeline',

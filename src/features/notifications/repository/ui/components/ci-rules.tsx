@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { Pencil, Plus, TrashBin } from '@/shared/lib/solid/icons';
@@ -8,7 +9,9 @@ const jobModes = [false, true] as const;
 
 const button =
   'glass-control inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 font-medium disabled:opacity-50';
-export const CiRules = ({ model }: { model: RepositoryNotificationsVM }) => {
+export const CiRules = () => {
+  const model = useViewModel<RepositoryNotificationsVM>();
+
   return (
     <>
       {model.subscription && (
@@ -40,7 +43,7 @@ export const CiRules = ({ model }: { model: RepositoryNotificationsVM }) => {
           )}
           {model.subscription.rules.map((rule, index) =>
             model.editor?.index === index ? (
-              <CiEditor model={model} />
+              <CiEditor />
             ) : (
               <div class="flex items-center gap-2 px-4 py-3">
                 <div class="wrap-anywhere min-w-0 flex-1">
@@ -76,7 +79,7 @@ export const CiRules = ({ model }: { model: RepositoryNotificationsVM }) => {
               </div>
             ),
           )}
-          {model.editor?.index === -1 && <CiEditor model={model} />}
+          {model.editor?.index === -1 && <CiEditor />}
         </section>
       )}
     </>

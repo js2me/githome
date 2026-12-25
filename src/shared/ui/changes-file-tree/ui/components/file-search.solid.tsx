@@ -1,9 +1,12 @@
 import magnifier from '@gravity-ui/icons/svgs/magnifier.svg?inline';
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import type { ChangesFileTreeVM } from '../../model/vm';
 import { Icon } from './icon.solid';
 
-export function FileSearch({ model }: { model: ChangesFileTreeVM }) {
+export function FileSearch() {
+  const model = useViewModel<ChangesFileTreeVM>();
+
   return (
     <label class="changes-file-tree__search">
       <Icon src={magnifier} />

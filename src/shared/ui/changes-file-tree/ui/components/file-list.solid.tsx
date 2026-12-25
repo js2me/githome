@@ -1,5 +1,8 @@
 import { createVirtualizer } from '@tanstack/solid-virtual';
-import { useCreateViewModel } from 'mobx-view-model-solid';
+import {
+  ActiveViewModelProvider,
+  useCreateViewModel,
+} from 'mobx-view-model-solid';
 import { For, onCleanup, onMount, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { type ChangesFileTreePayload, ChangesFileTreeVM } from '../../model/vm';
@@ -36,7 +39,9 @@ export function FileList(props: { payload: ChangesFileTreePayload }) {
   });
   return (
     <>
-      <FileSearch model={model} />
+      <ActiveViewModelProvider value={model}>
+        <FileSearch />
+      </ActiveViewModelProvider>
       <div class="changes-file-tree__scroll">
         <nav
           ref={nav}

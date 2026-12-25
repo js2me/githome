@@ -1,13 +1,12 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import type { Access } from '@/shared/api/gitlab/endpoints/protection/rules';
 import { t } from '@/shared/lib/i18n';
 import { Lock, Person, Persons } from '@/shared/lib/solid/icons';
 import { accessKey } from '../../model/rules';
-import type { SettingsVM } from '../../model/vm';
-export const AccessSummary = (props: {
-  levels: Access[];
-  model: SettingsVM;
-}) => {
-  const model = props.model;
+import { SettingsVM } from '../../model/vm';
+export const AccessSummary = (props: { levels: Access[] }) => {
+  const model = useViewModel(SettingsVM);
+
   return (
     <span class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
       {!props.levels.length && t('protection.unset')}

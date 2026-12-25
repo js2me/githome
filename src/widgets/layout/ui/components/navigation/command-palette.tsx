@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import {
@@ -31,7 +32,9 @@ const icons = {
   analytics: ChartLine,
   settings: Gear,
 };
-export const CommandPalette = ({ model }: { model: CommandPaletteVM }) => {
+export const CommandPalette = () => {
+  const model = useViewModel<CommandPaletteVM>();
+
   const activeId = () =>
     model.activeOption ? `palette-option-${model.activeOption.id}` : undefined;
 
@@ -114,7 +117,7 @@ export const CommandPalette = ({ model }: { model: CommandPaletteVM }) => {
           <Xmark className="size-4" aria-hidden="true" />
         </button>
       </div>
-      {!model.gitlabLink && <PaletteScopes model={model} />}
+      {!model.gitlabLink && <PaletteScopes />}
       <div class="palette-body">
         <div
           id="palette-results"

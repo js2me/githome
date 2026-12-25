@@ -1,14 +1,13 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { Funnel, Magnifier } from '@/shared/lib/solid/icons';
 import { JIRA_SEGMENTS, type JiraFilter } from '../../model/dashboard';
 import { formatNumber } from '../../model/format';
-import type { AnalyticsDashboardVM } from '../../model/vm';
-export const AnalyticsFilters = ({
-  model,
-}: {
-  model: AnalyticsDashboardVM;
-}) => {
+import { AnalyticsDashboardVM } from '../../model/vm';
+export const AnalyticsFilters = () => {
+  const model = useViewModel(AnalyticsDashboardVM);
+
   return (
     <section
       class="analytics-panel analytics-filters"

@@ -46,8 +46,8 @@ export const RepositoryNotifications = withPropsViewModel(
         )}
         {model.subscription ? (
           <>
-            <MergeOptions model={model} />
-            <CiRules model={model} />
+            <MergeOptions />
+            <CiRules />
           </>
         ) : (
           <p role="status">{t('common.loading')}</p>

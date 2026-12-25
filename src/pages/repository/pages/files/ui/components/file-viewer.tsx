@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -5,13 +6,15 @@ import { ArrowLeft } from '@/shared/lib/solid/icons';
 import { Card } from '@/shared/ui/card/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
-import type { FilesPageVM } from '../../model/vm';
+import { FilesPageVM } from '../../model/vm';
 import { FileActions } from './file-actions';
 import { FileFind } from './file-find';
 import { FileLink } from './file-link';
 import { SourceReview } from './source-review/source-review';
 import { SourceThreads } from './source-review/source-threads';
-export const FileViewer = ({ model }: { model: FilesPageVM }) => {
+export const FileViewer = () => {
+  const model = useViewModel(FilesPageVM);
+
   const forceSource = () =>
     model.mrComments?.enabled ||
     model.linkedLineRange ||
@@ -81,7 +84,6 @@ export const FileViewer = ({ model }: { model: FilesPageVM }) => {
                 </Show>
               )}
               <FileActions
-                model={model}
                 canToggleSource={model.isMarkdownFile && !forceSource()}
               />
             </>
@@ -136,9 +138,7 @@ export const FileViewer = ({ model }: { model: FilesPageVM }) => {
             {model.fileContent !== null &&
               !model.isFileContentLoading &&
               !model.isImageFile &&
-              (!model.isMarkdownFile || showSource()) && (
-                <SourceReview model={model} />
-              )}
+              (!model.isMarkdownFile || showSource()) && <SourceReview />}
           </div>
           <Show
             when={
@@ -149,7 +149,7 @@ export const FileViewer = ({ model }: { model: FilesPageVM }) => {
           >
             {(threads) => (
               <div class="px-4 pb-4">
-                <SourceThreads model={model} threads={threads()} />
+                <SourceThreads threads={threads()} />
               </div>
             )}
           </Show>

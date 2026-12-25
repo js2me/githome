@@ -119,8 +119,8 @@ export const AnalyticsDashboard = withPropsViewModel(
                 {t('analytics.someProjectsUnavailable')}
               </StatusMessage>
             )}
-            <AnalyticsFilters model={model} />
-            <AnalyticsMetrics model={model} />
+            <AnalyticsFilters />
+            <AnalyticsMetrics />
             {!model.rows.length &&
               !model.analytics.commits.length &&
               !model.isLoading && (
@@ -133,8 +133,8 @@ export const AnalyticsDashboard = withPropsViewModel(
                 </StatusMessage>
               )}
             <div class="analytics-grid analytics-grid-overview">
-              <AnalyticsActivity model={model} />
-              <AnalyticsJira model={model} />
+              <AnalyticsActivity />
+              <AnalyticsJira />
             </div>
             <div
               class={
@@ -143,10 +143,10 @@ export const AnalyticsDashboard = withPropsViewModel(
                   : 'analytics-grid-details'
               }
             >
-              {showAuthors() && <AnalyticsAuthors model={model} />}
-              <AnalyticsMergeTime model={model} />
+              {showAuthors() && <AnalyticsAuthors />}
+              <AnalyticsMergeTime />
             </div>
-            <AnalyticsRequests model={model} />
+            <AnalyticsRequests />
           </>
         )}
       </section>

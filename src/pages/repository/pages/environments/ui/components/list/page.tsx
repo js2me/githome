@@ -186,7 +186,6 @@ export const EnvironmentsPage = withViewModel(
                 ) : (
                   <EnvironmentRow
                     item={entry.value}
-                    model={model}
                     open={model.showOperation}
                   />
                 ),
@@ -224,9 +223,7 @@ export const EnvironmentsPage = withViewModel(
             )}
           </nav>
         )}
-        {model.operation && (
-          <OperationDialog model={model} operation={model.operation} />
-        )}
+        {model.operation && <OperationDialog operation={model.operation} />}
       </section>
     );
   },

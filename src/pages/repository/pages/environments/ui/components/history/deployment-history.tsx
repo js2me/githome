@@ -153,7 +153,6 @@ export const DeploymentHistory = withPropsViewModel(
                     base={normalizeGitlabBaseUrl(
                       model.target.connection.gitlabUrl,
                     )}
-                    model={model}
                   />
                 ))}
               </tbody>

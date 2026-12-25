@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createUniqueId, For, Show } from 'solid-js';
 import {
   type CiSource,
@@ -8,7 +9,9 @@ import { bindElement } from '@/shared/lib/solid/dom';
 import type { RepositoryNotificationsVM } from '../../model/vm';
 
 const input = 'glass-input h-10 min-w-0 w-full rounded-lg px-3 font-normal';
-export const CiEditor = ({ model }: { model: RepositoryNotificationsVM }) => {
+export const CiEditor = () => {
+  const model = useViewModel<RepositoryNotificationsVM>();
+
   const id = createUniqueId();
 
   return (

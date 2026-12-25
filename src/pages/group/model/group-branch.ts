@@ -5,12 +5,19 @@ import { createGroupContentsQuery } from '@/shared/api/gitlab/queries/groups';
 import type { GroupPageVM } from './vm';
 
 type GroupBranchProps = {
-  tree: GroupPageVM;
   group: GitLabGroupDC;
   depth: number;
 };
 
-export class GroupBranchVM extends WorkspaceVM<GroupBranchProps> {
+export class GroupBranchVM extends WorkspaceVM<
+  GroupBranchProps,
+  GroupPageVM | GroupBranchVM
+> {
+  private get tree(): GroupPageVM {
+    const parent = this.parentViewModel;
+    return parent instanceof GroupBranchVM ? parent.tree : parent;
+  }
+
   readonly contents = createGroupContentsQuery({
     globals: this.globals,
     abortSignal: this.unmountSignal,
@@ -19,13 +26,13 @@ export class GroupBranchVM extends WorkspaceVM<GroupBranchProps> {
 
   @computed
   get expanded() {
-    const { tree, group } = this.payload;
-    return tree.expanded.has(group.id);
+    const { group } = this.payload;
+    return this.tree.expanded.has(group.id);
   }
 
   @actionBound
   toggle() {
-    const { tree, group } = this.payload;
-    tree.toggleGroup(group.id);
+    const { group } = this.payload;
+    this.tree.toggleGroup(group.id);
   }
 }

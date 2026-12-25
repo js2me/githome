@@ -1,9 +1,12 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For, type JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { JIRA_SEGMENTS } from '../../../model/dashboard';
 import { formatNumber, formatPercent } from '../../../model/format';
-import type { AnalyticsDashboardVM } from '../../../model/vm';
-export const AnalyticsJira = ({ model }: { model: AnalyticsDashboardVM }) => {
+import { AnalyticsDashboardVM } from '../../../model/vm';
+export const AnalyticsJira = () => {
+  const model = useViewModel(AnalyticsDashboardVM);
+
   return (
     <section class="analytics-panel analytics-jira">
       <div class="analytics-panel-head">

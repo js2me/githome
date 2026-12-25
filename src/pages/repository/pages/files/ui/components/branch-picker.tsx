@@ -1,9 +1,12 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { Popup } from '@/shared/ui/popup/ui';
-import type { FilesPageVM } from '../../model/vm';
-export const BranchPicker = ({ model }: { model: FilesPageVM }) => {
+import { FilesPageVM } from '../../model/vm';
+export const BranchPicker = () => {
+  const model = useViewModel(FilesPageVM);
+
   return (
     <Popup
       isOpen={model.isBranchPickerOpen}

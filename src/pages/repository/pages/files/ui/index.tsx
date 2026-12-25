@@ -28,8 +28,8 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
             {t('files.backToMergeRequest')}
           </Link>
         )}
-        <BranchPicker model={model} />
-        <CommitPicker model={model} />
+        <BranchPicker />
+        <CommitPicker />
       </div>
 
       {model.ref ? (
@@ -40,7 +40,7 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
             onSelectFile={model.openFile}
           />
           <div class="repository-files-viewer flex min-w-0 flex-1 flex-col">
-            <FileViewer model={model} />
+            <FileViewer />
           </div>
         </div>
       ) : (

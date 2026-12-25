@@ -1,4 +1,4 @@
-import { withViewModel } from 'mobx-view-model-solid';
+import { useViewModel, withViewModel } from 'mobx-view-model-solid';
 import { createMemo, For, type JSX } from 'solid-js';
 import {
   activeWorkspaceTabId,
@@ -13,7 +13,7 @@ import { t } from '@/shared/lib/i18n';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { WorkbenchTabs } from '@/shared/ui/workbench/ui';
 import { WorkbenchItemTab } from '@/shared/ui/workbench/ui/components/item-tab';
-import type { LayoutVM } from '../../../model/vm';
+import { LayoutVM } from '../../../model/vm';
 import {
   workspaceRepositoryPath,
   workspaceTabTitle,
@@ -24,12 +24,13 @@ import { WorkspaceTabMenu } from './workspace-tab-menu';
 
 type Props = {
   model: WorkspaceTabsVM;
-  layout: LayoutVM;
+
   mobile: boolean;
   picker: JSX.Element;
 };
 export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
   const model = props.model;
+  const layout = useViewModel(LayoutVM);
   const activeItemId = createMemo(() => activeWorkspaceTabId(model.globals));
   // MR metadata refreshes can replace a tab object while its button has focus.
   const tabs = createMemo(
@@ -65,7 +66,7 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
         homeCurrent={model.globals.routes.home.isOpened && !hasMobileTab()}
         currentPage={
           props.mobile && !hasMobileTab() && !model.globals.routes.home.isOpened
-            ? props.layout.currentPageTitle
+            ? layout.currentPageTitle
             : undefined
         }
         onHome={model.openHome}
@@ -121,7 +122,7 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
                   account={tab().account}
                   current={current()}
                   notice={
-                    props.layout.tabCommitUpdates.hasUnread(id)
+                    layout.tabCommitUpdates.hasUnread(id)
                       ? t('navigation.newCommits')
                       : undefined
                   }
@@ -166,7 +167,7 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
           </For>
         }
       />
-      <WorkspaceTabMenu model={model} />
+      <WorkspaceTabMenu />
     </>
   );
 });

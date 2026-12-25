@@ -36,7 +36,7 @@ export function ProjectSettingsPage() {
             <ProtectionPanel scope={{ connection, projectId: projectId() }} />
           ) : (
             <div class="flex w-full min-w-0 flex-col items-start gap-4">
-              <SectionTabs model={repository} />
+              <SectionTabs />
               <div class="w-full min-w-0">
                 {repository.settingsSection === 'auto-close' ? (
                   <MergeRequestAutoClose projectId={projectId()} />

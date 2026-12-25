@@ -1,4 +1,5 @@
 import {
+  ActiveViewModelProvider,
   useCreateViewModel,
   type ViewModelProps,
   withViewModel,
@@ -34,7 +35,6 @@ export const Layout = withViewModel(LayoutVM, (props: LayoutProps) => {
   }: ForgeWorkspaceRegions) => (
     <div class="workbench">
       <AppNav
-        model={model}
         command={
           command ??
           (!model.cloudSession &&
@@ -66,7 +66,9 @@ export const Layout = withViewModel(LayoutVM, (props: LayoutProps) => {
     <GitLabConnectionProvider
       connection={model.globals.stores.settings.activeConnection}
     >
-      <CommandPalette model={palette} />
+      <ActiveViewModelProvider value={palette}>
+        <CommandPalette />
+      </ActiveViewModelProvider>
       {model.cloudSession ? (
         <Show
           when={JSON.stringify([

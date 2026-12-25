@@ -1,32 +1,23 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Match, Switch } from 'solid-js';
 import { isPageTab } from '@/features/workspace-navigation/model/tabs/page-tab';
 import { t } from '@/shared/lib/i18n';
-import type { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
+import { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
 import { WorkspaceItemRow } from './workspace-item-row';
 import { WorkspaceTreeBranch } from './workspace-tree-branch';
 import './workspace-tree.css';
-export const WorkspaceTree = (props: {
-  model: WorkspacePickerVM;
-  onClose: () => void;
-}) => {
-  const model = props.model;
+export const WorkspaceTree = (props: { onClose: () => void }) => {
+  const model = useViewModel(WorkspacePickerVM);
+
   return (
     <Switch
       fallback={
         <ul class="workspace-tree m-0 flex list-none flex-col gap-1 p-0">
           {model.treeItems.filter(isPageTab).map((item) => (
-            <WorkspaceItemRow
-              item={item}
-              model={model}
-              onClose={props.onClose}
-            />
+            <WorkspaceItemRow item={item} onClose={props.onClose} />
           ))}
           {model.branches.map((branch) => (
-            <WorkspaceTreeBranch
-              branch={branch}
-              model={model}
-              onClose={props.onClose}
-            />
+            <WorkspaceTreeBranch branch={branch} onClose={props.onClose} />
           ))}
         </ul>
       }
@@ -45,7 +36,6 @@ export const WorkspaceTree = (props: {
             <WorkspaceItemRow
               item={item}
               details={details}
-              model={model}
               onClose={props.onClose}
             />
           ))}

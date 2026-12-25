@@ -167,9 +167,7 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
           {t('common.loading')}
         </p>
       )}
-      {model.previewTag && (
-        <TagPreviewDialog model={model} name={model.previewTag} />
-      )}
+      {model.previewTag && <TagPreviewDialog name={model.previewTag} />}
       {model.creation && (
         <CreateVersionDialog
           {...model.creation}

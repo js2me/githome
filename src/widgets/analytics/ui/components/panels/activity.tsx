@@ -1,11 +1,10 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import type { AnalyticsDashboardVM } from '../../../model/vm';
+import { AnalyticsDashboardVM } from '../../../model/vm';
 import { AnalyticsChart } from '../analytics-chart';
-export const AnalyticsActivity = ({
-  model,
-}: {
-  model: AnalyticsDashboardVM;
-}) => {
+export const AnalyticsActivity = () => {
+  const model = useViewModel(AnalyticsDashboardVM);
+
   return (
     <section class="analytics-panel analytics-activity">
       <div class="analytics-panel-head">

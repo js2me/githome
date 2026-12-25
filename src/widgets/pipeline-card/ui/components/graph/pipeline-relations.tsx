@@ -1,12 +1,11 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
+import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 import { PipelineRelationCard } from './pipeline-relation-card';
 import './pipeline-relations.css';
-export const PipelineRelations = ({
-  model,
-}: {
-  model: PipelineDetailsDialogVM;
-}) => {
+export const PipelineRelations = () => {
+  const model = useViewModel(PipelineDetailsDialogVM);
+
   return (
     <>
       {(model.upstream || model.downstream.length > 0) && (
@@ -16,7 +15,6 @@ export const PipelineRelations = ({
               <h3>{t('pipelines.upstream')}</h3>
               <ul class="pipeline-relations-list">
                 <PipelineRelationCard
-                  details={model}
                   pipeline={model.upstream}
                   name={model.upstream.job_name}
                   upstream
@@ -29,11 +27,7 @@ export const PipelineRelations = ({
               <h3>{t('pipelines.downstream')}</h3>
               <ul class="pipeline-relations-list">
                 {model.downstream.map(({ name, pipeline }) => (
-                  <PipelineRelationCard
-                    details={model}
-                    name={name}
-                    pipeline={pipeline}
-                  />
+                  <PipelineRelationCard name={name} pipeline={pipeline} />
                 ))}
               </ul>
             </section>

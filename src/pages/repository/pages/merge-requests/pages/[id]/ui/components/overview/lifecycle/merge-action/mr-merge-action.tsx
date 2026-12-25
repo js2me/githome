@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, createUniqueId, For, Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { type MessageKey, t } from '@/shared/lib/i18n';
@@ -7,7 +8,7 @@ import {
   type MrMerge,
   mergingLabels,
 } from '../../../../../model/merge/mr-merge';
-import type { MergeRequestDetailVM } from '../../../../../model/merge-request-detail';
+import { MergeRequestDetailVM } from '../../../../../model/merge-request-detail';
 import { MrMergeDialog } from '../mr-merge-dialog';
 import './mr-merge-action.css';
 
@@ -17,7 +18,9 @@ const toneHints: Partial<Record<MrMerge['actionTone'], MessageKey>> = {
   waiting: 'review.checkingMerge',
   warning: 'review.mergeChecksNotPassed',
 };
-export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
+export const MrMergeAction = () => {
+  const model = useViewModel(MergeRequestDetailVM);
+
   const merge = model.merge;
   const warningId = createUniqueId();
   return (
@@ -98,7 +101,7 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
                 {hint()}
               </span>
             )}
-            <MrMergeDialog model={model} mr={mr()} />
+            <MrMergeDialog mr={mr()} />
           </>
         );
       }}

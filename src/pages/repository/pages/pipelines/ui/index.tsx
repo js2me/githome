@@ -52,9 +52,7 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
             class="m-0 list-none divide-y divide-[var(--glass-border)] p-0"
             aria-label={t('pipelines.pipelineRuns')}
           >
-            <For each={list.pipelines}>
-              {(run) => <RunRow model={model} run={run} />}
-            </For>
+            <For each={list.pipelines}>{(run) => <RunRow run={run} />}</For>
           </ul>
         </Show>
         {(list.hasNextPage || list.isFetchingNextPage) && (
@@ -95,7 +93,7 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
         }
         keyed
       >
-        <RunDetails model={model} run={model.selectedPipeline!} />
+        <RunDetails run={model.selectedPipeline!} />
       </Show>
     </section>
   );

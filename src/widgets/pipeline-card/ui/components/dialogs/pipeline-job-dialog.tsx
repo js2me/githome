@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createUniqueId, Show } from 'solid-js';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
@@ -6,7 +7,7 @@ import { bindElement } from '@/shared/lib/solid/dom';
 import { ArrowUpRightFromSquare, Xmark } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
-import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
+import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 import { JobLog } from '../jobs/job-log';
 import { PipelineJobAttempts } from '../jobs/pipeline-job-attempts';
 import './pipeline-job-dialog.css';
@@ -16,11 +17,9 @@ const describeTime = (value: string) =>
     dateStyle: 'short',
     timeStyle: 'short',
   });
-export const PipelineJobDialog = ({
-  model,
-}: {
-  model: PipelineDetailsDialogVM;
-}) => {
+export const PipelineJobDialog = () => {
+  const model = useViewModel(PipelineDetailsDialogVM);
+
   const titleId = createUniqueId();
   return (
     <Show when={model.selectedJob}>
@@ -87,7 +86,7 @@ export const PipelineJobDialog = ({
             </header>
             <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:py-4">
               <div class="shrink-0 space-y-3 empty:hidden">
-                <PipelineJobAttempts model={model} />
+                <PipelineJobAttempts />
                 <dl class="flex flex-wrap gap-x-4 gap-y-1 text-xs [overflow-wrap:anywhere] empty:hidden [&_dt]:text-fg-muted">
                   <Show when={durationLabel(job().duration)}>
                     {(value) => (

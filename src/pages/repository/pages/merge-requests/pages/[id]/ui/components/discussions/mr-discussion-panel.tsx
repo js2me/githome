@@ -1,14 +1,13 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
-import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
+import { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 import { MergeRequestCommentForm } from './merge-request-comment-form';
 import { MergeRequestDiscussions } from './merge-request-discussions';
-export const MrDiscussionPanel = ({
-  model,
-}: {
-  model: MergeRequestDetailVM;
-}) => {
+export const MrDiscussionPanel = () => {
+  const model = useViewModel(MergeRequestDetailVM);
+
   return (
     <div
       ref={(element) => bindElement(element, () => model.discussionPanel)}

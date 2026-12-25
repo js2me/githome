@@ -1,13 +1,12 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Show } from 'solid-js';
 import type { EnvironmentJob } from '@/shared/api/gitlab/endpoints/environments/types';
 import { Link as LinkIcon } from '@/shared/lib/solid/icons';
 import { Link } from '@/shared/ui/route-link/ui';
 import type { DeploymentHistoryVM } from '../../../model/history/deployment-history';
-export const HistoryJob = (props: {
-  job?: EnvironmentJob | null;
-  model: DeploymentHistoryVM;
-}) => {
-  const model = props.model;
+export const HistoryJob = (props: { job?: EnvironmentJob | null }) => {
+  const model = useViewModel<DeploymentHistoryVM>();
+
   return (
     <Show when={props.job} keyed>
       {(job) => {

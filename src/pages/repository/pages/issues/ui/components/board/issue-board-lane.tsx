@@ -1,4 +1,4 @@
-import { withPropsViewModel } from 'mobx-view-model-solid';
+import { useViewModel, withPropsViewModel } from 'mobx-view-model-solid';
 import { For, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -9,6 +9,7 @@ import {
 } from '@/shared/lib/solid/icons';
 import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
 import { IssueBoardLaneVM } from '../../../model/list/issue-board-lane';
+import { IssueListVM } from '../../../model/list/issue-list';
 import { IssueError } from '../issue-error';
 import { IssueBoardCard } from './issue-board-card';
 
@@ -19,23 +20,24 @@ const laneIcons = {
 };
 export const IssueBoardLane = withPropsViewModel(IssueBoardLaneVM, (props) => {
   const model = props.model;
+  const board = useViewModel(IssueListVM);
   const Icon = laneIcons[props.lane];
   const validDrop = () =>
-    props.board.dragging != null &&
-    props.board.dragging.lane !== props.lane &&
-    !props.board.move.pending;
+    board.dragging != null &&
+    board.dragging.lane !== props.lane &&
+    !board.move.pending;
   return (
     <section
       aria-label={t(`issues.board.${props.lane}`)}
       class="issue-board-lane"
       data-lane={props.lane}
-      data-drop={validDrop() && props.board.dropLane === props.lane}
+      data-drop={validDrop() && board.dropLane === props.lane}
       onDragOver={(event) => {
         if (!validDrop()) return;
         event.preventDefault();
         if (!event.dataTransfer) return;
         event.dataTransfer.dropEffect = 'move';
-        props.board.setDropLane(props.lane);
+        board.setDropLane(props.lane);
       }}
       onDragLeave={(event) => {
         if (
@@ -44,16 +46,15 @@ export const IssueBoardLane = withPropsViewModel(IssueBoardLaneVM, (props) => {
             event.relatedTarget instanceof Node ? event.relatedTarget : null,
           )
         ) {
-          if (props.board.dropLane === props.lane)
-            props.board.setDropLane(null);
+          if (board.dropLane === props.lane) board.setDropLane(null);
         }
       }}
       onDrop={(event) => {
-        if (!validDrop() || !props.board.dragging) return;
+        if (!validDrop() || !board.dragging) return;
         event.preventDefault();
-        const { issue, lane: from } = props.board.dragging;
-        props.board.endDrag();
-        props.board.moveIssue(issue, from, props.lane);
+        const { issue, lane: from } = board.dragging;
+        board.endDrag();
+        board.moveIssue(issue, from, props.lane);
       }}
     >
       <header class="issue-board-lane-heading">
@@ -87,7 +88,6 @@ export const IssueBoardLane = withPropsViewModel(IssueBoardLaneVM, (props) => {
               issue={issue}
               scope={props.scope}
               lane={props.lane}
-              board={props.board}
               labels={props.labels}
             />
           )}

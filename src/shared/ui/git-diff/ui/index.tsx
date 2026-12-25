@@ -1,15 +1,11 @@
-import { Show, useContext } from 'solid-js';
+import { Show } from 'solid-js';
 import { CodeNavigation } from '@/shared/ui/code-navigation/ui';
 import { revisionSource } from '../model/code-navigation';
 import type { GitDiffProps } from '../model/vm';
-import { DiffSearchContext } from './components/diff-search/diff-search-context';
+
 import { GitDiffView } from './components/git-diff-view';
 export const GitDiff = (props: GitDiffProps) => {
-  const searchRegistration = useContext(DiffSearchContext);
-
-  const view = () => (
-    <GitDiffView {...props} searchRegistration={searchRegistration} />
-  );
+  const view = () => <GitDiffView {...props} />;
   const scope = () => {
     const { connection, projectId } = props.markdownScope ?? {};
     if (!connection || !projectId || !props.navigationProjectId) return;

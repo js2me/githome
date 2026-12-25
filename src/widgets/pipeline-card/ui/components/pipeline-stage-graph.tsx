@@ -12,7 +12,7 @@ import '../stage-graph.css';
 export const PipelineStageGraph = withPropsViewModel(
   PipelineGraphVM,
   ({ model: graph }) => {
-    const model = graph.payload.details;
+    const model = graph.parentViewModel;
 
     return (
       <div class="min-w-0 space-y-2">
@@ -129,7 +129,6 @@ export const PipelineStageGraph = withPropsViewModel(
                         <ul>
                           {jobs.map((job) => (
                             <PipelineJobItem
-                              model={model}
                               job={job}
                               highlighted={graph.highlighted.has(job.id)}
                             />
@@ -139,7 +138,7 @@ export const PipelineStageGraph = withPropsViewModel(
                     )
                   );
                 })}
-                <PipelineDependencyLines model={graph} />
+                <PipelineDependencyLines />
               </>
             ) : (
               model.stages.map(({ stage, jobs: allJobs }) => {
@@ -185,7 +184,7 @@ export const PipelineStageGraph = withPropsViewModel(
                     </div>
                     <ul>
                       {jobs.map((job) => (
-                        <PipelineJobItem model={model} job={job} />
+                        <PipelineJobItem job={job} />
                       ))}
                     </ul>
                   </section>

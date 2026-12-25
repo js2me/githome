@@ -1,4 +1,7 @@
-import { useCreateViewModel } from 'mobx-view-model-solid';
+import {
+  ActiveViewModelProvider,
+  useCreateViewModel,
+} from 'mobx-view-model-solid';
 import { Portal } from 'solid-js/web';
 import { CodeNavigationVM } from '../model/vm';
 import { DefinitionPreview } from './components/definition-preview';
@@ -22,15 +25,16 @@ export const CodeNavigation = (props: CodeNavigationVM['payload']) => {
         {model.current && (
           <Portal mount={document.body}>
             {
-              <DefinitionPreview
-                entry={model.current}
-                close={model.close}
-                back={model.canGoBack ? model.back : undefined}
-                select={model.select}
-                selectView={model.selectView}
-                selectReference={model.selectReference}
-                navigation={model}
-              />
+              <ActiveViewModelProvider value={model}>
+                <DefinitionPreview
+                  entry={model.current}
+                  close={model.close}
+                  back={model.canGoBack ? model.back : undefined}
+                  select={model.select}
+                  selectView={model.selectView}
+                  selectReference={model.selectReference}
+                />
+              </ActiveViewModelProvider>
             }
           </Portal>
         )}

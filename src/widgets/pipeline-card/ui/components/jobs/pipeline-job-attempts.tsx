@@ -1,11 +1,10 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
-import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
-export const PipelineJobAttempts = ({
-  model,
-}: {
-  model: PipelineDetailsDialogVM;
-}) => {
+import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
+export const PipelineJobAttempts = () => {
+  const model = useViewModel(PipelineDetailsDialogVM);
+
   return (
     <>
       {model.jobAttempts.length > 0 && model.selectedJob && (

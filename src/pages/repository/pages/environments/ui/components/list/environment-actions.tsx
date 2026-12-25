@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Show } from 'solid-js';
 import type { ProjectEnvironment } from '@/shared/api/gitlab/endpoints/environments/types';
 import { httpLink } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
@@ -11,8 +12,8 @@ import {
   PlayFill,
   StopFill,
 } from '@/shared/lib/solid/icons';
-import type {
-  EnvironmentOperation,
+import {
+  type EnvironmentOperation,
   EnvironmentsPageVM,
 } from '../../../model/list/environments-page';
 import { environmentLink } from './style';
@@ -68,10 +69,10 @@ function getActions(model: EnvironmentsPageVM, item: ProjectEnvironment) {
 
 export const EnvironmentActions = (props: {
   item: ProjectEnvironment;
-  model: EnvironmentsPageVM;
   open: (operation: EnvironmentOperation) => void;
 }) => {
-  const model = props.model;
+  const model = useViewModel(EnvironmentsPageVM);
+
   function select(
     event: ElementEvent<MouseEvent, HTMLElement>,
     operation: EnvironmentOperation,

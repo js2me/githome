@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Show } from 'solid-js';
 import { LocalChangeCopyControls } from '@/features/local-changes/ui/components/copy-controls';
 import { t } from '@/shared/lib/i18n';
@@ -5,7 +6,7 @@ import { bindElement } from '@/shared/lib/solid/dom';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { ReviewCommitPicker } from '@/shared/ui/review-commit-picker/ui';
 import { RequestReview } from '@/widgets/request-review/ui';
-import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
+import { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { getGitlabCommitProps } from '../../changes/commit-review-props';
 import { DiffVersionPicker } from '../../changes/diff-version-picker';
 import { getGitlabReviewProps } from '../../changes/review-props';
@@ -16,11 +17,9 @@ import { MrReviewActions } from '../mr-review-actions';
 import { MrPipelineLabel } from '../pipelines/mr-pipeline-label';
 import { MrChatPanel } from './chat/mr-chat-panel';
 import { MrCommitList } from './mr-commit-list';
-export const MrOverviewWorkspace = ({
-  model,
-}: {
-  model: MergeRequestDetailVM;
-}) => {
+export const MrOverviewWorkspace = () => {
+  const model = useViewModel(MergeRequestDetailVM);
+
   const {
     commits,
     localChanges,
@@ -121,7 +120,7 @@ export const MrOverviewWorkspace = ({
                 </>
               )
             }
-            header={<MergeRequestHeader model={model} />}
+            header={<MergeRequestHeader />}
             panel={model.overviewPanel}
             onSelectPanel={model.setOverviewPanel}
             discussionCount={detail().mergeRequest.user_notes_count || null}
@@ -137,8 +136,8 @@ export const MrOverviewWorkspace = ({
                 />
               ) : undefined
             }
-            discussion={<MrDiscussionPanel model={model} />}
-            chat={window.githomeAi && <MrChatPanel model={model} />}
+            discussion={<MrDiscussionPanel />}
+            chat={window.githomeAi && <MrChatPanel />}
             chatBusy={model.reviewSession.chatBusy}
             commits={
               <div
@@ -152,8 +151,8 @@ export const MrOverviewWorkspace = ({
                 <MrCommitList model={commits} onSelect={model.selectCommit} />
               </div>
             }
-            review={<MrReviewActions model={model} />}
-            context={<MrContextPanel model={model} />}
+            review={<MrReviewActions />}
+            context={<MrContextPanel />}
           />
         );
       }}

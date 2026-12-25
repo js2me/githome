@@ -73,8 +73,8 @@ export const PipelineDetailsDialog = withPropsViewModel(
             ref={(element) => bindElement(element, () => model.contents)}
             class="min-h-0 min-w-0 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:py-4"
           >
-            <PipelineDialogToolbar model={model} />
-            {gitlab() && <PipelineDetailsTabs model={model} id={tabId} />}
+            <PipelineDialogToolbar />
+            {gitlab() && <PipelineDetailsTabs id={tabId} />}
             <div
               id={gitlab() ? `${tabId}-panel` : undefined}
               role={gitlab() ? 'tabpanel' : undefined}
@@ -94,7 +94,7 @@ export const PipelineDetailsDialog = withPropsViewModel(
                   </Show>
                 )
               ) : (
-                <PipelineJobsPanel model={model} />
+                <PipelineJobsPanel />
               )}
             </div>
           </div>
@@ -104,7 +104,7 @@ export const PipelineDetailsDialog = withPropsViewModel(
     const dialogs = (
       <>
         {dialog}
-        <PipelineJobDialog model={model} />
+        <PipelineJobDialog />
       </>
     );
     return (

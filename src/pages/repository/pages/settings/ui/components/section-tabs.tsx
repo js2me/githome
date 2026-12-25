@@ -1,8 +1,9 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { Bell, Clock, ShieldCheck } from '@/shared/lib/solid/icons';
-import type { RepositoryPageVM } from '../../../../model/vm';
+import { RepositoryPageVM } from '../../../../model/vm';
 
 const sections = [
   ['protection', 'protection.title', ShieldCheck],
@@ -10,7 +11,9 @@ const sections = [
   ['auto-close', 'autoClose.title', Clock],
 ] as const;
 
-export const SectionTabs = ({ model }: { model: RepositoryPageVM }) => {
+export const SectionTabs = () => {
+  const model = useViewModel(RepositoryPageVM);
+
   return (
     <nav
       aria-label={t('settings.settingsSections')}

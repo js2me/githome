@@ -1,4 +1,4 @@
-import { createMemo, For, Show } from 'solid-js';
+import { createMemo, For, Show, useContext } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -6,9 +6,18 @@ import { ReviewAiThreads } from '../../ai/ui';
 import { GitDiffFile } from './file/git-diff-file';
 import { ReviewedDiffStack } from './file/reviewed-diff-stack';
 import '../styles.css';
-import { withPropsViewModel } from 'mobx-view-model-solid';
-import { GitDiffVM } from '../../model/vm';
-export const GitDiffView = withPropsViewModel(GitDiffVM, ({ model }) => {
+import {
+  ActiveViewModelProvider,
+  useCreateViewModel,
+} from 'mobx-view-model-solid';
+import { type GitDiffProps, GitDiffVM } from '../../model/vm';
+import { DiffSearchContext } from './diff-search/diff-search-context';
+export function GitDiffView(props: GitDiffProps) {
+  const searchRegistration = useContext(DiffSearchContext);
+  const model = useCreateViewModel(GitDiffVM, () => ({
+    ...props,
+    searchRegistration,
+  }));
   const reviewed = createMemo(() =>
     model.visibleFiles.filter((file) => file.content.isInReviewedStack),
   );
@@ -29,7 +38,7 @@ export const GitDiffView = withPropsViewModel(GitDiffVM, ({ model }) => {
   const hidden = () =>
     model.payload.hiddenFileKeys?.size === model.payload.changes.length;
   return (
-    <>
+    <ActiveViewModelProvider value={model}>
       <ReviewAiThreads model={model.aiDiscussions} />
       <Show
         when={model.payload.changes.length}
@@ -73,6 +82,6 @@ export const GitDiffView = withPropsViewModel(GitDiffVM, ({ model }) => {
           </Show>
         </div>
       </Show>
-    </>
+    </ActiveViewModelProvider>
   );
-});
+}

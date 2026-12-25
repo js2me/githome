@@ -52,7 +52,7 @@ export const ForgeWorkspace = withPropsViewModel(
               </button>
             )}
             {hasDetails() ? (
-              <ForgeRequestDetails model={model} />
+              <ForgeRequestDetails />
             ) : model.repository && github() ? (
               <GithubRepository model={model.githubRepository} />
             ) : model.repository ? (
@@ -148,7 +148,7 @@ export const ForgeWorkspace = withPropsViewModel(
                       keyed
                       fallback={browse}
                     >
-                      <GithubReviewWorkspace model={model} />
+                      <GithubReviewWorkspace />
                     </Show>
                   }
                 >

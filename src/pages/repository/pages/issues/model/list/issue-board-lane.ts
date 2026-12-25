@@ -10,14 +10,13 @@ import type { IssueResource } from '../issue-resource';
 import type { IssueScope } from '../issue-scope';
 import { IssueViewModel } from '../issue-view-model';
 import { type IssueLane, issueLaneFilters } from './issue-board';
-import type { IssueListVM } from './issue-list';
 
 interface Props {
   scope: IssueScope;
   lane: IssueLane;
   filters: IssueFilters;
   workflow: boolean;
-  board: IssueListVM;
+
   labels: ReadonlyMap<string, GitLabProjectLabelDC>;
 }
 

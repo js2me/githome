@@ -1,8 +1,9 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, For } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { DAY, HISTOGRAM_LIMITS, HOUR } from '../../../model/dashboard';
 import { formatNumber } from '../../../model/format';
-import type { AnalyticsDashboardVM } from '../../../model/vm';
+import { AnalyticsDashboardVM } from '../../../model/vm';
 
 const ranges = [0, ...HISTOGRAM_LIMITS].map((start, index) => ({
   start,
@@ -10,11 +11,9 @@ const ranges = [0, ...HISTOGRAM_LIMITS].map((start, index) => ({
   index,
 }));
 
-export const AnalyticsMergeTime = ({
-  model,
-}: {
-  model: AnalyticsDashboardVM;
-}) => {
+export const AnalyticsMergeTime = () => {
+  const model = useViewModel(AnalyticsDashboardVM);
+
   const hour = createMemo(
     () =>
       new Intl.NumberFormat(getLocale(), {

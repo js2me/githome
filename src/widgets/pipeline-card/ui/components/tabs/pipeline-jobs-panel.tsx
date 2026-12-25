@@ -1,15 +1,14 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, For, Show } from 'solid-js';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
-import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
+import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
 import { PipelineJobItem } from '../graph/pipeline-job-item';
 import { PipelineRelations } from '../graph/pipeline-relations';
 import { PipelineStageGraph } from '../pipeline-stage-graph';
-export const PipelineJobsPanel = ({
-  model,
-}: {
-  model: PipelineDetailsDialogVM;
-}) => {
+export const PipelineJobsPanel = () => {
+  const model = useViewModel(PipelineDetailsDialogVM);
+
   const showList = () => model.tab === 'jobs' || model.tab === 'failed';
 
   const error = createMemo(() =>
@@ -42,7 +41,7 @@ export const PipelineJobsPanel = ({
       )}
       {!showList() && (
         <Show when={model.runKey} keyed>
-          <PipelineRelations model={model} />
+          <PipelineRelations />
         </Show>
       )}
       {!loading() &&
@@ -95,13 +94,13 @@ export const PipelineJobsPanel = ({
         )}
       {!showList() && model.visibleJobs.length > 0 && (
         <Show when={model.runKey} keyed>
-          <PipelineStageGraph details={model} />
+          <PipelineStageGraph />
         </Show>
       )}
       {showList() && model.visibleJobs.length > 0 && (
         <ul class="pipeline-jobs-list">
           {model.visibleJobs.map((job) => (
-            <PipelineJobItem model={model} job={job} showMetadata />
+            <PipelineJobItem job={job} showMetadata />
           ))}
         </ul>
       )}

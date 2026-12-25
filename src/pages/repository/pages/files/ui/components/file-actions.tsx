@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, type JSX, Show } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import {
@@ -11,12 +12,9 @@ import { CopyNameIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-name
 import { CopyPathIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-path-icon';
 import type { SelectOption } from '@/shared/ui/select/model/vm';
 import { Select } from '@/shared/ui/select/ui';
-import type { FilesPageVM } from '../../model/vm';
-export const FileActions = (props: {
-  model: FilesPageVM;
-  canToggleSource: boolean;
-}) => {
-  const model = props.model;
+import { FilesPageVM } from '../../model/vm';
+export const FileActions = (props: { canToggleSource: boolean }) => {
+  const model = useViewModel(FilesPageVM);
 
   const fileContent = () =>
     !model.isImageFile &&

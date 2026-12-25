@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
@@ -6,8 +7,10 @@ import { GitDiff } from '@/shared/ui/git-diff/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { Timestamp } from '@/widgets/request-review/ui/components/header/timestamp';
-import type { ProjectResourcePageVM } from '../../model/vm';
-export const CommitDetail = ({ model }: { model: ProjectResourcePageVM }) => {
+import { ProjectResourcePageVM } from '../../model/vm';
+export const CommitDetail = () => {
+  const model = useViewModel(ProjectResourcePageVM);
+
   return (
     <Show when={!!model.projectId && model.connection && model.commit}>
       {(commit) => {

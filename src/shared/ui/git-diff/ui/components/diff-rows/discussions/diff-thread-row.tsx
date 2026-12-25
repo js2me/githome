@@ -72,7 +72,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, (props) => {
                     <DiffThreadVersionHint {...props.versionHint} />
                   )}
 
-                  <DiffThreadReply model={model} />
+                  <DiffThreadReply />
                 </div>
 
                 <div class="flex flex-wrap justify-end gap-2 border-slate-200 border-t px-3.5 py-2.5 dark:border-slate-700">

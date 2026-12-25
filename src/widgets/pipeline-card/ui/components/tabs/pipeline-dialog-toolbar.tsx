@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
@@ -12,12 +13,10 @@ import {
   Xmark,
 } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
-import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
-export const PipelineDialogToolbar = ({
-  model,
-}: {
-  model: PipelineDetailsDialogVM;
-}) => {
+import { PipelineDetailsDialogVM } from '../../../model/details-dialog';
+export const PipelineDialogToolbar = () => {
+  const model = useViewModel(PipelineDetailsDialogVM);
+
   const refreshing = () =>
     model.related.target ? model.related.refreshing : model.payload.refreshing;
 

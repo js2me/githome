@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
@@ -7,19 +8,19 @@ import {
   isMobileWorkbench,
 } from '@/shared/ui/workbench/model/mobile-layout';
 import logo from '../../../../../../resources/githome-mark.svg';
-import type { LayoutVM } from '../../../model/vm';
+import { LayoutVM } from '../../../model/vm';
 import { SettingsDialog } from '../settings-dialog';
 import { WorkspacePicker } from '../workspace/switcher/workspace-picker';
 import { WorkspaceTabs } from '../workspace/workspace-tabs';
 import { OfflineStatus } from './offline-status';
 export const AppNav = (props: {
-  model: LayoutVM;
   command?: JSX.Element;
   onHome?: () => void;
 }) => {
-  const model = props.model;
+  const model = useViewModel(LayoutVM);
+
   const mobile = createMemo(() => isMobileWorkbench());
-  const settings = <SettingsDialog model={model} />;
+  const settings = <SettingsDialog />;
   const picker = <WorkspacePicker />;
   return (
     <Dynamic
@@ -41,13 +42,9 @@ export const AppNav = (props: {
           <img src={logo} alt="" class="size-5" />
         </button>
         {mobile() && settings}
-        <WorkspaceTabs
-          layout={model}
-          mobile={mobile()}
-          picker={!mobile() && picker}
-        />
+        <WorkspaceTabs mobile={mobile()} picker={!mobile() && picker} />
         <div class="workbench-tools">
-          <OfflineStatus model={model} />
+          <OfflineStatus />
           {props.command}
           {!mobile() && settings}
         </div>

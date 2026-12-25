@@ -1,11 +1,14 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { formatProjectCount } from '@/shared/lib/gitlab/format-project-count';
 import { t } from '@/shared/lib/i18n';
 import { CodePullRequest, Timeline } from '@/shared/lib/solid/icons';
 import { HomeProjectExplorer } from '@/shared/ui/home-dashboard/ui/components/project-explorer';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { PROJECT_LIST_TABS } from '../../model/project-list-tab';
-import type { HomePageVM } from '../../model/vm';
-export const ProjectExplorer = ({ model }: { model: HomePageVM }) => {
+import { HomePageVM } from '../../model/vm';
+export const ProjectExplorer = () => {
+  const model = useViewModel(HomePageVM);
+
   return (
     <HomeProjectExplorer
       title={t('home.projects')}

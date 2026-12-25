@@ -1,17 +1,16 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createUniqueId } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { Lock } from '@/shared/lib/solid/icons';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
-import type { VersionsPageVM } from '../../model/vm';
+import { VersionsPageVM } from '../../model/vm';
 import { TagPipeline } from './tag-pipeline';
 
 const button = 'glass-control rounded-lg px-3 py-1.5 text-sm';
-export const TagPreviewDialog = (props: {
-  model: VersionsPageVM;
-  name: string;
-}) => {
-  const model = props.model;
+export const TagPreviewDialog = (props: { name: string }) => {
+  const model = useViewModel(VersionsPageVM);
+
   const titleId = createUniqueId();
   return (
     <GlassDialog

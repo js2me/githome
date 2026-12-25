@@ -1,13 +1,16 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
 import { ArrowRotateRight, CircleStop } from '@/shared/lib/solid/icons';
+import { PipelinesPageVM } from '../../model/vm';
 import { control, type RunProps } from './run-presentation';
 export const RunAction = (
   props: RunProps & {
     compact?: boolean;
   },
 ) => {
-  const model = props.model;
+  const model = useViewModel(PipelinesPageVM);
+
   const list = model.pipelineList;
 
   const cancel = () => list.isPipelineCancelable(props.run);

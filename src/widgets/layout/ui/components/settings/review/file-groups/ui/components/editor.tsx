@@ -1,16 +1,15 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
-import type { ReviewFileGroupsSettingsVM } from '../../model/vm';
+import { ReviewFileGroupsSettingsVM } from '../../model/vm';
 import { RegexHighlight } from './regex-highlight';
 
 const regexFieldText =
   'm-0 whitespace-pre-wrap px-3 py-2 font-mono font-normal text-sm leading-5 [overflow-wrap:anywhere]';
-export const FileGroupEditor = ({
-  model,
-}: {
-  model: ReviewFileGroupsSettingsVM;
-}) => {
+export const FileGroupEditor = () => {
+  const model = useViewModel(ReviewFileGroupsSettingsVM);
+
   const helpId = createUniqueId();
   const errorId = createUniqueId();
   return (

@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import {
@@ -13,7 +14,7 @@ import {
   formatNumber,
   formatPercent,
 } from '../../model/format';
-import type { AnalyticsDashboardVM } from '../../model/vm';
+import { AnalyticsDashboardVM } from '../../model/vm';
 
 const metrics: {
   label: MessageKey;
@@ -82,11 +83,9 @@ const metrics: {
   },
 ];
 
-export const AnalyticsMetrics = ({
-  model,
-}: {
-  model: AnalyticsDashboardVM;
-}) => {
+export const AnalyticsMetrics = () => {
+  const model = useViewModel(AnalyticsDashboardVM);
+
   return (
     <dl class="analytics-metrics">
       <For each={metrics}>

@@ -1,7 +1,10 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import type { DiffThreadVM } from '../../../../../model/discussion-rows';
-export const DiffThreadReply = ({ model }: { model: DiffThreadVM }) => {
+export const DiffThreadReply = () => {
+  const model = useViewModel<DiffThreadVM>();
+
   const isSubmittingReply = () =>
     model.payload.replyingDiscussionId === model.payload.thread.discussionId;
   const submit = () => {

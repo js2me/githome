@@ -1,7 +1,10 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { HomeRecentRequests } from '@/shared/ui/home-dashboard/ui/components/recent-requests';
-import type { HomePageVM } from '../../model/vm';
-export const RecentRequests = ({ model }: { model: HomePageVM }) => {
+import { HomePageVM } from '../../model/vm';
+export const RecentRequests = () => {
+  const model = useViewModel(HomePageVM);
+
   return (
     <HomeRecentRequests
       title={t('home.recentMergeRequests')}

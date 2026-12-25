@@ -1,13 +1,12 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { formatFiles, formatNumber } from '../../../model/format';
-import type { AnalyticsDashboardVM } from '../../../model/vm';
-export const AnalyticsAuthors = ({
-  model,
-}: {
-  model: AnalyticsDashboardVM;
-}) => {
+import { AnalyticsDashboardVM } from '../../../model/vm';
+export const AnalyticsAuthors = () => {
+  const model = useViewModel(AnalyticsDashboardVM);
+
   return (
     <section class="analytics-panel">
       <div class="analytics-panel-head">

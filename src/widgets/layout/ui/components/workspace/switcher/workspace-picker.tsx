@@ -7,9 +7,7 @@ export const WorkspacePicker = withViewModel(WorkspacePickerVM, ({ model }) => {
     <WorkbenchPicker
       model={model.picker}
       count={model.items.length}
-      renderTree={(onClose) => (
-        <WorkspaceTree model={model} onClose={onClose} />
-      )}
+      renderTree={(onClose) => <WorkspaceTree onClose={onClose} />}
     />
   );
 });

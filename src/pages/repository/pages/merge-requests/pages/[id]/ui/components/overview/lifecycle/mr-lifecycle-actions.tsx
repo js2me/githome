@@ -1,15 +1,14 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createUniqueId, Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { actionClass } from '@/widgets/request-review/ui/components/header/action-classes';
-import type { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
+import { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrMergeAction } from './merge-action/mr-merge-action';
-export const MrLifecycleActions = ({
-  model,
-}: {
-  model: MergeRequestDetailVM;
-}) => {
+export const MrLifecycleActions = () => {
+  const model = useViewModel(MergeRequestDetailVM);
+
   const titleId = createUniqueId();
   const descriptionId = createUniqueId();
   const info = model.parentViewModel.mrInfo;
@@ -22,7 +21,7 @@ export const MrLifecycleActions = ({
     <Show when={activeRequest()}>
       {(mr) => (
         <>
-          <MrMergeAction model={model} />
+          <MrMergeAction />
           {mr().state === 'opened' && model.metadata.canUpdate && (
             <label
               class={cn(

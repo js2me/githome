@@ -29,13 +29,9 @@ export const ProjectResourcePage = withViewModel(
         </Match>
         <Match when={model.resource.data}>
           <section class="min-w-0 space-y-4">
-            {model.target?.resource === 'job' && <JobDetail model={model} />}
-            {model.target?.resource === 'commit' && (
-              <CommitDetail model={model} />
-            )}
-            {model.target?.resource === 'deployment' && (
-              <DeploymentDetail model={model} />
-            )}
+            {model.target?.resource === 'job' && <JobDetail />}
+            {model.target?.resource === 'commit' && <CommitDetail />}
+            {model.target?.resource === 'deployment' && <DeploymentDetail />}
           </section>
         </Match>
       </Switch>

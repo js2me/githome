@@ -1,9 +1,10 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo } from 'solid-js';
 import type { ProjectEnvironment } from '@/shared/api/gitlab/endpoints/environments/types';
 import { t } from '@/shared/lib/i18n';
 import { Link } from '@/shared/ui/route-link/ui';
-import type {
-  EnvironmentOperation,
+import {
+  type EnvironmentOperation,
   EnvironmentsPageVM,
 } from '../../../model/list/environments-page';
 import { DeploymentPreview } from './deployment-preview';
@@ -11,10 +12,10 @@ import { EnvironmentActions } from './environment-actions';
 import { environmentLink } from './style';
 export const EnvironmentRow = (props: {
   item: ProjectEnvironment;
-  model: EnvironmentsPageVM;
   open: (operation: EnvironmentOperation) => void;
 }) => {
-  const model = props.model;
+  const model = useViewModel(EnvironmentsPageVM);
+
   const tier = () =>
     props.item.last_deployment?.tier_in_yaml ??
     (props.item.tier === 'other' ? undefined : props.item.tier);
@@ -51,7 +52,6 @@ export const EnvironmentRow = (props: {
               <DeploymentPreview
                 item={deployment}
                 environmentId={props.item.id}
-                model={model}
               />
             ))}
           </ol>
@@ -60,7 +60,7 @@ export const EnvironmentRow = (props: {
         )}
       </td>
       <td>
-        <EnvironmentActions item={props.item} model={model} open={props.open} />
+        <EnvironmentActions item={props.item} open={props.open} />
       </td>
     </tr>
   );

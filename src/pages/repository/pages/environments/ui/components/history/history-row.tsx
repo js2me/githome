@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo } from 'solid-js';
 import { PipelineStatus } from '@/entities/gitlab-pipelines/ui';
 import type { EnvironmentDeployment } from '@/shared/api/gitlab/endpoints/environments/types';
@@ -17,9 +18,8 @@ import { HistoryTime } from './history-time';
 export const HistoryRow = (props: {
   item: EnvironmentDeployment;
   base: string;
-  model: DeploymentHistoryVM;
 }) => {
-  const model = props.model;
+  const model = useViewModel<DeploymentHistoryVM>();
 
   const href = createMemo(() =>
     model.links.deployment(props.item.id, model.target.environmentId),
@@ -78,14 +78,10 @@ export const HistoryRow = (props: {
         />
       </td>
       <td>
-        <HistoryCommit
-          deployment={props.item}
-          base={props.base}
-          model={model}
-        />
+        <HistoryCommit deployment={props.item} base={props.base} />
       </td>
       <td>
-        <HistoryJob job={props.item.deployable} model={model} />
+        <HistoryJob job={props.item.deployable} />
       </td>
       <td>
         <HistoryTime value={props.item.created_at} />

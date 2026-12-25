@@ -1,6 +1,9 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
-import type { LayoutVM } from '../../../model/vm';
-export const BitbucketConnectionFields = ({ model }: { model: LayoutVM }) => {
+import { LayoutVM } from '../../../model/vm';
+export const BitbucketConnectionFields = () => {
+  const model = useViewModel(LayoutVM);
+
   return (
     <>
       <label class="mb-4 grid gap-1.5 font-semibold text-sm">

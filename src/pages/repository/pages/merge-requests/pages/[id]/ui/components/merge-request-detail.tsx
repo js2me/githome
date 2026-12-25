@@ -8,7 +8,7 @@ export const MergeRequestDetail = withViewModel(
   ({ model }) => {
     return (
       <>
-        <MrOverviewWorkspace model={model} />
+        <MrOverviewWorkspace />
         <div class="px-3 text-fg-muted text-sm empty:hidden" role="status">
           {model.parentViewModel.mrInfo.detailView?.mergeRequest.state ===
             'opened' &&

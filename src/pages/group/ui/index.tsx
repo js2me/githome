@@ -97,7 +97,7 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
           {model.overview?.isLoading ? (
             <GroupTreeSkeleton />
           ) : model.overview?.data ? (
-            <GroupTree contents={model.overview?.data} tree={model} />
+            <GroupTree contents={model.overview?.data} />
           ) : null}
         </section>
       ) : model.overview?.data ? (

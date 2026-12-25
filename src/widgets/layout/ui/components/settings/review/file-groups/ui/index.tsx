@@ -35,7 +35,7 @@ export const ReviewFileGroupsSettings = withViewModel(
         <p class="mt-1 text-fg-muted text-sm">
           {t('settings.reviewFileGroupsDescription')}
         </p>
-        {model.editing === 'new' && <FileGroupEditor model={model} />}
+        {model.editing === 'new' && <FileGroupEditor />}
 
         <p id={reorderHelpId} class="sr-only">
           {t('settings.reviewFileGroupsReorderHelp')}
@@ -74,7 +74,7 @@ export const ReviewFileGroupsSettings = withViewModel(
                       : undefined
                   }
                 />
-                {model.editing === id && <FileGroupEditor model={model} />}
+                {model.editing === id && <FileGroupEditor />}
               </li>
             );
           })}

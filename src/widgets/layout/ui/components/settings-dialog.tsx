@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import { NotificationSettings } from '@/features/notifications/settings/ui';
 import { cn } from '@/shared/lib/cn';
@@ -21,7 +22,7 @@ import {
 import { codeFonts } from '@/shared/lib/typography/model/code-font';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { RadioToggle } from '@/shared/ui/radio-toggle/ui';
-import type { LayoutVM } from '../../model/vm';
+import { LayoutVM } from '../../model/vm';
 import { AppUpdatePanel } from './app-update-panel';
 import { AccountsSettings } from './settings/accounts-settings';
 import { AgentProxySetting } from './settings/agent-proxy/agent-proxy-setting';
@@ -89,7 +90,9 @@ const codeColorModes = [
 ] as const;
 const iconButtonClassName =
   'glass-control grid size-9 shrink-0 place-items-center rounded-xl text-fg-muted';
-export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
+export const SettingsDialog = () => {
+  const model = useViewModel(LayoutVM);
+
   return (
     <>
       <button
@@ -334,9 +337,7 @@ export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
                 model.appSettings.showing && (
                   <NotificationSettings onNavigate={model.appSettings.close} />
                 )}
-              {model.appSettings.section === 'accounts' && (
-                <AccountsSettings model={model} />
-              )}
+              {model.appSettings.section === 'accounts' && <AccountsSettings />}
 
               {model.appSettings.section === 'localCopies' && (
                 <CloneDirectorySetting

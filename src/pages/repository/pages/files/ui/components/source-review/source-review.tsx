@@ -1,19 +1,19 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, type JSX, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { DiffAiThread } from '@/shared/ui/git-diff/ai/ui/components/thread';
 import { DiffCommentFormRow } from '@/shared/ui/git-diff/ui/components/diff-rows/discussions/diff-comment-form-row';
 import { HighlightedSourceCode } from '@/shared/ui/highlighted-source-code/ui';
-import type { FilesPageVM } from '../../../model/vm';
+import { FilesPageVM } from '../../../model/vm';
 import { SourceLineActions } from './source-line-actions';
 import { SourceThreads } from './source-threads';
-export const SourceReview = ({ model }: { model: FilesPageVM }) => {
+export const SourceReview = () => {
+  const model = useViewModel(FilesPageVM);
+
   const annotations = createMemo(() => {
     const annotations = new Map<number, JSX.Element>();
     for (const [line, lineThreads] of model.mrComments?.threads?.byLine ?? []) {
-      annotations.set(
-        line,
-        <SourceThreads model={model} threads={lineThreads} />,
-      );
+      annotations.set(line, <SourceThreads threads={lineThreads} />);
     }
     const aiLine = model.sourceAi.activeLine;
     const discussion = aiLine && model.sourceAi.threads.get(aiLine);
@@ -69,7 +69,6 @@ export const SourceReview = ({ model }: { model: FilesPageVM }) => {
               canLink() || model.sourceAi.available
                 ? (line, text) => (
                     <SourceLineActions
-                      model={model}
                       line={line}
                       text={text}
                       canLink={canLink()}

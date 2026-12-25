@@ -1,9 +1,12 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { Portal } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { Folder, Xmark } from '@/shared/lib/solid/icons';
 import type { WorkspaceTabsVM } from '../../../model/workspace/workspace-tabs';
-export const WorkspaceTabMenu = ({ model }: { model: WorkspaceTabsVM }) => {
+export const WorkspaceTabMenu = () => {
+  const model = useViewModel<WorkspaceTabsVM>();
+
   return (
     <>
       {model.tabMenu.context && (

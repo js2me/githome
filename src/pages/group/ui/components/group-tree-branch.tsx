@@ -36,7 +36,7 @@ export const GroupTreeBranch = withPropsViewModel(
             </button>
             <Link
               className="group-tree-link group-tree-group-link"
-              href={model.payload.tree.globals.routes.group.createUrl({
+              href={model.globals.routes.group.createUrl({
                 groupPath: model.payload.group.full_path,
               })}
               title={model.payload.group.full_path}
@@ -71,7 +71,6 @@ export const GroupTreeBranch = withPropsViewModel(
                 model.contents.data.projects.length) ? (
               <GroupTree
                 contents={model.contents.data}
-                tree={model.payload.tree}
                 depth={model.payload.depth + 1}
               />
             ) : model.contents.data ? (

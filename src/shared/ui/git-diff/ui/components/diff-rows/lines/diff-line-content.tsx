@@ -50,11 +50,7 @@ export const DiffLineContent = (props: {
         code
       ) : (
         <div class="relative">
-          <ReferenceCodeLens
-            navigation={navigation}
-            line={number()!}
-            old={old()}
-          />
+          <ReferenceCodeLens line={number()!} old={old()} />
           {code}
         </div>
       )}
