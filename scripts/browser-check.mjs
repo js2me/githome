@@ -2023,6 +2023,8 @@ const runAutoReviewComments = async () => {
   } catch (error) {
     check('commenting with automatic diff review', false, error.stack ?? String(error));
   } finally {
+    // Unload the MR before its pending activity save can overwrite the restored note.
+    await page.goto('about:blank');
     sourceReviewDiscussions.length = previousDiscussionCount;
     reviewWrites.length = previousReviewWriteCount;
     reviewCommentsEnabled = previousCommentsEnabled;
@@ -4442,6 +4444,8 @@ try {
     });
     for (let y = start; y < end; y += step) {
       await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), y);
+      // After jumping back from the end, start the dwell time once the first rows mount.
+      if (y === start) await page.waitForSelector(`${body} [data-index="0"]`);
       await sleep(900); // Hold each overlapping part of the virtualized diff on screen.
     }
     await goNearEnd();
