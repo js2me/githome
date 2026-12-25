@@ -1,17 +1,10 @@
-import renamed from '@gravity-ui/icons/svgs/arrow-right-arrow-left.svg?inline';
-import deleted from '@gravity-ui/icons/svgs/circle-minus-fill.svg?inline';
-import added from '@gravity-ui/icons/svgs/circle-plus-fill.svg?inline';
-import comment from '@gravity-ui/icons/svgs/comment.svg?inline';
-import modified from '@gravity-ui/icons/svgs/pencil.svg?inline';
 import { createMemo, Show } from 'solid-js';
 import { getChangesTreeFileDataId } from '@/shared/lib/diff/diff-search';
 import type { ChangesTreeNode } from '@/shared/lib/file-tree/build-changes-tree';
 import { t } from '@/shared/lib/i18n';
+import { Comment } from '@/shared/lib/solid/icons';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon/ui';
-import { Icon } from '../icon.solid';
-import './file-status-icon.css';
-
-const icons = { added, deleted, modified, renamed };
+import { FileStatusIcon } from './file-status-icon';
 
 export function TreeNodeView(props: {
   node: ChangesTreeNode;
@@ -105,17 +98,10 @@ export function TreeNodeView(props: {
                 title={t('review.hasComments')}
                 aria-hidden="true"
               >
-                <Icon src={comment} size={14} />
+                <Comment width={14} height={14} />
               </span>
             )}
-            <span
-              class={`changes-file-tree__status-icon changes-file-tree__status-icon--${entry().status}`}
-              role="img"
-              aria-label={t(`review.${entry().status}`)}
-              title={t(`review.${entry().status}`)}
-            >
-              <Icon src={icons[entry().status]} size={14} />
-            </span>
+            <FileStatusIcon status={entry().status} />
           </>
         )}
       </Show>

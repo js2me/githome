@@ -543,14 +543,6 @@
   cursor: pointer;
 }
 
-.git-diff-line--selected > :is(.git-diff-line-num, .git-diff-prefix, .git-diff-code) {
-  background-color: var(--color-blue-50);
-}
-
-.dark .git-diff-line--selected > :is(.git-diff-line-num, .git-diff-prefix, .git-diff-code) {
-  background-color: color-mix(in srgb, var(--color-blue-950) 70%, transparent);
-}
-
 .git-diff-line--commentable > .git-diff-line-num:hover {
   background-color: color-mix(in srgb, var(--color-blue-50) 60%, transparent);
 }

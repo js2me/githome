@@ -168,7 +168,6 @@ button.mr-commit-row:hover {
 
 @media (width > 1139px) and (not ((orientation: landscape) and (max-height: 480px) and (pointer: coarse))) {
   .mr-context-panel {
-    padding-block-start: 14px;
     position: sticky;
     inset-block-start: var(--diff-sticky-top);
     max-block-size: calc(100dvh - var(--diff-sticky-top) - var(--app-safe-bottom));

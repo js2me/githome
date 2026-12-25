@@ -41,7 +41,17 @@ export function VirtualizedDiffBody({ file }: { file: FileGitDiff }) {
       createRenderEffect(() => {
         scroll.style.containIntrinsicBlockSize = `${height()}px`;
       });
+      // Chromium rounds the origin of a layout containment boundary.
+      // Align it to a pixel while keeping the rows at their measured position.
+      createRenderEffect(() => {
+        const top = navigation.scrollMargin ?? 0;
+        const fraction = top - Math.floor(top);
+        scroll.style.marginBlockStart = `${-fraction}px`;
+        scroll.style.paddingBlockStart = `${fraction}px`;
+      });
       onCleanup(() => {
+        scroll.style.marginBlockStart = '';
+        scroll.style.paddingBlockStart = '';
         scroll.style.contain = '';
         scroll.style.containIntrinsicBlockSize = '';
       });

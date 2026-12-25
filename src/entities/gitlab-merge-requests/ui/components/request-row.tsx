@@ -47,7 +47,7 @@ export const RequestRow = (props: Props) => {
           <span class="shrink-0 font-medium font-mono text-fg-muted text-xs">
             {props.number}
           </span>
-          <span class="min-w-0 flex-1 font-semibold text-[15px] leading-snug [overflow-wrap:anywhere]">
+          <span class="min-w-0 font-semibold text-[15px] leading-snug [overflow-wrap:anywhere]">
             {props.title}
           </span>
           <For each={props.labels}>
