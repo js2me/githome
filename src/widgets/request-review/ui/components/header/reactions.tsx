@@ -1,19 +1,9 @@
+import { createMemo, For } from 'solid-js';
+import { requestReactions } from '@/entities/gitlab-merge-requests/model/reactions';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { actionClass } from './action-classes';
 
-const reactions = [
-  {
-    name: 'thumbsup',
-    emoji: '👍',
-    label: 'review.like',
-  },
-  {
-    name: 'thumbsdown',
-    emoji: '👎',
-    label: 'review.dislike',
-  },
-] as const;
 const pulseReaction = (button: HTMLButtonElement, reverse: boolean) => {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const icon = button.querySelector('[data-mr-reaction-icon]');
@@ -46,7 +36,7 @@ const pulseReaction = (button: HTMLButtonElement, reverse: boolean) => {
     },
   );
 };
-type ReactionName = (typeof reactions)[number]['name'];
+type ReactionName = (typeof requestReactions)[number]['name'];
 export const RequestReactions = (props: {
   read: (name: ReactionName) => {
     count?: number | null;
@@ -61,35 +51,39 @@ export const RequestReactions = (props: {
 }) => {
   return (
     <div class="flex flex-wrap items-center gap-1.5">
-      {reactions.map(({ name, emoji, label }) => {
-        const { count, selected } = props.read(name);
-        return (
-          <button
-            type="button"
-            class={cn(
-              actionClass,
-              'cursor-pointer disabled:cursor-default disabled:opacity-60 aria-pressed:border-[var(--glass-accent)] aria-pressed:bg-[var(--glass-selected)]',
-            )}
-            title={t(label)}
-            aria-pressed={selected}
-            disabled={!props.canReact}
-            onClick={(event) => {
-              pulseReaction(event.currentTarget, name === 'thumbsdown');
-              void props.toggle(name);
-            }}
-          >
-            <span class="sr-only">{t(label)} </span>
-            <span
-              aria-hidden="true"
-              class="text-base leading-none"
-              data-mr-reaction-icon
+      <For each={requestReactions}>
+        {({ name, emoji, label }) => {
+          const reaction = createMemo(() => props.read(name));
+          return (
+            <button
+              type="button"
+              class={cn(
+                actionClass,
+                'cursor-pointer disabled:cursor-default disabled:opacity-60 aria-pressed:border-[var(--glass-accent)] aria-pressed:bg-[var(--glass-selected)]',
+              )}
+              title={t(label)}
+              aria-pressed={reaction().selected}
+              disabled={!props.canReact}
+              onClick={(event) => {
+                pulseReaction(event.currentTarget, name === 'thumbsdown');
+                void props.toggle(name);
+              }}
             >
-              {emoji}
-            </span>
-            <span class="min-w-[1ch] tabular-nums">{count ?? '—'}</span>
-          </button>
-        );
-      })}
+              <span class="sr-only">{t(label)} </span>
+              <span
+                aria-hidden="true"
+                class="text-base leading-none"
+                data-mr-reaction-icon
+              >
+                {emoji}
+              </span>
+              <span class="min-w-[1ch] tabular-nums">
+                {reaction().count ?? '—'}
+              </span>
+            </button>
+          );
+        }}
+      </For>
       {props.loadFailed && (
         <>
           <span role="status" class="text-fg-muted text-xs">

@@ -119,13 +119,33 @@ try {
   await firstRequest(1);
   await page.select('.analytics-requests select', 'files');
   await firstRequest(3);
-  await page.locator('.analytics-jira-legend button:first-child').click();
+  const legend = await page.$$('.analytics-jira-legend button');
+  const metrics = await page.$$('.analytics-metric');
+  const buckets = await page.$$('.analytics-histogram li');
+  assert.equal(legend.length, 2);
+  assert.equal(metrics.length, 5);
+  assert.equal(buckets.length, 5);
+  await legend[0].click();
   await rowCount(6);
   assert.equal(await page.$eval('.analytics-filters label:last-child select', (select) => select.value), 'with');
   assert.equal(await page.$eval('.analytics-donut strong', (element) => element.textContent), '50%');
   await click('Reset filters');
   await page.select('.analytics-filters label:nth-child(3) select', 'release');
   await rowCount(4);
+  assert.deepEqual(await page.evaluate((...buttons) =>
+    buttons.map(button => button.querySelector('strong').textContent), ...legend), ['2', '2']);
+  assert.equal(await metrics[1].$eval('strong', node => node.textContent), '4');
+  await page.click('button[aria-label="Settings"]');
+  const language = 'dialog[open] select';
+  await page.waitForSelector(language);
+  await page.select(language, 'ru');
+  assert.deepEqual(await page.evaluate((...buttons) =>
+    buttons.map(button => button.querySelector('span').textContent), ...legend), ['С Jira-ID', 'Без Jira-ID']);
+  assert.ok(await page.evaluate((...nodes) => nodes.every(node => node.isConnected),
+    ...legend, ...metrics, ...buckets));
+  await page.select(language, 'en');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(language, { hidden: true });
   await click('Author: Alice');
   await rowCount(2);
   await page.waitForSelector('.analytics-rank', { hidden: true });

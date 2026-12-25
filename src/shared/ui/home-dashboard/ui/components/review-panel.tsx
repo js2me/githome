@@ -1,14 +1,11 @@
-import { createUniqueId, type JSX } from 'solid-js';
-import { t } from '@/shared/lib/i18n';
+import { createUniqueId, For, type JSX } from 'solid-js';
+import { type MessageKey, t } from '@/shared/lib/i18n';
 import { ChevronDown, CodePullRequest } from '@/shared/lib/solid/icons';
-export const HomeReviewPanel = (props: {
+export const HomeReviewPanel = <T extends string>(props: {
   title: string;
-  scopes: {
-    id: string;
-    label: string;
-    active: boolean;
-    select: () => void;
-  }[];
+  scopes: readonly (readonly [T, MessageKey])[];
+  scope: T;
+  onScopeChange: (scope: T) => void;
   loadMore?: {
     load: () => void;
     busy: boolean;
@@ -28,16 +25,18 @@ export const HomeReviewPanel = (props: {
           {props.title}
         </h2>
         <div class="home-review-tabs" role="group" aria-label={props.title}>
-          {props.scopes.map((scope) => (
-            <button
-              type="button"
-              aria-pressed={scope.active}
-              class="home-scope"
-              onClick={scope.select}
-            >
-              {scope.label}
-            </button>
-          ))}
+          <For each={props.scopes}>
+            {([value, label]) => (
+              <button
+                type="button"
+                aria-pressed={props.scope === value}
+                class="home-scope"
+                onClick={() => props.onScopeChange(value)}
+              >
+                {t(label)}
+              </button>
+            )}
+          </For>
         </div>
       </header>
       {props.children}

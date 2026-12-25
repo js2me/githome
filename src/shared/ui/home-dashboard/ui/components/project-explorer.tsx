@@ -1,17 +1,20 @@
-import { createUniqueId, type JSX } from 'solid-js';
-import { t } from '@/shared/lib/i18n';
+import { createUniqueId, For, type JSX } from 'solid-js';
+import { type MessageKey, t } from '@/shared/lib/i18n';
 import { ChevronDown, Folders, Magnifier } from '@/shared/lib/solid/icons';
 import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
-export const HomeProjectExplorer = (props: {
+
+function countSuffix(count: string | number | null) {
+  return count == null ? '' : ` · ${count}`;
+}
+
+export const HomeProjectExplorer = <T extends string>(props: {
   title: string;
   categoryLabel: string;
-  category: string;
-  tabs: {
-    id: string;
-    label: string;
-  }[];
-  onCategoryChange: (category: string) => void;
+  category: T;
+  tabs: readonly { id: T; labelKey: MessageKey }[];
+  tabCount: (id: T) => string | number | null;
+  onCategoryChange: (category: T) => void;
   filterLabel: string;
   filter: string;
   onFilterChange: (value: string) => void;
@@ -24,7 +27,7 @@ export const HomeProjectExplorer = (props: {
     open: () => void;
     actions: {
       href: string;
-      label: string;
+      labelKey: MessageKey;
       icon: JSX.Element;
       open: () => void;
     }[];
@@ -53,11 +56,18 @@ export const HomeProjectExplorer = (props: {
             aria-label={props.categoryLabel}
             class="glass-control home-project-category"
             value={props.category}
-            onChange={(event) => props.onCategoryChange(event.target.value)}
+            onChange={(event) =>
+              props.onCategoryChange(event.currentTarget.value as T)
+            }
           >
-            {props.tabs.map(({ id, label }) => (
-              <option value={id}>{label}</option>
-            ))}
+            <For each={props.tabs}>
+              {({ id, labelKey }) => (
+                <option value={id}>
+                  {t(labelKey)}
+                  {countSuffix(props.tabCount(id))}
+                </option>
+              )}
+            </For>
           </select>
           <ChevronDown
             className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
@@ -113,18 +123,27 @@ export const HomeProjectExplorer = (props: {
                         </span>
                       </span>
                     </button>
-                    {project.actions.map(({ label, icon, href, open }) => (
-                      <button
-                        class="home-project-action"
-                        type="button"
-                        aria-label={label}
-                        title={label}
-                        data-workspace-href={href}
-                        onClick={open}
-                      >
-                        {icon}
-                      </button>
-                    ))}
+                    <For each={project.actions}>
+                      {({ labelKey, icon, href, open }) => {
+                        const label = () =>
+                          t(labelKey, {
+                            v1: project.path,
+                            repository: project.path,
+                          });
+                        return (
+                          <button
+                            class="home-project-action"
+                            type="button"
+                            aria-label={label()}
+                            title={label()}
+                            data-workspace-href={href}
+                            onClick={open}
+                          >
+                            {icon}
+                          </button>
+                        );
+                      }}
+                    </For>
                   </li>
                 ))}
               </ul>

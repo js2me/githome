@@ -1,4 +1,4 @@
-import { createMemo, Show } from 'solid-js';
+import { createMemo, For, Show } from 'solid-js';
 import type { ReviewInbox } from '@/features/review-inbox';
 import { mergeReadinessStatuses } from '@/features/review-inbox/model/merge-readiness';
 import { getLocale, t } from '@/shared/lib/i18n';
@@ -26,36 +26,42 @@ export const MergeReadinessSummary = (props: { inbox: ReviewInbox }) => {
               {t('home.mergeSummary.all')}
               <strong>{number().format(summary().total)}</strong>
             </button>
-            {mergeReadinessStatuses.map((status) => (
-              <button
-                class="home-merge-filter"
-                type="button"
-                data-status={status}
-                aria-pressed={props.inbox.mergeStatusFilter === status}
-                disabled={
-                  summary().counts[status] === 0 &&
-                  props.inbox.mergeStatusFilter !== status
-                }
-                onClick={() => props.inbox.setMergeStatusFilter(status)}
-              >
-                <span class="home-merge-dot" aria-hidden="true" />
-                {t(`home.mergeSummary.${status}`)}
-                <strong>{number().format(summary().counts[status])}</strong>
-              </button>
-            ))}
+            <For each={mergeReadinessStatuses}>
+              {(status) => (
+                <button
+                  class="home-merge-filter"
+                  type="button"
+                  data-status={status}
+                  aria-pressed={props.inbox.mergeStatusFilter === status}
+                  disabled={
+                    summary().counts[status] === 0 &&
+                    props.inbox.mergeStatusFilter !== status
+                  }
+                  onClick={() => props.inbox.setMergeStatusFilter(status)}
+                >
+                  <span class="home-merge-dot" aria-hidden="true" />
+                  {t(`home.mergeSummary.${status}`)}
+                  <strong>{number().format(summary().counts[status])}</strong>
+                </button>
+              )}
+            </For>
           </div>
           {summary().total > 0 && (
             <div class="home-merge-distribution" aria-hidden="true">
-              {mergeReadinessStatuses.map((status) =>
-                summary().counts[status] > 0 ? (
+              <For
+                each={mergeReadinessStatuses.filter(
+                  (status) => summary().counts[status] > 0,
+                )}
+              >
+                {(status) => (
                   <span
                     data-status={status}
                     style={{
                       'flex-grow': summary().counts[status],
                     }}
                   />
-                ) : null,
-              )}
+                )}
+              </For>
             </div>
           )}
           {(props.inbox.query.hasNextPage ||

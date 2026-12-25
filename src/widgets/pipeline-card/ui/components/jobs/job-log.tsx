@@ -1,6 +1,6 @@
 import dockerIcon from 'material-icon-theme/icons/docker.svg';
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import type { JSX } from 'solid-js';
+import { For, type JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import {
@@ -15,6 +15,10 @@ import { TraceRow } from '../job-trace/trace-row';
 import { JobLogDiscussionDialog } from './job-log-discussion';
 import '../job-trace/job-trace.css';
 
+const jumps = [
+  [false, 'pipelines.logJumpToStart', ArrowUp],
+  [true, 'pipelines.logJumpToEnd', ArrowDown],
+] as const;
 const control =
   'glass-control inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 font-semibold text-xs disabled:opacity-50';
 export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
@@ -81,24 +85,21 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
                 icon={<img src={dockerIcon} alt="" class="size-4" />}
               />
             )}
-            {model.visibleLines.length > 0 &&
-              ([false, true] as const).map((end) => {
-                const label = t(
-                  end ? 'pipelines.logJumpToEnd' : 'pipelines.logJumpToStart',
-                );
-                const Icon = end ? ArrowDown : ArrowUp;
-                return (
+            {model.visibleLines.length > 0 && (
+              <For each={jumps}>
+                {([end, label, Icon]) => (
                   <button
                     type="button"
                     class={control}
-                    aria-label={label}
-                    title={label}
+                    aria-label={t(label)}
+                    title={t(label)}
                     onClick={() => model.jumpTo(end)}
                   >
                     <Icon className="size-3.5" aria-hidden="true" />
                   </button>
-                );
-              })}
+                )}
+              </For>
+            )}
           </div>
         )}
       </div>

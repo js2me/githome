@@ -1,6 +1,7 @@
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { Funnel, Magnifier } from '@/shared/lib/solid/icons';
-import type { JiraFilter } from '../../model/dashboard';
+import { JIRA_SEGMENTS, type JiraFilter } from '../../model/dashboard';
 import { formatNumber } from '../../model/format';
 import type { AnalyticsDashboardVM } from '../../model/vm';
 export const AnalyticsFilters = ({
@@ -91,8 +92,11 @@ export const AnalyticsFilters = ({
             }
           >
             <option value="all">{t('analytics.anyJira')}</option>
-            <option value="with">{t('analytics.withJira')}</option>
-            <option value="without">{t('analytics.withoutJira')}</option>
+            <For each={JIRA_SEGMENTS}>
+              {(key) => (
+                <option value={key}>{t(`analytics.${key}Jira`)}</option>
+              )}
+            </For>
           </select>
         </label>
       </div>

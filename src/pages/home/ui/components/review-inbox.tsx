@@ -5,17 +5,19 @@ import { CircleCheck } from '@/shared/lib/solid/icons';
 import { HomeReviewPanel } from '@/shared/ui/home-dashboard/ui/components/review-panel';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MergeReadinessSummary } from './merge-readiness-summary';
+
+const scopes = [
+  ['reviewer', 'home.forMyReview'],
+  ['author', 'home.createdByMe'],
+] as const;
+
 export const ReviewInbox = (props: { reviewInbox: ReviewInboxModel }) => {
   return (
     <HomeReviewPanel
       title={t('common.mergeRequests')}
-      scopes={(['reviewer', 'author'] as const).map((scope) => ({
-        id: scope,
-        label:
-          scope === 'reviewer' ? t('home.forMyReview') : t('home.createdByMe'),
-        active: props.reviewInbox.scope === scope,
-        select: () => props.reviewInbox.setScope(scope),
-      }))}
+      scopes={scopes}
+      scope={props.reviewInbox.scope}
+      onScopeChange={props.reviewInbox.setScope}
       loadMore={
         props.reviewInbox.canLoadMore
           ? {

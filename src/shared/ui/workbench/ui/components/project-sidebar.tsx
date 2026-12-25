@@ -1,14 +1,21 @@
-import type { Component } from 'solid-js';
-import { t } from '@/shared/lib/i18n';
-export const WorkbenchProjectSidebar = (props: {
-  sections: readonly {
-    label: string;
-    icon: Component<import('@/shared/ui/svg-icon/ui').IconProps>;
-    count?: number;
-    current: boolean;
-    href?: string;
-    open: () => void;
-  }[];
+import { type Component, For, Show } from 'solid-js';
+import { type MessageKey, t } from '@/shared/lib/i18n';
+import type { IconProps } from '@/shared/ui/svg-icon/ui';
+
+function countLabel(count?: number) {
+  return count !== undefined && (count > 9 ? '9+' : String(count));
+}
+
+export const WorkbenchProjectSidebar = <T extends string>(props: {
+  sections: readonly (readonly [
+    T,
+    MessageKey,
+    Component<IconProps>,
+    () => void,
+  ])[];
+  isCurrent: (id: T) => boolean;
+  hrefFor: (id: T) => string | undefined;
+  countFor?: (id: T) => number | undefined;
 }) => {
   return (
     <div class="workbench-sidebar">
@@ -16,25 +23,25 @@ export const WorkbenchProjectSidebar = (props: {
         aria-label={t('repository.projectSections')}
         class="workbench-sections"
       >
-        {props.sections.map(
-          ({ label, icon: Icon, count, current, href, open }) => (
+        <For each={props.sections}>
+          {([id, label, Icon, open]) => (
             <button
               type="button"
-              title={label}
-              aria-current={current ? 'page' : undefined}
-              data-workspace-href={href}
+              title={t(label)}
+              aria-current={props.isCurrent(id) ? 'page' : undefined}
+              data-workspace-href={props.hrefFor(id)}
               onClick={open}
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
-              <span class="workbench-section-label">{label}</span>
-              {count !== undefined && (
-                <span class="workbench-section-count">
-                  {count > 9 ? '9+' : count}
-                </span>
-              )}
+              <span class="workbench-section-label">{t(label)}</span>
+              <Show when={countLabel(props.countFor?.(id))}>
+                {(label) => (
+                  <span class="workbench-section-count">{label()}</span>
+                )}
+              </Show>
             </button>
-          ),
-        )}
+          )}
+        </For>
       </nav>
     </div>
   );

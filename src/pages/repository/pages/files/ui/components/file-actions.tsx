@@ -27,47 +27,55 @@ export const FileActions = (props: {
   const copy = (
     key: MessageKey,
     icon: JSX.Element,
-    value: string | null | undefined,
+    read: () => string | null | undefined,
   ) => ({
     id: key,
     label: <span class="first-letter:uppercase">{t(key)}</span>,
     icon,
-    onSelect:
-      value == null ? undefined : () => void model.clipboard.copy(() => value),
+    get onSelect() {
+      const value = read();
+      return value == null
+        ? undefined
+        : () => void model.clipboard.copy(() => value);
+    },
   });
-  const pathAction = createMemo(() =>
-    copy('diff.copyPath', <CopyPathIcon />, model.selectedFilePath),
+  const pathAction = copy(
+    'diff.copyPath',
+    <CopyPathIcon />,
+    () => model.selectedFilePath,
   );
-  const getOptions = () => {
-    const link = model.provider !== 'gitlab' && model.fileUrl();
-    const options: SelectOption[] = [
-      pathAction(),
-      copy('diff.copyName', <CopyNameIcon />, model.selectedFileName),
-      copy('diff.copyContents', <CopyContentIcon />, fileContent()),
-    ];
-    if (link) {
-      options.push({
-        id: 'open-on-provider',
-        label: t('forge.openOnProvider'),
-        icon: <ArrowUpRightFromSquare />,
-        href: link,
-        target: '_blank',
-        separatorBefore: true,
-      });
-    }
-    if (props.canToggleSource) {
-      options.push({
-        id: 'toggle-markdown',
-        label: t(
-          model.showMarkdownSource ? 'files.showPreview' : 'files.showSource',
-        ),
-        icon: model.showMarkdownSource ? <Eye /> : <Code />,
-        onSelect: model.toggleMarkdownSource,
-        separatorBefore: !link,
-      });
-    }
-
-    return options;
+  const copyActions = [
+    pathAction,
+    copy('diff.copyName', <CopyNameIcon />, () => model.selectedFileName),
+    copy('diff.copyContents', <CopyContentIcon />, fileContent),
+  ];
+  const providerUrl = createMemo(() =>
+    model.provider === 'gitlab' ? undefined : model.fileUrl(),
+  );
+  const providerAction: SelectOption = {
+    id: 'open-on-provider',
+    get label() {
+      return t('forge.openOnProvider');
+    },
+    icon: <ArrowUpRightFromSquare />,
+    get href() {
+      return providerUrl() ?? '';
+    },
+    target: '_blank',
+    separatorBefore: true,
+  };
+  const sourceAction: SelectOption = {
+    id: 'toggle-markdown',
+    get label() {
+      return t(
+        model.showMarkdownSource ? 'files.showPreview' : 'files.showSource',
+      );
+    },
+    icon: <>{model.showMarkdownSource ? <Eye /> : <Code />}</>,
+    onSelect: model.toggleMarkdownSource,
+    get separatorBefore() {
+      return !providerUrl();
+    },
   };
   return (
     <Show
@@ -82,12 +90,16 @@ export const FileActions = (props: {
       <Select
         className="repository-file-select"
         menuLabel={t('files.fileActions')}
-        options={getOptions()}
+        options={[
+          ...copyActions,
+          ...(providerUrl() ? [providerAction] : []),
+          ...(props.canToggleSource ? [sourceAction] : []),
+        ]}
         primaryAction={{
           label: t('files.copy'),
           ariaLabel: t('diff.copyPath'),
           icon: <Copy />,
-          onSelect: pathAction().onSelect,
+          onSelect: pathAction.onSelect,
         }}
         openOnHover
         feedback={

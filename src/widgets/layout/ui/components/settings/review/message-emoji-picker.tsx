@@ -1,4 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { Popup } from '@/shared/ui/popup/ui';
@@ -61,16 +62,18 @@ export const ReviewMessageEmojiPicker = withPropsViewModel(
           className="left-0 w-64 max-w-[calc(100vw-5rem)] p-3"
         >
           <div class="grid grid-cols-6 gap-1">
-            {choices.map((emoji) => (
-              <button
-                type="button"
-                class="glass-control aspect-square rounded-md text-base aria-pressed:bg-[var(--glass-selected)]"
-                aria-pressed={emoji === model.payload.value}
-                onClick={() => model.select(emoji)}
-              >
-                {emoji}
-              </button>
-            ))}
+            <For each={choices}>
+              {(emoji) => (
+                <button
+                  type="button"
+                  class="glass-control aspect-square rounded-md text-base aria-pressed:bg-[var(--glass-selected)]"
+                  aria-pressed={emoji === model.payload.value}
+                  onClick={() => model.select(emoji)}
+                >
+                  {emoji}
+                </button>
+              )}
+            </For>
           </div>
           <form
             class="mt-2 flex items-center gap-2"

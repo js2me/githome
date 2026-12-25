@@ -13,6 +13,11 @@ import { TagPreviewDialog } from './components/tag-preview-dialog';
 import { TagsTable } from './components/tags-table';
 import { VersionEntry } from './components/version-entry';
 
+const sections = [
+  ['tags', 'versions.tags'],
+  ['releases', 'versions.releases'],
+] as const;
+
 const control =
   'inline-flex min-h-9 items-center rounded-lg border border-[var(--glass-border)] px-3 py-1.5 font-medium text-sm hover:bg-[var(--glass-hover)] disabled:opacity-50';
 export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
@@ -37,16 +42,7 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
         <RadioToggle
           label={t('versions.title')}
           value={model.section}
-          options={[
-            {
-              value: 'tags',
-              label: t('versions.tags'),
-            },
-            {
-              value: 'releases',
-              label: t('versions.releases'),
-            },
-          ]}
+          options={sections}
           onChange={model.openSection}
         />
         {model.canCreate && (

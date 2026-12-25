@@ -1,4 +1,4 @@
-import { createMemo, Show } from 'solid-js';
+import { createMemo, For, Show } from 'solid-js';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import type { PipelineDetailsDialogVM } from '../../../model/details-dialog';
@@ -72,9 +72,13 @@ export const PipelineJobsPanel = ({
                 onChange={(event) => model.setJobStatus(event.target.value)}
               >
                 <option value="">{t('pipelines.allStatuses')}</option>
-                {model.jobStatuses.map((status) => (
-                  <option value={status}>{pipelineStatusLabel(status)}</option>
-                ))}
+                <For each={model.jobStatuses}>
+                  {(status) => (
+                    <option value={status}>
+                      {pipelineStatusLabel(status)}
+                    </option>
+                  )}
+                </For>
               </select>
             )}
             <span role="status" class="text-fg-muted text-xs">

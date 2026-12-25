@@ -1,7 +1,15 @@
-import { createMemo } from 'solid-js';
+import { createMemo, For } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
+import { DAY, HISTOGRAM_LIMITS, HOUR } from '../../../model/dashboard';
 import { formatNumber } from '../../../model/format';
 import type { AnalyticsDashboardVM } from '../../../model/vm';
+
+const ranges = [0, ...HISTOGRAM_LIMITS].map((start, index) => ({
+  start,
+  end: HISTOGRAM_LIMITS[index],
+  index,
+}));
+
 export const AnalyticsMergeTime = ({
   model,
 }: {
@@ -23,13 +31,13 @@ export const AnalyticsMergeTime = ({
         unitDisplay: 'narrow',
       }),
   );
-  const labels = () => [
-    `< ${hour().format(1)}`,
-    `${hour().format(1)} – ${day().format(1)}`,
-    day().formatRange(1, 3),
-    day().formatRange(3, 7),
-    `≥ ${day().format(7)}`,
-  ];
+  function rangeLabel(start: number, end?: number) {
+    if (end === undefined) return `≥ ${day().format(start / DAY)}`;
+    if (start === 0) return `< ${hour().format(end / HOUR)}`;
+    if (start < DAY)
+      return `${hour().format(start / HOUR)} – ${day().format(end / DAY)}`;
+    return day().formatRange(start / DAY, end / DAY);
+  }
   return (
     <section class="analytics-panel">
       <div class="analytics-panel-head">
@@ -43,19 +51,21 @@ export const AnalyticsMergeTime = ({
           class="analytics-histogram"
           aria-label={t('analytics.mergeTimeDistribution')}
         >
-          {labels().map((label, index) => (
-            <li>
-              <span>{label}</span>
-              <span class="analytics-track">
-                <i
-                  style={{
-                    width: `${(model.summary.histogram[index] / Math.max(1, ...model.summary.histogram)) * 100}%`,
-                  }}
-                />
-              </span>
-              <strong>{formatNumber(model.summary.histogram[index])}</strong>
-            </li>
-          ))}
+          <For each={ranges}>
+            {({ start, end, index }) => (
+              <li>
+                <span>{rangeLabel(start, end)}</span>
+                <span class="analytics-track">
+                  <i
+                    style={{
+                      width: `${(model.summary.histogram[index] / Math.max(1, ...model.summary.histogram)) * 100}%`,
+                    }}
+                  />
+                </span>
+                <strong>{formatNumber(model.summary.histogram[index])}</strong>
+              </li>
+            )}
+          </For>
         </ul>
       ) : (
         <p class="analytics-empty">{t('analytics.noMergeTimes')}</p>

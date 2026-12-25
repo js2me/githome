@@ -1,4 +1,4 @@
-import { createUniqueId, Show } from 'solid-js';
+import { createUniqueId, For, Show } from 'solid-js';
 import {
   type CiSource,
   sources,
@@ -44,11 +44,13 @@ export const CiEditor = ({ model }: { model: RepositoryNotificationsVM }) => {
                     editor.setSource(e.currentTarget.value as CiSource)
                   }
                 >
-                  {sources.map((source) => (
-                    <option value={source}>
-                      {t(`notifications.source.${source}`)}
-                    </option>
-                  ))}
+                  <For each={sources}>
+                    {(source) => (
+                      <option value={source}>
+                        {t(`notifications.source.${source}`)}
+                      </option>
+                    )}
+                  </For>
                 </select>
               </label>
               {editor.needsRef && (
@@ -114,17 +116,19 @@ export const CiEditor = ({ model }: { model: RepositoryNotificationsVM }) => {
             </div>
             <fieldset class="flex flex-wrap gap-x-5 gap-y-1">
               <legend class="sr-only">{t('notifications.events')}</legend>
-              {editor.options.map((event) => (
-                <label class="flex min-h-9 cursor-pointer items-center gap-2">
-                  <input
-                    class="size-4 shrink-0 accent-brand"
-                    type="checkbox"
-                    checked={editor.events.includes(event)}
-                    onChange={() => editor.toggle(event)}
-                  />
-                  {t(`notifications.ci.${event}`)}
-                </label>
-              ))}
+              <For each={editor.options}>
+                {(event) => (
+                  <label class="flex min-h-9 cursor-pointer items-center gap-2">
+                    <input
+                      class="size-4 shrink-0 accent-brand"
+                      type="checkbox"
+                      checked={editor.events.includes(event)}
+                      onChange={() => editor.toggle(event)}
+                    />
+                    {t(`notifications.ci.${event}`)}
+                  </label>
+                )}
+              </For>
             </fieldset>
             <div class="flex flex-wrap justify-end gap-2">
               <button

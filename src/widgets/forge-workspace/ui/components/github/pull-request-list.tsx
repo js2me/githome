@@ -41,11 +41,9 @@ export const GithubPullRequestList = ({
         <div class="flex flex-wrap items-center justify-between gap-3 border-[var(--glass-border)] border-b p-3 sm:p-4">
           <ForgeTabs
             label={t('review.mergeRequestFilters')}
-            tabs={filters.map(([id, key]) => ({
-              label: t(key),
-              active: id === model.filter,
-              onSelect: () => model.setFilter(id),
-            }))}
+            tabs={filters}
+            value={model.filter}
+            onSelect={model.setFilter}
           />
           <form
             role="search"

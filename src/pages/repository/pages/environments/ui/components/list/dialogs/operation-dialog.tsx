@@ -1,3 +1,4 @@
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import type { ElementEvent } from '@/shared/lib/solid/dom';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
@@ -8,6 +9,14 @@ import type {
   EnvironmentsPageVM,
 } from '../../../../model/list/environments-page';
 import { environmentButton, environmentInput, environmentLink } from '../style';
+
+const tiers = [
+  'production',
+  'staging',
+  'testing',
+  'development',
+  'other',
+] as const;
 
 const yaml = `deploy_review:
   stage: deploy
@@ -109,15 +118,7 @@ export const OperationDialog = (props: {
               {t('environments.tier')}
               <select value="" name="tier" class={environmentInput}>
                 <option value="">{t('environments.inferTier')}</option>
-                {[
-                  'production',
-                  'staging',
-                  'testing',
-                  'development',
-                  'other',
-                ].map((tier) => (
-                  <option>{tier}</option>
-                ))}
+                <For each={tiers}>{(tier) => <option>{tier}</option>}</For>
               </select>
             </label>
           </div>

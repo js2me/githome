@@ -1,4 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { PersonPlus } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
@@ -13,9 +14,12 @@ export const TeamPanel = withPropsViewModel(TeamPanelVM, (props) => {
     <section class="space-y-4" aria-label={t('team.title')}>
       <div class="flex flex-wrap gap-2">
         <div class="flex flex-wrap gap-2">
-          {filters
-            .filter((item) => item !== 'invitation' || model.access >= 40)
-            .map((item) => (
+          <For
+            each={filters.filter(
+              (item) => item !== 'invitation' || model.access >= 40,
+            )}
+          >
+            {(item) => (
               <button
                 type="button"
                 class={`${model.filter === item ? 'glass-primary' : 'glass-control'} rounded-lg px-3 py-2 text-sm`}
@@ -24,7 +28,8 @@ export const TeamPanel = withPropsViewModel(TeamPanelVM, (props) => {
               >
                 {t(filterLabel[item])}
               </button>
-            ))}
+            )}
+          </For>
         </div>
         {(model.upstreamLink || model.access >= 40) && (
           <div class="ms-auto flex max-w-full gap-2 text-sm">
@@ -68,9 +73,9 @@ export const TeamPanel = withPropsViewModel(TeamPanelVM, (props) => {
           onChange={(event) => model.setRole(event.currentTarget.value)}
         >
           <option value="">{t('team.allRoles')}</option>
-          {model.roles.map((level) => (
-            <option value={level}>{roleName(level)}</option>
-          ))}
+          <For each={model.roles}>
+            {(level) => <option value={level}>{roleName(level)}</option>}
+          </For>
         </select>
         <select
           class="glass-input rounded-lg px-3 py-2"

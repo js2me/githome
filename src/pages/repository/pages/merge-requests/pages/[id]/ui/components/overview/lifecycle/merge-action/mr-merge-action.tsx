@@ -1,4 +1,4 @@
-import { createMemo, createUniqueId, Show } from 'solid-js';
+import { createMemo, createUniqueId, For, Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { CodeMerge, TriangleExclamation } from '@/shared/lib/solid/icons';
@@ -63,11 +63,13 @@ export const MrMergeAction = ({ model }: { model: MergeRequestDetailVM }) => {
                       aria-hidden="true"
                     />
                     <span class="mr-merge-action__labels" aria-hidden="true">
-                      {mergingLabels.map((label) => (
-                        <span data-current={label === merge.mergingLabel}>
-                          {t(label)}
-                        </span>
-                      ))}
+                      <For each={mergingLabels}>
+                        {(label) => (
+                          <span data-current={label === merge.mergingLabel}>
+                            {t(label)}
+                          </span>
+                        )}
+                      </For>
                     </span>
                   </>
                 ) : (

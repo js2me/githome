@@ -42,12 +42,19 @@ export function overlaps(name: string, rules: Rule[]) {
     (rule) => rule.name.includes('*') && matchesRefPattern(name, rule.name),
   );
 }
-const fields = ['merge_access_levels', 'push_access_levels'] as const;
-export type Field = (typeof fields)[number];
+export const accessFields = [
+  'merge_access_levels',
+  'push_access_levels',
+] as const;
+export const accessLabels = {
+  merge_access_levels: 'protection.merge',
+  push_access_levels: 'protection.push',
+} as const;
+export type Field = (typeof accessFields)[number];
 export function samePermissions(a: Rule, b: Rule) {
   return (
     a.allow_force_push === b.allow_force_push &&
-    fields.every(
+    accessFields.every(
       (field) =>
         a[field].length === b[field].length &&
         a[field].every((x) => has(b[field], x)),
@@ -59,7 +66,7 @@ export function ruleBody(draft: Rule, original?: Rule) {
   if (!original) body.name = draft.name;
   if (original?.allow_force_push !== draft.allow_force_push)
     body.allow_force_push = draft.allow_force_push;
-  for (const field of fields) {
+  for (const field of accessFields) {
     const kind = field === 'merge_access_levels' ? 'merge' : 'push';
     const previous = original?.[field] ?? [];
     const levels = draft[field];

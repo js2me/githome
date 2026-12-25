@@ -1,4 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { For, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { userProfileHref } from '@/shared/lib/navigation/user-profile';
 import { Calendar, ChartColumn } from '@/shared/lib/solid/icons';
@@ -20,10 +21,6 @@ export const AnalyticsDashboard = withPropsViewModel(
   ({ model }) => {
     const hasConnection = () =>
       Boolean(model.globals.stores.settings.activeConnection);
-    const profileHref = userProfileHref(
-      model.globals.stores.settings.activeId ?? undefined,
-      model.analytics.user,
-    );
     const showAuthors = () => !model.isUserAnalytics && !model.author;
     return (
       <section
@@ -40,14 +37,22 @@ export const AnalyticsDashboard = withPropsViewModel(
               <ChartColumn className="size-5" aria-hidden="true" />
               {t('analytics.userAnalytics')}
             </h1>
-            {model.analytics.user && profileHref && (
-              <Link
-                href={profileHref}
-                className="text-fg-link text-sm hover:underline"
-              >
-                {model.analytics.user.name} (@{model.analytics.user.username})
-              </Link>
-            )}
+            <Show
+              when={userProfileHref(
+                model.globals.stores.settings.activeId ?? undefined,
+                model.analytics.user,
+              )}
+            >
+              {(href) => (
+                <Link
+                  href={href()}
+                  className="text-fg-link text-sm hover:underline"
+                >
+                  {model.analytics.user?.name} (@
+                  {model.analytics.user?.username})
+                </Link>
+              )}
+            </Show>
           </header>
         )}
         <div class="analytics-period">
@@ -56,19 +61,21 @@ export const AnalyticsDashboard = withPropsViewModel(
             role="group"
             aria-label={t('analytics.period')}
           >
-            {PERIODS.map((period) => (
-              <button
-                type="button"
-                title={t(PERIOD_KEYS[period])}
-                aria-label={t(PERIOD_KEYS[period])}
-                aria-pressed={model.period === period}
-                onClick={() => model.setPeriod(period)}
-              >
-                {t('analytics.daysShort', {
-                  days: formatNumber(period),
-                })}
-              </button>
-            ))}
+            <For each={PERIODS}>
+              {(period) => (
+                <button
+                  type="button"
+                  title={t(PERIOD_KEYS[period])}
+                  aria-label={t(PERIOD_KEYS[period])}
+                  aria-pressed={model.period === period}
+                  onClick={() => model.setPeriod(period)}
+                >
+                  {t('analytics.daysShort', {
+                    days: formatNumber(period),
+                  })}
+                </button>
+              )}
+            </For>
           </div>
           <span>
             <Calendar aria-hidden="true" />

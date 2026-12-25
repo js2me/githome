@@ -5,28 +5,24 @@ import { HomeProjectExplorer } from '@/shared/ui/home-dashboard/ui/components/pr
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import type { GithubNavigation } from '../../../../model/github/navigation/inbox';
 
+const tabs = [
+  { id: 'all', labelKey: 'forge.repositories' },
+  { id: 'personal', labelKey: 'home.personal' },
+] as const;
+
 const avatarClass = 'size-6 shrink-0 rounded-md object-cover';
 export const GithubRepositories = ({ model }: { model: GithubNavigation }) => {
-  const tabs = () => [
-    {
-      id: 'all',
-      label: `${t('forge.repositories')} · ${model.loadedRepositories.length}`,
-    },
-    ...(model.account.data?.username
-      ? [
-          {
-            id: 'personal',
-            label: `${t('home.personal')} · ${model.personalRepositories.length}`,
-          },
-        ]
-      : []),
-  ];
   return (
     <HomeProjectExplorer
       title={t('forge.repositories')}
       categoryLabel={t('home.projectCategory')}
       category={model.repositoryCategory}
-      tabs={tabs()}
+      tabs={model.account.data?.username ? tabs : tabs.slice(0, 1)}
+      tabCount={(id) =>
+        id === 'personal'
+          ? model.personalRepositories.length
+          : model.loadedRepositories.length
+      }
       onCategoryChange={model.setRepositoryCategory}
       filterLabel={t('forge.filterRepositories')}
       filter={model.repositoryFilter}
@@ -92,17 +88,13 @@ export const GithubRepositories = ({ model }: { model: GithubNavigation }) => {
             ),
           actions: [
             {
-              label: t('forge.pullRequestsFor', {
-                repository: path,
-              }),
+              labelKey: 'forge.pullRequestsFor',
               icon: <CodePullRequest className="size-4" aria-hidden="true" />,
               href: model.parent.resourceHref(id, null),
               open: () => model.parent.openGithubResource(id, null),
             },
             {
-              label: t('forge.filesFor', {
-                repository: path,
-              }),
+              labelKey: 'forge.filesFor',
               icon: <Code className="size-4" aria-hidden="true" />,
               href: model.parent.resourceHref(id, null, 'files'),
               open: () => model.parent.openGithubResource(id, null, 'files'),

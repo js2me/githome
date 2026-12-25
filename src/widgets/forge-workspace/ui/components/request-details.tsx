@@ -9,6 +9,12 @@ import { BitbucketChanges } from './bitbucket/changes';
 import { ForgeQueryStatus } from './query-status';
 import { ForgeRequestDiscussion } from './request-discussion';
 import { ForgeTabs } from './tabs';
+
+const tabs = [
+  [false, 'workbench.overview'],
+  [true, 'review.changes'],
+] as const;
+
 export const ForgeRequestDetails = ({ model }: { model: ForgeWorkspaceVM }) => {
   const webUrl = createMemo(
     () => model.pullRequest.data && parseWebUrl(model.pullRequest.data.webUrl),
@@ -39,18 +45,9 @@ export const ForgeRequestDetails = ({ model }: { model: ForgeWorkspaceVM }) => {
               />
               <ForgeTabs
                 label={t('forge.pullRequests')}
-                tabs={[
-                  {
-                    label: t('workbench.overview'),
-                    active: !model.showChanges,
-                    onSelect: () => model.setChangesView(false),
-                  },
-                  {
-                    label: t('review.changes'),
-                    active: model.showChanges,
-                    onSelect: () => model.setChangesView(true),
-                  },
-                ]}
+                tabs={tabs}
+                value={model.showChanges}
+                onSelect={model.setChangesView}
               />
             </div>
           )}

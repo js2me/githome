@@ -2848,8 +2848,12 @@ try {
     return ids.length === expected.length && expected.every(id => ids.includes(id));
   }, { timeout: 5000 }, iids);
 
-  await page.click('main [data-mr-list-filter="mine"]');
+  const mineFilter = await page.waitForSelector('main [data-mr-list-filter="mine"]');
+  await mineFilter.focus();
+  await page.keyboard.press('Enter');
   await waitForRows([11, 12, 13]);
+  check('switching MR filters keeps keyboard focus on the selected button',
+    await mineFilter.evaluate(button => document.activeElement === button && button.getAttribute('aria-pressed') === 'true'));
   check('Мои shows only authored MRs across all states', true);
 
   await page.type(search, 'release notes');

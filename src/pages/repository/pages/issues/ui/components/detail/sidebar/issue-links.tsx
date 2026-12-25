@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
+import { createMemo, For } from 'solid-js';
 import {
   addIssueLink,
   removeIssueLink,
@@ -72,9 +72,11 @@ export const IssueLinks = withPropsViewModel(IssueLinksVM, (props) => {
                 model.setType(event.target.value as IssueLinkType)
               }
             >
-              {linkTypes.map((value) => (
-                <option value={value}>{t(`issues.link.${value}`)}</option>
-              ))}
+              <For each={linkTypes}>
+                {(value) => (
+                  <option value={value}>{t(`issues.link.${value}`)}</option>
+                )}
+              </For>
             </select>
           </label>
           <div class="flex gap-2">

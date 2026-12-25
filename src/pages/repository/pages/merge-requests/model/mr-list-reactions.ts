@@ -1,3 +1,4 @@
+import { computed } from 'mobx';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
 import { createMergeRequestReactionsQuery } from '@/shared/api/gitlab/queries/merge-requests/reactions';
 import { VM } from '@/shared/lib/view-models/vm';
@@ -17,6 +18,7 @@ export class MrListReactionsVM extends VM<{
     queryOptions: { refetchInterval: false, staleTime: 20_000 },
   });
 
+  @computed
   get counts() {
     const awards = this.reactions.data;
     if (!awards) {

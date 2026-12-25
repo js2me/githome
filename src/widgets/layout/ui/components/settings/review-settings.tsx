@@ -1,3 +1,4 @@
+import { For } from 'solid-js';
 import { diffEngineOptions } from '@/shared/lib/diff/engines/options';
 import {
   getDiffEngine,
@@ -32,9 +33,9 @@ export const ReviewSettings = ({ model }: { model: AppSettings }) => {
           value={getDiffEngine()}
           onChange={(event) => setDiffEngine(event.target.value)}
         >
-          {diffEngineOptions.map(({ id, label }) => (
-            <option value={id}>{t(label)}</option>
-          ))}
+          <For each={diffEngineOptions}>
+            {({ id, label }) => <option value={id}>{t(label)}</option>}
+          </For>
         </select>
       </label>
       <label class="glass-panel flex items-center justify-between gap-3 rounded-xl px-4 py-4">

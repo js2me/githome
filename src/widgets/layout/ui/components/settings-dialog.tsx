@@ -1,3 +1,4 @@
+import { For } from 'solid-js';
 import { NotificationSettings } from '@/features/notifications/settings/ui';
 import { cn } from '@/shared/lib/cn';
 import {
@@ -28,6 +29,11 @@ import { CloneDirectorySetting } from './settings/clone-directory-setting';
 import { CodexCliSetting } from './settings/codex-cli-setting';
 import { ReviewSettings } from './settings/review-settings';
 import { SystemLinksSetting } from './settings/system-links-setting';
+
+const sidebarSides = [
+  ['left', 'settings.sidebarLeft'],
+  ['right', 'settings.sidebarRight'],
+] as const;
 
 const sections = [
   {
@@ -122,19 +128,19 @@ export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
               aria-label={t('settings.settingsSections')}
               class="grid max-h-[42%] shrink-0 grid-cols-2 gap-1 overflow-y-auto border-border-default border-b bg-[var(--glass-control)] p-2 sm:flex sm:max-h-full sm:w-48 sm:flex-col sm:border-r sm:border-b-0 sm:p-3 min-[430px]:grid-cols-3"
             >
-              {sections
-                .filter(
-                  ({ id }) =>
-                    id !== 'localCopies' ||
-                    model.appSettings.cloneDirectory.available,
-                )
-                .filter(
-                  ({ id }) =>
-                    id !== 'integrations' ||
-                    model.appSettings.codex.available ||
-                    model.appSettings.agentProxy.available,
-                )
-                .map(({ id, labelKey, Icon }) => (
+              <For
+                each={sections.filter(({ id }) => {
+                  if (id === 'localCopies')
+                    return model.appSettings.cloneDirectory.available;
+                  if (id === 'integrations')
+                    return (
+                      model.appSettings.codex.available ||
+                      model.appSettings.agentProxy.available
+                    );
+                  return true;
+                })}
+              >
+                {({ id, labelKey, Icon }) => (
                   <button
                     type="button"
                     aria-current={
@@ -154,7 +160,8 @@ export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
                     />
                     {t(labelKey)}
                   </button>
-                ))}
+                )}
+              </For>
             </nav>
 
             <div class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-7">
@@ -167,11 +174,13 @@ export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
                       value={getLanguage()}
                       onChange={(event) => setLanguage(event.target.value)}
                     >
-                      {Object.entries(languages).map(([id, name]) => (
-                        <option value={id} lang={id}>
-                          {name}
-                        </option>
-                      ))}
+                      <For each={Object.entries(languages)}>
+                        {([id, name]) => (
+                          <option value={id} lang={id}>
+                            {name}
+                          </option>
+                        )}
+                      </For>
                     </select>
                   </label>
                   {model.appSettings.mobileSidebarSide && (
@@ -182,16 +191,7 @@ export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
                       <RadioToggle
                         label={t('settings.projectSidebar')}
                         value={model.appSettings.mobileSidebarSide}
-                        options={[
-                          {
-                            value: 'left',
-                            label: t('settings.sidebarLeft'),
-                          },
-                          {
-                            value: 'right',
-                            label: t('settings.sidebarRight'),
-                          },
-                        ]}
+                        options={sidebarSides}
                         onChange={model.appSettings.setMobileSidebarSide}
                       />
                     </div>
@@ -207,8 +207,8 @@ export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
                     role="group"
                     aria-label={t('settings.theme')}
                   >
-                    {model.appSettings.themeOptions.map(
-                      ({ id, labelKey, Icon }) => (
+                    <For each={model.appSettings.themeOptions}>
+                      {({ id, labelKey, Icon }) => (
                         <button
                           type="button"
                           aria-pressed={model.appSettings.activeTheme === id}
@@ -228,8 +228,8 @@ export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
                           />
                           {t(labelKey)}
                         </button>
-                      ),
-                    )}
+                      )}
+                    </For>
                   </div>
                   <SystemLinksSetting model={model.appSettings} />
                 </section>
@@ -253,9 +253,11 @@ export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
                           model.appSettings.setCodeFont(event.target.value)
                         }
                       >
-                        {codeFonts.map(({ id, label }) => (
-                          <option value={id}>{label}</option>
-                        ))}
+                        <For each={codeFonts}>
+                          {({ id, label }) => (
+                            <option value={id}>{label}</option>
+                          )}
+                        </For>
                       </select>
                     </label>
                     <label class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 font-semibold text-sm">
@@ -270,9 +272,9 @@ export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
                           if (size) model.appSettings.setCodeFontSize(size);
                         }}
                       >
-                        {codeFontSizes.map((size) => (
-                          <option value={size}>{size} px</option>
-                        ))}
+                        <For each={codeFontSizes}>
+                          {(size) => <option value={size}>{size} px</option>}
+                        </For>
                       </select>
                     </label>
                     <label class="flex items-center justify-between gap-3 px-4 py-4">
@@ -297,27 +299,29 @@ export const SettingsDialog = ({ model }: { model: LayoutVM }) => {
                         }
                       />
                     </label>
-                    {codeColorModes.map(({ mode, labelKey }) => (
-                      <label class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 font-semibold text-sm">
-                        {t(labelKey)}
-                        <select
-                          class="glass-input rounded-lg px-2.5 py-1.5 text-sm"
-                          value={model.appSettings.getCodeSyntaxTheme(mode)}
-                          onChange={(event) =>
-                            model.appSettings.setCodeSyntaxTheme(
-                              mode,
-                              event.target.value,
-                            )
-                          }
-                        >
-                          {codeSyntaxThemeSettings[mode].options.map(
-                            ({ id, label: themeLabel }) => (
-                              <option value={id}>{themeLabel}</option>
-                            ),
-                          )}
-                        </select>
-                      </label>
-                    ))}
+                    <For each={codeColorModes}>
+                      {({ mode, labelKey }) => (
+                        <label class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 font-semibold text-sm">
+                          {t(labelKey)}
+                          <select
+                            class="glass-input rounded-lg px-2.5 py-1.5 text-sm"
+                            value={model.appSettings.getCodeSyntaxTheme(mode)}
+                            onChange={(event) =>
+                              model.appSettings.setCodeSyntaxTheme(
+                                mode,
+                                event.target.value,
+                              )
+                            }
+                          >
+                            <For each={codeSyntaxThemeSettings[mode].options}>
+                              {({ id, label: themeLabel }) => (
+                                <option value={id}>{themeLabel}</option>
+                              )}
+                            </For>
+                          </select>
+                        </label>
+                      )}
+                    </For>
                   </div>
                 </section>
               )}

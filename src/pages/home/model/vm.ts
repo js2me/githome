@@ -18,11 +18,9 @@ import type { ActivityEntry } from './activity/calendar';
 import { ActivityPanelModel } from './activity/panel';
 import { createHomeActivityQuery } from './activity/query';
 import { readActivitySnapshot } from './activity/snapshot';
-import {
-  GitlabProjectsList,
-  type ProjectListTab,
-} from './gitlab-projects-list';
+import { GitlabProjectsList } from './gitlab-projects-list';
 import { InboxCommandModel } from './inbox-command';
+import type { ProjectListTab } from './project-list-tab';
 
 export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
   readonly gitlabProjectsList: GitlabProjectsList;
@@ -166,11 +164,6 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
   @computed
   get isConfigured() {
     return this.globals.stores.settings.isConfigured;
-  }
-
-  @computed
-  get tabs() {
-    return this.gitlabProjectsList.tabs;
   }
 
   @computed

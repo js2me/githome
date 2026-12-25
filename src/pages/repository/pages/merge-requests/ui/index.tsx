@@ -1,5 +1,5 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -50,39 +50,41 @@ export const MergeRequestsPage = withViewModel(
                     role="group"
                     aria-label={t('review.mergeRequestFilters')}
                   >
-                    {MR_FILTERS.map((filter) => {
-                      const active = mrList.activeFilter.id === filter.id;
-                      const count = mrList.getFilterCount(filter.id);
-                      return (
+                    <For each={MR_FILTERS}>
+                      {({ id, labelKey }) => (
                         <button
                           class={cn(
                             'min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-2 font-semibold text-sm transition-colors focus-visible:-outline-offset-2 sm:min-h-0 sm:px-3',
-                            active
+                            mrList.activeFilter.id === id
                               ? 'bg-[var(--glass-selected)] text-[var(--glass-accent)]'
                               : 'text-fg-muted hover:bg-[var(--glass-hover)] hover:text-fg-default',
                           )}
                           type="button"
-                          data-mr-list-filter={filter.id}
-                          aria-pressed={active}
+                          data-mr-list-filter={id}
+                          aria-pressed={mrList.activeFilter.id === id}
                           ref={(element) =>
                             bindElement(element, () =>
-                              active ? mrList.swipe.revealFilter : undefined,
+                              mrList.activeFilter.id === id
+                                ? mrList.swipe.revealFilter
+                                : undefined,
                             )
                           }
-                          onClick={() => mrList.setFilter(filter.id)}
+                          onClick={() => mrList.setFilter(id)}
                         >
-                          {t(filter.labelKey)}
-                          {count != null && (
-                            <span
-                              data-mr-list-count
-                              class="ml-1.5 rounded-md bg-[var(--glass-control)] px-1.5 py-0.5 text-xs tabular-nums"
-                            >
-                              {count}
-                            </span>
-                          )}
+                          {t(labelKey)}
+                          <Show when={mrList.getFilterCount(id)?.toString()}>
+                            {(count) => (
+                              <span
+                                data-mr-list-count
+                                class="ml-1.5 rounded-md bg-[var(--glass-control)] px-1.5 py-0.5 text-xs tabular-nums"
+                              >
+                                {count()}
+                              </span>
+                            )}
+                          </Show>
                         </button>
-                      );
-                    })}
+                      )}
+                    </For>
                   </div>
                   <div class="flex w-full flex-col items-start gap-2 sm:w-auto sm:flex-row">
                     <form

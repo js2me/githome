@@ -8,6 +8,15 @@ export const GithubRepositoryNavigation = ({
 }: {
   model: GithubRepositoryModel;
 }) => {
+  const sections = [
+    [
+      'pulls',
+      'forge.pullRequests',
+      CodePullRequest,
+      () => model.setView('pulls'),
+    ],
+    ['files', 'common.files', Code, () => model.setView('files')],
+  ] as const;
   return (
     <Show when={model.scope?.repository} keyed>
       {(repository) => {
@@ -25,22 +34,15 @@ export const GithubRepositoryNavigation = ({
               </span>
             </nav>
             <WorkbenchProjectSidebar
-              sections={[
-                {
-                  label: t('forge.pullRequests'),
-                  icon: CodePullRequest,
-                  current: !model.isFiles,
-                  href: model.parent.resourceHref(repository, null),
-                  open: () => model.setView('pulls'),
-                },
-                {
-                  label: t('common.files'),
-                  icon: Code,
-                  current: model.isFiles,
-                  href: model.parent.resourceHref(repository, null, 'files'),
-                  open: () => model.setView('files'),
-                },
-              ]}
+              sections={sections}
+              isCurrent={(id) => model.isFiles === (id === 'files')}
+              hrefFor={(id) =>
+                model.parent.resourceHref(
+                  repository,
+                  null,
+                  id === 'files' ? 'files' : undefined,
+                )
+              }
             />
           </>
         );

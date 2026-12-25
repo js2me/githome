@@ -1,9 +1,16 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createUniqueId } from 'solid-js';
+import { createUniqueId, For } from 'solid-js';
 import type { IssueFilters } from '@/shared/api/gitlab/endpoints/issues/contracts';
 import { t } from '@/shared/lib/i18n';
 import { Magnifier, Plus, Sliders } from '@/shared/lib/solid/icons';
 import { IssueListFiltersVM } from '../../model/list/issue-list-filters';
+
+const filterFields = [
+  ['labels', 'issues.labels'],
+  ['assignee_username', 'review.assignee'],
+  ['author_username', 'issues.author'],
+  ['milestone', 'issues.milestone'],
+] as const;
 
 const orderFields: IssueFilters['order_by'][] = [
   'created_at',
@@ -89,28 +96,23 @@ export const IssueListFilters = withPropsViewModel(
                 : 'hidden'
             }
           >
-            {(
-              [
-                ['labels', 'issues.labels'],
-                ['assignee_username', 'review.assignee'],
-                ['author_username', 'issues.author'],
-                ['milestone', 'issues.milestone'],
-              ] as const
-            ).map(([field, label]) => (
-              <label class="issue-field">
-                {t(label)}
-                <input
-                  class="glass-input issue-input"
-                  value={model.draft[field] ?? ''}
-                  onInput={(event) =>
-                    model.setDraft({
-                      ...model.draft,
-                      [field]: event.target.value,
-                    })
-                  }
-                />
-              </label>
-            ))}
+            <For each={filterFields}>
+              {([field, label]) => (
+                <label class="issue-field">
+                  {t(label)}
+                  <input
+                    class="glass-input issue-input"
+                    value={model.draft[field] ?? ''}
+                    onInput={(event) =>
+                      model.setDraft({
+                        ...model.draft,
+                        [field]: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+              )}
+            </For>
             <label class="issue-field">
               {t('issues.orderBy')}
               <select
@@ -123,9 +125,11 @@ export const IssueListFilters = withPropsViewModel(
                   })
                 }
               >
-                {orderFields.map((value) => (
-                  <option value={value}>{t(`issues.order.${value}`)}</option>
-                ))}
+                <For each={orderFields}>
+                  {(value) => (
+                    <option value={value}>{t(`issues.order.${value}`)}</option>
+                  )}
+                </For>
               </select>
             </label>
             <label class="issue-field">

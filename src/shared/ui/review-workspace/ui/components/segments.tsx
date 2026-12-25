@@ -1,16 +1,24 @@
-import type { JSX } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-export type ReviewPanel = 'description' | 'discussion' | 'commits' | 'chat';
+import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
+
+const panels = [
+  ['description', 'review.description'],
+  ['discussion', 'workbench.discussion'],
+  ['commits', 'workbench.commits'],
+  ['chat', 'ai.chat'],
+] as const;
+
+export type ReviewPanel = (typeof panels)[number][0];
+
 export function ReviewSegments(props: {
-  panels: ReadonlyArray<{
-    id: ReviewPanel;
-    label: string;
-    count: number | null;
-    unread?: boolean;
-    icon?: JSX.Element;
-  }>;
   current: ReviewPanel;
   onSelect: (id: ReviewPanel) => void;
+  discussionCount?: number | null;
+  hasUnreadDiscussion?: boolean;
+  commitCount: number | null;
+  hasChat: boolean;
+  chatBusy?: boolean;
 }) {
   return (
     <div
@@ -18,22 +26,36 @@ export function ReviewSegments(props: {
       role="group"
       aria-label={t('review.mergeRequestSections')}
     >
-      {props.panels.map(({ id, label, count, unread, icon }) => (
-        <button
-          type="button"
-          aria-pressed={props.current === id}
-          onClick={() => props.onSelect(id)}
-        >
-          {icon}
-          {label}
-          {count != null && <span class="text-fg-muted">{count}</span>}
-          {unread && (
-            <span class="mr-segment-unread">
-              <span class="sr-only">{t('review.unreadDiscussion')}</span>
-            </span>
-          )}
-        </button>
-      ))}
+      <For each={panels}>
+        {([id, label]) => (
+          <Show when={id !== 'chat' || props.hasChat}>
+            <button
+              type="button"
+              aria-pressed={props.current === id}
+              onClick={() => props.onSelect(id)}
+            >
+              {id === 'chat' && (
+                <AiAgentIcon
+                  className="size-3.5 shrink-0 text-accent-blue"
+                  active={props.chatBusy}
+                />
+              )}
+              {t(label)}
+              {id === 'discussion' && props.discussionCount != null && (
+                <span class="text-fg-muted">{props.discussionCount}</span>
+              )}
+              {id === 'commits' && props.commitCount != null && (
+                <span class="text-fg-muted">{props.commitCount}</span>
+              )}
+              {id === 'discussion' && props.hasUnreadDiscussion && (
+                <span class="mr-segment-unread">
+                  <span class="sr-only">{t('review.unreadDiscussion')}</span>
+                </span>
+              )}
+            </button>
+          </Show>
+        )}
+      </For>
     </div>
   );
 }

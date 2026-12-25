@@ -1,6 +1,5 @@
 import { children, type JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import type { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
 import type { MobileFilesPane } from '@/shared/ui/review-workspace/model/mobile-files-pane';
 import { ReviewWorkspaceFrame } from '@/shared/ui/review-workspace/ui';
@@ -88,39 +87,11 @@ export const RequestReview = (props: RequestReviewProps) => {
           header={props.header}
           panels={
             <ReviewSegments
-              panels={[
-                {
-                  id: 'description',
-                  label: t('review.description'),
-                  count: null,
-                },
-                {
-                  id: 'discussion',
-                  label: t('workbench.discussion'),
-                  count: props.discussionCount ?? null,
-                  unread: props.hasUnreadDiscussion,
-                },
-                {
-                  id: 'commits',
-                  label: t('workbench.commits'),
-                  count: props.commitCount,
-                },
-                ...(chat()
-                  ? [
-                      {
-                        id: 'chat' as const,
-                        label: t('ai.chat'),
-                        count: null,
-                        icon: (
-                          <AiAgentIcon
-                            className="size-3.5 shrink-0 text-accent-blue"
-                            active={props.chatBusy}
-                          />
-                        ),
-                      },
-                    ]
-                  : []),
-              ]}
+              discussionCount={props.discussionCount}
+              hasUnreadDiscussion={props.hasUnreadDiscussion}
+              commitCount={props.commitCount}
+              hasChat={Boolean(chat())}
+              chatBusy={props.chatBusy}
               current={props.panel}
               onSelect={props.onSelectPanel}
             />

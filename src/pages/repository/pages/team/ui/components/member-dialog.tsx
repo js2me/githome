@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createUniqueId } from 'solid-js';
+import { createUniqueId, For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { MemberDialogVM } from '../../model/member-dialog';
@@ -76,9 +76,9 @@ export const MemberDialog = withPropsViewModel(MemberDialogVM, (props) => {
                   model.setRole(Number(event.currentTarget.value))
                 }
               >
-                {model.roles.map((level) => (
-                  <option value={level}>{roleName(level)}</option>
-                ))}
+                <For each={model.roles}>
+                  {(level) => <option value={level}>{roleName(level)}</option>}
+                </For>
               </select>
             </label>
             <label class="grid gap-1.5">

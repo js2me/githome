@@ -7,6 +7,12 @@ import { HomeReviewPanel } from '@/shared/ui/home-dashboard/ui/components/review
 import { HomeReviewRow } from '@/shared/ui/home-dashboard/ui/components/review-row';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { GithubNavigation } from '../../../../model/github/navigation/inbox';
+
+const scopes = [
+  ['review', 'home.forMyReview'],
+  ['mine', 'review.mine'],
+] as const;
+
 export const GithubInbox = ({ model }: { model: GithubNavigation }) => {
   const rows = createMemo(
     () => model.inbox.data?.pages.flatMap(({ items }) => items) ?? [],
@@ -16,12 +22,9 @@ export const GithubInbox = ({ model }: { model: GithubNavigation }) => {
   return (
     <HomeReviewPanel
       title={t('forge.pullRequests')}
-      scopes={(['review', 'mine'] as const).map((mode) => ({
-        id: mode,
-        label: mode === 'review' ? t('home.forMyReview') : t('review.mine'),
-        active: mode === model.mode,
-        select: () => model.setMode(mode),
-      }))}
+      scopes={scopes}
+      scope={model.mode}
+      onScopeChange={model.setMode}
       loadMore={
         !error() && model.inbox.hasNextPage
           ? {

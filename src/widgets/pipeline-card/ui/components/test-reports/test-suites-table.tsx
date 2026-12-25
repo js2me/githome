@@ -1,3 +1,4 @@
+import { For } from 'solid-js';
 import type { GitLabTestSuiteSummary } from '@/shared/api/gitlab/endpoints/pipelines/tests/types';
 import { t } from '@/shared/lib/i18n';
 import {
@@ -21,33 +22,35 @@ export function TestSuitesTable(props: TestSuitesTableProps) {
         <thead>
           <tr>
             <th scope="col">{t('pipelines.testsJob')}</th>
-            {suiteMetrics.map(([key, label]) => (
-              <th
-                scope="col"
-                class="whitespace-nowrap text-end"
-                aria-sort={
-                  props.sort?.key === key
-                    ? props.sort.ascending
-                      ? 'ascending'
-                      : 'descending'
-                    : undefined
-                }
-              >
-                <button
-                  type="button"
-                  class="hover:underline"
-                  onClick={() => props.onSort(key)}
+            <For each={suiteMetrics}>
+              {([key, label]) => (
+                <th
+                  scope="col"
+                  class="whitespace-nowrap text-end"
+                  aria-sort={
+                    props.sort?.key === key
+                      ? props.sort.ascending
+                        ? 'ascending'
+                        : 'descending'
+                      : undefined
+                  }
                 >
-                  {t(label)}
-                  {props.sort?.key === key && (
-                    <span aria-hidden="true">
-                      {' '}
-                      {props.sort.ascending ? '↑' : '↓'}
-                    </span>
-                  )}
-                </button>
-              </th>
-            ))}
+                  <button
+                    type="button"
+                    class="hover:underline"
+                    onClick={() => props.onSort(key)}
+                  >
+                    {t(label)}
+                    {props.sort?.key === key && (
+                      <span aria-hidden="true">
+                        {' '}
+                        {props.sort.ascending ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </button>
+                </th>
+              )}
+            </For>
           </tr>
         </thead>
         <tbody>
@@ -67,13 +70,15 @@ export function TestSuitesTable(props: TestSuitesTableProps) {
                   </p>
                 )}
               </th>
-              {suiteMetrics.map(([key]) => (
-                <td class="whitespace-nowrap text-end tabular-nums">
-                  {key === 'total_time'
-                    ? formatTestDuration(suite[key])
-                    : suite[key]}
-                </td>
-              ))}
+              <For each={suiteMetrics}>
+                {([key]) => (
+                  <td class="whitespace-nowrap text-end tabular-nums">
+                    {key === 'total_time'
+                      ? formatTestDuration(suite[key])
+                      : suite[key]}
+                  </td>
+                )}
+              </For>
             </tr>
           ))}
         </tbody>

@@ -1,4 +1,4 @@
-import { createMemo, Show } from 'solid-js';
+import { createMemo, For, Show } from 'solid-js';
 import type { GitLabApprovalRule } from '@/shared/api/gitlab/data-contracts';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
@@ -41,18 +41,6 @@ export const ApprovalRuleFilter = ({ model }: { model: MrMetadataEditor }) => {
   const currentCount = createMemo(
     () => model.selectedRule && approvalCount(model.selectedRule),
   );
-  const options = () => [
-    {
-      id: '',
-      name: t('mrMetadata.allReviewers'),
-      count: null,
-    },
-    ...model.approvalRules.map((item) => ({
-      id: String(item.id),
-      name: item.name,
-      count: approvalCount(item),
-    })),
-  ];
 
   return (
     <>
@@ -141,54 +129,57 @@ export const ApprovalRuleFilter = ({ model }: { model: MrMetadataEditor }) => {
                     ]?.focus();
                 }}
               >
-                {options().map((item) => {
-                  const selected =
-                    item.id === String(model.selectedRule?.id ?? '');
-                  return (
-                    <li class="min-w-0">
-                      <button
-                        type="button"
-                        aria-pressed={selected}
-                        aria-label={
-                          item.count
-                            ? `${item.name} — ${item.count.full}`
-                            : undefined
-                        }
-                        class={cn(
-                          'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-[var(--glass-hover)]',
-                          selected &&
-                            'bg-[var(--glass-selected)] text-[var(--glass-accent)]',
-                        )}
-                        onClick={(event) => {
-                          model.selectRule(item.id);
-                          focusTrigger(event.currentTarget);
-                        }}
-                      >
-                        <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                          {item.name}
-                        </span>
-                        {item.count && (
+                <For each={[undefined, ...model.approvalRules]}>
+                  {(rule) => {
+                    const count = createMemo(() => rule && approvalCount(rule));
+                    return (
+                      <li class="min-w-0">
+                        <button
+                          type="button"
+                          aria-pressed={rule === model.selectedRule}
+                          aria-label={
+                            rule ? `${rule.name} — ${count()?.full}` : undefined
+                          }
+                          class={cn(
+                            'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-[var(--glass-hover)]',
+                            rule === model.selectedRule &&
+                              'bg-[var(--glass-selected)] text-[var(--glass-accent)]',
+                          )}
+                          onClick={(event) => {
+                            model.selectRule(String(rule?.id ?? ''));
+                            focusTrigger(event.currentTarget);
+                          }}
+                        >
+                          <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                            {rule?.name ?? t('mrMetadata.allReviewers')}
+                          </span>
+                          <Show when={count()}>
+                            {(progress) => (
+                              <span
+                                aria-hidden="true"
+                                class={cn(
+                                  badgeClass,
+                                  progress().met &&
+                                    'font-semibold text-[var(--glass-accent)]',
+                                )}
+                              >
+                                {progress().short}
+                              </span>
+                            )}
+                          </Show>
                           <span
                             aria-hidden="true"
-                            class={cn(
-                              badgeClass,
-                              item.count.met &&
-                                'font-semibold text-[var(--glass-accent)]',
-                            )}
+                            class="grid size-3.5 shrink-0 place-items-center"
                           >
-                            {item.count.short}
+                            {rule === model.selectedRule && (
+                              <Check className="size-3.5" />
+                            )}
                           </span>
-                        )}
-                        <span
-                          aria-hidden="true"
-                          class="grid size-3.5 shrink-0 place-items-center"
-                        >
-                          {selected && <Check className="size-3.5" />}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
+                        </button>
+                      </li>
+                    );
+                  }}
+                </For>
               </ul>
             </Popup.Panel>
           </Popup>

@@ -1,4 +1,4 @@
-import { createMemo, Show } from 'solid-js';
+import { createMemo, For, Show } from 'solid-js';
 import type { AiTask, CodexReasoningEffort } from '@/shared/lib/ai/types';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import type { CodexCliSettings } from '../../../model/integrations/codex-cli-settings';
@@ -27,12 +27,11 @@ export const CodexTaskSetting = (props: {
 }) => {
   const model = props.model;
   const selection = createMemo(() => model.getSelection(props.task));
-  const models = () => model.models ?? [];
   const effortLevels = () =>
     model.getReasoningModel(props.task)?.reasoningEfforts ?? [];
   const unavailableModel = createMemo(() => {
     const { model: selected } = selection();
-    return selected && !models().some(({ id }) => id === selected)
+    return selected && !model.models?.some(({ id }) => id === selected)
       ? selected
       : undefined;
   });
@@ -54,7 +53,7 @@ export const CodexTaskSetting = (props: {
             onChange={(event) =>
               model.setModel(props.task, event.currentTarget.value)
             }
-            disabled={!models().length && !selection().model}
+            disabled={!model.models?.length && !selection().model}
           >
             <option value="">{t('settings.codexCliDefault')}</option>
             {unavailableModel() && (
@@ -66,9 +65,9 @@ export const CodexTaskSetting = (props: {
                   : unavailableModel()}
               </option>
             )}
-            {models().map(({ id, label }) => (
-              <option value={id}>{label}</option>
-            ))}
+            <For each={model.models}>
+              {({ id, label }) => <option value={id}>{label}</option>}
+            </For>
           </select>
         </label>
         <label class="grid min-w-0 gap-1 text-fg-muted text-xs">
@@ -89,9 +88,11 @@ export const CodexTaskSetting = (props: {
                 </option>
               )}
             </Show>
-            {effortLevels().map((effort) => (
-              <option value={effort}>{effortLabel(effort)}</option>
-            ))}
+            <For each={effortLevels()}>
+              {(effort) => (
+                <option value={effort}>{effortLabel(effort)}</option>
+              )}
+            </For>
           </select>
         </label>
       </div>

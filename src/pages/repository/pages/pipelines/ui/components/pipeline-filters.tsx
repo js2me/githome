@@ -1,3 +1,4 @@
+import { For } from 'solid-js';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import { t } from '@/shared/lib/i18n';
 import { Magnifier, Play, Xmark } from '@/shared/lib/solid/icons';
@@ -35,9 +36,11 @@ export const PipelineFilters = (props: { list: PipelineList }) => {
           onChange={(event) => props.list.setStatusFilter(event.target.value)}
         >
           <option value="">{t('pipelines.allStatuses')}</option>
-          {filterStatuses.map((status) => (
-            <option value={status}>{pipelineStatusLabel(status)}</option>
-          ))}
+          <For each={filterStatuses}>
+            {(status) => (
+              <option value={status}>{pipelineStatusLabel(status)}</option>
+            )}
+          </For>
         </select>
       </label>
       <form
@@ -79,9 +82,11 @@ export const PipelineFilters = (props: { list: PipelineList }) => {
           onChange={(event) => props.list.setSourceFilter(event.target.value)}
         >
           <option value="">{t('pipelines.allSources')}</option>
-          {pipelineSources.map((source) => (
-            <option value={source}>{pipelineSourceLabel(source)}</option>
-          ))}
+          <For each={pipelineSources}>
+            {(source) => (
+              <option value={source}>{pipelineSourceLabel(source)}</option>
+            )}
+          </For>
         </select>
       </label>
       <div class="flex flex-wrap items-center gap-2">

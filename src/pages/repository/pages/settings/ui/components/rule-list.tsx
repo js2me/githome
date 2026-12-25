@@ -1,3 +1,4 @@
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import {
   CircleInfo,
@@ -5,7 +6,7 @@ import {
   LockOpen,
   Pencil,
 } from '@/shared/lib/solid/icons';
-import { overlaps } from '../../model/rules';
+import { accessFields, accessLabels, overlaps } from '../../model/rules';
 import type { SettingsVM } from '../../model/vm';
 import { AccessSummary } from './access-summary';
 
@@ -24,8 +25,9 @@ export const RuleList = ({ model }: { model: SettingsVM }) => {
             class={`hidden md:grid ${columns} py-3 font-bold text-fg-muted text-sm`}
           >
             <span>{t('files.branch')}</span>
-            <span>{t('protection.merge')}</span>
-            <span>{t('protection.push')}</span>
+            <For each={accessFields}>
+              {(field) => <span>{t(accessLabels[field])}</span>}
+            </For>
           </div>
           {model.visibleRules.map((rule) => (
             <article
@@ -51,15 +53,11 @@ export const RuleList = ({ model }: { model: SettingsVM }) => {
                     </p>
                   )}
               </div>
-              {(['merge_access_levels', 'push_access_levels'] as const).map(
-                (field) => (
+              <For each={accessFields}>
+                {(field) => (
                   <div class="col-span-2 grid min-w-0 grid-cols-[40%_minmax(0,1fr)] items-center gap-2 md:col-span-1 md:block">
                     <span class="text-fg-muted text-xs md:hidden">
-                      {t(
-                        field === 'merge_access_levels'
-                          ? 'protection.merge'
-                          : 'protection.push',
-                      )}
+                      {t(accessLabels[field])}
                     </span>
                     <div class="min-w-0">
                       <AccessSummary model={model} levels={rule[field]} />
@@ -69,8 +67,8 @@ export const RuleList = ({ model }: { model: SettingsVM }) => {
                         )}
                     </div>
                   </div>
-                ),
-              )}
+                )}
+              </For>
               {model.canEdit && !rule.inherited && (
                 <div class="col-start-2 row-start-1 flex justify-end gap-1 md:col-start-4">
                   <button

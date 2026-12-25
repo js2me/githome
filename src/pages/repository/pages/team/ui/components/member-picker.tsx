@@ -1,25 +1,31 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { MemberPickerVM } from '../../model/member-picker';
 import { errorMessage } from '../../model/team';
+
+const inviteModes = ['user', 'email'] as const;
+
 export const MemberPicker = withPropsViewModel(MemberPickerVM, (props) => {
   const model = props.model;
   return (
     <fieldset disabled={props.disabled} class="grid gap-2">
       <legend class="mb-2 font-medium">{t('team.inviteToProject')}</legend>
       <div class="mb-1 flex flex-wrap gap-x-4 gap-y-2">
-        {(['user', 'email'] as const).map((option) => (
-          <label class="flex items-center gap-1.5">
-            <input
-              type="radio"
-              name="team-invite-mode"
-              checked={model.mode === option}
-              onChange={() => model.setMode(option)}
-            />
-            {t(option === 'user' ? 'team.gitlabAccount' : 'team.email')}
-          </label>
-        ))}
+        <For each={inviteModes}>
+          {(option) => (
+            <label class="flex items-center gap-1.5">
+              <input
+                type="radio"
+                name="team-invite-mode"
+                checked={model.mode === option}
+                onChange={() => model.setMode(option)}
+              />
+              {t(option === 'user' ? 'team.gitlabAccount' : 'team.email')}
+            </label>
+          )}
+        </For>
       </div>
       {model.mode === 'email' ? (
         <label class="grid gap-1.5">

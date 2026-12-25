@@ -3,7 +3,7 @@ import { t } from '@/shared/lib/i18n';
 import { CodePullRequest, Timeline } from '@/shared/lib/solid/icons';
 import { HomeProjectExplorer } from '@/shared/ui/home-dashboard/ui/components/project-explorer';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
-import type { ProjectListTab } from '../../model/gitlab-projects-list';
+import { PROJECT_LIST_TABS } from '../../model/project-list-tab';
 import type { HomePageVM } from '../../model/vm';
 export const ProjectExplorer = ({ model }: { model: HomePageVM }) => {
   return (
@@ -11,14 +11,11 @@ export const ProjectExplorer = ({ model }: { model: HomePageVM }) => {
       title={t('home.projects')}
       categoryLabel={t('home.projectCategory')}
       category={model.gitlabProjectsList.activeTab}
-      tabs={model.tabs.map(({ id, label, count }) => ({
-        id,
-        label:
-          count == null ? label : `${label} · ${formatProjectCount(count)}`,
-      }))}
-      onCategoryChange={(category) =>
-        model.setActiveTab(category as ProjectListTab)
+      tabs={PROJECT_LIST_TABS}
+      tabCount={(id) =>
+        formatProjectCount(model.gitlabProjectsList.getTabCount(id))
       }
+      onCategoryChange={model.setActiveTab}
       filterLabel={t('workbench.filterProjects')}
       filter={model.projectFilter}
       onFilterChange={model.setProjectFilter}
@@ -60,9 +57,7 @@ export const ProjectExplorer = ({ model }: { model: HomePageVM }) => {
         ),
         actions: [
           {
-            label: t('home.mergeRequestsFor', {
-              v1: project.data.path_with_namespace,
-            }),
+            labelKey: 'home.mergeRequestsFor',
             icon: <CodePullRequest className="size-4" aria-hidden="true" />,
             href: model.globals.routes.mergeRequests.createUrl(
               {
@@ -74,9 +69,7 @@ export const ProjectExplorer = ({ model }: { model: HomePageVM }) => {
             open: () => model.openProjectMergeRequests(project),
           },
           {
-            label: t('home.pipelinesFor', {
-              v1: project.data.path_with_namespace,
-            }),
+            labelKey: 'home.pipelinesFor',
             icon: <Timeline className="size-4" aria-hidden="true" />,
             href: model.globals.routes.pipelines.createUrl(
               {

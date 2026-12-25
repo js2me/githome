@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { type JSX, splitProps } from 'solid-js';
+import { For, type JSX, splitProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -54,19 +54,22 @@ export const Editor = withPropsViewModel(GitlabCommentEditorVM, (props) => {
           class="flex flex-wrap items-center gap-0.5 border-[var(--glass-border)] border-b bg-[var(--glass-surface)] px-2 py-1.5"
           data-comment-editor-toolbar
         >
-          {!props.localAttachments &&
-            toolbarButtons.map(([command, titleKey, Icon]) => (
-              <button
-                class={buttonClassName}
-                type="button"
-                title={t(titleKey)}
-                aria-label={t(titleKey)}
-                disabled={model.toolbarDisabled}
-                onClick={() => model.formatSelection(command)}
-              >
-                <Icon width={14} height={14} />
-              </button>
-            ))}
+          {!props.localAttachments && (
+            <For each={toolbarButtons}>
+              {([command, titleKey, Icon]) => (
+                <button
+                  class={buttonClassName}
+                  type="button"
+                  title={t(titleKey)}
+                  aria-label={t(titleKey)}
+                  disabled={model.toolbarDisabled}
+                  onClick={() => model.formatSelection(command)}
+                >
+                  <Icon width={14} height={14} />
+                </button>
+              )}
+            </For>
+          )}
           <button
             class={buttonClassName}
             type="button"

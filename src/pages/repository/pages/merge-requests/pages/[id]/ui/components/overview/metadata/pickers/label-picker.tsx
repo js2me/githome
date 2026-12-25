@@ -1,3 +1,4 @@
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { Check } from '@/shared/lib/solid/icons';
@@ -6,7 +7,6 @@ import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
 import { CreateLabelForm } from './create-label-form';
 import { MetadataPopup } from './metadata-popup';
 export const LabelPicker = ({ model }: { model: MrMetadataEditor }) => {
-  const labels = () => (model.field === 'labels' ? model.labelsToShow : []);
   const searchLabel = () => t('mrMetadata.searchLabels');
   return (
     <MetadataPopup
@@ -57,24 +57,23 @@ export const LabelPicker = ({ model }: { model: MrMetadataEditor }) => {
             </p>
           ) : (
             !model.labelCandidates.error &&
-            !labels().length && (
+            (model.field !== 'labels' || !model.labelsToShow.length) && (
               <p class="text-fg-muted text-xs">{t('mrMetadata.noMatches')}</p>
             )
           )}
           <ul aria-busy={model.busy} class="grid gap-0.5">
-            {labels().map((label) => {
-              const selected = model.hasLabel(label.name);
-              return (
+            <For each={model.field === 'labels' && model.labelsToShow}>
+              {(label) => (
                 <li>
                   <button
                     type="button"
-                    aria-pressed={selected}
+                    aria-pressed={model.hasLabel(label.name)}
                     disabled={model.busy || !model.canUpdate}
                     class="flex w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-1 text-left hover:bg-[var(--glass-hover)] disabled:opacity-60"
                     onClick={() => void model.toggleLabel(label)}
                   >
                     <span class="grid size-3.5 shrink-0 place-items-center">
-                      {selected && (
+                      {model.hasLabel(label.name) && (
                         <Check
                           className="size-3.5 text-[var(--glass-accent)]"
                           aria-hidden="true"
@@ -91,8 +90,8 @@ export const LabelPicker = ({ model }: { model: MrMetadataEditor }) => {
                     </span>
                   </button>
                 </li>
-              );
-            })}
+              )}
+            </For>
           </ul>
           <div class="flex flex-wrap gap-1.5">
             {model.labelCandidates.hasNextPage && (

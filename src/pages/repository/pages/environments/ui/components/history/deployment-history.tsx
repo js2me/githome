@@ -1,4 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { For } from 'solid-js';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { t } from '@/shared/lib/i18n';
 import {
@@ -140,9 +141,9 @@ export const DeploymentHistory = withPropsViewModel(
             >
               <thead>
                 <tr>
-                  {columns.map((label) => (
-                    <th scope="col">{t(label)}</th>
-                  ))}
+                  <For each={columns}>
+                    {(label) => <th scope="col">{t(label)}</th>}
+                  </For>
                 </tr>
               </thead>
               <tbody>

@@ -1,4 +1,4 @@
-import { createMemo } from 'solid-js';
+import { createMemo, For } from 'solid-js';
 import type { GithubReviewEvent } from '@/shared/api/github/workspace/review';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { Check, PencilToLine } from '@/shared/lib/solid/icons';
@@ -119,34 +119,38 @@ export const GithubReviewActions = ({
               aria-label={t('review.reviewActions')}
               aria-busy={model.pending !== null}
             >
-              {actions.map(
-                ({ event, text }) =>
-                  (event === 'COMMENT' ||
+              <For
+                each={actions.filter(
+                  ({ event }) =>
+                    event === 'COMMENT' ||
                     (!model.isOwnPullRequest &&
-                      !model.parent.pullRequest.data?.draft)) && (
-                    <button
-                      type="submit"
-                      value={event}
-                      class="mr-review-button"
-                      data-primary={event === 'APPROVE' || undefined}
-                      disabled={
-                        model.pending !== null ||
-                        (event !== 'APPROVE' && !model.reviewDraft.trim())
-                      }
-                    >
-                      {event === 'APPROVE' && (
-                        <Check className="size-4 shrink-0" aria-hidden="true" />
-                      )}
-                      {event === 'REQUEST_CHANGES' && (
-                        <PencilToLine
-                          className="size-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {t(text)}
-                    </button>
-                  ),
-              )}
+                      !model.parent.pullRequest.data?.draft),
+                )}
+              >
+                {({ event, text }) => (
+                  <button
+                    type="submit"
+                    value={event}
+                    class="mr-review-button"
+                    data-primary={event === 'APPROVE' || undefined}
+                    disabled={
+                      model.pending !== null ||
+                      (event !== 'APPROVE' && !model.reviewDraft.trim())
+                    }
+                  >
+                    {event === 'APPROVE' && (
+                      <Check className="size-4 shrink-0" aria-hidden="true" />
+                    )}
+                    {event === 'REQUEST_CHANGES' && (
+                      <PencilToLine
+                        className="size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {t(text)}
+                  </button>
+                )}
+              </For>
             </div>
           </form>
         )

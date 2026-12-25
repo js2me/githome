@@ -1,3 +1,4 @@
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 
 type SearchScopesProps<T extends string> = {
@@ -38,20 +39,22 @@ export const SearchScopes = <T extends string>(props: SearchScopesProps<T>) => {
         event.currentTarget.querySelectorAll('button')[index]?.focus();
       }}
     >
-      {props.scopes.map((scope) => (
-        <button
-          type="button"
-          role="radio"
-          aria-checked={props.value === scope}
-          tabIndex={props.value === scope ? 0 : -1}
-          onClick={() => {
-            props.onChange(scope);
-            props.focusInput();
-          }}
-        >
-          {props.labelFor(scope)}
-        </button>
-      ))}
+      <For each={props.scopes}>
+        {(scope) => (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={props.value === scope}
+            tabIndex={props.value === scope ? 0 : -1}
+            onClick={() => {
+              props.onChange(scope);
+              props.focusInput();
+            }}
+          >
+            {props.labelFor(scope)}
+          </button>
+        )}
+      </For>
     </div>
   );
 };

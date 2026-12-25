@@ -6,10 +6,11 @@ import type {
 export const DAY = 86_400_000;
 export const HOUR = 3_600_000;
 export const PERIODS = [7, 30, 90, 180] as const;
+export const JIRA_SEGMENTS = ['with', 'without'] as const;
 export const HISTOGRAM_LIMITS = [HOUR, DAY, 3 * DAY, 7 * DAY] as const;
 
 export type Period = (typeof PERIODS)[number];
-export type JiraFilter = 'all' | 'with' | 'without';
+export type JiraFilter = 'all' | (typeof JIRA_SEGMENTS)[number];
 export type Grouping = 'day' | 'week';
 export type RequestSort = 'recent' | 'files' | 'slowest';
 

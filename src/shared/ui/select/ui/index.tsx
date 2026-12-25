@@ -1,13 +1,15 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
+import { createMemo, For } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { ChevronDown } from '@/shared/lib/solid/icons';
 import { SelectVM } from '../model/vm';
+import { SelectItem } from './components/select-item';
 
-const optionClass =
-  'flex w-full items-center gap-2 rounded-md py-1.5 ps-1.5 pe-3 text-start hover:bg-info-surface focus-visible:bg-info-surface disabled:opacity-50';
 export const Select = withPropsViewModel(SelectVM, ({ model }) => {
+  const options = createMemo(
+    () => new Map(model.payload.options?.map((option) => [option.id, option])),
+  );
   const compact = () => model.payload.size === 's';
   const popupClass = createMemo(() =>
     cn(
@@ -114,60 +116,14 @@ export const Select = withPropsViewModel(SelectVM, ({ model }) => {
                 'max-h-60 overflow-y-auto',
             )}
           >
-            {(model.payload.options ?? []).map((option) => {
-              const controlClass = cn(
-                optionClass,
-                option.selected &&
-                  'bg-[var(--glass-selected)] font-semibold text-[var(--glass-accent)]',
-              );
-              const content = (
-                <>
-                  {option.icon && (
-                    <span aria-hidden="true" class="shrink-0 [&>svg]:size-4">
-                      {option.icon}
-                    </span>
-                  )}
-                  {option.label}
-                </>
-              );
-              return (
-                <li
-                  class={cn(
-                    option.separatorBefore &&
-                      'mt-1 border-border-default border-t pt-1',
-                  )}
-                >
-                  {'href' in option ? (
-                    <a
-                      class={controlClass}
-                      aria-label={option.ariaLabel}
-                      aria-current={option.selected || undefined}
-                      href={option.href}
-                      target={option.target}
-                      rel={
-                        option.target === '_blank' ? 'noreferrer' : undefined
-                      }
-                      onClick={() => model.close(true)}
-                    >
-                      {content}
-                    </a>
-                  ) : (
-                    <button
-                      class={controlClass}
-                      aria-current={option.selected || undefined}
-                      type="button"
-                      disabled={!option.onSelect}
-                      onClick={() => {
-                        option.onSelect?.();
-                        model.close(true);
-                      }}
-                    >
-                      {content}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
+            <For each={Array.from(options().keys())}>
+              {(id) => (
+                <SelectItem
+                  option={options().get(id)!}
+                  onClose={() => model.close(true)}
+                />
+              )}
+            </For>
           </ul>
         )}
       </details>

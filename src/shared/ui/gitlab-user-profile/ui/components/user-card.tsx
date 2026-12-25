@@ -1,4 +1,4 @@
-import { createMemo } from 'solid-js';
+import { createMemo, For, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import type { GitLabUserProfile } from '@/shared/api/gitlab/endpoints/get-user-profile';
 import { cn } from '@/shared/lib/cn';
@@ -29,36 +29,25 @@ export function UserCard(props: {
   };
   const website = createMemo(() => publicWebHref(props.user.website_url));
   const email = () => props.user.public_email?.trim();
-  const details = createMemo(() =>
-    [
-      {
-        label: t('users.jobTitle'),
-        value: props.user.job_title?.trim(),
-      },
-      {
-        label: t('users.organization'),
-        value: props.user.organization?.trim(),
-      },
-      {
-        label: t('users.location'),
-        value: props.user.location?.trim(),
-      },
-      {
-        label: t('users.memberSince'),
-        value: memberSince(),
-      },
-      {
-        label: t('users.publicEmail'),
-        value: email(),
-        href: publicEmailHref(email()),
-      },
-      {
-        label: t('users.website'),
-        value: website() && props.user.website_url?.trim(),
-        href: website(),
-      },
-    ].filter(({ value }) => value),
-  );
+  const details = [
+    { label: 'users.jobTitle', value: () => props.user.job_title?.trim() },
+    {
+      label: 'users.organization',
+      value: () => props.user.organization?.trim(),
+    },
+    { label: 'users.location', value: () => props.user.location?.trim() },
+    { label: 'users.memberSince', value: memberSince },
+    {
+      label: 'users.publicEmail',
+      value: email,
+      href: () => publicEmailHref(email()),
+    },
+    {
+      label: 'users.website',
+      value: () => website() && props.user.website_url?.trim(),
+      href: website,
+    },
+  ] as const;
   return (
     <article
       class={cn(
@@ -92,29 +81,36 @@ export function UserCard(props: {
       {props.user.bio?.trim() && (
         <p class="whitespace-pre-wrap">{props.user.bio.trim()}</p>
       )}
-      {details().length > 0 && (
-        <dl class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-sm">
-          {details().map(({ label, value, href }) => (
-            <div class="col-span-2 grid grid-cols-subgrid">
-              <dt class="text-fg-muted">{label}</dt>
-              <dd>
-                {href ? (
-                  <a
-                    class="text-fg-link hover:underline"
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {value}
-                  </a>
-                ) : (
-                  value
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <dl class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-sm empty:hidden">
+        <For each={details}>
+          {(detail) => (
+            <Show when={detail.value()}>
+              {(value) => (
+                <div class="col-span-2 grid grid-cols-subgrid">
+                  <dt class="text-fg-muted">{t(detail.label)}</dt>
+                  <dd>
+                    <Show
+                      when={'href' in detail && detail.href()}
+                      fallback={value()}
+                    >
+                      {(href) => (
+                        <a
+                          class="text-fg-link hover:underline"
+                          href={href()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {value()}
+                        </a>
+                      )}
+                    </Show>
+                  </dd>
+                </div>
+              )}
+            </Show>
+          )}
+        </For>
+      </dl>
       <ProfileActions
         username={props.user.username}
         analyticsHref={

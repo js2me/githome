@@ -1,7 +1,10 @@
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { Pencil, Plus, TrashBin } from '@/shared/lib/solid/icons';
 import type { RepositoryNotificationsVM } from '../../model/vm';
 import { CiEditor } from './ci-editor';
+
+const jobModes = [false, true] as const;
 
 const button =
   'glass-control inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 font-medium disabled:opacity-50';
@@ -13,21 +16,23 @@ export const CiRules = ({ model }: { model: RepositoryNotificationsVM }) => {
           <header class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <h3 class="font-semibold">{t('notifications.ci')}</h3>
             <div class="flex flex-wrap gap-2">
-              {([false, true] as const).map((job) => (
-                <button
-                  type="button"
-                  class={button}
-                  onClick={() => model.edit(job)}
-                  disabled={!!model.editor}
-                >
-                  <Plus aria-hidden="true" />
-                  {t(
-                    job
-                      ? 'notifications.jobRule'
-                      : 'notifications.pipelineRule',
-                  )}
-                </button>
-              ))}
+              <For each={jobModes}>
+                {(job) => (
+                  <button
+                    type="button"
+                    class={button}
+                    onClick={() => model.edit(job)}
+                    disabled={!!model.editor}
+                  >
+                    <Plus aria-hidden="true" />
+                    {t(
+                      job
+                        ? 'notifications.jobRule'
+                        : 'notifications.pipelineRule',
+                    )}
+                  </button>
+                )}
+              </For>
             </div>
           </header>
           {!model.subscription.rules.length && !model.editor && (

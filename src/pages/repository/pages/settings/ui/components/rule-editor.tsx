@@ -1,6 +1,7 @@
+import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { CircleInfo, CodeFork } from '@/shared/lib/solid/icons';
-import { overlaps } from '../../model/rules';
+import { accessFields, accessLabels, overlaps } from '../../model/rules';
 import type { SettingsVM } from '../../model/vm';
 import { AccessPicker } from './access-picker';
 import { BranchSelect } from './branch-select';
@@ -35,23 +36,16 @@ export const RuleEditor = ({ model }: { model: SettingsVM }) => {
                 {t('protection.overlap')}
               </p>
             )}
-            {(['merge_access_levels', 'push_access_levels'] as const).map(
-              (field) => {
-                const title = t(
-                  field === 'merge_access_levels'
-                    ? 'protection.merge'
-                    : 'protection.push',
-                );
-                return (
-                  <div class={row}>
-                    <span class="font-medium" id={field}>
-                      {title}
-                    </span>
-                    <AccessPicker model={model} field={field} title={title} />
-                  </div>
-                );
-              },
-            )}
+            <For each={accessFields}>
+              {(field) => (
+                <div class={row}>
+                  <span class="font-medium" id={field}>
+                    {t(accessLabels[field])}
+                  </span>
+                  <AccessPicker model={model} field={field} />
+                </div>
+              )}
+            </For>
             <label class="flex cursor-pointer items-center justify-between gap-3 sm:grid sm:grid-cols-[30%_1fr] sm:gap-5">
               <span class="font-medium">{t('protection.force')}</span>
               <input
