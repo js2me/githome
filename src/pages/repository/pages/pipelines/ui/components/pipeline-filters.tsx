@@ -24,15 +24,15 @@ const filterStatuses = [
   'waiting_for_callback',
   'canceling',
 ];
-export const PipelineFilters = (_props: { list: PipelineList }) => {
+export const PipelineFilters = (props: { list: PipelineList }) => {
   return (
     <div class="pipeline-toolbar">
       <label class="grid min-w-0 gap-1.5 font-semibold text-fg-muted text-xs">
         {t('pipelines.status')}
         <select
           class="glass-input h-9 min-w-0 rounded-lg px-2 font-normal text-fg-default text-sm"
-          value={_props.list.state.statusFilter}
-          onChange={(event) => _props.list.setStatusFilter(event.target.value)}
+          value={props.list.state.statusFilter}
+          onChange={(event) => props.list.setStatusFilter(event.target.value)}
         >
           <option value="">{t('pipelines.allStatuses')}</option>
           {filterStatuses.map((status) => (
@@ -44,10 +44,10 @@ export const PipelineFilters = (_props: { list: PipelineList }) => {
         class="flex min-w-0 items-end gap-1.5"
         onSubmit={(event) => {
           event.preventDefault();
-          _props.list.applyRefFilter();
+          props.list.applyRefFilter();
         }}
       >
-        <PipelineRefInput list={_props.list} />
+        <PipelineRefInput list={props.list} />
         <button
           class="glass-control grid size-9 shrink-0 place-items-center rounded-lg"
           type="submit"
@@ -56,15 +56,15 @@ export const PipelineFilters = (_props: { list: PipelineList }) => {
         >
           <Magnifier width={16} height={16} aria-hidden="true" />
         </button>
-        {_props.list.state.refFilter && (
+        {props.list.state.refFilter && (
           <button
             class="glass-control grid size-9 shrink-0 place-items-center rounded-lg"
             type="button"
             aria-label={t('pipelines.resetBranchFilter')}
             title={t('pipelines.resetBranchFilter')}
             onClick={() => {
-              _props.list.setRefSearch('');
-              _props.list.applyRefFilter();
+              props.list.setRefSearch('');
+              props.list.applyRefFilter();
             }}
           >
             <Xmark width={15} height={15} aria-hidden="true" />
@@ -75,8 +75,8 @@ export const PipelineFilters = (_props: { list: PipelineList }) => {
         {t('pipelines.source')}
         <select
           class="glass-input h-9 min-w-0 rounded-lg px-2 font-normal text-fg-default text-sm"
-          value={_props.list.state.sourceFilter}
-          onChange={(event) => _props.list.setSourceFilter(event.target.value)}
+          value={props.list.state.sourceFilter}
+          onChange={(event) => props.list.setSourceFilter(event.target.value)}
         >
           <option value="">{t('pipelines.allSources')}</option>
           {pipelineSources.map((source) => (
@@ -89,9 +89,9 @@ export const PipelineFilters = (_props: { list: PipelineList }) => {
           <input
             type="checkbox"
             class="size-4 accent-[var(--glass-accent)]"
-            checked={_props.list.state.latestByTag}
+            checked={props.list.state.latestByTag}
             onChange={(event) =>
-              _props.list.setLatestByTag(event.target.checked)
+              props.list.setLatestByTag(event.target.checked)
             }
           />
           {t('pipelines.latestByTag')}
@@ -100,8 +100,8 @@ export const PipelineFilters = (_props: { list: PipelineList }) => {
           <input
             type="checkbox"
             class="size-4 accent-[var(--glass-accent)]"
-            checked={_props.list.state.onlyMine}
-            onChange={(event) => _props.list.setOnlyMine(event.target.checked)}
+            checked={props.list.state.onlyMine}
+            onChange={(event) => props.list.setOnlyMine(event.target.checked)}
           />
           {t('pipelines.onlyMine')}
         </label>
@@ -109,19 +109,19 @@ export const PipelineFilters = (_props: { list: PipelineList }) => {
           <button
             type="button"
             class={`${control} min-w-0 disabled:opacity-50`}
-            disabled={!_props.list.hasFilters && !_props.list.state.refSearch}
-            onClick={_props.list.clearFilters}
+            disabled={!props.list.hasFilters && !props.list.state.refSearch}
+            onClick={props.list.clearFilters}
           >
             <span class="wrap-anywhere min-w-0">
               {t('pipelines.clearFilters')}
             </span>
           </button>
-          {_props.list.canManagePipelines && (
+          {props.list.canManagePipelines && (
             <button
               class="glass-primary inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
               type="button"
-              aria-expanded={_props.list.state.isCreateFormOpen}
-              onClick={_props.list.toggleCreateForm}
+              aria-expanded={props.list.state.isCreateFormOpen}
+              onClick={props.list.toggleCreateForm}
             >
               <Play className="size-3.5 shrink-0" aria-hidden="true" />
               <span class="wrap-anywhere min-w-0">

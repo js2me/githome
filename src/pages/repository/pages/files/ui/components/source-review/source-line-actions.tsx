@@ -18,8 +18,6 @@ export const SourceLineActions = (props: {
   const discussion = createMemo(() =>
     props.canAsk ? model.sourceAi.threads.get(props.line) : undefined,
   );
-  const isOpen = () =>
-    Boolean(discussion() && model.sourceAi.activeLine === props.line);
   const linkLabel = createMemo(() =>
     t('files.copyLineLink', {
       line: props.line,
@@ -58,7 +56,9 @@ export const SourceLineActions = (props: {
           title={aiLabel()}
           type="button"
           data-source-ai-line={props.line}
-          aria-expanded={isOpen()}
+          aria-expanded={Boolean(
+            discussion() && model.sourceAi.activeLine === props.line,
+          )}
           class={cn(control, discussion() && 'text-accent-blue')}
           onClick={() => model.sourceAi.toggle(props.line, props.text)}
         >

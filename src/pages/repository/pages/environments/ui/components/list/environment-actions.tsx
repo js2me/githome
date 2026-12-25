@@ -22,25 +22,25 @@ const menu =
   'glass-overlay absolute end-0 z-20 mt-1 min-w-44 list-none rounded-lg p-1 text-start shadow-lg';
 const option =
   'block w-full rounded-md px-2.5 py-1.5 text-start text-sm hover:bg-[var(--glass-hover)]';
-export const EnvironmentActions = (_props: {
+export const EnvironmentActions = (props: {
   item: ProjectEnvironment;
   model: EnvironmentsPageVM;
   open: (operation: EnvironmentOperation) => void;
 }) => {
-  const model = _props.model;
+  const model = props.model;
   return (
     <>
       {(() => {
         if (!model.connection) return null;
         const base = normalizeGitlabBaseUrl(model.connection.gitlabUrl);
         const app =
-          _props.item.state !== 'stopped' &&
-          httpLink(_props.item.external_url, base);
-        const continuous = _props.item.last_deployment;
+          props.item.state !== 'stopped' &&
+          httpLink(props.item.external_url, base);
+        const continuous = props.item.last_deployment;
         const actions = [
           ...(continuous?.manual_actions ?? []),
           ...(continuous?.scheduled_actions ?? []),
-          ...(_props.item.upcoming_deployment?.manual_actions ?? []),
+          ...(props.item.upcoming_deployment?.manual_actions ?? []),
         ].flatMap((job) => {
           const id = model.jobId(job, 'play');
           return id
@@ -54,28 +54,28 @@ export const EnvironmentActions = (_props: {
         });
         const retry =
           continuous?.deployable && model.jobId(continuous.deployable, 'retry');
-        const terminal = httpLink(_props.item.terminal_path, base);
+        const terminal = httpLink(props.item.terminal_path, base);
         const canPin =
-          _props.item.cancel_auto_stop_path &&
-          _props.item.auto_stop_at &&
-          Date.parse(_props.item.auto_stop_at) > Date.now();
+          props.item.cancel_auto_stop_path &&
+          props.item.auto_stop_at &&
+          Date.parse(props.item.auto_stop_at) > Date.now();
         const canDelete =
-          _props.item.can_delete && _props.item.state === 'stopped';
+          props.item.can_delete && props.item.state === 'stopped';
         function select(
           event: ElementEvent<MouseEvent, HTMLElement>,
           operation: EnvironmentOperation,
         ) {
           const details = event.currentTarget.closest('details');
           if (details) details.open = false;
-          _props.open(operation);
+          props.open(operation);
         }
         if (
           !app &&
           !actions.length &&
-          !_props.item.can_stop &&
-          _props.item.state !== 'stopping' &&
+          !props.item.can_stop &&
+          props.item.state !== 'stopping' &&
           !retry &&
-          !_props.item.can_force_stop &&
+          !props.item.can_force_stop &&
           !canDelete &&
           !terminal &&
           !canPin
@@ -85,7 +85,7 @@ export const EnvironmentActions = (_props: {
           <div
             class="environments-action-group"
             aria-label={t('environments.actionsFor', {
-              name: _props.item.name,
+              name: props.item.name,
             })}
           >
             {app && (
@@ -99,7 +99,7 @@ export const EnvironmentActions = (_props: {
                 <summary
                   class={action}
                   aria-label={t('environments.deployTo', {
-                    name: _props.item.name,
+                    name: props.item.name,
                   })}
                 >
                   <PlayFill className="size-3.5" aria-hidden="true" />
@@ -115,7 +115,7 @@ export const EnvironmentActions = (_props: {
                         onClick={(event) =>
                           select(event, {
                             kind: 'play',
-                            environment: _props.item,
+                            environment: props.item,
                             jobId: id,
                             jobName: name,
                           })
@@ -128,21 +128,21 @@ export const EnvironmentActions = (_props: {
                 </ul>
               </details>
             )}
-            {(_props.item.can_stop || _props.item.state === 'stopping') && (
+            {(props.item.can_stop || props.item.state === 'stopping') && (
               <button
                 type="button"
                 class={`${action} environments-stop`}
-                disabled={model.pending || _props.item.state === 'stopping'}
+                disabled={model.pending || props.item.state === 'stopping'}
                 aria-label={t('environments.stopNamed', {
-                  name: _props.item.name,
+                  name: props.item.name,
                 })}
                 title={t('environments.stopNamed', {
-                  name: _props.item.name,
+                  name: props.item.name,
                 })}
                 onClick={() =>
-                  _props.open({
+                  props.open({
                     kind: 'stop',
-                    environment: _props.item,
+                    environment: props.item,
                   })
                 }
               >
@@ -150,7 +150,7 @@ export const EnvironmentActions = (_props: {
               </button>
             )}
             {(retry ||
-              _props.item.can_force_stop ||
+              props.item.can_force_stop ||
               canDelete ||
               terminal ||
               canPin) && (
@@ -158,7 +158,7 @@ export const EnvironmentActions = (_props: {
                 <summary
                   class={action}
                   aria-label={t('environments.moreActions', {
-                    name: _props.item.name,
+                    name: props.item.name,
                   })}
                 >
                   <EllipsisVertical className="size-4" aria-hidden="true" />
@@ -173,7 +173,7 @@ export const EnvironmentActions = (_props: {
                         onClick={(event) =>
                           select(event, {
                             kind: 'retry',
-                            environment: _props.item,
+                            environment: props.item,
                             jobId: retry,
                             jobName: continuous?.deployable?.name ?? '',
                           })
@@ -192,7 +192,7 @@ export const EnvironmentActions = (_props: {
                         onClick={(event) =>
                           select(event, {
                             kind: 'pin',
-                            environment: _props.item,
+                            environment: props.item,
                           })
                         }
                       >
@@ -212,7 +212,7 @@ export const EnvironmentActions = (_props: {
                       </a>
                     </li>
                   )}
-                  {_props.item.can_force_stop && (
+                  {props.item.can_force_stop && (
                     <li>
                       <button
                         type="button"
@@ -221,7 +221,7 @@ export const EnvironmentActions = (_props: {
                         onClick={(event) =>
                           select(event, {
                             kind: 'force',
-                            environment: _props.item,
+                            environment: props.item,
                           })
                         }
                       >
@@ -238,7 +238,7 @@ export const EnvironmentActions = (_props: {
                         onClick={(event) =>
                           select(event, {
                             kind: 'remove',
-                            environment: _props.item,
+                            environment: props.item,
                           })
                         }
                       >

@@ -7,7 +7,7 @@ import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { ProtectionPanel } from './components/protection-panel';
 import { SectionTabs } from './components/section-tabs';
-export const ProjectSettingsPage = function ProjectSettingsPage() {
+export function ProjectSettingsPage() {
   const repository = useViewModel<RepositoryPageVM>();
 
   const projectId = createMemo(() =>
@@ -58,4 +58,4 @@ export const ProjectSettingsPage = function ProjectSettingsPage() {
       })()}
     </>
   );
-};
+}

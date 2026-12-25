@@ -13,12 +13,13 @@ export const MrActionsMenu = withPropsViewModel<
   CloneMergeRequestPayload & {
     detail: MergeRequestDetailVM;
   }
->(CloneMergeRequestVM, (_props) => {
-  const model = _props.model;
-  const options: SelectOption[] = [];
+>(CloneMergeRequestVM, (props) => {
+  const model = props.model;
   return (
     <>
       {(() => {
+        const options: SelectOption[] = [];
+        const { detail, request } = props;
         if (model.available) {
           options.push({
             id: 'clone',
@@ -26,7 +27,7 @@ export const MrActionsMenu = withPropsViewModel<
             onSelect: model.busy ? undefined : model.clone,
           });
         }
-        for (const [url, project] of _props.detail.parentViewModel.jiraSummary
+        for (const [url, project] of detail.parentViewModel.jiraSummary
           .jiraProjects) {
           options.push({
             id: url,
@@ -39,24 +40,19 @@ export const MrActionsMenu = withPropsViewModel<
             target: '_blank',
           });
         }
-        if (
-          _props.request.state === 'opened' ||
-          _props.request.state === 'locked'
-        ) {
+        if (request.state === 'opened' || request.state === 'locked') {
+          const { actionInProgress } = detail.parentViewModel.mrInfo;
           options.push({
             id: 'close',
             label: t(
-              _props.detail.parentViewModel.mrInfo.actionInProgress === 'close'
-                ? 'review.closing'
-                : 'common.close',
+              actionInProgress === 'close' ? 'review.closing' : 'common.close',
             ),
             icon: <Xmark />,
             separatorBefore: options.length > 0,
             onSelect:
-              _props.detail.parentViewModel.mrInfo.actionInProgress !== null ||
-              _props.detail.merge.isMerging
+              actionInProgress !== null || detail.merge.isMerging
                 ? undefined
-                : _props.detail.showCloseMrDialog,
+                : detail.showCloseMrDialog,
           });
         }
         if (!options.length) return null;

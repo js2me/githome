@@ -43,7 +43,6 @@ interface PipelineJobActionProps {
   onRun: () => void;
 }
 export const PipelineJobAction = (props: PipelineJobActionProps) => {
-  const getIcon = () => actions[props.action].Icon;
   const label = createMemo(() =>
     'job' in props.target
       ? props.action === 'cancel'
@@ -80,7 +79,7 @@ export const PipelineJobAction = (props: PipelineJobActionProps) => {
         />
       ) : (
         <Dynamic
-          component={getIcon()}
+          component={actions[props.action].Icon}
           className={
             props.action === 'play' ? 'size-3.5 translate-x-px' : 'size-3.5'
           }

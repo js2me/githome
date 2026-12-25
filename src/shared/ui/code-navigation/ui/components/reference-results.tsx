@@ -27,7 +27,7 @@ function highlightReference({ preview, previewColumn, name }: CodeReference) {
     </>
   );
 }
-export function ReferenceResults(_props: {
+export function ReferenceResults(props: {
   result: Preview['referenceResult'];
   select: (reference: CodeReference) => void;
   retry: () => void;
@@ -35,13 +35,13 @@ export function ReferenceResults(_props: {
   return (
     <>
       {(() => {
-        if (!_props.result || _props.result === 'loading')
+        if (!props.result || props.result === 'loading')
           return (
             <div class="p-4 text-fg-muted text-sm" role="status">
               {t('common.loading')}
             </div>
           );
-        if (_props.result === 'error')
+        if (props.result === 'error')
           return (
             <div
               class="flex items-center justify-between gap-2 p-4 text-sm"
@@ -51,13 +51,13 @@ export function ReferenceResults(_props: {
               <button
                 type="button"
                 class="code-navigation-action"
-                onClick={_props.retry}
+                onClick={props.retry}
               >
                 {t('navigation.referencesRetry')}
               </button>
             </div>
           );
-        if (_props.result === 'unsupported')
+        if (props.result === 'unsupported')
           return (
             <div class="p-4 text-fg-muted text-sm" role="status">
               {t('navigation.referencesUnavailable')}
@@ -65,17 +65,17 @@ export function ReferenceResults(_props: {
           );
         return (
           <div class="code-navigation-results" data-reference-results="">
-            {!_props.result.complete && (
+            {!props.result.complete && (
               <p class="px-2 py-1 text-fg-muted text-xs">
                 {t('navigation.referencesPartial')}
               </p>
             )}
-            {!_props.result.references.length && (
+            {!props.result.references.length && (
               <p class="px-2 py-1 text-fg-muted text-sm">
                 {t('navigation.referencesEmpty')}
               </p>
             )}
-            {groupReferences(_props.result.references).map(
+            {groupReferences(props.result.references).map(
               ([path, references]) => {
                 const divider = path.lastIndexOf('/');
                 return (
@@ -100,7 +100,7 @@ export function ReferenceResults(_props: {
                         aria-label={`${path}:${reference.range.start.line} ${reference.preview}`}
                         type="button"
                         class="code-navigation-reference"
-                        onClick={() => _props.select(reference)}
+                        onClick={() => props.select(reference)}
                       >
                         <span
                           class="code-navigation-reference-number"

@@ -28,8 +28,6 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
   const releases = createMemo(
     () => model.releases.data?.pages.flatMap(({ items }) => items) ?? [],
   );
-  const hasEntries = () =>
-    model.section === 'tags' ? tags().length > 0 : releases().length > 0;
   return (
     <section class="w-full min-w-0" aria-labelledby="versions-heading">
       <h2 id="versions-heading" class="sr-only">
@@ -118,17 +116,21 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
           </button>
         </StatusMessage>
       )}
-      {query().data && !query().error && !hasEntries() && (
-        <StatusMessage>
-          {t(
-            model.section === 'releases'
-              ? 'versions.noReleases'
-              : model.tagSearch
-                ? 'versions.noTagsMatch'
-                : 'versions.noTags',
-          )}
-        </StatusMessage>
-      )}
+      {query().data &&
+        !query().error &&
+        !(model.section === 'tags'
+          ? tags().length > 0
+          : releases().length > 0) && (
+          <StatusMessage>
+            {t(
+              model.section === 'releases'
+                ? 'versions.noReleases'
+                : model.tagSearch
+                  ? 'versions.noTagsMatch'
+                  : 'versions.noTags',
+            )}
+          </StatusMessage>
+        )}
       {model.section === 'releases' && releases().length > 0 && (
         <ul
           class="glass-panel m-0 list-none divide-y divide-[var(--glass-border)] rounded-lg p-0"

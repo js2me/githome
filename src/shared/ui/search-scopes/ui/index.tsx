@@ -8,15 +8,13 @@ type SearchScopesProps<T extends string> = {
   resultsId: string;
   focusInput: () => void;
 };
-export const SearchScopes = <T extends string>(
-  _props: SearchScopesProps<T>,
-) => {
+export const SearchScopes = <T extends string>(props: SearchScopesProps<T>) => {
   return (
     <div
       class="palette-scopes"
       role="radiogroup"
       aria-label={t('palette.scopes')}
-      aria-controls={_props.resultsId}
+      aria-controls={props.resultsId}
       onKeyDown={(event) => {
         if (
           event.isComposing ||
@@ -29,29 +27,29 @@ export const SearchScopes = <T extends string>(
           return;
         const direction = event.key === 'ArrowRight' ? 1 : -1;
         const index =
-          (_props.scopes.indexOf(_props.value) +
+          (props.scopes.indexOf(props.value) +
             direction +
-            _props.scopes.length) %
-          _props.scopes.length;
-        const next = _props.scopes[index];
+            props.scopes.length) %
+          props.scopes.length;
+        const next = props.scopes[index];
         if (!next) return;
         event.preventDefault();
-        _props.onChange(next);
+        props.onChange(next);
         event.currentTarget.querySelectorAll('button')[index]?.focus();
       }}
     >
-      {_props.scopes.map((scope) => (
+      {props.scopes.map((scope) => (
         <button
           type="button"
           role="radio"
-          aria-checked={_props.value === scope}
-          tabIndex={_props.value === scope ? 0 : -1}
+          aria-checked={props.value === scope}
+          tabIndex={props.value === scope ? 0 : -1}
           onClick={() => {
-            _props.onChange(scope);
-            _props.focusInput();
+            props.onChange(scope);
+            props.focusInput();
           }}
         >
-          {_props.labelFor(scope)}
+          {props.labelFor(scope)}
         </button>
       ))}
     </div>

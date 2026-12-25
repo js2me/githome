@@ -1,12 +1,5 @@
 import { useCreateViewModel } from 'mobx-view-model-solid';
-import {
-  createEffect,
-  createSignal,
-  For,
-  mergeProps,
-  onCleanup,
-  Show,
-} from 'solid-js';
+import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
 import { ChangesFileTree } from '@/shared/ui/changes-file-tree/ui';
 import { ChangesFileGroupingToggle } from '@/shared/ui/changes-file-tree/ui/components/grouping-toggle';
 import { GitDiff } from '@/shared/ui/git-diff/ui';
@@ -20,14 +13,7 @@ export const CodeReview = (props: CodeReviewVM['payload']) => {
     diff: props.diff,
     treeData: props.treeData,
   }));
-  const values = mergeProps(
-    {
-      get treeData() {
-        return props.diff;
-      },
-    },
-    props,
-  );
+  const treeData = () => props.treeData ?? props.diff;
   // Query observers publish metadata and the matching patch separately.
   // Commit only the settled revision, after scroll anchors have been captured.
   const [revision, setRevision] = createSignal(props.revision);
@@ -43,13 +29,13 @@ export const CodeReview = (props: CodeReviewVM['payload']) => {
   });
 
   const treeActions = (
-    <Show when={values.treeData?.changes.length}>
+    <Show when={treeData()?.changes.length}>
       <div class="ms-auto flex shrink-0 items-center gap-2">
         <ChangesFileGroupingToggle />
-        {values.fileReview?.autoReview && (
+        {props.fileReview?.autoReview && (
           <AutoReviewToggle
-            checked={values.fileReview.autoReview.enabled}
-            onToggle={values.fileReview.autoReview.toggle}
+            checked={props.fileReview.autoReview.enabled}
+            onToggle={props.fileReview.autoReview.toggle}
           />
         )}
       </div>
@@ -57,58 +43,58 @@ export const CodeReview = (props: CodeReviewVM['payload']) => {
   );
   const tree = (
     <>
-      {(values.treeData?.changes.length || values.treeHeaderAction) && (
+      {(treeData()?.changes.length || props.treeHeaderAction) && (
         <ChangesFileTree
-          changes={values.treeData?.changes ?? []}
-          hideCount={!values.treeData}
+          changes={treeData()?.changes ?? []}
+          hideCount={!treeData()}
           discussionIndex={model.treeDiscussionIndex}
-          naturalWidthLimit={values.treeNaturalWidthLimit}
+          naturalWidthLimit={props.treeNaturalWidthLimit}
           activeFile={model.navigation.activeFile}
           onSelectFile={
-            values.onSelectFile
-              ? (key) => values.onSelectFile?.(key, model.navigation.jumpToFile)
+            props.onSelectFile
+              ? (key) => props.onSelectFile?.(key, model.navigation.jumpToFile)
               : model.navigation.jumpToFile
           }
           headerAction={
             <>
-              {values.treeHeaderAction}
+              {props.treeHeaderAction}
               {treeActions}
             </>
           }
           hiddenCategories={model.hiddenCategories}
           onToggleCategory={model.fileTreeState.toggleCategory}
-          onNaturalWidthChange={values.onTreeWidthChange}
+          onNaturalWidthChange={props.onTreeWidthChange}
           treeState={model.fileTreeState}
         />
       )}
-      {values.treeFooter}
+      {props.treeFooter}
     </>
   );
   const content = () => (
     <>
-      {values.status}
-      <Show when={values.diff}>
+      {props.status}
+      <Show when={props.diff}>
         <For each={[revision()]}>
           {() => (
             <GitDiff
-              {...values.diff!}
+              {...props.diff!}
               discussionIndex={model.diffDiscussionIndex}
               hiddenFileKeys={model.hiddenFileKeys}
               activeFile={model.navigation.activeFile}
               onActiveFileChange={model.navigation.selectActiveFile}
-              fileReview={values.fileReview}
-              autoReviewEnabled={values.fileReview?.autoReview?.enabled}
+              fileReview={props.fileReview}
+              autoReviewEnabled={props.fileReview?.autoReview?.enabled}
             />
           )}
         </For>
       </Show>
-      {values.footer}
+      {props.footer}
     </>
   );
   return (
-    <DiffSearchProvider inlineOnTouch={values.inlineSearchOnTouch}>
-      {values.layout ? (
-        values.layout({
+    <DiffSearchProvider inlineOnTouch={props.inlineSearchOnTouch}>
+      {props.layout ? (
+        props.layout({
           tree,
           content: content(),
         })

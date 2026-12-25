@@ -3,7 +3,7 @@ import { t } from '@/shared/lib/i18n';
 import { ChevronDown, Folders, Magnifier } from '@/shared/lib/solid/icons';
 import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
-export const HomeProjectExplorer = (_props: {
+export const HomeProjectExplorer = (props: {
   title: string;
   categoryLabel: string;
   category: string;
@@ -44,18 +44,18 @@ export const HomeProjectExplorer = (_props: {
       <header class="home-panel-header">
         <h2 id={id}>
           <Folders className="size-4 text-fg-muted" aria-hidden="true" />
-          {_props.title}
+          {props.title}
         </h2>
       </header>
       <div class="home-explorer-tools">
         <div class="relative">
           <select
-            aria-label={_props.categoryLabel}
+            aria-label={props.categoryLabel}
             class="glass-control home-project-category"
-            value={_props.category}
-            onChange={(event) => _props.onCategoryChange(event.target.value)}
+            value={props.category}
+            onChange={(event) => props.onCategoryChange(event.target.value)}
           >
-            {_props.tabs.map(({ id, label }) => (
+            {props.tabs.map(({ id, label }) => (
               <option value={id}>{label}</option>
             ))}
           </select>
@@ -70,31 +70,31 @@ export const HomeProjectExplorer = (_props: {
             aria-hidden="true"
           />
           <input
-            aria-label={_props.filterLabel}
-            placeholder={_props.filterLabel}
+            aria-label={props.filterLabel}
+            placeholder={props.filterLabel}
             type="search"
-            value={_props.filter}
-            onInput={(event) => _props.onFilterChange(event.target.value)}
+            value={props.filter}
+            onInput={(event) => props.onFilterChange(event.target.value)}
           />
         </label>
       </div>
       <div class="home-explorer-list">
-        {_props.loading && (
+        {props.loading && (
           <p class="home-explorer-message" role="status">
             {t('home.loadingProjects')}
           </p>
         )}
-        {_props.error && (
+        {props.error && (
           <StatusMessage className="m-2 break-words" error>
-            {_props.error}
+            {props.error}
           </StatusMessage>
         )}
-        {_props.empty && <p class="home-explorer-message">{_props.empty}</p>}
-        {_props.showList && (
+        {props.empty && <p class="home-explorer-message">{props.empty}</p>}
+        {props.showList && (
           <>
-            {_props.projects.length ? (
+            {props.projects.length ? (
               <ul class="list-none">
-                {_props.projects.map((project) => (
+                {props.projects.map((project) => (
                   <li class="home-project">
                     <button
                       class="home-project-row"
@@ -130,28 +130,28 @@ export const HomeProjectExplorer = (_props: {
               </ul>
             ) : (
               <p class="home-explorer-message" role="status">
-                {_props.noMatches}
+                {props.noMatches}
               </p>
             )}
-            {_props.filter.trim() ? (
-              _props.canLoadMore && (
+            {props.filter.trim() ? (
+              props.canLoadMore && (
                 <button
                   type="button"
                   class="glass-control m-2 rounded-md px-3 py-1.5 text-xs"
-                  onClick={_props.loadMore}
+                  onClick={props.loadMore}
                 >
                   {t('home.showMore')}
                 </button>
               )
             ) : (
               <LoadMoreSentinel
-                disabled={!_props.canLoadMore}
-                onLoadMore={_props.loadMore}
+                disabled={!props.canLoadMore}
+                onLoadMore={props.loadMore}
               />
             )}
           </>
         )}
-        {_props.loadingMore && (
+        {props.loadingMore && (
           <p class="home-explorer-message" role="status">
             {t('home.loadingMoreProjects')}
           </p>

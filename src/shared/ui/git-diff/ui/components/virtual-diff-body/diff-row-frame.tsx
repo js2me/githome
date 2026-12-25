@@ -6,13 +6,13 @@ import { DiffAiThread } from '../../../ai/ui/components/thread';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 import { getDiffRowLayoutClassName } from './diff-row-layout';
 import { VirtualDiffRowView } from './virtual-diff-row-view';
-export const DiffRowFrame = (_props: {
+export const DiffRowFrame = (props: {
   row: VirtualDiffRow;
   index: number;
   file: FileGitDiff;
   hideRow?: boolean;
 }) => {
-  const { row, file, hideRow } = _props;
+  const { row, file, hideRow } = props;
   const layout = getDiffRowLayoutClassName(row);
   const rowId = row.id;
   return (
@@ -43,7 +43,7 @@ export const DiffRowFrame = (_props: {
       })()}
       {(() => {
         const form = file.rows.commentForm;
-        if (!form || form.index !== _props.index) return null;
+        if (!form || form.index !== props.index) return null;
         return (
           <div class="w-full min-w-full" data-diff-row-id={form.id}>
             <VirtualDiffRowView

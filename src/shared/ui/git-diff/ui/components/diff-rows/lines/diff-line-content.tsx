@@ -45,24 +45,16 @@ export const DiffLineContent = ({
   }
   return (
     <>
-      {(() => {
-        if (
-          !navigation ||
-          !number ||
-          !navigation.mayHaveReferenceLens(line.text, old)
-        )
-          return code;
-        return (
-          <div class="relative">
-            <ReferenceCodeLens
-              navigation={navigation}
-              line={number}
-              old={old}
-            />
-            {code}
-          </div>
-        );
-      })()}
+      {!navigation ||
+      !number ||
+      !navigation.mayHaveReferenceLens(line.text, old) ? (
+        code
+      ) : (
+        <div class="relative">
+          <ReferenceCodeLens navigation={navigation} line={number} old={old} />
+          {code}
+        </div>
+      )}
     </>
   );
 };

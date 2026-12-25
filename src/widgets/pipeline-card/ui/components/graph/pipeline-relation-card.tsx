@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo, mergeProps, Show } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import {
   PipelineStatus,
   pipelineStatusLabel,
@@ -12,34 +12,26 @@ import { PipelineRelationCardVM } from '../../../model/pipeline-relation-card';
 import { PipelineJobAction } from '../jobs/pipeline-job-action';
 export const PipelineRelationCard = withPropsViewModel(
   PipelineRelationCardVM,
-  ({ model }) => {
-    const values = mergeProps(
-      {
-        upstream: false,
-      },
-      () => model.payload,
-    );
-    const href = createMemo(() => parseWebUrl(values.pipeline.web_url)?.href);
-    const canOpen = () => model.project !== undefined;
-    const action = () => model.pending ?? model.action;
-    const Chevron = values.upstream ? ChevronLeft : ChevronRight;
+  (props) => {
+    const model = props.model;
+    const href = createMemo(() => parseWebUrl(props.pipeline.web_url)?.href);
     const heading = () =>
-      values.pipeline.name ||
-      values.name ||
-      values.pipeline.project_path ||
-      values.pipeline.ref;
+      props.pipeline.name ||
+      props.name ||
+      props.pipeline.project_path ||
+      props.pipeline.ref;
     const sameProject = () =>
-      (values.pipeline.project_id != null &&
-        values.pipeline.project_id === values.details.projectId) ||
-      (values.details.projectPath &&
-        values.pipeline.project_path === values.details.projectPath);
+      (props.pipeline.project_id != null &&
+        props.pipeline.project_id === props.details.projectId) ||
+      (props.details.projectPath &&
+        props.pipeline.project_path === props.details.projectPath);
     const child = () =>
-      !values.upstream &&
-      (values.pipeline.source === 'parent_pipeline' ||
-        (values.pipeline.source == null && sameProject()));
+      !props.upstream &&
+      (props.pipeline.source === 'parent_pipeline' ||
+        (props.pipeline.source == null && sameProject()));
     const title = (
       <>
-        <PipelineStatus status={values.pipeline.status} iconOnly compact />
+        <PipelineStatus status={props.pipeline.status} iconOnly compact />
         <span class="min-w-0 font-semibold [overflow-wrap:anywhere]">
           {heading()}
         </span>
@@ -48,24 +40,24 @@ export const PipelineRelationCard = withPropsViewModel(
     return (
       <li class="pipeline-relation">
         <div class="pipeline-relation-row">
-          {canOpen() ? (
+          {model.project !== undefined ? (
             <button
               type="button"
               class="pipeline-relation-title pipeline-relation-link"
               aria-label={`${t('pipelines.openPipeline', {
-                v1: values.pipeline.id,
-              })} · ${heading()} · ${pipelineStatusLabel(values.pipeline.status)}`}
-              onClick={() => values.details.openRelated(values.pipeline)}
+                v1: props.pipeline.id,
+              })} · ${heading()} · ${pipelineStatusLabel(props.pipeline.status)}`}
+              onClick={() => props.details.openRelated(props.pipeline)}
             >
-              {values.upstream && (
-                <Chevron
+              {props.upstream && (
+                <ChevronLeft
                   className="size-4 shrink-0 text-fg-muted"
                   aria-hidden="true"
                 />
               )}
               {title}
-              {!values.upstream && (
-                <Chevron
+              {!props.upstream && (
+                <ChevronRight
                   className="size-4 shrink-0 text-fg-muted"
                   aria-hidden="true"
                 />
@@ -75,7 +67,7 @@ export const PipelineRelationCard = withPropsViewModel(
             <div class="pipeline-relation-title">{title}</div>
           )}
           <div class="pipeline-relation-meta">
-            <span>#{values.pipeline.id}</span>
+            <span>#{props.pipeline.id}</span>
             <Show when={href()}>
               {(link) => (
                 <CopyButton
@@ -86,12 +78,12 @@ export const PipelineRelationCard = withPropsViewModel(
               )}
             </Show>
             {child() && <span>{t('pipelines.childPipeline')}</span>}
-            <Show when={action()}>
+            <Show when={model.pending ?? model.action}>
               {(jobAction) => (
                 <PipelineJobAction
                   action={jobAction()}
                   target={{
-                    pipeline: values.pipeline.id,
+                    pipeline: props.pipeline.id,
                   }}
                   busy={Boolean(model.pending)}
                   disabled={Boolean(model.pending)}
@@ -101,9 +93,9 @@ export const PipelineRelationCard = withPropsViewModel(
             </Show>
           </div>
         </div>
-        {!!values.name && values.name !== heading() && (
-          <p class="truncate text-fg-muted text-xs" title={values.name}>
-            {values.name}
+        {!!props.name && props.name !== heading() && (
+          <p class="truncate text-fg-muted text-xs" title={props.name}>
+            {props.name}
           </p>
         )}
         {model.error && (

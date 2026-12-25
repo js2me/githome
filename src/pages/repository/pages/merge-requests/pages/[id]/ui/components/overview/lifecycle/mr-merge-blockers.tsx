@@ -23,7 +23,7 @@ const reasons = new Map<string, MessageKey>([
   ['merge_time', 'mergeChecks.mergeTime'],
   ['title_regex', 'mergeChecks.titleRegex'],
 ]);
-export function MrMergeBlockers(_props: {
+export function MrMergeBlockers(props: {
   checks: readonly string[];
   waiting: boolean;
 }) {
@@ -34,14 +34,14 @@ export function MrMergeBlockers(_props: {
           className="size-4 shrink-0 text-orange-500"
           aria-hidden="true"
         />
-        {_props.waiting
+        {props.waiting
           ? t('review.mergeWaitingForChecks')
           : t('mergeChecks.blocked', {
-              count: _props.checks.length,
+              count: props.checks.length,
             })}
       </p>
       <ul class="grid gap-1.5">
-        {_props.checks.map((identifier) => (
+        {props.checks.map((identifier) => (
           <li class="flex items-start gap-2">
             <CircleMinusFill
               className="mt-0.5 size-4 shrink-0 text-orange-500"

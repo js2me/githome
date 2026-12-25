@@ -17,25 +17,25 @@ const laneIcons = {
   progress: CirclePlay,
   closed: CircleCheck,
 };
-export const IssueBoardLane = withPropsViewModel(IssueBoardLaneVM, (_props) => {
-  const model = _props.model;
-  const Icon = laneIcons[_props.lane];
+export const IssueBoardLane = withPropsViewModel(IssueBoardLaneVM, (props) => {
+  const model = props.model;
+  const Icon = laneIcons[props.lane];
   const validDrop = () =>
-    _props.board.dragging != null &&
-    _props.board.dragging.lane !== _props.lane &&
-    !_props.board.move.pending;
+    props.board.dragging != null &&
+    props.board.dragging.lane !== props.lane &&
+    !props.board.move.pending;
   return (
     <section
-      aria-label={t(`issues.board.${_props.lane}`)}
+      aria-label={t(`issues.board.${props.lane}`)}
       class="issue-board-lane"
-      data-lane={_props.lane}
-      data-drop={validDrop() && _props.board.dropLane === _props.lane}
+      data-lane={props.lane}
+      data-drop={validDrop() && props.board.dropLane === props.lane}
       onDragOver={(event) => {
         if (!validDrop()) return;
         event.preventDefault();
         if (!event.dataTransfer) return;
         event.dataTransfer.dropEffect = 'move';
-        _props.board.setDropLane(_props.lane);
+        props.board.setDropLane(props.lane);
       }}
       onDragLeave={(event) => {
         if (
@@ -44,23 +44,21 @@ export const IssueBoardLane = withPropsViewModel(IssueBoardLaneVM, (_props) => {
             event.relatedTarget instanceof Node ? event.relatedTarget : null,
           )
         ) {
-          if (_props.board.dropLane === _props.lane)
-            _props.board.setDropLane(null);
+          if (props.board.dropLane === props.lane)
+            props.board.setDropLane(null);
         }
       }}
       onDrop={(event) => {
-        if (!validDrop() || !_props.board.dragging) return;
+        if (!validDrop() || !props.board.dragging) return;
         event.preventDefault();
-        const { issue, lane: from } = _props.board.dragging;
-        _props.board.endDrag();
-        _props.board.moveIssue(issue, from, _props.lane);
+        const { issue, lane: from } = props.board.dragging;
+        props.board.endDrag();
+        props.board.moveIssue(issue, from, props.lane);
       }}
     >
       <header class="issue-board-lane-heading">
         <Icon className="issue-board-lane-icon size-4" aria-hidden="true" />
-        <h2 class="font-semibold text-sm">
-          {t(`issues.board.${_props.lane}`)}
-        </h2>
+        <h2 class="font-semibold text-sm">{t(`issues.board.${props.lane}`)}</h2>
         {model.result.data && (
           <span class="issue-board-count">
             {model.result.data.total ??
@@ -88,10 +86,10 @@ export const IssueBoardLane = withPropsViewModel(IssueBoardLaneVM, (_props) => {
             {() => (
               <IssueBoardCard
                 issue={issue}
-                scope={_props.scope}
-                lane={_props.lane}
-                board={_props.board}
-                labels={_props.labels}
+                scope={props.scope}
+                lane={props.lane}
+                board={props.board}
+                labels={props.labels}
               />
             )}
           </For>

@@ -27,7 +27,6 @@ export const ActivityDetails = (props: {
       ) ??
       props.calendar.days[0],
   );
-  const isToday = () => day().timestamp === props.calendar.today;
   const details = createMemo(() =>
     props.liveCalendar?.days.find(
       ({ timestamp }) => timestamp === day().timestamp,
@@ -123,7 +122,7 @@ export const ActivityDetails = (props: {
       </div>
       <section class="home-activity-day" aria-labelledby={`${props.id}-day`}>
         <h3 id={`${props.id}-day`} aria-live="polite">
-          {isToday()
+          {day().timestamp === props.calendar.today
             ? t('home.activityDayToday')
             : date().format(day().timestamp)}
           {(day().complete || day().count > 0) && (

@@ -20,12 +20,11 @@ export const AppNav = (props: {
 }) => {
   const model = props.model;
   const mobile = createMemo(() => isMobileWorkbench());
-  const Bar = () => (mobile() ? ('footer' as const) : ('header' as const));
   const settings = <SettingsDialog model={model} />;
   const picker = <WorkspacePicker />;
   return (
     <Dynamic
-      component={Bar()}
+      component={mobile() ? 'footer' : 'header'}
       ref={(element: HTMLElement) =>
         bindElement(element, () =>
           mobile() ? attachWorkbenchFooter : undefined,

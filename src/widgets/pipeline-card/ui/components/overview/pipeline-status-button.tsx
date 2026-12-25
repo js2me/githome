@@ -1,4 +1,4 @@
-import { createMemo, mergeProps } from 'solid-js';
+import { createMemo } from 'solid-js';
 import {
   PipelineStatus,
   pipelineStatusLabel,
@@ -13,16 +13,10 @@ export const PipelineStatusButton = (props: {
   plain?: boolean;
   onOpen: () => void;
 }) => {
-  const values = mergeProps(
-    {
-      plain: false,
-    },
-    props,
-  );
   const label = createMemo(() =>
     t('pipelines.openPipelineDetails', {
-      v1: values.pipeline.id,
-      v2: pipelineStatusLabel(values.pipeline.status),
+      v1: props.pipeline.id,
+      v2: pipelineStatusLabel(props.pipeline.status),
     }),
   );
   return (
@@ -30,18 +24,18 @@ export const PipelineStatusButton = (props: {
       type="button"
       class={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-md py-0.5 text-xs',
-        values.plain
+        props.plain
           ? 'cursor-pointer border-0 bg-transparent hover:underline'
           : 'glass-control px-2',
-        values.className,
+        props.className,
       )}
       aria-haspopup="dialog"
       aria-label={label()}
       title={label()}
-      onClick={values.onOpen}
+      onClick={props.onOpen}
     >
       <span class="inline-flex" aria-hidden="true">
-        <PipelineStatus status={values.pipeline.status} iconOnly compact />
+        <PipelineStatus status={props.pipeline.status} iconOnly compact />
       </span>
       {t('pipelines.pipeline2')}
     </button>

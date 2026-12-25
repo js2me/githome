@@ -5,8 +5,6 @@ import { DiffCommentFormVM } from '../../../../model/discussion-rows';
 export const DiffCommentFormRow = withPropsViewModel(
   DiffCommentFormVM,
   ({ model }) => {
-    const canSubmit = () =>
-      !model.payload.isSubmitting && model.payload.draft.hasBody;
     const submit = () => {
       if (!model.payload.isSubmitting && model.payload.draft.hasBody)
         model.payload.onSubmit(model.payload.draft.body);
@@ -45,7 +43,9 @@ export const DiffCommentFormRow = withPropsViewModel(
               class="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
               aria-keyshortcuts="Control+Enter"
-              disabled={!canSubmit()}
+              disabled={
+                !(!model.payload.isSubmitting && model.payload.draft.hasBody)
+              }
               onClick={submit}
             >
               {model.payload.isSubmitting

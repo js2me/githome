@@ -12,7 +12,7 @@ import {
   publicWebHref,
 } from '../../model/profile-links';
 import { ProfileActions } from './profile-actions';
-export const UserCard = function UserCard(props: {
+export function UserCard(props: {
   user: GitLabUserProfile;
   compact?: boolean;
   connection: GitLabConnection;
@@ -126,4 +126,4 @@ export const UserCard = function UserCard(props: {
       />
     </article>
   );
-};
+}

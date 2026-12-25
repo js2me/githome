@@ -13,7 +13,7 @@ import {
   type TeamEntry,
   type TeamScope,
 } from '../../model/team';
-export const TeamTable = (_props: {
+export const TeamTable = (props: {
   scope: TeamScope;
   entries: TeamEntry[];
   access: number;
@@ -29,7 +29,7 @@ export const TeamTable = (_props: {
             <th scope="col">{t('team.source')}</th>
             <th scope="col">{t('team.role')}</th>
             <th scope="col">{t('team.expiration')}</th>
-            {_props.access >= 40 && (
+            {props.access >= 40 && (
               <th scope="col">
                 <span class="sr-only">{t('team.actions')}</span>
               </th>
@@ -37,15 +37,15 @@ export const TeamTable = (_props: {
           </tr>
         </thead>
         <tbody class="divide-y divide-border-default">
-          {_props.entries.map((entry) => {
-            const editable = editableEntry(entry, _props.access);
+          {props.entries.map((entry) => {
+            const editable = editableEntry(entry, props.access);
             const name = entryName(entry);
             const { access_level, expires_at } = entryAccess(entry);
             const date = memberDate(expires_at);
             const group =
               entry.kind === 'indirect' ? entry.source?.group : null;
             const base = normalizeGitlabBaseUrl(
-              _props.scope.connection.gitlabUrl,
+              props.scope.connection.gitlabUrl,
             );
             const member = entry.kind !== 'invitation' ? entry.member : null;
             return (
@@ -53,7 +53,7 @@ export const TeamTable = (_props: {
                 <td>
                   <div class="flex min-w-36 items-center gap-2.5">
                     <GitlabAvatar
-                      connection={_props.scope.connection}
+                      connection={props.scope.connection}
                       avatarUrl={member?.avatar_url}
                       name={name}
                       className="size-8 shrink-0 rounded-full object-cover"
@@ -63,7 +63,7 @@ export const TeamTable = (_props: {
                         <GitlabUserPopover
                           className="font-semibold"
                           user={member}
-                          connection={_props.scope.connection}
+                          connection={props.scope.connection}
                         >
                           {name}
                         </GitlabUserPopover>
@@ -114,7 +114,7 @@ export const TeamTable = (_props: {
                     '—'
                   )}
                 </td>
-                {_props.access >= 40 && (
+                {props.access >= 40 && (
                   <td>
                     {editable && (
                       <div class="flex justify-end gap-2">
@@ -124,7 +124,7 @@ export const TeamTable = (_props: {
                           })}
                           type="button"
                           class="glass-control rounded-md p-2"
-                          onClick={() => _props.onEdit(editable)}
+                          onClick={() => props.onEdit(editable)}
                         >
                           <Pencil className="size-4" aria-hidden="true" />
                         </button>
@@ -139,7 +139,7 @@ export const TeamTable = (_props: {
                           )}
                           type="button"
                           class="glass-control rounded-md p-2 text-red-600 dark:text-red-400"
-                          onClick={() => _props.onRemove(editable)}
+                          onClick={() => props.onRemove(editable)}
                         >
                           <TrashBin className="size-4" aria-hidden="true" />
                         </button>

@@ -20,26 +20,23 @@ export const SplitReviewDetails = (props: {
   );
   return (
     <>
-      {(() => {
-        if (!showLineExtras() && !visibleThreads().length) return null;
-        return (
-          <tr>
-            <td colSpan={2}>
-              {showLineExtras() && (
-                <DiffRowFrame
-                  file={props.file}
-                  row={props.line.row}
-                  index={props.line.index}
-                  hideRow
-                />
-              )}
-              {visibleThreads().map((thread) => (
-                <DiffRowFrame file={props.file} {...thread} />
-              ))}
-            </td>
-          </tr>
-        );
-      })()}
+      {(showLineExtras() || visibleThreads().length > 0) && (
+        <tr>
+          <td colSpan={2}>
+            {showLineExtras() && (
+              <DiffRowFrame
+                file={props.file}
+                row={props.line.row}
+                index={props.line.index}
+                hideRow
+              />
+            )}
+            {visibleThreads().map((thread) => (
+              <DiffRowFrame file={props.file} {...thread} />
+            ))}
+          </td>
+        </tr>
+      )}
     </>
   );
 };

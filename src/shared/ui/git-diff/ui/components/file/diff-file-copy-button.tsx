@@ -31,12 +31,12 @@ interface DiffFileCopyButtonProps extends ViewModelProps<DiffFileCopyVM> {
 // Keep DOM nodes out of the VM payload.
 export const DiffFileCopyButton = withViewModel(
   DiffFileCopyVM,
-  (_props: DiffFileCopyButtonProps) => {
-    const model = _props.model;
+  (props: DiffFileCopyButtonProps) => {
+    const model = props.model;
     return (
       <button
         class={diffFileCopyButtonVariants({
-          compact: _props.compact,
+          compact: props.compact,
         })}
         type="button"
         title={
@@ -44,12 +44,12 @@ export const DiffFileCopyButton = withViewModel(
             ? t('review.copied')
             : model.status === 'failed'
               ? t('review.couldNotCopy')
-              : _props.label
+              : props.label
         }
-        aria-label={_props.label}
+        aria-label={props.label}
         disabled={model.status === 'copied'}
         onClick={() => {
-          void model.copy(_props.getValue);
+          void model.copy(props.getValue);
         }}
       >
         {model.status === 'copied' ? (
@@ -57,7 +57,7 @@ export const DiffFileCopyButton = withViewModel(
         ) : model.status === 'failed' ? (
           <CopyFailedIcon />
         ) : (
-          _props.icon
+          props.icon
         )}
       </button>
     );

@@ -3,7 +3,7 @@ import { t } from '@/shared/lib/i18n';
 import { ArrowRight, ChevronDown, CodeCommits } from '@/shared/lib/solid/icons';
 import type { MrCommits } from '../../../../model/changes/mr-commits';
 import { MrCommitList } from '../workspace/mr-commit-list';
-export function MrMergeCommitPreview(_props: {
+export function MrMergeCommitPreview(props: {
   model: MrCommits;
   count: number | null;
   expanded: boolean;
@@ -11,7 +11,7 @@ export function MrMergeCommitPreview(_props: {
   onToggle: () => void;
   onOpenCommits: () => void;
 }) {
-  const model = _props.model;
+  const model = props.model;
   const panelId = createUniqueId();
   return (
     <div class="mr-merge-commits">
@@ -19,16 +19,16 @@ export function MrMergeCommitPreview(_props: {
         type="button"
         class="mr-merge-commits__toggle"
         aria-controls={panelId}
-        aria-expanded={_props.expanded}
-        disabled={_props.disabled}
-        onClick={_props.onToggle}
+        aria-expanded={props.expanded}
+        disabled={props.disabled}
+        onClick={props.onToggle}
       >
         <CodeCommits className="size-4 shrink-0" aria-hidden="true" />
         <span class="flex-1">
-          {_props.count == null
+          {props.count == null
             ? t('workbench.commits')
             : t('review.mergeCommitCount', {
-                count: _props.count,
+                count: props.count,
               })}
         </span>
         <ChevronDown
@@ -39,16 +39,16 @@ export function MrMergeCommitPreview(_props: {
       <div
         id={panelId}
         class="mr-merge-commits__panel"
-        hidden={!_props.expanded}
+        hidden={!props.expanded}
       >
-        {_props.expanded && (
+        {props.expanded && (
           <>
-            <MrCommitList model={model} disabled={_props.disabled} />
+            <MrCommitList model={model} disabled={props.disabled} />
             <button
               type="button"
               class="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 font-medium text-fg-link text-xs hover:bg-canvas-subtle disabled:cursor-default disabled:opacity-50"
-              disabled={_props.disabled}
-              onClick={_props.onOpenCommits}
+              disabled={props.disabled}
+              onClick={props.onOpenCommits}
             >
               {t('review.mergeOpenCommits')}
               <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />

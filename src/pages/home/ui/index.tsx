@@ -17,71 +17,66 @@ export const HomePage = withViewModel(
   ({ model }) => {
     return (
       <>
-        {(() => {
-          if (!model.isConfigured) {
-            return (
-              <section class="home-welcome glass-panel mx-auto max-w-page rounded-lg">
-                <div class="relative z-10 max-w-lg">
-                  <LogoGitlab
-                    className="mb-6 size-9 text-[var(--glass-accent)]"
-                    aria-hidden="true"
-                  />
-                  <h1 class="font-semibold text-2xl tracking-tight sm:text-3xl">
-                    {t('common.connectToGitlab')}
-                  </h1>
-                  <p class="mt-3 max-w-sm text-fg-muted text-sm leading-relaxed sm:text-base">
-                    {t('home.enterTheServerAddressAndAnAccess')}
-                  </p>
-                  <button
-                    type="button"
-                    class="glass-primary mt-6 inline-flex items-center gap-3 rounded-md px-4 py-2.5 font-semibold text-sm"
-                    onClick={model.parentViewModel.openAccountsSettings}
-                  >
-                    {t('home.setUpAConnection')}{' '}
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </section>
-            );
-          }
-          return (
-            <HomeDashboard
-              account={<AccountSwitcher showProfile />}
-              activity={
-                <div class="home-activity-actions">
-                  <For each={[model.connectionId]}>
-                    {() => (
-                      <ActivityHeatmap
-                        calendar={model.activity.data}
-                        snapshot={model.activitySnapshot}
-                        panel={model.activityPanel}
-                        fetching={model.activity.isFetching}
-                        eventHref={model.activityEventHref}
-                        loading={model.activity.isLoading}
-                      />
-                    )}
-                  </For>
-                  {model.analyticsHref && (
-                    <Link
-                      href={model.analyticsHref}
-                      className="glass-control home-analytics-link"
-                    >
-                      <ChartColumn
-                        className="size-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                      {t('analytics.analytics')}
-                    </Link>
+        {!model.isConfigured ? (
+          <section class="home-welcome glass-panel mx-auto max-w-page rounded-lg">
+            <div class="relative z-10 max-w-lg">
+              <LogoGitlab
+                className="mb-6 size-9 text-[var(--glass-accent)]"
+                aria-hidden="true"
+              />
+              <h1 class="font-semibold text-2xl tracking-tight sm:text-3xl">
+                {t('common.connectToGitlab')}
+              </h1>
+              <p class="mt-3 max-w-sm text-fg-muted text-sm leading-relaxed sm:text-base">
+                {t('home.enterTheServerAddressAndAnAccess')}
+              </p>
+              <button
+                type="button"
+                class="glass-primary mt-6 inline-flex items-center gap-3 rounded-md px-4 py-2.5 font-semibold text-sm"
+                onClick={model.parentViewModel.openAccountsSettings}
+              >
+                {t('home.setUpAConnection')}{' '}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          </section>
+        ) : (
+          <HomeDashboard
+            account={<AccountSwitcher showProfile />}
+            activity={
+              <div class="home-activity-actions">
+                <For each={[model.connectionId]}>
+                  {() => (
+                    <ActivityHeatmap
+                      calendar={model.activity.data}
+                      snapshot={model.activitySnapshot}
+                      panel={model.activityPanel}
+                      fetching={model.activity.isFetching}
+                      eventHref={model.activityEventHref}
+                      loading={model.activity.isLoading}
+                    />
                   )}
-                </div>
-              }
-              command={<InboxCommand model={model.command} />}
-              review={<ReviewInbox reviewInbox={model.reviewInbox} />}
-              projects={<ProjectExplorer model={model} />}
-              recent={<RecentRequests model={model} />}
-            />
-          );
-        })()}
+                </For>
+                {model.analyticsHref && (
+                  <Link
+                    href={model.analyticsHref}
+                    className="glass-control home-analytics-link"
+                  >
+                    <ChartColumn
+                      className="size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    {t('analytics.analytics')}
+                  </Link>
+                )}
+              </div>
+            }
+            command={<InboxCommand model={model.command} />}
+            review={<ReviewInbox reviewInbox={model.reviewInbox} />}
+            projects={<ProjectExplorer model={model} />}
+            recent={<RecentRequests model={model} />}
+          />
+        )}
       </>
     );
   },

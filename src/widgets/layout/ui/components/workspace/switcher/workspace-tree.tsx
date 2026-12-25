@@ -4,11 +4,11 @@ import type { WorkspacePickerVM } from '../../../../model/workspace/workspace-pi
 import { WorkspaceItemRow } from './workspace-item-row';
 import { WorkspaceTreeBranch } from './workspace-tree-branch';
 import './workspace-tree.css';
-export const WorkspaceTree = (_props: {
+export const WorkspaceTree = (props: {
   model: WorkspacePickerVM;
   onClose: () => void;
 }) => {
-  const model = _props.model;
+  const model = props.model;
   return (
     <>
       {(() => {
@@ -30,7 +30,7 @@ export const WorkspaceTree = (_props: {
                   item={item}
                   details={details}
                   model={model}
-                  onClose={_props.onClose}
+                  onClose={props.onClose}
                 />
               ))}
             </ul>
@@ -42,14 +42,14 @@ export const WorkspaceTree = (_props: {
               <WorkspaceItemRow
                 item={item}
                 model={model}
-                onClose={_props.onClose}
+                onClose={props.onClose}
               />
             ))}
             {model.branches.map((branch) => (
               <WorkspaceTreeBranch
                 branch={branch}
                 model={model}
-                onClose={_props.onClose}
+                onClose={props.onClose}
               />
             ))}
           </ul>

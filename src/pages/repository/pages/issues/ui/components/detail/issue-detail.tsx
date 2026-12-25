@@ -25,7 +25,6 @@ export const IssueDetail = withPropsViewModel(IssueDetailVM, (props) => {
   const webUrl = createMemo(
     () => model.resource.data && parseWebUrl(model.resource.data.web_url)?.href,
   );
-  const canEdit = () => model.resource.data?.user?.can_edit !== false;
   return (
     <section class="w-full min-w-0 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -112,7 +111,8 @@ export const IssueDetail = withPropsViewModel(IssueDetailVM, (props) => {
           </header>
           <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,22vw,24rem)]">
             <div class="min-w-0 space-y-4">
-              {model.editing && canEdit() ? (
+              {model.editing &&
+              model.resource.data?.user?.can_edit !== false ? (
                 <IssueForm
                   scope={props.scope}
                   issue={model.resource.data}

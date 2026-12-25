@@ -25,8 +25,6 @@ const columns = [
 export const DeploymentHistory = withPropsViewModel(
   DeploymentHistoryVM,
   ({ model }) => {
-    const base = () =>
-      normalizeGitlabBaseUrl(model.target.connection.gitlabUrl);
     const ascending = () => model.direction === 'asc';
     const Direction = ascending()
       ? BarsAscendingAlignLeftArrowUp
@@ -149,7 +147,13 @@ export const DeploymentHistory = withPropsViewModel(
               </thead>
               <tbody>
                 {model.history.data?.items.map((item) => (
-                  <HistoryRow item={item} base={base()} model={model} />
+                  <HistoryRow
+                    item={item}
+                    base={normalizeGitlabBaseUrl(
+                      model.target.connection.gitlabUrl,
+                    )}
+                    model={model}
+                  />
                 ))}
               </tbody>
             </table>

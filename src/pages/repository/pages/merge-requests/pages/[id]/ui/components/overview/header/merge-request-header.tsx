@@ -11,57 +11,49 @@ export const MergeRequestHeader = ({
 }: {
   model: MergeRequestDetailVM;
 }) => {
-  const info = () => model.parentViewModel.mrInfo;
-  const detail = () => info().detailView;
-  const project = () => model.parentViewModel.project;
-  const connection = () => model.globals.stores.settings.activeConnection;
+  const info = model.parentViewModel.mrInfo;
+  const context = () => {
+    const project = model.parentViewModel.project;
+    const connection = model.globals.stores.settings.activeConnection;
+    return project && connection ? { project, connection } : null;
+  };
   return (
-    <Show when={detail()}>
-      {(current) => {
-        const mergeRequest = () => current().mergeRequest;
-        return (
-          <RequestHeader
-            provider="GitLab"
-            mergeRequest={mergeRequest()}
-            isMerging={model.merge.isMerging}
-            jira={model.parentViewModel.jiraSummary}
-            reactions={<MergeRequestReactions model={info().reactions} />}
-            diffStats={
-              !model.localChanges.active && (
-                <MergeRequestDiffStats diff={info().gitDiff} />
-              )
-            }
-            branchActions={<LocalChangesToggle model={model.localChanges} />}
-            actions={
-              <For each={[`lifecycle-${mergeRequest().web_url}`]}>
-                {() => <MrLifecycleActions model={model} />}
-              </For>
-            }
-            trailingActions={
-              <For
-                each={[
-                  `${connection()?.id}:${model.parentViewModel.projectId}:${mergeRequest().iid}`,
-                ]}
-              >
-                {() => (
-                  <MrActionsMenu
-                    context={
-                      project() && connection()
-                        ? {
-                            project: project()!,
-                            connection: connection()!,
-                          }
-                        : null
-                    }
-                    detail={model}
-                    request={mergeRequest()}
-                  />
-                )}
-              </For>
-            }
-          />
-        );
-      }}
+    <Show when={info.detailView}>
+      {(current) => (
+        <RequestHeader
+          provider="GitLab"
+          mergeRequest={current().mergeRequest}
+          isMerging={model.merge.isMerging}
+          jira={model.parentViewModel.jiraSummary}
+          reactions={<MergeRequestReactions model={info.reactions} />}
+          diffStats={
+            !model.localChanges.active && (
+              <MergeRequestDiffStats diff={info.gitDiff} />
+            )
+          }
+          branchActions={<LocalChangesToggle model={model.localChanges} />}
+          actions={
+            <For each={[`lifecycle-${current().mergeRequest.web_url}`]}>
+              {() => <MrLifecycleActions model={model} />}
+            </For>
+          }
+          trailingActions={
+            <For
+              each={[
+                `${model.globals.stores.settings.activeConnection?.id}:${model.parentViewModel.projectId}:${current().mergeRequest.iid}`,
+              ]}
+            >
+              {() => (
+                <MrActionsMenu
+                  context={context()}
+                  detail={model}
+                  request={current().mergeRequest}
+                />
+              )}
+            </For>
+          }
+        />
+      )}
     </Show>
   );
 };

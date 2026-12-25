@@ -10,7 +10,7 @@ const visibilityLabels = {
   internal: 'group.visibilityInternal',
   public: 'group.visibilityPublic',
 } as const;
-export const GroupTreeDetails = function GroupTreeDetails(props: {
+export function GroupTreeDetails(props: {
   item: GitLabGroupDC | GitLabProjectDC;
 }) {
   const project = () =>
@@ -23,8 +23,6 @@ export const GroupTreeDetails = function GroupTreeDetails(props: {
     const date = new Date(timestamp);
     if (Number.isFinite(date.getTime())) return { timestamp, date };
   });
-  const visibility = () =>
-    props.item.visibility && visibilityLabels[props.item.visibility];
   const locale = createMemo(() => getLocale());
   const empty = () => <span aria-hidden="true">—</span>;
   return (
@@ -63,7 +61,12 @@ export const GroupTreeDetails = function GroupTreeDetails(props: {
         </Show>
       </span>
       <span class="group-tree-detail group-tree-visibility">
-        <Show when={visibility()} fallback={empty()}>
+        <Show
+          when={
+            props.item.visibility && visibilityLabels[props.item.visibility]
+          }
+          fallback={empty()}
+        >
           {(label) => (
             <>
               <span class="sr-only">{t('group.visibility')} </span>
@@ -74,4 +77,4 @@ export const GroupTreeDetails = function GroupTreeDetails(props: {
       </span>
     </>
   );
-};
+}

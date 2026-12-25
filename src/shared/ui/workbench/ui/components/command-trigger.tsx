@@ -1,6 +1,6 @@
 import { t } from '@/shared/lib/i18n';
 import { Magnifier } from '@/shared/lib/solid/icons';
-export function WorkbenchCommandTrigger(_props: { onClick: () => void }) {
+export function WorkbenchCommandTrigger(props: { onClick: () => void }) {
   return (
     <button
       type="button"
@@ -9,7 +9,7 @@ export function WorkbenchCommandTrigger(_props: { onClick: () => void }) {
       aria-label={t('palette.title')}
       aria-keyshortcuts="Control+K Meta+K"
       title={t('palette.trigger')}
-      onClick={_props.onClick}
+      onClick={props.onClick}
     >
       <Magnifier className="size-4 shrink-0" aria-hidden="true" />
       <kbd aria-hidden="true" class="workbench-key">

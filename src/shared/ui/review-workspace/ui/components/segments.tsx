@@ -1,7 +1,7 @@
 import type { JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 export type ReviewPanel = 'description' | 'discussion' | 'commits' | 'chat';
-export function ReviewSegments(_props: {
+export function ReviewSegments(props: {
   panels: ReadonlyArray<{
     id: ReviewPanel;
     label: string;
@@ -18,11 +18,11 @@ export function ReviewSegments(_props: {
       role="group"
       aria-label={t('review.mergeRequestSections')}
     >
-      {_props.panels.map(({ id, label, count, unread, icon }) => (
+      {props.panels.map(({ id, label, count, unread, icon }) => (
         <button
           type="button"
-          aria-pressed={_props.current === id}
-          onClick={() => _props.onSelect(id)}
+          aria-pressed={props.current === id}
+          onClick={() => props.onSelect(id)}
         >
           {icon}
           {label}

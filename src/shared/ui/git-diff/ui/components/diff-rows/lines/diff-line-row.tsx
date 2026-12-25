@@ -69,7 +69,6 @@ export function DiffLineRow({
   const prefix = row.prefix === ' ' ? '' : row.prefix;
   const { selection, rows } = file;
   const canComment = () => !!lineKey && file.parent.payload.canComment;
-  const selected = () => !!lineKey && selection.selectedKeys.has(lineKey);
   const edge = () =>
     !!lineKey &&
     (selection.lineSelection?.startKey === lineKey ||
@@ -117,7 +116,9 @@ export function DiffLineRow({
         collapsed &&
           collapsed().length < threads.length &&
           'git-diff-line--has-visible-thread',
-        selected() && 'git-diff-line--selected',
+        !!lineKey &&
+          selection.selectedKeys.has(lineKey) &&
+          'git-diff-line--selected',
         edge() && 'git-diff-line--edge',
         canComment() && 'git-diff-line--commentable',
       )}

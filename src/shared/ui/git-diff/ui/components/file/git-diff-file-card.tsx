@@ -70,7 +70,6 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
     t(isExpanded() ? 'diff.collapseFile' : 'diff.expandFile'),
   );
 
-  const aiThread = () => model.ai?.fileThread;
   const headerSearchHighlight = useRowSearchHighlight(() =>
     getDiffFileHeaderRowId(model.meta.fileKey),
   );
@@ -237,7 +236,7 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
               )}
               type="button"
               title={t('ai.discuss')}
-              aria-expanded={Boolean(aiThread())}
+              aria-expanded={Boolean(model.ai.fileThread)}
               onClick={model.ai.toggleFile}
             >
               <AiAgentIcon
@@ -276,7 +275,7 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
         </div>
       </header>
 
-      <Show when={model.ai && aiThread()}>
+      <Show when={model.ai?.fileThread}>
         {(thread) => (
           <DiffAiThread
             thread={thread()}

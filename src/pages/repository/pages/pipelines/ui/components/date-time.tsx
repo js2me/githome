@@ -11,17 +11,13 @@ export const DateTime = (props: { value: string }) => {
   const date = createMemo(() => new Date(props.value));
   return (
     <>
-      {(() => {
-        if (!Number.isFinite(date().getTime())) return <>{props.value}</>;
-        return (
-          <time
-            dateTime={props.value}
-            title={date().toLocaleString(getLocale())}
-          >
-            {date().toLocaleString(getLocale(), dateFormatOptions)}
-          </time>
-        );
-      })()}
+      {!Number.isFinite(date().getTime()) ? (
+        props.value
+      ) : (
+        <time dateTime={props.value} title={date().toLocaleString(getLocale())}>
+          {date().toLocaleString(getLocale(), dateFormatOptions)}
+        </time>
+      )}
     </>
   );
 };

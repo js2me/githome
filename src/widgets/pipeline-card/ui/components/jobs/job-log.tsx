@@ -19,8 +19,6 @@ import '../job-trace/job-trace.css';
 const control =
   'glass-control inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 font-semibold text-xs disabled:opacity-50';
 export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
-  const showFilter = () => Boolean(model.text || model.payload.dialogFilterRef);
-
   const aiStatus = createMemo(() =>
     model.discussion.thread?.pending
       ? t(
@@ -106,7 +104,7 @@ export const JobLog = withPropsViewModel(JobLogVM, ({ model }) => {
           </div>
         )}
       </div>
-      {showFilter() && (
+      {Boolean(model.text || model.payload.dialogFilterRef) && (
         <input
           ref={(element) =>
             bindElement(element, () => model.payload.dialogFilterRef)

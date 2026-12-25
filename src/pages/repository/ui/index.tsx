@@ -28,8 +28,6 @@ const ProjectSettingsPage = lazy(() =>
   })),
 );
 export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
-  const projectPath = () => model.project?.path_with_namespace ?? '';
-
   const localFiles = createMemo(() => {
     const id = localCopiesApi() && model.globals.query.data.localCopy;
     const connection = model.globals.stores.settings.activeConnection;
@@ -216,7 +214,7 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                         connection={
                           model.globals.stores.settings.activeConnection
                         }
-                        projectPath={projectPath()}
+                        projectPath={model.project?.path_with_namespace ?? ''}
                         projectId={model.project.id}
                         repositoryFile={{
                           ref: model.project.default_branch || 'HEAD',

@@ -1,4 +1,4 @@
-import { type JSX, mergeProps } from 'solid-js';
+import type { JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { cn } from '@/shared/lib/cn';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -13,13 +13,7 @@ interface PopupPanelProps {
   onPointerEnter?: JSX.EventHandler<HTMLDivElement, PointerEvent>;
   onPointerLeave?: JSX.EventHandler<HTMLDivElement, PointerEvent>;
 }
-export const PopupPanel = (_props: PopupPanelProps) => {
-  const _values = mergeProps(
-    {
-      floating: false,
-    },
-    _props,
-  );
+export const PopupPanel = (props: PopupPanelProps) => {
   const popup = usePopupContext();
   return (
     <>
@@ -31,25 +25,25 @@ export const PopupPanel = (_props: PopupPanelProps) => {
           <div
             ref={(element) =>
               bindElement(element, () =>
-                _values.floating ? popup.setFloatingPanel : popup.setPopupRef,
+                props.floating ? popup.setFloatingPanel : popup.setPopupRef,
               )
             }
             class={cn(
               'glass-overlay z-50 rounded-xl p-4',
-              _values.floating
+              props.floating
                 ? 'fixed inset-auto m-0 text-inherit'
                 : 'absolute top-[calc(100%+6px)]',
-              _values.className,
+              props.className,
             )}
             role="dialog"
-            aria-label={_values.ariaLabel}
-            onPointerEnter={_values.onPointerEnter}
-            onPointerLeave={_values.onPointerLeave}
+            aria-label={props.ariaLabel}
+            onPointerEnter={props.onPointerEnter}
+            onPointerLeave={props.onPointerLeave}
           >
-            {_values.children}
+            {props.children}
           </div>
         );
-        return _values.floating && !supportsPopover ? (
+        return props.floating && !supportsPopover ? (
           <Portal mount={document.body}>{panel}</Portal>
         ) : (
           panel

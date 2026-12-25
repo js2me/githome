@@ -13,7 +13,7 @@ interface TestSuitesTableProps {
   onSelect: (suite: string) => void;
   onSort: (key: SuiteMetric) => void;
 }
-export function TestSuitesTable(_props: TestSuitesTableProps) {
+export function TestSuitesTable(props: TestSuitesTableProps) {
   return (
     <div class="overflow-x-auto">
       <table class="pipeline-test-report-table">
@@ -26,8 +26,8 @@ export function TestSuitesTable(_props: TestSuitesTableProps) {
                 scope="col"
                 class="whitespace-nowrap text-end"
                 aria-sort={
-                  _props.sort?.key === key
-                    ? _props.sort.ascending
+                  props.sort?.key === key
+                    ? props.sort.ascending
                       ? 'ascending'
                       : 'descending'
                     : undefined
@@ -36,13 +36,13 @@ export function TestSuitesTable(_props: TestSuitesTableProps) {
                 <button
                   type="button"
                   class="hover:underline"
-                  onClick={() => _props.onSort(key)}
+                  onClick={() => props.onSort(key)}
                 >
                   {t(label)}
-                  {_props.sort?.key === key && (
+                  {props.sort?.key === key && (
                     <span aria-hidden="true">
                       {' '}
-                      {_props.sort.ascending ? '↑' : '↓'}
+                      {props.sort.ascending ? '↑' : '↓'}
                     </span>
                   )}
                 </button>
@@ -51,13 +51,13 @@ export function TestSuitesTable(_props: TestSuitesTableProps) {
           </tr>
         </thead>
         <tbody>
-          {_props.suites.map((suite) => (
+          {props.suites.map((suite) => (
             <tr>
               <th scope="row">
                 <button
                   type="button"
                   class="break-words text-left text-fg-link hover:underline"
-                  onClick={() => _props.onSelect(suite.name)}
+                  onClick={() => props.onSelect(suite.name)}
                 >
                   {suite.name}
                 </button>

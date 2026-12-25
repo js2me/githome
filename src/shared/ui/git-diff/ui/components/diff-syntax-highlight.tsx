@@ -21,23 +21,23 @@ type DiffSyntaxHighlightProviderProps = {
     }
 );
 export const DiffSyntaxHighlightProvider = (
-  _props: DiffSyntaxHighlightProviderProps,
+  props: DiffSyntaxHighlightProviderProps,
 ) => {
   return (
-    <DiffSyntaxHighlightContext.Provider value={_props.highlighting}>
+    <DiffSyntaxHighlightContext.Provider value={props.highlighting}>
       <PreviousDiffSyntaxHighlightContext.Provider
-        value={_props.previousHighlighting ?? null}
+        value={props.previousHighlighting ?? null}
       >
         <div
           ref={(element) =>
             bindElement(
               element,
-              () => _props.attach ?? _props.highlighting.attach,
+              () => props.attach ?? props.highlighting.attach,
             )
           }
           class="contents"
         >
-          {_props.children}
+          {props.children}
         </div>
       </PreviousDiffSyntaxHighlightContext.Provider>
     </DiffSyntaxHighlightContext.Provider>

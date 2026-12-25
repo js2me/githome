@@ -1,20 +1,14 @@
-import { type JSX, mergeProps, splitProps } from 'solid-js';
+import { type JSX, splitProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { bindElement, type ElementRef } from '@/shared/lib/solid/dom';
 export function GlassDialog(
-  _props: JSX.DialogHtmlAttributes<HTMLDialogElement> & {
+  props: JSX.DialogHtmlAttributes<HTMLDialogElement> & {
     className?: string;
     closeOnBackdrop?: boolean;
     ref?: ElementRef<HTMLDialogElement>;
   },
 ) {
-  const _values = mergeProps(
-    {
-      closeOnBackdrop: true,
-    },
-    _props,
-  );
-  const [, props] = splitProps(_values, [
+  const [, rest] = splitProps(props, [
     'ref',
     'className',
     'children',
@@ -22,14 +16,17 @@ export function GlassDialog(
   ]);
   return (
     <dialog
-      {...props}
-      ref={(element) => bindElement(element, () => _values.ref)}
+      {...rest}
+      ref={(element) => bindElement(element, () => props.ref)}
       class={cn(
         'glass-overlay fixed inset-0 m-auto rounded-2xl text-fg-default',
-        _values.className,
+        props.className,
       )}
       onClick={(event) => {
-        if (!_values.closeOnBackdrop || event.target !== event.currentTarget)
+        if (
+          props.closeOnBackdrop === false ||
+          event.target !== event.currentTarget
+        )
           return;
         const rect = event.currentTarget.getBoundingClientRect();
         if (
@@ -41,7 +38,7 @@ export function GlassDialog(
           event.currentTarget.close();
       }}
     >
-      {_values.children}
+      {props.children}
     </dialog>
   );
 }

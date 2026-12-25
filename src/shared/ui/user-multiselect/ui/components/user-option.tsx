@@ -19,11 +19,10 @@ export const UserOption = (props: {
   onKeyboardToggle: (button: HTMLButtonElement) => void;
 }) => {
   const self = () => props.controls.selfId === props.user.id;
-  const rule = () => props.approvalRules?.[0];
   const remaining = () => (props.approvalRules?.length ?? 0) - 1;
   const hint = createMemo(
     () =>
-      rule() &&
+      props.approvalRules?.[0] &&
       t('mrMetadata.approvalSuggestion', {
         rules: props.approvalRules?.join(', '),
       }),
@@ -55,13 +54,13 @@ export const UserOption = (props: {
               @{props.user.username}
               {self() && ` • ${t('mrMetadata.you')}`}
             </span>
-            {rule() && (
+            {props.approvalRules?.[0] && (
               <span
                 aria-hidden="true"
                 title={hint()}
                 class="flex min-w-0 max-w-[60%] shrink-0 items-center gap-1 rounded bg-[var(--glass-selected)] px-1 text-[var(--glass-accent)]"
               >
-                <span class="truncate">{rule()}</span>
+                <span class="truncate">{props.approvalRules?.[0]}</span>
                 {remaining() > 0 && (
                   <span class="shrink-0 tabular-nums">+{remaining()}</span>
                 )}

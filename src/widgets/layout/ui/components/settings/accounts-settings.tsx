@@ -6,25 +6,27 @@ import { Plus } from '@/shared/lib/solid/icons';
 import type { LayoutVM } from '../../../model/vm';
 import { BitbucketConnectionFields } from './bitbucket-connection-fields';
 export const AccountsSettings = ({ model }: { model: LayoutVM }) => {
-  const session = () => model.globals.stores.settings.activeSession;
+  const settings = model.globals.stores.settings;
   return (
     <section id="settings-accounts" aria-labelledby="settings-accounts-title">
       <h3 id="settings-accounts-title" class="mb-4 font-semibold text-lg">
         {t('settings.accounts')}
       </h3>
-      {model.globals.stores.settings.connectionOptions.length > 0 && (
+      {settings.connectionOptions.length > 0 && (
         <div class="mb-5 flex max-h-44 flex-col gap-1 overflow-y-auto border-[var(--glass-border)] border-b pb-4">
-          {model.globals.stores.settings.connectionOptions.map(
-            ({ id, label }) => (
-              <ConnectionButton
-                placement="list"
-                session={session()?.id === id ? session() : null}
-                fallbackLabel={label}
-                selected={model.draftConnectionId === id}
-                onClick={() => model.selectConnection(id)}
-              />
-            ),
-          )}
+          {settings.connectionOptions.map(({ id, label }) => (
+            <ConnectionButton
+              placement="list"
+              session={
+                settings.activeSession?.id === id
+                  ? settings.activeSession
+                  : null
+              }
+              fallbackLabel={label}
+              selected={model.draftConnectionId === id}
+              onClick={() => model.selectConnection(id)}
+            />
+          ))}
           <button
             type="button"
             aria-pressed={!model.draftConnectionId}

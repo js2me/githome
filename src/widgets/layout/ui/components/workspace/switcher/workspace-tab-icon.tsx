@@ -16,32 +16,32 @@ import {
   Timeline,
 } from '@/shared/lib/solid/icons';
 import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
-export function WorkspaceTabIcon(_props: {
+export function WorkspaceTabIcon(props: {
   item: WorkspaceTab;
   agentBusy?: boolean;
 }) {
   return (
     <>
       {(() => {
-        if (_props.item.kind === 'page')
+        if (props.item.kind === 'page')
           return <File className="size-4 text-brand" aria-hidden="true" />;
-        if (_props.agentBusy)
+        if (props.agentBusy)
           return (
             <AiAgentIcon className="size-4 shrink-0 text-accent-blue" active />
           );
-        if (isFilesNavItem(_props.item))
+        if (isFilesNavItem(props.item))
           return <Code className="size-4 text-brand" aria-hidden="true" />;
-        if (isPipelinesNavItem(_props.item))
+        if (isPipelinesNavItem(props.item))
           return <Timeline className="size-4 text-brand" aria-hidden="true" />;
-        if (isIssueNavItem(_props.item))
+        if (isIssueNavItem(props.item))
           return (
             <CircleExclamation
               className="size-4 text-brand"
               aria-hidden="true"
             />
           );
-        const status = isMergeRequestNavItem(_props.item)
-          ? _props.item.payload.status
+        const status = isMergeRequestNavItem(props.item)
+          ? props.item.payload.status
           : undefined;
         return (
           <CodePullRequest

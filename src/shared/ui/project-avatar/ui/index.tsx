@@ -1,7 +1,7 @@
 import { makeIdentIconDataUrl } from 'gologen';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
-export const ProjectAvatar = (_props: {
+export const ProjectAvatar = (props: {
   id: number;
   avatarUrl?: string | null;
   name: string;
@@ -10,26 +10,21 @@ export const ProjectAvatar = (_props: {
 }) => {
   return (
     <>
-      {(() => {
-        if (_props.avatarUrl) {
-          return (
-            <GitlabAvatar
-              className={_props.className}
-              avatarUrl={_props.avatarUrl}
-              name={_props.name}
-              connection={_props.connection}
-            />
-          );
-        }
-        return (
-          <img
-            class={_props.className}
-            src={makeIdentIconDataUrl(_props.id)}
-            alt=""
-            title={_props.name}
-          />
-        );
-      })()}
+      {props.avatarUrl ? (
+        <GitlabAvatar
+          className={props.className}
+          avatarUrl={props.avatarUrl}
+          name={props.name}
+          connection={props.connection}
+        />
+      ) : (
+        <img
+          class={props.className}
+          src={makeIdentIconDataUrl(props.id)}
+          alt=""
+          title={props.name}
+        />
+      )}
     </>
   );
 };

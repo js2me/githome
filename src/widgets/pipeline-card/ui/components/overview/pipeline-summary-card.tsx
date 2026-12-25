@@ -27,8 +27,6 @@ export const PipelineSummaryCard = (props: {
   stageSummary?: PipelineStageSummary | null;
   children?: JSX.Element;
 }) => {
-  const timestamp = () =>
-    props.pipeline.updated_at ?? props.pipeline.created_at;
   const statusId = createUniqueId();
   return (
     <section
@@ -67,7 +65,7 @@ export const PipelineSummaryCard = (props: {
                 href={props.card.commitFilesHref}
               />
             )}
-            <Show when={timestamp()}>
+            <Show when={props.pipeline.updated_at ?? props.pipeline.created_at}>
               {(date) => <Timestamp value={date()} />}
             </Show>
           </div>

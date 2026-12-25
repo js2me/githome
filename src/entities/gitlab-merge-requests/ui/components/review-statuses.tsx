@@ -15,7 +15,7 @@ const badgeClass =
   'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[11px] leading-none font-semibold tabular-nums';
 const positiveClass =
   'border-green-700/20 bg-green-100/55 text-green-800 dark:border-green-300/25 dark:bg-green-900/35 dark:text-green-300';
-export const ReviewStatuses = function ReviewStatuses(props: {
+export function ReviewStatuses(props: {
   review?: 'requested' | 'waiting';
   approval?: GitLabMergeRequestApprovalSummary;
   discussions?: GitLabMergeRequestDiscussionSummary;
@@ -93,4 +93,4 @@ export const ReviewStatuses = function ReviewStatuses(props: {
       )}
     </>
   );
-};
+}

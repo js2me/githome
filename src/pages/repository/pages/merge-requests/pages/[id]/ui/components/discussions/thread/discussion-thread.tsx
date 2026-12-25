@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo, For, Show, splitProps, untrack } from 'solid-js';
+import { For, Show, splitProps } from 'solid-js';
 import { canToggleDiscussionResolution } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -19,66 +19,63 @@ import { DiscussionReply } from './discussion-reply';
 import { DiscussionSystemEvent } from './discussion-system-event';
 export const DiscussionThread = withPropsViewModel(
   DiscussionThreadVM,
-  ({ model }) => {
-    const discussion = createMemo(() => model.payload.discussion);
-    const reply = createMemo(() => model.payload.onReplyDiscussion);
-    const note = () => model.payload.discussion.notes[0];
+  (props) => {
     const singleEvent = () =>
-      note()?.system && model.payload.discussion.notes.length === 1;
+      props.discussion.notes.length === 1 && props.discussion.notes[0].system;
     return (
-      <Show when={note()}>
-        <div
-          class="mr-discussion-rail-avatar"
-          aria-hidden={singleEvent() || undefined}
-        >
-          <AuthorAvatar note={note()} />
-        </div>
-        <Show
-          when={!singleEvent()}
-          fallback={
-            <DiscussionSystemEvent
-              note={note()}
-              markdownScope={model.payload.markdownScope}
-            />
-          }
-        >
-          <article
-            class="mr-discussion-thread"
-            data-system={note().system || undefined}
-          >
-            {renderThread(model, discussion(), reply())}
-          </article>
-        </Show>
+      <Show when={props.discussion.notes[0]}>
+        {(note) => (
+          <>
+            <div
+              class="mr-discussion-rail-avatar"
+              aria-hidden={singleEvent() || undefined}
+            >
+              <AuthorAvatar note={note()} />
+            </div>
+            <Show
+              when={!singleEvent()}
+              fallback={
+                <DiscussionSystemEvent
+                  note={note()}
+                  markdownScope={props.markdownScope}
+                />
+              }
+            >
+              <article
+                class="mr-discussion-thread"
+                data-system={note().system || undefined}
+              >
+                {renderThread(props)}
+              </article>
+            </Show>
+          </>
+        )}
       </Show>
     );
   },
 );
 function renderThread(
-  model: DiscussionThreadVM,
-  discussion: DiscussionThreadVM['payload']['discussion'],
-  reply: DiscussionThreadVM['payload']['onReplyDiscussion'],
+  props: DiscussionThreadVM['payload'] & { model: DiscussionThreadVM },
 ) {
-  const [, noteProps] = splitProps(
-    untrack(() => model.payload),
-    [
-      'discussion',
-      'scrollTarget',
-      'mergeRequestUrl',
-      'getNoteVersionHint',
-      'getDiffContext',
-      'onOpenFile',
-      'onResolveDiscussion',
-      'resolvingDiscussionId',
-      'onReplyDiscussion',
-      'replyingDiscussionId',
-      'replyErrorDiscussionId',
-      'replyError',
-      'onClearReplyError',
-    ],
-  );
+  const { model, discussion, onReplyDiscussion: reply } = props;
+  const [, noteProps] = splitProps(props, [
+    'model',
+    'discussion',
+    'scrollTarget',
+    'mergeRequestUrl',
+    'getNoteVersionHint',
+    'getDiffContext',
+    'onOpenFile',
+    'onResolveDiscussion',
+    'resolvingDiscussionId',
+    'onReplyDiscussion',
+    'replyingDiscussionId',
+    'replyErrorDiscussionId',
+    'replyError',
+    'onClearReplyError',
+  ]);
   const [firstNote, ...replies] = discussion.notes;
   if (!firstNote) return null;
-  const { markdownScope } = noteProps;
   const resolved = model.resolved;
   const position = getDiscussionPosition(discussion);
   const threaded =
@@ -103,18 +100,9 @@ function renderThread(
     <ThreadResolutionButton
       className="ms-auto mr-discussion-footer-action"
       resolved={resolved}
-      pending={
-        model.payload.resolvingDiscussionId === model.payload.discussion.id
-      }
-      disabled={
-        model.payload.replyingDiscussionId === model.payload.discussion.id
-      }
-      onClick={() =>
-        model.payload.onResolveDiscussion(
-          model.payload.discussion.id,
-          !resolved,
-        )
-      }
+      pending={props.resolvingDiscussionId === discussion.id}
+      disabled={props.replyingDiscussionId === discussion.id}
+      onClick={() => props.onResolveDiscussion(discussion.id, !resolved)}
     />
   ) : null;
   return (
@@ -166,19 +154,19 @@ function renderThread(
           position={position}
           avatar={{
             thread: {
-              notes: model.payload.discussion.notes,
+              notes: discussion.notes,
               resolved,
             },
             expanded: model.expanded,
             onClick: model.toggleFromLine,
           }}
           threadUrl={
-            model.payload.mergeRequestUrl
-              ? `${model.payload.mergeRequestUrl.split('#')[0]}#note_${firstNote.id}`
+            props.mergeRequestUrl
+              ? `${props.mergeRequestUrl.split('#')[0]}#note_${firstNote.id}`
               : undefined
           }
-          getDiffContext={model.payload.getDiffContext}
-          onOpenFile={model.payload.onOpenFile}
+          getDiffContext={props.getDiffContext}
+          onOpenFile={props.onOpenFile}
           expandAction={expandAction()}
         />
       )}
@@ -191,7 +179,7 @@ function renderThread(
           {firstNote.system ? (
             <DiscussionSystemEvent
               note={firstNote}
-              markdownScope={markdownScope}
+              markdownScope={noteProps.markdownScope}
             />
           ) : (
             <For each={[firstNote.id]}>
@@ -199,7 +187,7 @@ function renderThread(
                 <DiscussionNote
                   {...noteProps}
                   note={firstNote}
-                  discussionId={model.payload.discussion.id}
+                  discussionId={discussion.id}
                   showAvatar={false}
                 />
               )}
@@ -209,7 +197,7 @@ function renderThread(
             <div class="mr-discussion-replies">
               {replies.map((note) => {
                 const hint =
-                  position && model.payload.getNoteVersionHint(note, position);
+                  position && props.getNoteVersionHint(note, position);
                 return hint ? (
                   <div
                     class="mr-discussion-version-note"
@@ -220,13 +208,13 @@ function renderThread(
                 ) : note.system ? (
                   <DiscussionSystemEvent
                     note={note}
-                    markdownScope={markdownScope}
+                    markdownScope={noteProps.markdownScope}
                   />
                 ) : (
                   <DiscussionNote
                     {...noteProps}
                     note={note}
-                    discussionId={model.payload.discussion.id}
+                    discussionId={discussion.id}
                     showAvatar
                   />
                 );
@@ -238,30 +226,20 @@ function renderThread(
               {canReply ? (
                 <DiscussionReply
                   projectId={noteProps.markdownScope.projectId}
-                  isSubmitting={
-                    model.payload.replyingDiscussionId ===
-                    model.payload.discussion.id
-                  }
+                  isSubmitting={props.replyingDiscussionId === discussion.id}
                   submitBlocked={
-                    Boolean(model.payload.replyingDiscussionId) ||
-                    model.payload.resolvingDiscussionId ===
-                      model.payload.discussion.id
+                    Boolean(props.replyingDiscussionId) ||
+                    props.resolvingDiscussionId === discussion.id
                   }
                   error={
-                    model.payload.replyErrorDiscussionId ===
-                    model.payload.discussion.id
-                      ? model.payload.replyError
+                    props.replyErrorDiscussionId === discussion.id
+                      ? props.replyError
                       : null
                   }
-                  onSubmit={(body) =>
-                    canReply(model.payload.discussion.id, body)
-                  }
+                  onSubmit={(body) => canReply(discussion.id, body)}
                   onClearError={() => {
-                    if (
-                      model.payload.replyErrorDiscussionId ===
-                      model.payload.discussion.id
-                    )
-                      model.payload.onClearReplyError();
+                    if (props.replyErrorDiscussionId === discussion.id)
+                      props.onClearReplyError();
                   }}
                   secondaryAction={resolveAction}
                 />

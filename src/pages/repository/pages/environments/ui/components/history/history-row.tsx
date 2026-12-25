@@ -52,9 +52,6 @@ export const HistoryRow = (props: {
       return action ? [action] : [];
     }),
   );
-  const finished = () =>
-    props.item.finished_at ??
-    (!waiting() ? props.item.deployable?.finished_at : null);
   return (
     <tr>
       <td>
@@ -96,7 +93,12 @@ export const HistoryRow = (props: {
         <HistoryTime value={props.item.created_at} />
       </td>
       <td>
-        <HistoryTime value={finished()} />
+        <HistoryTime
+          value={
+            props.item.finished_at ??
+            (!waiting() ? props.item.deployable?.finished_at : null)
+          }
+        />
       </td>
       <td>
         <div class="flex flex-wrap justify-end gap-1">

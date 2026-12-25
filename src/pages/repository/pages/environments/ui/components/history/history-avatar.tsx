@@ -1,31 +1,22 @@
-import { mergeProps } from 'solid-js';
 import type { EnvironmentActor } from '@/shared/api/gitlab/endpoints/environments/types';
 import { httpLink } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';
 import { Link } from '@/shared/ui/route-link/ui';
-export const HistoryAvatar = (_props: {
+export const HistoryAvatar = (props: {
   actor?: EnvironmentActor | null;
   base: string;
   href?: string;
   compact?: boolean;
 }) => {
-  const _values = mergeProps(
-    {
-      compact: false,
-    },
-    _props,
-  );
   return (
     <>
       {(() => {
-        if (!_values.actor) return null;
-        const avatar = _values.actor.avatar_url?.startsWith(
-          'data:image/svg+xml,',
-        )
-          ? _values.actor.avatar_url
-          : httpLink(_values.actor.avatar_url, _values.base);
-        const label = _values.actor.username
-          ? `${_values.actor.name} (@${_values.actor.username})`
-          : _values.actor.name;
+        if (!props.actor) return null;
+        const avatar = props.actor.avatar_url?.startsWith('data:image/svg+xml,')
+          ? props.actor.avatar_url
+          : httpLink(props.actor.avatar_url, props.base);
+        const label = props.actor.username
+          ? `${props.actor.name} (@${props.actor.username})`
+          : props.actor.name;
         const contents = avatar ? (
           <img
             class="size-full rounded-full object-cover"
@@ -34,15 +25,15 @@ export const HistoryAvatar = (_props: {
             loading="lazy"
           />
         ) : (
-          <span aria-hidden="true">{_values.actor.name.slice(0, 1)}</span>
+          <span aria-hidden="true">{props.actor.name.slice(0, 1)}</span>
         );
-        const style = `deployment-avatar ${_values.compact ? 'size-5 text-xs' : 'size-7 text-sm'}`;
-        return _values.href ? (
+        const style = `deployment-avatar ${props.compact ? 'size-5 text-xs' : 'size-7 text-sm'}`;
+        return props.href ? (
           <Link
             className={style}
             title={label}
             aria-label={label}
-            href={_values.href}
+            href={props.href}
           >
             {contents}
           </Link>

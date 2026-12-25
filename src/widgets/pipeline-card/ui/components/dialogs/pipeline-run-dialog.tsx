@@ -24,7 +24,6 @@ export const PipelineRunDialog = withPropsViewModel(
     const actionLabel = createMemo(() =>
       cancel() ? t('common.cancel2') : t('common.retry'),
     );
-    const getActionIcon = () => (cancel() ? CircleStop : ArrowRotateRight);
     return (
       <PipelineDetailsDialog
         projectId={model.payload.projectId}
@@ -104,7 +103,7 @@ export const PipelineRunDialog = withPropsViewModel(
               onClick={() => void model.runPipelineAction()}
             >
               <Dynamic
-                component={getActionIcon()}
+                component={cancel() ? CircleStop : ArrowRotateRight}
                 className="size-4"
                 aria-hidden="true"
               />

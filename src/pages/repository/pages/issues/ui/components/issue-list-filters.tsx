@@ -12,17 +12,17 @@ const orderFields: IssueFilters['order_by'][] = [
 ];
 export const IssueListFilters = withPropsViewModel(
   IssueListFiltersVM,
-  (_props) => {
-    const model = _props.model;
+  (props) => {
+    const model = props.model;
     const fieldsId = createUniqueId();
     return (
       <div class="issue-board-filters">
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            _props.onChange({
+            props.onChange({
               ...model.draft,
-              state: _props.filters.state,
+              state: props.filters.state,
               search: model.draft.search?.trim() || undefined,
               labels: model.draft.labels?.trim() || undefined,
               assignee_username:
@@ -69,11 +69,11 @@ export const IssueListFilters = withPropsViewModel(
                 <Sliders className="size-4" aria-hidden="true" />
                 <span class="max-[575px]:sr-only">{t('issues.filters')}</span>
               </button>
-              {_props.onCreate && (
+              {props.onCreate && (
                 <button
                   type="button"
                   class="glass-primary issue-primary gap-1.5"
-                  onClick={_props.onCreate}
+                  onClick={props.onCreate}
                 >
                   <Plus className="size-4 shrink-0" aria-hidden="true" />
                   {t('issues.create')}

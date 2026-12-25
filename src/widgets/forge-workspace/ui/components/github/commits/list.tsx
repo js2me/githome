@@ -1,21 +1,14 @@
-import { mergeProps } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import type { GithubReviewCommits } from '../../../../model/github/commits/review-commits';
 import { ForgeLoadMore } from '../../load-more';
 import { ForgeQueryStatus } from '../../query-status';
-export const GithubCommitList = (_props: {
+export const GithubCommitList = (props: {
   model: GithubReviewCommits;
   onSelect: (sha: string | null) => void;
   inPicker?: boolean;
 }) => {
-  const _values = mergeProps(
-    {
-      inPicker: false,
-    },
-    _props,
-  );
-  const model = _values.model;
+  const model = props.model;
   return (
     <>
       <ForgeQueryStatus query={model.history} />
@@ -28,7 +21,7 @@ export const GithubCommitList = (_props: {
                 type="button"
                 class="mr-commit-row"
                 aria-current={sha === model.selectedSha ? 'true' : undefined}
-                onClick={() => _values.onSelect(sha)}
+                onClick={() => props.onSelect(sha)}
               >
                 <span class="mr-commit-message min-w-0" title={commit.message}>
                   {commit.message.split('\n', 1)[0]}
@@ -46,7 +39,7 @@ export const GithubCommitList = (_props: {
       {model.history.data?.pages.every(({ items }) => !items.length) && (
         <p class="mr-pane-message">{t('workbench.commitUnavailable')}</p>
       )}
-      {!_values.inPicker && <ForgeLoadMore query={model.history} />}
+      {!props.inPicker && <ForgeLoadMore query={model.history} />}
     </>
   );
 };

@@ -3,12 +3,12 @@ import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { FolderTree, Layers, Magnifier, Xmark } from '@/shared/lib/solid/icons';
 import type { WorkbenchPickerModel } from '../../model/picker';
-export const MobilePicker = function MobilePicker(_props: {
+export function MobilePicker(props: {
   model: WorkbenchPickerModel;
   count: number;
   children: JSX.Element;
 }) {
-  const model = _props.model;
+  const model = props.model;
   return (
     <>
       <div class="workspace-drawer-heading">
@@ -20,7 +20,7 @@ export const MobilePicker = function MobilePicker(_props: {
           >
             <Layers className="size-4" aria-hidden="true" />
             {t('workbench.tabs')}
-            <span class="workspace-drawer-count">{_props.count}</span>
+            <span class="workspace-drawer-count">{props.count}</span>
           </button>
           <button
             type="button"
@@ -43,9 +43,9 @@ export const MobilePicker = function MobilePicker(_props: {
         class="workspace-drawer-list"
         ref={(element) => bindElement(element, () => model.list)}
       >
-        {_props.children}
+        {props.children}
       </div>
-      {(_props.count > 1 || model.filter) && (
+      {(props.count > 1 || model.filter) && (
         <label class="workspace-drawer-search">
           <Magnifier className="size-4 shrink-0" aria-hidden="true" />
           <input
@@ -68,4 +68,4 @@ export const MobilePicker = function MobilePicker(_props: {
       )}
     </>
   );
-};
+}

@@ -2,11 +2,11 @@ import { ViewModelsProvider } from 'mobx-view-model-solid';
 import type { AppWorkspace } from '../model/app-workspace';
 import { HistoryGestureIndicator } from './components/history-gesture-indicator';
 import { Routing } from './components/routing';
-export function App(_props: { globals: AppWorkspace }) {
+export function App(props: { globals: AppWorkspace }) {
   return (
-    <ViewModelsProvider value={_props.globals.stores.viewModels}>
-      <Routing globals={_props.globals} />
-      <HistoryGestureIndicator model={_props.globals.historyGesture} />
+    <ViewModelsProvider value={props.globals.stores.viewModels}>
+      <Routing globals={props.globals} />
+      <HistoryGestureIndicator model={props.globals.historyGesture} />
     </ViewModelsProvider>
   );
 }

@@ -18,7 +18,7 @@ import { workspaceTabTitle } from '../../../../model/workspace/workspace-tab-tit
 import { CloseIcon } from '../../close-icon';
 import { WorkspaceMrStatuses } from './workspace-mr-statuses';
 import { WorkspaceTabIcon } from './workspace-tab-icon';
-export const WorkspaceItemRow = function WorkspaceItemRow(props: {
+export function WorkspaceItemRow(props: {
   item: WorkspaceTab;
   details?: string;
   model: WorkspacePickerVM;
@@ -116,4 +116,4 @@ export const WorkspaceItemRow = function WorkspaceItemRow(props: {
       </button>
     </li>
   );
-};
+}

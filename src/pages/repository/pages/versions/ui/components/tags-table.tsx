@@ -35,11 +35,11 @@ const sortIcon = (sort: TagSort, order: TagOrder) =>
       ? ArrowUp
       : ArrowDown
     : ArrowUpArrowDown;
-export const TagsTable = (_props: TagsTableProps) => {
+export const TagsTable = (props: TagsTableProps) => {
   const getNameIcon = () =>
-    _props.sort ? sortIcon(_props.sort, 'name') : undefined;
+    props.sort ? sortIcon(props.sort, 'name') : undefined;
   const getDateIcon = () =>
-    _props.sort ? sortIcon(_props.sort, 'updated') : undefined;
+    props.sort ? sortIcon(props.sort, 'updated') : undefined;
   return (
     <div class="glass-panel overflow-x-auto rounded-lg">
       <table
@@ -51,13 +51,13 @@ export const TagsTable = (_props: TagsTableProps) => {
             <th
               class={`${heading} w-1/4`}
               scope="col"
-              aria-sort={sortAria(_props.sort, 'name')}
+              aria-sort={sortAria(props.sort, 'name')}
             >
               {getNameIcon() ? (
                 <button
                   type="button"
                   class={sortButton}
-                  onClick={() => _props.onSort('name')}
+                  onClick={() => props.onSort('name')}
                 >
                   {t('versions.tag')}
                   <Dynamic
@@ -79,13 +79,13 @@ export const TagsTable = (_props: TagsTableProps) => {
             <th
               class={`${heading} w-36`}
               scope="col"
-              aria-sort={sortAria(_props.sort, 'updated')}
+              aria-sort={sortAria(props.sort, 'updated')}
             >
               {getDateIcon() ? (
                 <button
                   type="button"
                   class={sortButton}
-                  onClick={() => _props.onSort('updated')}
+                  onClick={() => props.onSort('updated')}
                 >
                   {t('versions.createdOn')}
                   <Dynamic
@@ -104,7 +104,7 @@ export const TagsTable = (_props: TagsTableProps) => {
           </tr>
         </thead>
         <tbody class="divide-y divide-[var(--glass-border)] border-[var(--glass-border)] border-t">
-          {_props.tags.map((tag) => {
+          {props.tags.map((tag) => {
             return (
               <tr class="hover:bg-[var(--glass-hover)]">
                 <th class={`${cell} text-start font-semibold`} scope="row">
@@ -113,7 +113,7 @@ export const TagsTable = (_props: TagsTableProps) => {
                       type="button"
                       aria-haspopup="dialog"
                       class="wrap-anywhere cursor-pointer text-start hover:underline"
-                      onClick={() => _props.onOpenTag(tag.name)}
+                      onClick={() => props.onOpenTag(tag.name)}
                     >
                       {tag.name}
                     </button>
@@ -134,13 +134,13 @@ export const TagsTable = (_props: TagsTableProps) => {
                   <CommitFilesLink
                     sha={tag.commit.id ?? tag.commit.short_id}
                     label={tag.commit.short_id}
-                    href={_props.commitFilesHref(tag.commit)}
+                    href={props.commitFilesHref(tag.commit)}
                   />
                 </td>
                 <td class={cell}>
-                  {_props.project && (
+                  {props.project && (
                     <TagPipeline
-                      project={_props.project}
+                      project={props.project}
                       tag={tag}
                       variant="compact"
                     />

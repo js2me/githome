@@ -15,7 +15,7 @@ const formatCommitDate = (value: string) => {
     minute: '2-digit',
   });
 };
-export const CommitRow = (_props: {
+export const CommitRow = (props: {
   commit: RepositoryCommit;
   isSelected: boolean;
   isHead: boolean;
@@ -25,43 +25,43 @@ export const CommitRow = (_props: {
     <button
       class={cn(
         'flex w-full flex-col gap-0.5 border-none px-3 py-2 text-left transition',
-        _props.isSelected
+        props.isSelected
           ? 'bg-brand-tint hover:bg-brand-selection'
           : 'bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800',
       )}
       type="button"
       role="option"
-      aria-selected={_props.isSelected}
-      onClick={_props.onSelect}
+      aria-selected={props.isSelected}
+      onClick={props.onSelect}
     >
       <span class="flex min-w-0 items-center gap-2">
         <span
           class={cn(
             'shrink-0 font-mono text-xs',
-            _props.isSelected
+            props.isSelected
               ? 'font-semibold text-brand-ink'
               : 'text-slate-600 dark:text-slate-400',
           )}
         >
-          {_props.commit.short_id}
+          {props.commit.short_id}
         </span>
-        {_props.isHead && (
+        {props.isHead && (
           <span class="shrink-0 font-normal text-slate-400 text-xs">HEAD</span>
         )}
         <span
           class={cn(
             'min-w-0 truncate text-sm',
-            _props.isSelected
+            props.isSelected
               ? 'font-semibold text-brand-ink'
               : 'text-slate-800 dark:text-slate-200',
           )}
         >
-          {_props.commit.title}
+          {props.commit.title}
         </span>
       </span>
       <span class="truncate text-slate-500 text-xs">
-        {_props.commit.author_name} ·{' '}
-        {formatCommitDate(_props.commit.committed_date)}
+        {props.commit.author_name} ·{' '}
+        {formatCommitDate(props.commit.committed_date)}
       </span>
     </button>
   );

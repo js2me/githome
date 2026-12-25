@@ -38,7 +38,6 @@ export const RunRow = (props: RunProps) => {
   const summary = () => list.pipelineJobSummariesQuery.data?.[props.run.id];
   const duration = createMemo(() => durationLabel(props.run.duration));
   const user = createMemo(() => list.userForPipeline(props.run));
-  const author = () => user()?.name || user()?.username;
   const RefIcon = iid() === null ? CodeFork : CodePullRequest;
   return (
     <li class="pipeline-run">
@@ -79,7 +78,7 @@ export const RunRow = (props: RunProps) => {
         </div>
       </div>
       <div class="pipeline-author">
-        <Show when={author()}>
+        <Show when={user()?.name || user()?.username}>
           {(name) => (
             <>
               <span class="sr-only">{t('pipelines.author')} </span>

@@ -30,7 +30,6 @@ export const AnalyticsMergeTime = ({
     day().formatRange(3, 7),
     `≥ ${day().format(7)}`,
   ]);
-  const max = () => Math.max(1, ...model.summary.histogram);
   return (
     <section class="analytics-panel">
       <div class="analytics-panel-head">
@@ -50,7 +49,7 @@ export const AnalyticsMergeTime = ({
               <span class="analytics-track">
                 <i
                   style={{
-                    width: `${(model.summary.histogram[index] / max()) * 100}%`,
+                    width: `${(model.summary.histogram[index] / Math.max(1, ...model.summary.histogram)) * 100}%`,
                   }}
                 />
               </span>

@@ -18,20 +18,8 @@ export const PipelineDialogToolbar = ({
 }: {
   model: PipelineDetailsDialogVM;
 }) => {
-  const isMrManager = () =>
-    model.payload.manager && model.payload.projectId != null;
-  const isRelated = () => Boolean(model.related.target);
   const refreshing = () =>
-    isRelated() ? model.related.refreshing : model.payload.refreshing;
-  const getRelatedActionIcon = () =>
-    model.related.pipelineAction === 'cancel' ? CircleStop : ArrowRotateRight;
-  const relatedActionLabel = () =>
-    t(
-      model.related.pipelineAction === 'cancel'
-        ? 'common.cancel2'
-        : 'common.retry',
-    );
-  const copyLabel = () => t('common.copyLink');
+    model.related.target ? model.related.refreshing : model.payload.refreshing;
 
   const copyFeedback = createMemo(() =>
     model.clipboard.status === 'copied'
@@ -48,7 +36,7 @@ export const PipelineDialogToolbar = ({
         : Copy;
   return (
     <>
-      {isRelated() && (
+      {model.related.target && (
         <button
           type="button"
           class="glass-control inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-sm"
@@ -65,7 +53,7 @@ export const PipelineDialogToolbar = ({
               id: model.pipelineId,
             })}
           </h3>
-          {!isRelated() && model.payload.kindLabel && (
+          {!model.related.target && model.payload.kindLabel && (
             <span class="text-fg-muted text-xs">{model.payload.kindLabel}</span>
           )}
           {model.pipeline?.status && (
@@ -73,11 +61,11 @@ export const PipelineDialogToolbar = ({
           )}
         </div>
       )}
-      {(isRelated()
+      {(model.related.target
         ? model.pipeline?.ref
         : model.payload.description || model.pipeline?.ref) && (
         <div class="min-w-0 text-fg-muted text-xs [overflow-wrap:anywhere]">
-          {!isRelated() && model.payload.description ? (
+          {!model.related.target && model.payload.description ? (
             model.payload.description
           ) : (
             <span class="font-mono">{model.pipeline?.ref}</span>
@@ -85,7 +73,7 @@ export const PipelineDialogToolbar = ({
         </div>
       )}
       <div class="flex flex-wrap items-center gap-2 empty:hidden">
-        {!isMrManager() && (
+        {(!model.payload.manager || model.payload.projectId == null) && (
           <button
             class="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
             type="button"
@@ -98,8 +86,8 @@ export const PipelineDialogToolbar = ({
             {t('pipelines.refresh')}
           </button>
         )}
-        {!isRelated() && model.payload.actions}
-        {isRelated() && model.related.pipelineAction && (
+        {!model.related.target && model.payload.actions}
+        {model.related.target && model.related.pipelineAction && (
           <button
             type="button"
             class="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
@@ -107,18 +95,28 @@ export const PipelineDialogToolbar = ({
             onClick={() => void model.runRelatedPipelineAction()}
           >
             <Dynamic
-              component={getRelatedActionIcon()}
+              component={
+                model.related.pipelineAction === 'cancel'
+                  ? CircleStop
+                  : ArrowRotateRight
+              }
               className="size-4"
               aria-hidden="true"
             />
-            {model.related.busy ? t('pipelines.working') : relatedActionLabel()}
+            {model.related.busy
+              ? t('pipelines.working')
+              : t(
+                  model.related.pipelineAction === 'cancel'
+                    ? 'common.cancel2'
+                    : 'common.retry',
+                )}
           </button>
         )}
         {model.pipeline?.web_url && (
           <button
             class="glass-control inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-sm"
             type="button"
-            aria-label={copyLabel()}
+            aria-label={t('common.copyLink')}
             onClick={model.copyPipelineLink}
           >
             <Dynamic

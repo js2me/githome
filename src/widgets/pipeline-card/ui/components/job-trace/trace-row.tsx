@@ -8,7 +8,7 @@ const formatDuration = (seconds: number) => {
   const minutes = Math.floor(seconds / 60) % 60;
   return `${hours ? `${pad(hours)}:` : ''}${pad(minutes)}:${pad(seconds % 60)}`;
 };
-export const TraceRow = function TraceRow(_props: {
+export function TraceRow(props: {
   line: TraceLine;
   search: RegExp | null;
   collapsed: boolean;
@@ -17,33 +17,33 @@ export const TraceRow = function TraceRow(_props: {
   return (
     <div
       class="job-trace-row"
-      data-tone={_props.line.section ? 'section' : _props.line.tone}
+      data-tone={props.line.section ? 'section' : props.line.tone}
     >
       <span class="job-trace-gutter">
-        {_props.line.section && (
+        {props.line.section && (
           <button
             type="button"
             class="job-trace-toggle"
-            aria-expanded={!_props.collapsed}
-            aria-label={_props.line.text}
-            disabled={_props.search !== null}
-            onClick={() => _props.onToggle(_props.line.section!)}
+            aria-expanded={!props.collapsed}
+            aria-label={props.line.text}
+            disabled={props.search !== null}
+            onClick={() => props.onToggle(props.line.section!)}
           >
             <ChevronDown aria-hidden="true" />
           </button>
         )}
         <span class="job-trace-number" aria-hidden="true">
-          {_props.line.number}
+          {props.line.number}
         </span>
       </span>
       <span class="job-trace-text">
-        <TraceLineContent line={_props.line} search={_props.search} />
+        <TraceLineContent line={props.line} search={props.search} />
       </span>
-      {_props.line.section?.duration !== undefined && (
+      {props.line.section?.duration !== undefined && (
         <span class="job-trace-duration">
-          {formatDuration(_props.line.section.duration)}
+          {formatDuration(props.line.section.duration)}
         </span>
       )}
     </div>
   );
-};
+}

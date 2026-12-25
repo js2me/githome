@@ -12,7 +12,7 @@ import {
   CommentDot,
   Pencil,
 } from '@/shared/lib/solid/icons';
-export function WorkspaceMrStatuses(_props: {
+export function WorkspaceMrStatuses(props: {
   status?: MergeRequestStatus;
   review?: WorkspaceReview;
   compact?: boolean;
@@ -20,7 +20,7 @@ export function WorkspaceMrStatuses(_props: {
   return (
     <>
       {(() => {
-        const badges = getBadges(_props);
+        const badges = getBadges(props);
         return (
           <span class="workspace-tree-statuses flex shrink-0 items-center gap-1.5 empty:hidden">
             {badges.map(({ Icon, label, color, slot }) => (
@@ -40,25 +40,25 @@ export function WorkspaceMrStatuses(_props: {
   );
 }
 
-function getBadges(_props: Parameters<typeof WorkspaceMrStatuses>[0]) {
+function getBadges(props: Parameters<typeof WorkspaceMrStatuses>[0]) {
   const positive = 'text-green-700 dark:text-green-300';
   const attention = 'text-amber-700 dark:text-amber-300';
   const badges = [];
-  if (_props.status?.state === 'merged') {
+  if (props.status?.state === 'merged') {
     badges.push({
       slot: 'state',
       Icon: CodeMerge,
       label: t('review.merged'),
       color: 'text-brand',
     });
-  } else if (_props.status?.state === 'closed') {
+  } else if (props.status?.state === 'closed') {
     badges.push({
       slot: 'state',
       Icon: CodePullRequestXmark,
       label: t('review.closed'),
       color: 'text-fg-muted',
     });
-  } else if (_props.status?.draft ?? _props.status?.work_in_progress) {
+  } else if (props.status?.draft ?? props.status?.work_in_progress) {
     badges.push({
       slot: 'state',
       Icon: CircleDashed,
@@ -67,7 +67,7 @@ function getBadges(_props: Parameters<typeof WorkspaceMrStatuses>[0]) {
     });
   }
   const changesRequested =
-    _props.status?.detailed_merge_status === 'requested_changes';
+    props.status?.detailed_merge_status === 'requested_changes';
   if (changesRequested) {
     badges.push({
       slot: 'changes',
@@ -76,11 +76,8 @@ function getBadges(_props: Parameters<typeof WorkspaceMrStatuses>[0]) {
       color: attention,
     });
   }
-  const { approval, discussions } = _props.review ?? {};
-  if (
-    approval &&
-    (!_props.compact || approval.approved || approval.count > 0)
-  ) {
+  const { approval, discussions } = props.review ?? {};
+  if (approval && (!props.compact || approval.approved || approval.count > 0)) {
     const approved = approval.approved && !changesRequested;
     badges.push({
       slot: 'approval',

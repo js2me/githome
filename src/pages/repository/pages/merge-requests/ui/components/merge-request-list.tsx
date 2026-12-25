@@ -9,10 +9,6 @@ import { MrListReactions } from './mr-list-reactions';
 export const MergeRequestListRows = withPropsViewModel(
   MrListPageVM,
   ({ model }) => {
-    const approvals = () =>
-      model.approvals.error ? undefined : model.approvals.data;
-    const discussions = () =>
-      model.discussions.error ? undefined : model.discussions.data;
     return (
       <>
         {model.payload.mergeRequests.map((mr) => (
@@ -46,8 +42,16 @@ export const MergeRequestListRows = withPropsViewModel(
               <>
                 <MrStateBadge mergeRequest={mr} />
                 <ReviewStatuses
-                  approval={approvals()?.[mr.iid]}
-                  discussions={discussions()?.[mr.iid]}
+                  approval={
+                    (model.approvals.error
+                      ? undefined
+                      : model.approvals.data)?.[mr.iid]
+                  }
+                  discussions={
+                    (model.discussions.error
+                      ? undefined
+                      : model.discussions.data)?.[mr.iid]
+                  }
                 />
                 <MrListReactions
                   projectId={model.payload.projectId}

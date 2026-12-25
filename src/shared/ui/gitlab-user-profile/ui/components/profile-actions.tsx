@@ -5,22 +5,22 @@ import { Link } from '@/shared/ui/route-link/ui';
 
 const actionClass =
   'glass-control inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-xs';
-export const ProfileActions = function ProfileActions(_props: {
+export function ProfileActions(props: {
   username: string;
   profileHref?: string;
   analyticsHref?: string;
 }) {
   return (
     <div class="flex flex-wrap gap-2 border-[var(--glass-border)] border-t pt-3">
-      {_props.analyticsHref && (
-        <Link href={_props.analyticsHref} className={actionClass}>
+      {props.analyticsHref && (
+        <Link href={props.analyticsHref} className={actionClass}>
           <ChartColumn className="size-3.5" aria-hidden="true" />
           {t('analytics.analytics')}
         </Link>
       )}
-      {_props.profileHref && (
+      {props.profileHref && (
         <a
-          href={_props.profileHref}
+          href={props.profileHref}
           target="_blank"
           rel="noopener noreferrer"
           class={actionClass}
@@ -30,17 +30,17 @@ export const ProfileActions = function ProfileActions(_props: {
         </a>
       )}
       <CopyButton
-        value={`@${_props.username}`}
+        value={`@${props.username}`}
         label={t('users.copyMention')}
         className={actionClass}
       />
-      {_props.profileHref && (
+      {props.profileHref && (
         <CopyButton
-          value={_props.profileHref}
+          value={props.profileHref}
           label={t('common.copyLink')}
           className={actionClass}
         />
       )}
     </div>
   );
-};
+}

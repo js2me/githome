@@ -28,8 +28,8 @@ export const CodexTaskSetting = (props: {
   const model = props.model;
   const selection = createMemo(() => model.getSelection(props.task));
   const models = () => model.models ?? [];
-  const reasoningModel = () => model.getReasoningModel(props.task);
-  const effortLevels = () => reasoningModel()?.reasoningEfforts ?? [];
+  const effortLevels = () =>
+    model.getReasoningModel(props.task)?.reasoningEfforts ?? [];
   const unavailableModel = createMemo(() => {
     const { model: selected } = selection();
     return selected && !models().some(({ id }) => id === selected)

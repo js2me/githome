@@ -10,8 +10,6 @@ import { CommitsVirtualList } from './commits-virtual-list/commits-virtual-list'
 const pickerButtonClassName =
   'glass-control inline-flex min-h-11 max-w-[min(100vw-12rem,320px)] items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-semibold lg:min-h-0';
 export const CommitPicker = ({ model }: { model: FilesPageVM }) => {
-  const sha = () =>
-    model.commitsModel.selectedCommitSha ?? model.commitsModel.activeCommit?.id;
   return (
     <div class="inline-flex flex-wrap items-center gap-1.5">
       <Popup
@@ -95,7 +93,12 @@ export const CommitPicker = ({ model }: { model: FilesPageVM }) => {
           )}
         </Popup.Panel>
       </Popup>
-      <Show when={sha()}>
+      <Show
+        when={
+          model.commitsModel.selectedCommitSha ??
+          model.commitsModel.activeCommit?.id
+        }
+      >
         {(commitSha) => (
           <CommitFilesLink
             sha={commitSha()}

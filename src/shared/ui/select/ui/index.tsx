@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo, mergeProps } from 'solid-js';
+import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { ChevronDown } from '@/shared/lib/solid/icons';
@@ -8,37 +8,29 @@ import { SelectVM } from '../model/vm';
 const optionClass =
   'flex w-full items-center gap-2 rounded-md py-1.5 ps-1.5 pe-3 text-start hover:bg-info-surface focus-visible:bg-info-surface disabled:opacity-50';
 export const Select = withPropsViewModel(SelectVM, ({ model }) => {
-  const values = mergeProps(
-    {
-      size: 'm',
-      disabled: false,
-      menuAlign: 'end',
-    },
-    () => model.payload,
-  );
-  const compact = () => values.size === 's';
-  const popupPosition = () =>
-    values.menuAlign === 'start' ? 'start-0' : 'end-0';
+  const compact = () => model.payload.size === 's';
   const popupClass = createMemo(() =>
     cn(
       "glass-overlay absolute top-full z-20 mt-1 w-max max-w-[calc(100vw-2rem)] rounded-lg p-1 text-fg-default text-xs before:absolute before:inset-x-0 before:bottom-full before:h-[var(--select-hover-bridge,0.25rem)] before:content-['']",
-      popupPosition(),
+      model.payload.menuAlign === 'start' ? 'start-0' : 'end-0',
     ),
   );
   return (
     <div
-      class={cn('relative flex shrink-0', values.className)}
+      class={cn('relative flex shrink-0', model.payload.className)}
       onPointerEnter={model.onPointerEnter}
       onPointerLeave={model.onPointerLeave}
       onFocusOut={model.onBlur}
       onKeyDown={model.onKeyDown}
     >
-      {values.primaryAction && (
+      {model.payload.primaryAction && (
         <button
           type="button"
-          aria-label={values.primaryAction.ariaLabel}
-          title={values.primaryAction.ariaLabel}
-          disabled={values.disabled || !values.primaryAction.onSelect}
+          aria-label={model.payload.primaryAction.ariaLabel}
+          title={model.payload.primaryAction.ariaLabel}
+          disabled={
+            model.payload.disabled || !model.payload.primaryAction.onSelect
+          }
           class={cn(
             'glass-control inline-flex items-center rounded-s-md px-2 font-medium text-xs disabled:opacity-50',
             compact()
@@ -47,72 +39,82 @@ export const Select = withPropsViewModel(SelectVM, ({ model }) => {
           )}
           onClick={model.onPrimaryClick}
         >
-          {values.primaryAction.icon && (
+          {model.payload.primaryAction.icon && (
             <span aria-hidden="true" class="shrink-0 [&>svg]:size-4">
-              {values.primaryAction.icon}
+              {model.payload.primaryAction.icon}
             </span>
           )}
-          {values.primaryAction.label}
+          {model.payload.primaryAction.label}
         </button>
       )}
       <details
         ref={(element) => bindElement(element, () => model.menu)}
         class="group/select"
-        onToggle={(event) => values.onOpenChange?.(event.currentTarget.open)}
+        onToggle={(event) =>
+          model.payload.onOpenChange?.(event.currentTarget.open)
+        }
       >
         <summary
-          aria-label={values.primaryAction ? values.menuLabel : undefined}
-          aria-disabled={values.disabled || undefined}
-          tabIndex={values.disabled ? -1 : undefined}
-          title={values.primaryAction ? values.menuLabel : undefined}
+          aria-label={
+            model.payload.primaryAction ? model.payload.menuLabel : undefined
+          }
+          aria-disabled={model.payload.disabled || undefined}
+          tabIndex={model.payload.disabled ? -1 : undefined}
+          title={
+            model.payload.primaryAction ? model.payload.menuLabel : undefined
+          }
           class={cn(
             'glass-control flex list-none items-center justify-center [&::-webkit-details-marker]:hidden',
-            values.triggerClassName ??
+            model.payload.triggerClassName ??
               cn(
                 'font-medium text-xs',
                 compact()
                   ? 'min-w-5 gap-1 py-0.5 group-open/select:border-[var(--glass-accent)] group-open/select:bg-[var(--glass-selected)] group-open/select:text-[var(--glass-accent)]'
                   : 'min-h-7 min-w-7 gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11',
-                values.primaryAction
+                model.payload.primaryAction
                   ? 'rounded-e-md border-s-0'
                   : 'rounded-md px-2',
               ),
-            values.disabled && 'cursor-not-allowed opacity-50',
+            model.payload.disabled && 'cursor-not-allowed opacity-50',
           )}
           ref={(element) => bindElement(element, () => model.trigger)}
           onClick={model.onTriggerClick}
         >
-          {!values.primaryAction && (
+          {!model.payload.primaryAction && (
             <>
-              {values.menuIcon && (
+              {model.payload.menuIcon && (
                 <span aria-hidden="true" class="shrink-0">
-                  {values.menuIcon}
+                  {model.payload.menuIcon}
                 </span>
               )}
-              {values.menuLabel}
+              {model.payload.menuLabel}
             </>
           )}
-          {!values.disabled && (
+          {!model.payload.disabled && (
             <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
           )}
         </summary>
-        {values.popup ? (
+        {model.payload.popup ? (
           <div
-            ref={(element) => bindElement(element, () => values.popup?.ref)}
+            ref={(element) =>
+              bindElement(element, () => model.payload.popup?.ref)
+            }
             data-select-popup
-            class={cn(popupClass(), values.popup.className)}
+            class={cn(popupClass(), model.payload.popup.className)}
           >
-            {values.popup.content}
+            {model.payload.popup.content}
           </div>
         ) : (
           <ul
             data-select-popup
             class={cn(
               popupClass(),
-              compact() && !values.openOnHover && 'max-h-60 overflow-y-auto',
+              compact() &&
+                !model.payload.openOnHover &&
+                'max-h-60 overflow-y-auto',
             )}
           >
-            {(values.options ?? []).map((option) => {
+            {(model.payload.options ?? []).map((option) => {
               const controlClass = cn(
                 optionClass,
                 option.selected &&
@@ -173,13 +175,13 @@ export const Select = withPropsViewModel(SelectVM, ({ model }) => {
         role="status"
         data-select-popup
         class={cn(
-          values.feedback
+          model.payload.feedback
             ? 'glass-overlay pointer-events-none absolute top-full z-10 mt-1 w-max rounded-md px-2 py-1 text-fg-default text-xs'
             : 'sr-only',
-          popupPosition(),
+          model.payload.menuAlign === 'start' ? 'start-0' : 'end-0',
         )}
       >
-        {values.feedback}
+        {model.payload.feedback}
       </span>
     </div>
   );

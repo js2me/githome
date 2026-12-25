@@ -7,20 +7,20 @@ import {
 } from '@/shared/lib/solid/icons';
 import { Link } from '@/shared/ui/route-link/ui';
 import type { Preview } from '../../model/vm';
-export function DefinitionHeader(_props: {
+export function DefinitionHeader(props: {
   entry: Preview;
   back?: () => void;
   close: () => void;
 }) {
   return (
     <header class="code-navigation-header">
-      {_props.back ? (
+      {props.back ? (
         <button
           type="button"
           aria-label={t('forge.back')}
           title={t('forge.back')}
           class="code-navigation-action"
-          onClick={_props.back}
+          onClick={props.back}
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
         </button>
@@ -31,24 +31,24 @@ export function DefinitionHeader(_props: {
       )}
       <div class="min-w-0 flex-1">
         <div class="truncate font-semibold text-[13px]">
-          {_props.entry.target?.name || t('navigation.definition')}
+          {props.entry.target?.name || t('navigation.definition')}
         </div>
-        {_props.entry.target && (
+        {props.entry.target && (
           <div
             class="truncate font-mono text-[11px] text-fg-muted"
-            title={_props.entry.target.path}
+            title={props.entry.target.path}
           >
-            {_props.entry.target.path}:{_props.entry.target.range.start.line}
+            {props.entry.target.path}:{props.entry.target.range.start.line}
           </div>
         )}
       </div>
-      {_props.entry.target && (
+      {props.entry.target && (
         <Link
           className="code-navigation-action code-navigation-open"
-          href={_props.entry.source.href(_props.entry.target)}
+          href={props.entry.source.href(props.entry.target)}
           title={t('diff.openInFiles')}
           aria-label={t('diff.openInFiles')}
-          onClick={_props.close}
+          onClick={props.close}
         >
           <ArrowUpRightFromSquare aria-hidden="true" className="size-3.5" />
           <span class="max-sm:sr-only">Files</span>
@@ -59,7 +59,7 @@ export function DefinitionHeader(_props: {
         type="button"
         aria-label={t('common.close')}
         title={t('common.close')}
-        onClick={_props.close}
+        onClick={props.close}
       >
         <Xmark aria-hidden="true" className="size-4" />
       </button>

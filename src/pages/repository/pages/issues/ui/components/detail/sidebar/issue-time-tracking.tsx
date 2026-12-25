@@ -5,8 +5,8 @@ import { IssueTimeTrackingVM } from '../../../../model/detail/sidebar/issue-time
 import { IssueError } from '../../issue-error';
 export const IssueTimeTracking = withPropsViewModel(
   IssueTimeTrackingVM,
-  (_props) => {
-    const model = _props.model;
+  (props) => {
+    const model = props.model;
     const type = model.type;
     return (
       <details class="glass-panel issue-card space-y-2 text-sm">
@@ -16,14 +16,14 @@ export const IssueTimeTracking = withPropsViewModel(
         <p class="text-fg-muted">
           {t('issues.estimate')}
           {' · '}
-          {_props.stats.human_time_estimate ?? t('issues.none')}
+          {props.stats.human_time_estimate ?? t('issues.none')}
         </p>
         <p class="text-fg-muted">
           {t('issues.spent')}
           {' · '}
-          {_props.stats.human_total_time_spent ?? t('issues.none')}
+          {props.stats.human_total_time_spent ?? t('issues.none')}
         </p>
-        {_props.canEdit && (
+        {props.canEdit && (
           <form
             class="space-y-2"
             onSubmit={(event) => {
@@ -32,14 +32,14 @@ export const IssueTimeTracking = withPropsViewModel(
               void model.action.run(
                 () =>
                   updateIssueTime(
-                    _props.scope.connection,
-                    _props.target,
+                    props.scope.connection,
+                    props.target,
                     type,
                     model.duration.trim(),
                   ),
                 () => {
                   model.setDuration('');
-                  _props.reload();
+                  props.reload();
                 },
               );
             }}
@@ -88,11 +88,11 @@ export const IssueTimeTracking = withPropsViewModel(
                     void model.action.run(
                       () =>
                         updateIssueTime(
-                          _props.scope.connection,
-                          _props.target,
+                          props.scope.connection,
+                          props.target,
                           mode,
                         ),
-                      _props.reload,
+                      props.reload,
                     );
                 }}
               >

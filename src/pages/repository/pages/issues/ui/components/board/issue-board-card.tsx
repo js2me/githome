@@ -12,7 +12,7 @@ import type { IssueScope } from '../../../model/issue-scope';
 import { type IssueLane, progressLabel } from '../../../model/list/issue-board';
 import type { IssueListVM } from '../../../model/list/issue-list';
 import { IssuePerson } from './issue-person';
-export const IssueBoardCard = function IssueBoardCard(props: {
+export function IssueBoardCard(props: {
   issue: GitLabIssue;
   scope: IssueScope;
   lane: IssueLane;
@@ -160,4 +160,4 @@ export const IssueBoardCard = function IssueBoardCard(props: {
       </div>
     </li>
   );
-};
+}

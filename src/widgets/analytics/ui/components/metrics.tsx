@@ -19,9 +19,6 @@ export const AnalyticsMetrics = ({
 }: {
   model: AnalyticsDashboardVM;
 }) => {
-  const partialFiles = () =>
-    model.summary.countedFiles < model.filteredRows.length ||
-    model.summary.filesCapped;
   const metrics = createMemo(() => [
     {
       label: t('analytics.commits'),
@@ -65,7 +62,8 @@ export const AnalyticsMetrics = ({
         model.summary.countedFiles || !model.filteredRows.length
           ? model.summary.files
           : null,
-        partialFiles(),
+        model.summary.countedFiles < model.filteredRows.length ||
+          model.summary.filesCapped,
       ),
       hint: t('analytics.filesMeasured', {
         measured: formatNumber(model.summary.countedFiles),

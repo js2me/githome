@@ -8,8 +8,8 @@ export const DiscussionReply = withPropsViewModel<
   DiscussionReplyVM['payload'] & {
     secondaryAction?: JSX.Element;
   }
->(DiscussionReplyVM, (_props) => {
-  const model = _props.model;
+>(DiscussionReplyVM, (props) => {
+  const model = props.model;
   const submit = () => void model.submit();
   return (
     <form
@@ -20,7 +20,7 @@ export const DiscussionReply = withPropsViewModel<
       }}
     >
       <GitlabCommentEditor
-        projectId={_props.projectId}
+        projectId={props.projectId}
         className="text-sm"
         aria-label={t('diff.writeAReply')}
         aria-invalid={Boolean(model.error)}
@@ -45,7 +45,7 @@ export const DiscussionReply = withPropsViewModel<
         >
           {model.isBusy ? t('review.posting') : t('diff.reply')}
         </button>
-        {_props.secondaryAction}
+        {props.secondaryAction}
       </div>
     </form>
   );

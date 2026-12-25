@@ -10,17 +10,17 @@ import { DiscussionSystemEventStack } from './thread/discussion-system-event-sta
 import { DiscussionThread } from './thread/discussion-thread';
 import './discussion.css';
 export const MergeRequestDiscussions = (
-  _props: DiscussionsProps & {
+  props: DiscussionsProps & {
     discussions: GitLabDiscussionDC[];
     scrollTarget?: DiscussionScrollTarget;
   },
 ) => {
-  const [, threadProps] = splitProps(_props, ['discussions', 'scrollTarget']);
+  const [, threadProps] = splitProps(props, ['discussions', 'scrollTarget']);
   const timeline = createMemo(
     () =>
       new Map(
         groupDiscussionEvents(
-          _props.discussions,
+          props.discussions,
           collapseRoutineDiscussionEventsKey.value,
         ).map((entry) => [entry.id, entry]),
       ),
@@ -58,8 +58,8 @@ export const MergeRequestDiscussions = (
                     {...threadProps}
                     discussion={discussion()!}
                     scrollTarget={
-                      _props.scrollTarget?.discussionId === id
-                        ? _props.scrollTarget
+                      props.scrollTarget?.discussionId === id
+                        ? props.scrollTarget
                         : undefined
                     }
                   />

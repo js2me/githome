@@ -5,7 +5,7 @@ import { t } from '@/shared/lib/i18n';
 import { ChevronDown, Folder, FolderCode } from '@/shared/lib/solid/icons';
 import type { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
 import { WorkspaceItemRow } from './workspace-item-row';
-export const WorkspaceTreeBranch = function WorkspaceTreeBranch(props: {
+export function WorkspaceTreeBranch(props: {
   branch: WorkspaceBranch;
   model: WorkspacePickerVM;
   onClose: () => void;
@@ -129,4 +129,4 @@ export const WorkspaceTreeBranch = function WorkspaceTreeBranch(props: {
       </ul>
     </li>
   );
-};
+}

@@ -1,8 +1,8 @@
-import { type JSX, mergeProps } from 'solid-js';
+import type { JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement, type ElementRef } from '@/shared/lib/solid/dom';
 import { CodePullRequest, Xmark } from '@/shared/lib/solid/icons';
-export function WorkbenchItemTab(_props: {
+export function WorkbenchItemTab(props: {
   label: string;
   title: string;
   account?: string;
@@ -18,26 +18,18 @@ export function WorkbenchItemTab(_props: {
   onOpenMenu?: (trigger: HTMLButtonElement, x: number, y: number) => void;
   menuExpanded?: boolean;
 }) {
-  const _values = mergeProps(
-    {
-      icon: (
-        <CodePullRequest className="size-4 text-brand" aria-hidden="true" />
-      ),
-    },
-    _props,
-  );
   return (
     <div
       class="workbench-tab workbench-item-tab"
-      data-current={_values.current}
+      data-current={props.current}
       onContextMenu={(event) => {
-        if (!_values.onOpenMenu) return;
+        if (!props.onOpenMenu) return;
         const trigger = event.currentTarget.querySelector<HTMLButtonElement>(
           '.workbench-tab-target',
         );
         if (!trigger) return;
         event.preventDefault();
-        _values.onOpenMenu(trigger, event.clientX, event.clientY);
+        props.onOpenMenu(trigger, event.clientX, event.clientY);
       }}
       onMouseDown={(event) => {
         if (event.button === 1) event.preventDefault();
@@ -45,23 +37,23 @@ export function WorkbenchItemTab(_props: {
       onAuxClick={(event) => {
         if (event.button !== 1) return;
         event.preventDefault();
-        _values.onClose(event.currentTarget);
+        props.onClose(event.currentTarget);
       }}
     >
       <button
-        ref={(element) => bindElement(element, () => _values.targetRef)}
+        ref={(element) => bindElement(element, () => props.targetRef)}
         type="button"
-        title={_values.label}
-        aria-current={_values.current ? 'page' : undefined}
-        aria-haspopup={_values.onOpenMenu ? 'menu' : undefined}
+        title={props.label}
+        aria-current={props.current ? 'page' : undefined}
+        aria-haspopup={props.onOpenMenu ? 'menu' : undefined}
         aria-expanded={
-          _values.onOpenMenu ? Boolean(_values.menuExpanded) : undefined
+          props.onOpenMenu ? Boolean(props.menuExpanded) : undefined
         }
         class="workbench-tab-target"
-        onClick={_values.onSelect}
+        onClick={props.onSelect}
         onKeyDown={(event) => {
           if (
-            !_values.onOpenMenu ||
+            !props.onOpenMenu ||
             (event.key !== 'ContextMenu' &&
               !(event.shiftKey && event.key === 'F10'))
           )
@@ -69,40 +61,40 @@ export function WorkbenchItemTab(_props: {
           event.preventDefault();
           const trigger = event.currentTarget;
           const bounds = trigger.getBoundingClientRect();
-          _values.onOpenMenu(trigger, bounds.left, bounds.bottom);
+          props.onOpenMenu(trigger, bounds.left, bounds.bottom);
         }}
       >
-        {_values.notice && (
+        {props.notice && (
           <span
             class="workbench-tab-notice size-2 shrink-0 rounded-full bg-accent-blue"
-            title={_values.notice}
+            title={props.notice}
           >
-            <span class="sr-only">{_values.notice}</span>
+            <span class="sr-only">{props.notice}</span>
           </span>
         )}
-        {_values.icon}
-        {_values.avatar}
+        {props.icon ?? (
+          <CodePullRequest className="size-4 text-brand" aria-hidden="true" />
+        )}
+        {props.avatar}
         <span class="workbench-tab-text">
-          <span class="workbench-tab-title truncate">{_values.title}</span>
-          {_values.account && (
+          <span class="workbench-tab-title truncate">{props.title}</span>
+          {props.account && (
             <span class="workbench-tab-account max-w-24 truncate text-fg-muted text-xs">
-              {_values.account}
+              {props.account}
             </span>
           )}
         </span>
       </button>
       <button
-        ref={(element) => bindElement(element, () => _values.closeRef)}
+        ref={(element) => bindElement(element, () => props.closeRef)}
         type="button"
         class="workbench-tab-close"
         aria-label={t('navigation.close', {
-          v1: _values.label,
+          v1: props.label,
         })}
-        aria-keyshortcuts={
-          _values.current ? _values.closeKeyShortcuts : undefined
-        }
+        aria-keyshortcuts={props.current ? props.closeKeyShortcuts : undefined}
         title={t('navigation.closeItem')}
-        onClick={(event) => _values.onClose(event.currentTarget)}
+        onClick={(event) => props.onClose(event.currentTarget)}
       >
         <Xmark className="size-3.5" aria-hidden="true" />
       </button>

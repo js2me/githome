@@ -1,4 +1,4 @@
-import { createMemo, createUniqueId, mergeProps } from 'solid-js';
+import { createMemo, createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { ArrowRight, Magnifier } from '@/shared/lib/solid/icons';
 export const HomeCommand = (props: {
@@ -11,23 +11,17 @@ export const HomeCommand = (props: {
   onChange: (value: string) => void;
   onSubmit: () => void;
 }) => {
-  const values = mergeProps(
-    {
-      compact: false,
-    },
-    props,
-  );
   const errorId = createUniqueId();
   const submitLabel = createMemo(() =>
-    values.busy ? t('navigation.opening') : t('navigation.open'),
+    props.busy ? t('navigation.opening') : t('navigation.open'),
   );
   return (
     <form
       class="home-command"
-      data-compact={values.compact ? '' : undefined}
+      data-compact={props.compact ? '' : undefined}
       onSubmit={(event) => {
         event.preventDefault();
-        values.onSubmit();
+        props.onSubmit();
       }}
     >
       <label class="glass-input home-command-field">
@@ -37,31 +31,31 @@ export const HomeCommand = (props: {
         />
         <input
           type="search"
-          aria-label={values.label}
-          aria-describedby={values.error ? errorId : undefined}
-          aria-invalid={Boolean(values.error)}
-          placeholder={values.label}
-          enterkeyhint={values.compact ? 'go' : undefined}
-          value={values.value}
-          readOnly={values.busy}
+          aria-label={props.label}
+          aria-describedby={props.error ? errorId : undefined}
+          aria-invalid={Boolean(props.error)}
+          placeholder={props.label}
+          enterkeyhint={props.compact ? 'go' : undefined}
+          value={props.value}
+          readOnly={props.busy}
           spellcheck={false}
-          onInput={(event) => values.onChange(event.target.value)}
+          onInput={(event) => props.onChange(event.target.value)}
         />
       </label>
-      {(!values.compact || values.canSubmit || values.busy) && (
+      {(!props.compact || props.canSubmit || props.busy) && (
         <button
           class={
-            values.compact
+            props.compact
               ? 'home-command-go'
               : 'glass-control rounded-md px-3 text-sm'
           }
           type="submit"
-          disabled={!values.canSubmit}
-          aria-label={values.compact ? submitLabel() : undefined}
-          title={values.compact ? submitLabel() : undefined}
+          disabled={!props.canSubmit}
+          aria-label={props.compact ? submitLabel() : undefined}
+          title={props.compact ? submitLabel() : undefined}
         >
-          {values.compact ? (
-            values.busy ? (
+          {props.compact ? (
+            props.busy ? (
               <span
                 class="size-3.5 rounded-full border border-current border-t-transparent motion-safe:animate-spin"
                 aria-hidden="true"
@@ -74,13 +68,13 @@ export const HomeCommand = (props: {
           )}
         </button>
       )}
-      {values.error && (
+      {props.error && (
         <p
           id={errorId}
           role="alert"
           class="col-span-full text-[var(--color-danger-fg)] text-sm"
         >
-          {values.error}
+          {props.error}
         </p>
       )}
     </form>

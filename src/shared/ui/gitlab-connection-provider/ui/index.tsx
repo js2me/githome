@@ -4,13 +4,13 @@ import type { GitLabConnection } from '../../../lib/gitlab/connection/connection
 const GitLabConnectionContext = createContext<() => GitLabConnection | null>(
   () => null,
 );
-export const GitLabConnectionProvider = (_props: {
+export const GitLabConnectionProvider = (props: {
   connection: GitLabConnection | null;
   children: JSX.Element;
 }) => {
   return (
-    <GitLabConnectionContext.Provider value={() => _props.connection}>
-      {_props.children}
+    <GitLabConnectionContext.Provider value={() => props.connection}>
+      {props.children}
     </GitLabConnectionContext.Provider>
   );
 };

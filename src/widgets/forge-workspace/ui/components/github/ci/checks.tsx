@@ -17,43 +17,37 @@ export const GithubExternalChecks = ({ model }: { model: GithubChecks }) => {
   );
   return (
     <>
-      {(() => {
-        if (
-          !checks().length &&
-          !model.checks.hasNextPage &&
-          !model.checks.error
-        )
-          return null;
-        return (
-          <details class="text-fg-muted text-xs">
-            <summary class="cursor-pointer">{t('forge.checks')}</summary>
-            <ForgeQueryStatus query={model.checks} />
-            <ul class="mt-2 grid gap-1">
-              {checks().map((check) => {
-                const href = githubCiLink(check.details_url ?? check.html_url);
-                return (
-                  <li class="flex flex-wrap items-center gap-2">
-                    {href ? (
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noreferrer"
-                        class="underline"
-                      >
-                        {check.name}
-                      </a>
-                    ) : (
-                      check.name
-                    )}
-                    <PipelineStatus status={githubPipelineStatus(check)} />
-                  </li>
-                );
-              })}
-            </ul>
-            <ForgeLoadMore query={model.checks} />
-          </details>
-        );
-      })()}
+      {(checks().length > 0 ||
+        model.checks.hasNextPage ||
+        model.checks.error) && (
+        <details class="text-fg-muted text-xs">
+          <summary class="cursor-pointer">{t('forge.checks')}</summary>
+          <ForgeQueryStatus query={model.checks} />
+          <ul class="mt-2 grid gap-1">
+            {checks().map((check) => {
+              const href = githubCiLink(check.details_url ?? check.html_url);
+              return (
+                <li class="flex flex-wrap items-center gap-2">
+                  {href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      class="underline"
+                    >
+                      {check.name}
+                    </a>
+                  ) : (
+                    check.name
+                  )}
+                  <PipelineStatus status={githubPipelineStatus(check)} />
+                </li>
+              );
+            })}
+          </ul>
+          <ForgeLoadMore query={model.checks} />
+        </details>
+      )}
     </>
   );
 };

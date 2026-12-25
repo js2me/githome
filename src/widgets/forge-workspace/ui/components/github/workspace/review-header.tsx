@@ -6,31 +6,30 @@ import { RequestHeader } from '@/widgets/request-review/ui/components/header/req
 import type { ForgeWorkspaceVM } from '../../../../model/vm';
 import { GithubManagePullRequest } from '../pull-request/manage';
 import { GithubReactions } from '../pull-request/reactions';
-export const GithubReviewHeader = (_props: {
+export const GithubReviewHeader = (props: {
   model: ForgeWorkspaceVM;
   request: ForgePullRequest;
 }) => {
-  const model = _props.model;
+  const model = props.model;
   return (
     <RequestHeader
       provider="GitHub"
       mergeRequest={{
-        iid: _props.request.number,
-        title: _props.request.title,
-        state:
-          _props.request.state === 'open' ? 'opened' : _props.request.state,
-        web_url: parseWebUrl(_props.request.webUrl)?.href,
-        draft: _props.request.draft,
-        source_branch: _props.request.sourceBranch,
-        target_branch: _props.request.targetBranch,
-        created_at: _props.request.createdAt,
-        assignees: _props.request.assignees,
-        has_conflicts: _props.request.mergeable === false,
+        iid: props.request.number,
+        title: props.request.title,
+        state: props.request.state === 'open' ? 'opened' : props.request.state,
+        web_url: parseWebUrl(props.request.webUrl)?.href,
+        draft: props.request.draft,
+        source_branch: props.request.sourceBranch,
+        target_branch: props.request.targetBranch,
+        created_at: props.request.createdAt,
+        assignees: props.request.assignees,
+        has_conflicts: props.request.mergeable === false,
         merge_status:
-          _props.request.mergeable === true ? 'can_be_merged' : undefined,
-        author: _props.request.author && {
-          ..._props.request.author,
-          avatar_url: _props.request.author.avatarUrl,
+          props.request.mergeable === true ? 'can_be_merged' : undefined,
+        author: props.request.author && {
+          ...props.request.author,
+          avatar_url: props.request.author.avatarUrl,
         },
       }}
       projectPath={

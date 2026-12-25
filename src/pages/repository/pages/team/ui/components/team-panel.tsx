@@ -7,8 +7,8 @@ import { errorMessage, roleName } from '../../model/team';
 import { filterLabel, filters, TeamPanelVM } from '../../model/team-panel';
 import { MemberDialog } from './member-dialog';
 import { TeamTable } from './team-table';
-export const TeamPanel = withPropsViewModel(TeamPanelVM, (_props) => {
-  const model = _props.model;
+export const TeamPanel = withPropsViewModel(TeamPanelVM, (props) => {
+  const model = props.model;
   return (
     <section class="space-y-4" aria-label={t('team.title')}>
       <div class="flex flex-wrap gap-2">
@@ -99,7 +99,7 @@ export const TeamPanel = withPropsViewModel(TeamPanelVM, (_props) => {
         <StatusMessage>{t('common.loading')}</StatusMessage>
       ) : model.visible.length > 0 ? (
         <TeamTable
-          scope={_props.scope}
+          scope={props.scope}
           entries={model.visible}
           access={model.access}
           onEdit={(entry) =>
@@ -120,7 +120,7 @@ export const TeamPanel = withPropsViewModel(TeamPanelVM, (_props) => {
       )}
       {model.dialogAction && (
         <MemberDialog
-          scope={_props.scope}
+          scope={props.scope}
           action={model.dialogAction}
           access={model.access}
           excluded={model.direct.map(({ id }) => id)}

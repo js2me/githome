@@ -23,10 +23,8 @@ export function DefinitionPreview(props: {
 }) {
   const line = () => props.entry.target?.range.start.line ?? 1;
   const offset = createMemo(() => Math.max(0, line() - 4));
-  const above = () => props.entry.y > window.innerHeight / 2;
   const old = createMemo(() => props.navigation.isBasePreview(props.entry));
   const panelId = createUniqueId();
-  const isReferences = () => props.entry.view === 'references';
   const hasTabs = () => props.entry.target && props.entry.view !== 'usage';
   return (
     <div
@@ -36,7 +34,7 @@ export function DefinitionPreview(props: {
       class="code-navigation-preview"
       style={{
         left: `clamp(8px, ${props.entry.x - 20}px, calc(100% - var(--code-navigation-width) - 8px))`,
-        ...(above()
+        ...(props.entry.y > window.innerHeight / 2
           ? {
               bottom: styleSize(window.innerHeight - props.entry.y + 12),
             }
@@ -65,7 +63,7 @@ export function DefinitionPreview(props: {
         }
         class="code-navigation-panel"
       >
-        {props.entry.target && isReferences() ? (
+        {props.entry.target && props.entry.view === 'references' ? (
           <ReferenceResults
             result={props.entry.referenceResult}
             select={props.selectReference}

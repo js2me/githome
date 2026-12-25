@@ -12,7 +12,6 @@ export const GroupTreeBranch = withPropsViewModel(
   GroupBranchVM,
   ({ model }) => {
     const id = createUniqueId();
-    const getIcon = () => (model.expanded ? FolderOpen : Folder);
 
     return (
       <li class="min-w-0">
@@ -43,7 +42,7 @@ export const GroupTreeBranch = withPropsViewModel(
               title={model.payload.group.full_path}
             >
               <Dynamic
-                component={getIcon()}
+                component={model.expanded ? FolderOpen : Folder}
                 className="size-4.5 shrink-0 text-fg-muted"
                 aria-hidden="true"
               />

@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-export const ExpandIconButton = (_props: {
+export const ExpandIconButton = (props: {
   title: string;
   isLoading: boolean;
   onClick: () => void;
@@ -9,12 +9,12 @@ export const ExpandIconButton = (_props: {
     <button
       class="git-diff-expand-button"
       type="button"
-      title={_props.title}
-      aria-label={_props.title}
-      disabled={_props.isLoading}
-      onClick={_props.onClick}
+      title={props.title}
+      aria-label={props.title}
+      disabled={props.isLoading}
+      onClick={props.onClick}
     >
-      {_props.children}
+      {props.children}
     </button>
   );
 };

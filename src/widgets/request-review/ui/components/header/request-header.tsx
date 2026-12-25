@@ -69,7 +69,7 @@ interface JiraLinks {
     url: string;
   }[];
 }
-export const RequestHeader = function RequestHeader(props: {
+export function RequestHeader(props: {
   mergeRequest: RequestHeaderData;
   isMerging?: boolean;
   provider: 'GitHub' | 'GitLab';
@@ -329,4 +329,4 @@ export const RequestHeader = function RequestHeader(props: {
       </div>
     </header>
   );
-};
+}

@@ -5,7 +5,7 @@ import { AI_MEDIA_ACCEPT } from '../../model/media';
 import type { AiDiscussionThread } from '../../model/thread';
 export const aiThreadButton =
   'glass-control cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60';
-export const AiThreadCompose = (_props: {
+export const AiThreadCompose = (props: {
   thread: AiDiscussionThread;
   focus?: boolean;
   onSubmit: () => void;
@@ -15,22 +15,22 @@ export const AiThreadCompose = (_props: {
       class="flex flex-col items-start gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        _props.onSubmit();
+        props.onSubmit();
       }}
     >
       <GitlabCommentEditor
-        onTextareaRef={_props.focus ? _props.thread.focusQuestion : undefined}
+        onTextareaRef={props.focus ? props.thread.focusQuestion : undefined}
         wrapperClassName="w-full"
         aria-label={t('ai.question')}
         placeholder={t('ai.question')}
         rows={2}
         maxLength={8000}
-        value={_props.thread.draft}
-        onChange={_props.thread.setDraft}
+        value={props.thread.draft}
+        onChange={props.thread.setDraft}
         localAttachments={{
           label: t('ai.mediaAttach'),
           accept: AI_MEDIA_ACCEPT,
-          onSelect: _props.thread.addMedia,
+          onSelect: props.thread.addMedia,
         }}
         onKeyDown={(event) => {
           if (
@@ -40,12 +40,12 @@ export const AiThreadCompose = (_props: {
           )
             return;
           event.preventDefault();
-          if (!event.repeat) _props.onSubmit();
+          if (!event.repeat) props.onSubmit();
         }}
         footer={
-          _props.thread.media.length > 0 && (
+          props.thread.media.length > 0 && (
             <ul class="flex flex-wrap gap-2 px-3 pb-2.5">
-              {_props.thread.media.map(({ id, file, previewUrl }) => (
+              {props.thread.media.map(({ id, file, previewUrl }) => (
                 <li class="glass-control flex min-w-0 max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs">
                   {previewUrl ? (
                     <img
@@ -68,7 +68,7 @@ export const AiThreadCompose = (_props: {
                     aria-label={t('ai.mediaRemove', {
                       name: file.name,
                     })}
-                    onClick={() => _props.thread.removeMedia(id)}
+                    onClick={() => props.thread.removeMedia(id)}
                   >
                     <Xmark className="size-3.5" aria-hidden="true" />
                   </button>
@@ -78,12 +78,12 @@ export const AiThreadCompose = (_props: {
           )
         }
       />
-      {_props.thread.mediaError && (
+      {props.thread.mediaError && (
         <p role="alert" class="text-red-700 dark:text-red-300">
           {t(
-            _props.thread.mediaError === 'format'
+            props.thread.mediaError === 'format'
               ? 'ai.mediaFormat'
-              : _props.thread.mediaError === 'limit'
+              : props.thread.mediaError === 'limit'
                 ? 'ai.mediaLimit'
                 : 'ai.mediaRead',
           )}
@@ -92,7 +92,7 @@ export const AiThreadCompose = (_props: {
       <button
         class="glass-primary cursor-pointer rounded-lg px-3.5 py-2 font-semibold text-[13px] disabled:cursor-not-allowed disabled:opacity-60"
         type="submit"
-        disabled={!_props.thread.draft.trim() && !_props.thread.media.length}
+        disabled={!props.thread.draft.trim() && !props.thread.media.length}
       >
         {t('ai.send')}
       </button>

@@ -2,7 +2,7 @@ import type { MergeRequestApprovalView } from '@/shared/lib/gitlab/merge-request
 import { t } from '@/shared/lib/i18n';
 import type { MrMetadataEditor } from '../../../model/metadata/editor';
 import { ApprovalHelp } from './approval-help/approval-help';
-export const ApprovalSummary = (_props: {
+export const ApprovalSummary = (props: {
   approvals: MergeRequestApprovalView;
   metadata: MrMetadataEditor;
   showHelp: boolean;
@@ -10,15 +10,15 @@ export const ApprovalSummary = (_props: {
   return (
     <>
       {(() => {
-        if (!_props.approvals.approvals_available) {
+        if (!props.approvals.approvals_available) {
           return (
             <p class="text-fg-muted text-sm">
               {t('review.approvalsAreUnavailableOnThisGitlabServer')}
             </p>
           );
         }
-        const required = _props.approvals.approvals_required;
-        const approvedCount = _props.approvals.approved_by.length;
+        const required = props.approvals.approvals_required;
+        const approvedCount = props.approvals.approved_by.length;
         if (required === 0)
           return (
             <p class="text-fg-muted text-sm">
@@ -42,15 +42,15 @@ export const ApprovalSummary = (_props: {
           0,
           Math.min(
             required,
-            _props.approvals.approvals_left === null
+            props.approvals.approvals_left === null
               ? approvedCount
-              : required - _props.approvals.approvals_left,
+              : required - props.approvals.approvals_left,
           ),
         );
         return (
           <ApprovalHelp
-            model={_props.metadata}
-            enabled={_props.showHelp && completed < required}
+            model={props.metadata}
+            enabled={props.showHelp && completed < required}
             progress={
               <progress
                 class="mr-review-progress"

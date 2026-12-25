@@ -41,17 +41,16 @@ const fileStatuses = {
     label: string;
   }
 >;
-export const FileStatusIcon = (_props: { status: ChangeFileStatus }) => {
-  const getIcon = () => fileStatuses[_props.status].Icon;
+export const FileStatusIcon = (props: { status: ChangeFileStatus }) => {
   return (
     <span
-      class={`changes-file-tree__status-icon changes-file-tree__status-icon--${_props.status}`}
+      class={`changes-file-tree__status-icon changes-file-tree__status-icon--${props.status}`}
       role="img"
-      aria-label={fileStatuses[_props.status].label}
-      title={fileStatuses[_props.status].label}
+      aria-label={fileStatuses[props.status].label}
+      title={fileStatuses[props.status].label}
     >
       <Dynamic
-        component={getIcon()}
+        component={fileStatuses[props.status].Icon}
         width={14}
         height={14}
         aria-hidden="true"

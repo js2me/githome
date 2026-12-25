@@ -1,9 +1,9 @@
-import { createUniqueId, type JSX, mergeProps } from 'solid-js';
+import { createUniqueId, type JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { PipelineRunItem } from '../../../model/commits/history-run';
 import { PipelineCard } from '../..';
-export const PipelinesSection = (_props: {
+export const PipelinesSection = (props: {
   cards: readonly PipelineRunItem[];
   loading: boolean;
   empty: boolean;
@@ -12,12 +12,6 @@ export const PipelinesSection = (_props: {
   renderCard?: (item: PipelineRunItem, index: number) => JSX.Element;
   provider?: 'github' | 'gitlab';
 }) => {
-  const _values = mergeProps(
-    {
-      provider: 'gitlab' as const,
-    },
-    _props,
-  );
   const titleId = createUniqueId();
   return (
     <section
@@ -28,9 +22,9 @@ export const PipelinesSection = (_props: {
       <h2 id={titleId} class="font-semibold text-fg-muted text-sm">
         {t('pipelines.pipelines')}
       </h2>
-      {_values.cards.map((card, index) =>
-        _values.renderCard ? (
-          _values.renderCard(card, index)
+      {props.cards.map((card, index) =>
+        props.renderCard ? (
+          props.renderCard(card, index)
         ) : (
           <PipelineCard
             id={card.id}
@@ -38,22 +32,22 @@ export const PipelinesSection = (_props: {
             href={card.href}
             label={card.name}
             onOpen={card.open}
-            provider={_values.provider}
+            provider={props.provider}
           />
         ),
       )}
-      {_values.error ? (
+      {props.error ? (
         <StatusMessage error>
           {t('pipelines.couldNotLoadAllPipelines')}
         </StatusMessage>
       ) : (
-        _values.empty && (
+        props.empty && (
           <p class="text-fg-muted text-xs">
-            {t(_values.loading ? 'common.loading' : 'workbench.noChecks')}
+            {t(props.loading ? 'common.loading' : 'workbench.noChecks')}
           </p>
         )
       )}
-      {_values.children}
+      {props.children}
     </section>
   );
 };

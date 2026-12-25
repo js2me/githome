@@ -3,9 +3,9 @@ import { useGitLabConnection } from '@/shared/ui/gitlab-connection-provider/ui';
 import type { GitlabCommentEditorProps } from '../model/vm';
 import { Editor } from './components/editor';
 import './editor.css';
-export const GitlabCommentEditor = (_props: GitlabCommentEditorProps) => {
+export const GitlabCommentEditor = (props: GitlabCommentEditorProps) => {
   const connection = useGitLabConnection();
-  const [, textareaProps] = splitProps(_props, [
+  const [, textareaProps] = splitProps(props, [
     'inputRef',
     'onTextareaRef',
     'onChange',
@@ -21,18 +21,18 @@ export const GitlabCommentEditor = (_props: GitlabCommentEditorProps) => {
   return (
     <Editor
       connection={connection()}
-      inputRef={_props.inputRef}
-      onTextareaRef={_props.onTextareaRef}
-      onChange={_props.onChange}
-      onInput={_props.onInput}
-      onPaste={_props.onPaste}
-      projectId={_props.projectId}
-      wrapperClassName={_props.wrapperClassName}
-      editorClassName={_props.editorClassName}
-      localAttachments={_props.localAttachments}
-      footer={_props.footer}
+      inputRef={props.inputRef}
+      onTextareaRef={props.onTextareaRef}
+      onChange={props.onChange}
+      onInput={props.onInput}
+      onPaste={props.onPaste}
+      projectId={props.projectId}
+      wrapperClassName={props.wrapperClassName}
+      editorClassName={props.editorClassName}
+      localAttachments={props.localAttachments}
+      footer={props.footer}
       textareaProps={
-        _props.onSubmitShortcut
+        props.onSubmitShortcut
           ? {
               ...textareaProps,
               onKeyDown: (event) => {
@@ -49,7 +49,7 @@ export const GitlabCommentEditor = (_props: GitlabCommentEditorProps) => {
                   return;
                 }
                 event.preventDefault();
-                if (!event.repeat) _props.onSubmitShortcut?.();
+                if (!event.repeat) props.onSubmitShortcut?.();
               },
             }
           : textareaProps

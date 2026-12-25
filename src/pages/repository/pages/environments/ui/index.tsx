@@ -9,8 +9,6 @@ import { DeploymentHistory } from './components/history/deployment-history';
 const control =
   'glass-control inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm';
 export const EnvironmentPage = withViewModel(EnvironmentPageVM, ({ model }) => {
-  const heading = () =>
-    model.environment.data?.name ?? t('environments.environment');
   const invalid = () =>
     model.environmentId === null ||
     (model.environment.isSuccess &&
@@ -23,7 +21,7 @@ export const EnvironmentPage = withViewModel(EnvironmentPageVM, ({ model }) => {
           id="environment-heading"
           class="min-w-0 break-words font-semibold text-2xl"
         >
-          {heading()}
+          {model.environment.data?.name ?? t('environments.environment')}
         </h2>
         {model.externalUrl && (
           <a

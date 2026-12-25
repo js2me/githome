@@ -18,9 +18,6 @@ const pipelineKindLabel = (kind: SelectedPipeline['kind']) =>
       : 'pipelines.pipeline2';
 export const MrPipelines = ({ model }: { model: MergeRequestDetailVM }) => {
   const manager = model.pipelines;
-  const environmentKey = () =>
-    manager.environmentPipeline &&
-    pipelineSelectionKey(manager.environmentPipeline);
 
   const sameProject = () =>
     manager.selected?.projectId === model.markdownScope.projectId;
@@ -48,7 +45,11 @@ export const MrPipelines = ({ model }: { model: MergeRequestDetailVM }) => {
           pipeline={manager.visibleCards[index].pipeline}
           stageSummary={manager.stageSummaryFor(manager.visibleCards[index])}
           environments={
-            card.key === environmentKey() ? manager.environments : undefined
+            card.key ===
+            (manager.environmentPipeline &&
+              pipelineSelectionKey(manager.environmentPipeline))
+              ? manager.environments
+              : undefined
           }
         />
       )}

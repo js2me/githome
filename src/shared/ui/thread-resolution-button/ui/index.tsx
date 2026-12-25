@@ -9,7 +9,6 @@ export const ThreadResolutionButton = (props: {
   disabled?: boolean;
   onClick: () => void;
 }) => {
-  const getIcon = () => (props.resolved ? ArrowUturnCcwLeft : Check);
   const label = () =>
     props.resolved
       ? props.pending
@@ -33,7 +32,7 @@ export const ThreadResolutionButton = (props: {
       onClick={props.onClick}
     >
       <Dynamic
-        component={getIcon()}
+        component={props.resolved ? ArrowUturnCcwLeft : Check}
         className="size-3.5 shrink-0"
         aria-hidden="true"
       />

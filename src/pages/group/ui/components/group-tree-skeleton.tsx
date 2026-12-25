@@ -1,12 +1,6 @@
-import { type JSX, mergeProps } from 'solid-js';
+import type { JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-export function GroupTreeSkeleton(_props: { depth?: number }) {
-  const _values = mergeProps(
-    {
-      depth: 0,
-    },
-    _props,
-  );
+export function GroupTreeSkeleton(props: { depth?: number }) {
   return (
     <div role="status">
       <span class="sr-only">{t('group.loadingGroup')}</span>
@@ -14,7 +8,7 @@ export function GroupTreeSkeleton(_props: { depth?: number }) {
         class="group-tree-skeleton motion-safe:animate-pulse"
         style={
           {
-            '--group-depth': Math.min(_values.depth, 8),
+            '--group-depth': Math.min(props.depth ?? 0, 8),
           } as JSX.CSSProperties
         }
         aria-hidden="true"

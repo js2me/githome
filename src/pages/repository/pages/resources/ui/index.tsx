@@ -8,12 +8,10 @@ import { JobDetail } from './components/job-detail';
 export const ProjectResourcePage = withViewModel(
   ProjectResourcePageVM,
   ({ model }) => {
-    const error = () =>
-      !model.target || model.remote.error || model.resource.error;
     return (
       <>
         {(() => {
-          if (error())
+          if (!model.target || model.remote.error || model.resource.error)
             return (
               <div class="flex flex-wrap items-center gap-2">
                 <StatusMessage error>{t('resources.loadError')}</StatusMessage>

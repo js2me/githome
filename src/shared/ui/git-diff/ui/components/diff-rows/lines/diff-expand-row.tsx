@@ -1,4 +1,4 @@
-import { createMemo, mergeProps } from 'solid-js';
+import { createMemo } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import type {
   DiffExpandGap,
@@ -20,53 +20,41 @@ export const DiffExpandRow = (props: {
   hunkHeader?: string;
   split?: boolean;
 }) => {
-  const values = mergeProps(
-    {
-      split: false,
-    },
-    props,
-  );
-  const isBetweenGap = createMemo(() => values.gap.id.startsWith('between:'));
-  const showUp = () => values.gap.direction === 'up' || isBetweenGap();
-  const showDown = () => values.gap.direction === 'down' || isBetweenGap();
+  const isBetweenGap = createMemo(() => props.gap.id.startsWith('between:'));
   return (
     <div
       class={cn(
         diffGridClassName,
         'git-diff-expand-row',
-        values.hunkHeader && 'git-diff-expand-row--collapsed-hunk',
-        values.split && 'git-diff-expand-row--split',
+        props.hunkHeader && 'git-diff-expand-row--collapsed-hunk',
+        props.split && 'git-diff-expand-row--split',
       )}
     >
       <div class="git-diff-expand-gutter">
-        {showDown() && (
+        {(props.gap.direction === 'down' || isBetweenGap()) && (
           <ExpandIconButton
-            title={getChunkExpandTooltip(
-              'down',
-              values.expandState,
-              values.gap,
-            )}
-            isLoading={values.isLoading}
-            onClick={() => values.onExpand(values.gap, 'chunk-down')}
+            title={getChunkExpandTooltip('down', props.expandState, props.gap)}
+            isLoading={props.isLoading}
+            onClick={() => props.onExpand(props.gap, 'chunk-down')}
           >
             <ArrowDownToLine />
           </ExpandIconButton>
         )}
-        {showUp() && (
+        {(props.gap.direction === 'up' || isBetweenGap()) && (
           <ExpandIconButton
-            title={getChunkExpandTooltip('up', values.expandState, values.gap)}
-            isLoading={values.isLoading}
-            onClick={() => values.onExpand(values.gap, 'chunk-up')}
+            title={getChunkExpandTooltip('up', props.expandState, props.gap)}
+            isLoading={props.isLoading}
+            onClick={() => props.onExpand(props.gap, 'chunk-up')}
           >
             <ArrowUpToLine />
           </ExpandIconButton>
         )}
       </div>
-      {values.hunkHeader ? (
-        <div class="git-diff-expand-hunk">{values.hunkHeader}</div>
+      {props.hunkHeader ? (
+        <div class="git-diff-expand-hunk">{props.hunkHeader}</div>
       ) : (
         <div class="git-diff-expand-label">
-          {getExpandBarLabel(values.gap, values.expandState)}
+          {getExpandBarLabel(props.gap, props.expandState)}
         </div>
       )}
     </div>

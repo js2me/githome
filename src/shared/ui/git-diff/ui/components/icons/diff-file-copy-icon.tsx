@@ -1,13 +1,13 @@
 import type { JSX } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
-export const DiffFileCopyIcon = (_props: {
+export const DiffFileCopyIcon = (props: {
   children: JSX.Element;
   className?: string;
 }) => {
   return (
     <svg
       aria-hidden="true"
-      class={cn('size-4', _props.className)}
+      class={cn('size-4', props.className)}
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
@@ -15,7 +15,7 @@ export const DiffFileCopyIcon = (_props: {
       stroke-linecap="round"
       stroke-linejoin="round"
     >
-      {_props.children}
+      {props.children}
     </svg>
   );
 };

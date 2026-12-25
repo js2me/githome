@@ -10,12 +10,7 @@ export const ReviewerPicker = ({ model }: { model: MrMetadataEditor }) => {
   const pending = () => fromProject() && model.reviewerSearchPending;
   const loading = () =>
     fromProject() && (pending() || model.reviewerCandidates.isLoading);
-  const failed = () =>
-    fromProject() && !pending() && model.reviewerCandidates.error;
-  const assigned = () => (open() ? model.assignedReviewersToShow : []);
   const available = () => (open() ? model.availableReviewersToShow : []);
-  const assignedLabel = () => t('mrMetadata.assignedReviewers');
-  const availableLabel = () => t('mrMetadata.availableReviewers');
   return (
     <MetadataPopup
       field="reviewers"
@@ -30,10 +25,10 @@ export const ReviewerPicker = ({ model }: { model: MrMetadataEditor }) => {
           toggle: model.toggleReviewer,
           rereview: model.rereview,
         }}
-        assigned={assigned()}
+        assigned={open() ? model.assignedReviewersToShow : []}
         available={available()}
-        assignedLabel={assignedLabel()}
-        availableLabel={availableLabel()}
+        assignedLabel={t('mrMetadata.assignedReviewers')}
+        availableLabel={t('mrMetadata.availableReviewers')}
         search={model.search}
         onSearch={(value) => model.setSearch(value)}
         autofocusInput={model.focusPickerInput}
@@ -49,7 +44,7 @@ export const ReviewerPicker = ({ model }: { model: MrMetadataEditor }) => {
         }
         footer={
           <>
-            {failed() ? (
+            {fromProject() && !pending() && model.reviewerCandidates.error ? (
               <p
                 role="alert"
                 class="px-2 py-1 text-[var(--color-danger-fg)] text-sm"

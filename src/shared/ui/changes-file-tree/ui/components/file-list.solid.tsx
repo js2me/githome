@@ -56,16 +56,15 @@ export function FileList(props: { payload: ChangesFileTreePayload }) {
                 >
                   <Show when={model.rows[item.index]}>
                     {(row) => {
-                      const node = () => row().node;
-                      const key = () => row().key;
                       const folder = () => {
-                        const entry = node();
+                        const entry = row().node;
                         return entry.type === 'folder' ? entry : undefined;
                       };
-                      const expanded = () => !model.collapsedPaths.has(key());
-                      const toggle = () => model.toggleFolder(key());
+                      const expanded = () =>
+                        !model.collapsedPaths.has(row().key);
+                      const toggle = () => model.toggleFolder(row().key);
                       const hasDiscussions = () => {
-                        const entry = node();
+                        const entry = row().node;
                         return (
                           entry.type === 'file' &&
                           model.fileKeysWithDiscussions.has(entry.id)
@@ -77,7 +76,7 @@ export function FileList(props: { payload: ChangesFileTreePayload }) {
                           keyed
                           fallback={
                             <TreeNodeView
-                              node={node()}
+                              node={row().node}
                               guides={row().guides}
                               expanded={expanded()}
                               isActive={item.index === model.activeIndex}

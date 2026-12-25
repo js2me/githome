@@ -1,4 +1,4 @@
-import { children, type JSX, mergeProps } from 'solid-js';
+import { children, type JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { AiAgentIcon } from '@/shared/ui/ai-agent-icon/ui';
 import type { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
@@ -46,21 +46,14 @@ interface RequestReviewProps {
   review: JSX.Element;
   context: JSX.Element;
 }
-export const RequestReview = (_props: RequestReviewProps) => {
-  const _values = mergeProps(
-    {
-      discussionCount: null,
-      hasUnreadDiscussion: false,
-    },
-    _props,
-  );
-  const chat = children(() => _values.chat);
+export const RequestReview = (props: RequestReviewProps) => {
+  const chat = children(() => props.chat);
   return (
     <CodeReview
-      {..._values.diff}
+      {...props.diff}
       treeHeaderAction={
-        _values.codeHref ? (
-          <Link href={_values.codeHref} className={codeControlClass}>
+        props.codeHref ? (
+          <Link href={props.codeHref} className={codeControlClass}>
             {t('common.code')}
           </Link>
         ) : (
@@ -73,26 +66,26 @@ export const RequestReview = (_props: RequestReviewProps) => {
           </button>
         )
       }
-      treeNaturalWidthLimit={_values.filesPane.autoTreeWidthLimit}
+      treeNaturalWidthLimit={props.filesPane.autoTreeWidthLimit}
       onTreeWidthChange={
-        _values.filesPane.manualWidth
+        props.filesPane.manualWidth
           ? undefined
-          : _values.filesPane.setNaturalWidth
+          : props.filesPane.setNaturalWidth
       }
       layout={({ tree, content }) => (
         <ReviewWorkspaceFrame
-          mobileFiles={_values.mobileFiles}
-          onAttach={_values.onAttach}
+          mobileFiles={props.mobileFiles}
+          onAttach={props.onAttach}
           sidebar={
             <ReviewFilesSidebar
-              mobileFiles={_values.mobileFiles}
-              filesPane={_values.filesPane}
-              count={_values.count}
+              mobileFiles={props.mobileFiles}
+              filesPane={props.filesPane}
+              count={props.count}
               tree={tree}
-              filters={_values.filters}
+              filters={props.filters}
             />
           }
-          header={_values.header}
+          header={props.header}
           panels={
             <ReviewSegments
               panels={[
@@ -104,13 +97,13 @@ export const RequestReview = (_props: RequestReviewProps) => {
                 {
                   id: 'discussion',
                   label: t('workbench.discussion'),
-                  count: _values.discussionCount,
-                  unread: _values.hasUnreadDiscussion,
+                  count: props.discussionCount ?? null,
+                  unread: props.hasUnreadDiscussion,
                 },
                 {
                   id: 'commits',
                   label: t('workbench.commits'),
-                  count: _values.commitCount,
+                  count: props.commitCount,
                 },
                 ...(chat()
                   ? [
@@ -121,38 +114,38 @@ export const RequestReview = (_props: RequestReviewProps) => {
                         icon: (
                           <AiAgentIcon
                             className="size-3.5 shrink-0 text-accent-blue"
-                            active={_values.chatBusy}
+                            active={props.chatBusy}
                           />
                         ),
                       },
                     ]
                   : []),
               ]}
-              current={_values.panel}
-              onSelect={_values.onSelectPanel}
+              current={props.panel}
+              onSelect={props.onSelectPanel}
             />
           }
           overview={
             <>
-              {_values.panel === 'discussion' ? (
-                _values.discussion
-              ) : _values.panel === 'commits' ? (
-                _values.commits
-              ) : _values.panel === 'chat' &&
-                chat() ? null : _values.description ? (
-                <RequestDescription>{_values.description}</RequestDescription>
+              {props.panel === 'discussion' ? (
+                props.discussion
+              ) : props.panel === 'commits' ? (
+                props.commits
+              ) : props.panel === 'chat' &&
+                chat() ? null : props.description ? (
+                <RequestDescription>{props.description}</RequestDescription>
               ) : (
                 <p class="mr-pane-message">{t('workbench.noDescription')}</p>
               )}
-              {chat() && <div hidden={_values.panel !== 'chat'}>{chat()}</div>}
+              {chat() && <div hidden={props.panel !== 'chat'}>{chat()}</div>}
             </>
           }
-          review={_values.review}
-          context={_values.context}
+          review={props.review}
+          context={props.context}
           changes={
             <ReviewChangesPane
-              count={_values.count}
-              loading={_values.loading}
+              count={props.count}
+              loading={props.loading}
               content={content}
             />
           }

@@ -25,18 +25,16 @@ export function TreeNodeView(props: {
   const file = createMemo(() =>
     props.node.type === 'file' ? props.node : undefined,
   );
-  const group = () => file()?.change.localGroup;
   const guides = createMemo(() => props.guides, undefined, {
     equals: (a, b) =>
       a.length === b.length && a.every((value, index) => value === b[index]),
   });
-  const depth = () => guides().length;
   const fileId = () => {
     const entry = file();
     return entry && getChangesTreeFileDataId(entry.id);
   };
   const title = () => {
-    const local = group();
+    const local = file()?.change.localGroup;
     return local
       ? `${props.node.path} · ${t(`localCopies.${local}`)}`
       : props.node.path;
@@ -50,11 +48,11 @@ export function TreeNodeView(props: {
     <button
       class="changes-file-tree__row"
       classList={{
-        'changes-file-tree__row--branch': depth() > 0,
+        'changes-file-tree__row--branch': guides().length > 0,
         'changes-file-tree__row--active': props.isActive,
       }}
       type="button"
-      style={{ '--tree-depth': depth() }}
+      style={{ '--tree-depth': guides().length }}
       data-changes-file-id={fileId()}
       aria-expanded={file() ? undefined : props.expanded}
       aria-current={(file() && props.isActive) || undefined}
@@ -63,7 +61,7 @@ export function TreeNodeView(props: {
     >
       {guides().map(
         (continues, level) =>
-          (continues || level === depth() - 1) && (
+          (continues || level === guides().length - 1) && (
             <span
               class="changes-file-tree__guide"
               style={{ '--tree-level': level, bottom: continues ? '0' : '50%' }}
@@ -79,7 +77,7 @@ export function TreeNodeView(props: {
         />
       </span>
       <span class="changes-file-tree__row-label">{props.node.name}</span>
-      <Show when={group()} keyed>
+      <Show when={file()?.change.localGroup} keyed>
         {(local) => (
           <span class="shrink-0 text-fg-muted text-xs">
             {t(`localCopies.group.${local}`)}

@@ -1,4 +1,4 @@
-import { createMemo, mergeProps } from 'solid-js';
+import { createMemo } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { ArrowRotateRight, CircleStop } from '@/shared/lib/solid/icons';
 import { control, type RunProps } from './run-presentation';
@@ -7,41 +7,35 @@ export const RunAction = (
     compact?: boolean;
   },
 ) => {
-  const values = mergeProps(
-    {
-      compact: false,
-    },
-    props,
-  );
-  const model = values.model;
+  const model = props.model;
   const list = model.pipelineList;
 
-  const cancel = createMemo(() => list.isPipelineCancelable(values.run));
+  const cancel = createMemo(() => list.isPipelineCancelable(props.run));
   return (
     <>
       {(() => {
-        if (!cancel() && !list.isPipelineRetryable(values.run)) return null;
+        if (!cancel() && !list.isPipelineRetryable(props.run)) return null;
         const label = cancel() ? t('common.cancel2') : t('common.retry');
         const Icon = cancel() ? CircleStop : ArrowRotateRight;
         const hint = t('pipelines.pipeline', {
           v1: label,
-          v2: values.run.id,
+          v2: props.run.id,
         });
-        const busy = list.busyPipelineId === values.run.id;
+        const busy = list.busyPipelineId === props.run.id;
         return (
           <button
             type="button"
-            class={values.compact ? 'pipeline-icon-action' : control}
+            class={props.compact ? 'pipeline-icon-action' : control}
             aria-label={hint}
             title={hint}
             disabled={list.jobRunner.hasPending || list.busyPipelineId !== null}
             aria-busy={busy}
             onClick={() =>
-              void model.runPipeline(values.run, cancel() ? 'cancel' : 'retry')
+              void model.runPipeline(props.run, cancel() ? 'cancel' : 'retry')
             }
           >
             <Icon width={16} height={16} aria-hidden="true" />
-            {!values.compact && (busy ? t('pipelines.working') : label)}
+            {!props.compact && (busy ? t('pipelines.working') : label)}
           </button>
         );
       })()}

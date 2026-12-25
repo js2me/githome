@@ -1,4 +1,4 @@
-import { type JSX, mergeProps } from 'solid-js';
+import type { JSX } from 'solid-js';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
 import type { PipelineStageSummary } from '@/shared/api/gitlab/endpoints/pipelines/overview/get-pipeline-stage-summary';
 import { t } from '@/shared/lib/i18n';
@@ -56,25 +56,19 @@ interface Props {
   status?: string;
   size?: 's' | 'm';
 }
-export const PipelineStageChain = (_props: Props) => {
-  const _values = mergeProps(
-    {
-      size: 'm',
-    },
-    _props,
-  );
+export const PipelineStageChain = (props: Props) => {
   return (
     <>
       {(() => {
-        if (!_values.summary) {
+        if (!props.summary) {
           return (
             <span
               class="pipeline-stage-chain"
-              data-size={_values.size}
+              data-size={props.size ?? 'm'}
               aria-busy="true"
             >
-              <span class="sr-only" id={_values.statusId}>
-                {_values.status && `${pipelineStatusLabel(_values.status)} · `}
+              <span class="sr-only" id={props.statusId}>
+                {props.status && `${pipelineStatusLabel(props.status)} · `}
                 {t('pipelines.loadingJobs')}
               </span>
               <span class="pipeline-stage-chain-nodes" aria-hidden="true">
@@ -86,18 +80,12 @@ export const PipelineStageChain = (_props: Props) => {
           );
         }
         const { stages, overflow, jobLabel } =
-          'jobs' in _values.summary
-            ? buildRunStageChain(
-                _values.summary.jobs,
-                _values.summary.stageOrder,
-              )
-            : buildStageStatusChain(_values.summary.stages);
-        const compact = _values.size === 's';
+          'jobs' in props.summary
+            ? buildRunStageChain(props.summary.jobs, props.summary.stageOrder)
+            : buildStageStatusChain(props.summary.stages);
+        const compact = props.size === 's';
         const stageLabels = stages.map(({ name, segments }) => {
-          const statuses = describeStatuses(
-            segments,
-            'jobs' in _values.summary!,
-          );
+          const statuses = describeStatuses(segments, 'jobs' in props.summary!);
           return name ? `${name} — ${statuses}` : statuses;
         });
         const overflowNames = overflow?.names.filter(Boolean).join(', ');
@@ -113,9 +101,9 @@ export const PipelineStageChain = (_props: Props) => {
             ? `${label}\n${jobDescription}`
             : label;
         return (
-          <span class="pipeline-stage-chain" data-size={_values.size}>
-            <span class="sr-only" id={_values.statusId}>
-              {_values.status && `${pipelineStatusLabel(_values.status)} · `}
+          <span class="pipeline-stage-chain" data-size={props.size ?? 'm'}>
+            <span class="sr-only" id={props.statusId}>
+              {props.status && `${pipelineStatusLabel(props.status)} · `}
               {stageLabels.join(' / ')}
               {overflowLabel && ` / ${overflowLabel}`}
               {jobDescription && ` · ${jobDescription}`}

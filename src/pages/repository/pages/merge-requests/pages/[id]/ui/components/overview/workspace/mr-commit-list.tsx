@@ -1,23 +1,15 @@
-import { mergeProps } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
 import { CodeCommits } from '@/shared/lib/solid/icons';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { MrCommits } from '../../../../model/changes/mr-commits';
-export const MrCommitList = (_props: {
+export const MrCommitList = (props: {
   model: MrCommits;
   onSelect?: (id: string) => void;
   disabled?: boolean;
   inPicker?: boolean;
 }) => {
-  const _values = mergeProps(
-    {
-      disabled: false,
-      inPicker: false,
-    },
-    _props,
-  );
-  const model = _values.model;
+  const model = props.model;
   return (
     <div class="mr-commit-list">
       {model.query.isLoading && (
@@ -26,11 +18,11 @@ export const MrCommitList = (_props: {
       {model.query.error && (
         <StatusMessage error>
           {model.query.error.message}{' '}
-          {(!_values.inPicker || !model.query.isFetchNextPageError) && (
+          {(!props.inPicker || !model.query.isFetchNextPageError) && (
             <button
               type="button"
               class="cursor-pointer underline disabled:cursor-default disabled:opacity-50"
-              disabled={_values.disabled}
+              disabled={props.disabled}
               onClick={() => void model.query.refetch()}
             >
               {t('common.retry')}
@@ -53,16 +45,16 @@ export const MrCommitList = (_props: {
                 <span class="min-w-0 flex-1">
                   <strong
                     class="mr-commit-message block break-words font-medium"
-                    title={_values.onSelect ? commit.title : undefined}
+                    title={props.onSelect ? commit.title : undefined}
                   >
                     {commit.title}
                   </strong>
                   <span class="mt-0.5 flex flex-wrap gap-x-2 text-fg-muted text-xs">
                     <span>{commit.author_name}</span>
-                    {(commit.committed_date || _values.inPicker) && (
+                    {(commit.committed_date || props.inPicker) && (
                       <span
                         class={
-                          _values.inPicker
+                          props.inPicker
                             ? 'inline-flex gap-x-2 whitespace-nowrap'
                             : undefined
                         }
@@ -74,7 +66,7 @@ export const MrCommitList = (_props: {
                             }).format(new Date(commit.committed_date))}
                           </time>
                         )}
-                        {_values.inPicker && (
+                        {props.inPicker && (
                           <code title={commit.id}>{commit.short_id}</code>
                         )}
                       </span>
@@ -86,27 +78,25 @@ export const MrCommitList = (_props: {
             return (
               <li
                 class={
-                  _values.inPicker
-                    ? undefined
-                    : 'flex items-center gap-1.5 pe-2'
+                  props.inPicker ? undefined : 'flex items-center gap-1.5 pe-2'
                 }
               >
-                {_values.onSelect ? (
+                {props.onSelect ? (
                   <button
                     class="mr-commit-row"
                     type="button"
                     aria-current={
                       model.selectedId === commit.id ? 'true' : undefined
                     }
-                    disabled={_values.disabled}
-                    onClick={() => _values.onSelect?.(commit.id)}
+                    disabled={props.disabled}
+                    onClick={() => props.onSelect?.(commit.id)}
                   >
                     {content}
                   </button>
                 ) : (
                   <div class="mr-commit-row">{content}</div>
                 )}
-                {!_values.inPicker && (
+                {!props.inPicker && (
                   <CommitFilesLink
                     sha={commit.id}
                     label={commit.short_id}
@@ -119,12 +109,12 @@ export const MrCommitList = (_props: {
           })}
         </ul>
       )}
-      {!_values.inPicker && model.query.hasNextPage && (
+      {!props.inPicker && model.query.hasNextPage && (
         <button
           type="button"
           class="glass-control m-1 rounded-md px-2 py-1 text-xs"
           onClick={model.loadMore}
-          disabled={_values.disabled || model.query.isFetching}
+          disabled={props.disabled || model.query.isFetching}
         >
           {t('home.showMore')}
         </button>

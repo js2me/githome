@@ -3,10 +3,10 @@ import { t } from '@/shared/lib/i18n';
 import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { MemberPickerVM } from '../../model/member-picker';
 import { errorMessage } from '../../model/team';
-export const MemberPicker = withPropsViewModel(MemberPickerVM, (_props) => {
-  const model = _props.model;
+export const MemberPicker = withPropsViewModel(MemberPickerVM, (props) => {
+  const model = props.model;
   return (
-    <fieldset disabled={_props.disabled} class="grid gap-2">
+    <fieldset disabled={props.disabled} class="grid gap-2">
       <legend class="mb-2 font-medium">{t('team.inviteToProject')}</legend>
       <div class="mb-1 flex flex-wrap gap-x-4 gap-y-2">
         {(['user', 'email'] as const).map((option) => (
@@ -76,7 +76,7 @@ export const MemberPicker = withPropsViewModel(MemberPickerVM, (_props) => {
                       onClick={() => model.select(user)}
                     >
                       <GitlabAvatar
-                        connection={_props.connection}
+                        connection={props.connection}
                         avatarUrl={user.avatar_url}
                         name={user.name}
                         className="size-7 shrink-0 rounded-full object-cover"

@@ -27,8 +27,6 @@ export const MrPipelineEnvironment = (props: {
       Boolean(props.environment.deploy) ||
       props.environment.status === 'manual',
   );
-  const displayStatus = () =>
-    manual() ? 'manual' : deployed() ? 'success' : props.environment.status;
   const deployLabel = createMemo(() =>
     t('pipelines.deployToEnvironment', {
       name: props.environment.name,
@@ -46,8 +44,8 @@ export const MrPipelineEnvironment = (props: {
       name: props.environment.name,
     }),
   );
-  const internalHref = () => model.environmentHref(props.environment);
-  const environmentHref = () => internalHref() ?? props.environment.href;
+  const environmentHref = () =>
+    model.environmentHref(props.environment) ?? props.environment.href;
   const link = createMemo(() =>
     environmentHref() ? (
       <a
@@ -74,7 +72,15 @@ export const MrPipelineEnvironment = (props: {
   return (
     <li class="mr-pipeline-environment" aria-busy={pending() || undefined}>
       <div class="flex min-w-0 items-center gap-1.5">
-        <Show when={displayStatus()}>
+        <Show
+          when={
+            manual()
+              ? 'manual'
+              : deployed()
+                ? 'success'
+                : props.environment.status
+          }
+        >
           {(status) => (
             <span class="relative z-2 @2xl:hidden shrink-0">
               <PipelineStatus status={status()} iconOnly compact />

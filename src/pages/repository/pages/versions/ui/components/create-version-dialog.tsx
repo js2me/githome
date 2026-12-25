@@ -8,8 +8,8 @@ import { CreateVersionVM } from '../../model/create-version';
 const input = 'glass-input w-full rounded-lg px-3 py-2 font-normal';
 export const CreateVersionDialog = withPropsViewModel(
   CreateVersionVM,
-  (_props) => {
-    const model = _props.model;
+  (props) => {
+    const model = props.model;
     const titleId = createUniqueId();
     return (
       <GlassDialog
@@ -19,9 +19,9 @@ export const CreateVersionDialog = withPropsViewModel(
         closeOnBackdrop={!model.pending}
         onCancel={(event) => {
           event.preventDefault();
-          if (!model.pending) _props.onClose();
+          if (!model.pending) props.onClose();
         }}
-        onClose={_props.onClose}
+        onClose={props.onClose}
       >
         <h2 id={titleId} class="mb-4 font-semibold text-lg">
           {t(model.isRelease ? 'versions.newRelease' : 'versions.newTag')}
@@ -101,7 +101,7 @@ export const CreateVersionDialog = withPropsViewModel(
               class="glass-control rounded-lg px-3 py-2"
               type="button"
               disabled={model.pending}
-              onClick={_props.onClose}
+              onClick={props.onClose}
             >
               {t('common.cancel')}
             </button>

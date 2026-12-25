@@ -2,7 +2,7 @@ import { type JSX, useContext } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { Magnifier } from '@/shared/lib/solid/icons';
 import { DiffSearchContext } from '@/shared/ui/git-diff/ui/components/diff-search/diff-search-context';
-export function ReviewChangesPane(_props: {
+export function ReviewChangesPane(props: {
   count: number | null;
   loading: boolean;
   content: JSX.Element;
@@ -12,10 +12,10 @@ export function ReviewChangesPane(_props: {
     <section class="mr-overview-changes" aria-labelledby="mr-files-heading">
       <div class="mr-overview-changes-head">
         <h2 id="mr-files-heading">
-          {_props.loading || _props.count === null
+          {props.loading || props.count === null
             ? t('review.changes')
             : t('workbench.filesChanged', {
-                count: _props.count,
+                count: props.count,
               })}
         </h2>
         <button
@@ -28,7 +28,7 @@ export function ReviewChangesPane(_props: {
           <Magnifier className="size-4 shrink-0" aria-hidden="true" />
         </button>
       </div>
-      {_props.content}
+      {props.content}
     </section>
   );
 }

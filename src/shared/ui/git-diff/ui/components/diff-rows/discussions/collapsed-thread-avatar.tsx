@@ -1,5 +1,4 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { mergeProps } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
 import { bindElement, styleSize } from '@/shared/lib/solid/dom';
@@ -21,22 +20,17 @@ const getNotePreview = (body: string, maxLength = 160) => {
 };
 export const CollapsedThreadAvatar = withPropsViewModel(
   ThreadAvatarVM,
-  ({ model }) => {
-    const values = mergeProps(
-      {
-        expanded: false,
-      },
-      () => model.payload,
-    );
-    const firstNote = () => values.thread.notes[0];
+  (props) => {
+    const model = props.model;
     return (
       <>
         {(() => {
-          if (!firstNote()) {
+          const firstNote = props.thread.notes[0];
+          if (!firstNote) {
             return null;
           }
-          const authorName = firstNote().author?.name ?? t('review.unknown');
-          const preview = getNotePreview(firstNote().body);
+          const authorName = firstNote.author?.name ?? t('review.unknown');
+          const preview = getNotePreview(firstNote.body);
           return (
             <div
               ref={(element) => bindElement(element, () => model.anchor)}
@@ -49,11 +43,11 @@ export const CollapsedThreadAvatar = withPropsViewModel(
               <button
                 class="git-diff-thread-avatar-button"
                 type="button"
-                aria-expanded={values.expanded}
+                aria-expanded={props.expanded ?? false}
                 aria-label={
-                  values.expanded
+                  props.expanded
                     ? `${t('diff.collapseThread')}: ${authorName}`
-                    : values.thread.resolved
+                    : props.thread.resolved
                       ? t('diff.resolvedComment', {
                           v1: authorName,
                         })
@@ -61,12 +55,12 @@ export const CollapsedThreadAvatar = withPropsViewModel(
                 }
                 onClick={(event) => {
                   event.stopPropagation();
-                  values.onClick();
+                  props.onClick();
                 }}
               >
                 <GitlabAvatar
                   className="h-5 w-5 rounded-full object-cover"
-                  avatarUrl={firstNote().author?.avatar_url}
+                  avatarUrl={firstNote.author?.avatar_url}
                   name={authorName}
                 />
               </button>

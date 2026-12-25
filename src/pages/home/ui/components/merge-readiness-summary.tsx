@@ -1,16 +1,16 @@
 import type { ReviewInbox } from '@/features/review-inbox';
 import { mergeReadinessStatuses } from '@/features/review-inbox/model/merge-readiness';
 import { getLocale, t } from '@/shared/lib/i18n';
-export const MergeReadinessSummary = (_props: { inbox: ReviewInbox }) => {
+export const MergeReadinessSummary = (props: { inbox: ReviewInbox }) => {
   return (
     <>
       {(() => {
         if (
-          !_props.inbox.mergeSummary ||
-          (!_props.inbox.mergeSummary.total && !_props.inbox.mergeStatusFilter)
+          !props.inbox.mergeSummary ||
+          (!props.inbox.mergeSummary.total && !props.inbox.mergeStatusFilter)
         )
           return null;
-        const { counts, total } = _props.inbox.mergeSummary;
+        const { counts, total } = props.inbox.mergeSummary;
         const number = new Intl.NumberFormat(getLocale());
         return (
           <div class="home-merge-summary">
@@ -22,8 +22,8 @@ export const MergeReadinessSummary = (_props: { inbox: ReviewInbox }) => {
               <button
                 class="home-merge-filter"
                 type="button"
-                aria-pressed={_props.inbox.mergeStatusFilter === null}
-                onClick={() => _props.inbox.setMergeStatusFilter(null)}
+                aria-pressed={props.inbox.mergeStatusFilter === null}
+                onClick={() => props.inbox.setMergeStatusFilter(null)}
               >
                 {t('home.mergeSummary.all')}
                 <strong>{number.format(total)}</strong>
@@ -33,12 +33,12 @@ export const MergeReadinessSummary = (_props: { inbox: ReviewInbox }) => {
                   class="home-merge-filter"
                   type="button"
                   data-status={status}
-                  aria-pressed={_props.inbox.mergeStatusFilter === status}
+                  aria-pressed={props.inbox.mergeStatusFilter === status}
                   disabled={
                     counts[status] === 0 &&
-                    _props.inbox.mergeStatusFilter !== status
+                    props.inbox.mergeStatusFilter !== status
                   }
-                  onClick={() => _props.inbox.setMergeStatusFilter(status)}
+                  onClick={() => props.inbox.setMergeStatusFilter(status)}
                 >
                   <span class="home-merge-dot" aria-hidden="true" />
                   {t(`home.mergeSummary.${status}`)}
@@ -60,8 +60,8 @@ export const MergeReadinessSummary = (_props: { inbox: ReviewInbox }) => {
                 )}
               </div>
             )}
-            {(_props.inbox.query.hasNextPage ||
-              _props.inbox.resultQuery.hasNextPage) && (
+            {(props.inbox.query.hasNextPage ||
+              props.inbox.resultQuery.hasNextPage) && (
               <span class="home-merge-partial">
                 {t('home.mergeSummary.loaded')}
               </span>

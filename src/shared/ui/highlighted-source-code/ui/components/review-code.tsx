@@ -1,4 +1,4 @@
-import { type JSX, mergeProps } from 'solid-js';
+import type { JSX } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import {
   codeFontSizeKey,
@@ -19,7 +19,7 @@ export interface SourceCodeReview {
   editor?: JSX.Element;
   disabled?: boolean;
 }
-export const ReviewSourceCode = (_props: {
+export const ReviewSourceCode = (props: {
   lines: string[];
   lineOffset?: number;
   tokens: SyntaxToken[][] | null;
@@ -33,31 +33,23 @@ export const ReviewSourceCode = (_props: {
   };
   linkedLineRef?: ElementRef<HTMLDivElement>;
 }) => {
-  const _values = mergeProps(
-    {
-      lineOffset: 0,
-    },
-    _props,
-  );
   return (
     <div class="min-w-0">
-      {_values.lines.map((text, index) => {
+      {props.lines.map((text, index) => {
         const line = index + 1;
-        const firstLinkedLine = _values.linkedRange?.start === line;
-        const canComment = _values.review?.canComment(line);
+        const displayLine = line + (props.lineOffset ?? 0);
+        const firstLinkedLine = props.linkedRange?.start === line;
+        const canComment = props.review?.canComment(line);
         const selected =
-          _values.review?.selection &&
-          line >= _values.review.selection.start &&
-          line <= _values.review.selection.end;
+          props.review?.selection &&
+          line >= props.review.selection.start &&
+          line <= props.review.selection.end;
         const linked =
-          _values.linkedRange &&
-          line >= _values.linkedRange.start &&
-          line <= _values.linkedRange.end;
-        const lineTokens = _values.tokens?.[index];
-        const overlay = _values.renderCodeOverlay?.(
-          line + _values.lineOffset,
-          text,
-        );
+          props.linkedRange &&
+          line >= props.linkedRange.start &&
+          line <= props.linkedRange.end;
+        const lineTokens = props.tokens?.[index];
+        const overlay = props.renderCodeOverlay?.(displayLine, text);
         const label = `${t('diff.addAComment')} · ${line}`;
         const code = (
           <code
@@ -77,7 +69,7 @@ export const ReviewSourceCode = (_props: {
             <div
               class={cn(
                 'group grid min-h-[1.625em] items-start font-mono text-slate-800 leading-relaxed dark:text-slate-300',
-                _values.renderLineActions
+                props.renderLineActions
                   ? 'grid-cols-[5ch_auto_minmax(0,1fr)] lg:grid-cols-[4rem_auto_minmax(0,1fr)]'
                   : 'grid-cols-[5ch_minmax(0,1fr)] lg:grid-cols-[4rem_minmax(0,1fr)]',
                 (selected || linked) && 'bg-info-surface',
@@ -87,24 +79,24 @@ export const ReviewSourceCode = (_props: {
               tabIndex={firstLinkedLine ? -1 : undefined}
               ref={(element) =>
                 bindElement(element, () =>
-                  firstLinkedLine ? _values.linkedLineRef : undefined,
+                  firstLinkedLine ? props.linkedLineRef : undefined,
                 )
               }
               style={{
                 'font-size': `${codeFontSizeKey.value}px`,
               }}
             >
-              {canComment && _values.review ? (
+              {canComment && props.review ? (
                 <button
                   type="button"
                   class="flex h-[1.625em] select-none items-center justify-end gap-1 px-0.5 text-fg-muted tabular-nums hover:bg-info-surface hover:text-fg-default focus-visible:outline focus-visible:outline-accent-blue disabled:cursor-not-allowed lg:justify-between lg:px-2"
                   title={label}
                   aria-label={label}
                   aria-pressed={Boolean(selected)}
-                  disabled={_values.review.disabled}
+                  disabled={props.review.disabled}
                   data-source-comment-line={line}
                   onClick={(event) =>
-                    _values.review!.onSelect(line, event.shiftKey)
+                    props.review!.onSelect(line, event.shiftKey)
                   }
                 >
                   <Plus
@@ -118,10 +110,10 @@ export const ReviewSourceCode = (_props: {
                   class="select-none px-0.5 text-end text-fg-muted tabular-nums lg:px-2"
                   aria-hidden="true"
                 >
-                  {line + _values.lineOffset}
+                  {displayLine}
                 </span>
               )}
-              {_values.renderLineActions?.(line, text)}
+              {props.renderLineActions?.(line, text)}
               {overlay ? (
                 <div class="relative min-w-0">
                   {overlay}
@@ -131,8 +123,8 @@ export const ReviewSourceCode = (_props: {
                 code
               )}
             </div>
-            {_values.lineAnnotations?.get(line)}
-            {_values.review?.selection?.end === line && _values.review.editor}
+            {props.lineAnnotations?.get(line)}
+            {props.review?.selection?.end === line && props.review.editor}
           </>
         );
       })}

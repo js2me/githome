@@ -5,7 +5,7 @@ import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { IssueList } from './components/issue-list';
 import './issues.css';
-export const IssuesPage = function IssuesPage() {
+export function IssuesPage() {
   const { globals: workspace } = useViewModel<RepositoryPageVM>();
 
   const projectId = createMemo(() =>
@@ -40,4 +40,4 @@ export const IssuesPage = function IssuesPage() {
       })()}
     </>
   );
-};
+}

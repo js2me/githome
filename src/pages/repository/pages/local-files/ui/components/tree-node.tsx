@@ -13,30 +13,31 @@ export const LocalTreeNode = (props: {
 }) => {
   const model = props.model;
   const expanded = createMemo(() => model.expanded.has(props.node.path));
-  const directory = () => Boolean(props.node.children);
   return (
     <li>
       <button
         type="button"
         class="glass-control flex w-full min-w-0 items-center gap-1 rounded-md p-1 text-start text-xs aria-current:font-bold"
-        aria-expanded={directory() ? expanded() : undefined}
+        aria-expanded={props.node.children ? expanded() : undefined}
         aria-current={
-          !directory() && model.file === props.node.path ? 'true' : undefined
+          !props.node.children && model.file === props.node.path
+            ? 'true'
+            : undefined
         }
         title={props.node.path}
         onClick={() =>
-          directory()
+          props.node.children
             ? model.toggle(props.node.path)
             : void model.select(props.node.path)
         }
       >
-        {directory() &&
+        {props.node.children &&
           (expanded() ? (
             <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
           ) : (
             <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
           ))}
-        {directory() ? (
+        {props.node.children ? (
           <Folder className="size-4 shrink-0" aria-hidden="true" />
         ) : (
           <File className="size-4 shrink-0" aria-hidden="true" />

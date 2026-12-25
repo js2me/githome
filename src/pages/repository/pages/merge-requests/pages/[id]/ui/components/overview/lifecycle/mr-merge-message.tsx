@@ -1,7 +1,7 @@
 import { createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { ArrowRotateLeft } from '@/shared/lib/solid/icons';
-export function MrMergeMessage(_props: {
+export function MrMergeMessage(props: {
   label: string;
   value: string;
   defaultValue: string;
@@ -15,16 +15,16 @@ export function MrMergeMessage(_props: {
     <div class="mr-merge-message">
       <div class="mr-merge-message__header">
         <label id={labelId} for={id}>
-          {_props.label}
+          {props.label}
         </label>
-        {_props.value !== _props.defaultValue && (
+        {props.value !== props.defaultValue && (
           <button
             type="button"
             class="mr-merge-message__reset"
             aria-describedby={labelId}
-            disabled={_props.disabled}
+            disabled={props.disabled}
             onClick={() => {
-              _props.onChange(_props.defaultValue);
+              props.onChange(props.defaultValue);
               field.focus();
             }}
           >
@@ -38,10 +38,10 @@ export function MrMergeMessage(_props: {
         id={id}
         rows={4}
         class="glass-input mr-merge-message__input"
-        value={_props.value}
-        disabled={_props.disabled}
+        value={props.value}
+        disabled={props.disabled}
         placeholder={t('review.mergeDefaultMessage')}
-        onInput={(event) => _props.onChange(event.target.value)}
+        onInput={(event) => props.onChange(event.target.value)}
       />
     </div>
   );

@@ -52,12 +52,13 @@ export const MrMergeDialog = (props: {
   const cancelling = () => merge.options?.autoMergeEnabled === true;
   const immediate = () => merge.mode === 'immediate';
   const scheduled = () => merge.mode != null && !immediate();
-  const pipelineStatus = () =>
-    merge.options?.headPipeline?.status.toLowerCase() ?? '';
   const pipelineWarning = createMemo(
-    () => immediate() && ['failed', 'canceled'].includes(pipelineStatus()),
+    () =>
+      immediate() &&
+      ['failed', 'canceled'].includes(
+        merge.options?.headPipeline?.status.toLowerCase() ?? '',
+      ),
   );
-  const getModeIcon = () => (immediate() ? CircleCheck : Clock);
   const labels = createMemo(() =>
     cancelling()
       ? ({
@@ -66,10 +67,6 @@ export const MrMergeDialog = (props: {
         } as const)
       : merge.mode && modeLabels[merge.mode],
   );
-  const statusLabel = () =>
-    !pipelineWarning() && !merge.error && labels()?.status;
-  const pendingLabel = () =>
-    cancelling() ? 'common.loading' : 'review.merging';
   const count = () =>
     merge.options?.commitCount ??
     model.metadata.metadata.data?.commitCount ??
@@ -191,11 +188,11 @@ export const MrMergeDialog = (props: {
             </div>
           )}
           <div class="mr-merge-dialog__actions">
-            <Show when={statusLabel()}>
+            <Show when={!pipelineWarning() && !merge.error && labels()?.status}>
               {(status) => (
                 <span class="mr-merge-dialog__state" data-ready={immediate()}>
                   <Dynamic
-                    component={getModeIcon()}
+                    component={immediate() ? CircleCheck : Clock}
                     className="size-4 shrink-0"
                     aria-hidden="true"
                   />
@@ -222,7 +219,13 @@ export const MrMergeDialog = (props: {
                   {!cancelling() && (
                     <CodeMerge className="size-4 shrink-0" aria-hidden="true" />
                   )}
-                  {t(merge.busy ? pendingLabel() : mode().action)}
+                  {t(
+                    merge.busy
+                      ? cancelling()
+                        ? 'common.loading'
+                        : 'review.merging'
+                      : mode().action,
+                  )}
                 </button>
               )}
             </Show>

@@ -8,7 +8,6 @@ export const AnalyticsAuthors = ({
 }: {
   model: AnalyticsDashboardVM;
 }) => {
-  const max = () => model.authorStats[0]?.[model.authorMetric] || 1;
   return (
     <section class="analytics-panel">
       <div class="analytics-panel-head">
@@ -73,7 +72,7 @@ export const AnalyticsAuthors = ({
                 <span class="analytics-track">
                   <i
                     style={{
-                      width: `${(author[model.authorMetric] / max()) * 100}%`,
+                      width: `${(author[model.authorMetric] / (model.authorStats[0]?.[model.authorMetric] || 1)) * 100}%`,
                     }}
                   />
                 </span>

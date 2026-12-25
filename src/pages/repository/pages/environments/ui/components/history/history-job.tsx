@@ -2,20 +2,20 @@ import type { EnvironmentJob } from '@/shared/api/gitlab/endpoints/environments/
 import { Link as LinkIcon } from '@/shared/lib/solid/icons';
 import { Link } from '@/shared/ui/route-link/ui';
 import type { DeploymentHistoryVM } from '../../../model/history/deployment-history';
-export const HistoryJob = (_props: {
+export const HistoryJob = (props: {
   job?: EnvironmentJob | null;
   model: DeploymentHistoryVM;
 }) => {
-  const model = _props.model;
+  const model = props.model;
   return (
     <>
       {(() => {
-        if (!_props.job) return null;
-        const jobHref = model.links.job(_props.job);
-        const jobLabel = _props.job.id
-          ? `${_props.job.name} (#${_props.job.id})`
-          : _props.job.name;
-        const pipelineHref = model.links.pipeline(_props.job.pipeline);
+        if (!props.job) return null;
+        const jobHref = model.links.job(props.job);
+        const jobLabel = props.job.id
+          ? `${props.job.name} (#${props.job.id})`
+          : props.job.name;
+        const pipelineHref = model.links.pipeline(props.job.pipeline);
         return (
           <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere]">
             {jobHref ? (
@@ -31,7 +31,7 @@ export const HistoryJob = (_props: {
                 href={pipelineHref}
               >
                 <LinkIcon className="size-3.5 shrink-0" aria-hidden="true" />#
-                {_props.job.pipeline?.id}
+                {props.job.pipeline?.id}
               </Link>
             )}
           </div>

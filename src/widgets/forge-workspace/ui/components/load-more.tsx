@@ -1,6 +1,5 @@
-import { mergeProps } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-export const ForgeLoadMore = (_props: {
+export const ForgeLoadMore = (props: {
   label?: string;
   query: {
     hasNextPage: boolean;
@@ -8,22 +7,16 @@ export const ForgeLoadMore = (_props: {
     fetchNextPage: () => Promise<unknown>;
   };
 }) => {
-  const _values = mergeProps(
-    {
-      label: t('forge.loadMore'),
-    },
-    _props,
-  );
   return (
     <>
-      {_values.query.hasNextPage && (
+      {props.query.hasNextPage && (
         <button
           type="button"
           class="glass-control mt-3 rounded-lg px-3 py-2 text-sm"
-          disabled={_values.query.isFetching}
-          onClick={() => void _values.query.fetchNextPage()}
+          disabled={props.query.isFetching}
+          onClick={() => void props.query.fetchNextPage()}
         >
-          {_values.label}
+          {props.label ?? t('forge.loadMore')}
         </button>
       )}
     </>

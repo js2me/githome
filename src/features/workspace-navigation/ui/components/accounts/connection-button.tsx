@@ -15,8 +15,6 @@ export const ConnectionButton = withPropsViewModel(
   ({ model }) => {
     const trigger = () => model.payload.placement === 'trigger';
     const profileTrigger = () => trigger() && model.payload.showProfile;
-    const getFallbackIcon = () =>
-      model.gitlabConnection ? LogoGitlab : Person;
     return (
       <button
         class={
@@ -58,7 +56,7 @@ export const ConnectionButton = withPropsViewModel(
           />
         ) : (
           <Dynamic
-            component={getFallbackIcon()}
+            component={model.gitlabConnection ? LogoGitlab : Person}
             className={cn(
               'shrink-0 text-fg-muted',
               profileTrigger() ? 'home-profile-avatar p-1.5' : 'size-4',

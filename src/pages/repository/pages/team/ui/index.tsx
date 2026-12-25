@@ -4,7 +4,7 @@ import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { TeamPanel } from './components/team-panel';
-export const TeamPage = function TeamPage() {
+export function TeamPage() {
   const { globals } = useViewModel<RepositoryPageVM>();
 
   const projectId = createMemo(() =>
@@ -40,4 +40,4 @@ export const TeamPage = function TeamPage() {
       })()}
     </>
   );
-};
+}

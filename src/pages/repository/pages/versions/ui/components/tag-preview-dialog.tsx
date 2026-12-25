@@ -7,11 +7,11 @@ import type { VersionsPageVM } from '../../model/vm';
 import { TagPipeline } from './tag-pipeline';
 
 const button = 'glass-control rounded-lg px-3 py-1.5 text-sm';
-export const TagPreviewDialog = (_props: {
+export const TagPreviewDialog = (props: {
   model: VersionsPageVM;
   name: string;
 }) => {
-  const model = _props.model;
+  const model = props.model;
   const titleId = createUniqueId();
   return (
     <GlassDialog
@@ -23,7 +23,7 @@ export const TagPreviewDialog = (_props: {
       className="max-h-[90dvh] w-[min(38rem,calc(100%-2rem))] overflow-y-auto p-5"
     >
       <h2 id={titleId} class="wrap-anywhere mb-4 font-semibold text-lg">
-        {_props.name}
+        {props.name}
       </h2>
       {model.tag.error ? (
         <div class="flex flex-wrap items-center gap-2 text-sm">

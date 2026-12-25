@@ -51,10 +51,10 @@ export const Reviewer = (props: {
   onRemove?: () => void;
   removeDisabled?: boolean;
 }) => {
-  const requestedChanges = () => props.reviewer.state === 'requested_changes';
-  const status = () =>
-    props.approved && !requestedChanges() ? 'approved' : props.reviewer.state;
-  const state = () => reviewerStates[status()];
+  const state = () =>
+    props.approved && props.reviewer.state !== 'requested_changes'
+      ? reviewerStates.approved
+      : reviewerStates[props.reviewer.state];
   return (
     <li class="mr-reviewer flex min-w-0 max-w-full items-center gap-2">
       <span class="relative flex shrink-0">
@@ -93,9 +93,9 @@ export const Reviewer = (props: {
               aria-hidden="true"
               class="size-1.5 shrink-0 rounded-full bg-current"
             />
-            {state() ? t(state().labelKey) : status()}
+            {state() ? t(state().labelKey) : props.reviewer.state}
           </span>
-          {props.approved && requestedChanges() && (
+          {props.approved && props.reviewer.state === 'requested_changes' && (
             <span
               class="mr-review-state inline-flex items-center gap-1"
               data-tone="success"

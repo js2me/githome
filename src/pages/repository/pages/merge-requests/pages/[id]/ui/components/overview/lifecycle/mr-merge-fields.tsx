@@ -4,11 +4,11 @@ import { t } from '@/shared/lib/i18n';
 import { Lock } from '@/shared/lib/solid/icons';
 import type { MrMerge } from '../../../../model/merge/mr-merge';
 import { MrMergeMessage } from './mr-merge-message';
-export const MrMergeFields = (_props: {
+export const MrMergeFields = (props: {
   model: MrMerge;
   options: GitLabMergeOptions;
 }) => {
-  const model = _props.model;
+  const model = props.model;
   const id = createUniqueId();
   const removeId = `${id}-remove`;
   const squashId = `${id}-squash`;
@@ -57,7 +57,7 @@ export const MrMergeFields = (_props: {
               </span>
             </label>
           )}
-          {_props.options.userPermissions.removeSourceBranch && (
+          {props.options.userPermissions.removeSourceBranch && (
             <label class="mr-merge-settings__row">
               <input
                 type="checkbox"
@@ -78,7 +78,7 @@ export const MrMergeFields = (_props: {
               </span>
             </label>
           )}
-          {_props.options.squashReadOnly ? (
+          {props.options.squashReadOnly ? (
             <div class="mr-merge-settings__row">
               <Lock
                 className="mr-merge-settings__lock size-4"
@@ -89,10 +89,10 @@ export const MrMergeFields = (_props: {
                   {t('review.squashCommits')}
                   <span
                     class="mr-merge-settings__badge"
-                    data-enabled={_props.options.squashOnMerge}
+                    data-enabled={props.options.squashOnMerge}
                   >
                     {t(
-                      _props.options.squashOnMerge
+                      props.options.squashOnMerge
                         ? 'review.mergeSquashOn'
                         : 'review.mergeSquashOff',
                     )}
@@ -120,7 +120,7 @@ export const MrMergeFields = (_props: {
                 </span>
                 <span id={`${squashId}-help`} class="mr-merge-settings__help">
                   {t(
-                    _props.options.commitCount === 1
+                    props.options.commitCount === 1
                       ? 'review.mergeSquashSingle'
                       : 'review.mergeSquashHelp',
                   )}
@@ -130,13 +130,13 @@ export const MrMergeFields = (_props: {
           )}
         </div>
       </fieldset>
-      {_props.options.mergeRequestsFfOnlyEnabled ? (
+      {props.options.mergeRequestsFfOnlyEnabled ? (
         <p class="text-fg-muted text-sm">{t('review.mergeFastForward')}</p>
       ) : (
         <MrMergeMessage
           label={t('review.mergeCommitMessage')}
           value={model.commitMessage}
-          defaultValue={_props.options.defaultMergeCommitMessage ?? ''}
+          defaultValue={props.options.defaultMergeCommitMessage ?? ''}
           disabled={model.busy}
           onChange={(value) => {
             model.commitMessage = value;
@@ -147,7 +147,7 @@ export const MrMergeFields = (_props: {
         <MrMergeMessage
           label={t('review.squashCommitMessage')}
           value={model.squashMessage}
-          defaultValue={_props.options.defaultSquashCommitMessage ?? ''}
+          defaultValue={props.options.defaultSquashCommitMessage ?? ''}
           disabled={model.busy}
           onChange={(value) => {
             model.squashMessage = value;

@@ -19,7 +19,6 @@ export const HistoryCommit = (props: {
   const href = createMemo(() =>
     model.links.commit(sha(), commit()?.commit_path),
   );
-  const title = () => commit()?.title;
   const ref = () =>
     typeof props.deployment.ref === 'string'
       ? props.deployment.ref
@@ -38,16 +37,16 @@ export const HistoryCommit = (props: {
       : BranchesDown;
   return (
     <div class="grid min-w-0 gap-1">
-      {href() && title() ? (
+      {href() && commit()?.title ? (
         <Link
           className="deployment-link block truncate"
           href={href()}
-          title={title()}
+          title={commit()?.title}
         >
-          {title()}
+          {commit()?.title}
         </Link>
       ) : (
-        title()
+        commit()?.title
       )}
       <div class="flex min-w-0 flex-wrap items-center gap-1">
         {refHref() && (

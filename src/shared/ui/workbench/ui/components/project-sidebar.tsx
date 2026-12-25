@@ -1,6 +1,6 @@
 import type { Component } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-export const WorkbenchProjectSidebar = (_props: {
+export const WorkbenchProjectSidebar = (props: {
   sections: readonly {
     label: string;
     icon: Component<import('@/shared/ui/svg-icon/ui').IconProps>;
@@ -16,7 +16,7 @@ export const WorkbenchProjectSidebar = (_props: {
         aria-label={t('repository.projectSections')}
         class="workbench-sections"
       >
-        {_props.sections.map(
+        {props.sections.map(
           ({ label, icon: Icon, count, current, href, open }) => (
             <button
               type="button"

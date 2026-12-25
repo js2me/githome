@@ -1,4 +1,3 @@
-import { createMemo, mergeProps } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import {
   Check,
@@ -19,18 +18,18 @@ import {
 interface StatusAppearance {
   labelKey: MessageKey;
   icon: typeof Clock;
+  outlined?: typeof Clock;
 }
-const waiting = {
-  icon: Clock,
-};
 const statuses: Record<string, StatusAppearance> = {
   success: {
     labelKey: 'pipelines.passed',
     icon: CircleCheckFill,
+    outlined: Check,
   },
   failed: {
     labelKey: 'pipelines.failed',
     icon: CircleXmarkFill,
+    outlined: Xmark,
   },
   running: {
     labelKey: 'pipelines.running',
@@ -39,6 +38,7 @@ const statuses: Record<string, StatusAppearance> = {
   canceled: {
     labelKey: 'pipelines.canceled',
     icon: CircleMinus,
+    outlined: Minus,
   },
   canceling: {
     labelKey: 'pipelines.canceling',
@@ -47,6 +47,7 @@ const statuses: Record<string, StatusAppearance> = {
   skipped: {
     labelKey: 'pipelines.skipped',
     icon: CircleMinus,
+    outlined: Minus,
   },
   manual: {
     labelKey: 'pipelines.manual',
@@ -58,34 +59,28 @@ const statuses: Record<string, StatusAppearance> = {
   },
   created: {
     labelKey: 'pipelines.created',
-    ...waiting,
+    icon: Clock,
   },
   scheduled: {
     labelKey: 'pipelines.scheduled',
-    ...waiting,
+    icon: Clock,
   },
   preparing: {
     labelKey: 'pipelines.preparing',
-    ...waiting,
+    icon: Clock,
   },
   pending: {
     labelKey: 'pipelines.pending',
-    ...waiting,
+    icon: Clock,
   },
   waiting_for_resource: {
     labelKey: 'pipelines.waitingForResources',
-    ...waiting,
+    icon: Clock,
   },
   waiting_for_callback: {
     labelKey: 'pipelines.waitingForCallback',
-    ...waiting,
+    icon: Clock,
   },
-};
-const outlinedStatusIcons: Record<string, typeof Clock> = {
-  success: Check,
-  failed: Xmark,
-  canceled: Minus,
-  skipped: Minus,
 };
 export const pipelineStatusLabel = (status: string): string => {
   const key = statuses[status]?.labelKey;
@@ -96,100 +91,87 @@ export const PipelineStatus = (props: {
   iconOnly?: boolean;
   compact?: boolean;
 }) => {
-  const values = mergeProps(
-    {
-      iconOnly: false,
-      compact: false,
-    },
-    props,
-  );
-  const appearance = () => statuses[values.status];
-
-  const color = createMemo(
-    () => pipelineStatusColors[pipelineStatusTone(values.status)],
-  );
-  const label = createMemo(() => pipelineStatusLabel(values.status));
-  const spinning = () =>
-    values.status === 'running' || values.status === 'canceling';
-  const borderWidth = () => (values.compact ? 'border' : 'border-2');
-  const spinner = (
-    <span
-      class={`size-full rounded-full border-current border-r-transparent motion-safe:not-pointer-coarse:animate-spin ${borderWidth()}`}
-      aria-hidden="true"
-    />
-  );
-  const renderIcon = () => {
-    const Icon = appearance()?.icon ?? CircleDashed;
-    const StatusIcon = outlinedStatusIcons[values.status] ?? Icon;
-    const paused = values.status === 'manual' || values.status === 'blocked';
-    return (
-      <span
-        role="img"
-        aria-label={label()}
-        title={label()}
-        class={`grid shrink-0 place-items-center rounded-full bg-current/10 ${values.compact ? 'size-3.5' : 'size-6'} ${spinning() ? '' : `${borderWidth()} border-current`}`}
-        style={{
-          color: color(),
-        }}
-      >
-        {spinning() ? (
-          spinner
-        ) : StatusIcon === Clock ? (
-          <svg
-            viewBox="0 0 16 16"
-            class="block size-full"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M8 8l3 2" />
-            <path
-              d="M8 8V3.5"
-              class="origin-center motion-safe:not-pointer-coarse:animate-[spin_12s_linear_infinite]"
-            />
-            <circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />
-          </svg>
-        ) : paused ? (
-          <svg
-            viewBox="0 0 12 12"
-            class={values.compact ? 'size-2' : 'size-3'}
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <rect x="1" width="4" height="12" rx="1.5" />
-            <rect x="7" width="4" height="12" rx="1.5" />
-          </svg>
-        ) : (
-          <StatusIcon
-            className={values.compact ? 'size-2' : 'size-3.5'}
-            aria-hidden="true"
-          />
-        )}
-      </span>
-    );
-  };
   return (
     <>
       {(() => {
-        const Icon = appearance()?.icon ?? CircleDashed;
-        if (values.iconOnly) {
-          return renderIcon();
+        const { status, iconOnly, compact } = props;
+        const appearance = statuses[status];
+        const Icon = appearance?.icon ?? CircleDashed;
+        const label = pipelineStatusLabel(status);
+        const color = pipelineStatusColors[pipelineStatusTone(status)];
+        const border = compact ? 'border' : 'border-2';
+        const spinner = (status === 'running' || status === 'canceling') && (
+          <span
+            class={`size-full rounded-full border-current border-r-transparent motion-safe:not-pointer-coarse:animate-spin ${border}`}
+            aria-hidden="true"
+          />
+        );
+
+        if (!iconOnly) {
+          return (
+            <span
+              class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-xs"
+              style={{ color }}
+            >
+              {spinner ? (
+                <span class="grid size-4 shrink-0">{spinner}</span>
+              ) : (
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+              )}
+              <span>{label}</span>
+            </span>
+          );
         }
+
+        const StatusIcon = appearance?.outlined ?? Icon;
         return (
           <span
-            class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-xs"
-            style={{
-              color: color(),
-            }}
+            role="img"
+            aria-label={label}
+            title={label}
+            class={`grid shrink-0 place-items-center rounded-full bg-current/10 ${compact ? 'size-3.5' : 'size-6'} ${spinner ? '' : `${border} border-current`}`}
+            style={{ color }}
           >
-            {spinning() ? (
-              <span class="grid size-4 shrink-0">{spinner}</span>
-            ) : (
-              <Icon className="size-4 shrink-0" aria-hidden="true" />
-            )}
-            <span>{label()}</span>
+            {spinner ||
+              (Icon === Clock ? (
+                <svg
+                  viewBox="0 0 16 16"
+                  class="block size-full"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M8 8l3 2" />
+                  <path
+                    d="M8 8V3.5"
+                    class="origin-center motion-safe:not-pointer-coarse:animate-[spin_12s_linear_infinite]"
+                  />
+                  <circle
+                    cx="8"
+                    cy="8"
+                    r="1"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                </svg>
+              ) : Icon === CirclePause ? (
+                <svg
+                  viewBox="0 0 12 12"
+                  class={compact ? 'size-2' : 'size-3'}
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <rect x="1" width="4" height="12" rx="1.5" />
+                  <rect x="7" width="4" height="12" rx="1.5" />
+                </svg>
+              ) : (
+                <StatusIcon
+                  className={compact ? 'size-2' : 'size-3.5'}
+                  aria-hidden="true"
+                />
+              ))}
           </span>
         );
       })()}

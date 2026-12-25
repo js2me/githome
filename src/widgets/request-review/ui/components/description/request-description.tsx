@@ -7,8 +7,8 @@ import { RequestDescriptionVM } from '../../../model/request-description';
 import './request-description.css';
 export const RequestDescription = withViewModel(
   RequestDescriptionVM,
-  (_props: { model: RequestDescriptionVM; children: JSX.Element }) => {
-    const model = _props.model;
+  (props: { model: RequestDescriptionVM; children: JSX.Element }) => {
+    const model = props.model;
     const contentId = createUniqueId();
     return (
       <div class="relative" data-mr-description="">
@@ -27,7 +27,7 @@ export const RequestDescription = withViewModel(
             class="flow-root"
             ref={(element) => bindElement(element, () => model.attach)}
           >
-            {_props.children}
+            {props.children}
           </div>
         </div>
         {model.overflowing && (

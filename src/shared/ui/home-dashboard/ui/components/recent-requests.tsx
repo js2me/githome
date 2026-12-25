@@ -1,6 +1,6 @@
 import { createUniqueId } from 'solid-js';
 import { ChevronRight, Clock } from '@/shared/lib/solid/icons';
-export const HomeRecentRequests = (_props: {
+export const HomeRecentRequests = (props: {
   title: string;
   empty: string;
   items: {
@@ -17,12 +17,12 @@ export const HomeRecentRequests = (_props: {
       <header class="home-panel-header">
         <h2 id={id}>
           <Clock className="size-4 text-fg-muted" aria-hidden="true" />
-          {_props.title}
+          {props.title}
         </h2>
       </header>
-      {_props.items.length ? (
+      {props.items.length ? (
         <ul class="home-recent-list list-none">
-          {_props.items.map((item) => (
+          {props.items.map((item) => (
             <li>
               <button
                 class="home-recent-row"
@@ -50,7 +50,7 @@ export const HomeRecentRequests = (_props: {
           ))}
         </ul>
       ) : (
-        <p class="home-explorer-message">{_props.empty}</p>
+        <p class="home-explorer-message">{props.empty}</p>
       )}
     </section>
   );

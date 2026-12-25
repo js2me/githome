@@ -1,4 +1,4 @@
-import { createMemo, mergeProps, Show } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { pipelineJobAction } from '@/entities/gitlab-pipelines/model/pipeline-job-action';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
@@ -13,24 +13,18 @@ export const PipelineJobItem = (props: {
   showMetadata?: boolean;
   highlighted?: boolean;
 }) => {
-  const values = mergeProps(
-    {
-      showMetadata: false,
-    },
-    props,
-  );
-  const model = values.model;
+  const model = props.model;
 
   const pending = createMemo(() =>
-    model.jobControls?.pendingAction(values.job.id),
+    model.jobControls?.pendingAction(props.job.id),
   );
   const action = createMemo(
     () =>
       pending() ??
-      pipelineJobAction(values.job, model.jobControls?.allowStatusFallback),
+      pipelineJobAction(props.job, model.jobControls?.allowStatusFallback),
   );
   const schedule = createMemo(
-    () => model.jobControls && model.playSchedule(values.job),
+    () => model.jobControls && model.playSchedule(props.job),
   );
   const scheduleLabel = createMemo(() =>
     t(
@@ -38,30 +32,30 @@ export const PipelineJobItem = (props: {
         ? 'pipelines.cancelScheduledPlay'
         : 'pipelines.schedulePlay',
       {
-        name: values.job.name,
+        name: props.job.name,
       },
     ),
   );
   return (
     <PipelineJobRow
-      job={values.job}
-      selected={model.openedJob?.id === values.job.id}
-      highlighted={values.highlighted}
-      onOpen={(trigger) => model.openJob(values.job.id, trigger)}
+      job={props.job}
+      selected={model.openedJob?.id === props.job.id}
+      highlighted={props.highlighted}
+      onOpen={(trigger) => model.openJob(props.job.id, trigger)}
       metadata={
-        values.showMetadata && (
+        props.showMetadata && (
           <dl class="pipeline-jobs-metadata">
             <div>
               <dt class="sr-only">{t('pipelines.stage')}</dt>
-              <dd>{values.job.stage}</dd>
+              <dd>{props.job.stage}</dd>
             </div>
             <div>
               <dt class="sr-only">{t('pipelines.status')}</dt>
-              <dd>{pipelineStatusLabel(values.job.status)}</dd>
+              <dd>{pipelineStatusLabel(props.job.status)}</dd>
             </div>
             <div>
               <dt class="sr-only">{t('pipelines.duration')}</dt>
-              <dd>{durationLabel(values.job.duration) ?? '—'}</dd>
+              <dd>{durationLabel(props.job.duration) ?? '—'}</dd>
             </div>
           </dl>
         )
@@ -119,7 +113,7 @@ export const PipelineJobItem = (props: {
                 <PipelineJobAction
                   action={jobAction()}
                   target={{
-                    job: values.job.name,
+                    job: props.job.name,
                   }}
                   busy={Boolean(pending())}
                   disabled={
@@ -127,7 +121,7 @@ export const PipelineJobItem = (props: {
                     Boolean(pending()) ||
                     (jobAction() === 'play' && schedule()?.queued)
                   }
-                  onRun={() => void model.jobControls?.run([values.job])}
+                  onRun={() => void model.jobControls?.run([props.job])}
                 />
               )}
             </Show>

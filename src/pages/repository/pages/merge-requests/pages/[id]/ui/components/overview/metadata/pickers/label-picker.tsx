@@ -7,13 +7,14 @@ import type { MrMetadataEditor } from '../../../../../model/metadata/editor';
 import { CreateLabelForm } from './create-label-form';
 import { MetadataPopup } from './metadata-popup';
 export const LabelPicker = ({ model }: { model: MrMetadataEditor }) => {
-  const open = () => model.field === 'labels';
-
-  const labels = () => (open() ? model.labelsToShow : []);
+  const labels = () => (model.field === 'labels' ? model.labelsToShow : []);
   const searchLabel = createMemo(() => t('mrMetadata.searchLabels'));
-  const addLabel = () => t('mrMetadata.addLabels');
   return (
-    <MetadataPopup field="labels" model={model} label={addLabel()}>
+    <MetadataPopup
+      field="labels"
+      model={model}
+      label={t('mrMetadata.addLabels')}
+    >
       {model.errorMessage && (
         <p
           role="alert"

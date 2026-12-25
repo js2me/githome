@@ -34,7 +34,6 @@ export const LabelChip = (props: {
       : undefined;
   });
   const split = createMemo(() => props.label.name.lastIndexOf('::'));
-  const scoped = () => split() > 0 && split() < props.label.name.length - 2;
   return (
     <span
       class={cn(
@@ -44,7 +43,7 @@ export const LabelChip = (props: {
       style={style()}
       title={props.label.description || props.label.name}
     >
-      {scoped() ? (
+      {split() > 0 && split() < props.label.name.length - 2 ? (
         <>
           <span class="border-current/25 border-r px-2 py-0.5">
             {props.label.name.slice(0, split())}

@@ -14,33 +14,33 @@ interface PipelineJobRowProps {
   highlighted?: boolean;
   onOpen: (trigger: HTMLButtonElement) => void;
 }
-export const PipelineJobRow = (_props: PipelineJobRowProps) => {
+export const PipelineJobRow = (props: PipelineJobRowProps) => {
   return (
     <li
       class="pipeline-graph-job"
-      data-pipeline-job-id={_props.job.id}
-      data-highlighted={_props.highlighted || undefined}
+      data-pipeline-job-id={props.job.id}
+      data-highlighted={props.highlighted || undefined}
     >
       <button
         type="button"
         aria-label={
-          _props.job.kind === 'trigger' || _props.job.kind === 'external'
-            ? _props.job.name
+          props.job.kind === 'trigger' || props.job.kind === 'external'
+            ? props.job.name
             : t('pipelines.logForJob', {
-                v1: _props.job.name,
+                v1: props.job.name,
               })
         }
-        aria-description={pipelineStatusLabel(_props.job.status)}
+        aria-description={pipelineStatusLabel(props.job.status)}
         aria-haspopup="dialog"
-        data-selected={_props.selected || undefined}
-        onClick={(event) => _props.onOpen(event.currentTarget)}
+        data-selected={props.selected || undefined}
+        onClick={(event) => props.onOpen(event.currentTarget)}
         class="pipeline-graph-job-name"
-        title={_props.job.name}
+        title={props.job.name}
       >
-        <PipelineStatus status={_props.job.status} iconOnly />
+        <PipelineStatus status={props.job.status} iconOnly />
         <span class="flex min-w-0 flex-col items-start gap-0.5">
           <span class="pipeline-graph-job-label max-w-full truncate">
-            {[..._props.job.name.matchAll(/[^:/]*[:/]|[^:/]+/g)].map(
+            {[...props.job.name.matchAll(/[^:/]*[:/]|[^:/]+/g)].map(
               (part, index, parts) => (
                 <>
                   {part[0]}
@@ -49,20 +49,20 @@ export const PipelineJobRow = (_props: PipelineJobRowProps) => {
               ),
             )}
           </span>
-          {_props.job.kind === 'trigger' && (
+          {props.job.kind === 'trigger' && (
             <span class="rounded-full bg-info-surface px-1.5 text-fg-link text-xs">
               {t('pipelines.trigger')}
             </span>
           )}
-          {_props.job.retried && (
+          {props.job.retried && (
             <span class="rounded-full bg-[var(--glass-hover)] px-1.5 text-fg-muted text-xs">
               {t('pipelines.retriedAttempt')}
             </span>
           )}
         </span>
       </button>
-      {_props.metadata}
-      {_props.actions}
+      {props.metadata}
+      {props.actions}
     </li>
   );
 };

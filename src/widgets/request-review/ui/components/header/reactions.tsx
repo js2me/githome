@@ -47,7 +47,7 @@ const pulseReaction = (button: HTMLButtonElement, reverse: boolean) => {
   );
 };
 type ReactionName = (typeof reactions)[number]['name'];
-export const RequestReactions = (_props: {
+export const RequestReactions = (props: {
   read: (name: ReactionName) => {
     count?: number | null;
     selected: boolean;
@@ -62,7 +62,7 @@ export const RequestReactions = (_props: {
   return (
     <div class="flex flex-wrap items-center gap-1.5">
       {reactions.map(({ name, emoji, label }) => {
-        const { count, selected } = _props.read(name);
+        const { count, selected } = props.read(name);
         return (
           <button
             type="button"
@@ -72,10 +72,10 @@ export const RequestReactions = (_props: {
             )}
             title={t(label)}
             aria-pressed={selected}
-            disabled={!_props.canReact}
+            disabled={!props.canReact}
             onClick={(event) => {
               pulseReaction(event.currentTarget, name === 'thumbsdown');
-              void _props.toggle(name);
+              void props.toggle(name);
             }}
           >
             <span class="sr-only">{t(label)} </span>
@@ -90,7 +90,7 @@ export const RequestReactions = (_props: {
           </button>
         );
       })}
-      {_props.loadFailed && (
+      {props.loadFailed && (
         <>
           <span role="status" class="text-fg-muted text-xs">
             {t('review.reactionsLoadError')}
@@ -98,16 +98,16 @@ export const RequestReactions = (_props: {
           <button
             type="button"
             class={actionClass}
-            disabled={_props.loading}
-            onClick={_props.retry}
+            disabled={props.loading}
+            onClick={props.retry}
           >
             {t('common.retry')}
           </button>
         </>
       )}
-      {_props.saveError && (
+      {props.saveError && (
         <span role="alert" class="text-[var(--color-danger-fg)] text-xs">
-          {_props.saveError}
+          {props.saveError}
         </span>
       )}
     </div>

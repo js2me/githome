@@ -11,21 +11,20 @@ const fullDateOptions: Intl.DateTimeFormatOptions = {
   dateStyle: 'long',
   timeStyle: 'short',
 };
-export const Timestamp = function Timestamp(props: { value: string }) {
+export function Timestamp(props: { value: string }) {
   const date = createMemo(() => new Date(props.value));
   return (
     <>
-      {(() => {
-        if (Number.isNaN(date().getTime())) return <>{props.value}</>;
-        return (
-          <time
-            dateTime={props.value}
-            title={date().toLocaleString(getLocale(), fullDateOptions)}
-          >
-            {date().toLocaleString(getLocale(), shortDateOptions)}
-          </time>
-        );
-      })()}
+      {Number.isNaN(date().getTime()) ? (
+        props.value
+      ) : (
+        <time
+          dateTime={props.value}
+          title={date().toLocaleString(getLocale(), fullDateOptions)}
+        >
+          {date().toLocaleString(getLocale(), shortDateOptions)}
+        </time>
+      )}
     </>
   );
-};
+}

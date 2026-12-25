@@ -1,15 +1,11 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createMemo, mergeProps } from 'solid-js';
+import { createMemo } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
 import { Check, Copy, Xmark } from '@/shared/lib/solid/icons';
 import { CopyButtonVM } from '../model/vm';
 export const CopyButton = withPropsViewModel(CopyButtonVM, ({ model }) => {
-  const values = mergeProps(
-    {
-      label: t('common.copyLink'),
-    },
-    () => model.payload,
-  );
+  const label = () => model.payload.label ?? t('common.copyLink');
   const feedback = createMemo(() =>
     model.clipboard.status === 'copied'
       ? t('review.copied')
@@ -17,30 +13,34 @@ export const CopyButton = withPropsViewModel(CopyButtonVM, ({ model }) => {
         ? t('review.couldNotCopy')
         : '',
   );
-  const Icon =
-    model.clipboard.status === 'copied'
-      ? Check
-      : model.clipboard.status === 'failed'
-        ? Xmark
-        : Copy;
   return (
     <button
-      class={values.className}
+      class={model.payload.className}
       type="button"
-      aria-label={values.ariaLabel ?? values.label}
+      aria-label={model.payload.ariaLabel ?? label()}
       title={
-        values.iconOnly || values.ariaLabel
-          ? feedback() || values.ariaLabel || values.label
+        model.payload.iconOnly || model.payload.ariaLabel
+          ? feedback() || model.payload.ariaLabel || label()
           : undefined
       }
       onClick={model.copy}
     >
-      {!feedback() && values.icon ? (
-        values.icon
+      {!feedback() && model.payload.icon ? (
+        model.payload.icon
       ) : (
-        <Icon className="size-3.5" aria-hidden="true" />
+        <Dynamic
+          component={
+            model.clipboard.status === 'copied'
+              ? Check
+              : model.clipboard.status === 'failed'
+                ? Xmark
+                : Copy
+          }
+          className="size-3.5"
+          aria-hidden="true"
+        />
       )}
-      {!values.iconOnly && (feedback() || values.label)}
+      {!model.payload.iconOnly && (feedback() || label())}
       <span class="sr-only" role="status">
         {feedback()}
       </span>

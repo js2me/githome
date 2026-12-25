@@ -18,9 +18,7 @@ export const PipelineDetailsDialog = withPropsViewModel(
   ({ model }) => {
     const titleId = createUniqueId();
     const tabId = createUniqueId();
-    const manager = () => Boolean(model.payload.manager);
     const gitlab = () => model.payload.projectId != null;
-    const showTests = () => gitlab() && model.tab === 'tests';
     const dialog = (
       <GlassDialog
         ref={model.dialog}
@@ -83,7 +81,7 @@ export const PipelineDetailsDialog = withPropsViewModel(
               aria-labelledby={gitlab() ? `${tabId}-${model.tab}` : undefined}
               class="min-w-0 space-y-3"
             >
-              {showTests() ? (
+              {gitlab() && model.tab === 'tests' ? (
                 model.projectId != null && (
                   <For each={[model.runKey]}>
                     {() => (
@@ -113,7 +111,7 @@ export const PipelineDetailsDialog = withPropsViewModel(
     );
     return (
       <>
-        {manager() ? (
+        {model.payload.manager ? (
           <Portal mount={document.body}>
             {
               <div class="pipeline-manager-layer">

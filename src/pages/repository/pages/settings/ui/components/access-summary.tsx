@@ -3,15 +3,15 @@ import { t } from '@/shared/lib/i18n';
 import { Lock, Person, Persons } from '@/shared/lib/solid/icons';
 import { accessKey } from '../../model/rules';
 import type { SettingsVM } from '../../model/vm';
-export const AccessSummary = (_props: {
+export const AccessSummary = (props: {
   levels: Access[];
   model: SettingsVM;
 }) => {
-  const model = _props.model;
+  const model = props.model;
   return (
     <span class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
-      {!_props.levels.length && t('protection.unset')}
-      {_props.levels.map((level) => {
+      {!props.levels.length && t('protection.unset')}
+      {props.levels.map((level) => {
         const key = accessKey(level);
         const Icon = level.user_id ? Person : Persons;
         return key === 'role-0' ? (

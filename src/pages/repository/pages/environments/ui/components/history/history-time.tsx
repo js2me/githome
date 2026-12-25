@@ -1,10 +1,10 @@
 import { getLocale } from '@/shared/lib/i18n';
-export const HistoryTime = (_props: { value?: string | null }) => {
+export const HistoryTime = (props: { value?: string | null }) => {
   return (
     <>
       {(() => {
-        if (!_props.value) return null;
-        const date = new Date(_props.value);
+        if (!props.value) return null;
+        const date = new Date(props.value);
         if (!Number.isFinite(date.getTime())) return null;
         const elapsed = (date.valueOf() - Date.now()) / 1000;
         const units = [
@@ -20,7 +20,7 @@ export const HistoryTime = (_props: { value?: string | null }) => {
           units[units.length - 1];
         const locale = getLocale();
         return (
-          <time dateTime={_props.value} title={date.toLocaleString(locale)}>
+          <time dateTime={props.value} title={date.toLocaleString(locale)}>
             {new Intl.RelativeTimeFormat(locale, {
               numeric: 'auto',
             }).format(Math.trunc(elapsed / divisor), unit)}

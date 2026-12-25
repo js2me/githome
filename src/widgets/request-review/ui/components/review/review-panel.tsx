@@ -24,7 +24,7 @@ const statuses = {
   },
 } as const;
 export type ReviewTone = keyof typeof statuses;
-export const ReviewPanel = (_props: {
+export const ReviewPanel = (props: {
   tone?: ReviewTone;
   summary?: JSX.Element;
   actions?: JSX.Element;
@@ -32,13 +32,8 @@ export const ReviewPanel = (_props: {
   people: JSX.Element;
 }) => {
   const titleId = createUniqueId();
-  const status = () => _props.tone && statuses[_props.tone];
   return (
-    <section
-      class="mr-review"
-      data-tone={_props.tone}
-      aria-labelledby={titleId}
-    >
+    <section class="mr-review" data-tone={props.tone} aria-labelledby={titleId}>
       <div class="mr-review-main">
         <div class="mr-review-heading">
           <span class="mr-review-icon" aria-hidden="true">
@@ -49,9 +44,9 @@ export const ReviewPanel = (_props: {
               <h2 id={titleId} class="font-semibold text-lg leading-tight">
                 {t('review.review')}
               </h2>
-              <Show when={status()} keyed>
+              <Show when={props.tone && statuses[props.tone]} keyed>
                 {(current) => (
-                  <span class="mr-review-status" data-tone={_props.tone}>
+                  <span class="mr-review-status" data-tone={props.tone}>
                     <current.Icon
                       className="size-3.5 shrink-0"
                       aria-hidden="true"
@@ -61,17 +56,17 @@ export const ReviewPanel = (_props: {
                 )}
               </Show>
             </div>
-            {_props.summary}
+            {props.summary}
           </div>
         </div>
-        {_props.actions}
+        {props.actions}
       </div>
-      {_props.error && (
+      {props.error && (
         <StatusMessage className="mx-4 mt-0 mb-4" error>
-          {_props.error}
+          {props.error}
         </StatusMessage>
       )}
-      {_props.people}
+      {props.people}
     </section>
   );
 };

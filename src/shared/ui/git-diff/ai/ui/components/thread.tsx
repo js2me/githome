@@ -1,4 +1,4 @@
-import { createMemo, mergeProps, Show } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import type { AiReviewCommentResult } from '@/shared/lib/ai/types';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { Xmark } from '@/shared/lib/solid/icons';
@@ -33,55 +33,41 @@ export const DiffAiThread = (props: {
   onClose?: () => void;
   onSubmit: () => void;
 }) => {
-  const values = mergeProps(
-    {
-      get anchor() {
-        return props.thread.anchor;
-      },
-    },
-    props,
-  );
   const statusKey = () =>
-    (values.thread.status ? statusKeys[values.thread.status] : undefined) ??
-    (values.detached ? 'ai.fragmentUnattached' : undefined);
-  const standalone = () => values.mergeRequest || values.jobLog;
+    (props.thread.status ? statusKeys[props.thread.status] : undefined) ??
+    (props.detached ? 'ai.fragmentUnattached' : undefined);
+  const standalone = () => props.mergeRequest || props.jobLog;
   const title = createMemo(() =>
     t(standalone() ? 'ai.chatTitle' : 'ai.privateThread'),
   );
-  const label = createMemo(() =>
-    standalone()
-      ? t('ai.chatLocal')
-      : !values.anchor
-        ? t('ai.fileAnchor')
-        : values.anchor.startKey === values.anchor.endKey
-          ? t('ai.lineAnchor', {
-              line: values.anchor.start,
-            })
-          : t('ai.lineRange', {
-              start: values.anchor.start,
-              end: values.anchor.end,
-            }),
-  );
+  const label = createMemo(() => {
+    if (standalone()) return t('ai.chatLocal');
+    const anchor = props.anchor ?? props.thread.anchor;
+    if (!anchor) return t('ai.fileAnchor');
+    return anchor.startKey === anchor.endKey
+      ? t('ai.lineAnchor', { line: anchor.start })
+      : t('ai.lineRange', { start: anchor.start, end: anchor.end });
+  });
   return (
     <section
       class={`w-full min-w-0 max-w-full border-info-border bg-info-surface px-3.5 py-3 text-sm ${standalone() ? 'rounded-lg border' : 'git-diff-discussion border-t'}`}
       aria-label={title()}
       data-ai-diff-thread={standalone() ? undefined : ''}
-      data-ai-mr-chat={values.mergeRequest ? '' : undefined}
+      data-ai-mr-chat={props.mergeRequest ? '' : undefined}
     >
       <header class="mb-2 flex items-center gap-2">
         <AiAgentIcon
           className="size-4 shrink-0 text-accent-blue"
-          active={Boolean(values.thread.pending)}
+          active={Boolean(props.thread.pending)}
         />
         <strong>{title()}</strong>
         <span class="text-fg-muted text-xs">{label()}</span>
-        {values.onClose && (
+        {props.onClose && (
           <button
             class="glass-control ms-auto inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded"
             type="button"
             aria-label={t('ai.close')}
-            onClick={values.onClose}
+            onClick={props.onClose}
           >
             <Xmark className="size-4" aria-hidden="true" />
           </button>
@@ -94,7 +80,7 @@ export const DiffAiThread = (props: {
           </p>
         )}
       </Show>
-      {values.thread.history.messages.map(
+      {props.thread.history.messages.map(
         ({ question, answer, attachments }) => (
           <div class="my-2 space-y-2">
             <DiffAiThreadMessage
@@ -106,57 +92,57 @@ export const DiffAiThread = (props: {
           </div>
         ),
       )}
-      {values.thread.pending && (
+      {props.thread.pending && (
         <div class="my-2 space-y-2">
           <DiffAiThreadMessage
             author={t('ai.you')}
-            text={values.thread.pending.question}
-            attachments={values.thread.media.map(({ file }) => file.name)}
+            text={props.thread.pending.question}
+            attachments={props.thread.media.map(({ file }) => file.name)}
           />
           <p role="status" class="text-fg-muted">
             {t(
-              values.thread.pending.phase === 'preparing'
+              props.thread.pending.phase === 'preparing'
                 ? 'ai.preparing'
                 : 'ai.running',
             )}
           </p>
-          {values.thread.answer && (
-            <DiffAiThreadMessage author="Codex" text={values.thread.answer} />
+          {props.thread.answer && (
+            <DiffAiThreadMessage author="Codex" text={props.thread.answer} />
           )}
           <button
             class={aiThreadButton}
             type="button"
-            onClick={values.thread.cancel}
+            onClick={props.thread.cancel}
           >
             {t('ai.cancel')}
           </button>
         </div>
       )}
-      {values.thread.error && (
+      {props.thread.error && (
         <p role="alert" class="my-2 text-red-700 dark:text-red-300">
           {t(
-            values.thread.error === 'workspace'
+            props.thread.error === 'workspace'
               ? 'ai.workspaceFailed'
-              : values.thread.error === 'revision'
+              : props.thread.error === 'revision'
                 ? 'ai.revisionFailed'
                 : 'ai.failed',
           )}
         </p>
       )}
-      {values.thread.publicationResult && (
+      {props.thread.publicationResult && (
         <p
           class="my-2 text-fg-muted"
           role="status"
-          data-ai-publication-result={values.thread.publicationResult}
+          data-ai-publication-result={props.thread.publicationResult}
         >
-          {t(publicationKeys[values.thread.publicationResult])}
+          {t(publicationKeys[props.thread.publicationResult])}
         </p>
       )}
-      {!values.thread.pending && !values.readOnly && (
+      {!props.thread.pending && !props.readOnly && (
         <AiThreadCompose
-          thread={values.thread}
-          focus={values.focus}
-          onSubmit={values.onSubmit}
+          thread={props.thread}
+          focus={props.focus}
+          onSubmit={props.onSubmit}
         />
       )}
     </section>
