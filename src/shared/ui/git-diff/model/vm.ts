@@ -20,6 +20,7 @@ import {
   getDiffFileElementId,
   getReviewFileKey,
 } from '@/shared/lib/diff/diff-search';
+import { getChangePatchStats } from '@/shared/lib/diff/parse-unified-diff';
 import type { ReviewDiffDrafts } from '@/shared/lib/diff/review-session/drafts';
 import type { ReviewDiffLayout } from '@/shared/lib/diff/review-session/layout';
 import {
@@ -170,11 +171,16 @@ export class GitDiffVM extends VM<GitDiffPayload> {
 
   @computed get deferFileBodies() {
     const { changes } = this.payload;
-    if (changes.length >= 80) return true;
+    // A few hundred short lines across files can still mount hundreds of
+    // row components on each tab switch, even with a small patch.
+    if (changes.length >= 12) return true;
+    let lines = 0;
     let patchSize = 0;
     for (const change of changes) {
       patchSize += change.diff?.length ?? 0;
       if (patchSize >= 250_000) return true;
+      lines += getChangePatchStats(change).lines;
+      if (changes.length > 1 && lines >= 160) return true;
     }
     return false;
   }

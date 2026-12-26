@@ -16,6 +16,11 @@ const accounts = ['alpha', 'beta'].map((id) => ({
   gitToken: `token-${id}`,
   gitlabUrl: `https://${id}.gitlab.test`,
 }));
+const reviewFiles = Array.from({ length: 13 }, (_, index) => ({
+  old_path: `src/file-${index}.ts`,
+  new_path: `src/file-${index}.ts`,
+  diff: '@@ -0,0 +1,40 @@\n' + '+const value = 1;\n'.repeat(40),
+}));
 const newReviewTitle = 'New GitLab review notes';
 const blobSha = 'cf5f6b59c0'.padEnd(40, 'a');
 const blobFile = 'src/app/content.tsx';
@@ -94,6 +99,7 @@ try {
     const token = headers['private-token'];
     const namespace = { id: 100, name: 'team', path: 'team', kind: 'group' };
     const project = {
+      avatar_url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>'),
       id: 77, name: `Project ${id}`, name_with_namespace: `team / ${id}`,
       path_with_namespace: 'team/demo', namespace, default_branch: 'main',
       web_url: `https://${host}/team/demo`,
@@ -165,7 +171,9 @@ try {
     }
     else if (path.endsWith('/issues/7')) body = issue;
     else if (path.endsWith('/approvals')) body = { approved_by: [], approvals_required: 0, approvals_left: 0 };
-    else if (path.endsWith('/diffs_batch.json')) body = { diff_files: [] };
+    else if (path.endsWith('/diffs_batch.json')) {
+      body = { diff_files: path.endsWith('/8/diffs_batch.json') ? reviewFiles : [] };
+    }
     else if (path === '/markdown') body = { html: '' };
     else if (request.method() === 'POST' && /\/(notes|discussions)$/.test(path)) {
       const comment = JSON.parse(request.postData()).body;
@@ -774,6 +782,19 @@ try {
     desktopTab.addressWidth < desktopTab.addressTextWidth &&
     !desktopTab.closeOverlaps &&
     desktopTab.tooltip.startsWith('beta.gitlab.test'), JSON.stringify(desktopTab));
+  stage = 'keep project avatars and defer offscreen files on MR tab switches';
+  const avatars = await page.$$(`${tab('Review beta')} img, ${tab(newReviewTitle)} img`);
+  assert.equal(avatars.length, 2);
+  await clickTab('Review beta');
+  await heading('Review beta');
+  await clickTab(newReviewTitle);
+  await heading(newReviewTitle);
+  await page.waitForSelector('.git-diff article [data-diff-row-id]');
+  assert.ok(await page.$('.git-diff article:last-child[data-diff-placeholder]'));
+  for (const avatar of avatars) {
+    assert.ok(await avatar.evaluate(img => img.isConnected && img.naturalWidth > 0));
+    await avatar.dispose();
+  }
   const githubTab = '.workbench-tab-target[title*="octo/demo#7"]';
   stage = 'show new commits on a GitHub tab while GitLab is active';
   const githubNotice = `${githubTab} > .workbench-tab-notice:first-child`;

@@ -111,6 +111,16 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
                   label,
                 };
               });
+              // Selecting a tab replaces its metadata (lastOpenedAt). Keep
+              // that update out of the avatar's reactive inputs.
+              const projectId = createMemo(() => tab().projectId);
+              const avatarUrl = createMemo(
+                () => tab().repository?.payload?.avatarUrl,
+              );
+              const projectName = createMemo(() => tab().repositoryPath);
+              const connection = createMemo(
+                () => gitlabAccounts().get(tab().connectionId) ?? null,
+              );
               return (
                 <WorkbenchItemTab
                   label={
@@ -149,15 +159,13 @@ export const WorkspaceTabs = withViewModel(WorkspaceTabsVM, (props: Props) => {
                   }}
                   avatar={
                     !props.mobile &&
-                    tab().projectId !== null && (
+                    projectId() !== null && (
                       <ProjectAvatar
-                        id={tab().projectId!}
-                        avatarUrl={tab().repository?.payload?.avatarUrl}
-                        name={tab().repositoryPath}
+                        id={projectId()!}
+                        avatarUrl={avatarUrl()}
+                        name={projectName()}
                         className="size-4 shrink-0 rounded-sm object-cover"
-                        connection={
-                          gitlabAccounts().get(tab().connectionId) ?? null
-                        }
+                        connection={connection()}
                       />
                     )
                   }
