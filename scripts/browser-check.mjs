@@ -4530,7 +4530,7 @@ try {
   check('reopening the MR puts only the previously viewed file in the stack',
     !(await page.$(`${second}[data-diff-in-reviewed-stack]`)));
   await page.click(`${stack} summary`);
-  await page.click(`${first} header button[aria-label="Развернуть файл"]`);
+  await page.locator(`${first} header button[aria-label="Развернуть файл"]`).setTimeout(5000).click();
   await page.waitForSelector(body, { visible: true });
   await sleep(finishPause);
   check('a reopened viewed file stays expanded', !!(await page.$(body)));
