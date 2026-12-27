@@ -1,4 +1,4 @@
-import { actionBound, computed, observable } from 'mobx';
+import { actionBound, computed, observable } from '@xmob/core';
 import type { ViewModelParams } from 'mobx-view-model';
 import type { GitlabProjectInfo } from '@/entities/gitlab-projects/model/gitlab-project-info';
 import { ReviewInbox } from '@/features/review-inbox';

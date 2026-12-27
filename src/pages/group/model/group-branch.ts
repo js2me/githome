@@ -1,4 +1,4 @@
-import { actionBound, computed } from 'mobx';
+import { actionBound, computed } from '@xmob/core';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { GitLabGroupDC } from '@/shared/api/gitlab';
 import { createGroupContentsQuery } from '@/shared/api/gitlab/queries/groups';

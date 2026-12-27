@@ -1,4 +1,4 @@
-import { compareShallow, reaction } from 'mobx';
+import { compareShallow, reaction } from '@xmob/core';
 import { VM } from '@/shared/lib/view-models/vm';
 import { IssueAction } from './issue-action';
 import { IssueResource } from './issue-resource';

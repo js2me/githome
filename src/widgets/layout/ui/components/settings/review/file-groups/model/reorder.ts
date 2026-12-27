@@ -1,4 +1,4 @@
-import { actionBound, observable, observableRef } from 'mobx';
+import { actionBound, observable, observableRef } from '@xmob/core';
 import {
   type ChangeFileCategory,
   isCustomFileCategory,

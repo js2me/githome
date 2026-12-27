@@ -1,4 +1,4 @@
-import { computed, reaction } from 'mobx';
+import { computed, reaction } from '@xmob/core';
 import { getReviewFileKey } from '@/shared/lib/diff/diff-search';
 import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
 import { ReviewFileTreeState } from '@/shared/lib/diff/review-session/tree';

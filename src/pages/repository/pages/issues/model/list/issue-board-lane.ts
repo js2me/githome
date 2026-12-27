@@ -1,4 +1,4 @@
-import { actionBound } from 'mobx';
+import { actionBound } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import type { GitLabProjectLabelDC } from '@/shared/api/gitlab';
 import type {

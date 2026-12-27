@@ -1,5 +1,5 @@
 import type { InfiniteData } from '@tanstack/query-core';
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import { PipelineJobRunner } from '@/entities/gitlab-pipelines/model/pipeline-job-runner';
 import type { PipelinesTabState } from '@/features/workspace-navigation/model/pipelines/pipelines-tab-state';

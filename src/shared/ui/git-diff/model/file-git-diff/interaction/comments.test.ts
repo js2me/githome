@@ -1,4 +1,4 @@
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import type {
   CreateDiffCommentInput,

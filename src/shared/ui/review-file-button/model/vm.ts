@@ -5,7 +5,7 @@ import {
   observableRef,
   reaction,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { getReviewedFilePath } from '@/shared/lib/reviewed-files/fingerprint';
 import type { ReviewedFile } from '@/shared/lib/reviewed-files/note';

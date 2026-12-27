@@ -1,4 +1,9 @@
-import { actionBound, observable, observableRef, runInAction } from 'mobx';
+import {
+  actionBound,
+  observable,
+  observableRef,
+  runInAction,
+} from '@xmob/core';
 
 export class IssueResource<T> {
   @observableRef accessor data: T | undefined;

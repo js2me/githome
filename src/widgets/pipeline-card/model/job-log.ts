@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, reaction } from 'mobx';
+import { actionBound, computed, observable, reaction } from '@xmob/core';
 import type { ViewModelParams } from 'mobx-view-model';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import { CloudRequestError } from '@/shared/api/forge/cloud-client';

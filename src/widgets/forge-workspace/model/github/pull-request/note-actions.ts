@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { GithubReviewComment } from '@/shared/api/github/workspace/review';
 import { getDiscussionNoteKey } from '@/shared/lib/gitlab/discussions/note-permissions';

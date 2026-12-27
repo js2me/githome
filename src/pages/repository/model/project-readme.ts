@@ -1,4 +1,4 @@
-import { computed } from 'mobx';
+import { computed } from '@xmob/core';
 import type { GitLabProjectReadmeDC } from '@/shared/api/gitlab';
 import {
   decodeProjectReadmeContent,

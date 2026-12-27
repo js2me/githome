@@ -1,5 +1,5 @@
 import type { Virtualizer } from '@tanstack/solid-virtual';
-import { autorun, observable, runInAction } from 'mobx';
+import { autorun, observable, runInAction } from '@xmob/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';

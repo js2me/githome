@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/query-core';
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import {

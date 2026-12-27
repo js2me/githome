@@ -4,7 +4,7 @@ import {
   observable,
   runInAction,
   untracked,
-} from 'mobx';
+} from '@xmob/core';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 

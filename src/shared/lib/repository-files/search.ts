@@ -1,4 +1,4 @@
-import { computed, observable, reaction, runInAction } from 'mobx';
+import { computed, observable, reaction, runInAction } from '@xmob/core';
 import { t } from '@/shared/lib/i18n';
 import type { RepositoryPathMatch } from './contracts';
 import { cachedRepositoryFolders } from './folder-cache';

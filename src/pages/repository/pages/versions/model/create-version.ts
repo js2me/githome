@@ -1,4 +1,9 @@
-import { actionBound, observable, observableRef, runInAction } from 'mobx';
+import {
+  actionBound,
+  observable,
+  observableRef,
+  runInAction,
+} from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import {
   buildGitlabPath,

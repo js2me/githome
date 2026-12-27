@@ -1,4 +1,4 @@
-import { action, computed, observable } from 'mobx';
+import { action, computed, observable } from '@xmob/core';
 import { t } from '@/shared/lib/i18n';
 import {
   type ChangeFileCategory,

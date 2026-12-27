@@ -1,4 +1,4 @@
-import { actionBound, computed, observable } from 'mobx';
+import { actionBound, computed, observable } from '@xmob/core';
 import type { ViewModelParams } from 'mobx-view-model';
 import {
   createPipelineTestReportQuery,

@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { Comment } from '@/shared/api/bitbucket/comment';
 import {

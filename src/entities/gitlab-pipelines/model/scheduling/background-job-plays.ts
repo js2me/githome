@@ -1,4 +1,4 @@
-import { actionBound, observable, runInAction } from 'mobx';
+import { actionBound, observable, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { createScopedQuery } from '@/shared/lib/query/create-scoped-query';
 import {

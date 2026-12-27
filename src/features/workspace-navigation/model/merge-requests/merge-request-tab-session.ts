@@ -1,4 +1,4 @@
-import { action, observableRef } from 'mobx';
+import { action, observableRef } from '@xmob/core';
 import type { LoadLatestAiReview } from '@/shared/lib/ai/review-snapshot';
 import type { AiReviewContext, GitHomeAiApi } from '@/shared/lib/ai/types';
 import {

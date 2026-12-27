@@ -1,4 +1,4 @@
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';

@@ -1,4 +1,4 @@
-import { actionBound, computed, reaction } from 'mobx';
+import { actionBound, computed, reaction } from '@xmob/core';
 import { ReviewTabSession } from '@/features/workspace-navigation/model/review-tab-session';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { ForgeSession } from '@/shared/api/forge/adapter';

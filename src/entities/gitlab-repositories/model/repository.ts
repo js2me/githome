@@ -4,7 +4,7 @@ import {
   computed,
   observableRef,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import type { GitLabProjectDC } from '@/shared/api/gitlab/data-contracts';
 import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
 import { PROJECT_CACHE_TTL } from '@/shared/api/gitlab/queries/projects/cache';

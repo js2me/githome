@@ -1,4 +1,4 @@
-import { actionBound, observable } from 'mobx';
+import { actionBound, observable } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { WorkspaceVM } from './workspace';
 

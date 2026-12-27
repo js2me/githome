@@ -1,4 +1,9 @@
-import { actionBound, observable, observableRef, runInAction } from 'mobx';
+import {
+  actionBound,
+  observable,
+  observableRef,
+  runInAction,
+} from '@xmob/core';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import {
   formatReviewedFiles,

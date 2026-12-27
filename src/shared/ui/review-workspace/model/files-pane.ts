@@ -1,4 +1,4 @@
-import { actionBound, observable } from 'mobx';
+import { actionBound, observable } from '@xmob/core';
 import { createFileTreePanelRef } from '@/shared/lib/file-tree/track-file-tree-panel';
 import type { ElementEvent } from '@/shared/lib/solid/dom';
 

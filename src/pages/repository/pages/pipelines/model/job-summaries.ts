@@ -1,4 +1,4 @@
-import { computed, reaction } from 'mobx';
+import { computed, reaction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import type { GitLabPipelineDC } from '@/shared/api/gitlab/data-contracts';

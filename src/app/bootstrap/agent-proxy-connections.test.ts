@@ -1,4 +1,4 @@
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import { expect, it, vi } from 'vitest';
 import type { ForgeConnection } from '@/shared/api/forge/connection';
 import type { GitHomeAgentProxyApi } from '@/shared/lib/agent-proxy/types';

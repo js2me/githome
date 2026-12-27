@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { onlineManager, QueryObserver } from '@tanstack/query-core';
-import { actionBound, computedStruct, observable, reaction } from 'mobx';
+import { actionBound, computedStruct, observable, reaction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import {
   fetchGitlabAssetBlob,

@@ -1,4 +1,9 @@
-import { actionBound, observable, observableRef, runInAction } from 'mobx';
+import {
+  actionBound,
+  observable,
+  observableRef,
+  runInAction,
+} from '@xmob/core';
 import {
   AI_MEDIA_COUNT,
   AI_MEDIA_TOTAL_BYTES,

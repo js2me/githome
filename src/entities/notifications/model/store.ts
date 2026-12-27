@@ -5,7 +5,7 @@ import {
   observable,
   observableRef,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import type { SettingsStore } from '@/shared/lib/gitlab/connection/settings';
 import { t } from '@/shared/lib/i18n';

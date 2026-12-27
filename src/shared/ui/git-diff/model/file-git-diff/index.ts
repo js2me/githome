@@ -1,4 +1,4 @@
-import { computed } from 'mobx';
+import { computed } from '@xmob/core';
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { codexEnabledKey } from '@/shared/lib/ai/preferences';
 import { FileReviewDraft } from '@/shared/lib/diff/review-session/drafts';

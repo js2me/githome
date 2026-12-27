@@ -1,4 +1,9 @@
-import { actionBound, observable, observableRef, runInAction } from 'mobx';
+import {
+  actionBound,
+  observable,
+  observableRef,
+  runInAction,
+} from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { cloneLocalProject } from '@/features/local-cloning/model/clone';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';

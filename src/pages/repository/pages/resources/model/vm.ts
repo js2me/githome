@@ -1,4 +1,4 @@
-import { actionBound, computed, reaction } from 'mobx';
+import { actionBound, computed, reaction } from '@xmob/core';
 import {
   isResourceId,
   type ProjectResource,

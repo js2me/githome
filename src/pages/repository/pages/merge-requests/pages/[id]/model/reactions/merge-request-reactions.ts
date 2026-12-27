@@ -1,4 +1,4 @@
-import { actionBound, observable, runInAction } from 'mobx';
+import { actionBound, observable, runInAction } from '@xmob/core';
 import type {
   MergeRequestReactionName,
   MergeRequestReactionTarget,

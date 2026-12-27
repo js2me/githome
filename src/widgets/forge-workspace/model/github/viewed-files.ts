@@ -1,4 +1,4 @@
-import { actionBound, computed, observable } from 'mobx';
+import { actionBound, computed, observable } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { type Comment, mapComment } from '@/shared/api/github/comment';
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';

@@ -3,7 +3,7 @@ import {
   isServer,
   onlineManager,
 } from '@tanstack/query-core';
-import { runInAction } from 'mobx';
+import { runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gitlabApi } from '@/shared/api/gitlab';

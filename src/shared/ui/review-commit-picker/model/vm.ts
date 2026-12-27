@@ -1,4 +1,4 @@
-import { actionBound, observable } from 'mobx';
+import { actionBound, observable } from '@xmob/core';
 import type { JSX } from 'solid-js';
 import { createRef } from 'yummies/mobx';
 import type { CurrentElement } from '@/shared/lib/solid/dom';

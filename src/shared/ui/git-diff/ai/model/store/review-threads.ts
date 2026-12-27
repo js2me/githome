@@ -1,4 +1,4 @@
-import { actionBound, observable } from 'mobx';
+import { actionBound, observable } from '@xmob/core';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import type { AiReviewContext, GitHomeAiApi } from '@/shared/lib/ai/types';
 import {

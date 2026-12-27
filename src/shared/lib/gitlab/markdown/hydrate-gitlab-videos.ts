@@ -1,4 +1,4 @@
-import { reaction } from 'mobx';
+import { reaction } from '@xmob/core';
 import { fetchGitlabAssetBlob } from '@/shared/api/gitlab';
 import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { t } from '@/shared/lib/i18n';

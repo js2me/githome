@@ -1,4 +1,4 @@
-import { action, compareShallow, reaction } from 'mobx';
+import { action, compareShallow, reaction } from '@xmob/core';
 import type { ForgeConnection } from '@/shared/api/forge/connection';
 import { parseGithubResource } from '@/shared/api/github/workspace/navigation/inbox';
 import type { ReviewTabSession } from '../review-tab-session';

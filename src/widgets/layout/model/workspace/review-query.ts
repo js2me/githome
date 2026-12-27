@@ -1,5 +1,5 @@
 import { hashKey } from '@tanstack/query-core';
-import { computed, observable, reaction } from 'mobx';
+import { computed, observable, reaction } from '@xmob/core';
 import {
   isMergeRequestNavItem,
   type MergeRequestNavItem,

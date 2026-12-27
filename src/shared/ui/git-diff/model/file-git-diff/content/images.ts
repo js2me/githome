@@ -5,7 +5,7 @@ import {
   observableRef,
   reaction,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import { isImagePath } from '@/shared/lib/image-path';
 import type { FileGitDiff } from '..';
 import { DisposableModel } from '../disposable';

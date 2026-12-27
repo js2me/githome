@@ -1,6 +1,6 @@
-import { configure } from 'mobx';
+import { configure } from '@xmob/core';
+import { enableObservableTracking } from '@xmob/solid';
 import { queryClient } from 'mobx-tanstack-query/preset';
-import { enableObservableTracking } from 'mobx-view-model-solid';
 
 queryClient.setDefaultOptions({
   queries: {

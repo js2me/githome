@@ -1,4 +1,4 @@
-import { actionBound, observable, runInAction } from 'mobx';
+import { actionBound, observable, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { projectResourceLinks } from '@/features/workspace-navigation/model/links/project-resource';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';

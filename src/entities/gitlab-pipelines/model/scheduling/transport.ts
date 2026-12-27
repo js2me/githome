@@ -1,5 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { compareStructural, reaction } from 'mobx';
+import { compareStructural, reaction } from '@xmob/core';
 import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import type { SettingsStore } from '@/shared/lib/gitlab/connection/settings';

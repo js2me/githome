@@ -1,4 +1,4 @@
-import { compareStructural, reaction } from 'mobx';
+import { compareStructural, reaction } from '@xmob/core';
 import type { GitHomeAgentProxyApi } from '@/shared/lib/agent-proxy/types';
 import type { SettingsStore } from '@/shared/lib/gitlab/connection/settings';
 

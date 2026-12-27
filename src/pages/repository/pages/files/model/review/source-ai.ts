@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, reaction } from 'mobx';
+import { actionBound, computed, observable, reaction } from '@xmob/core';
 import { t } from '@/shared/lib/i18n';
 import { AiDiscussionThread } from '@/shared/ui/git-diff/ai/model/thread';
 import type { FilesPageVM } from '../vm';

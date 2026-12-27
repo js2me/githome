@@ -1,4 +1,4 @@
-import { actionBound, computed, observable } from 'mobx';
+import { actionBound, computed, observable } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { codexEnabledKey } from '@/shared/lib/ai/preferences';
 import type { JobLogVM } from '../job-log';

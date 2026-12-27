@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
 import {
   type GitLabDiscussionDC,

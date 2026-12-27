@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { compareShallow, reaction } from 'mobx';
+import { compareShallow, reaction } from '@xmob/core';
 import {
   activeWorkspaceTabId,
   isWorkspaceTab,

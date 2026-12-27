@@ -5,7 +5,7 @@ import {
   computed,
   type IObservableValue,
   reaction,
-} from 'mobx';
+} from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import type {
   ReviewDiscussion,

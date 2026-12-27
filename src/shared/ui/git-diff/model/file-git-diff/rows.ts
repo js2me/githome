@@ -4,7 +4,7 @@ import {
   computed,
   observable,
   reaction,
-} from 'mobx';
+} from '@xmob/core';
 import {
   buildDiffVirtualRows,
   type VirtualDiffRow,

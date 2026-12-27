@@ -4,7 +4,7 @@ import {
   observable,
   observableRef,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import {
   AI_CLEANUP_MAX_DAYS,
   type AiCleanupPreferences,

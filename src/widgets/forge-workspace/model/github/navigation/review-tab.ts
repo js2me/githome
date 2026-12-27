@@ -1,4 +1,4 @@
-import { actionBound } from 'mobx';
+import { actionBound } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { ReviewTabSession } from '@/features/workspace-navigation/model/review-tab-session';
 import { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';

@@ -6,7 +6,7 @@ import {
   observableRef,
   reaction,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import { isMergeRequestNavItem } from '@/features/workspace-navigation/model/workspace-tab';

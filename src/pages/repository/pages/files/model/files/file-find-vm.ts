@@ -1,4 +1,4 @@
-import { actionBound, compareShallow, observable, reaction } from 'mobx';
+import { actionBound, compareShallow, observable, reaction } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { registerFindShortcutHandler } from '@/shared/lib/find-shortcut';
 import type { FileSearchTarget } from '@/shared/lib/repository-files/selection';

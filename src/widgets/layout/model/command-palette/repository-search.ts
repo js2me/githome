@@ -1,4 +1,4 @@
-import { computed } from 'mobx';
+import { computed } from '@xmob/core';
 import { createMergeRequestDetailQuery } from '@/shared/api/gitlab/queries/merge-requests/detail';
 import { createProjectQuery } from '@/shared/api/gitlab/queries/projects';
 import { accountQuery } from '@/shared/lib/navigation/account-location';

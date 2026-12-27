@@ -1,5 +1,5 @@
 import { focusManager, onlineManager } from '@tanstack/query-core';
-import { runInAction } from 'mobx';
+import { runInAction } from '@xmob/core';
 import { notificationLabels } from '@/entities/notifications/model/labels';
 import type {
   NotificationStore,

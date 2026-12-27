@@ -1,4 +1,4 @@
-import { type IObservableValue, observable, runInAction } from 'mobx';
+import { type IObservableValue, observable, runInAction } from '@xmob/core';
 
 export interface FileSearchTarget {
   query: string;

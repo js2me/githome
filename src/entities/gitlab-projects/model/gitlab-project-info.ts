@@ -1,4 +1,4 @@
-import { computed } from 'mobx';
+import { computed } from '@xmob/core';
 import type { GitLabProjectDC } from '@/shared/api/gitlab';
 
 export class GitlabProjectInfo {

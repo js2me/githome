@@ -1,4 +1,4 @@
-import { action, actionBound, observable } from 'mobx';
+import { action, actionBound, observable } from '@xmob/core';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import {
   getDiffFileElementId,

@@ -1,4 +1,4 @@
-import { observable } from 'mobx';
+import { observable } from '@xmob/core';
 import { ReviewDiffDrafts } from '@/shared/lib/diff/review-session/drafts';
 import { ReviewDiffLayout } from '@/shared/lib/diff/review-session/layout';
 import { ReviewTabScroll } from '@/shared/lib/diff/review-session/scroll';

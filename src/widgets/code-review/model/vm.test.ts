@@ -1,4 +1,4 @@
-import { observable, reaction } from 'mobx';
+import { observable, reaction } from '@xmob/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import type { Globals } from '@/shared/model/globals';

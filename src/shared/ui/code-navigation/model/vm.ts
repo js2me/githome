@@ -4,7 +4,7 @@ import {
   observableRef,
   reaction,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import type { JSX } from 'solid-js';
 import type { NavigationEngine } from '@/shared/lib/code-navigation/core/engine';
 import type {

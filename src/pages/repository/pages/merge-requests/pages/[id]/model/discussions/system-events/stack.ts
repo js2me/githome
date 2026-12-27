@@ -1,5 +1,5 @@
+import { actionBound, computed, observable } from '@xmob/core';
 import { marked } from 'marked';
-import { actionBound, computed, observable } from 'mobx';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';

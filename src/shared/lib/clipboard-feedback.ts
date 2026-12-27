@@ -1,4 +1,4 @@
-import { actionBound, observable, runInAction } from 'mobx';
+import { actionBound, observable, runInAction } from '@xmob/core';
 
 export class ClipboardFeedback {
   @observable accessor status: 'idle' | 'copied' | 'failed' = 'idle';

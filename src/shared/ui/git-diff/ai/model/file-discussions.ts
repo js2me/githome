@@ -1,4 +1,4 @@
-import { actionBound, computed } from 'mobx';
+import { actionBound, computed } from '@xmob/core';
 import type { DiffDisplayLine } from '@/shared/lib/diff/parse-unified-diff';
 import type { FileGitDiff } from '../../model/file-git-diff';
 import type { AiAnchor } from './context';

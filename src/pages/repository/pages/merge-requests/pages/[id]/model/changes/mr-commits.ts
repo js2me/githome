@@ -1,4 +1,4 @@
-import { actionBound, computed, observable } from 'mobx';
+import { actionBound, computed, observable } from '@xmob/core';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { createMergeRequestCommitsQuery } from '@/shared/api/gitlab/queries/merge-requests/diff';
 import { createCommitDiffQuery } from '@/shared/api/gitlab/queries/repository';

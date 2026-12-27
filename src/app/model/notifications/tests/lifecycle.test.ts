@@ -1,5 +1,5 @@
 import { focusManager, onlineManager } from '@tanstack/query-core';
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NotificationStore } from '@/entities/notifications/model/store';

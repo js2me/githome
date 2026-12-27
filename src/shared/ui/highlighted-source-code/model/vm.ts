@@ -5,7 +5,7 @@ import {
   observableRef,
   reaction,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import type { JSX } from 'solid-js';
 import type { ElementRef } from '@/shared/lib/solid/dom';
 import { getLanguageFromPath } from '@/shared/lib/syntax-highlight/languages/supported-languages';

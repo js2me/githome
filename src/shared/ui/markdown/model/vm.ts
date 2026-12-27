@@ -1,4 +1,4 @@
-import { reaction } from 'mobx';
+import { reaction } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { renderMermaidDiagrams } from '@/shared/lib/markdown/mermaid/render-diagrams';
 import { enhanceMarkdownCodeBlocks } from '@/shared/lib/syntax-highlight/rendering/enhance-markdown-code-blocks';

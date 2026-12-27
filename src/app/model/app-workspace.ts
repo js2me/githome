@@ -1,4 +1,4 @@
-import { compareShallow, reaction } from 'mobx';
+import { compareShallow, reaction } from '@xmob/core';
 import { AutoCloseStore } from '@/entities/gitlab-merge-requests/model/auto-close/store';
 import { Repository } from '@/entities/gitlab-repositories/model/repository';
 import { NotificationStore } from '@/entities/notifications/model/store';

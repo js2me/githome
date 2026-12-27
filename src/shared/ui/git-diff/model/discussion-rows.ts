@@ -6,7 +6,7 @@ import {
   reaction,
   runInAction,
   untracked,
-} from 'mobx';
+} from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import type { CommentDraft } from '@/shared/lib/diff/review-session/drafts';

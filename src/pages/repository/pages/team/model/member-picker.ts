@@ -5,7 +5,7 @@ import {
   observableRef,
   reaction,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import type { GitLabUserDC } from '@/shared/api/gitlab/data-contracts';
 import type { InviteTarget } from '@/shared/api/gitlab/endpoints/members/contracts';
 import { findGitlabUsers } from '@/shared/api/gitlab/endpoints/members/members';

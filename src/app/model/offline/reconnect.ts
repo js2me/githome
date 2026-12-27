@@ -3,7 +3,7 @@ import {
   onlineManager,
   type QueryClient,
 } from '@tanstack/query-core';
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import type { ForgeConnection } from '@/shared/api/forge/connection';
 import { isTransportError } from '@/shared/lib/query/transport-error';
 import { accountScope, queryScope } from './scope';

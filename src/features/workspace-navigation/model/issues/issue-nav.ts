@@ -1,4 +1,4 @@
-import { action, compareShallow, observable, reaction } from 'mobx';
+import { action, compareShallow, observable, reaction } from '@xmob/core';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import {
   repositoryGroupId,

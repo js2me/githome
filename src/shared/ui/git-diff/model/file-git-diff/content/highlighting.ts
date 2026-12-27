@@ -4,7 +4,7 @@ import {
   observable,
   observableRef,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import type { WordDiffSegment } from '@/shared/lib/diff/compute-word-diff';
 import type { DiffEngine } from '@/shared/lib/diff/engines/options';
 import { getDiffEngine } from '@/shared/lib/diff/engines/preference';

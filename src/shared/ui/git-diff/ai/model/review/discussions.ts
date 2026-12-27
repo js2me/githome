@@ -4,7 +4,7 @@ import {
   type IObservableValue,
   observable,
   reaction,
-} from 'mobx';
+} from '@xmob/core';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import { codexEnabledKey } from '@/shared/lib/ai/preferences';
 import type { AiLatestReview } from '@/shared/lib/ai/review-snapshot';

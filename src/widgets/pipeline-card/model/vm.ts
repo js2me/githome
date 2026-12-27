@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import type { ViewModelParams } from 'mobx-view-model';
 import type { JSX } from 'solid-js';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';

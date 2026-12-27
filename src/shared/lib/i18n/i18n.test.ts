@@ -1,4 +1,4 @@
-import { autorun } from 'mobx';
+import { autorun } from '@xmob/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getLanguage, getLocale, readLanguage, setLanguage, t } from './index';
 import en from './locales/en.json';
