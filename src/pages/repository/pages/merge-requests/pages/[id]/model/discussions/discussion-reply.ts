@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { VM } from '@/shared/lib/view-models/vm';
 

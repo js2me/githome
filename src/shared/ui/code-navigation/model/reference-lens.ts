@@ -1,4 +1,4 @@
-import { actionBound, observableRef, reaction } from 'mobx';
+import { actionBound, observableRef, reaction } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { CodeNavigationVM } from './vm';

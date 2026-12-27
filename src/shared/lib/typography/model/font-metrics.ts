@@ -1,4 +1,4 @@
-import { action, observable, reaction } from 'mobx';
+import { action, observable, reaction } from '@xmob/core';
 import { getCodeFont } from './code-font';
 
 export const fontMetricsRevision = observable.box(0);

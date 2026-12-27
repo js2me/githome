@@ -1,4 +1,4 @@
-import { reaction } from 'mobx';
+import { reaction } from '@xmob/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ReviewDiffScope } from '@/shared/lib/diff/review-session/side-by-side';
 import type { Globals } from '@/shared/model/globals';

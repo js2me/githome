@@ -1,4 +1,4 @@
-import { action, actionBound, computed, observable } from 'mobx';
+import { action, actionBound, computed, observable } from '@xmob/core';
 import type { ViewModelParams } from 'mobx-view-model';
 import { createRef } from 'yummies/mobx';
 import { connectPageLinks } from '@/features/workspace-navigation/model/tabs/page-tab';

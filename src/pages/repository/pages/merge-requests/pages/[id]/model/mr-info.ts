@@ -5,7 +5,7 @@ import {
   observable,
   reaction,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import { CreateMrComment } from '@/features/merge-requests/model/create-mr-comment';
 import { MergeRequestGitDiff } from '@/features/merge-requests/model/mr-git-diff';
 import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';

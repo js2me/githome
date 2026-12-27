@@ -1,4 +1,4 @@
-import { action, observable } from 'mobx';
+import { action, observable } from '@xmob/core';
 
 const storageKey = 'githome:changes-file-tree:group-by-category';
 

@@ -1,4 +1,4 @@
-import { actionBound, observableRef } from 'mobx';
+import { actionBound, observableRef } from '@xmob/core';
 import type { IssueFilters } from '@/shared/api/gitlab/endpoints/issues/contracts';
 import { IssueViewModel } from '../issue-view-model';
 

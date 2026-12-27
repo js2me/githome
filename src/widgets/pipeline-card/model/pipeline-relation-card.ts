@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import { type GitLabPipelineRelationDC, gitlabApi } from '@/shared/api/gitlab';
 import { t } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';

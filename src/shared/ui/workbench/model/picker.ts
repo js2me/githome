@@ -1,4 +1,4 @@
-import { actionBound, observable, reaction } from 'mobx';
+import { actionBound, observable, reaction } from '@xmob/core';
 import { viewportInfo } from 'mobx-web-api';
 import { createRef } from 'yummies/mobx';
 import { onAppBack } from '@/shared/lib/navigation/app-back';

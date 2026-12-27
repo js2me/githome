@@ -1,4 +1,4 @@
-import { observable, observableRef } from 'mobx';
+import { observable, observableRef } from '@xmob/core';
 import type { GitLabPipelineDC } from '@/shared/api/gitlab';
 
 export const createPipelinesTabState = () =>

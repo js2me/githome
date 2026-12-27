@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { GithubMergeMethod } from '@/shared/api/github/workspace/pull-request/api';
 import { forgeKey } from '@/shared/lib/forge/keys';

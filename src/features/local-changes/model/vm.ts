@@ -6,7 +6,7 @@ import {
   observableRef,
   reaction,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import {
   copyScope,
   type LocalCopiesContext,

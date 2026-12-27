@@ -1,4 +1,4 @@
-import { computed, observableRef } from 'mobx';
+import { computed, observableRef } from '@xmob/core';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { MrList } from './mr-list';

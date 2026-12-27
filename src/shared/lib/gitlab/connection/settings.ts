@@ -1,4 +1,4 @@
-import { action, computed, computedStruct } from 'mobx';
+import { action, computed, computedStruct } from '@xmob/core';
 import { bindForgeAccount } from '@/shared/api/forge/adapter';
 import {
   type CloudCredentials,

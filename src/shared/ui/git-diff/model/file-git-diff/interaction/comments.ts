@@ -1,4 +1,4 @@
-import { actionBound, computed, untracked } from 'mobx';
+import { actionBound, computed, untracked } from '@xmob/core';
 import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
 import type { FileGitDiff } from '..';
 

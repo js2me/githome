@@ -1,4 +1,4 @@
-import { actionBound, compareShallow, reaction } from 'mobx';
+import { actionBound, compareShallow, reaction } from '@xmob/core';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { upsertRepositoryGroup } from '../repository-nav-group';
 import type { Workspace } from '../workspace';

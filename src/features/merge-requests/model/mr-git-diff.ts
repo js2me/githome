@@ -1,4 +1,4 @@
-import { actionBound, computed, observableRef, reaction } from 'mobx';
+import { actionBound, computed, observableRef, reaction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { gitlabApi } from '@/shared/api/gitlab';
 import type {

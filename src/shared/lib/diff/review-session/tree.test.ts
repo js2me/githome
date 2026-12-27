@@ -1,4 +1,4 @@
-import { reaction, runInAction } from 'mobx';
+import { reaction, runInAction } from '@xmob/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const storageKey = 'githome:changes-file-tree:hidden-categories';

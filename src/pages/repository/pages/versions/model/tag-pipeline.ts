@@ -1,4 +1,9 @@
-import { actionBound, observable, observableRef, runInAction } from 'mobx';
+import {
+  actionBound,
+  observable,
+  observableRef,
+  runInAction,
+} from '@xmob/core';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import type {
   GitLabPipelineSummaryDC,

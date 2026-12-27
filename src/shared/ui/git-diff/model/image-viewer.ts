@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, observableRef } from 'mobx';
+import { actionBound, computed, observable, observableRef } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import type { ElementEvent } from '@/shared/lib/solid/dom';
 import { VM } from '@/shared/lib/view-models/vm';

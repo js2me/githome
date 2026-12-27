@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import type { ReviewInbox } from '@/features/review-inbox';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { resolveGitlabQuickLink } from '@/shared/lib/gitlab/links/gitlab-url';

@@ -4,7 +4,7 @@ import {
   observable,
   observableRef,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import { normalizeGitlabBaseUrl } from '@/shared/api/gitlab/client';
 import { getLocale, type MessageKey } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';

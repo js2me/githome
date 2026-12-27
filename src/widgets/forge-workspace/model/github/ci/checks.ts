@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, runInAction } from 'mobx';
+import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import type { GithubWorkflowRun } from '@/shared/api/github/workspace/ci/api';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import { createForgeList } from '@/shared/lib/forge/queries';

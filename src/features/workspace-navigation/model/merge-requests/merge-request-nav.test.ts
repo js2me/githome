@@ -1,4 +1,4 @@
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NavTreeItem } from '@/shared/lib/navigation/nav-tree';
 import { WorkspaceTabState } from '../tabs/tab-state';

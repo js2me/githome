@@ -1,4 +1,4 @@
-import { computed } from 'mobx';
+import { computed } from '@xmob/core';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { ProjectEnvironment } from '@/shared/api/gitlab/endpoints/environments/types';
 import { httpLink } from '@/shared/api/gitlab/endpoints/merge-requests/environments/environment-links';

@@ -4,7 +4,7 @@ import {
   observable,
   observableRef,
   reaction,
-} from 'mobx';
+} from '@xmob/core';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import { createGroupOverviewQuery } from '@/shared/api/gitlab/queries/groups';
 import { GroupTreeKeyboard } from './tree-keyboard';

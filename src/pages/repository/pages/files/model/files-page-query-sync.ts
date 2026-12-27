@@ -1,4 +1,4 @@
-import { reaction } from 'mobx';
+import { reaction } from '@xmob/core';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 
 export const FILES_QUERY_KEYS = {

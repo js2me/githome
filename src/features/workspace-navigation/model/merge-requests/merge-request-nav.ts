@@ -1,4 +1,4 @@
-import { compareShallow, observable, reaction } from 'mobx';
+import { compareShallow, observable, reaction } from '@xmob/core';
 import type { GitLabProjectDC } from '@/shared/api/gitlab/data-contracts';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { accountQuery } from '@/shared/lib/navigation/account-location';

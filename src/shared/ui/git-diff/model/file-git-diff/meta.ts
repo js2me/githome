@@ -1,4 +1,9 @@
-import { actionBound, compareShallow, computed, observableRef } from 'mobx';
+import {
+  actionBound,
+  compareShallow,
+  computed,
+  observableRef,
+} from '@xmob/core';
 import type { GitLabMergeRequestChangeDC } from '@/shared/api/gitlab';
 import { getReviewFileKey } from '@/shared/lib/diff/diff-search';
 import {

@@ -1,5 +1,5 @@
 import type { Virtualizer } from '@tanstack/solid-virtual';
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { DiffExpandState } from '@/shared/lib/diff/expand-diff-context';
 import type { FileGitDiff } from '..';

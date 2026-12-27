@@ -1,5 +1,5 @@
 import type { Virtualizer } from '@tanstack/solid-virtual';
-import { actionBound, observable, reaction } from 'mobx';
+import { actionBound, observable, reaction } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import {
   codeFontSizeKey,

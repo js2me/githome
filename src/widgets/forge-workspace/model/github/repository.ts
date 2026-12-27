@@ -1,4 +1,4 @@
-import { actionBound, computed } from 'mobx';
+import { actionBound, computed } from '@xmob/core';
 import type { ForgePullRequestFilter } from '@/shared/api/forge/contracts';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import {

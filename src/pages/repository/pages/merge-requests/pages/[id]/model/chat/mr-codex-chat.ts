@@ -1,4 +1,4 @@
-import { computed, reaction } from 'mobx';
+import { computed, reaction } from '@xmob/core';
 import { updateMergeRequestDetailCache } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { loadLatestGitlabAiReview } from '@/shared/lib/ai/latest/gitlab';
 import { codexEnabledKey } from '@/shared/lib/ai/preferences';

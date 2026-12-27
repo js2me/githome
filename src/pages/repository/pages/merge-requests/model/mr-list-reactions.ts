@@ -1,4 +1,4 @@
-import { computed } from 'mobx';
+import { computed } from '@xmob/core';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';
 import { createMergeRequestReactionsQuery } from '@/shared/api/gitlab/queries/merge-requests/reactions';
 import { VM } from '@/shared/lib/view-models/vm';

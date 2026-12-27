@@ -1,4 +1,4 @@
-import { action, computed, reaction } from 'mobx';
+import { action, computed, reaction } from '@xmob/core';
 import { colorScheme } from 'mobx-web-api';
 import { getCodeSyntaxTheme } from '@/shared/lib/code-view-preferences';
 import { appStorage } from '@/shared/lib/storage';

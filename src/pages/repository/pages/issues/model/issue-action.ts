@@ -1,4 +1,4 @@
-import { action, observable, observableRef, runInAction } from 'mobx';
+import { action, observable, observableRef, runInAction } from '@xmob/core';
 
 export class IssueAction {
   @observable accessor pending = false;

@@ -1,4 +1,4 @@
-import { computed, reaction } from 'mobx';
+import { computed, reaction } from '@xmob/core';
 import type { ViewModelParams } from 'mobx-view-model';
 import {
   type Workspace,

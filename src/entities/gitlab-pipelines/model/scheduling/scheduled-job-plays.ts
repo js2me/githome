@@ -1,4 +1,4 @@
-import { actionBound, observable, runInAction } from 'mobx';
+import { actionBound, observable, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { GitLabJobDC } from '@/shared/api/gitlab/data-contracts';
 import { gitlabApi } from '@/shared/api/gitlab/index';

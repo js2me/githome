@@ -1,5 +1,5 @@
+import { observable, runInAction } from '@xmob/core';
 import { createInstance } from 'i18next';
-import { observable, runInAction } from 'mobx';
 import { isLanguage, type Language, languages } from './language';
 import en from './locales/en.json';
 import fr from './locales/fr.json';

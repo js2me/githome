@@ -1,4 +1,4 @@
-import { actionBound, computed } from 'mobx';
+import { actionBound, computed } from '@xmob/core';
 import type { GitLabReviewRow } from '@/entities/gitlab-merge-requests/model/review-rows';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';

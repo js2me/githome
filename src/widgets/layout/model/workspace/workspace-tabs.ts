@@ -1,4 +1,4 @@
-import { actionBound, computed, reaction } from 'mobx';
+import { actionBound, computed, reaction } from '@xmob/core';
 import { isRepositoryNavGroup } from '@/features/workspace-navigation/model/repository-nav-group';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import {

@@ -1,4 +1,4 @@
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import type { ViewModelStore } from 'mobx-view-model';
 import { ViewModelsProvider } from 'mobx-view-model-solid';
 import { createComponent } from 'solid-js';

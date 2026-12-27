@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, reaction } from 'mobx';
+import { actionBound, computed, observable, reaction } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import type { RepositoryCommit } from '@/shared/lib/repository-files/contracts';
 import {

@@ -4,7 +4,7 @@ import {
   observable,
   observableRef,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import type {
   GitLabProjectDC,
   GitLabUserDC,

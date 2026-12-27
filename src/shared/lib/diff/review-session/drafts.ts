@@ -1,4 +1,4 @@
-import { computed, observable, observableRef } from 'mobx';
+import { computed, observable, observableRef } from '@xmob/core';
 import type { DiffLineSelection } from '../diff-line-selection';
 
 export class CommentDraft {

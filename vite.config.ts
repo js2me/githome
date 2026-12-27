@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
+import xmob from '@xmob/vite-plugin';
 import dotenv from 'dotenv';
-import { defineConfig, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
 import electron from 'vite-plugin-electron/simple';
 import solid from 'vite-plugin-solid';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { defineConfig } from 'vitest/config';
 import { ScheduledPlayServer } from './electron/app-server/scheduled-plays';
 import { createForgeProxyHandler } from './electron/forge-proxy';
 import { handleGitlabProxyRequest } from './electron/gitlab-proxy';
@@ -86,6 +88,7 @@ export default defineConfig(({ mode, command }) => {
         ],
       }),
       tailwindcss(),
+      xmob({ compat: ['mobx', 'mobx-solid'] }),
       solid({
         ssr: mode === 'test',
         solid: mode === 'test' ? { generate: 'ssr', hydratable: false } : {},
@@ -131,6 +134,10 @@ export default defineConfig(({ mode, command }) => {
       alias: {
         '@': path.resolve(__dirname, 'src'),
       },
+    },
+    test: {
+      // Let Vite resolve the same xmob aliases inside the existing MobX integrations.
+      server: { deps: { inline: [/mobx/, /yummies/] } },
     },
     clearScreen: false,
     server: {

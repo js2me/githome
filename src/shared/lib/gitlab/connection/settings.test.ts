@@ -4,7 +4,7 @@ import { type ConnectionsStorage, connectionsKey } from '@/shared/lib/storage';
 import { SettingsStore } from './settings';
 
 vi.mock('@/shared/lib/storage', async () => {
-  const { observable, runInAction } = await import('mobx');
+  const { observable, runInAction } = await import('@xmob/core');
   const snapshot = observable.box<ConnectionsStorage>(
     { items: [], activeId: null },
     { deep: false },
@@ -183,7 +183,7 @@ it('binds only the selected account and reuses its adapter until credentials cha
 });
 
 it('keeps explicit route accounts independent from the selected account', async () => {
-  const { observable, runInAction } = await import('mobx');
+  const { observable, runInAction } = await import('@xmob/core');
   const { accountLocation } = await import(
     '@/shared/lib/navigation/account-location'
   );

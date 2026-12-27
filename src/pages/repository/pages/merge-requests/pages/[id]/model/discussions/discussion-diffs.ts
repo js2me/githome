@@ -1,4 +1,4 @@
-import { compareStructural, observable, reaction } from 'mobx';
+import { compareStructural, observable, reaction } from '@xmob/core';
 import type {
   MergeRequestGitDiff,
   MergeRequestGitDiffContext,

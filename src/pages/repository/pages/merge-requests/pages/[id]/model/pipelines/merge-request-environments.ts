@@ -1,4 +1,9 @@
-import { actionBound, observable, observableRef, runInAction } from 'mobx';
+import {
+  actionBound,
+  observable,
+  observableRef,
+  runInAction,
+} from '@xmob/core';
 import { resolveProjectTarget } from '@/features/workspace-navigation/model/links/resolve-project-target';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab';

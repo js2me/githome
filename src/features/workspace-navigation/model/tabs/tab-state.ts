@@ -1,4 +1,4 @@
-import { compareShallow, reaction } from 'mobx';
+import { compareShallow, reaction } from '@xmob/core';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import type { Router } from '@/shared/lib/navigation/router';
 import type { Workspace } from '../workspace';

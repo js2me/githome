@@ -4,7 +4,7 @@ import {
   observable,
   observableRef,
   reaction,
-} from 'mobx';
+} from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { PipelineDetailsDialogVM } from '../details-dialog';

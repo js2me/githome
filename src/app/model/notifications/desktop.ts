@@ -1,5 +1,5 @@
 import { QueryObserver } from '@tanstack/query-core';
-import { runInAction } from 'mobx';
+import { runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { notificationLabels } from '@/entities/notifications/model/labels';
 import {

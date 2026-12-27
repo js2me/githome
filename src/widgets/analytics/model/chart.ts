@@ -1,9 +1,9 @@
+import { computed, reaction } from '@xmob/core';
 import type { EChartsOption } from 'echarts';
 import { BarChart, LineChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent } from 'echarts/components';
 import * as echarts from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
-import { computed, reaction } from 'mobx';
 import { createRef } from 'yummies/mobx';
 import { t } from '@/shared/lib/i18n';
 import { readFontFamilies } from '@/shared/lib/typography/model/font-metrics';

@@ -5,7 +5,7 @@ import {
   observable,
   observableRef,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import { androidUpdater } from '@/shared/lib/app-update/android-updater';
 import {
   type AndroidUpdateAsset,

@@ -1,4 +1,4 @@
-import { actionBound, observable, reaction } from 'mobx';
+import { actionBound, observable, reaction } from '@xmob/core';
 import { getIssueViewer } from '@/shared/api/gitlab/endpoints/issues/activity';
 import { getIssue } from '@/shared/api/gitlab/endpoints/issues/issues';
 import type { IssueScope } from '../issue-scope';

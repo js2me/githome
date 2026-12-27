@@ -1,4 +1,9 @@
-import { actionBound, observable, observableRef, runInAction } from 'mobx';
+import {
+  actionBound,
+  observable,
+  observableRef,
+  runInAction,
+} from '@xmob/core';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import {
   createGitlabQuery,

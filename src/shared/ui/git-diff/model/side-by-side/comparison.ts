@@ -1,4 +1,4 @@
-import { computed } from 'mobx';
+import { computed } from '@xmob/core';
 import { getDiffEngine } from '@/shared/lib/diff/engines/preference';
 import type { FileGitDiff } from '../file-git-diff';
 import { FileDiffHighlighting } from '../file-git-diff/content/highlighting';

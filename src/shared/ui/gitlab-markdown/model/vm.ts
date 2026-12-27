@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/query-core';
+import { actionBound, observable, reaction, runInAction } from '@xmob/core';
 import DOMPurify from 'dompurify';
-import { actionBound, observable, reaction, runInAction } from 'mobx';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { createRef } from 'yummies/mobx';
 import { gitlabApi } from '@/shared/api/gitlab';

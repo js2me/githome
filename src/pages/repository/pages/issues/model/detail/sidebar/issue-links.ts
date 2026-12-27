@@ -1,4 +1,4 @@
-import { actionBound, observable } from 'mobx';
+import { actionBound, observable } from '@xmob/core';
 import { getIssueLinks } from '@/shared/api/gitlab/endpoints/issues/activity';
 import type {
   IssueLinkType,

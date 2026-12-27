@@ -1,4 +1,4 @@
-import { actionBound, computed, observable, observableRef } from 'mobx';
+import { actionBound, computed, observable, observableRef } from '@xmob/core';
 import {
   type CiRule,
   emptySubscription,

@@ -1,4 +1,4 @@
-import { action, observable } from 'mobx';
+import { action, observable } from '@xmob/core';
 import type { GitHomeAiApi } from '@/shared/lib/ai/types';
 import { t } from '@/shared/lib/i18n';
 import type { AiThreadSnapshot } from '@/shared/ui/git-diff/ai/model/context';

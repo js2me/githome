@@ -1,4 +1,4 @@
-import { observable } from 'mobx';
+import { observable } from '@xmob/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 

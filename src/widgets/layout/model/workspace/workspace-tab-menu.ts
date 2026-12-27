@@ -1,4 +1,4 @@
-import { actionBound, observableRef } from 'mobx';
+import { actionBound, observableRef } from '@xmob/core';
 import type { WorkspaceTab } from '@/features/workspace-navigation/model/workspace-tab';
 import type { ElementEvent } from '@/shared/lib/solid/dom';
 

@@ -1,4 +1,4 @@
-import { computed } from 'mobx';
+import { computed } from '@xmob/core';
 import { githubFilesSource } from '@/shared/lib/repository-files/github';
 import { createFilesQuery } from '@/shared/lib/repository-files/queries';
 import {

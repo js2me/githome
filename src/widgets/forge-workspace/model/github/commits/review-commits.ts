@@ -1,4 +1,4 @@
-import { actionBound, computed } from 'mobx';
+import { actionBound, computed } from '@xmob/core';
 import { forgeKey } from '@/shared/lib/forge/keys';
 import { createForgeList } from '@/shared/lib/forge/queries';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';

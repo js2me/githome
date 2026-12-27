@@ -1,4 +1,4 @@
-import { computed } from 'mobx';
+import { computed } from '@xmob/core';
 import { createMemo, createSignal } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import type { VirtualDiffRow } from '@/shared/lib/diff/build-diff-virtual-rows';

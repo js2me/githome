@@ -1,4 +1,4 @@
-import { observable, reaction, runInAction } from 'mobx';
+import { observable, reaction, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { connectionsKey } from '@/shared/lib/storage';
 import { connectCache } from '../model/offline/cache';

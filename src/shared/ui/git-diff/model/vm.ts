@@ -7,7 +7,7 @@ import {
   observableRef,
   reaction,
   runInAction,
-} from 'mobx';
+} from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import type {
   CreateDiffCommentInput,

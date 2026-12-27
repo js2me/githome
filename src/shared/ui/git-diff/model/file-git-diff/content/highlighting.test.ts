@@ -1,4 +1,4 @@
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import { expect, it, vi } from 'vitest';
 import { setDiffEngine } from '@/shared/lib/diff/engines/preference';
 import { buildContextLines } from '@/shared/lib/diff/expand-diff-context';
@@ -10,7 +10,7 @@ import {
 import { FileDiffHighlighting } from './highlighting';
 
 vi.mock('@/shared/lib/diff/engines/preference', async () => {
-  const { observable, runInAction } = await import('mobx');
+  const { observable, runInAction } = await import('@xmob/core');
   const engine = observable.box('vscode');
   return {
     getDiffEngine: () => engine.get(),

@@ -5,7 +5,7 @@ import {
   observable,
   observableRef,
   reaction,
-} from 'mobx';
+} from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { LocalChanges } from '@/features/local-changes/model/vm';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';

@@ -1,4 +1,4 @@
-import { actionBound, computed, observableRef, runInAction } from 'mobx';
+import { actionBound, computed, observableRef, runInAction } from '@xmob/core';
 import {
   type DiffExpandMode,
   type DiffExpandState,

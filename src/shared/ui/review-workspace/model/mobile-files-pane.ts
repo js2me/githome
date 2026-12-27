@@ -1,4 +1,4 @@
-import { actionBound, observable } from 'mobx';
+import { actionBound, observable } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import { startDrawerDrag } from '@/shared/lib/drawer-drag';
 import type { ElementEvent } from '@/shared/lib/solid/dom';

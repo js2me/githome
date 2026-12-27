@@ -1,4 +1,4 @@
-import { actionBound, observable } from 'mobx';
+import { actionBound, observable } from '@xmob/core';
 import { registerDiffFileReveal } from '@/shared/lib/diff/navigation/scroll-to-diff-file';
 import type { DiffFileLayout } from '@/shared/lib/diff/review-session/layout';
 import type { FileGitDiff } from '..';

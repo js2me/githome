@@ -1,4 +1,10 @@
-import { actionBound, computed, observable, reaction, runInAction } from 'mobx';
+import {
+  actionBound,
+  computed,
+  observable,
+  reaction,
+  runInAction,
+} from '@xmob/core';
 import {
   createProjectBranchSuggestionsQuery,
   createProjectTagSuggestionsQuery,

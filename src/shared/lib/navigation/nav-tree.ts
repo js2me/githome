@@ -1,4 +1,4 @@
-import { actionBound, computed, computedStruct } from 'mobx';
+import { actionBound, computed, computedStruct } from '@xmob/core';
 import { appStorage } from '@/shared/lib/storage';
 
 export interface NavTreeGroup<Kind extends string = string, Payload = unknown> {

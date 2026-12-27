@@ -1,4 +1,4 @@
-import { actionBound, computed } from 'mobx';
+import { actionBound, computed } from '@xmob/core';
 import type { Subscription } from '@/entities/notifications/model/subscription';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import { accountQuery } from '@/shared/lib/navigation/account-location';

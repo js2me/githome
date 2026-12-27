@@ -3,7 +3,7 @@ import {
   QueryObserver,
   type QueryObserverOptions,
 } from '@tanstack/query-core';
-import { observable, reaction, runInAction } from 'mobx';
+import { observable, reaction, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import {

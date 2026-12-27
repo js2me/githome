@@ -1,4 +1,4 @@
-import { actionBound, observableRef } from 'mobx';
+import { actionBound, observableRef } from '@xmob/core';
 import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { VM } from '@/shared/lib/view-models/vm';
 

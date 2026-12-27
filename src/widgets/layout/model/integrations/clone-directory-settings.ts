@@ -1,4 +1,4 @@
-import { actionBound, observable, runInAction } from 'mobx';
+import { actionBound, observable, runInAction } from '@xmob/core';
 import { localError, unwrapLocal } from '@/features/local-copies/model/context';
 import type { LocalCloningApi } from '@/shared/lib/local-copies/clone';
 import { localCloningApi } from '@/shared/lib/local-copies/platform';

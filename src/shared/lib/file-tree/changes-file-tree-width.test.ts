@@ -1,4 +1,4 @@
-import { autorun, observable, runInAction } from 'mobx';
+import { autorun, observable, runInAction } from '@xmob/core';
 import { describe, expect, it, vi } from 'vitest';
 import { fontMetricsRevision } from '@/shared/lib/typography/model/font-metrics';
 import {

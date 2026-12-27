@@ -1,4 +1,4 @@
-import { actionBound, observableRef } from 'mobx';
+import { actionBound, observableRef } from '@xmob/core';
 import type { HistoryGesturePreview } from '@/shared/lib/navigation/history-gestures';
 
 export class HistoryGestureFeedback {

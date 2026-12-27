@@ -1,5 +1,5 @@
 import { environmentManager, isServer } from '@tanstack/query-core';
-import { observable, runInAction } from 'mobx';
+import { observable, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MergeRequestGitDiff } from '@/features/merge-requests/model/mr-git-diff';

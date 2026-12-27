@@ -1,4 +1,4 @@
-import { compareStructural, reaction, runInAction } from 'mobx';
+import { compareStructural, reaction, runInAction } from '@xmob/core';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { getLanguage } from '@/shared/lib/i18n';
 import { androidDelivery, foregroundChecks } from './android';

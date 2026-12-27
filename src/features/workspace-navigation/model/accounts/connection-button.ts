@@ -1,4 +1,4 @@
-import { computed } from 'mobx';
+import { computed } from '@xmob/core';
 import type { ForgeSession } from '@/shared/api/forge/adapter';
 import { createForgeAccountQuery } from '@/shared/lib/forge/queries';
 import { t } from '@/shared/lib/i18n';

@@ -1,4 +1,4 @@
-import { actionBound, runInAction } from 'mobx';
+import { actionBound, runInAction } from '@xmob/core';
 import { VM } from '@/shared/lib/view-models/vm';
 
 export class MergeRequestCommentFormVM extends VM<{

@@ -1,4 +1,4 @@
-import { actionBound, observable } from 'mobx';
+import { actionBound, observable } from '@xmob/core';
 import type { JSX } from 'solid-js';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import type { parseUserReference } from '@/shared/lib/navigation/user-profile';

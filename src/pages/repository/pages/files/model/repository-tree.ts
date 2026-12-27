@@ -5,7 +5,7 @@ import {
   observableRef,
   observableShallow,
   reaction,
-} from 'mobx';
+} from '@xmob/core';
 import { createFileTreePanelRef } from '@/shared/lib/file-tree/track-file-tree-panel';
 import { createFolderQuery } from '@/shared/lib/repository-files/folder-cache';
 import {

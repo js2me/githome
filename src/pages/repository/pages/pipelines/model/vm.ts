@@ -1,4 +1,4 @@
-import { actionBound, computed } from 'mobx';
+import { actionBound, computed } from '@xmob/core';
 import type { ViewModelParams } from 'mobx-view-model';
 import { isPipelineActive } from '@/entities/gitlab-pipelines/model/is-pipeline-active';
 import { createPipelinesTabState } from '@/features/workspace-navigation/model/pipelines/pipelines-tab-state';
