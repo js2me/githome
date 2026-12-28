@@ -49,7 +49,7 @@ const describeStatuses = (segments: Segments, showCounts = true) =>
 const hasRunningJobs = (segments: Segments) =>
   segments.some(({ tone }) => tone === 'running');
 const nodeClass =
-  'pipeline-stage-chain-node motion-safe:not-pointer-coarse:data-[running]:after:animate-ping';
+  'pipeline-stage-chain-node motion-safe:data-[running]:after:animate-ping';
 interface Props {
   summary: PipelineStageSummary | undefined;
   statusId: string;

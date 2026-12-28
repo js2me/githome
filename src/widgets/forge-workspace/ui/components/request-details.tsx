@@ -19,64 +19,63 @@ const tabs = [
 export const ForgeRequestDetails = () => {
   const model = useViewModel(ForgeWorkspaceVM);
 
-  const webUrl = createMemo(
-    () => model.pullRequest.data && parseWebUrl(model.pullRequest.data.webUrl),
-  );
   return (
     <div class="grid min-w-0 gap-4">
       <ForgeQueryStatus query={model.pullRequest} />
-      {model.pullRequest.data && (
-        <MarkdownBaseUrl.Provider value={webUrl()?.href}>
-          <h1 class="break-words font-bold text-xl">
-            #{model.pullRequest.data.number} {model.pullRequest.data.title}
-          </h1>
-          <p class="break-all text-fg-muted text-sm">
-            {model.pullRequest.data.author?.name} ·{' '}
-            {model.pullRequest.data.sourceBranch} →{' '}
-            {model.pullRequest.data.targetBranch}
-          </p>
-          {Boolean(model.pullRequest.data.revision) && (
-            <div class="flex flex-wrap items-center gap-3">
-              <MrStateBadge
-                mergeRequest={{
-                  state:
-                    model.pullRequest.data.state === 'open'
-                      ? 'opened'
-                      : model.pullRequest.data.state,
-                  draft: model.pullRequest.data.draft,
-                }}
-              />
-              <ForgeTabs
-                label={t('forge.pullRequests')}
-                tabs={tabs}
-                value={model.showChanges}
-                onSelect={model.setChangesView}
-              />
-            </div>
-          )}
-          <Show when={webUrl()}>
-            {(url) => (
-              <a
-                class="w-fit text-[var(--glass-accent)] underline"
-                href={url().href}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t('forge.openOnProvider')}
-              </a>
-            )}
-          </Show>
-          {!model.showChanges && (
-            <>
-              <Markdown text={model.pullRequest.data.description} />
-              <ForgeRequestDiscussion />
-            </>
-          )}
-          {(model.showChanges || model.pullRequest.data.revision) && (
-            <BitbucketChanges model={model.bitbucketReview} />
-          )}
-        </MarkdownBaseUrl.Provider>
-      )}
+      <Show when={model.pullRequest.data}>
+        {(request) => {
+          const webUrl = createMemo(() => parseWebUrl(request().webUrl));
+          return (
+            <MarkdownBaseUrl.Provider value={webUrl()?.href}>
+              <h1 class="break-words font-bold text-xl">
+                #{request().number} {request().title}
+              </h1>
+              <p class="break-all text-fg-muted text-sm">
+                {request().author?.name} · {request().sourceBranch} →{' '}
+                {request().targetBranch}
+              </p>
+              {Boolean(request().revision) && (
+                <div class="flex flex-wrap items-center gap-3">
+                  <MrStateBadge
+                    mergeRequest={{
+                      state:
+                        request().state === 'open' ? 'opened' : request().state,
+                      draft: request().draft,
+                    }}
+                  />
+                  <ForgeTabs
+                    label={t('forge.pullRequests')}
+                    tabs={tabs}
+                    value={model.showChanges}
+                    onSelect={model.setChangesView}
+                  />
+                </div>
+              )}
+              <Show when={webUrl()}>
+                {(url) => (
+                  <a
+                    class="w-fit text-[var(--glass-accent)] underline"
+                    href={url().href}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t('forge.openOnProvider')}
+                  </a>
+                )}
+              </Show>
+              {!model.showChanges && (
+                <>
+                  <Markdown text={request().description} />
+                  <ForgeRequestDiscussion />
+                </>
+              )}
+              {(model.showChanges || request().revision) && (
+                <BitbucketChanges model={model.bitbucketReview} />
+              )}
+            </MarkdownBaseUrl.Provider>
+          );
+        }}
+      </Show>
     </div>
   );
 };

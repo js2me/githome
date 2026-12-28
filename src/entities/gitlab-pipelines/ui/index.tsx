@@ -131,7 +131,7 @@ export const PipelineStatus = (props: {
       >
         <Match when={spinning()}>
           <span
-            class={`rounded-full border-current border-r-transparent motion-safe:not-pointer-coarse:animate-spin ${props.iconOnly ? 'size-full' : 'size-4 shrink-0'} ${border()}`}
+            class={`rounded-full border-current border-r-transparent motion-safe:animate-spin ${props.iconOnly ? 'size-full' : 'size-4 shrink-0'} ${border()}`}
             aria-hidden="true"
           />
         </Match>
@@ -148,7 +148,7 @@ export const PipelineStatus = (props: {
             <path d="M8 8l3 2" />
             <path
               d="M8 8V3.5"
-              class="origin-center motion-safe:not-pointer-coarse:animate-[spin_12s_linear_infinite]"
+              class="origin-center motion-safe:animate-[spin_12s_linear_infinite]"
             />
             <circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />
           </svg>

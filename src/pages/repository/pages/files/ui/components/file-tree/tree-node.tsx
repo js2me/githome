@@ -5,6 +5,11 @@ import type { RepositoryEntry } from '@/shared/lib/repository-files/contracts';
 import { FileStatusIcon } from '@/shared/ui/changes-file-tree/ui/components/nodes/file-status-icon';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon/ui';
 import type { RepositoryTreeModel } from '../../../model/repository-tree';
+
+const indent = (depth: number) => ({
+  'padding-inline-start': `min(${depth * 12 + 8}px, 35%)`,
+});
+
 export const TreeNode = (props: {
   item: RepositoryEntry;
   depth: number;
@@ -12,9 +17,6 @@ export const TreeNode = (props: {
   fileStatuses: ReadonlyMap<string, ChangeFileStatus>;
   onSelectFile: (path: string) => void;
 }) => {
-  const indent = () => ({
-    paddingInlineStart: `min(${props.depth * 12 + 8}px, 35%)`,
-  });
   const isExpanded = () => props.treeModel.isFolderExpanded(props.item.path);
   const isActive = () => props.treeModel.selectedFilePath === props.item.path;
   return (
@@ -28,7 +30,7 @@ export const TreeNode = (props: {
               ? 'bg-brand-tint font-semibold text-brand-ink'
               : 'bg-transparent text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
           )}
-          style={indent()}
+          style={indent(props.depth)}
           type="button"
           aria-current={isActive() || undefined}
           onClick={() => props.onSelectFile(props.item.path)}
@@ -46,7 +48,7 @@ export const TreeNode = (props: {
           class={cn(
             'flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border-none bg-transparent px-2 py-1.5 text-left text-slate-700 text-sm transition hover:bg-slate-100 lg:min-h-0 dark:text-slate-300 dark:hover:bg-slate-800',
           )}
-          style={indent()}
+          style={indent(props.depth)}
           type="button"
           aria-expanded={isExpanded()}
           onClick={() => void props.treeModel.toggleFolder(props.item.path)}
@@ -76,9 +78,7 @@ export const TreeNode = (props: {
                   ? 'text-rose-600 dark:text-rose-400'
                   : 'text-fg-muted',
               )}
-              style={{
-                'padding-left': `${(props.depth + 1) * 12 + 8}px`,
-              }}
+              style={indent(props.depth + 1)}
             >
               {status().message}
             </p>

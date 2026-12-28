@@ -131,9 +131,3 @@
     content: "";
   }
 }
-
-@media (pointer: coarse) {
-  .pipeline-stage-chain-node[data-running]::after {
-    transform: scale(1.25);
-  }
-}

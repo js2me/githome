@@ -8,6 +8,17 @@ export async function checkFilesTree({ page, base, check, filePath }) {
     await page.goto(`${base}/repository/1/files?${query}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(tree + ' nav button::-p-text(file-39.ts)');
     await page.waitForSelector('main article code[data-source-line-code] span');
+    const checkIndent = async layout => {
+      await page.waitForSelector(list + ' button[aria-current="true"]', { visible: true });
+      const offsets = await page.$$eval(list + ' button', (buttons, path) =>
+        path.split('/').map(name => {
+          const row = buttons.find(button => button.querySelector('span')?.textContent === name);
+          return row && getComputedStyle(row).paddingInlineStart;
+        }), filePath);
+      check(`Files indents nested folders and the selected file on ${layout}`,
+        offsets.every((value, depth) => value === `${8 + depth * 12}px`), offsets.join(', '));
+    };
+    await checkIndent('desktop');
     const fileHeader = '.repository-files-viewer article > header';
     const copyMenu = fileHeader + ' summary[aria-label="Действия с файлом"]';
     const copyPathButton = fileHeader + ' button[aria-label="копировать путь"]';
@@ -157,6 +168,11 @@ export async function checkFilesTree({ page, base, check, filePath }) {
     await page.waitForSelector(tree, { visible: true });
     await page.waitForFunction((selector) =>
       document.activeElement === document.querySelector(selector), {}, tree + ' button[aria-current="true"]');
+    const folder = list + ' button::-p-text(packages)';
+    await page.click(folder);
+    await page.waitForSelector(list + ' button[aria-current="true"]', { hidden: true });
+    await page.click(folder);
+    await checkIndent('mobile after reopening a folder');
     const tailFile = tree + ' nav button::-p-text(file-39.ts)';
     await page.$eval(tailFile, (match) => window.scrollBy({
       top: match.getBoundingClientRect().top - innerHeight / 2,

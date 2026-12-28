@@ -49,16 +49,28 @@ export async function checkPipelineKeyboard({ page, base, check }) {
     await page.setViewport({ width: 390, height: 700, hasTouch: true, isMobile: true });
     await page.waitForSelector(overflow, options);
     assert.ok(await page.evaluate(() => matchMedia('(pointer: coarse)').matches));
-    assert.deepEqual(await animations(), ['none', 'none', 'none', 'none', 'none']);
+    assert.deepEqual(await animations(), ['none', 'none', 'none', 'ping', 'none']);
+    await page.waitForSelector(runningOverflow, options);
     assert.equal(await page.$eval(runningOverflow, node => getComputedStyle(node, '::after').animationName),
-      'none');
-    check('running stages remain marked without continuous animation on touch screens', true);
+      'ping');
     assert.ok(await page.$$eval(nodes, items => {
       const rects = items.map(item => item.getBoundingClientRect());
       return rects.every((rect, index) =>
         rect.width === rect.height && rect.y + rect.height / 2 === rects[0].y + rects[0].height / 2 &&
         (!index || rect.x > rects[index - 1].right));
     }), 'nodes should stay circular and horizontal on mobile');
+    await page.tap(chain);
+    const spinner = `${dialog} [data-pipeline-job-id="700"] [role="img"] > span`;
+    await page.waitForSelector(spinner, options);
+    const spin = () => page.$eval(spinner, node => getComputedStyle(node).animationName);
+    assert.equal(await spin(), 'spin');
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    assert.equal(await spin(), 'none');
+    assert.deepEqual(await animations(), ['none', 'none', 'none', 'none', 'none']);
+    await page.emulateMediaFeatures([]);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(dialog, { hidden: true, timeout: 5000 });
+    check('touch screens animate running stages and jobs unless reduced motion is enabled', true);
     await page.setViewport({ width: 1280, height: 350 });
     await page.waitForSelector(overflow, options);
     for (const selector of [chain, '.pipeline-run:nth-child(2) .pipeline-stage-chain']) {
@@ -188,6 +200,7 @@ export async function checkPipelineKeyboard({ page, base, check }) {
   } catch (error) {
     check('pipeline list navigation', false, error.stack ?? String(error));
   } finally {
+    await page.emulateMediaFeatures([]);
     if (viewport) await page.setViewport(viewport);
   }
 }

@@ -17,6 +17,7 @@ const build = (id, name, stage, status = 'success') => ({
 
 const protectedDeploy = build(protectedId, 'protected-deploy', 'deploy-front', 'manual');
 const serverImage = build(replayId, 'build-server-image', 'build-server-image');
+const queuedDeploy = build(2011, 'deploy-feature', 'deploy-front', 'created');
 const builds = [
   build(2001, 'prepare', 'prepare'),
   build(2002, 'lint', 'test'),
@@ -28,7 +29,7 @@ const builds = [
   build(2008, 'deploy-dev', 'deploy-front', 'manual'),
   protectedDeploy,
   serverImage,
-  build(2011, 'deploy-feature', 'deploy-front'),
+  queuedDeploy,
   build(2012, 'deploy-stage', 'deploy-front', 'manual'),
 ];
 const trigger = build(triggerId, triggerName, 'deploy');
@@ -148,16 +149,19 @@ export function createPipelineParityFixture(baseRun) {
           name,
           detailedStatus: { action: null },
         })));
+        const scheduled = graphJob(queuedDeploy, { action: 'cancel' });
         const jobs = graphPage([
           graphJob(builds[0], { needs: [] }),
           graphJob(builds[1], { needs: ['prepare'] }),
           graphJob(protectedDeploy),
+          scheduled,
           graphJob(replayBuild, replayed
             ? { action: 'cancel', needs: ['lint'] }
             : { action: 'play', confirmation, needs: ['lint'] }),
           graphJob(trigger, { action: 'retry', downstreamPipeline: relation(childRun(), triggerName) }),
         ]);
-        return { data: { project: { pipeline: { stages, jobs, totalJobs: 14, upstream: relation(parentRun, 'parent-run') } } } };
+        const manualJobs = graphPage([{ id: scheduled.id }]);
+        return { data: { project: { pipeline: { stages, jobs, manualJobs, totalJobs: 14, upstream: relation(parentRun, 'parent-run') } } } };
       }
       if (id === childId) {
         const stages = graphPage([{ name: 'deploy' }]);
@@ -166,6 +170,39 @@ export function createPipelineParityFixture(baseRun) {
       }
     },
   };
+}
+
+async function checkScheduledPlay(page, button, check) {
+  // Dev queues jobs through a local endpoint. Web builds keep the same queue in memory.
+  const restore = await page.evaluateHandle(() => {
+    const original = window.fetch;
+    let jobs = [];
+    window.fetch = (input, init) => {
+      if (input !== '/githome-api/scheduled-plays') return original(input, init);
+      const { operation, jobId } = JSON.parse(init.body);
+      if (operation === 'add') jobs = [{ id: jobId, playing: false }];
+      if (operation === 'cancel') jobs = [];
+      return Promise.resolve(Response.json({ jobs, errors: [] }));
+    };
+    return () => { window.fetch = original; };
+  });
+  try {
+    const waitForClock = async queued => {
+      const selector = `${button}[aria-pressed="${queued}"]:not(:disabled)`;
+      await page.waitForSelector(selector, { visible: true, timeout: 5000 });
+      return page.$eval(selector + ' path:last-of-type', hand => getComputedStyle(hand).animationName);
+    };
+    const initial = await waitForClock(false);
+    await page.click(button + '[aria-pressed]');
+    const queued = await waitForClock(true);
+    await page.click(button + '[aria-pressed]');
+    const cancelled = await waitForClock(false);
+    check('the clock spins while a job is queued and stops when the same button cancels it',
+      initial === 'none' && queued === 'spin' && cancelled === 'none');
+  } finally {
+    await restore.evaluate(reset => reset());
+    await restore.dispose();
+  }
 }
 
 export async function checkPipelineParity({ page, base, check, fixture }) {
@@ -295,6 +332,7 @@ export async function checkPipelineParity({ page, base, check, fixture }) {
         const bounds = el.getBoundingClientRect();
         return bounds.width === 1600 && bounds.left === window.innerWidth - bounds.right;
       }));
+    await checkScheduledPlay(page, action(queuedDeploy.id), check);
     await page.setViewport({ width: 1024, height: 800 });
     await page.waitForSelector(graphRight, { visible: true, timeout: 5000 });
     await page.click(graphRight);

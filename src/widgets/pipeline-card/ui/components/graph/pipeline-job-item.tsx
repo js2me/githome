@@ -75,7 +75,7 @@ export const PipelineJobItem = (props: {
                     (!play().queued &&
                       (model.jobControls?.blocked || Boolean(pending())))
                   }
-                  onClick={play().toggle}
+                  onClick={() => play().toggle()}
                 >
                   <svg
                     class="block size-4"
@@ -91,7 +91,7 @@ export const PipelineJobItem = (props: {
                     <path
                       class={
                         play().queued
-                          ? 'origin-center [animation-duration:3s] motion-safe:not-pointer-coarse:animate-spin'
+                          ? 'origin-center motion-safe:animate-[spin_3s_linear_infinite]'
                           : undefined
                       }
                       d="M8 8V4"
