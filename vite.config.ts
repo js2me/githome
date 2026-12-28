@@ -136,8 +136,8 @@ export default defineConfig(({ mode, command }) => {
       },
     },
     test: {
-      // Let Vite resolve the same xmob aliases inside the existing MobX integrations.
-      server: { deps: { inline: [/mobx/, /yummies/] } },
+      // Share one Solid SSR context between renderToString and the view models.
+      server: { deps: { inline: ['solid-js'] } },
     },
     clearScreen: false,
     server: {
