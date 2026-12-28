@@ -28,6 +28,7 @@ export type GitLabUserAnalyticsDC = GitLabProjectAnalyticsDC & {
   user: Pick<Profile, 'name' | 'username' | 'id'>;
   projectPaths: Record<number, string>;
   partialProjects: boolean;
+  projectScan?: { checked: number; total: number };
 };
 
 const PROJECT_CONCURRENCY = 6;
@@ -67,37 +68,62 @@ export async function getUserAnalytics(
   const host = new URL(normalizeGitlabBaseUrl(connection.gitlabUrl)).hostname;
   emails.add(normalizeEmail(`${id}-${username}@users.noreply.${host}`));
 
+  const start = Date.parse(since);
+  const end = Date.parse(until);
+  const projects = new Map<number, GitLabProjectDC>();
+  const commits = new Map<string, GitLabCommitDC>();
+  let mergedMergeRequests: GitLabMergeRequestDC[] = [];
+  let paths: Record<number, string> = {};
   let partialProjects = false;
+  let projectScan: GitLabUserAnalyticsDC['projectScan'];
+  const snapshot = (): GitLabUserAnalyticsDC => ({
+    user,
+    projectPaths: paths,
+    partialProjects,
+    commits: [...commits.values()],
+    mergedMergeRequests,
+  });
+  const publish = () => onProgress?.({ ...snapshot(), projectScan });
+  publish();
+
+  const updateRequests = (requests: Iterable<GitLabMergeRequestDC>) => {
+    mergedMergeRequests = [...requests].filter((request) => {
+      const mergedAt = Date.parse(request.merged_at ?? '');
+      return mergedAt >= start && mergedAt <= end;
+    });
+    publish();
+  };
+
+  const updateProjects = (items: Iterable<GitLabProjectDC>) => {
+    paths = { ...paths };
+    for (const project of items) {
+      projects.set(project.id, project);
+      paths[project.id] = project.path_with_namespace;
+    }
+    publish();
+  };
+
   const loadProjects = async (
     path: string,
     query: Record<string, string | boolean> = {},
   ) => {
     try {
-      return await fetchPaginatedItems<GitLabProjectDC>(
+      const items = await fetchPaginatedItems<GitLabProjectDC>(
         connection,
         path,
-        query,
+        { simple: true, ...query },
         signal,
+        updateProjects,
       );
+      updateProjects(items);
     } catch (error) {
       signal.throwIfAborted();
       if (!isUnavailable(error)) throw error;
       partialProjects = true;
-      return [];
     }
   };
 
-  const [requests, contributed, otherProjects, aliases] = await Promise.all([
-    fetchPaginatedItems<GitLabMergeRequestDC>(
-      connection,
-      '/merge_requests',
-      { scope: 'all', state: 'merged', author_id: id, updated_after: since },
-      signal,
-    ),
-    loadProjects(`/users/${id}/contributed_projects`),
-    ownProfile
-      ? loadProjects('/projects', { membership: true })
-      : loadProjects(`/users/${id}/projects`),
+  const [aliases] = await Promise.all([
     ownProfile
       ? fetchPaginatedItems<UserEmail>(
           connection,
@@ -112,77 +138,83 @@ export async function getUserAnalytics(
           return [];
         })
       : [],
+    fetchPaginatedItems<GitLabMergeRequestDC>(
+      connection,
+      '/merge_requests',
+      { scope: 'all', state: 'merged', author_id: id, updated_after: since },
+      signal,
+      updateRequests,
+    ).then(updateRequests),
+    loadProjects(`/users/${id}/contributed_projects`),
+    ownProfile
+      ? loadProjects('/projects', {
+          membership: true,
+          last_activity_after: since,
+        })
+      : loadProjects(`/users/${id}/projects`),
   ]);
 
   for (const alias of aliases) {
     if (alias.confirmed_at) emails.add(normalizeEmail(alias.email));
   }
-  const start = Date.parse(since);
-  const end = Date.parse(until);
-  let mergedMergeRequests = requests.filter((request) => {
-    const mergedAt = Date.parse(request.merged_at ?? '');
-    return mergedAt >= start && mergedAt <= end;
-  });
 
-  const projects = new Map(
-    [...contributed, ...otherProjects].map((project) => [project.id, project]),
-  );
-  const paths = Object.fromEntries(
-    [...projects.values()].map((project) => [
-      project.id,
-      project.path_with_namespace,
-    ]),
-  );
-  const projectIds = new Set(projects.keys());
+  // Check projects with merged requests first, even if absent from the lists.
+  const projectIds = new Set<number>();
   for (const request of mergedMergeRequests) {
-    if (request.project_id) projectIds.add(request.project_id);
+    const projectId = request.project_id;
+    if (projectId && projects.get(projectId)?.default_branch !== null)
+      projectIds.add(projectId);
+  }
+  for (const project of projects.values()) {
+    if (project.default_branch === null) continue;
+    if (
+      project.last_activity_at &&
+      Date.parse(project.last_activity_at) < start
+    )
+      continue;
+    projectIds.add(project.id);
   }
 
-  const commits = new Map<string, GitLabCommitDC>();
-  const snapshot = (): GitLabUserAnalyticsDC => ({
-    user,
-    projectPaths: paths,
-    partialProjects,
-    commits: [...commits.values()],
-    mergedMergeRequests,
-  });
-  const publish = () => onProgress?.(snapshot());
-  publish();
-
-  const loadCommits = async (projectId: number) => {
-    const project = projects.get(projectId);
-    if (project?.default_branch === null) return [];
-    const ref = project?.default_branch;
-    try {
-      return await fetchPaginatedItems<GitLabCommitDC>(
-        connection,
-        `/projects/${projectId}/repository/commits`,
-        { since, until, ...(ref ? { ref_name: ref } : {}) },
-        signal,
-      );
-    } catch (error) {
-      signal.throwIfAborted();
-      if (!isUnavailable(error)) throw error;
-      partialProjects = true;
-      return [];
+  const addCommits = (items: GitLabCommitDC[]) => {
+    for (const commit of items) {
+      const email = normalizeEmail(commit.author_email);
+      if (email && emails.has(email)) commits.set(commit.id, commit);
     }
   };
 
+  // Workers share the iterator so one slow project only occupies one slot.
+  const remaining = projectIds.values();
+  let checked = 0;
+  projectScan = { checked, total: projectIds.size };
+  publish();
   const scanCommits = async () => {
-    const ids = [...projectIds];
-    for (let offset = 0; offset < ids.length; offset += PROJECT_CONCURRENCY) {
+    for (const projectId of remaining) {
       signal.throwIfAborted();
-      const batch = ids.slice(offset, offset + PROJECT_CONCURRENCY);
-      for (const commit of (await Promise.all(batch.map(loadCommits))).flat()) {
-        const email = normalizeEmail(commit.author_email);
-        if (email && emails.has(email)) commits.set(commit.id, commit);
+      const ref = projects.get(projectId)?.default_branch;
+      try {
+        const items = await fetchPaginatedItems<GitLabCommitDC>(
+          connection,
+          `/projects/${projectId}/repository/commits`,
+          { since, until, ...(ref ? { ref_name: ref } : {}) },
+          signal,
+          (_, batch) => {
+            addCommits(batch);
+            publish();
+          },
+        );
+        addCommits(items);
+      } catch (error) {
+        signal.throwIfAborted();
+        if (!isUnavailable(error)) throw error;
+        partialProjects = true;
       }
+      projectScan = { checked: ++checked, total: projectIds.size };
       publish();
     }
   };
 
   await Promise.all([
-    scanCommits(),
+    ...Array.from({ length: PROJECT_CONCURRENCY }, scanCommits),
     enrichMergeRequestsWithChangeCounts(
       connection,
       (request) => request.project_id,
@@ -192,9 +224,7 @@ export async function getUserAnalytics(
         mergedMergeRequests = items;
         publish();
       },
-    ).then((items) => {
-      mergedMergeRequests = items;
-    }),
+    ),
   ]);
   return snapshot();
 }

@@ -90,13 +90,7 @@ export const AnalyticsDashboard = withPropsViewModel(
           </StatusMessage>
         )}
         {hasConnection() && model.isLoading && !model.hasAnalyticsData && (
-          <StatusMessage>
-            {t(
-              model.isUserAnalytics
-                ? 'analytics.loadingUserAnalytics'
-                : 'analytics.loadingRepositoryAnalytics',
-            )}
-          </StatusMessage>
+          <StatusMessage>{model.loadingMessage}</StatusMessage>
         )}
         {hasConnection() && model.errorMessage && !model.isLoading && (
           <StatusMessage error>
@@ -111,7 +105,7 @@ export const AnalyticsDashboard = withPropsViewModel(
           <>
             {model.isLoading && (
               <p class="analytics-loading" role="status">
-                {t('analytics.loadingRemainingAnalyticsData')}
+                {model.loadingMessage}
               </p>
             )}
             {model.isUserAnalytics && model.analytics.partialProjects && (
@@ -123,7 +117,9 @@ export const AnalyticsDashboard = withPropsViewModel(
             <AnalyticsMetrics />
             {!model.rows.length &&
               !model.analytics.commits.length &&
-              !model.isLoading && (
+              !model.isLoading &&
+              !model.errorMessage &&
+              !model.analytics.partialProjects && (
                 <StatusMessage>
                   {t(
                     model.isUserAnalytics

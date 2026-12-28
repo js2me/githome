@@ -46,6 +46,8 @@ try {
     ...requests.filter((request) => request.author.id === 1).map((request) => ({ ...request, project_id: 77 })),
     { ...requests[0], id: 100, iid: 1, project_id: 78, title: 'Second project change' },
   ];
+  const remainingProjects = Promise.withResolvers();
+  let holdCommits = false;
 
   await mockProxy(page, '*/git-proxy/*', async (request) => {
     const url = new URL(request.url());
@@ -56,12 +58,23 @@ try {
     if (path === '/user/emails') return send([{ id: 1, email: 'alice-work@example.com', confirmed_at: date(10) }]);
     if (path === '/users/1/contributed_projects') return send([project]);
     if (path === '/users/2/contributed_projects') return send([secondProject]);
+    if (path === '/projects' && url.searchParams.get('membership') === 'true' && url.searchParams.get('per_page') === '100') {
+      if (url.searchParams.get('page') === '1') return request.respond({
+        status: 200, contentType: 'application/json', body: JSON.stringify([project]), headers: { 'X-Next-Page': '2' },
+      });
+      await remainingProjects.promise;
+      return send([secondProject]);
+    }
     if (path === '/projects') return send([project, secondProject]);
     if (path === '/projects/78') return send(secondProject);
     if (path === '/merge_requests' && url.searchParams.get('scope') === 'all' && url.searchParams.get('state') === 'merged') {
       return send(url.searchParams.get('author_id') === '1'
         ? userRequests
         : [{ ...requests[1], project_id: 78 }]);
+    }
+    if (path === '/projects/78/repository/commits' && holdCommits) {
+      holdCommits = false;
+      return;
     }
     if (path === '/projects/78/repository/commits') return send([
       { id: 'commit-0', author_email: 'alice@example.com', committed_date: date(0) },
@@ -199,9 +212,23 @@ try {
   }
   await page.locator('.home-analytics-link').click();
   await page.waitForFunction(() => location.pathname === '/users/1/analytics');
-  await page.waitForSelector('.analytics-chart canvas');
-  await page.waitForSelector('.analytics-loading', { hidden: true });
+  // A slow membership list shouldn't hide MRs that GitLab already returned.
+  await page.waitForSelector('.analytics-chart canvas', { timeout: 5000 });
   await rowCount(7);
+  await page.waitForFunction(() => document.querySelector('.analytics-loading')?.textContent.includes('Loading merge requests and projects'));
+  holdCommits = true;
+  remainingProjects.resolve();
+  await page.waitForFunction(() => document.querySelector('.analytics-loading')?.textContent.includes('1 of 2 projects'));
+  assert.equal(await page.$eval('.analytics-metric[data-tone=purple] .analytics-metric-value', (element) => element.textContent), '1');
+  // Changing the period cancels the previous scan and replaces its rows.
+  const cancelled = [];
+  page.on('requestfailed', (request) => {
+    if (request.url().includes('/projects/78/repository/commits')) cancelled.push(request.failure().errorText);
+  });
+  await click('Last 7 days');
+  await rowCount(5);
+  await page.waitForSelector('.analytics-loading', { hidden: true });
+  assert.deepEqual(cancelled, ['net::ERR_ABORTED']);
   assert.equal(await page.$eval('.analytics-metric[data-tone=purple] .analytics-metric-value', (element) => element.textContent), '2');
   await page.locator('.analytics-search input').fill('group/second');
   await rowCount(1);

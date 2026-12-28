@@ -25,6 +25,7 @@ import {
   summarizeRequests,
   toRequestRow,
 } from './dashboard';
+import { formatNumber } from './format';
 
 export const REQUEST_PAGE_SIZE = 10;
 
@@ -53,6 +54,8 @@ export class AnalyticsDashboardVM extends WorkspaceVM<{
   readonly analyticsQuery = createAnalyticsQuery({
     globals: this.globals,
     abortSignal: this.unmountSignal,
+    // Restarting an entire account scan would hide the partial results.
+    queryOptions: this.isUserAnalytics ? { retry: false } : undefined,
     params: () => this.analyticsParams,
     onProgress: (key) => {
       const requestId = this.beginAnalyticsProgress(key);
@@ -97,22 +100,59 @@ export class AnalyticsDashboardVM extends WorkspaceVM<{
   }
 
   @computed
+  private get currentProgress() {
+    return this.hasAnalyticsProgress &&
+      this.analyticsProgressKey === this.currentAnalyticsKey
+      ? this.analyticsProgress
+      : undefined;
+  }
+
+  @computed
   get analytics(): AnalyticsData {
     return (
       this.analyticsQuery.data ??
-      (this.hasAnalyticsProgress &&
-      this.analyticsProgressKey === this.currentAnalyticsKey
-        ? this.analyticsProgress
-        : { commits: [], mergedMergeRequests: [] })
+      this.currentProgress ?? {
+        commits: [],
+        mergedMergeRequests: [],
+      }
     );
   }
 
   @computed
   get hasAnalyticsData() {
+    if (this.analyticsQuery.data !== undefined) return true;
+    const progress = this.currentProgress;
+    if (!progress) return false;
     return (
-      (this.hasAnalyticsProgress &&
-        this.analyticsProgressKey === this.currentAnalyticsKey) ||
-      this.analyticsQuery.data !== undefined
+      !this.isUserAnalytics ||
+      progress.commits.length > 0 ||
+      progress.mergedMergeRequests.length > 0
+    );
+  }
+
+  @computed
+  get loadingMessage() {
+    const progress = this.currentProgress;
+    if (progress?.user) {
+      const scan = progress.projectScan;
+      if (!scan)
+        return t('analytics.loadingUserProjects', {
+          projects: formatNumber(
+            Object.keys(progress.projectPaths ?? {}).length,
+          ),
+        });
+      if (scan.checked < scan.total)
+        return t('analytics.scanningUserProjects', {
+          checked: formatNumber(scan.checked),
+          total: formatNumber(scan.total),
+        });
+    }
+    if (this.hasAnalyticsData)
+      return t('analytics.loadingRemainingAnalyticsData');
+    return t(
+      this.isUserAnalytics
+        ? 'analytics.loadingUserAnalytics'
+        : 'analytics.loadingRepositoryAnalytics',
     );
   }
 

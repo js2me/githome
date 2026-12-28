@@ -1,3 +1,4 @@
+import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { parseUserReference } from '@/shared/lib/navigation/user-profile';
 import type { GitLabProjectAnalyticsDC } from '../data-contracts';
 import { getProjectAnalytics } from '../endpoints/projects/get-project-analytics';
@@ -19,9 +20,10 @@ export type AnalyticsScope =
     };
 
 export type AnalyticsData = GitLabProjectAnalyticsDC &
-  Partial<
-    Pick<GitLabUserAnalyticsDC, 'user' | 'projectPaths' | 'partialProjects'>
-  >;
+  Partial<GitLabUserAnalyticsDC>;
+
+const USER_ANALYTICS_IDLE_MS = 30_000;
+const PROGRESS_INTERVAL_MS = 200;
 
 type Scope = {
   scope: AnalyticsScope;
@@ -60,7 +62,7 @@ export const createAnalyticsQuery = ({
 }: Omit<Options, 'queryKey' | 'queryFn'> & {
   onProgress: (key: string) => (analytics: AnalyticsData) => void;
 }) =>
-  createGitlabApiQuery({
+  createGitlabApiQuery<AnalyticsData, Scope>({
     ...options,
     queryKey: analyticsQueryKey,
     queryFn: async (params) => {
@@ -68,30 +70,67 @@ export const createAnalyticsQuery = ({
       const controller = new AbortController();
       const signal = AbortSignal.any([params.signal, controller.signal]);
       const publish = onProgress(JSON.stringify(analyticsQueryKey(params)));
+      let idleTimer: ReturnType<typeof setTimeout> | undefined;
+      let progressTimer: ReturnType<typeof setTimeout> | undefined;
+      let pending: AnalyticsData | undefined;
+      const flush = () => {
+        clearTimeout(progressTimer);
+        if (pending && !signal.aborted) publish(pending);
+        pending = undefined;
+        progressTimer = undefined;
+      };
+      const resetDeadline = () => {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          controller.abort(
+            new LocalizedError('analytics.userAnalyticsTimeout'),
+          );
+        }, USER_ANALYTICS_IDLE_MS);
+      };
       const report = (data: AnalyticsData) => {
-        if (!signal.aborted) publish(data);
+        if (signal.aborted) return;
+        if (scope.kind === 'repository') return publish(data);
+        resetDeadline();
+        // Several projects can return pages together. Redraw the charts once.
+        pending = data;
+        progressTimer ??= setTimeout(flush, PROGRESS_INTERVAL_MS);
       };
 
       try {
-        return scope.kind === 'repository'
-          ? await getProjectAnalytics(
-              connection,
-              scope.projectId,
-              scope.defaultBranch,
-              since,
-              until,
-              signal,
-              report,
-            )
-          : await getUserAnalytics(
-              connection,
-              scope.target,
-              since,
-              until,
-              signal,
-              report,
-            );
+        if (scope.kind === 'repository')
+          return await getProjectAnalytics(
+            connection,
+            scope.projectId,
+            scope.defaultBranch,
+            since,
+            until,
+            signal,
+            report,
+          );
+        signal.throwIfAborted();
+        resetDeadline();
+        // A native HTTP bridge may keep waiting even after cancellation.
+        const aborted = new Promise<never>((_, reject) => {
+          signal.onabort = () => reject(signal.reason);
+        });
+        return await Promise.race([
+          getUserAnalytics(
+            connection,
+            scope.target,
+            since,
+            until,
+            signal,
+            report,
+          ),
+          aborted,
+        ]);
+      } catch (error) {
+        flush();
+        throw error;
       } finally {
+        signal.onabort = null;
+        clearTimeout(idleTimer);
+        clearTimeout(progressTimer);
         controller.abort();
       }
     },
