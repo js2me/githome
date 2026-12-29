@@ -75,11 +75,11 @@ importers:
         specifier: 7.1.2
         version: 7.1.2
       '@xmob/core':
-        specifier: ^0.1.6
-        version: 0.1.6
+        specifier: ^0.1.8
+        version: 0.1.8
       '@xmob/solid':
-        specifier: ^0.1.5
-        version: 0.1.5(@xmob/core@0.1.6)(solid-js@1.9.21)
+        specifier: ^0.1.6
+        version: 0.1.6(@xmob/core@0.1.8)(solid-js@1.9.21)
       diff:
         specifier: ^9.0.0
         version: 9.0.0
@@ -154,8 +154,8 @@ importers:
         specifier: ^24.3.0
         version: 24.13.2
       '@xmob/vite-plugin':
-        specifier: ^0.1.5
-        version: 0.1.5(@xmob/core@0.1.6)(vite@7.3.5(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0))
+        specifier: ^0.1.7
+        version: 0.1.7(@xmob/core@0.1.8)(vite@7.3.5(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0))
       cross-env:
         specifier: ^7.0.3
         version: 7.0.3
@@ -1331,20 +1331,20 @@ packages:
     engines: {node: '>=10.0.0'}
     deprecated: this version has critical issues, please update to the latest version
 
-  '@xmob/core@0.1.6':
-    resolution: {integrity: sha512-58tKUWPAOFZgC7K98ihZ3vF33bB/eRzGTRDUsZPeWavRqeorodcunnaRmnrG07vMzdvN77SfSS8hCRfDTpEvNQ==}
+  '@xmob/core@0.1.8':
+    resolution: {integrity: sha512-0DcwW6nlp+7/FF66JcPKLxf5gPQ+FiGACzuPrQ2+mGH/t4JRqVVaOj6/uAfmIzEGvhvoSrILcjRLp6bJp2nesA==}
     hasBin: true
 
-  '@xmob/solid@0.1.5':
-    resolution: {integrity: sha512-2nEiYl9f+xUkv5NIs1ezjSH0/la62hpNjkwNuSSfTKYZP3A5ibza16+e28KLAgE1S0KqEz/Oh57hzX582BBDBQ==}
+  '@xmob/solid@0.1.6':
+    resolution: {integrity: sha512-uKbYGZnSlJJatWaGrpc5D8yfOkEiR9jZk1+z/mWPWRr2iyMlD4GcUGyrqZEhYqk7FLP9sVKqwwEHe7o/pp2Vaw==}
     peerDependencies:
-      '@xmob/core': ^0.1.6
+      '@xmob/core': ^0.1.8
       solid-js: ^1.9.0
 
-  '@xmob/vite-plugin@0.1.5':
-    resolution: {integrity: sha512-Rtwf1+nv/1gRvQxMqRGf+c6pg92NHvqG2aVmN1kZhy19Sl2ePR0sjHzW7EXfPqVO/jcatXai36sjqfmv6UV0ew==}
+  '@xmob/vite-plugin@0.1.7':
+    resolution: {integrity: sha512-zjKy4RJEit0ejDpXub15M+KBmFFCTQ2W6sW2xD8xKfNLHKhbfd3kwdPh6jWCCXOFGkm+lUAHALrtkXmDTYScZA==}
     peerDependencies:
-      '@xmob/core': ^0.1.6
+      '@xmob/core': ^0.1.8
       vite: ^6 || ^7 || ^8
 
   abbrev@4.0.0:
@@ -4584,19 +4584,19 @@ snapshots:
 
   '@xmldom/xmldom@0.8.13': {}
 
-  '@xmob/core@0.1.6': {}
+  '@xmob/core@0.1.8': {}
 
-  '@xmob/solid@0.1.5(@xmob/core@0.1.6)(solid-js@1.9.21)':
+  '@xmob/solid@0.1.6(@xmob/core@0.1.8)(solid-js@1.9.21)':
     dependencies:
-      '@xmob/core': 0.1.6
+      '@xmob/core': 0.1.8
       solid-js: 1.9.21
 
-  '@xmob/vite-plugin@0.1.5(@xmob/core@0.1.6)(vite@7.3.5(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0))':
+  '@xmob/vite-plugin@0.1.7(@xmob/core@0.1.8)(vite@7.3.5(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0))':
     dependencies:
       '@babel/parser': 7.29.21
       '@babel/traverse': 7.29.20
       '@babel/types': 7.29.20
-      '@xmob/core': 0.1.6
+      '@xmob/core': 0.1.8
       magic-string: 0.30.21
       tinyglobby: 0.2.17
       vite: 7.3.5(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)
