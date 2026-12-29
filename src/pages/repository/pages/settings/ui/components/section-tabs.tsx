@@ -1,5 +1,6 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
+import { ResourceManagement } from '@/features/resource-management/ui';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { Bell, Clock, ShieldCheck } from '@/shared/lib/solid/icons';
@@ -42,6 +43,11 @@ export const SectionTabs = () => {
           </button>
         )}
       </For>
+      {model.projectId && (
+        <ResourceManagement
+          subject={{ kind: 'projects', id: model.projectId }}
+        />
+      )}
     </nav>
   );
 };

@@ -1,6 +1,7 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import type { JSX } from 'solid-js';
 import type { GroupContents } from '@/shared/api/gitlab/endpoints/groups/get-group-overview';
+import { visibleProject } from '@/shared/lib/gitlab/projects/visibility';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { GroupPageVM } from '../../model/vm';
@@ -21,7 +22,7 @@ export function GroupTree(props: { contents: GroupContents; depth?: number }) {
       {props.contents.subgroups.map((group) => (
         <GroupTreeBranch group={group} depth={props.depth ?? 0} />
       ))}
-      {props.contents.projects.map((project) => (
+      {props.contents.projects.filter(visibleProject).map((project) => (
         <li class="group-tree-row">
           <div class="group-tree-name">
             <span class="group-tree-toggle-spacer" aria-hidden="true" />

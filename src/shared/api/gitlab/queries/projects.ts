@@ -2,6 +2,7 @@ import type {
   GitLabProjectDC,
   GitLabProjectReadmeDC,
 } from '@/shared/api/gitlab/data-contracts';
+import { archiveFilter } from '@/shared/lib/gitlab/projects/visibility';
 import type {
   FetchQueryParams,
   MaybeFalsy,
@@ -96,6 +97,7 @@ export const createProjectPaletteQuery = withProjectCache(
   defineGitlabQuery<GitLabProjectDC[], { term: string }>(({ term }) => ({
     path: '/projects',
     query: {
+      ...archiveFilter(),
       per_page: 8,
       simple: true,
       order_by: 'last_activity_at',
@@ -122,6 +124,7 @@ const buildProjectListParams = ({
   'path' | 'query'
 > | null => {
   const query = {
+    ...(tab === 'inactive' ? {} : archiveFilter()),
     order_by: 'last_activity_at',
     sort: 'desc',
     per_page: perPage,

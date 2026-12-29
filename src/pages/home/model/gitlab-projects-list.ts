@@ -5,6 +5,7 @@ import {
   createAccountProjectCountQuery,
   createAccountProjectsQuery,
 } from '@/shared/api/gitlab/queries/projects';
+import { visibleProject } from '@/shared/lib/gitlab/projects/visibility';
 import { t } from '@/shared/lib/i18n';
 import {
   isReadUnavailable,
@@ -72,6 +73,7 @@ export class GitlabProjectsList {
   get projects(): GitlabProjectInfo[] {
     return (this.projectsQuery.data?.pages ?? [])
       .flatMap((page) => page.items)
+      .filter((data) => this.activeTab === 'inactive' || visibleProject(data))
       .map((data) => new GitlabProjectInfo(data));
   }
 

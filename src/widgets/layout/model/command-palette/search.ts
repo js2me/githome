@@ -5,6 +5,7 @@ import { createMergeRequestPaletteQuery } from '@/shared/api/gitlab/queries/merg
 import { createProjectPaletteQuery } from '@/shared/api/gitlab/queries/projects';
 import { parseMergeRequestLocation } from '@/shared/lib/gitlab/links/merge-request';
 import { matchGitlabProject } from '@/shared/lib/gitlab/links/project';
+import { visibleProject } from '@/shared/lib/gitlab/projects/visibility';
 
 export const parsePaletteIid = (term: string) =>
   /^!?([1-9]\d*)$/.exec(term)?.[1];
@@ -97,6 +98,7 @@ export class CommandPaletteSearch {
         (value) => value.toLowerCase() === term.toLowerCase(),
       );
     return (this.projectQuery.data ?? [])
+      .filter(visibleProject)
       .filter(
         (project) =>
           !term ||

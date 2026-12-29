@@ -193,9 +193,9 @@ async function checkScheduledPlay(page, button, check) {
       return page.$eval(selector + ' path:last-of-type', hand => getComputedStyle(hand).animationName);
     };
     const initial = await waitForClock(false);
-    await page.click(button + '[aria-pressed]');
+    await page.locator(button + '[aria-pressed]:not(:disabled)').setTimeout(5000).click();
     const queued = await waitForClock(true);
-    await page.click(button + '[aria-pressed]');
+    await page.locator(button + '[aria-pressed]:not(:disabled)').setTimeout(5000).click();
     const cancelled = await waitForClock(false);
     check('the clock spins while a job is queued and stops when the same button cancels it',
       initial === 'none' && queued === 'spin' && cancelled === 'none');

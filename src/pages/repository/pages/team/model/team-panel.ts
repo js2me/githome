@@ -113,7 +113,8 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
       filter === 'invitation'
         ? [data?.invitations.error]
         : [
-            data?.project.error,
+            data?.project?.error,
+            data?.userError,
             data?.direct.error,
             filter !== 'direct' ? data?.effective.error : null,
           ];
@@ -121,7 +122,7 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
   }
 
   @computed get upstreamLink() {
-    const projectPath = this.data?.project.data?.path_with_namespace;
+    const projectPath = this.data?.project?.data?.path_with_namespace;
     if (!projectPath) return null;
     const base = normalizeGitlabBaseUrl(
       this.payload.scope.connection.gitlabUrl,
@@ -155,7 +156,11 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
     this.closeDialog();
     this.message = message;
     if (message === 'team.invitationSent') this.setFilter('invitation');
-    else if (message === 'team.memberAdded') this.setFilter('all');
+    else if (
+      message === 'team.memberAdded' ||
+      message === 'management.memberAdded'
+    )
+      this.setFilter('all');
     void this.reload();
   }
 }

@@ -28,6 +28,7 @@ import {
   FilesPageQuerySync,
   type FilesQueryData,
 } from './files-page-query-sync';
+import { RepositoryOperations } from './remote/operations';
 import { RepositoryCommitsModel } from './repository-commits';
 import { RepositoryTreeModel } from './repository-tree';
 import { MrSourceComments } from './review/mr-source-comments';
@@ -41,6 +42,7 @@ export class FilesPageVM extends WorkspaceVM<
   FilesPagePayload,
   RepositoryPageVM
 > {
+  readonly operations = new RepositoryOperations(this);
   treeModel;
   commitsModel;
   fileContentQuery;
@@ -129,6 +131,7 @@ export class FilesPageVM extends WorkspaceVM<
     reaction(
       () => [this.source, this.ref, this.selectedFilePath],
       () => {
+        this.operations.reset();
         this.clipboard.reset();
         this.linkClipboard.reset();
         this.showMarkdownSource = false;
@@ -225,6 +228,7 @@ export class FilesPageVM extends WorkspaceVM<
   }
 
   didUnmount() {
+    this.operations.reset();
     cancelAnimationFrame(this.linkedLineFrame);
     cancelAnimationFrame(this.mobilePaneFrame);
     if (this.imageUrl) URL.revokeObjectURL(this.imageUrl);

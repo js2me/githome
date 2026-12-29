@@ -9,7 +9,7 @@ import type {
   GitLabProjectDC,
   GitLabUserDC,
 } from '@/shared/api/gitlab/data-contracts';
-import { getProjectMembers } from '@/shared/api/gitlab/endpoints/members/members';
+import { getMembers } from '@/shared/api/gitlab/endpoints/members/members';
 import { getProject } from '@/shared/api/gitlab/endpoints/projects/get-project';
 import {
   type Access,
@@ -180,9 +180,9 @@ export class SettingsVM extends VM<{ scope: Scope }, RepositoryPageVM> {
     if (!this.canEdit || rule?.inherited) return;
     return this.request(async () => {
       const { connection, projectId } = this.payload.scope;
-      const members = await getProjectMembers(
+      const members = await getMembers(
         connection,
-        projectId,
+        { projectId },
         false,
         this.unmountSignal,
       );

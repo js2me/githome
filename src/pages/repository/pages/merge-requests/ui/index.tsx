@@ -1,5 +1,6 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { For, Show } from 'solid-js';
+import { createSignal, For, Show } from 'solid-js';
+import { ManageMergeRequest } from '@/features/manage-merge-request/ui';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
@@ -13,6 +14,12 @@ import { MergeRequestListRows } from './components/merge-request-list';
 export const MergeRequestsPage = withViewModel(
   MergeRequestsPageVM,
   ({ model }) => {
+    const [creating, setCreating] = createSignal(false);
+    const scope = () => {
+      const project = model.selectedProject;
+      const connection = model.globals.stores.settings.activeConnection;
+      return project && connection ? { project, connection } : null;
+    };
     return (
       <Show when={model.mrList} keyed>
         {(mrList) => {
@@ -86,7 +93,28 @@ export const MergeRequestsPage = withViewModel(
                       )}
                     </For>
                   </div>
-                  <div class="flex w-full flex-col items-start gap-2 sm:w-auto sm:flex-row">
+                  <div class="flex w-full flex-col items-start gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+                    <Show when={scope()}>
+                      {(context) => (
+                        <>
+                          <button
+                            class="glass-control h-10 shrink-0 rounded-lg px-3 font-semibold text-[var(--glass-accent)] text-sm"
+                            type="button"
+                            onClick={() => setCreating(true)}
+                          >
+                            {t('mrManage.create')}
+                          </button>
+                          <Show when={creating()}>
+                            <ManageMergeRequest
+                              action="create"
+                              connection={context().connection}
+                              project={context().project}
+                              onClose={() => setCreating(false)}
+                            />
+                          </Show>
+                        </>
+                      )}
+                    </Show>
                     <form
                       role="search"
                       class="relative flex w-full items-center sm:w-72"

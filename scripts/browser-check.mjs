@@ -69,6 +69,7 @@ import { checkFilesCommits, commitPage } from './browser/files/check-commits.mjs
 import { checkFileFind } from './browser/files/check-find.mjs';
 import { checkFileMermaid, mermaidFilePath, mermaidGitLabHtml, mermaidMarkdown } from './browser/files/check-mermaid.mjs';
 import { checkRepositoryPalette } from './browser/files/check-palette.mjs';
+import { checkRemoteFiles } from './browser/files/check-remote.mjs';
 import { checkFilesTree } from './browser/files/check-tree.mjs';
 import { checkGroupTreeColumns } from './browser/group/check-tree-columns.mjs';
 import { checkGroupTreeKeyboard } from './browser/group/check-tree-keyboard.mjs';
@@ -1610,6 +1611,7 @@ if (filesOnly) {
     await page.waitForFunction(() => document.getElementById('start')?.getBoundingClientRect().top >= 0,
       { timeout: 5000 });
     check('Local heading links scroll within the Markdown file', true);
+    await checkRemoteFiles({ page, check });
     await checkFileMermaid({ page, base: BASE, check, useMarkdownFallback: value => { markdownFallback = value; } });
     await checkFilesTree({ page, base: BASE, check, filePath: tsxChange.new_path });
     await checkRepositoryPalette({ page, base: BASE, check, filePath: tsxChange.new_path });

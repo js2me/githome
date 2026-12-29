@@ -11,6 +11,7 @@ import {
   type GitLabProjectDC,
   gitlabApi,
 } from '@/shared/api/gitlab';
+import { gitlabDelete } from '@/shared/api/gitlab/client';
 import { createConnectionProfileQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import {
   createPipelineMergeRequestDetailsQuery,
@@ -32,7 +33,7 @@ export interface PipelineListParams {
   canManagePipelines: () => boolean;
 }
 
-export type PipelineAction = 'cancel' | 'retry';
+export type PipelineAction = 'cancel' | 'retry' | 'delete';
 
 const parsePipelineVariables = (input: string): GitLabPipelineVariableDC[] =>
   input
@@ -302,6 +303,21 @@ export class PipelineList {
       : this.pipelineUsersQuery.data?.[pipeline.id];
   }
 
+  canDeleteRun(pipeline: GitLabPipelineDC) {
+    const project = this.params.project();
+    const permissions = project?.permissions;
+    return (
+      project?.id === pipeline.project_id &&
+      project.id === this.params.projectId() &&
+      Number.isSafeInteger(pipeline.id) &&
+      pipeline.id > 0 &&
+      Math.max(
+        permissions?.project_access?.access_level ?? 0,
+        permissions?.group_access?.access_level ?? 0,
+      ) >= 40
+    );
+  }
+
   isPipelineCancelable(pipeline: GitLabPipelineDC) {
     return this.params.canManagePipelines() && canCancelStatus(pipeline.status);
   }
@@ -422,10 +438,20 @@ export class PipelineList {
       return;
     }
 
+    if (actionType === 'delete' && !this.canDeleteRun(pipeline)) return;
     this.busyPipelineId = pipeline.id;
     this.actionErrorValue = null;
 
     try {
+      if (actionType === 'delete') {
+        await gitlabDelete(
+          connection,
+          `/projects/${projectId}/pipelines/${pipeline.id}`,
+          this.params.abortSignal,
+        );
+        await this.pipelinesQuery.refetch();
+        return true;
+      }
       if (actionType === 'cancel') {
         await gitlabApi.cancelPipeline(
           connection,

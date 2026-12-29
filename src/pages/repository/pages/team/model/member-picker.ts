@@ -14,6 +14,7 @@ import { VM } from '@/shared/lib/view-models/vm';
 
 type Mode = 'user' | 'email';
 interface PickerProps {
+  group: boolean;
   connection: GitLabConnection;
   excluded: number[];
   disabled: boolean;

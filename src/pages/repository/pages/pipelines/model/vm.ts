@@ -244,6 +244,18 @@ export class PipelinesPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   }
 
   @actionBound
+  async deletePipeline(run: GitLabPipelineDC) {
+    if (this.selectedPipeline?.id !== run.id) return;
+    const scope = this.jobScope(run);
+    if (
+      (await this.pipelineList.runPipelineAction(run, 'delete')) &&
+      scope === this.jobScope(run) &&
+      this.selectedPipeline?.id === run.id
+    )
+      this.closeDetails();
+  }
+
+  @actionBound
   async runPipeline(run: GitLabPipelineDC, action: 'retry' | 'cancel') {
     await this.pipelineList.runPipelineAction(run, action);
     if (this.selectedPipeline?.id !== run.id) return;

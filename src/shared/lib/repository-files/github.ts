@@ -60,7 +60,7 @@ export function githubFilesSource(
       do {
         visited.add(cursor);
         const page = await github.listBranches(repository, cursor, signal);
-        branches.push(...page.items);
+        branches.push(...page.items.map(({ name }) => ({ name })));
         cursor = page.nextCursor;
       } while (cursor && !visited.has(cursor));
 

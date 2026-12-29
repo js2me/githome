@@ -1,0 +1,97 @@
+import { getProject } from '@/shared/api/gitlab/endpoints/projects/get-project';
+import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
+import { parseLocalRemote } from '@/shared/lib/local-copies/remote';
+import type {
+  LocalCheckout,
+  LocalRemote,
+} from '@/shared/lib/local-copies/types';
+import { processCopies } from './overview';
+
+export interface Match {
+  id: string;
+  path: string;
+  project?: { id: number; path: string };
+}
+
+export function projectCandidate(checkout: LocalCheckout, gitlabUrl: string) {
+  const base = new URL(normalizeGitlabBaseUrl(gitlabUrl));
+  const preferred =
+    checkout.tracking?.remote ??
+    (checkout.remotes.some((remote) => remote.name === 'origin')
+      ? 'origin'
+      : checkout.remotes[0]?.name);
+  const remotes = checkout.remotes.filter(
+    (remote) => remote.name === preferred,
+  );
+  if (
+    remotes.length !== 1 ||
+    (!checkout.tracking &&
+      preferred !== 'origin' &&
+      checkout.remotes.length !== 1)
+  )
+    return;
+  const remote = remotes[0];
+  let path = remote.path;
+  if (remote.transport === 'web') {
+    if (remote.origin !== base.origin) return;
+    const prefix = base.pathname.slice(1).replace(/\/+$/, '');
+    if (prefix && !path.startsWith(`${prefix}/`)) return;
+    if (prefix) path = path.slice(prefix.length + 1);
+  } else if (remote.host !== base.hostname) return;
+  if (
+    !/^[\w.-]+(?:\/[\w.-]+)+$/.test(path) ||
+    path.split('/').some((part) => part === '.' || part === '..')
+  )
+    return;
+  return { remote, path };
+}
+
+function matchesSsh(remote: LocalRemote, url?: string) {
+  const advertised = parseLocalRemote('', url ?? '');
+  return (
+    advertised?.transport === 'ssh' &&
+    advertised.host === remote.host &&
+    advertised.path === remote.path &&
+    advertised.port === remote.port
+  );
+}
+
+export async function matchCopies(
+  checkouts: LocalCheckout[],
+  connection: GitLabConnection,
+  signal: AbortSignal,
+) {
+  const matches: Match[] = [];
+  await processCopies(
+    checkouts,
+    async (checkout) => {
+      const { entry } = checkout;
+      if (entry.connectionId !== connection.id) return;
+      const match: Match = { id: entry.id, path: entry.path };
+      matches.push(match);
+      const candidate = projectCandidate(checkout, connection.gitlabUrl);
+      if (!candidate) return;
+      try {
+        const project = await getProject(connection, candidate.path, signal);
+        if (
+          project.path_with_namespace !== candidate.path ||
+          !Number.isSafeInteger(project.id) ||
+          project.id <= 0
+        )
+          return;
+        if (
+          candidate.remote.transport === 'ssh' &&
+          !matchesSsh(candidate.remote, project.ssh_url_to_repo)
+        )
+          return;
+        match.project = { id: project.id, path: project.path_with_namespace };
+      } catch {
+        signal.throwIfAborted();
+      }
+    },
+    signal,
+  );
+  signal.throwIfAborted();
+  return matches;
+}

@@ -11,7 +11,9 @@ export const MemberPicker = withPropsViewModel(MemberPickerVM, (props) => {
   const model = props.model;
   return (
     <fieldset disabled={props.disabled} class="grid gap-2">
-      <legend class="mb-2 font-medium">{t('team.inviteToProject')}</legend>
+      <legend class="mb-2 font-medium">
+        {t(props.group ? 'management.inviteGroup' : 'team.inviteToProject')}
+      </legend>
       <div class="mb-1 flex flex-wrap gap-x-4 gap-y-2">
         <For each={inviteModes}>
           {(option) => (

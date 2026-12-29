@@ -24,13 +24,20 @@ export interface RepositoryContentMatch extends RepositoryPathMatch {
   startline?: number;
 }
 
+export interface RepositoryBranch {
+  name: string;
+  default?: boolean;
+  merged?: boolean;
+  protected?: boolean;
+  can_push?: boolean;
+  commit?: RepositoryCommit;
+}
+
 export interface RepositoryFilesSource {
   key: QueryKey;
   loadDefaultBranch?(signal: AbortSignal): Promise<string>;
   contentSearchUsesDefaultBranch?: boolean;
-  loadBranches(
-    signal: AbortSignal,
-  ): Promise<{ name: string; default?: boolean }[]>;
+  loadBranches(signal: AbortSignal): Promise<RepositoryBranch[]>;
   loadCommits(
     ref: string,
     cursor: string | undefined,

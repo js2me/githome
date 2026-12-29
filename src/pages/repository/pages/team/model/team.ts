@@ -3,13 +3,12 @@ import type {
   ProjectInvitation,
   ProjectMember,
 } from '@/shared/api/gitlab/endpoints/members/contracts';
+import type { MembershipScope } from '@/shared/api/gitlab/endpoints/members/members';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-
-export interface TeamScope {
+export type TeamScope = MembershipScope & {
   connection: GitLabConnection;
-  projectId: number;
-}
+};
 
 export type TeamEntry =
   | { kind: 'direct'; member: ProjectMember }

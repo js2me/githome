@@ -1,6 +1,6 @@
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import { gitlabFetch } from '../../client';
 import type { GitLabRepositoryTreeItemDC } from '../../data-contracts';
+import { fetchPaginatedItemsByKey } from '../../fetch-paginated-items';
 
 export const getRepositoryTree = async (
   connection: GitLabConnection,
@@ -9,25 +9,15 @@ export const getRepositoryTree = async (
   path?: string,
   signal?: AbortSignal,
   options?: { recursive?: boolean },
-): Promise<GitLabRepositoryTreeItemDC[]> => {
-  const query = new URLSearchParams({
-    ref,
-    per_page: '100',
-  });
-
-  if (path) {
-    query.set('path', path);
-  }
-
-  if (options?.recursive) {
-    query.set('recursive', 'true');
-  }
-
-  const response = await gitlabFetch(
+): Promise<GitLabRepositoryTreeItemDC[]> =>
+  fetchPaginatedItemsByKey<GitLabRepositoryTreeItemDC>(
+    (item) => item.path,
     connection,
-    `/projects/${projectId}/repository/tree?${query}`,
+    `/projects/${projectId}/repository/tree`,
+    {
+      ref,
+      ...(path && { path }),
+      ...(options?.recursive && { recursive: true }),
+    },
     signal,
   );
-
-  return (await response.json()) as GitLabRepositoryTreeItemDC[];
-};

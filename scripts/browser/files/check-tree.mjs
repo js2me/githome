@@ -107,7 +107,9 @@ export async function checkFilesTree({ page, base, check, filePath }) {
     await page.evaluate(() => { delete window.copiedFilePath; });
     await page.click(copyMenu);
     check('Files copy menu no longer includes a link action',
-      await page.$$eval(openMenu + ' button', buttons => buttons.length === 3));
+      await page.$$eval(openMenu + ' button', buttons =>
+        buttons.every(button => !button.textContent.toLowerCase().includes('ссылк')) &&
+        buttons.some(button => button.textContent.includes('История файла'))));
     await page.click(fileHeader + ' details button::-p-text(копировать путь)');
     await page.waitForFunction(() => typeof window.copiedFilePath === 'string');
     check('Files copy menu copies the full path',

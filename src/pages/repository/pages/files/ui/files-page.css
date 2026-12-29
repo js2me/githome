@@ -25,3 +25,9 @@
     inset-inline-end: 0.5rem;
   }
 }
+
+.repository-file-select ul[data-select-popup] {
+  max-height: 60dvh;
+  overflow-y: auto;
+  margin-top: 0;
+}

@@ -28,6 +28,11 @@ export class LocalCopyStore {
     }
   }
 
+  entriesFor(connectionId: string) {
+    if (this.loadError) throw new LocalCopyError('storageFailed');
+    return this.entries.filter(entry => entry.connectionId === connectionId);
+  }
+
   list(scope: LocalCopyScope) {
     if (this.loadError) throw new LocalCopyError('storageFailed');
     return this.entries.filter(

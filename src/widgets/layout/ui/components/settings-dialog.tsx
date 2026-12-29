@@ -6,6 +6,10 @@ import {
   codeFontSizes,
   codeSyntaxThemeSettings,
 } from '@/shared/lib/code-view-preferences';
+import {
+  setShowArchivedProjects,
+  showArchivedProjects,
+} from '@/shared/lib/gitlab/projects/visibility';
 import { getLanguage, languages, setLanguage, t } from '@/shared/lib/i18n';
 import {
   Bell,
@@ -185,6 +189,16 @@ export const SettingsDialog = () => {
                         )}
                       </For>
                     </select>
+                  </label>
+                  <label class="glass-panel mb-6 flex items-center justify-between gap-3 rounded-xl px-4 py-3 font-semibold text-sm">
+                    {t('settings.showArchivedProjects')}
+                    <input
+                      type="checkbox"
+                      checked={showArchivedProjects()}
+                      onChange={(event) =>
+                        setShowArchivedProjects(event.currentTarget.checked)
+                      }
+                    />
                   </label>
                   {model.appSettings.mobileSidebarSide && (
                     <div class="glass-panel mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 font-semibold text-sm">

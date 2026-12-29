@@ -10,11 +10,11 @@ import type {
   MemberAccess,
 } from '@/shared/api/gitlab/endpoints/members/contracts';
 import {
-  inviteProjectMember,
-  removeProjectMember,
-  revokeProjectInvitation,
-  updateProjectInvitation,
-  updateProjectMember,
+  inviteMember,
+  removeMember,
+  revokeInvitation,
+  updateInvitation,
+  updateMember,
 } from '@/shared/api/gitlab/endpoints/members/members';
 import type { MessageKey } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
@@ -53,9 +53,11 @@ export class MemberDialogVM extends VM<DialogProps> {
   @observable accessor pending = false;
 
   @computed get roles() {
-    const roles = assignableRoles.filter(
-      (level) => level <= this.payload.access,
-    );
+    const options =
+      'groupId' in this.payload.scope
+        ? [5, ...assignableRoles]
+        : assignableRoles;
+    const roles = options.filter((level) => level <= this.payload.access);
     return roles.includes(this.role) ? roles : [this.role, ...roles];
   }
 
@@ -103,37 +105,42 @@ export class MemberDialogVM extends VM<DialogProps> {
   }
 
   private async mutate(signal: AbortSignal): Promise<MessageKey | undefined> {
-    const { connection, projectId } = this.payload.scope;
+    const { scope } = this.payload;
+    const { connection } = scope;
     const { entry, target } = this;
     const grant: MemberAccess = {
       access_level: this.role,
       expires_at: this.expiration || null,
     };
     if (!entry && target) {
-      const result = await inviteProjectMember(
+      const result = await inviteMember(
         connection,
-        projectId,
+        scope,
         target,
         grant,
         signal,
       );
       if (result === 'queued') return 'team.approvalQueued';
-      return 'email' in target ? 'team.invitationSent' : 'team.memberAdded';
+      return 'email' in target
+        ? 'team.invitationSent'
+        : 'groupId' in scope
+          ? 'management.memberAdded'
+          : 'team.memberAdded';
     }
     if (entry?.kind === 'direct') {
       if (this.removal) {
-        await removeProjectMember(
+        await removeMember(
           connection,
-          projectId,
+          scope,
           entry.member.id,
           this.unassign,
           signal,
         );
         return 'team.memberRemoved';
       }
-      const result = await updateProjectMember(
+      const result = await updateMember(
         connection,
-        projectId,
+        scope,
         entry.member.id,
         grant,
         signal,
@@ -143,16 +150,10 @@ export class MemberDialogVM extends VM<DialogProps> {
     if (entry?.kind === 'invitation') {
       const email = entry.invitation.invite_email;
       if (this.removal) {
-        await revokeProjectInvitation(connection, projectId, email, signal);
+        await revokeInvitation(connection, scope, email, signal);
         return 'team.invitationRevoked';
       }
-      await updateProjectInvitation(
-        connection,
-        projectId,
-        email,
-        grant,
-        signal,
-      );
+      await updateInvitation(connection, scope, email, grant, signal);
       return 'team.accessUpdated';
     }
   }

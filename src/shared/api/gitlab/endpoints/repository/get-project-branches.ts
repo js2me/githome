@@ -1,21 +1,16 @@
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import { gitlabFetch } from '../../client';
 import type { GitLabBranchDC } from '../../data-contracts';
+import { fetchPaginatedItemsByKey } from '../../fetch-paginated-items';
 
 export const getProjectBranches = async (
   connection: GitLabConnection,
   projectId: number,
   signal?: AbortSignal,
-): Promise<GitLabBranchDC[]> => {
-  const params = new URLSearchParams({
-    per_page: '100',
-  });
-
-  const response = await gitlabFetch(
+): Promise<GitLabBranchDC[]> =>
+  fetchPaginatedItemsByKey<GitLabBranchDC>(
+    (item) => item.name,
     connection,
-    `/projects/${projectId}/repository/branches?${params}`,
+    `/projects/${projectId}/repository/branches`,
+    {},
     signal,
   );
-
-  return (await response.json()) as GitLabBranchDC[];
-};

@@ -40,7 +40,7 @@ export const MemberDialog = withPropsViewModel(MemberDialogVM, (props) => {
                 },
               )}
             </p>
-            {!model.invitation && (
+            {!model.invitation && 'projectId' in props.scope && (
               <label class="flex items-start gap-2">
                 <input
                   type="checkbox"
@@ -58,6 +58,7 @@ export const MemberDialog = withPropsViewModel(MemberDialogVM, (props) => {
           <>
             {!model.entry ? (
               <MemberPicker
+                group={'groupId' in props.scope}
                 connection={props.scope.connection}
                 excluded={props.excluded}
                 disabled={model.pending}

@@ -1,6 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { createUniqueId } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { visibleProject } from '@/shared/lib/gitlab/projects/visibility';
 import { t } from '@/shared/lib/i18n';
 import { ChevronRight, Folder, FolderOpen } from '@/shared/lib/solid/icons';
 import { Link } from '@/shared/ui/route-link/ui';
@@ -68,7 +69,7 @@ export const GroupTreeBranch = withPropsViewModel(
               </div>
             ) : model.contents.data &&
               (model.contents.data.subgroups.length ||
-                model.contents.data.projects.length) ? (
+                model.contents.data.projects.some(visibleProject)) ? (
               <GroupTree
                 contents={model.contents.data}
                 depth={model.payload.depth + 1}

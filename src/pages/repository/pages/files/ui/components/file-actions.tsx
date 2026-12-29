@@ -12,6 +12,7 @@ import { CopyNameIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-name
 import { CopyPathIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-path-icon';
 import type { SelectOption } from '@/shared/ui/select/model/vm';
 import { Select } from '@/shared/ui/select/ui';
+import { fileModes, readModes } from '../../model/remote/operations';
 import { FilesPageVM } from '../../model/vm';
 export const FileActions = (props: { canToggleSource: boolean }) => {
   const model = useViewModel(FilesPageVM);
@@ -47,9 +48,7 @@ export const FileActions = (props: { canToggleSource: boolean }) => {
     copy('diff.copyName', <CopyNameIcon />, () => model.selectedFileName),
     copy('diff.copyContents', <CopyContentIcon />, fileContent),
   ];
-  const providerUrl = createMemo(() =>
-    model.provider === 'gitlab' ? undefined : model.fileUrl(),
-  );
+  const providerUrl = createMemo(() => model.fileUrl());
   const providerAction: SelectOption = {
     id: 'open-on-provider',
     get label() {
@@ -90,6 +89,18 @@ export const FileActions = (props: { canToggleSource: boolean }) => {
         menuLabel={t('files.fileActions')}
         options={[
           ...copyActions,
+          ...(model.connection
+            ? [
+                ...readModes,
+                ...(model.operations.canWrite ? fileModes : []),
+              ].map((mode) => ({
+                id: mode,
+                label: t(`files.${mode}`),
+                separatorBefore:
+                  mode === 'history' || mode === 'edit' || mode === 'delete',
+                onSelect: () => model.operations.open(mode),
+              }))
+            : []),
           ...(providerUrl() ? [providerAction] : []),
           ...(props.canToggleSource ? [sourceAction] : []),
         ]}

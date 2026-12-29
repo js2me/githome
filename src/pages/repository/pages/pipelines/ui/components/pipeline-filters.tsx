@@ -1,8 +1,11 @@
-import { For } from 'solid-js';
+import { useViewModel } from 'mobx-view-model-solid';
+import { For, Show } from 'solid-js';
 import { pipelineStatusLabel } from '@/entities/gitlab-pipelines/ui';
+import { PipelineSchedules } from '@/features/pipeline-schedules/ui';
 import { t } from '@/shared/lib/i18n';
 import { Magnifier, Play, Xmark } from '@/shared/lib/solid/icons';
 import type { PipelineList } from '../../model/pipeline-list';
+import { PipelinesPageVM } from '../../model/vm';
 import { PipelineRefInput } from './pipeline-ref-input';
 import {
   control,
@@ -26,6 +29,9 @@ const filterStatuses = [
   'canceling',
 ];
 export const PipelineFilters = (props: { list: PipelineList }) => {
+  const model = useViewModel(PipelinesPageVM);
+  const project = () => model.parentViewModel.project;
+  const connection = () => model.globals.stores.settings.activeConnection;
   return (
     <div class="pipeline-toolbar">
       <label class="grid min-w-0 gap-1.5 font-semibold text-fg-muted text-xs">
@@ -110,6 +116,25 @@ export const PipelineFilters = (props: { list: PipelineList }) => {
           />
           {t('pipelines.onlyMine')}
         </label>
+        <Show
+          when={
+            project() &&
+            connection() &&
+            JSON.stringify([
+              project()?.id,
+              connection()?.id,
+              connection()?.credentialsRevision,
+            ])
+          }
+          keyed
+        >
+          <PipelineSchedules
+            connection={connection()!}
+            projectId={project()!.id}
+            defaultBranch={project()!.default_branch ?? ''}
+            refresh={props.list.refresh}
+          />
+        </Show>
         <div class="flex min-w-0 max-w-full gap-2">
           <button
             type="button"

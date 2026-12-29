@@ -1,0 +1,98 @@
+import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import type { FileEdit, Snapshot } from './repository';
+
+export type EditMode =
+  | 'create'
+  | 'upload'
+  | 'edit'
+  | 'replace'
+  | 'move'
+  | 'delete'
+  | 'chmod'
+  | 'directory';
+
+export function decodeContent(content: string) {
+  try {
+    const bytes = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
+    if (bytes.includes(0)) return null;
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+      bytes,
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function encodeUpload(file: Blob) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(binary);
+}
+
+export function fileAction(
+  mode: EditMode,
+  previousPath: string,
+  path: string,
+  content: string,
+  snapshot?: Snapshot,
+): FileEdit {
+  if (
+    !path ||
+    path
+      .split('/')
+      .some(
+        (part) =>
+          !part ||
+          part === '.' ||
+          part === '..' ||
+          part.toLowerCase() === '.git',
+      )
+  )
+    throw new LocalizedError('files.invalidPath');
+  if (mode === 'directory')
+    return { action: 'create', file_path: `${path}/.gitkeep`, content: '' };
+  if (mode === 'create' || mode === 'upload')
+    return {
+      action: 'create',
+      file_path: path,
+      content,
+      ...(mode === 'upload' && { encoding: 'base64' as const }),
+    };
+  if (!snapshot?.last_commit_id)
+    throw new LocalizedError('files.couldNotLoadTheFileContents');
+  const revision = {
+    file_path: previousPath,
+    last_commit_id: snapshot.last_commit_id,
+  };
+  switch (mode) {
+    case 'move':
+      return {
+        action: 'move',
+        previous_path: previousPath,
+        file_path: path,
+        last_commit_id: snapshot.last_commit_id,
+      };
+    case 'delete':
+      return { action: 'delete', ...revision };
+    case 'chmod':
+      return {
+        action: 'chmod',
+        file_path: previousPath,
+        execute_filemode: !snapshot.execute_filemode,
+      };
+    case 'replace':
+      return { action: 'update', ...revision, content, encoding: 'base64' };
+    case 'edit': {
+      const initial = decodeContent(snapshot.content);
+      if (initial === null) throw new LocalizedError('files.binary');
+      const normalized =
+        initial.includes('\r\n') &&
+        !initial.replaceAll('\r\n', '').includes('\n')
+          ? content.replace(/\r?\n/g, '\r\n')
+          : content;
+      return { action: 'update', ...revision, content: normalized };
+    }
+  }
+}

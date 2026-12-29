@@ -1,5 +1,5 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { createMemo, Show } from 'solid-js';
+import { createMemo, createSignal, Show } from 'solid-js';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { t } from '@/shared/lib/i18n';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
@@ -110,7 +110,41 @@ export const RunDetails = (props: RunProps) => {
       )}
     </>
   );
-  const actions = <RunAction run={props.run} />;
+  const [confirming, setConfirming] = createSignal(false);
+  const actions = (
+    <>
+      <RunAction run={props.run} />
+      {list.canDeleteRun(props.run) && (
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          {confirming() && (
+            <>
+              <span>
+                {t('pipelines.confirmDeleteRun', { id: props.run.id })}
+              </span>
+              <button
+                class="glass-control rounded-md px-2 py-1"
+                type="button"
+                onClick={() => setConfirming(false)}
+              >
+                {t('common.cancel')}
+              </button>
+            </>
+          )}
+          <button
+            class="glass-control rounded-md px-2 py-1 text-[var(--color-danger-fg)]"
+            type="button"
+            disabled={list.busyPipelineId !== null || list.jobRunner.hasPending}
+            onClick={() => {
+              if (confirming()) void model.deletePipeline(props.run);
+              setConfirming(!confirming());
+            }}
+          >
+            {t(confirming() ? 'sync.confirm' : 'pipelines.deleteRun')}
+          </button>
+        </div>
+      )}
+    </>
+  );
 
   return (
     <PipelineDetailsDialog

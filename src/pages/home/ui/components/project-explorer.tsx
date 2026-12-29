@@ -1,4 +1,7 @@
 import { useViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
+import { GitOverview } from '@/features/git-overview/ui';
+import { ResourceManagement } from '@/features/resource-management/ui';
 import { formatProjectCount } from '@/shared/lib/gitlab/format-project-count';
 import { t } from '@/shared/lib/i18n';
 import { CodePullRequest, Timeline } from '@/shared/lib/solid/icons';
@@ -11,6 +14,14 @@ export const ProjectExplorer = () => {
 
   return (
     <HomeProjectExplorer
+      headerAction={
+        <div class="flex flex-wrap items-center gap-1">
+          <Show when={model.connectionId} keyed>
+            <GitOverview />
+          </Show>
+          <ResourceManagement />
+        </div>
+      }
       title={t('home.projects')}
       categoryLabel={t('home.projectCategory')}
       category={model.gitlabProjectsList.activeTab}

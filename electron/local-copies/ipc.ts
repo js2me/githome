@@ -12,6 +12,9 @@ import { cloneRepository, resolveClone } from './clone/clone';
 import { CloneDirectory } from './clone/directory';
 import { listFiles, readWorkingFile, trackedOrUnignored } from './files';
 import { LocalCopyError } from './git';
+import type { GitOperation } from '../../src/shared/lib/local-copies/sync';
+import { CheckoutBatch } from './sync/batch';
+import { syncCheckout } from './sync/operations';
 import { LocalCopyStore } from './store';
 
 export function setupLocalCopies(
@@ -38,7 +41,23 @@ export function setupLocalCopies(
       choosingDirectory = false;
     }
   };
+  const batch = new CheckoutBatch(store);
   let choosing = false;
+  const pickCopies = async (connectionId: string) => {
+    const window = getWindow();
+    if (choosing || !window) return [];
+    choosing = true;
+    try {
+      return await batch.pick(connectionId, async () => {
+        const selection = await dialog.showOpenDialog(window, {
+          properties: ['openDirectory', 'multiSelections'],
+        });
+        return selection.canceled ? [] : selection.filePaths;
+      });
+    } finally {
+      choosing = false;
+    }
+  };
   const inspect = (id: string) => inspectCheckout(store.get(id));
   const rootOf = async (id: string) => {
     const { path } = store.get(id);
@@ -71,6 +90,11 @@ export function setupLocalCopies(
     }
   };
   const handlers = {
+    pickCopies,
+    registerCopy: (id: string, projectId: number, connectionId: string) =>
+      batch.register(id, projectId, connectionId),
+    entries: (connectionId: string) => store.entriesFor(connectionId),
+    sync: (id: string, operation: GitOperation) => syncCheckout(store.get(id), operation),
     choose,
     getCloneDirectory: () => directory.get(),
     chooseCloneDirectory: chooseDirectory,

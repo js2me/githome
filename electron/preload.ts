@@ -8,6 +8,11 @@ import type { DesktopNotifications } from "../src/shared/lib/notifications/contr
 import type { LocalCopiesApi } from "../src/shared/lib/local-copies/types";
 
 const localCopies: LocalCopiesApi = {
+  pickCopies: (connectionId) => ipcRenderer.invoke("local-copies:pickCopies", connectionId),
+  registerCopy: (id, projectId, connectionId) =>
+    ipcRenderer.invoke("local-copies:registerCopy", id, projectId, connectionId),
+  entries: (connectionId) => ipcRenderer.invoke("local-copies:entries", connectionId),
+  sync: (id, operation) => ipcRenderer.invoke("local-copies:sync", id, operation),
   choose: (scope) => ipcRenderer.invoke("local-copies:choose", scope),
   remember: (id) => ipcRenderer.invoke("local-copies:remember", id),
   forget: (id) => ipcRenderer.invoke("local-copies:forget", id),

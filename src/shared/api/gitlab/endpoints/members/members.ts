@@ -16,33 +16,39 @@ import type {
   ProjectMember,
 } from './contracts';
 
-const membersPath = (projectId: number) => `/projects/${projectId}/members`;
-const invitationsPath = (projectId: number) =>
-  `/projects/${projectId}/invitations`;
-const invitationPath = (projectId: number, email: string) =>
-  `${invitationsPath(projectId)}/${encodeURIComponent(email)}`;
+export type MembershipScope = { projectId: number } | { groupId: number };
+const resourcePath = (scope: MembershipScope) =>
+  'groupId' in scope
+    ? `/groups/${scope.groupId}`
+    : `/projects/${scope.projectId}`;
+const membersPath = (scope: MembershipScope) =>
+  `${resourcePath(scope)}/members`;
+const invitationsPath = (scope: MembershipScope) =>
+  `${resourcePath(scope)}/invitations`;
+const invitationPath = (scope: MembershipScope, email: string) =>
+  `${invitationsPath(scope)}/${encodeURIComponent(email)}`;
 
-export const getProjectMembers = (
+export const getMembers = (
   connection: GitLabConnection,
-  projectId: number,
+  scope: MembershipScope,
   direct: boolean,
   signal: AbortSignal,
 ) =>
   fetchPaginatedItems<ProjectMember>(
     connection,
-    `${membersPath(projectId)}${direct ? '' : '/all'}`,
+    `${membersPath(scope)}${direct ? '' : '/all'}`,
     {},
     signal,
   );
 
-export const getProjectInvitations = (
+export const getInvitations = (
   connection: GitLabConnection,
-  projectId: number,
+  scope: MembershipScope,
   signal: AbortSignal,
 ) =>
   fetchPaginatedItems<ProjectInvitation>(
     connection,
-    invitationsPath(projectId),
+    invitationsPath(scope),
     {},
     signal,
   );
@@ -57,9 +63,9 @@ export const findGitlabUsers = (
     signal,
   });
 
-export async function inviteProjectMember(
+export async function inviteMember(
   connection: GitLabConnection,
-  projectId: number,
+  scope: MembershipScope,
   target: InviteTarget,
   access: MemberAccess,
   signal: AbortSignal,
@@ -71,7 +77,7 @@ export async function inviteProjectMember(
     queued_users?: Record<string, string>;
   }>(
     connection,
-    invitationsPath(projectId),
+    invitationsPath(scope),
     {
       ...('user_id' in target ? { user_id: String(target.user_id) } : target),
       access_level: access.access_level,
@@ -92,30 +98,30 @@ export async function inviteProjectMember(
   return Object.keys(result.queued_users ?? {}).length ? 'queued' : 'success';
 }
 
-export const updateProjectMember = (
+export const updateMember = (
   connection: GitLabConnection,
-  projectId: number,
+  scope: MembershipScope,
   userId: number,
   access: MemberAccess,
   signal: AbortSignal,
 ) =>
   gitlabPut<{ id?: number }>(
     connection,
-    `${membersPath(projectId)}/${userId}`,
+    `${membersPath(scope)}/${userId}`,
     access,
     signal,
   );
 
-export const updateProjectInvitation = (
+export const updateInvitation = (
   connection: GitLabConnection,
-  projectId: number,
+  scope: MembershipScope,
   email: string,
   access: MemberAccess,
   signal: AbortSignal,
 ) =>
   gitlabPut<unknown>(
     connection,
-    invitationPath(projectId, email),
+    invitationPath(scope, email),
     {
       ...access,
       expires_at: access.expires_at ? `${access.expires_at}T00:00:00Z` : null,
@@ -123,24 +129,25 @@ export const updateProjectInvitation = (
     signal,
   );
 
-export const removeProjectMember = (
+export const removeMember = (
   connection: GitLabConnection,
-  projectId: number,
+  scope: MembershipScope,
   userId: number,
   unassign: boolean,
   signal: AbortSignal,
 ) =>
   gitlabDelete(
     connection,
-    buildGitlabPath(`${membersPath(projectId)}/${userId}`, {
+    buildGitlabPath(`${membersPath(scope)}/${userId}`, {
       unassign_issuables: unassign || undefined,
+      skip_subresources: 'groupId' in scope ? true : undefined,
     }),
     signal,
   );
 
-export const revokeProjectInvitation = (
+export const revokeInvitation = (
   connection: GitLabConnection,
-  projectId: number,
+  scope: MembershipScope,
   email: string,
   signal: AbortSignal,
-) => gitlabDelete(connection, invitationPath(projectId, email), signal);
+) => gitlabDelete(connection, invitationPath(scope, email), signal);

@@ -9,6 +9,7 @@ import type {
 export type GitLabVisibility = 'private' | 'internal' | 'public';
 
 export interface GitLabProjectDC {
+  archived?: boolean;
   shared_with_groups?: {
     group_id: number;
     group_name: string;
@@ -69,6 +70,8 @@ export interface GitLabMergeRequestDC extends GitLabMergeRequestStatus {
   merge_status?: string;
   merge_when_pipeline_succeeds?: boolean;
   merge_error?: string | null;
+  merge_commit_sha?: string | null;
+  squash_commit_sha?: string | null;
   user?: { can_merge?: boolean };
   reviewers?: GitLabUserDC[];
   has_conflicts?: boolean;
@@ -82,7 +85,20 @@ export interface GitLabMergeRequestDC extends GitLabMergeRequestStatus {
     username?: string;
     avatar_url?: string | null;
   };
-  assignees?: Array<{ name?: string }>;
+  assignees?: Array<{ id?: number; name?: string; username?: string }>;
+  subscribed?: boolean;
+  discussion_locked?: boolean | null;
+  milestone?: { id: number; title: string } | null;
+  force_remove_source_branch?: boolean;
+  squash?: boolean;
+  allow_collaboration?: boolean;
+  merge_after?: string | null;
+  lock_version?: number;
+  rebase_in_progress?: boolean;
+  time_stats?: {
+    human_time_estimate: string | null;
+    human_total_time_spent: string | null;
+  };
   diff_refs?: {
     base_sha?: string;
     head_sha?: string;
@@ -295,6 +311,8 @@ export interface GitLabProjectAnalyticsDC {
 }
 
 export interface GitLabBranchDC {
+  commit?: GitLabCommitDC;
+  can_push?: boolean;
   name: string;
   merged: boolean;
   protected: boolean;

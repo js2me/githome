@@ -59,7 +59,7 @@ export type LocalResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: LocalErrorCode };
 
-export interface LocalCopiesApi {
+export interface LocalCopiesApi extends Partial<import('./sync').LocalSyncApi> {
   choose(scope: LocalCopyScope): Promise<LocalResult<LocalCheckout | null>>;
   remember(id: string): Promise<LocalResult<LocalCopyEntry>>;
   forget(id: string): Promise<LocalResult<void>>;

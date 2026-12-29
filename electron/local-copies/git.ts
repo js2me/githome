@@ -23,7 +23,7 @@ const env = {
 export const git = async (
   cwd: string,
   args: string[],
-  options: { allowMissing?: boolean; maxBuffer?: number; overrides?: string[] } = {},
+  options: { timeout?: number; allowMissing?: boolean; maxBuffer?: number; overrides?: string[] } = {},
 ) => {
   try {
     const { stdout } = await exec(
@@ -43,7 +43,7 @@ export const git = async (
         cwd,
         env,
         encoding: 'utf8',
-        timeout: 10000,
+        timeout: options.timeout ?? 10000,
         maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
         windowsHide: true,
       },

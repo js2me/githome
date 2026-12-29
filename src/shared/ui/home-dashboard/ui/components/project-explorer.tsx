@@ -10,6 +10,7 @@ function countSuffix(count: string | number | null) {
 
 export const HomeProjectExplorer = <T extends string>(props: {
   title: string;
+  headerAction?: JSX.Element;
   categoryLabel: string;
   category: T;
   tabs: readonly { id: T; labelKey: MessageKey }[];
@@ -49,6 +50,7 @@ export const HomeProjectExplorer = <T extends string>(props: {
           <Folders className="size-4 text-fg-muted" aria-hidden="true" />
           {props.title}
         </h2>
+        {props.headerAction}
       </header>
       <div class="home-explorer-tools">
         <div class="relative">

@@ -1,6 +1,7 @@
 import { withViewModel } from 'mobx-view-model-solid';
 import { createMemo, lazy, Match, Show, Suspense, Switch } from 'solid-js';
 import { LocalCopies } from '@/features/local-copies/ui';
+import { ResourceManagement } from '@/features/resource-management/ui';
 import { t } from '@/shared/lib/i18n';
 import { localCopiesApi } from '@/shared/lib/local-copies/platform';
 import { BookOpen } from '@/shared/lib/solid/icons';
@@ -242,6 +243,11 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                         />
                       </Show>
                     )}
+                  <div class="flex justify-end">
+                    <ResourceManagement
+                      subject={{ kind: 'projects', id: model.project.id }}
+                    />
+                  </div>
                   <RecentActivity />
                 </div>
               </div>
