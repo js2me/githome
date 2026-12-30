@@ -76,7 +76,7 @@
     "@tanstack/query-core": "^5.101.0",
     "@tanstack/solid-virtual": "^3.14.4",
     "@typescript/typescript-wasip1-wasm": "7.1.2",
-    "@xmob/core": "^0.1.8",
+    "@xmob/core": "^0.1.9",
     "@xmob/solid": "^0.1.6",
     "diff": "^9.0.0",
     "dompurify": "3.5.0",
