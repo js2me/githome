@@ -4,6 +4,7 @@ import {
   parseWebUrl,
 } from '@/shared/lib/gitlab/links/gitlab-url';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { encodePath, validGitPath } from '../folders/path';
 import type { RemoteRepository } from '../repository';
 
 export interface LockTarget {
@@ -33,24 +34,6 @@ interface ProjectNode {
     pageInfo: { hasNextPage: boolean; endCursor?: string | null };
   };
 }
-
-export function validGitPath(path: string) {
-  return (
-    typeof path === 'string' &&
-    !path.includes('\0') &&
-    path
-      .split('/')
-      .every(
-        (part) =>
-          !!part &&
-          part !== '.' &&
-          part !== '..' &&
-          part.toLowerCase() !== '.git',
-      )
-  );
-}
-export const encodePath = (path: string) =>
-  path.split('/').map(encodeURIComponent).join('/');
 
 export function pathLockUrl(origin: string, target: LockTarget) {
   const url = parseWebUrl(normalizeGitlabBaseUrl(origin));

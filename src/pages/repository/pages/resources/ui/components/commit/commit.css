@@ -119,10 +119,18 @@
   background: var(--color-canvas-subtle);
 }
 @container commit-detail (width < 28rem) {
+  .commit-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .commit-actions > .gh-btn:only-child {
+    grid-column: 1 / -1;
+  }
   .commit-actions .gh-btn {
     padding-inline: .5rem;
   }
-  .commit-actions .gh-btn :is(span:not(.commit-action-short)),
+  .commit-actions button.gh-btn :is(span:not(.commit-action-short)),
   .commit-actions button svg {
     display: none;
   }

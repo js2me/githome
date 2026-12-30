@@ -2,14 +2,13 @@ import { useViewModel } from 'mobx-view-model-solid';
 import { For, Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import type { ChangeFileStatus } from '@/shared/lib/file-tree/build-changes-tree';
-import { t } from '@/shared/lib/i18n';
 import type { RepositoryEntry } from '@/shared/lib/repository-files/contracts';
 import { displayGitPath } from '@/shared/lib/repository-files/path/display';
-import { Lock } from '@/shared/lib/solid/icons';
 import { FileStatusIcon } from '@/shared/ui/changes-file-tree/ui/components/nodes/file-status-icon';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon/ui';
 import type { RepositoryTreeModel } from '../../../model/repository-tree';
 import { FilesPageVM } from '../../../model/vm';
+import { FolderActions } from './folder-actions';
 
 const indent = (depth: number) => ({
   'padding-inline-start': `min(${depth * 12 + 8}px, 35%)`,
@@ -81,23 +80,8 @@ export const TreeNode = (props: {
               <span class="ml-auto shrink-0 text-slate-400 text-xs">...</span>
             )}
           </button>
-          <Show
-            when={model.connection && model.defaultBranch && model.projectPath}
-          >
-            <button
-              type="button"
-              class="gh-btn gh-btn-quiet gh-btn-sm gh-btn-icon shrink-0 text-fg-muted group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
-              aria-label={t('files.folderLocks', {
-                name: displayGitPath(props.item.path),
-              })}
-              title={t('files.locks')}
-              data-directory-locks={props.item.path}
-              onClick={() =>
-                model.operations.open('locks', undefined, props.item.path)
-              }
-            >
-              <Lock aria-hidden="true" />
-            </button>
+          <Show when={model.connection && model.ref && model.projectPath}>
+            <FolderActions folder={props.item} />
           </Show>
         </div>
 

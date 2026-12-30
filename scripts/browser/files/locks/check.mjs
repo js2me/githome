@@ -92,6 +92,7 @@ try {
   stage = 'directory descendant locks and GitLab handoff';
   server.rows = [pathLock(binary), pathLock('assets/subfolder', '22')];
   await page.hover('.repository-files-tree button[aria-expanded]');
+  await click('[data-directory-menu=assets]');
   await click('[data-directory-locks=assets]');
   await checkText(paths, '@daniel');
   assert.equal(await page.$$eval(paths + ' li', (nodes) => nodes.length), 2);

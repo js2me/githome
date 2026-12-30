@@ -1,0 +1,144 @@
+dialog.mr-time-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: 37rem;
+  overflow: hidden;
+  font-size: 14px;
+}
+
+.mr-time-dialog form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.mr-time-dialog .gh-dialog-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mr-time-dialog .gh-dialog-body > * {
+  flex: none;
+}
+.mr-time-dialog .gh-btn {
+  white-space: normal;
+  text-align: center;
+}
+.mr-time-dialog input[type='datetime-local'] {
+  appearance: none;
+  min-width: 0;
+}
+.mr-time-totals {
+  display: grid;
+  gap: 10px;
+}
+.mr-time-totals dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.mr-time-totals dt {
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+.mr-time-totals dd {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mr-time-totals progress {
+  appearance: none;
+  background: var(--color-canvas-muted);
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--color-brand);
+}
+.mr-time-totals progress::-webkit-progress-bar {
+  background: var(--color-canvas-muted);
+}
+.mr-time-totals progress::-webkit-progress-value {
+  background: var(--color-brand);
+}
+.mr-time-totals[data-over] progress::-webkit-progress-value {
+  background: var(--color-danger-fg);
+}
+.mr-time-totals[data-over] dl > :last-child dd,
+.mr-time-dialog .mr-time-removals .gh-btn {
+  color: var(--color-danger-fg);
+}
+.mr-time-totals[data-over] progress {
+  accent-color: var(--color-danger-fg);
+}
+.mr-time-tools,
+.mr-time-preview,
+.mr-time-entry {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mr-time-tools:empty {
+  display: none;
+}
+.mr-time-preview {
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--color-canvas-muted);
+}
+.mr-time-entry {
+  flex-wrap: nowrap;
+  overflow-wrap: anywhere;
+  padding: 10px 0;
+  border-block-start: 1px solid var(--color-border-subtle);
+  font-size: 13px;
+}
+.mr-time-entry > strong {
+  margin-inline-start: auto;
+  flex: none;
+}
+.mr-time-entries:has([data-time-delete]) .mr-time-entry:not(:has(button)) {
+  padding-inline-end: 42px;
+}
+.mr-time-status {
+  padding: 6px 18px;
+  font-size: 13px;
+}
+.mr-time-open {
+  width: 100%;
+  justify-content: flex-start;
+}
+.mr-time-open .mr-time-preview-label {
+  flex: 1;
+  min-width: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+@media (width < 480px) {
+  .mr-time-totals dl {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .mr-time-totals dl > div {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .mr-time-totals dd {
+    font-size: 14px;
+  }
+  .mr-time-dialog .gh-dialog-foot .gh-btn,
+  .mr-time-tools .gh-btn {
+    flex: 1 1 auto;
+  }
+  .mr-time-removals {
+    gap: 2px;
+  }
+}

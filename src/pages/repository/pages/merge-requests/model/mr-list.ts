@@ -6,6 +6,7 @@ import type {
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
 import {
+  createGroupMergeRequestListQuery,
   createMergeRequestAuthorSearchQuery,
   createProjectMergeRequestListQuery,
 } from '@/shared/api/gitlab/queries/merge-requests/list';
@@ -55,6 +56,7 @@ export interface MrListParams {
   globals: Workspace;
   readonly unmountSignal: AbortSignal;
   readonly projectId: number | null;
+  readonly groupId?: number | null;
   readonly selectedProject: GitLabProjectDC | null;
   readonly mergeRequestIid: number | null;
 }
@@ -103,11 +105,7 @@ export class MrList {
         params: () => {
           const { projectId } = params;
           const filter = resolveFilter();
-          if (
-            projectId === null ||
-            filter === null ||
-            !params.globals.routes.mergeRequests.isOpened
-          ) {
+          if (projectId === null || filter === null || !this.isOpened) {
             return false;
           }
 
@@ -121,26 +119,56 @@ export class MrList {
         },
       });
 
-    this.countedQueries = {
-      opened: createListQuery(() => 'opened'),
-      mine: createListQuery(() => 'mine'),
-    };
-    this.otherFilterQuery = createListQuery(() => {
-      const { id } = this.activeFilter;
-      return id === 'opened' || id === 'mine' ? null : id;
-    });
+    // A group can contain thousands of projects. Fetch just the visible state.
+    this.countedQueries = params.groupId
+      ? undefined
+      : {
+          opened: createListQuery(() => 'opened'),
+          mine: createListQuery(() => 'mine'),
+        };
+    this.otherFilterQuery = params.groupId
+      ? createGroupMergeRequestListQuery({
+          globals: params.globals,
+          abortSignal: params.unmountSignal,
+          params: () =>
+            this.isOpened && params.groupId
+              ? {
+                  groupId: params.groupId,
+                  search: this.appliedSearch,
+                  filter: this.activeFilter.id,
+                  authorUsername: this.appliedAuthor,
+                  filters: this.filters,
+                }
+              : false,
+          queryOptions: { staleTime: 0, retry: false },
+        })
+      : createListQuery(() => {
+          const { id } = this.activeFilter;
+          return id === 'opened' || id === 'mine' ? null : id;
+        });
     this.authorSearchQuery = createMergeRequestAuthorSearchQuery({
       globals: params.globals,
       abortSignal: params.unmountSignal,
       params: () =>
         this.authorPickerOpen &&
-        params.globals.routes.mergeRequests.isOpened &&
+        this.isOpened &&
         this.activeFilter.id !== 'mine' &&
         this.authorSearchTerm.length >= 2 &&
         this.authorSearchTerm === this.authorInputTerm
           ? { search: this.authorSearchTerm }
           : false,
     });
+  }
+
+  private get isOpened() {
+    const { globals, groupId } = this.params;
+    if (!groupId) return globals.routes.mergeRequests.isOpened;
+    const { account, tab } = globals.query.data;
+    return (
+      globals.routes.group.isOpened &&
+      tab === 'merge-requests' &&
+      (!account || account === globals.stores.settings.activeId)
+    );
   }
 
   @computed
@@ -158,12 +186,41 @@ export class MrList {
 
   @computed
   get filters() {
-    return readMergeRequestFilters(this.params.globals.query.data);
+    const filters = readMergeRequestFilters(this.params.globals.query.data);
+    if (!this.params.groupId) {
+      delete filters.source_project_id;
+      delete filters.non_archived;
+    }
+    return filters;
+  }
+
+  @computed
+  get searchLabel() {
+    const field = this.filters.search_in;
+    if (field === 'description') return t('mrExtra.searchDescription');
+    if (field === 'title,description') return t('mrExtra.searchBoth');
+    return t(
+      this.params.groupId
+        ? 'mrExtra.searchTitle'
+        : 'review.searchMergeRequestsByTitleOrNumber',
+    );
+  }
+
+  @computed
+  get searchPlaceholder() {
+    const field = this.filters.search_in;
+    if (field === 'description') return t('mrExtra.searchDescriptionShort');
+    if (field === 'title,description') return t('mrExtra.searchBothShort');
+    return t(this.params.groupId ? 'mrFilters.title' : 'review.titleOrNumber');
   }
 
   @computed
   get filterChips() {
-    return mergeRequestChips(this.filters);
+    return mergeRequestChips(
+      this.activeFilter.id === 'mine'
+        ? { ...this.filters, scope: undefined }
+        : this.filters,
+    );
   }
 
   @computed
@@ -178,7 +235,7 @@ export class MrList {
 
   @actionBound
   applyFilters(filters: MergeRequestFilters) {
-    if (!this.params.globals.routes.mergeRequests.isOpened) return;
+    if (!this.isOpened) return;
     clearTimeout(this.searchTimer);
     this.params.globals.query.update(
       {
@@ -191,7 +248,7 @@ export class MrList {
 
   @actionBound
   resetSearch() {
-    if (!this.params.globals.routes.mergeRequests.isOpened) return;
+    if (!this.isOpened) return;
     this.closeAuthorPicker();
     clearTimeout(this.searchTimer);
     this.searchText = '';
@@ -228,13 +285,14 @@ export class MrList {
   }
 
   private queryForFilter(filter: MrFilterId) {
-    return filter === 'opened' || filter === 'mine'
+    return this.countedQueries && (filter === 'opened' || filter === 'mine')
       ? this.countedQueries[filter]
       : this.otherFilterQuery;
   }
 
   getFilterCount(filter: MrFilterId) {
-    const alwaysVisible = filter === 'opened' || filter === 'mine';
+    const alwaysVisible =
+      !!this.countedQueries && (filter === 'opened' || filter === 'mine');
     if (!alwaysVisible && filter !== this.activeFilter.id) return null;
     const query = this.queryForFilter(filter);
     const pages = query.data?.pages;
@@ -344,7 +402,7 @@ export class MrList {
   @actionBound
   setFilter(id: MrFilterId) {
     clearTimeout(this.searchTimer);
-    if (!this.params.globals.routes.mergeRequests.isOpened) return;
+    if (!this.isOpened) return;
     if (id === 'mine') this.closeAuthorPicker();
     this.params.globals.query.update(
       {
@@ -394,7 +452,7 @@ export class MrList {
   @actionBound
   setAuthor(username?: string) {
     this.closeAuthorPicker();
-    if (!this.params.globals.routes.mergeRequests.isOpened) return;
+    if (!this.isOpened) return;
     this.params.globals.query.update({ author: username || null }, true);
   }
 
@@ -416,10 +474,18 @@ export class MrList {
 
   @actionBound
   openMergeRequest(mergeRequest: GitLabMergeRequestDC) {
-    const projectId = this.params.projectId;
+    const projectId = this.params.groupId
+      ? mergeRequest.project_id
+      : this.params.projectId;
     const project = this.params.selectedProject;
     const connectionId = this.params.globals.stores.settings.activeId;
-    if (projectId === null || !connectionId) {
+    if (
+      !projectId ||
+      !Number.isSafeInteger(projectId) ||
+      projectId <= 0 ||
+      !connectionId ||
+      !this.isOpened
+    ) {
       return;
     }
 

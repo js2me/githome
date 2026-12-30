@@ -10,10 +10,12 @@ import { t } from '@/shared/lib/i18n';
 import {
   BranchesDown,
   ChevronRight,
+  CodePullRequestCheck,
   ShieldCheck,
 } from '@/shared/lib/solid/icons';
 import { ApprovalSettings } from '../../../../approvals/ui';
 import { ResourceVM } from '../../../../model/vm';
+import { StatusServices } from '../../../../status-checks/ui';
 import { TargetBranchRules } from '../../../../target-rules/ui';
 import { SettingToggle } from './toggle';
 import { TrainSettings } from './trains';
@@ -21,7 +23,7 @@ import { TrainSettings } from './trains';
 export function MergeSettings() {
   const model = useViewModel(ResourceVM);
   const initial = model.resource!;
-  const [editor, setEditor] = createSignal<'target' | 'approvals'>();
+  const [editor, setEditor] = createSignal<'target' | 'approvals' | 'status'>();
   const [method, setMethod] = createSignal(initial.merge_method);
   const [required, setRequired] = createSignal(
     initial.only_allow_merge_if_pipeline_succeeds,
@@ -33,7 +35,11 @@ export function MergeSettings() {
     return key && t(key);
   };
   return (
-    <div class="resource-stack" hidden={model.section !== 'merge'}>
+    <div
+      class="resource-stack"
+      data-settings-section="merge"
+      hidden={model.section !== 'merge'}
+    >
       <div class="resource-pair empty:hidden">
         {supportsChoice(initial, 'merge_method') && (
           <label class="gh-field">
@@ -116,6 +122,27 @@ export function MergeSettings() {
                   connection={model.payload.connection}
                   projectId={initial.id}
                   projectPath={initial.fullPath}
+                  onClose={() => setEditor()}
+                />
+              </Show>
+              <button
+                type="button"
+                class="resource-action"
+                data-status-services
+                onClick={() => setEditor('status')}
+              >
+                <CodePullRequestCheck aria-hidden="true" />
+                <span class="grid min-w-0 gap-1">
+                  {t('statusServices.title')}
+                  <span class="gh-hint">{t('statusServices.entry')}</span>
+                </span>
+                <ChevronRight className="ms-auto" aria-hidden="true" />
+              </button>
+              <Show when={editor() === 'status'}>
+                <StatusServices
+                  connection={model.payload.connection}
+                  id={initial.id}
+                  fullPath={initial.fullPath}
                   onClose={() => setEditor()}
                 />
               </Show>

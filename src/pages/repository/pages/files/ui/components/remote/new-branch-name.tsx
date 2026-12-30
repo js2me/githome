@@ -1,5 +1,6 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { createEffect, createSignal, Show } from 'solid-js';
+import { validNewBranchName } from '@/shared/api/gitlab/endpoints/repository/commits/create-branch';
 import { t } from '@/shared/lib/i18n';
 import { FilesPageVM } from '../../../model/vm';
 
@@ -9,12 +10,15 @@ export const NewBranchName = (props: {
 }) => {
   const model = useViewModel(FilesPageVM);
   const [value, setValue] = createSignal(props.value ?? '');
-  const duplicate = () =>
-    model.branchOptions.some(({ name }) => name === value().trim());
+  const error = () => {
+    if (!value()) return '';
+    if (!validNewBranchName(value())) return t('commits.badBranch');
+    return model.branchOptions.some(({ name }) => name === value())
+      ? t('files.branchExists')
+      : '';
+  };
   let input!: HTMLInputElement;
-  createEffect(() =>
-    input.setCustomValidity(duplicate() ? t('files.branchExists') : ''),
-  );
+  createEffect(() => input.setCustomValidity(error()));
   return (
     <>
       <input
@@ -29,16 +33,16 @@ export const NewBranchName = (props: {
         required
         data-initial-focus
         aria-label={t('files.newBranch')}
-        aria-invalid={duplicate() || undefined}
+        aria-invalid={!!error() || undefined}
         value={value()}
         onInput={(event) => {
           setValue(event.currentTarget.value);
           props.onInput?.(value());
         }}
       />
-      <Show when={duplicate()}>
+      <Show when={error()}>
         <span class="gh-error" role="alert">
-          {t('files.branchExists')}
+          {error()}
         </span>
       </Show>
     </>

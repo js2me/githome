@@ -6,7 +6,7 @@ import {
   defineGitlabQuery,
   defineInfiniteGitlabQuery,
 } from '@/shared/api/gitlab/queries/core/define-query';
-import type { MergeRequestFilters } from '@/shared/lib/gitlab/merge-request-filters';
+import { type RequestListParams, requestListQuery } from './list-query/params';
 
 type SearchRequest = GitLabMergeRequestDC & { references?: { full?: string } };
 
@@ -41,42 +41,19 @@ export const createProjectOpenMergeRequestsPreviewQuery = defineGitlabQuery<
 
 export const createProjectMergeRequestListQuery = defineInfiniteGitlabQuery<
   GitLabMergeRequestDC,
-  {
-    projectId: number;
-    search: string;
-    filter: 'opened' | 'mine' | 'closed' | 'merged' | 'all';
-    authorUsername?: string;
-    filters?: MergeRequestFilters;
-  }
->(({ projectId, search, filter, authorUsername, filters }) => {
-  const iid = search.match(/^!?(\d+)$/)?.[1];
-  const title = iid ? undefined : search || undefined;
+  RequestListParams & { projectId: number }
+>((params) => ({
+  path: `/projects/${params.projectId}/merge_requests`,
+  query: requestListQuery(params),
+}));
 
-  return {
-    path: `/projects/${projectId}/merge_requests`,
-    query: {
-      ...(filter === 'mine'
-        ? { scope: 'created_by_me' }
-        : {
-            state: filter,
-            author_username: authorUsername,
-          }),
-      'assignee_username[]': filters?.assignee || undefined,
-      reviewer_username: filters?.reviewer || undefined,
-      labels: filters?.labels.join(',') || undefined,
-      source_branch: filters?.source_branch || undefined,
-      target_branch: filters?.target_branch || undefined,
-      milestone: filters?.milestone || undefined,
-      draft: filters?.draft ? filters.draft === 'true' : undefined,
-      'iids[]': iid,
-      search: title,
-      in: title ? 'title' : undefined,
-      order_by: filters?.order_by ?? 'updated_at',
-      sort: filters?.sort ?? 'desc',
-      per_page: 20,
-    },
-  };
-});
+export const createGroupMergeRequestListQuery = defineInfiniteGitlabQuery<
+  GitLabMergeRequestDC,
+  RequestListParams & { groupId: number }
+>((params) => ({
+  path: `/groups/${params.groupId}/merge_requests`,
+  query: requestListQuery(params, true),
+}));
 
 export const createMergeRequestAuthorSearchQuery = defineGitlabQuery<
   GitLabUserDC[],

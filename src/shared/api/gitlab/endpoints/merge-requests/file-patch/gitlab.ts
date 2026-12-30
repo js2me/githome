@@ -9,7 +9,10 @@ import type {
   GitLabDiffsBatchFileDC,
   GitLabHighlightedDiffLineDC,
 } from '../../../data-contracts';
-import { checkText, readPatchResponse } from './limits';
+import {
+  checkText,
+  readPatchResponse,
+} from '../../repository/compare/patch/limits';
 
 export interface PatchTarget {
   projectId: number;

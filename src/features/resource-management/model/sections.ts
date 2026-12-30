@@ -46,6 +46,19 @@ export type Section =
   | 'danger';
 export type Panel = Section | Choice;
 
+export function showLabels(
+  resource: Resource | undefined,
+  access: ManagementAccess,
+) {
+  return (
+    !!resource &&
+    !resource.archived &&
+    !resource.pending &&
+    !blockedByDeletion(access) &&
+    access.labels === true
+  );
+}
+
 export function showPushRules(
   resource: Resource | undefined,
   access: ManagementAccess,
@@ -151,6 +164,10 @@ export function actionFor(panel: Panel): Choice | undefined {
   }
 }
 
+function hasResourceTools(resource: Resource, access: ManagementAccess) {
+  return showPushRules(resource, access) || showLabels(resource, access);
+}
+
 export function sections(
   resource: Resource,
   access: ManagementAccess = {},
@@ -199,7 +216,7 @@ export function sections(
     'danger',
   ] as const)
     if (
-      (section === 'actions' && showPushRules(resource, access)) ||
+      (section === 'actions' && hasResourceTools(resource, access)) ||
       available.some((choice) => sectionFor(choice) === section)
     )
       list.push(section);

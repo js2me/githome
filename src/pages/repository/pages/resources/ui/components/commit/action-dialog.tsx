@@ -88,34 +88,53 @@ export function CommitActionDialog() {
               <Show when={!actions.plan}>
                 <fieldset disabled={actions.busy} class="grid min-w-0 gap-3">
                   <label class="gh-field">
-                    {t('analytics.targetBranch')}
+                    {action === 'branch'
+                      ? t('files.branch')
+                      : t('analytics.targetBranch')}
                     <input
                       name="branch"
                       required
                       class="gh-input font-mono"
                       value={actions.branch}
-                      list={suggestions}
-                      placeholder={t('mrManage.pickBranch')}
+                      list={action === 'branch' ? undefined : suggestions}
+                      aria-invalid={actions.invalidBranch || undefined}
+                      placeholder={
+                        action === 'branch'
+                          ? 'feature/…'
+                          : t('mrManage.pickBranch')
+                      }
                       spellcheck={false}
                       autocomplete="off"
                       onInput={(event) =>
                         actions.setBranch(event.currentTarget.value)
                       }
                     />
-                    <datalist id={suggestions}>
-                      <For
-                        each={actions.branches.data?.filter(
-                          (entry) => entry.can_push !== false,
-                        )}
-                      >
-                        {(branch) => <option value={branch.name} />}
-                      </For>
-                    </datalist>
+                    <Show when={action !== 'branch'}>
+                      <datalist id={suggestions}>
+                        <For
+                          each={actions.branches.data?.filter(
+                            (entry) => entry.can_push !== false,
+                          )}
+                        >
+                          {(branch) => <option value={branch.name} />}
+                        </For>
+                      </datalist>
+                    </Show>
                   </label>
-                  <Show when={actions.branches.error}>
+                  <Show when={actions.invalidBranch}>
+                    <p class="gh-error" role="alert">
+                      {t('commits.badBranch')}
+                    </p>
+                  </Show>
+                  <Show when={action !== 'branch' && actions.branches.error}>
                     <p class="gh-hint">{t('mrFilters.manual')}</p>
                   </Show>
-                  <Show when={actions.selected?.can_push === false}>
+                  <Show
+                    when={
+                      action !== 'branch' &&
+                      actions.selected?.can_push === false
+                    }
+                  >
                     <p role="alert" class="gh-error">
                       {t('commits.noPermission')}
                     </p>
@@ -205,11 +224,18 @@ export function CommitActionDialog() {
                 fallback={
                   <button
                     type="submit"
-                    data-commit-check
+                    data-commit-check={action !== 'branch' ? true : undefined}
+                    data-commit-create-branch={
+                      action === 'branch' ? true : undefined
+                    }
                     class="gh-btn gh-btn-primary"
                     disabled={!actions.ready}
                   >
-                    {actions.busy ? t('common.loading') : t('commits.check')}
+                    {action === 'branch'
+                      ? t(actions.busy ? 'common.saving' : 'files.createBranch')
+                      : actions.busy
+                        ? t('common.loading')
+                        : t('commits.check')}
                   </button>
                 }
               >

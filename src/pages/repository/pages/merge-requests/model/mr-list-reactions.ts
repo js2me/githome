@@ -12,8 +12,10 @@ export class MrListReactionsVM extends VM<{
     abortSignal: this.unmountSignal,
     params: () => {
       const { projectId, mergeRequest } = this.payload;
-      const id = projectId ?? mergeRequest.project_id;
-      return id ? { projectId: id, mergeRequestIid: mergeRequest.iid } : null;
+      // The group list already includes aggregate votes. Avoid a request per project and row.
+      return projectId
+        ? { projectId, mergeRequestIid: mergeRequest.iid }
+        : null;
     },
     queryOptions: { refetchInterval: false, staleTime: 20_000 },
   });

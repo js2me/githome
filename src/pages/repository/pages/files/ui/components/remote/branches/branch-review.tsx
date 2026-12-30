@@ -1,13 +1,9 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { For, Show } from 'solid-js';
 import { Impact } from '@/pages/repository/pages/settings/ui/components/protection/impact';
-import {
-  accessFields,
-  accessLabels,
-} from '@/shared/lib/gitlab/protection/rules';
 import { t } from '@/shared/lib/i18n';
-import { describeGrant } from '../../../../model/remote/safety/protection';
 import { FilesPageVM } from '../../../../model/vm';
+import { BranchGrants } from './grants';
 
 export function BranchReview() {
   const ops = useViewModel(FilesPageVM).operations;
@@ -32,40 +28,7 @@ export function BranchReview() {
                       : t('protection.confirm', { name: result().review.name })}
                   </p>
                   <Show when={change().original}>
-                    {(rule) => (
-                      <dl class="mt-3 grid min-w-0 gap-2 text-[13px]">
-                        <For each={accessFields}>
-                          {(field) => (
-                            <Show when={rule()[field]}>
-                              {(levels) => (
-                                <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-                                  <dt class="text-fg-muted">
-                                    {t(accessLabels[field])}
-                                  </dt>
-                                  <dd class="wrap-anywhere min-w-0 font-medium">
-                                    <bdi>
-                                      {levels().length
-                                        ? levels().map(describeGrant).join(', ')
-                                        : t(
-                                            field === 'unprotect_access_levels'
-                                              ? 'protection.implicit'
-                                              : 'protection.unset',
-                                          )}
-                                    </bdi>
-                                  </dd>
-                                </div>
-                              )}
-                            </Show>
-                          )}
-                        </For>
-                        {rule().code_owner_approval_required && (
-                          <dt>{t('protection.ownersOn')}</dt>
-                        )}
-                        {rule().allow_force_push && (
-                          <dt>{t('protection.forceOn')}</dt>
-                        )}
-                      </dl>
-                    )}
+                    {(rule) => <BranchGrants rule={rule()} />}
                   </Show>
                 </>
               )}

@@ -1,5 +1,14 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { createMemo, lazy, Match, Show, Suspense, Switch } from 'solid-js';
+import { mediaQuery } from 'mobx-web-api';
+import {
+  createMemo,
+  createSignal,
+  lazy,
+  Match,
+  Show,
+  Suspense,
+  Switch,
+} from 'solid-js';
 import { LocalCopies } from '@/features/local-copies/ui';
 import { GitLabEmail } from '@/features/notifications/gitlab-email/ui';
 import { ResourceManagement } from '@/features/resource-management/ui';
@@ -32,6 +41,15 @@ const ProjectSettingsPage = lazy(() =>
   })),
 );
 export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
+  const [toolbar, setToolbar] = createSignal<HTMLDivElement>();
+  const hasCopyTools = () =>
+    !!(
+      localCopiesApi() ||
+      model.project?.ssh_url_to_repo ||
+      model.project?.http_url_to_repo
+    );
+  const compactActions = () =>
+    hasCopyTools() && mediaQuery.match('(width < 500px)');
   const localFiles = createMemo(
     () => {
       const id = localCopiesApi() && model.globals.query.data.localCopy;
@@ -200,10 +218,16 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                       )}
                     </div>
                   </div>
-                  <div class="flex min-w-0 flex-wrap items-center gap-2">
+                  <div
+                    ref={setToolbar}
+                    class="flex min-w-0 flex-wrap items-center gap-1 min-[400px]:gap-2"
+                  >
                     {model.project.web_url && (
                       <CopyButton
-                        className="gh-btn"
+                        className={
+                          compactActions() ? 'gh-btn gh-btn-icon' : 'gh-btn'
+                        }
+                        iconOnly={compactActions()}
                         value={model.project.web_url}
                         label={t('common.copyLink')}
                         ariaLabel={t('repository.copyProjectLink')}
@@ -263,20 +287,33 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                   </Show>
                 </div>
                 <div class="grid min-w-0 gap-4">
-                  {localCopiesApi() &&
-                    model.globals.stores.settings.activeConnection && (
-                      <Show
-                        when={`${model.globals.stores.settings.activeConnection.id}:${model.project.id}`}
-                        keyed
-                      >
-                        <LocalCopies
-                          connection={
-                            model.globals.stores.settings.activeConnection!
-                          }
-                          project={model.project!}
-                        />
+                  <Show when={toolbar()} keyed>
+                    {(mount) => (
+                      <Show when={model.project} keyed>
+                        {(project) => (
+                          <Show
+                            when={
+                              !!(
+                                localCopiesApi() ||
+                                project.ssh_url_to_repo ||
+                                project.http_url_to_repo
+                              ) &&
+                              model.globals.stores.settings.activeConnection
+                            }
+                            keyed
+                          >
+                            {(connection) => (
+                              <LocalCopies
+                                connection={connection}
+                                project={project}
+                                toolbar={mount}
+                              />
+                            )}
+                          </Show>
+                        )}
                       </Show>
                     )}
+                  </Show>
                   <RecentActivity />
                 </div>
               </div>

@@ -3,38 +3,91 @@ import type { Choice } from '@/features/manage-merge-request/model/picker';
 import { fetchGitlabJson } from '@/shared/api/gitlab/client';
 import type {
   GitLabBranchDC,
+  GitLabProjectDC,
   GitLabProjectLabelDC,
   GitLabUserDC,
 } from '@/shared/api/gitlab/data-contracts';
 import type { IssueMilestone } from '@/shared/api/gitlab/endpoints/issues/contracts';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { isOnline } from '@/shared/lib/query/connectivity';
 
 export type FilterFieldName =
   | 'assignee'
+  | 'source_project_id'
   | 'reviewer'
+  | 'merge_user'
+  | 'approved_by'
+  | 'approver_ids'
+  | 'not_author'
+  | 'not_reviewer'
+  | 'not_assignee'
+  | 'not_labels'
+  | 'not_milestone'
+  | 'reaction'
+  | 'not_reaction'
   | 'labels'
   | 'milestone'
   | 'source_branch'
   | 'target_branch';
 
 interface Scope {
-  projectId: number;
+  projectId: number | null;
+  groupId?: number | null;
+  branches?: string[];
   connection: GitLabConnection;
 }
 
 export async function fetchFilterChoices(
-  { projectId, connection }: Scope,
+  { projectId, groupId, branches: knownBranches, connection }: Scope,
   name: FilterFieldName,
   term: string,
   signal: AbortSignal,
 ): Promise<Choice[]> {
-  const project = `/projects/${projectId}`;
+  const resource = groupId ? `/groups/${groupId}` : `/projects/${projectId}`;
   const query = { search: term.trim() || undefined, per_page: 30 };
   switch (name) {
+    case 'source_project_id': {
+      if (!groupId) return [];
+      const projects = await fetchGitlabJson<GitLabProjectDC[]>(
+        connection,
+        `${resource}/projects`,
+        {
+          query: {
+            ...query,
+            include_subgroups: true,
+            with_shared: false,
+            order_by: 'name',
+            sort: 'asc',
+          },
+          signal,
+        },
+      );
+      return projects.map((project) => ({
+        id: String(project.id),
+        name: `${project.path_with_namespace} · #${project.id}`,
+      }));
+    }
+    case 'reaction':
+    case 'not_reaction':
+      return [
+        'thumbsup',
+        'thumbsdown',
+        'eyes',
+        'heart',
+        'tada',
+        'rocket',
+        'white_check_mark',
+      ].map((name) => ({ name, id: name }));
+    case 'not_author':
+    case 'not_assignee':
+    case 'not_reviewer':
+    case 'approved_by':
+    case 'merge_user':
+    case 'approver_ids':
     case 'reviewer':
     case 'assignee': {
       const search = term.trim().replace(/^@/, '');
-      const path = search.length >= 2 ? '/users' : `${project}/members/all`;
+      const path = search.length >= 2 ? '/users' : `${resource}/members/all`;
       const users = await fetchGitlabJson<GitLabUserDC[]>(connection, path, {
         query: {
           per_page: query.per_page,
@@ -43,37 +96,60 @@ export async function fetchFilterChoices(
         signal,
       });
       return users.map((user) => ({
-        id: user.username,
+        id: name === 'approver_ids' ? String(user.id) : user.username,
         name: user.name || user.username,
         user,
       }));
     }
+    case 'not_labels':
     case 'labels': {
       const labels = await fetchGitlabJson<GitLabProjectLabelDC[]>(
         connection,
-        `${project}/labels`,
+        `${resource}/labels`,
         {
-          query: { ...query, include_ancestor_groups: true },
+          query: {
+            ...query,
+            include_ancestor_groups: true,
+            ...(groupId
+              ? { include_descendant_groups: true, only_group_labels: false }
+              : {}),
+          },
           signal,
         },
       );
-      return labels.map(({ name, color }) => ({ id: name, name, color }));
+      return [
+        ...new Map(
+          labels.map(({ name, color }) => [name, { id: name, name, color }]),
+        ).values(),
+      ];
     }
+    case 'not_milestone':
     case 'milestone': {
       const milestones = await fetchGitlabJson<IssueMilestone[]>(
         connection,
-        `${project}/milestones`,
+        `${resource}/milestones`,
         {
-          query: { ...query, include_ancestors: true },
+          query: {
+            ...query,
+            include_ancestors: true,
+            ...(groupId ? { include_descendants: true } : {}),
+          },
           signal,
         },
       );
-      return milestones.map(({ title }) => ({ id: title, name: title }));
+      return [...new Set(milestones.map(({ title }) => title))].map((name) => ({
+        id: name,
+        name,
+      }));
     }
     default: {
+      if (groupId)
+        return [...new Set(knownBranches)]
+          .filter(Boolean)
+          .map((name) => ({ id: name, name, branch: true }));
       const branches = await fetchGitlabJson<GitLabBranchDC[]>(
         connection,
-        `${project}/repository/branches`,
+        `${resource}/repository/branches`,
         { query, signal },
       );
       return branches.map((branch) => ({
@@ -105,6 +181,15 @@ export function createFilterChoices(
     const timer = setTimeout(
       async () => {
         try {
+          if (
+            !isOnline() &&
+            !scope.branches &&
+            name !== 'reaction' &&
+            name !== 'not_reaction'
+          ) {
+            setStatus('failed');
+            return;
+          }
           const result = await fetchFilterChoices(
             scope,
             name,

@@ -15,6 +15,10 @@ import {
   checkCommit,
   commitTargetKey,
 } from '@/shared/api/gitlab/endpoints/repository/commits/apply';
+import {
+  createBranchFromCommit,
+  validNewBranchName,
+} from '@/shared/api/gitlab/endpoints/repository/commits/create-branch';
 import { createProjectQuery } from '@/shared/api/gitlab/queries/projects';
 import {
   createProjectBranchSuggestionsQuery,
@@ -24,15 +28,18 @@ import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { isOnline } from '@/shared/lib/query/connectivity';
 import type { ProjectResourcePageVM } from '../vm';
 
+type Operation = CommitAction | 'branch';
 export class CommitActions {
-  @observable accessor action: CommitAction | undefined;
+  @observable accessor action: Operation | undefined;
   @observable accessor branch = '';
   @observable accessor message = '';
   @observable accessor busy = false;
   @observable accessor writing = false;
   @observableRef accessor plan: CommitPlan | undefined;
   @observableRef accessor error: unknown;
-  @observableRef accessor saved: { id: string; branch: string } | undefined;
+  @observableRef accessor saved:
+    | { id: string; branch: string; kind: 'commit' | 'branch' }
+    | undefined;
   private controller?: AbortController;
   readonly branches;
   readonly access;
@@ -52,6 +59,7 @@ export class CommitActions {
       abortSignal: page.unmountSignal,
       params: () =>
         this.action &&
+        this.action !== 'branch' &&
         page.commitInfo.target && {
           projectId: page.commitInfo.target.projectId,
           search: '',
@@ -72,8 +80,8 @@ export class CommitActions {
       { signal: page.unmountSignal },
     );
   }
-  @computed get available() {
-    const { commit, commitInfo } = this.page;
+  @computed get canCreateBranch() {
+    const { commitInfo } = this.page;
     const project = this.access.data;
     return !!(
       commitInfo.target &&
@@ -81,14 +89,33 @@ export class CommitActions {
       !this.access.error &&
       project &&
       project.id === commitInfo.target.projectId &&
-      (commit?.parent_ids?.length ?? 0) <= 1 &&
       repositoryAccess(project, []).write
+    );
+  }
+  @computed get available() {
+    return (
+      this.canCreateBranch && (this.page.commit?.parent_ids?.length ?? 0) <= 1
+    );
+  }
+  get invalidBranch() {
+    return (
+      this.action === 'branch' &&
+      !!this.branch &&
+      !validNewBranchName(this.branch)
     );
   }
   @computed get selected() {
     return this.branches.data?.find(({ name }) => name === this.branch);
   }
   get ready() {
+    if (this.action === 'branch')
+      return (
+        this.canCreateBranch &&
+        !!this.branch &&
+        !this.busy &&
+        isOnline() &&
+        !this.invalidBranch
+      );
     return (
       !!this.branch &&
       !this.busy &&
@@ -100,8 +127,12 @@ export class CommitActions {
   get online() {
     return isOnline();
   }
-  @actionBound open(action: CommitAction) {
-    if (this.busy || !this.available) return;
+  @actionBound open(action: Operation) {
+    if (
+      this.busy ||
+      (action === 'branch' ? !this.canCreateBranch : !this.available)
+    )
+      return;
     this.reset();
     this.action = action;
   }
@@ -146,9 +177,18 @@ export class CommitActions {
     ]);
     const { action, branch, message } = this;
     this.busy = true;
-    this.writing = !!confirmed;
+    this.writing = !!confirmed || action === 'branch';
     this.error = undefined;
     try {
+      if (action === 'branch') {
+        await createBranchFromCommit(target, branch, signal);
+        if (!signal.aborted)
+          runInAction(() => {
+            this.saved = { kind: 'branch', id: target.sha, branch };
+            this.reset();
+          });
+        return;
+      }
       if (!confirmed) {
         const plan = await checkCommit(
           target,
@@ -170,7 +210,7 @@ export class CommitActions {
       const id = await applyCommit(target, confirmed, signal);
       if (!signal.aborted)
         runInAction(() => {
-          this.saved = { id, branch };
+          this.saved = { kind: 'commit', id, branch };
           this.reset();
         });
     } catch (error) {
@@ -180,7 +220,8 @@ export class CommitActions {
           this.plan = undefined;
         });
     } finally {
-      if (confirmed) refreshRepository(target.connection, target.projectId);
+      if (confirmed || action === 'branch')
+        refreshRepository(target.connection, target.projectId);
       if (this.controller === controller)
         runInAction(() => {
           this.busy = false;

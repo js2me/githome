@@ -1,5 +1,6 @@
 import {
   actionBound,
+  computed,
   observable,
   observableRef,
   runInAction,
@@ -19,6 +20,7 @@ import type {
   LocalCopyEntry,
 } from '@/shared/lib/local-copies/types';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
+import { cloneAddresses } from './clone-addresses';
 import {
   copyScope,
   type LocalCopiesContext,
@@ -35,7 +37,9 @@ interface Row {
   error?: string;
 }
 
-export class LocalCopiesVM extends WorkspaceVM<LocalCopiesContext> {
+export class LocalCopiesVM extends WorkspaceVM<
+  LocalCopiesContext & { toolbar: HTMLElement }
+> {
   @observableRef accessor rows: Row[] = [];
   @observable accessor error = '';
   @observable accessor busy = false;
@@ -45,6 +49,7 @@ export class LocalCopiesVM extends WorkspaceVM<LocalCopiesContext> {
   readonly forgetDialog = createRef<HTMLDialogElement>();
 
   willMount() {
+    if (!this.native) return;
     const { unmountSignal } = this;
     void this.refresh();
     listenForLocalGitRefresh(this.refreshOnFocus, unmountSignal);
@@ -130,11 +135,28 @@ export class LocalCopiesVM extends WorkspaceVM<LocalCopiesContext> {
     });
   }
 
+  get native() {
+    return Boolean(localCopiesApi());
+  }
+
+  @computed get addresses() {
+    return cloneAddresses(this.payload.project);
+  }
+
   get canClone() {
-    return Boolean(localCloningApi());
+    const project = this.payload.project;
+    return !!(
+      this.native &&
+      localCloningApi() &&
+      project.repository_access_level !== 'disabled' &&
+      !project.marked_for_deletion_on &&
+      !project.marked_for_deletion_at
+    );
   }
 
   @actionBound async clone() {
+    if (!this.canClone || this.busy) return false;
+    let completed = false;
     await this.run(async () => {
       runInAction(() => {
         this.cloning = true;
@@ -146,6 +168,7 @@ export class LocalCopiesVM extends WorkspaceVM<LocalCopiesContext> {
         if (this.unmountSignal.aborted) return;
         runInAction(() => {
           this.replaceRow(row);
+          completed = true;
         });
       } finally {
         runInAction(() => {
@@ -153,6 +176,7 @@ export class LocalCopiesVM extends WorkspaceVM<LocalCopiesContext> {
         });
       }
     });
+    return completed;
   }
 
   @actionBound async openEntry(entry: LocalCopyEntry) {

@@ -4,6 +4,8 @@ import { createActivityFixture, file } from '../activity/fixture.mjs';
 export const sha = '6d0fbb30'.repeat(5);
 export const parent = 'e67b54a1'.repeat(5);
 export const saved = '00f2ff10'.repeat(5);
+export const merge = 'abc41c53'.repeat(5);
+export const newBranch = 'feature/from-commit+2026';
 export const branch = 'release/2026.12';
 export const tag = 'release/stable+2026.12';
 export const diffBody = 'diff --git a/session.ts b/session.ts\n@@ -1 +1 @@\n-old\n+new\n';
@@ -57,6 +59,8 @@ export function commitFixture() {
     deny:false,
     conflict:false,
     archived:false,
+    created:[],
+    branchResponse:Promise.withResolvers(),
     version:'19.7.0-ee',
     async handle(req){
       const url=new URL(req.url());
@@ -69,8 +73,17 @@ export function commitFixture() {
         web_url:'https://'+host+'/team/session',default_branch:'main',
         permissions:{project_access:{access_level:30}},archived:server.archived,
       });
+      if(path===repo+'/branches'&&req.method()==='POST'){
+        const data=JSON.parse(req.postData());
+        server.created.push(data);
+        await server.branchResponse.promise;
+        return send(req,{name:data.branch,commit:{...baseCommit,id:data.ref}},201);
+      }
       if(path===repo+'/branches')
-        return send(req,[{name:'main',default:true,protected:true,can_push:false,commit:baseCommit},target]);
+        return send(req,[{name:'main',default:true,protected:true,can_push:false,commit:baseCommit},target,
+          ...server.created.map(({branch,ref})=>({name:branch,commit:{...baseCommit,id:ref}}))]);
+      if(path===repo+'/branches/'+encodeURIComponent(newBranch))
+        return server.created.length?send(req,{name:newBranch,commit:{...baseCommit,id:merge}}):send(req,{},404);
       if(path===repo+'/branches/'+encodeURIComponent(branch)){
         server.reads++;
         return send(req,target);
@@ -82,6 +95,7 @@ export function commitFixture() {
         return send(req,query.author?[older]:[baseCommit,older]);
       }
       if(path===repo+'/commits/'+sha)return send(req,baseCommit);
+      if(path===repo+'/commits/'+merge)return send(req,{...baseCommit,id:merge,short_id:merge.slice(0,8),parent_ids:[sha,parent]});
       if(path===repo+'/commits/'+parent)return send(req,older);
       if(path===repo+'/commits/'+saved)return send(req,{...baseCommit,id:saved,short_id:saved.slice(0,8)});
       if(path===repo+'/commits/'+sha+'/signature')
@@ -99,6 +113,7 @@ export function commitFixture() {
       if(path===repo+'/commits/'+sha+'/merge_requests')
         return send(req,[{id:957,iid:28,title:'Preserve state across workspaces',project_id:projectId,state:'merged'}]);
       if(path.startsWith(repo+'/commits/')&&path.endsWith('/merge_requests'))return send(req,[]);
+      if(path.startsWith(repo+'/commits/')&&path.endsWith('/discussions')&&req.method()==='GET')return send(req,[]);
       if(path===repo+'/commits/'+sha+'/diff')return send(req,changes);
       if(path.startsWith(repo+'/commits/')&&path.endsWith('/diff'))return send(req,[]);
       if(path.startsWith('/team/session/-/commit/'+sha+'.')){

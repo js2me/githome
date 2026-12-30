@@ -1,0 +1,169 @@
+.repository-blame-tools,
+.repository-blame-nav {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px var(--gh-inset);
+}
+.repository-blame-tools {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.repository-blame-ignore {
+  margin-inline-start: auto;
+}
+.repository-blame-switch {
+  display: inline-flex;
+  width: 24px;
+  height: 14px;
+  flex: none;
+  align-items: center;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--color-fg-muted);
+}
+.repository-blame-switch::after {
+  width: 10px;
+  height: 10px;
+  content: "";
+  background: var(--color-canvas-default);
+  border-radius: 100%;
+}
+[aria-pressed="true"] > .repository-blame-switch {
+  justify-content: flex-end;
+  background: var(--color-brand);
+}
+.repository-blame-nav {
+  justify-content: flex-end;
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-fg-muted);
+  font-size: 12px;
+}
+.repository-blame-age {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-inline-end: auto;
+}
+.repository-blame-age span {
+  width: 56px;
+  height: 6px;
+  background: linear-gradient(to right, var(--color-border-default), var(--color-brand));
+  border-radius: 4px;
+}
+.repository-blame-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.repository-blame-pages {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.repository-blame-jump .gh-input {
+  width: 9ch;
+  padding-inline: 6px;
+  min-height: 30px;
+}
+.repository-blame-jump input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.repository-blame-lines a:focus {
+  background: var(--glass-selected);
+  color: var(--color-brand-ink);
+}
+.repository-blame-body {
+  padding: 0;
+  container-type: inline-size;
+}
+.repository-blame {
+  width: max-content;
+  min-width: 100%;
+  font-size: 12px;
+  line-height: 20px;
+  tab-size: 2;
+}
+.repository-blame-group {
+  display: grid;
+  grid-template-columns: 20rem auto minmax(0, 1fr);
+  gap: 12px;
+}
+.repository-blame-group + .repository-blame-group {
+  border-top: 1px solid var(--color-border-subtle);
+}
+.repository-blame-info {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 10px;
+  border-inline-end: 1px solid var(--color-border-subtle);
+  border-inline-start: 4px solid var(--color-border-default);
+  background: var(--color-canvas-default);
+}
+.repository-blame-info[data-age] {
+  border-inline-start-color: color-mix(in srgb,var(--color-brand) var(--age, 0%),var(--color-border-default));
+}
+.repository-blame-info[data-age="1"] { --age: 25%; }
+.repository-blame-info[data-age="2"] { --age: 50%; }
+.repository-blame-info[data-age="3"] { --age: 75%; }
+.repository-blame-info[data-age="4"] { --age: 100%; }
+.repository-blame-group pre,
+.repository-blame-lines {
+  padding-block: 6px;
+  font: 12px / 20px var(--font-mono, monospace);
+}
+.repository-blame-group pre {
+  padding-inline-end: 1rem;
+  white-space: pre;
+}
+.repository-blame-lines {
+  min-width: 4ch;
+  color: var(--color-fg-muted);
+  text-align: end;
+  user-select: none;
+}
+@media (width < 44rem) {
+  .repository-blame-tools,
+  .repository-blame-nav {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .repository-blame-ignore {
+    margin-inline-start: 0;
+  }
+  .repository-blame-group {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 8px;
+  }
+  .repository-blame-info {
+    width: 100cqw;
+    grid-column: 1 / -1;
+    align-items: center;
+    border-inline-end: none;
+  }
+  .repository-blame-lines {
+    padding-inline-start: 8px;
+  }
+  .repository-blame-nav .repository-blame-age span {
+    width: 26px;
+  }
+}
+@media (width < 34rem) {
+  .repository-blame-nav:has(.repository-blame-jump) .repository-blame-age {
+    display: none;
+  }
+  .repository-blame-jump {
+    margin-inline-end: auto;
+  }
+  .repository-blame-jump .gh-input {
+    width: 68px;
+  }
+}

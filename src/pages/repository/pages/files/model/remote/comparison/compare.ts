@@ -1,4 +1,9 @@
-import { fetchGitlabJson } from '@/shared/api/gitlab/client';
+import { fetchGitlabJson, GitLabApiError } from '@/shared/api/gitlab/client';
+import {
+  type ProjectRef,
+  validId,
+  validPath,
+} from '@/shared/api/gitlab/endpoints/projects/forks/contracts';
 import {
   type Comparison,
   getRepositoryComparison,
@@ -6,13 +11,31 @@ import {
 import { revisionFiles } from '@/shared/api/gitlab/endpoints/repository/compare/revisions';
 import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import type { GitDiffProps } from '@/shared/ui/git-diff/model/vm';
 
+export interface ComparisonProjects {
+  from: ProjectRef;
+  to: ProjectRef;
+}
 export type FileComparison = Comparison & {
-  patch?: { from: string; to: string; straight: boolean; signal: AbortSignal };
+  projects?: ComparisonProjects;
+  patch?: {
+    from: string;
+    to: string;
+    straight: boolean;
+    signal: AbortSignal;
+    fromProjectId?: number;
+  };
 } & Pick<
     GitDiffProps,
-    'baseRef' | 'headRef' | 'loadFileContent' | 'loadFileImage'
+    | 'baseRef'
+    | 'headRef'
+    | 'loadFileContent'
+    | 'loadFileImage'
+    | 'loadRequestedPatch'
+    | 'openFileHref'
   >;
 
 const sha = (id: unknown) =>
@@ -25,34 +48,58 @@ export async function compareFiles(
   to: string,
   straight: boolean,
   signal: AbortSignal,
+  projects?: ComparisonProjects,
 ): Promise<FileComparison> {
   signal.throwIfAborted();
   const connection = { ...account };
-  const repository = `/projects/${projectId}/repository`;
-  const revision = async (path: string) => {
+  if (
+    projects &&
+    [projects.from, projects.to].some(
+      (project) => !validId(project.id) || !validPath(project.fullPath),
+    )
+  )
+    throw new LocalizedError('forks.noComparison');
+  const baseId = projects?.from.id ?? projectId;
+  const headId = projects?.to.id ?? projectId;
+  const crossProject = baseId !== headId;
+  const revision = async (
+    id: number,
+    path: string,
+    fallback?: number,
+  ): Promise<string | undefined> => {
     try {
       const commit = await fetchGitlabJson<{ id: string }>(
         connection,
-        `${repository}/${path}`,
+        `/projects/${id}/repository/${path}`,
         { signal, cache: 'no-store' },
       );
       return sha(commit?.id);
-    } catch {
+    } catch (error) {
+      if (
+        fallback &&
+        error instanceof GitLabApiError &&
+        [403, 404].includes(error.status) &&
+        !signal.aborted
+      )
+        return revision(fallback, path);
       // Some instances allow compare but restrict commits or merge_base.
       // Keep their patch without guessing the version behind a moving ref.
       signal.throwIfAborted();
       return undefined;
     }
   };
-  const resolve = (ref: string) =>
+  const resolve = (id: number, ref: string) =>
     sha(ref) ??
     (ref && ref !== '.' && ref !== '..'
-      ? revision(`commits/${encodeURIComponent(ref)}?stats=false`)
+      ? revision(id, `commits/${encodeURIComponent(ref)}?stats=false`)
       : undefined);
 
   // Resolve before comparing. Every later request, including merge_base,
   // must address the same commits even if the branches move meanwhile.
-  const [start, end] = await Promise.all([resolve(from), resolve(to)]);
+  const [start, end] = await Promise.all([
+    resolve(baseId, from),
+    resolve(headId, to),
+  ]);
   signal.throwIfAborted();
   const mergeBase = (target?: string) => {
     if (straight || start === target) return start;
@@ -61,13 +108,22 @@ export async function compareFiles(
       ['refs[]', start],
       ['refs[]', target],
     ]);
-    return revision(`merge_base?${params}`);
+    return revision(
+      headId,
+      `merge_base?${params}`,
+      crossProject ? baseId : undefined,
+    );
   };
   const [result, base] = await Promise.all([
     getRepositoryComparison(
       connection,
-      projectId,
-      { from: start ?? from, to: end ?? to, straight },
+      headId,
+      {
+        from: start ?? from,
+        to: end ?? to,
+        straight,
+        ...(crossProject && { from_project_id: baseId }),
+      },
       signal,
     ),
     mergeBase(end),
@@ -86,10 +142,24 @@ export async function compareFiles(
   signal.throwIfAborted();
   return {
     ...result,
-    ...revisionFiles(connection, projectId, signal, baseRef, headRef),
+    projects,
+    ...revisionFiles(connection, headId, signal, baseRef, headRef, baseId),
+    openFileHref: (change) =>
+      gitlabCommitFilesHref(
+        change.deleted_file ? baseId : headId,
+        connection.id,
+        change.deleted_file ? baseRef : headRef,
+        change.deleted_file ? change.old_path : change.new_path,
+      ) ?? null,
     patch:
       start && headRef && start !== headRef
-        ? { from: start, to: headRef, straight, signal }
+        ? {
+            from: start,
+            to: headRef,
+            straight,
+            signal,
+            ...(projects && { fromProjectId: baseId }),
+          }
         : undefined,
   };
 }

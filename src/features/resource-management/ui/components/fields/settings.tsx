@@ -7,6 +7,7 @@ import {
   automationChecks,
   templates,
 } from '../../../model/features/fields';
+import { sectionLabel } from '../../../model/navigation/items';
 import { ResourceVM } from '../../../model/vm';
 import { FeatureAccess } from './feature-access';
 import { ResourceFields } from './fields';
@@ -24,12 +25,23 @@ export function SettingsFields() {
   const initial = model.resource!;
   return (
     <div class="resource-stack">
-      <div class="resource-stack" hidden={model.section !== 'edit'}>
+      <h3 class="hidden font-semibold text-[15px] min-[681px]:block">
+        {sectionLabel(model.section)}
+      </h3>
+      <div
+        class="resource-stack"
+        data-settings-section="edit"
+        hidden={model.section !== 'edit'}
+      >
         <ResourceFields action="edit" />
       </div>
       {initial.kind === 'groups' && <GroupSettingsFields />}
       <MergeSettings />
-      <div class="resource-stack" hidden={model.section !== 'access'}>
+      <div
+        class="resource-stack"
+        data-settings-section="access"
+        hidden={model.section !== 'access'}
+      >
         {model.featureDraft && <FeatureAccess />}
         {supportsChoice(initial, 'project_creation_level') && (
           <label class="gh-field">
@@ -65,7 +77,11 @@ export function SettingsFields() {
         )}
       </div>
       {'ci_config_path' in initial && (
-        <label class="gh-field" hidden={model.section !== 'automation'}>
+        <label
+          class="gh-field"
+          data-settings-section="automation"
+          hidden={model.section !== 'automation'}
+        >
           {t('management.ci_config_path')}
           <input
             class="gh-input"
@@ -77,7 +93,11 @@ export function SettingsFields() {
       )}
       <For each={sections}>
         {([section, keys]) => (
-          <div class="resource-stack" hidden={model.section !== section}>
+          <div
+            class="resource-stack"
+            data-settings-section={section}
+            hidden={model.section !== section}
+          >
             <For each={keys}>
               {(key) => (
                 <SettingToggle
@@ -97,7 +117,11 @@ export function SettingsFields() {
           </div>
         )}
       </For>
-      <div class="resource-stack" hidden={model.section !== 'templates'}>
+      <div
+        class="resource-stack"
+        data-settings-section="templates"
+        hidden={model.section !== 'templates'}
+      >
         <For each={templates}>
           {(key) =>
             key in initial && (

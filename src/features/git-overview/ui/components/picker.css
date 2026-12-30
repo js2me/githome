@@ -1,0 +1,94 @@
+.git-add {
+  display: inline-flex;
+  align-items: center;
+}
+.git-add:has(.git-add-options) > button {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  padding-inline-end: 6px;
+}
+.git-add .git-add-options {
+  width: 27px;
+  min-width: 0;
+  padding-inline: 4px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-inline-start: 1px solid var(--color-border-subtle);
+}
+.git-add-menu {
+  display: grid;
+  padding: 5px;
+  width: min(295px, calc(100vw - 24px));
+}
+.git-add-menu button {
+  display: flex;
+  text-align: start;
+  align-items: flex-start;
+  gap: 9px;
+  font-weight: 500;
+  font-size: 13px;
+  border-radius: 7px;
+  padding: 10px;
+  cursor: pointer;
+}
+.git-add-menu svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.git-add-menu button:is(:hover, :focus-visible) {
+  background-color: var(--color-canvas-muted);
+}
+.git-add-menu small {
+  display: block;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.git-picker .gh-dialog-body {
+  overscroll-behavior: contain;
+  scroll-padding-top: 92px;
+}
+.git-picker .git-match {
+  padding-block: 7px;
+}
+.git-picker .git-match > span {
+  gap: 1px;
+}
+.git-picker .git-match:has(input:enabled):hover {
+  background-color: var(--color-canvas-muted);
+}
+.git-picker .git-match:focus-within {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.git-picker-tools {
+  display: grid;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-canvas-default);
+  gap: 8px;
+  padding-block: 8px;
+}
+.git-picker .git-match .gh-hint {
+  font-size: 12px;
+}
+.git-picker-tools label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-weight: 500;
+  cursor: pointer;
+}
+.git-picker .git-match:has(input:disabled) {
+  color: var(--color-fg-muted);
+}
+.git-picker .git-match input:disabled {
+  cursor: default;
+}
+@media (width < 460px) {
+  .git-picker .gh-dialog-foot button {
+    flex: 1 0 100%;
+  }
+}

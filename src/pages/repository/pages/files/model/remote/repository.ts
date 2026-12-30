@@ -7,17 +7,18 @@ import {
 } from '@/shared/api/gitlab/client';
 import type { GitLabCommitDC } from '@/shared/api/gitlab/data-contracts';
 import { checkBranch } from '@/shared/api/gitlab/endpoints/protection/rules';
+import {
+  createBranchFromCommit,
+  validNewBranchName,
+} from '@/shared/api/gitlab/endpoints/repository/commits/create-branch';
+import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { parseFetchPageResult } from '@/shared/lib/query/create-infinite-fetch-query';
 import type { RepositoryBranch } from '@/shared/lib/repository-files/contracts';
-import { compareFiles } from './comparison/compare';
+import { type ComparisonProjects, compareFiles } from './comparison/compare';
 import { type CommitFilters, historyQuery } from './history/filters';
 
-export interface Attribution {
-  commit: GitLabCommitDC;
-  lines: string[];
-}
 export interface Snapshot {
   content: string;
   commit_id?: string;
@@ -76,13 +77,28 @@ export class RemoteRepository {
   ) {
     this.path = `/projects/${projectId}/repository`;
   }
-  createBranch(branch: string, ref: string) {
-    return gitlabPost<RepositoryBranch>(
+  async createBranch(branch: string, ref: string) {
+    if (!validNewBranchName(branch))
+      throw new LocalizedError('commits.badBranch');
+    if (isFullCommitSha(ref))
+      return createBranchFromCommit(
+        {
+          projectId: this.projectId,
+          connection: this.connection,
+          sha: ref,
+        },
+        branch,
+        this.signal,
+      );
+    const created = await gitlabPost<RepositoryBranch>(
       this.connection,
       `${this.path}/branches`,
       { branch, ref },
       this.signal,
     );
+    if (created?.name !== branch)
+      throw new LocalizedError('commits.branchUncertain');
+    return created;
   }
   async deleteBranch(
     branch: RepositoryBranch,
@@ -109,7 +125,12 @@ export class RemoteRepository {
       this.signal,
     );
   }
-  compare(from: string, to: string, straight: boolean) {
+  compare(
+    from: string,
+    to: string,
+    straight: boolean,
+    projects?: ComparisonProjects,
+  ) {
     return compareFiles(
       this.connection,
       this.projectId,
@@ -117,6 +138,7 @@ export class RemoteRepository {
       to,
       straight,
       this.signal,
+      projects,
     );
   }
   filePath(path: string) {
@@ -129,19 +151,14 @@ export class RemoteRepository {
       cache: 'no-store',
     });
   }
-  blame(path: string, ref: string) {
-    return fetchGitlabJson<Attribution[]>(
-      this.connection,
-      `${this.filePath(path)}/blame`,
-      { query: { ref }, signal: this.signal, cache: 'no-store' },
-    );
-  }
-  async download(path: string | null, ref: string) {
-    const url = path
-      ? buildGitlabPath(`${this.filePath(path)}/raw`, { ref, lfs: true })
-      : buildGitlabPath(`${this.path}/archive.zip`, { sha: ref });
+  async download(path: string, ref: string) {
+    const url = buildGitlabPath(`${this.filePath(path)}/raw`, {
+      ref,
+      lfs: true,
+    });
     const response = await gitlabFetch(this.connection, url, this.signal, {
       cache: 'no-store',
+      redirect: 'error',
     });
     return response.blob();
   }

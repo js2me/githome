@@ -59,7 +59,6 @@ export const actionLabels = {
   pipelines: 'pipelines.runPipeline',
   lock: 'mrManage.lock',
   unlock: 'mrManage.unlock',
-  time: 'issues.time',
 } as const satisfies Record<string, MessageKey>;
 export type ManagementAction = keyof typeof actionLabels;
 
@@ -191,15 +190,6 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
         if (formText(data, 'confirm') !== `!${mr.iid}`)
           throw new LocalizedError('mrManage.confirm', { iid: mr.iid });
         return { type: 'delete' };
-      case 'time': {
-        const type = formText(data, 'time');
-        if (type === 'reset_spent_time' || type === 'reset_time_estimate')
-          return { type };
-        const duration = formText(data, 'duration');
-        if ((type === 'add_spent_time' || type === 'time_estimate') && duration)
-          return { type, duration };
-        throw new LocalizedError('mrManage.required');
-      }
       case 'dependencies':
       case 'todo_done':
       case 'conflicts':

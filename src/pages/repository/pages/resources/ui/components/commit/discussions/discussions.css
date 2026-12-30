@@ -1,0 +1,95 @@
+.commit-navigation {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:.25rem .875rem;
+  border-bottom:1px solid var(--color-border-default);
+  container:commit-navigation / inline-size;
+}
+.commit-navigation [data-commit-view] {
+  display:inline-flex;
+  align-items:center;
+  min-height:2.5rem;
+  gap:.375rem;
+  margin-bottom:-1px;
+  border-bottom:2px solid transparent;
+  padding-inline:.25rem;
+  color:var(--color-fg-muted);
+  font-size:.875rem;
+  cursor:pointer;
+}
+.commit-navigation [data-commit-view]:hover {
+  color:var(--color-fg-default);
+}
+.commit-navigation [aria-pressed=true] {
+  color:var(--color-fg-default);
+  border-color:var(--color-brand);
+  font-weight:600;
+}
+.commit-navigation [data-commit-view] span {
+  padding:.0625rem .375rem;
+  border-radius:1rem;
+  font:500 .75rem/1.35 var(--font-mono);
+  background:var(--color-canvas-subtle);
+}
+.commit-navigation svg {width:1rem;height:1rem;}
+.commit-comments {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:.875rem;
+  max-width:56rem;
+  container:commit-comments / inline-size;
+}
+.commit-compose {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:.625rem;
+  font-size:.875rem;
+}
+.commit-compose footer,.commit-compose label {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:.5rem;
+  font-size:.8125rem;
+}
+.commit-compose label {margin-inline-end:auto;cursor:pointer}
+.commit-thread {
+  overflow-wrap:anywhere;
+  border-radius:.625rem;
+  border:1px solid var(--color-border-default);
+  background:var(--color-canvas-default);
+}
+.commit-thread-file {
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  border-bottom:1px solid var(--color-border-subtle);
+  padding:.5rem .875rem;
+  color:var(--color-fg-link);
+  font:500 .8125rem/1.5 var(--font-mono);
+}
+.commit-thread-file:hover { text-decoration:underline; }
+.commit-thread .git-diff-discussion > div {background:transparent;padding:0;}
+.commit-thread .git-diff-discussion > div > div {border:0;background:transparent;}
+@container commit-navigation (width < 26rem) {
+  .commit-navigation [data-commit-view] {font-size:.8125rem;padding:0;gap:.25rem;}
+  .commit-navigation [data-commit-view] svg {display:none;}
+}
+@container commit-comments (width < 26rem) {
+  .commit-thread .git-diff-discussion article {gap:.5rem;}
+  .commit-thread .git-diff-discussion article > :first-child {width:1.5rem;height:1.5rem;}
+  .commit-thread .git-diff-discussion > div > div > div {padding:.75rem;}
+}
+@media(width < 32rem) {
+  .commit-navigation {gap:.125rem;}
+  .commit-navigation [data-commit-view] {gap:.1875rem;font-size:.75rem;}
+  .commit-navigation [data-commit-view] span {padding-inline:.25rem;}
+  .commit-navigation button.gh-btn {width:1.75rem;}
+  .commit-comments :is(button, textarea, input) {scroll-margin-block:5rem;}
+}
+@container commit-comments (width < 26rem) {
+  .commit-compose footer {justify-content:space-between;}
+  .commit-compose [role="status"] {order:1;flex-basis:100%;}
+  .commit-compose label {font-size:.75rem;gap:.375rem;}
+}

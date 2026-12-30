@@ -1,11 +1,9 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { RequestLabels } from '@/widgets/request-review/ui/components/metadata/label-section';
-import type { MrMetadataEditor } from '../../../../model/metadata/editor';
+import { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { LabelPicker } from './pickers/label-picker';
-export const MergeRequestMetadata = ({
-  model,
-}: {
-  model: MrMetadataEditor;
-}) => {
+export const MergeRequestMetadata = () => {
+  const model = useViewModel(MergeRequestDetailVM).metadata;
   const error = () => model.field === null && model.errorFor('labels');
   return (
     <RequestLabels

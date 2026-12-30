@@ -15,7 +15,11 @@ export function GroupBranchDefaults() {
   const initial = model.resource!;
   const policy = editableDefaults(initial);
   return (
-    <div class="resource-stack" hidden={model.section !== 'branchDefaults'}>
+    <div
+      class="resource-stack"
+      data-settings-section="branchDefaults"
+      hidden={model.section !== 'branchDefaults'}
+    >
       <p class="gh-hint">{t('groupPolicy.defaultsHint')}</p>
       {'default_branch' in initial && (
         <label class="gh-field">

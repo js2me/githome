@@ -1,0 +1,64 @@
+.repository-compare-search {
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  flex-wrap:wrap;
+}
+.repository-compare-search input.gh-input {
+  flex:1 1 13rem;
+  max-width:25rem;
+}
+.repository-comparison select.gh-input {
+  width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.repository-compare-form [data-compare-forks][aria-expanded=true] {
+  background:var(--color-brand-tint);
+  color:var(--color-fg-link);
+  border-color:var(--color-info-border);
+}
+.repository-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+}
+.repository-remote-commits > a {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+  padding: 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  cursor: pointer;
+}
+.repository-remote-commits > a:hover {
+  background: var(--glass-hover);
+}
+.repository-compare-commits .repository-remote-commits {
+  max-height: 15rem;
+  overflow: auto;
+}
+@media (width < 42rem) {
+  .repository-comparison {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .repository-comparison > div {
+    grid-column: 1;
+  }
+  .repository-comparison button {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    transform: rotate(90deg);
+  }
+  .repository-remote-commits > a {
+    padding-inline: 0;
+    gap: 6px;
+  }
+  .repository-remote-commits > a > svg {
+    display: none;
+  }
+}

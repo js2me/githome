@@ -101,6 +101,36 @@
 .repository-branch-compare-mobile {
   display: none;
 }
+.repository-branch-count,
+.repository-branch-permissions {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+}
+.repository-branch-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--color-fg-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.repository-branch-count strong {
+  font-size: 14px;
+  color: var(--color-fg-link);
+}
+.repository-branch-count:enabled:is(:hover, :focus-visible) {
+  background: var(--glass-hover);
+}
+.repository-branch-count:disabled {
+  cursor: default;
+}
+.repository-branch-count:disabled strong {
+  color: var(--color-fg-muted);
+}
 .repository-remote .repository-branches-foot {
   justify-content: space-between;
   gap: 4px;
@@ -146,6 +176,27 @@
   }
   .repository-branch-actions {
     padding-inline-start: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 6px;
+  }
+  .repository-branch-identity {
+    display: contents;
+  }
+  .repository-branch-identity > div {
+    grid-column: 1 / -1;
+  }
+  .repository-branch-actions .gh-btn:not(.gh-btn-icon) {
+    margin: 0;
+    padding-inline: 5px;
+    min-height: 38px;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .repository-branch-actions [data-branch-info] {
+    background: var(--color-canvas-default);
+    border-color: var(--color-border-default);
   }
   .repository-branches-foot .gh-btn {
     padding-inline: 4px;
@@ -153,6 +204,9 @@
   }
 }
 @media (width < 360px) {
+  .repository-branch-actions .gh-btn:not(.gh-btn-icon) svg {
+    display: none;
+  }
   .repository-branches-controls > button {
     padding-inline: 6px;
     font-size: 12px;

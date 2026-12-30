@@ -1,7 +1,7 @@
 import { withViewModel } from 'mobx-view-model-solid';
 import { Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { Folders, Plus, Xmark } from '@/shared/lib/solid/icons';
+import { Folders, FolderTree, Plus, Xmark } from '@/shared/lib/solid/icons';
 import { GitOverviewVM } from '../model/vm';
 import { CleanupDialog } from './components/cleanup/dialog';
 import { ComparisonDialog } from './components/comparison/dialog';
@@ -47,7 +47,7 @@ export const GitOverview = withViewModel(GitOverviewVM, ({ model }) => (
         </button>
       </div>
     )}
-    {model.picker.error && !model.picker.matches.length && (
+    {model.picker.error && !model.picker.hasResult && (
       <p class="gh-error" role="alert">
         {model.picker.error}
       </p>
@@ -86,6 +86,18 @@ export const GitOverview = withViewModel(GitOverviewVM, ({ model }) => (
                 >
                   <Plus aria-hidden="true" />
                   {t('sync.pick')}
+                </button>
+              )}
+              {model.picker.canDiscover && (
+                <button
+                  type="button"
+                  class="gh-btn"
+                  data-find-copies
+                  title={t('sync.findHint')}
+                  onClick={model.picker.discover}
+                >
+                  <FolderTree aria-hidden="true" />
+                  {t('sync.find')}
                 </button>
               )}
             </Show>

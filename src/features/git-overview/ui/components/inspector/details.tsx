@@ -46,11 +46,7 @@ export function CheckoutDetails() {
       currentId = null;
       return;
     }
-    if (
-      model.pending ||
-      model.picker.matches.length ||
-      model.comparison.request
-    )
+    if (model.pending || model.picker.hasResult || model.comparison.request)
       return;
     const changed = currentId !== id;
     currentId = id;

@@ -3,6 +3,7 @@ import { Show } from 'solid-js';
 import { needsConfirmation } from '@/shared/api/gitlab/endpoints/projects/management';
 import { t } from '@/shared/lib/i18n';
 import { ChevronLeft } from '@/shared/lib/solid/icons';
+import type { Navigate } from '../../../model/navigation/related';
 import { ResourceVM } from '../../../model/vm';
 import { ResourceFields } from '../fields/fields';
 import { ImportFields } from '../fields/import';
@@ -12,7 +13,7 @@ import { PullControls } from '../tools/pull';
 import { Confirmation } from './confirmation';
 import { ActionList } from './list';
 
-export function ActionPanel(props: { back: () => void }) {
+export function ActionPanel(props: { back: () => void; navigate: Navigate }) {
   const model = useViewModel(ResourceVM);
   return (
     <div class="resource-stack">
@@ -21,7 +22,11 @@ export function ActionPanel(props: { back: () => void }) {
           {t('management.deletionDate', { date: model.access.deletionDate })}
         </p>
       )}
-      <Show when={model.action} keyed fallback={<ActionList />}>
+      <Show
+        when={model.action}
+        keyed
+        fallback={<ActionList navigate={props.navigate} />}
+      >
         {(action) => (
           <>
             <Show when={!model.payload.initialAction}>

@@ -46,10 +46,8 @@ export const ManageMergeRequest = withPropsViewModel(
     const [canSave, setCanSave] = createSignal(
       !['dependencies', 'conflicts', 'delete'].includes(action),
     );
-    const [time, setTime] = createSignal('time_estimate');
     const [discard, setDiscard] = createSignal(false);
-    const danger = () =>
-      action === 'delete' || (action === 'time' && time().startsWith('reset_'));
+    const danger = () => action === 'delete';
     let form!: HTMLFormElement;
     let initial = '';
     const snapshot = () => {
@@ -85,7 +83,6 @@ export const ManageMergeRequest = withPropsViewModel(
         else field = new FormData(form).get('target') ? 'title' : 'target';
       }
       if (action === 'delete') field = 'confirm';
-      if (action === 'time') field = 'duration';
       if (field && !window.matchMedia('(pointer: coarse)').matches)
         form
           .querySelector<HTMLInputElement>(`input[name="${field}"]`)
@@ -120,9 +117,7 @@ export const ManageMergeRequest = withPropsViewModel(
       if (action === 'dependencies')
         return !!new FormData(form).get('reference');
       return (
-        (action === 'cherry_pick' ||
-          action === 'revert' ||
-          action === 'time') &&
+        (action === 'cherry_pick' || action === 'revert') &&
         initial !== snapshot()
       );
     };
@@ -168,8 +163,7 @@ export const ManageMergeRequest = withPropsViewModel(
     const submitLabel = () => {
       if (model.busy) return t('common.loading');
       if (action === 'create') return t('mrManage.submit');
-      if (action === 'time' && danger()) return t('issues.resetTime');
-      if (action === 'edit' || action === 'time' || action === 'dependencies')
+      if (action === 'edit' || action === 'dependencies')
         return t('common.save');
       return label();
     };
@@ -303,56 +297,6 @@ export const ManageMergeRequest = withPropsViewModel(
                       <input type="checkbox" name="skip" />
                       {t('mrManage.skip')}
                     </label>
-                  </>
-                )}
-                {request && action === 'time' && (
-                  <>
-                    <dl class="mr-time">
-                      <div>
-                        <dt>{t('issues.estimate')}</dt>
-                        <dd>
-                          {request.time_stats?.human_time_estimate || '—'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>{t('issues.spent')}</dt>
-                        <dd>
-                          {request.time_stats?.human_total_time_spent || '—'}
-                        </dd>
-                      </div>
-                    </dl>
-                    <label class="gh-field">
-                      {t('issues.timeAction')}
-                      <select
-                        name="time"
-                        class="gh-input"
-                        onChange={(event) => setTime(event.currentTarget.value)}
-                      >
-                        <option value="time_estimate">
-                          {t('issues.estimate')}
-                        </option>
-                        <option value="add_spent_time">
-                          {t('issues.addSpent')}
-                        </option>
-                        <option value="reset_time_estimate">
-                          {t('issues.resetTime')} · {t('issues.estimate')}
-                        </option>
-                        <option value="reset_spent_time">
-                          {t('issues.resetTime')} · {t('issues.spent')}
-                        </option>
-                      </select>
-                    </label>
-                    {!danger() && (
-                      <label class="gh-field">
-                        {t('issues.duration')}
-                        <input
-                          class="gh-input"
-                          name="duration"
-                          required
-                          placeholder="1h 30m"
-                        />
-                      </label>
-                    )}
                   </>
                 )}
                 {request && action in hints && (

@@ -1,0 +1,194 @@
+.resource-labels .label-list {
+  min-width: 0;
+}
+.resource-labels .label-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(6rem, 10.5rem) auto;
+  gap: 8px;
+  align-items: center;
+  margin-top: -8px;
+  padding: 8px 0 12px;
+  background: var(--color-canvas-default);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.label-toolbar output {
+  white-space: nowrap;
+}
+.resource-labels .label-row {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.label-row:last-child {
+  border-bottom: 0;
+}
+.label-summary,
+.label-toggle,
+.label-options,
+.label-info,
+.label-info span,
+.label-palette,
+.label-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.label-summary {
+  justify-content: space-between;
+}
+.label-toggle {
+  flex: 1;
+  padding: 12px 0;
+  text-align: start;
+  cursor: pointer;
+}
+.label-toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.label-chip {
+  display: inline-block;
+  max-width: 100%;
+  justify-self: start;
+  padding: 3px 10px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.label-info {
+  flex-wrap: wrap;
+  row-gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.label-info span {
+  gap: 3px;
+}
+.label-info svg {
+  width: 13px;
+  height: 13px;
+}
+.label-priority,
+.label-summary [aria-pressed="true"] {
+  color: var(--glass-accent);
+  font-weight: 600;
+}
+.label-summary [aria-pressed="true"] {
+  background: var(--glass-control);
+  border-color: var(--color-border-subtle);
+}
+.label-detail:not([hidden]) {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 0 0 15px 24px;
+  font-size: 13px;
+}
+.label-options,
+.label-palette,
+.label-preview {
+  flex-wrap: wrap;
+}
+.label-options:empty {
+  display: none;
+}
+.label-preview .gh-input {
+  width: 7.5rem;
+}
+.label-swatch {
+  display: block;
+  width: 36px;
+  height: 36px;
+  padding: 1px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.label-palette {
+  gap: 6px;
+}
+.label-palette button {
+  height: 26px;
+  width: 26px;
+  cursor: pointer;
+  border-radius: 50%;
+  border: 2px solid var(--color-canvas-default);
+}
+.label-palette button[aria-pressed="true"] {
+  outline: 2px solid var(--color-fg-default);
+}
+.resource-labels .gh-btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 570px) {
+  .resource-labels .label-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .resource-labels .label-toolbar input {
+    grid-column: 1 / -1;
+  }
+  .resource-labels .label-detail {
+    padding-inline-start: 0;
+  }
+  .resource-labels .label-palette {
+    gap: 3px;
+  }
+  .resource-labels .label-summary {
+    gap: 4px;
+  }
+  .resource-labels .gh-dialog-foot {
+    gap: 7px;
+  }
+  .resource-labels .gh-dialog-foot .gh-btn {
+    padding-inline: 9px;
+  }
+  .resource-labels .label-options {
+    gap: 5px;
+  }
+  .resource-labels .label-options > .gh-btn {
+    min-height: 38px;
+  }
+}
+
+/* Keep search and filters stationary as the list changes. */
+.resource-labels:has(.label-list) {
+  height: min(44rem, 90dvh);
+}
+.resource-labels:has(.label-list) > form,
+.resource-labels:has(.label-list) .gh-dialog-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.resource-labels:has(.label-list) fieldset,
+.resource-labels .label-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.resource-labels .label-results {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+@media (max-width: 570px) {
+  .resource-labels .gh-dialog-body {
+    padding-block: 12px;
+  }
+  .resource-labels .gh-dialog-body fieldset {
+    gap: 9px;
+  }
+  .resource-labels .gh-dialog-body .gh-field {
+    gap: 4px;
+  }
+  .resource-labels .label-toolbar {
+    margin-top: -4px;
+  }
+  .resource-labels .gh-dialog-head,
+  .resource-labels .gh-dialog-foot {
+    padding-block: 11px;
+  }
+}

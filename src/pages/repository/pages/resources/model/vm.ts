@@ -17,6 +17,7 @@ import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { userReference } from '@/shared/lib/navigation/user-profile';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { CommitActions } from './commit/actions';
+import { CommitDiscussions } from './commit/discussions';
 import { type CommitDetails, CommitInfo } from './commit/info';
 
 type Job = GitLabJobDC & {
@@ -142,6 +143,7 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
       },
     queryOptions: { retry: false },
   });
+  readonly commitDiscussions = new CommitDiscussions(this);
 
   get job() {
     return this.target?.resource === 'job'

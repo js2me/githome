@@ -7,12 +7,12 @@ import {
   ArrowRotateRight,
   ArrowsRotateRight,
   BranchesDown,
-  Plus,
   Xmark,
 } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { timeLabel } from '../../model/list';
 import { GitOverviewVM } from '../../model/vm';
+import { AddFolders } from './add-folders';
 
 export function GitHeader() {
   const model = useViewModel(GitOverviewVM);
@@ -81,18 +81,7 @@ export function GitHeader() {
       <Show when={!model.restoring && model.rows.length}>
         <div class="git-actions">
           {model.picker.available && (
-            <button
-              type="button"
-              class="gh-btn gh-btn-quiet git-add"
-              classList={{ 'gh-btn-icon': shortSelection() }}
-              disabled={busy()}
-              title={t('sync.pick')}
-              aria-label={t('sync.pick')}
-              onClick={model.picker.pick}
-            >
-              <Plus aria-hidden="true" />
-              {!shortSelection() && t('sync.pick')}
-            </button>
+            <AddFolders compact={shortSelection()} disabled={busy()} />
           )}
           <Show when={model.chosen.length}>
             <button

@@ -9,6 +9,7 @@ import {
   CodeCommit,
   CodeFork,
   FolderOpen,
+  Plus,
 } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { Link } from '@/shared/ui/route-link/ui';
@@ -78,6 +79,20 @@ export function CommitHeader() {
                   <FolderOpen aria-hidden="true" />
                   <span>{t('common.files')}</span>
                 </Link>
+                <Show when={actions.canCreateBranch}>
+                  <button
+                    class="gh-btn gh-btn-sm"
+                    type="button"
+                    data-commit-action="branch"
+                    aria-label={t('files.newBranch')}
+                    title={t('commits.branch')}
+                    onClick={() => actions.open('branch')}
+                  >
+                    <Plus aria-hidden="true" />
+                    <span>{t('files.newBranch')}</span>
+                    <span class="commit-action-short">{t('files.branch')}</span>
+                  </button>
+                </Show>
                 <Show when={actions.available}>
                   <button
                     class="gh-btn gh-btn-sm"
@@ -206,13 +221,25 @@ export function CommitHeader() {
             <CommitRequests />
             <Show when={actions.saved} keyed>
               {(result) => (
-                <div role="status" class="commit-saved">
-                  {t('commits.created', { branch: result.branch })}
+                <div
+                  role="status"
+                  class="commit-saved"
+                  data-created={result.kind}
+                >
+                  {result.kind === 'branch'
+                    ? t('commits.branchCreated')
+                    : t('commits.created', { branch: result.branch })}
                   <Link
                     className="font-mono text-fg-link hover:underline"
-                    href={model.links?.commit(result.id)}
+                    href={
+                      result.kind === 'branch'
+                        ? model.links?.branch(result.branch)
+                        : model.links?.commit(result.id)
+                    }
                   >
-                    {result.id.slice(0, 8)}
+                    {result.kind === 'branch'
+                      ? result.branch
+                      : result.id.slice(0, 8)}
                   </Link>
                 </div>
               )}

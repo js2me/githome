@@ -29,6 +29,7 @@ export interface GitLabProjectDC {
   path_with_namespace: string;
   web_url: string;
   ssh_url_to_repo?: string;
+  http_url_to_repo?: string;
   mr_default_target_self?: boolean;
   forked_from_project?: {
     id: number;
@@ -119,6 +120,8 @@ export interface GitLabMergeRequestDC extends GitLabMergeRequestStatus {
   lock_version?: number;
   rebase_in_progress?: boolean;
   time_stats?: {
+    time_estimate?: number;
+    total_time_spent?: number;
     human_time_estimate: string | null;
     human_total_time_spent: string | null;
   };

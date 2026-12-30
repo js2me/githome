@@ -49,13 +49,11 @@
   background: var(--glass-control);
 }
 
-.resource-create-menu .resource-menu-divider,
-.resource-nav-item:is([data-section="actions"], [data-section="danger"]):not(:first-child) {
+.resource-create-menu .resource-menu-divider {
   margin-top: 10px;
 }
 
-.resource-menu-divider::before,
-.resource-nav-item:is([data-section="actions"], [data-section="danger"]):not(:first-child)::before {
+.resource-menu-divider::before {
   position: absolute;
   inset: -6px 5px auto;
   border-top: 1px solid var(--color-border-subtle);
@@ -69,7 +67,7 @@ dialog.resource-dialog {
   line-height: 1.45;
 }
 dialog.resource-dialog-wide {
-  width: 800px;
+  width: 900px;
 }
 
 dialog.policy-prompt {
@@ -117,7 +115,7 @@ dialog.resource-dialog[open] {
 }
 
 .resource-dialog-wide .resource-form {
-  height: 570px;
+  height: 700px;
 }
 
 .resource-layout {
@@ -127,14 +125,10 @@ dialog.resource-dialog[open] {
   flex: 1 1 auto;
 }
 
-.resource-body,
-.resource-nav {
+.resource-body {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-.resource-body {
   min-width: 0;
   flex: 1;
   overflow-wrap: anywhere;
@@ -142,23 +136,6 @@ dialog.resource-dialog[open] {
 
 .resource-layout [hidden] {
   display: none;
-}
-
-.resource-nav {
-  width: 220px;
-  flex: none;
-  padding: 12px 10px;
-  border-right: 1px solid var(--color-border-subtle);
-  background: var(--color-canvas-overlay);
-}
-
-.resource-nav .resource-nav-trigger {
-  display: none;
-}
-
-.resource-nav-list {
-  display: grid;
-  gap: 2px;
 }
 
 .resource-nav-item[aria-current] {
@@ -315,46 +292,13 @@ dialog.resource-dialog[open] {
 
 @media (min-width:681px) {
   .resource-dialog-compact .resource-form {
-    height: 490px;
+    height: 570px;
   }
 }
 
 @media (max-width: 680px) {
   .resource-layout {
     flex-direction: column;
-  }
-  .resource-nav {
-    width: 100%;
-    padding: 10px var(--gh-inset);
-    overflow: visible;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border-subtle);
-  }
-  .resource-nav .resource-nav-trigger {
-    display: flex;
-    width: 100%;
-    justify-content: space-between;
-  }
-  .resource-nav-list {
-    position: absolute;
-    z-index: 1;
-    inset: 50px var(--gh-inset) auto;
-    display: none;
-    max-height: calc(100% - 58px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 6px;
-    border: 1px solid var(--color-border-default);
-    border-radius: 8px;
-    background: var(--color-canvas-default);
-    box-shadow: 0 5px 18px #0002;
-  }
-  .resource-nav-open {
-    display: grid;
-    gap: 0;
-  }
-  .resource-nav-item {
-    min-height: 33px;
   }
   .resource-dialog .gh-dialog-foot {
     gap: 6px;
@@ -363,8 +307,7 @@ dialog.resource-dialog[open] {
 }
 @media (max-height: 420px) {
   .resource-dialog .gh-dialog-head,
-  .resource-dialog .gh-dialog-foot,
-  .resource-nav {
+  .resource-dialog .gh-dialog-foot {
     padding-block: 5px;
   }
   .resource-dialog .gh-dialog-head .gh-hint {

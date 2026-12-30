@@ -262,19 +262,6 @@ dialog.mr-management.mr-wide {
   background-color: var(--glass-selected);
 }
 
-.mr-time {
-  display: flex;
-  gap: 12px 24px;
-  flex-wrap: wrap;
-}
-.mr-time dt {
-  font-size: 12px;
-  color: var(--color-fg-muted);
-}
-.mr-time dd {
-  font-weight: 500;
-}
-
 .mr-management textarea[name="resolved"] {
   font: 0.8rem/1.5 var(--font-mono);
   white-space: pre;

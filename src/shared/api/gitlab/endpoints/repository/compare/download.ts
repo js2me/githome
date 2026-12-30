@@ -14,7 +14,13 @@ import {
 export type PatchFormat = 'diff' | 'patch';
 export type PatchTarget =
   | { kind: 'commit'; sha: string }
-  | { kind: 'compare'; from: string; to: string; straight: boolean }
+  | {
+      kind: 'compare';
+      from: string;
+      to: string;
+      straight: boolean;
+      fromProjectId?: number;
+    }
   | {
       kind: 'mr';
       projectId: number;
@@ -63,11 +69,14 @@ function location(project: string, target: PatchTarget, format: PatchFormat) {
     };
   }
   if (target.kind === 'compare') {
-    const { from, to, straight } = target;
+    const { from, to, straight, fromProjectId } = target;
+    if (fromProjectId !== undefined && !positive(fromProjectId)) return;
+    const origin =
+      fromProjectId === undefined ? '' : `&from_project_id=${fromProjectId}`;
     if (!isFullCommitSha(from) || !isFullCommitSha(to) || from === to) return;
     const range = `${from}${straight ? '..' : '...'}${to}`;
     return {
-      path: `${project}compare/${range}?format=${format}`,
+      path: `${project}compare/${range}?format=${format}${origin}`,
       name: `${from.slice(0, 8)}-${to.slice(0, 8)}`,
     };
   }

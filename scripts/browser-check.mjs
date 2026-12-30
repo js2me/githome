@@ -1812,7 +1812,7 @@ if (mrListReactionsOnly) {
       const url = new URL(request.url());
       return url.pathname.endsWith('/api/v4/projects/1/merge_requests') &&
         url.searchParams.get('state') === 'all' &&
-        url.searchParams.get('assignee_username') === 'alice' &&
+        url.searchParams.getAll('assignee_username[]').join(',') === 'alice' &&
         url.searchParams.get('search') === 'fix menu';
     }, { timeout: 5000 });
     await page.keyboard.type('https://gitlab.mock/group/alpha/-/merge_requests?state=all&assignee_username%5B%5D=alice&search=fix+menu');

@@ -306,10 +306,12 @@ export const gitlabGraphql = async <T>(
   return payload.data;
 };
 
-export const buildGitlabPath = (
-  path: string,
-  query?: Record<string, string | number | boolean | null | undefined>,
-) => {
+export type GitlabRestQuery = Record<
+  string,
+  string | number | boolean | readonly (string | number)[] | null | undefined
+>;
+
+export const buildGitlabPath = (path: string, query?: GitlabRestQuery) => {
   if (!query) {
     return path;
   }
@@ -317,7 +319,9 @@ export const buildGitlabPath = (
   const params = new URLSearchParams();
 
   for (const [key, value] of Object.entries(query)) {
-    if (value != null) {
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(key, String(item));
+    } else if (value != null) {
       params.set(key, String(value));
     }
   }

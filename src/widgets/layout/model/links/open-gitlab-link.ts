@@ -32,6 +32,7 @@ import { readSavedQuery } from '@/shared/lib/query/read-saved-query';
 import { isTransportError } from '@/shared/lib/query/transport-error';
 import { gitlabFilesSource } from '@/shared/lib/repository-files/gitlab';
 import { repositoryFilesKey } from '@/shared/lib/repository-files/queries';
+import { groupMergeRequestTarget } from './group-merge-requests';
 import { resolveBlobTarget } from './resolve-blob-target';
 import { withLinkTimeout } from './with-link-timeout';
 
@@ -92,6 +93,26 @@ function refreshLinkedFile(
 }
 
 export async function openGitLabLink(
+  workspace: Workspace,
+  link: string,
+  signal: AbortSignal,
+  beforeNavigate?: () => void,
+) {
+  if (signal.aborted) return;
+  const group = groupMergeRequestTarget(workspace, link);
+  if (group) {
+    beforeNavigate?.();
+    workspace.navigation.mergeRequests.rememberReviewPosition();
+    await workspace.routes.group.open(
+      { groupPath: group.groupPath },
+      { mergeQuery: false, query: group.query },
+    );
+    return;
+  }
+  return openProjectLink(workspace, link, signal, beforeNavigate);
+}
+
+async function openProjectLink(
   workspace: Workspace,
   link: string,
   signal: AbortSignal,

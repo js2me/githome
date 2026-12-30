@@ -166,6 +166,9 @@ try {
   console.log(
     '✓ Push rules across tabs, size validation, history, concurrent edit, write guard, minimal update and parent draft',
   );
+  await page.emulateMediaFeatures([
+    { name: 'prefers-color-scheme', value: 'dark' },
+  ]);
   await open();
   await fill(pattern, '(?=invalid)');
   state.invalid = true;
@@ -251,6 +254,12 @@ try {
   );
   await page.setViewport({ width: 320, height: 650, hasTouch: true });
   for (const lang of ['ru', 'fr', 'zh-CN', 'en']) {
+    await page.emulateMediaFeatures([
+      {
+        name: 'prefers-color-scheme',
+        value: ['ru', 'fr'].includes(lang) ? 'dark' : 'light',
+      },
+    ]);
     await page.evaluate(
       (lang) => localStorage.setItem('githome.language', lang),
       lang,

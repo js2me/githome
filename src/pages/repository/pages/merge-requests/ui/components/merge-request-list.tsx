@@ -15,17 +15,15 @@ export const MergeRequestListRows = withPropsViewModel(
       <>
         {model.payload.mergeRequests.map((mr) => (
           <RequestRow
-            href={
-              model.payload.projectId
-                ? `/repository/${model.payload.projectId}/merge-requests/${mr.iid}`
-                : undefined
-            }
+            href={model.hrefFor(mr)}
             statusId={`mr-list-status-${mr.id}`}
             label={t(selection.active ? 'mrBulk.select' : 'review.open3', {
               v1: mr.iid,
-              v2: mr.title,
+              v2: model.payload.projectId
+                ? mr.title
+                : `${mr.title} · ${model.numberFor(mr)}`,
             })}
-            number={`!${mr.iid}`}
+            number={model.numberFor(mr)}
             title={mr.title}
             labels={model.labelsFor(mr)}
             author={mr.author}

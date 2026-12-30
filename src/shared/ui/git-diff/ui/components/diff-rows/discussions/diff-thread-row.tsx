@@ -77,34 +77,36 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, (props) => {
                   <DiffThreadReply />
                 </div>
 
-                <div class="flex flex-wrap justify-end gap-2 border-slate-200 border-t px-3.5 py-2.5 dark:border-slate-700">
-                  <button
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 text-xs transition hover:bg-slate-50 dark:border-slate-600 dark:bg-canvas-default dark:text-slate-300 dark:hover:bg-slate-800"
-                    type="button"
-                    aria-expanded={true}
-                    onClick={model.toggleExpanded}
-                  >
-                    {t('diff.collapseThread')}
-                  </button>
-                  {props.thread.resolvable &&
-                    props.thread.canToggleResolution !== false &&
-                    props.onResolveThread && (
-                      <ThreadResolutionButton
-                        resolved={props.thread.resolved}
-                        disabled={model.review.saving}
-                        pending={
-                          props.resolvingDiscussionId ===
-                          props.thread.discussionId
-                        }
-                        onClick={() =>
-                          props.onResolveThread?.(
-                            props.thread.discussionId,
-                            !props.thread.resolved,
-                          )
-                        }
-                      />
-                    )}
-                </div>
+                <Show when={props.placement !== 'conversation'}>
+                  <div class="flex flex-wrap justify-end gap-2 border-slate-200 border-t px-3.5 py-2.5 dark:border-slate-700">
+                    <button
+                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 text-xs transition hover:bg-slate-50 dark:border-slate-600 dark:bg-canvas-default dark:text-slate-300 dark:hover:bg-slate-800"
+                      type="button"
+                      aria-expanded={true}
+                      onClick={model.toggleExpanded}
+                    >
+                      {t('diff.collapseThread')}
+                    </button>
+                    {props.thread.resolvable &&
+                      props.thread.canToggleResolution !== false &&
+                      props.onResolveThread && (
+                        <ThreadResolutionButton
+                          resolved={props.thread.resolved}
+                          disabled={model.review.saving}
+                          pending={
+                            props.resolvingDiscussionId ===
+                            props.thread.discussionId
+                          }
+                          onClick={() =>
+                            props.onResolveThread?.(
+                              props.thread.discussionId,
+                              !props.thread.resolved,
+                            )
+                          }
+                        />
+                      )}
+                  </div>
+                </Show>
               </div>
             </div>
           </div>

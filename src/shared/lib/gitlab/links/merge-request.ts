@@ -2,6 +2,8 @@ import {
   mergeRequestFilterQuery,
   readMergeRequestFilters,
 } from '../merge-request-filters';
+import { positiveId } from '../merge-request-list/advanced';
+import { requestFiltersFromLink } from '../merge-request-list/from-link';
 import { parseWebUrl } from './gitlab-url';
 
 export function parseMergeRequestLocation(input: string) {
@@ -17,13 +19,18 @@ export function parseMergeRequestLocation(input: string) {
   return { origin: url.origin, path: `/${match[1]}`, iid };
 }
 
-export function parseMergeRequestsLocation(input: string) {
+export function parseMergeRequestsLocation(
+  input: string,
+  kind: 'group' | 'project' = 'project',
+) {
   const url = parseWebUrl(input.trim());
   if (
     !url ||
     url.username ||
     url.password ||
-    url.pathname.startsWith('/groups/')
+    (kind === 'group'
+      ? !url.pathname.includes('/groups/')
+      : url.pathname.startsWith('/groups/'))
   )
     return;
 
@@ -41,7 +48,13 @@ export function parseMergeRequestsLocation(input: string) {
   const field = combined?.[1];
   const filters = mergeRequestFilterQuery(
     readMergeRequestFilters({
-      assignee: username('assignee_username'),
+      ...requestFiltersFromLink(params),
+      ...(kind === 'group'
+        ? {
+            source_project_id: params.get('source_project_id'),
+            non_archived: params.get('non_archived'),
+          }
+        : {}),
       reviewer: username('reviewer_username'),
       source_branch: params.get('source_branch'),
       target_branch: params.get('target_branch'),
@@ -62,6 +75,9 @@ export function parseMergeRequestsLocation(input: string) {
       sort: combined?.[2] ?? sort,
     }),
   );
+  const iids =
+    kind === 'project' ? params.getAll('iids[]').filter(positiveId) : [];
+  const authorId = params.get('author_id');
   return {
     origin: url.origin,
     path: `/${match[1]}`,
@@ -72,8 +88,13 @@ export function parseMergeRequestsLocation(input: string) {
       state === 'closed'
         ? state
         : null,
-    search: url.searchParams.get('search'),
-    author: username('author_username'),
-    filters,
+    search:
+      params.get('search') || iids.map((iid) => `!${iid}`).join(',') || null,
+    author:
+      username('author_username') ??
+      (authorId && positiveId(authorId) ? `#${authorId}` : null),
+    filters: Object.fromEntries(
+      Object.entries(filters).filter(([, value]) => value != null),
+    ),
   };
 }

@@ -8,6 +8,7 @@ import type { DesktopNotifications } from "../src/shared/lib/notifications/contr
 import type { LocalCopiesApi } from "../src/shared/lib/local-copies/types";
 
 const localCopies: LocalCopiesApi = {
+  findCopies: (connectionId) => ipcRenderer.invoke("local-copies:findCopies", connectionId),
   pickCopies: (connectionId) => ipcRenderer.invoke("local-copies:pickCopies", connectionId),
   registerCopy: (id, projectId, connectionId) =>
     ipcRenderer.invoke("local-copies:registerCopy", id, projectId, connectionId),

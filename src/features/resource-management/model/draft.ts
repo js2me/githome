@@ -1,4 +1,4 @@
-import type { Choice } from './sections';
+import type { Choice, Section } from './sections';
 
 // A hidden settings fieldset is disabled while another action is open.
 // Its inputs still hold the draft, even though they aren't in FormData.
@@ -8,18 +8,24 @@ export function trackDraft(scope: Element | null) {
     HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
   >('input, select, textarea');
   const changed = Array.from(fields, (field) => {
+    const section = field.closest<HTMLElement>('[data-settings-section]')
+      ?.dataset.settingsSection;
+    const check = (edited: () => boolean) => ({ section, edited });
     if (field instanceof HTMLInputElement && field.type === 'password')
-      return () => !!field.value;
+      return check(() => !!field.value);
     if (field instanceof HTMLInputElement && field.type === 'file')
-      return () => !!field.files?.length;
+      return check(() => !!field.files?.length);
     if (field instanceof HTMLInputElement && field.type === 'checkbox') {
       const initial = field.checked;
-      return () => field.checked !== initial;
+      return check(() => field.checked !== initial);
     }
     const initial = field.value;
-    return () => field.value !== initial;
+    return check(() => field.value !== initial);
   });
-  return () => changed.some((check) => check());
+  return (section?: Section) =>
+    changed.some(
+      (item) => (!section || item.section === section) && item.edited(),
+    );
 }
 
 export function hasDraftFields(action?: Choice) {

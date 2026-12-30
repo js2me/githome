@@ -14,18 +14,17 @@ import type {
   RepositoryCommit,
 } from '@/shared/lib/repository-files/contracts';
 import type { FilesPageVM } from '../vm';
+import { type BlameAction, type BlamePage, blamePage } from './blame/page';
+import { type BranchInfo, inspectBranch } from './branch-info/details';
 import { BranchBrowser } from './branches';
-import type { FileComparison } from './comparison/compare';
+import type { ComparisonProjects, FileComparison } from './comparison/compare';
 import { decodeContent, type EditMode } from './edit';
+import { type ArchiveSource, downloadArchive } from './folders/archive';
 import { type CommitFilters, rememberFilters } from './history/filters';
 import type { LockTarget } from './locks/path-locks';
 import { changeLock, type LockReview, reviewLocks } from './locks/review';
 import { CommitQueue, readEdits, type StagedText } from './queue';
-import {
-  type Attribution,
-  RemoteRepository,
-  type Snapshot,
-} from './repository';
+import { RemoteRepository, type Snapshot } from './repository';
 import { snapshotPointer } from './safety/lfs';
 import { replaceLfs, verifyLfs } from './safety/lfs-update';
 import { type MergedReview, removeMerged, reviewMerged } from './safety/merged';
@@ -41,6 +40,7 @@ export type RemoteMode =
   | 'editStaged'
   | EditMode
   | 'branches'
+  | 'branchDetails'
   | 'newBranch'
   | 'protect'
   | 'unprotect'
@@ -87,6 +87,7 @@ export class RepositoryOperations {
   @observableRef accessor error: unknown;
   @observableRef accessor browser: BranchBrowser | undefined;
   @observableRef accessor target: RepositoryBranch | undefined;
+  @observableRef accessor branchDetails: BranchInfo | undefined;
   @observableRef accessor snapshot: Snapshot | undefined;
   @observableRef accessor protection: ProtectionReview | undefined;
   @observableRef accessor merged: MergedReview | undefined;
@@ -96,7 +97,8 @@ export class RepositoryOperations {
   @observable accessor removed = 0;
   @observableRef accessor staged: StagedText | undefined;
   @observableRef accessor comparison: FileComparison | undefined;
-  @observableRef accessor blame: Attribution[] | undefined;
+  @observableRef accessor archiveSource: ArchiveSource | undefined;
+  @observableRef accessor blame: BlamePage | undefined;
   @observableRef accessor history: RepositoryCommit[] = [];
   @observableRef accessor historyFilter: CommitFilters | undefined;
   @observable accessor hasMore = false;
@@ -213,6 +215,7 @@ export class RepositoryOperations {
     this.protection = undefined;
     this.staged = undefined;
     this.comparison = undefined;
+    this.archiveSource = undefined;
     this.blame = undefined;
     this.history = [];
     this.historyFilter = undefined;
@@ -220,6 +223,7 @@ export class RepositoryOperations {
     this.page = 0;
     this.browser = undefined;
     this.target = undefined;
+    this.branchDetails = undefined;
   }
   @actionBound
   edited() {
@@ -280,23 +284,12 @@ export class RepositoryOperations {
     this.controller = new AbortController();
     const path = this.files.selectedFilePath;
     const ref = this.files.ref;
-    if (mode === 'locks') {
-      const { projectPath, defaultBranch, branchRef } = this.files;
-      if (!(directory ?? path) || !projectPath || !defaultBranch) {
-        this.error = new LocalizedError('files.lockChanged');
-        return;
-      }
-      this.lockTarget = {
-        project: projectPath,
-        path: directory ?? path!,
-        directory: directory !== undefined,
-        branch: this.canWrite ? branchRef : null,
-        defaultBranch,
-      };
-      void this.loadLocks();
+    if (mode === 'locks') return this.openLocks(directory);
+    if (mode === 'branches') void this.files.branchesQuery.refetch();
+    if (mode === 'branchDetails') {
+      void this.loadBranchDetails();
       return;
     }
-    if (mode === 'branches') void this.files.branchesQuery.refetch();
     if (mode === 'protect' || mode === 'unprotect' || mode === 'removeMerged') {
       void this.reviewBranches(mode, target);
       return;
@@ -309,56 +302,100 @@ export class RepositoryOperations {
           path: target ? '' : (directory ?? path ?? ''),
         },
       );
-    else if (mode === 'archive' || (mode === 'download' && path)) {
+    else if (mode === 'archive') {
+      this.archiveSource = {
+        ref: target?.name ?? ref,
+        branch: !!target || !this.files.commitsModel.selectedCommitSha,
+        project: this.files.projectPath,
+        path: directory,
+      };
+    } else if (mode === 'download' && path) {
       void this.run(async (api) => {
-        const data = await api.download(mode === 'archive' ? null : path, ref);
+        const data = await api.download(path, ref);
         api.signal.throwIfAborted();
-        saveDownload(
-          data,
-          mode === 'archive'
-            ? `${this.files.projectPath.split('/').pop()}-${ref.replaceAll('/', '-')}.zip`
-            : (this.files.selectedFileName ?? 'file'),
-        );
+        saveDownload(data, this.files.selectedFileName ?? 'file');
         this.close();
       });
     } else if (path && mode === 'blame') {
-      void this.run(async (api) => {
-        const data = await api.blame(path, ref);
-        api.signal.throwIfAborted();
-        runInAction(() => {
-          this.blame = data;
-        });
-      });
+      void this.loadBlame({ type: 'initial' });
     } else if (path && fileModes.some((action) => mode === action)) {
-      void this.run(async (api) => {
-        const data = await api.snapshot(path, ref);
-        api.signal.throwIfAborted();
-        if (!data.last_commit_id)
-          throw new LocalizedError('files.couldNotLoadTheFileContents');
-        const pointer = snapshotPointer(data);
-        const shown = this.files.lfsFile;
-        if (
-          shown &&
-          (shown.oid !== pointer?.oid || shown.size !== pointer.size)
-        )
-          throw new LocalizedError('files.lfsChanged');
-        if (pointer) {
-          if (mode === 'edit' || mode === 'move')
-            throw new LocalizedError('files.lfsLocal');
-          if (mode === 'replace') {
-            if (this.queue?.actions.length)
-              throw new LocalizedError('files.lfsQueue');
-            await verifyLfs(api, path, data);
-            api.signal.throwIfAborted();
-          }
-        }
-        if (mode === 'edit' && decodeContent(data.content) === null)
-          throw new LocalizedError('files.binary');
-        runInAction(() => {
-          this.snapshot = data;
-        });
-      });
+      void this.loadSnapshot(mode, path, ref);
     }
+  }
+  private loadSnapshot(mode: RemoteMode, path: string, ref: string) {
+    return this.run(async (api) => {
+      const data = await api.snapshot(path, ref);
+      api.signal.throwIfAborted();
+      if (!data.last_commit_id)
+        throw new LocalizedError('files.couldNotLoadTheFileContents');
+      const pointer = snapshotPointer(data);
+      const shown = this.files.lfsFile;
+      if (shown && (shown.oid !== pointer?.oid || shown.size !== pointer.size))
+        throw new LocalizedError('files.lfsChanged');
+      if (pointer) {
+        if (mode === 'edit' || mode === 'move')
+          throw new LocalizedError('files.lfsLocal');
+        if (mode === 'replace') {
+          if (this.queue?.actions.length)
+            throw new LocalizedError('files.lfsQueue');
+          await verifyLfs(api, path, data);
+          api.signal.throwIfAborted();
+        }
+      }
+      if (mode === 'edit' && decodeContent(data.content) === null)
+        throw new LocalizedError('files.binary');
+      runInAction(() => {
+        this.snapshot = data;
+      });
+    });
+  }
+  @actionBound loadBranchDetails() {
+    const target = this.target;
+    if (this.mode !== 'branchDetails' || !target || this.busy) return;
+    this.branchDetails = undefined;
+    return this.run(async (api) => {
+      const result = await inspectBranch(api, target.name);
+      api.signal.throwIfAborted();
+      runInAction(() => {
+        this.branchDetails = result;
+      });
+    });
+  }
+  @actionBound loadBlame(action: BlameAction) {
+    if (this.mode !== 'blame' || this.busy) return;
+    return this.run(async (api) => {
+      const data = await blamePage(api, this.files, action, this.blame);
+      api.signal.throwIfAborted();
+      runInAction(() => {
+        this.blame = data;
+      });
+    });
+  }
+  @actionBound saveArchive(data: FormData) {
+    const source = this.archiveSource;
+    if (this.mode !== 'archive' || !source || this.busy) return;
+    return this.run(async (api) => {
+      const result = await downloadArchive(api, source, data);
+      api.signal.throwIfAborted();
+      saveDownload(result.blob, result.name);
+      this.close();
+    });
+  }
+  private openLocks(directory?: string) {
+    const path = directory ?? this.files.selectedFilePath;
+    const { projectPath, defaultBranch, branchRef } = this.files;
+    if (!path || !projectPath || !defaultBranch) {
+      this.error = new LocalizedError('files.lockChanged');
+      return;
+    }
+    this.lockTarget = {
+      project: projectPath,
+      path,
+      directory: directory !== undefined,
+      branch: this.canWrite ? branchRef : null,
+      defaultBranch,
+    };
+    void this.loadLocks();
   }
   @actionBound loadLocks() {
     const target = this.lockTarget;
@@ -451,11 +488,21 @@ export class RepositoryOperations {
     this.error = undefined;
   }
   @actionBound
-  compare(from: string, to: string, straight: boolean) {
+  compare(
+    from: string,
+    to: string,
+    straight: boolean,
+    projects?: ComparisonProjects,
+  ) {
     if (this.mode !== 'compare' || this.busy) return;
     this.clearComparison();
     return this.run(async (api) => {
-      const result = await api.compare(from.trim(), to.trim(), straight);
+      const result = await api.compare(
+        from.trim(),
+        to.trim(),
+        straight,
+        projects,
+      );
       api.signal.throwIfAborted();
       runInAction(() => {
         this.comparison = result;

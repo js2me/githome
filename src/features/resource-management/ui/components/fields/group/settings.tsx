@@ -22,11 +22,19 @@ export function GroupSettingsFields() {
   return (
     <>
       <GroupBranchDefaults />
-      <div hidden={model.section !== 'merge'} class="resource-stack">
+      <div
+        data-settings-section="merge"
+        hidden={model.section !== 'merge'}
+        class="resource-stack"
+      >
         <GroupToggleField name="require_sha_for_merge" />
         <GroupToggleField name="lock_require_sha_for_merge" />
       </div>
-      <div hidden={model.section !== 'access'} class="resource-stack">
+      <div
+        data-settings-section="access"
+        hidden={model.section !== 'access'}
+        class="resource-stack"
+      >
         {protocols && (
           <label class="gh-field">
             {t('groupPolicy.protocol')}
@@ -82,7 +90,11 @@ export function GroupSettingsFields() {
         <GroupToggleField name="show_diff_preview_in_email" />
       </div>
       {runners && (
-        <label hidden={model.section !== 'automation'} class="gh-field">
+        <label
+          data-settings-section="automation"
+          hidden={model.section !== 'automation'}
+          class="gh-field"
+        >
           {t('groupPolicy.runners')}
           <select
             name="shared_runners_setting"

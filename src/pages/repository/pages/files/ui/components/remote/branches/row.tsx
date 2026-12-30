@@ -3,8 +3,10 @@ import { createUniqueId, Show } from 'solid-js';
 import { getLocale, t } from '@/shared/lib/i18n';
 import type { RepositoryBranch } from '@/shared/lib/repository-files/contracts';
 import {
+  ArrowDownToLine,
   ArrowRightArrowLeft,
   Check,
+  CircleInfo,
   ClockArrowRotateLeft,
   CodeFork,
   CodeMerge,
@@ -15,6 +17,7 @@ import {
   Plus,
   TrashBin,
 } from '@/shared/lib/solid/icons';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { canDelete } from '../../../../model/remote/repository';
 import { FilesPageVM } from '../../../../model/vm';
 
@@ -118,7 +121,16 @@ export const BranchRow = (props: { branch: RepositoryBranch }) => {
             const row = e.currentTarget.closest('.repository-branch');
             ops.browser?.toggle(branch.name);
             if (expanded())
-              queueMicrotask(() => row?.scrollIntoView({ block: 'nearest' }));
+              queueMicrotask(() => {
+                const actions = row?.querySelector(
+                  '.repository-branch-actions',
+                );
+                const panel = row?.closest('.repository-branches-list');
+                if (!actions || !panel || !row) return;
+                if (row.clientHeight <= panel.clientHeight)
+                  row.scrollIntoView({ block: 'nearest' });
+                else actions.scrollIntoView({ block: 'start' });
+              });
           }}
         >
           <EllipsisVertical aria-hidden="true" />
@@ -126,7 +138,26 @@ export const BranchRow = (props: { branch: RepositoryBranch }) => {
       </div>
       <Show when={expanded()}>
         <div id={id} class="repository-branch-actions">
-          <code class="wrap-anywhere basis-full">{branch.name}</code>
+          <div class="repository-branch-identity flex min-w-0 basis-full items-center gap-2">
+            <div class="flex min-w-0 items-center gap-2">
+              <code class="wrap-anywhere min-w-0">{branch.name}</code>
+              <CopyButton
+                label={t('branchDetails.copy')}
+                value={branch.name}
+                className="gh-btn gh-btn-sm gh-btn-quiet gh-btn-icon"
+                iconOnly
+              />
+            </div>
+            <button
+              type="button"
+              class="gh-btn gh-btn-sm gh-btn-quiet ms-auto"
+              data-branch-info
+              onClick={() => ops.open('branchDetails', branch)}
+            >
+              <CircleInfo aria-hidden="true" />
+              {t('files.branchDetails')}
+            </button>
+          </div>
           <button
             type="button"
             class="gh-btn gh-btn-sm"
@@ -134,6 +165,15 @@ export const BranchRow = (props: { branch: RepositoryBranch }) => {
           >
             <ClockArrowRotateLeft aria-hidden="true" />
             {t('commits.history')}
+          </button>
+          <button
+            type="button"
+            class="gh-btn gh-btn-sm"
+            data-branch-archive
+            onClick={() => ops.open('archive', branch)}
+          >
+            <ArrowDownToLine aria-hidden="true" />
+            {t('branchDetails.download')}
           </button>
           <button
             type="button"

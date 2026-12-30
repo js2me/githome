@@ -100,8 +100,15 @@ export const FileMenu = (props: { canToggleSource: boolean }) => {
               {t('files.locks')}
             </button>
           </Show>
-          <Show when={!model.lfsFile}>
-            <button type="button" onClick={() => run('blame')}>
+          <Show
+            when={
+              model.fileContent !== null &&
+              !model.lfsFile &&
+              !model.fileContent.includes('\0') &&
+              !model.fileContentStatus
+            }
+          >
+            <button type="button" data-file-blame onClick={() => run('blame')}>
               <Person aria-hidden="true" />
               {t('files.blame')}
             </button>

@@ -22,6 +22,7 @@ import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { isImagePath } from '@/shared/lib/image-path';
 import { onAppBack } from '@/shared/lib/navigation/app-back';
 import { githubCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
+import type { RepositoryEntry } from '@/shared/lib/repository-files/contracts';
 import { githubFilesSource } from '@/shared/lib/repository-files/github';
 import { gitlabFilesSource } from '@/shared/lib/repository-files/gitlab';
 import {
@@ -45,6 +46,7 @@ import {
   type FilesQueryData,
 } from './files-page-query-sync';
 import { RepositoryActivity } from './remote/activity/activity';
+import { directoryPermalink } from './remote/folders/permalink';
 import { previousFilters } from './remote/history/filters';
 import { RepositoryOperations } from './remote/operations';
 import { RemoteRepository } from './remote/repository';
@@ -69,7 +71,8 @@ export class FilesPageVM extends WorkspaceVM<
     const { signal, ...refs } = patch;
     return {
       connection,
-      projectPath: this.projectPath,
+      projectPath:
+        this.operations.comparison?.projects?.to.fullPath ?? this.projectPath,
       target: { kind: 'compare', ...refs },
       signal,
     };
@@ -86,6 +89,7 @@ export class FilesPageVM extends WorkspaceVM<
   readonly sourceAi: FileSourceAi;
   readonly clipboard = new ClipboardFeedback(this.unmountSignal);
   readonly linkClipboard = new ClipboardFeedback(this.unmountSignal);
+  readonly directoryClipboard = new ClipboardFeedback(this.unmountSignal);
 
   @observable accessor selectedBranch: string | null = null;
   @observable accessor isBranchPickerOpen = false;
@@ -177,6 +181,7 @@ export class FilesPageVM extends WorkspaceVM<
         this.operations.reset();
         this.clipboard.reset();
         this.linkClipboard.reset();
+        this.directoryClipboard.reset();
         this.showMarkdownSource = false;
         this.selectedLines = undefined;
       },
@@ -508,6 +513,21 @@ export class FilesPageVM extends WorkspaceVM<
     );
   }
 
+  copyFolderPermalink(folder: RepositoryEntry) {
+    return this.directoryClipboard.copy(async () => {
+      const { connection, projectId, ref, projectPath, commitsModel } = this;
+      if (!connection || !projectId || !ref)
+        throw new LocalizedError('files.copyFailed');
+      return directoryPermalink(
+        new RemoteRepository(connection, projectId, this.unmountSignal),
+        projectPath,
+        folder,
+        ref,
+        !commitsModel.selectedCommitSha,
+      );
+    });
+  }
+
   copyPermalink(lines = this.activeLines) {
     return this.linkClipboard.copy(async () => {
       const { connection, projectId, selectedFilePath, ref, commitsModel } =
@@ -565,6 +585,17 @@ export class FilesPageVM extends WorkspaceVM<
           projectPath,
         })
       : undefined;
+  }
+
+  @computed get branchSettingsHref() {
+    const { connection, projectId } = this;
+    if (connection && projectId)
+      return this.globals.routes.projectSettings.createUrl(
+        { projectId: String(projectId) },
+        { account: connection.id },
+        { mergeQuery: false },
+      );
+    return undefined;
   }
 
   commitFilesHref(sha: string) {

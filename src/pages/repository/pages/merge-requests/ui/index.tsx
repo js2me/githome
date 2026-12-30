@@ -124,10 +124,8 @@ export const MergeRequestsPage = withViewModel(
                         classList={{ 'pr-9': !!mrList.searchText }}
                         type="text"
                         inputMode="search"
-                        aria-label={t(
-                          'review.searchMergeRequestsByTitleOrNumber',
-                        )}
-                        placeholder={t('review.titleOrNumber')}
+                        aria-label={mrList.searchLabel}
+                        placeholder={mrList.searchPlaceholder}
                         value={mrList.searchText}
                         onInput={(event) =>
                           mrList.setSearchText(event.target.value)

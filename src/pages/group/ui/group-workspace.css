@@ -30,6 +30,22 @@
   color: var(--color-fg-muted);
 }
 
+@media (width < 520px) {
+  .group-workspace-summary {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    padding-block: 12px;
+  }
+
+  .group-workspace-summary .group-workspace-main {
+    display: contents;
+  }
+
+  .group-workspace-actions {
+    grid-column: 1 / -1;
+  }
+}
+
 .group-workspace-summary h1 {
   overflow-wrap: anywhere;
   font-size: 21px;
@@ -70,6 +86,53 @@
 .group-tree-toolbar h2 {
   font-size: 14px;
   font-weight: 600;
+}
+
+.group-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.group-view-switch button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--color-fg-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.group-view-switch button:hover {
+  background: var(--glass-hover);
+  color: var(--color-fg-default);
+}
+
+.group-view-switch button[aria-pressed=true] {
+  background: var(--glass-selected);
+  color: var(--glass-accent);
+}
+
+.group-requests {
+  padding: 5px var(--group-gutter) var(--group-gutter);
+}
+
+@container (width < 440px) {
+  .group-view-switch {
+    flex: 1 1 100%;
+  }
+  .group-view-switch button {
+    min-height: 40px;
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: 6px;
+    font-size: 13px;
+  }
 }
 
 .group-tree-collapse {

@@ -1,5 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createEffect, For, Show } from 'solid-js';
+import { createEffect, createSignal, For, Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { needsConfirmation } from '@/shared/api/gitlab/endpoints/projects/management';
 import { cn } from '@/shared/lib/cn';
@@ -15,6 +15,8 @@ import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { AvatarSettings } from '../../avatar/ui';
 import { GroupProtection } from '../../group-rules/ui';
 import { hasDraftFields, trackDraft } from '../../model/draft';
+import { revealSetting } from '../../model/navigation/fields';
+import { sectionLabel } from '../../model/navigation/items';
 import type { Section } from '../../model/sections';
 import { ResourceVM } from '../../model/vm';
 import { ActionPanel } from './actions/panel';
@@ -35,8 +37,17 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
       danger: true,
       run,
     });
-  const select = (section: Section) => {
-    const run = () => model.select(section);
+  const [pending, setPending] = createSignal<Section[]>([]);
+  const select = (section: Section, target?: string) => {
+    const run = () => {
+      if (model.panel !== section) model.select(section);
+      if (target)
+        queueMicrotask(() => {
+          if (body?.isConnected && model.panel === section)
+            revealSetting(body, target);
+        });
+    };
+    if (model.panel === section) return run();
     if (actionChanged?.() || model.avatar?.file || model.groupRules?.edited)
       discard(run);
     else run();
@@ -61,6 +72,15 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
     if (dirty()) discard(dismiss);
     else dismiss();
   };
+  const navigate = (action: () => void) => {
+    if (model.busy) return;
+    const leave = () => {
+      dismiss();
+      queueMicrotask(action);
+    };
+    if (dirty()) discard(leave);
+    else leave();
+  };
   const label = () =>
     t(
       model.payload.initialAction
@@ -70,7 +90,7 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
           : 'management.project',
     );
   const submitted = () => !!model.success;
-  const checkDraft = protectFormHistory({
+  const checkHistory = protectFormHistory({
     history: model.globals.history,
     dirty,
     busy: () =>
@@ -84,6 +104,24 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
     },
     close: dismiss,
   });
+  let queued = false;
+  const checkDraft = () => {
+    checkHistory();
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      if (!body?.isConnected || !settingsChanged) return;
+      const next = model.sections.filter((section) =>
+        settingsChanged?.(section),
+      );
+      if (
+        next.length !== pending().length ||
+        next.some((key, i) => key !== pending()[i])
+      )
+        setPending(next);
+    });
+  };
   const ready = () => !model.payload.subject || !!model.resource;
   const navigation = () => model.sections.length > 0 && !submitted();
   const confirmation = () => needsConfirmation(model.action ?? '');
@@ -206,7 +244,7 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
           </header>
           <div class="resource-layout">
             <Show when={navigation()}>
-              <ResourceNavigation select={select} />
+              <ResourceNavigation select={select} pending={pending()} />
             </Show>
             <div ref={body} class="gh-dialog-body resource-body">
               <Show
@@ -288,7 +326,10 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
                       }
                     >
                       <div data-resource-action>
-                        <ActionPanel back={() => select(model.section)} />
+                        <ActionPanel
+                          back={() => select(model.section)}
+                          navigate={navigate}
+                        />
                       </div>
                     </Show>
                   </fieldset>
@@ -302,6 +343,17 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
                 {model.error}
               </p>
             )}
+            <Show when={!submitted() && !model.error && pending().length}>
+              <span
+                class="resource-pending gh-hint"
+                data-unsaved-settings
+                aria-live="polite"
+                title={pending().map(sectionLabel).join(', ')}
+              >
+                <span class="resource-nav-dot" aria-hidden="true" />
+                {t('resourceNav.pending', { count: pending().length })}
+              </span>
+            </Show>
             <Show
               when={model.groupRules?.draft}
               fallback={

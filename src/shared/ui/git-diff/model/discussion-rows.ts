@@ -75,7 +75,7 @@ interface DiffThreadVMPayload {
   onClearReplyError?: () => void;
   expanded?: boolean;
   onToggleExpand?: () => void;
-  placement?: 'inline' | 'file';
+  placement?: 'inline' | 'file' | 'conversation';
   currentUserId?: number | null;
   onUpdateNote?: (
     discussionId: string,

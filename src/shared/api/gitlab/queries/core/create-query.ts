@@ -1,11 +1,10 @@
 import type { QueryObserverOptions } from '@tanstack/query-core';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import {
-  type CreateFetchQueryOptions,
-  type FetchQueryDynamicOptions,
-  type FetchQueryParams,
-  type MaybeFalsy,
-  serializeFetchQuery,
+import type {
+  CreateFetchQueryOptions,
+  FetchQueryDynamicOptions,
+  FetchQueryParams,
+  MaybeFalsy,
 } from '@/shared/lib/query/create-fetch-query';
 import {
   type CreateInfiniteFetchQueryOptions,
@@ -16,7 +15,12 @@ import {
   createScopedInfiniteQuery,
   createScopedQuery,
 } from '@/shared/lib/query/create-scoped-query';
-import { buildGitlabPath, GitLabApiError, gitlabFetch } from '../../client';
+import {
+  buildGitlabPath,
+  GitLabApiError,
+  type GitlabRestQuery,
+  gitlabFetch,
+} from '../../client';
 import { gitlabRestResourceKey } from './keys';
 
 export interface GitlabQueryContext {
@@ -27,8 +31,8 @@ export interface GitlabQueryContext {
 
 type RestParams = Pick<
   FetchQueryParams,
-  'path' | 'query' | 'notFoundAsNull' | 'responseType'
->;
+  'path' | 'notFoundAsNull' | 'responseType'
+> & { query?: GitlabRestQuery };
 
 type RestOptions = {
   globals: GitlabQueryContext;
@@ -41,6 +45,23 @@ export type CreateGitlabQueryOptions<TData = unknown> = RestOptions & {
 };
 
 const disabledKey = ['gitlab-rest', null] as const;
+
+// Keep existing scalar cache keys stable. A repeated parameter must stay
+// distinct from one string that happens to contain commas.
+function serializeRestQuery(query?: GitlabRestQuery) {
+  const entries = Object.entries(query ?? {})
+    .filter(
+      ([, value]) => value != null && (!Array.isArray(value) || value.length),
+    )
+    .map(
+      ([key, value]) =>
+        [
+          key,
+          Array.isArray(value) ? value.map(String) : String(value),
+        ] as const,
+    );
+  return entries.length ? Object.fromEntries(entries) : null;
+}
 
 const scopeFor = ({ globals, params }: RestOptions) => {
   const connection = globals.stores.settings.activeConnection;
@@ -61,7 +82,7 @@ const requestKey = (
   [
     ...gitlabRestResourceKey(connection, path),
     kind,
-    serializeFetchQuery(query),
+    serializeRestQuery(query),
     notFoundAsNull ?? false,
     responseType ?? 'json',
   ] as const;

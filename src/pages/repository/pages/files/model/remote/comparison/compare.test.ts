@@ -17,7 +17,16 @@ const signal = new AbortController().signal;
 const diff = '@@ -1 +1 @@\n-old\n+new\n';
 const fixture = {
   commits: [],
-  diffs: [{ old_path: 'old', new_path: 'new', diff }],
+  diffs: [
+    {
+      old_path: 'old',
+      new_path: 'new',
+      diff,
+      new_file: false,
+      deleted_file: false,
+      renamed_file: true,
+    },
+  ],
 };
 const mockRequests = () => {
   const request = vi.fn<typeof fetch>();
@@ -74,6 +83,40 @@ it('pins both commits before comparing moving branches and loads renamed files a
     result.loadFileContent!('new/a?.txt', 'feature/test'),
   ).rejects.toThrow();
   expect(request).toHaveBeenCalledTimes(7);
+});
+
+it('keeps the correct project for each side of a fork comparison with the same ref name', async () => {
+  const request = mockRequests()
+    .mockResolvedValueOnce(Response.json({ id: from }))
+    .mockResolvedValueOnce(Response.json({ id: to }))
+    .mockResolvedValueOnce(Response.json({ ...fixture, commit: { id: to } }))
+    .mockResolvedValueOnce(new Response('original'))
+    .mockResolvedValueOnce(new Response('fork'));
+  const result = await compareFiles(account, 42, 'main', 'main', true, signal, {
+    from: { id: 42, fullPath: 'team/original' },
+    to: { id: 50, fullPath: 'user/fork' },
+  });
+  expect(await result.loadFileContent!('old', from)).toBe('original');
+  expect(await result.loadFileContent!('new', to)).toBe('fork');
+  const urls = request.mock.calls.map(
+    ([url]) => new URL(String(url), account.gitlabUrl),
+  );
+  expect(
+    urls.map((url) => url.pathname.split('/projects/')[1].split('/')[0]),
+  ).toEqual(['42', '50', '50', '42', '50']);
+  expect(Object.fromEntries(urls[2].searchParams)).toEqual({
+    from,
+    to,
+    straight: 'true',
+    from_project_id: '42',
+  });
+  expect(result.patch).toMatchObject({ from, to, fromProjectId: 42 });
+  expect(
+    result.openFileHref!({ ...fixture.diffs[0], deleted_file: true }),
+  ).toBe(`/repository/42/files?account=comparison&commit=${from}&file=old`);
+  expect(result.openFileHref!(fixture.diffs[0])).toBe(
+    `/repository/50/files?account=comparison&commit=${to}&file=new`,
+  );
 });
 
 it('uses both exact endpoints for a straight comparison, including full SHA-256 revisions', async () => {

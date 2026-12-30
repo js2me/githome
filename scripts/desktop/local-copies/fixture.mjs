@@ -1,9 +1,9 @@
-// Linux desktop integration fixture. Serve only the test build, four
+// Linux desktop integration fixture. Serve only the test build,
 // throwaway Git copies and a read-only local Git smart HTTP backend.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer as http } from 'node:http';
 import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
@@ -154,7 +154,9 @@ export async function withLocalCopies(check) {
     const previous = git(author, 'rev-parse', 'HEAD');
     git(root, 'clone', '--bare', author, remote);
     const names = ['clean-alpha', 'clean-beta', 'dirty', 'diverged'];
-    const copies = names.map((name) => join(root, name));
+    const work = join(root, 'work area');
+    await mkdir(work);
+    const copies = names.map((name) => join(work, name));
     const entries = copies.map((path, i) => {
       git(root, 'clone', '--no-local', remote, path);
       git(path, 'remote', 'set-url', 'origin', gitlabUrl + '/team/sample.git');
@@ -172,6 +174,17 @@ export async function withLocalCopies(check) {
     git(author, 'commit', '-am', 'New server changes');
     git(author, 'push', remote, 'main');
     const desired = git(author, 'rev-parse', 'HEAD');
+    const nested = join(work, 'team');
+    const found = ['docs', 'ui', 'other'].map((name) => join(nested, name));
+    await mkdir(nested);
+    for (const path of found) {
+      git(root, 'clone', '--no-local', remote, path);
+      const origin = path === found[2] ? 'https://other.invalid' : gitlabUrl;
+      git(path, 'remote', 'set-url', 'origin', origin + '/team/sample.git');
+    }
+    await symlink(author, join(work, 'linked'), 'dir');
+    env.GITHOME_TEST_PICKED_ROOT = work;
+    const lookups = [];
     console.log('Four disposable checkouts ready');
     const bootstrap =
       "<script>localStorage.setItem('githome.language','en');localStorage.setItem('githome:connections'," +
@@ -184,11 +197,12 @@ export async function withLocalCopies(check) {
     app = http(async (req, res) => {
       const { pathname } = new URL(req.url, 'http://127.0.0.1');
       if (pathname.startsWith('/git-proxy/')) {
-        const p = pathname.split('/api/v4')[1];
+        const p = decodeURIComponent(pathname.split('/api/v4')[1] ?? '');
+        if (p === '/projects/team/sample') lookups.push(p);
         const data =
           p === '/user'
             ? { id: 5, name: 'Demo', username: 'demo' }
-            : p === '/projects/77'
+            : p === '/projects/77' || p === '/projects/team/sample'
               ? project
               : p === '/projects'
                 ? [project]
@@ -229,7 +243,7 @@ export async function withLocalCopies(check) {
         '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
         '--remote-debugging-port=0',
         '--user-data-dir=' + profile,
-        repo,
+        fileURLToPath(new URL('./launch.mjs', import.meta.url)),
       ],
       { env, stdio: ['ignore', 'ignore', 'pipe'] },
     );
@@ -264,7 +278,18 @@ export async function withLocalCopies(check) {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await check({ page, git, previous, desired, diverged, copies, packs: () => packs });
+    const saved = async () =>
+      JSON.parse(await readFile(join(profile, 'local-copies.json'), 'utf8'));
+    await check({
+      page,
+      git,
+      previous,
+      desired,
+      diverged,
+      copies,
+      packs: () => packs,
+      discovery: { saved, found, lookups },
+    });
     assert.deepEqual(errors, []);
   } catch (e) {
     if (page && !page.isClosed()) {

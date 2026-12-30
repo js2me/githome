@@ -54,12 +54,35 @@ import {
 import { MrMerge } from './merge/mr-merge';
 import { getDiscussionPosition } from './merge-request-discussions';
 import { MrMetadataEditor } from './metadata/editor';
+import { MrRelated } from './metadata/relations/related';
 import { MergeRequestPipelines } from './pipelines/merge-request-pipelines';
 import { connectReviewShortcuts } from './review-shortcuts';
 import { MergeRequestSuggestions } from './suggestions/suggestions';
 import type { MergeRequestPageVM } from './vm';
 
 export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
+  @computed get timeScope() {
+    const info = this.parentViewModel.mrInfo;
+    const context = info.mergeContext;
+    const request = info.mergeRequestDetail;
+    if (
+      !context ||
+      !request ||
+      (context.connection.provider &&
+        context.connection.provider !== 'gitlab') ||
+      request.project_id !== context.project.id ||
+      request.iid !== context.mergeRequestIid
+    )
+      return undefined;
+    return { ...context, request };
+  }
+  @observable accessor timeOpen = false;
+  @actionBound openTime() {
+    if (this.timeScope) this.timeOpen = true;
+  }
+  @actionBound closeTime() {
+    this.timeOpen = false;
+  }
   readonly pipelines = new MergeRequestPipelines({
     globals: this.parentViewModel.globals,
     abortSignal: this.unmountSignal,
@@ -108,6 +131,10 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     }),
   );
   readonly merge = new MrMerge(this.parentViewModel.mrInfo, this.unmountSignal);
+  readonly related = new MrRelated(
+    this.parentViewModel.mrInfo,
+    this.unmountSignal,
+  );
   readonly suggestions = new MergeRequestSuggestions(this);
   readonly comparisonPicker = new ComparePushes(this);
   readonly patches = new PatchDownload(() => {

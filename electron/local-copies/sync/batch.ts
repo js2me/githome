@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import type { LocalDiscovery } from '../../../src/shared/lib/local-copies/sync';
 import type { LocalCheckout } from '../../../src/shared/lib/local-copies/types';
 import { checkoutRoot, inspectCheckout } from '../checkout';
 import { LocalCopyError } from '../git';
 import type { LocalCopyStore } from '../store';
+import { findRoots } from './discovery/roots';
 
 const lifetime = 10 * 60_000;
 
@@ -12,12 +14,38 @@ export class CheckoutBatch {
 
   constructor(private readonly store: LocalCopyStore) {}
 
-  async pick(connectionId: string, choose: () => Promise<string[]>) {
+  private begin(connectionId: string) {
     if (typeof connectionId !== 'string' || !connectionId.trim())
       throw new LocalCopyError('gitFailed');
-    const pending = new Map<string, LocalCheckout>();
-    this.pending = pending;
-    const paths = await choose();
+    this.pending = new Map();
+    this.expires = 0;
+    return this.pending;
+  }
+
+  async pick(connectionId: string, choose: () => Promise<string[]>) {
+    const pending = this.begin(connectionId);
+    return this.collect(connectionId, pending, await choose());
+  }
+
+  async find(
+    connectionId: string,
+    choose: () => Promise<string | undefined>,
+  ): Promise<LocalDiscovery | null> {
+    const pending = this.begin(connectionId);
+    const selected = await choose();
+    if (!selected) return null;
+    const { root, paths, skipped, limited } = await findRoots(selected);
+    const checkouts = await this.collect(connectionId, pending, paths, true);
+    return { root, checkouts, limited, skipped: skipped + paths.length - checkouts.length };
+  }
+
+  private async collect(
+    connectionId: string,
+    pending: Map<string, LocalCheckout>,
+    paths: string[],
+    discovered = false,
+  ) {
+    if (this.pending !== pending) throw new LocalCopyError('checkoutChanged');
     if (!paths.length) return [];
 
     // Bound the number of simultaneous Git processes even for a large selection.
@@ -25,10 +53,13 @@ export class CheckoutBatch {
     let firstError: unknown;
     let cursor = 0;
     const worker = async () => {
-      while (cursor < paths.length) {
+      while (cursor < paths.length && pending === this.pending) {
         const index = cursor++;
         try {
           const path = await checkoutRoot(paths[index]);
+          // A disappeared or replaced checkout must not implicitly grant
+          // access to an ancestor, or to a symlink target outside the scan.
+          if (discovered && path !== paths[index]) continue;
           results[index] = await inspectCheckout({
             path,
             connectionId,
@@ -48,7 +79,11 @@ export class CheckoutBatch {
       seen.add(checkout.entry.path);
       pending.set(checkout.entry.id, checkout);
     }
-    if (!pending.size) throw firstError ?? new LocalCopyError('notRepository');
+    if (
+      !pending.size &&
+      (!discovered || (firstError instanceof LocalCopyError && firstError.code === 'gitMissing'))
+    )
+      throw firstError ?? new LocalCopyError('notRepository');
     this.expires = Date.now() + lifetime;
     return [...pending.values()];
   }

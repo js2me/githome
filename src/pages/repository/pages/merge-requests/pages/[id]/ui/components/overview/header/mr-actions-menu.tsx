@@ -16,6 +16,7 @@ import { t } from '@/shared/lib/i18n';
 import {
   ArrowDownToLine,
   ArrowUpRightFromSquare,
+  Clock,
   CodePullRequestXmark,
   CommentDot,
   FileCode,
@@ -167,6 +168,19 @@ export const MrActionsMenu = withPropsViewModel(
           busy() || todo.loading ? undefined : () => setSelected(action),
       });
     };
+    const addTime = (options: SelectOption[]) => {
+      if (
+        !detail.timeScope ||
+        (!permissions().time && !props.request.time_stats)
+      )
+        return;
+      options.push({
+        icon: <Clock />,
+        id: 'time',
+        label: t('issues.time'),
+        onSelect: busy() ? undefined : detail.openTime,
+      });
+    };
     const managementOptions = (hasPrevious: boolean) => {
       const options: SelectOption[] = [];
       const { request } = props;
@@ -196,7 +210,7 @@ export const MrActionsMenu = withPropsViewModel(
       addDownloads(options);
       add(request.subscribed ? 'unsubscribe' : 'subscribe', true);
       addTodo(options);
-      if (access.time) add('time');
+      addTime(options);
       if (access.manage) add(request.discussion_locked ? 'unlock' : 'lock');
       return options;
     };

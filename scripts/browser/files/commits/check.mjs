@@ -1,58 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import puppeteer from 'puppeteer-core';
-import { host, projectId } from '../../discussion/fixture.mjs';
-import { mockProxy } from '../../mock-proxy.mjs';
 import { file } from '../activity/fixture.mjs';
-import { branch, commitFixture, diffBody, parent, patchBody, saved, sha, tag } from './fixture.mjs';
+import { downloads } from '../support/downloads.mjs';
+import { workspace, language, labels, base, desktop, mobile } from '../support/workspace.mjs';
+import { branch, commitFixture, diffBody, merge, newBranch, parent, patchBody, saved, sha, tag } from './fixture.mjs';
 
-const language=process.env.TEST_LANGUAGE??'en';
-const labels=JSON.parse(readFileSync(new URL('../../../../src/shared/lib/i18n/locales/'+language+'.json',import.meta.url),'utf8'));
-const browser=await puppeteer.launch({
-  executablePath:process.env.CHROME_PATH??'/usr/bin/google-chrome',
-  args:['--no-sandbox','--disable-dev-shm-usage'],
-});
-const page=await browser.newPage();
-const downloads=mkdtempSync(join(tmpdir(),'commit-downloads-'));
-const transport=await browser.target().createCDPSession();
-const save=async(format,body)=>{
-  const saved=Promise.withResolvers();
-  const timer=setTimeout(()=>saved.reject(new Error('Download timed out: '+format)),12000);
-  const finished=({state})=>{
-    if (state==='completed') saved.resolve();
-    if (state==='canceled') saved.reject(new Error('Download canceled: '+format));
-  };
-  transport.on('Browser.downloadProgress',finished);
-  try {
-    await click('[data-patch-format='+format+']:enabled');
-    await saved.promise;
-    assert.equal(readFileSync(join(downloads,sha.slice(0,8)+'.'+format),'utf8'),body);
-  } finally {
-    clearTimeout(timer);
-    transport.off('Browser.downloadProgress',finished);
-  }
-};
 const server=commitFixture();
-const base=(process.env.BASE??'http://localhost:1420')+'/repository/'+projectId;
+const {browser,page,click,fill,visible,gone,value,text,href,fits,screen:shot}=await workspace(server);
+const screen=(name)=>shot('commit-'+name);
 const url=base+'/files?branch=main&file='+file;
-const desktop={width:1340,height:850,hasTouch:true};
-const mobile={width:320,height:690,hasTouch:true};
-const click=(selector)=>page.locator(selector).click();
-const fill=(selector,text)=>page.locator(selector).fill(text);
-const visible=(selector)=>page.waitForSelector(selector,{visible:true});
-const gone=(selector)=>page.waitForSelector(selector,{hidden:true});
-const value=(selector)=>page.$eval(selector,(el)=>el.value);
-const text=(selector)=>page.$eval(selector,(el)=>el.textContent);
-const href=(selector)=>page.$eval(selector,(el)=>el.href);
-const fits=async(selector)=>assert.ok(await page.$eval(selector,(el)=>{
-  const rect=el.getBoundingClientRect();
-  return rect.left>=0&&rect.right<=innerWidth&&el.scrollWidth<=el.clientWidth;
-}),selector+' fits');
-const screen=async(name)=>{
-  if(process.env.GITHOME_SCREENSHOTS)await page.screenshot({path:process.env.GITHOME_SCREENSHOTS+'/commit-'+name+'-'+language+'.webp'});
-};
+let files;
+const save=(format,body)=>files.verify(
+  ()=>click('[data-patch-format='+format+']:enabled'),sha.slice(0,8)+'.'+format,body,
+);
 const dialog='dialog.repository-remote[open][data-mode=history]';
 const form=dialog+' form';
 const trigger='.repository-history-trigger';
@@ -68,18 +27,8 @@ const error=command+' [role=alert]';
 const custom='Backport the session fix';
 let stage='setup';
 try {
-  page.setDefaultTimeout(12000);
-  await transport.send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloads,eventsEnabled:true});
-  page.on('pageerror',(error)=>server.errors.push(error.message));
-  await page.setViewport(desktop);
+  files=await downloads(browser);
   await page.emulateTimezone('Europe/Paris');
-  if(language==='fr')await page.emulateMediaFeatures([{name:'prefers-color-scheme',value:'dark'}]);
-  await page.evaluateOnNewDocument((host,language)=>{
-    const account={id:'files',provider:'gitlab',gitToken:'fixture',gitlabUrl:'https://'+host};
-    localStorage.setItem('githome.language',language);
-    localStorage.setItem('githome:connections',JSON.stringify({activeId:account.id,items:[account]}));
-  },host,language);
-  await mockProxy(page,'*/git-proxy/'+host+'/*',server.handle);
   await page.goto(url,{waitUntil:'domcontentloaded'});
   stage='file history preselects the file and exact branch';
   await click('button[aria-label="'+labels['files.fileActions']+'"]');
@@ -266,13 +215,51 @@ try {
   assert.equal(new URL(page.url()).searchParams.get('branch'),branch);
   await page.goBack();
   await visible('.commit-parents a');
+  stage='creating a branch on a merge commit validates the exact SHA, duplicate names and double submits';
+  await page.goto(base+'/details/commit/'+merge,{waitUntil:'domcontentloaded'});
+  const create='[data-commit-action=branch]';
+  const createButton=command+' [data-commit-create-branch]';
+  await visible(create);
+  assert.equal(await page.$(cherry),null);
+  assert.equal(await page.$(revert),null);
+  await click(create);
+  await fill(branchInput,'bad..name');
+  await visible(error);
+  assert.equal(await text(error),labels['commits.badBranch']);
+  assert.ok(await page.$(createButton+':disabled'));
+  await fill(branchInput,branch);
+  await click(createButton+':enabled');
+  await visible(error);
+  assert.equal(await text(error),labels['files.branchExists']);
+  assert.deepEqual(server.created,[]);
+  await fill(branchInput,newBranch);
+  await gone(error);
+  await fits(command);
+  await screen('create-branch-mobile');
+  await click(createButton+':enabled');
+  await visible(createButton+':disabled');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  assert.ok(await page.$(command));
+  server.branchResponse.resolve();
+  await gone(command);
+  assert.deepEqual(server.created,[{branch:newBranch,ref:merge}]);
+  const created='[data-created=branch] a';
+  await visible(created);
+  assert.equal(new URL(await href(created)).searchParams.get('branch'),newBranch);
+  await click(created);
+  await visible('.repository-branch-trigger');
+  assert.ok((await text('.repository-branch-trigger')).includes(newBranch));
+  await page.goBack();
+  await visible('.commit-parents a');
   stage='open parent, unsigned status and read-only project';
   server.archived=true;
   await page.setViewport(desktop);
-  await page.goto(await href('.commit-parents a'),{waitUntil:'domcontentloaded'});
+  await page.goto(base+'/details/commit/'+parent,{waitUntil:'domcontentloaded'});
   await visible('.commit-detail [data-signature=unsigned]');
   assert.equal(await page.$(cherry),null);
   assert.equal(await page.$(revert),null);
+  assert.equal(await page.$(create),null);
   assert.deepEqual(server.errors,[]);
   console.log('Commit history, detail, parent refs, signed and unsigned commits, branch checks, dry runs and confirmation passed',language);
 } catch(error) {
@@ -280,6 +267,7 @@ try {
   await screen('failure');
   throw error;
 } finally {
+  server.branchResponse.resolve();
   await browser.close();
-  rmSync(downloads,{recursive:true,force:true});
+  files?.close();
 }

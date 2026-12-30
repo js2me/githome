@@ -20,18 +20,24 @@ export const DialogHead = (props: { mode: RemoteMode; id: string }) => {
     fileModes.some((action) => action === mode);
   const ref = () =>
     mode === 'compare' ||
+    mode === 'branchDetails' ||
     mode === 'removeMerged' ||
     mode === 'locks' ||
-    mode === 'history'
+    mode === 'history' ||
+    mode === 'blame'
       ? null
       : (ops.target?.name ?? model.ref);
   const sha = () => (ops.target ? null : model.commitsModel.selectedCommitSha);
   const context = () =>
-    mode === 'locks' && ops.lockTarget
-      ? displayGitPath(ops.lockTarget.path)
-      : file
-        ? displayGitPath(model.selectedFilePath ?? '')
-        : model.projectPath;
+    mode === 'blame' && ops.blame
+      ? displayGitPath(ops.blame.source.path)
+      : mode === 'locks' && ops.lockTarget
+        ? displayGitPath(ops.lockTarget.path)
+        : mode === 'archive' && ops.archiveSource?.path
+          ? displayGitPath(ops.archiveSource.path)
+          : file
+            ? displayGitPath(model.selectedFilePath ?? '')
+            : model.projectPath;
   return (
     <header class="gh-dialog-head">
       <Show when={ops.browser && mode !== 'branches'}>

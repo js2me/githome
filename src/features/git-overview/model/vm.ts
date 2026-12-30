@@ -37,7 +37,7 @@ import {
   processCopies,
   sameEntry,
 } from './overview';
-import { CopyPicker } from './picker';
+import { CopyPicker } from './picker/state';
 import {
   currentBatch,
   PullBatch,

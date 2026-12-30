@@ -176,12 +176,16 @@ export const Branches = () => {
       <footer class="gh-dialog-foot repository-branches-foot">
         <button
           type="button"
-          class="gh-btn gh-btn-quiet"
+          class="gh-btn gh-btn-quiet max-w-full"
+          title={model.ref ?? undefined}
           disabled={!model.ref}
           onClick={() => ops.open('archive')}
         >
           <ArrowDownToLine aria-hidden="true" />
           {t('files.archive')}
+          <code class="min-w-0 max-w-24 truncate text-xs">
+            {model.commitsModel.selectedCommitSha?.slice(0, 8) ?? model.ref}
+          </code>
         </button>
         <Show when={ops.writableProject && removable().length}>
           <button

@@ -1,0 +1,36 @@
+.mr-related {
+  min-width: 0;
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+.mr-related [data-related-toggle] {
+  min-height: 2.125rem;
+  flex: 1 1 auto;
+}
+.mr-related [data-related-toggle][aria-expanded=true] {
+  background: var(--color-brand-tint);
+  color: var(--color-brand);
+}
+.mr-related [data-related-open] {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .5rem;
+  margin-top: .5rem;
+}
+.mr-related ul {
+  max-height: min(22rem,46dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mr-related ul:empty {
+  display: none;
+}
+.mr-related li {
+  padding: .5rem .25rem;
+  border-block-start: 1px solid var(--color-border-subtle);
+}
+@media (pointer: coarse) {
+  .mr-related button {
+    min-height: 2.5rem;
+  }
+}

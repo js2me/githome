@@ -113,6 +113,9 @@ try {
   await choose('mail-level', 'custom');
   assert.equal(await page.$(group('requests')), null);
   assert.deepEqual(writes, []);
+  await page.emulateMediaFeatures([
+    { name: 'prefers-color-scheme', value: 'dark' },
+  ]);
   await screen('activate');
   await save();
   await visible(field('approver'));
@@ -223,6 +226,12 @@ try {
   state.muted = false;
   await page.setViewport({ width: 320, height: 650, hasTouch: true });
   for (const lang of ['ru', 'fr', 'zh-CN', 'en']) {
+    await page.emulateMediaFeatures([
+      {
+        name: 'prefers-color-scheme',
+        value: ['ru', 'fr'].includes(lang) ? 'dark' : 'light',
+      },
+    ]);
     await page.evaluate(
       (lang) => localStorage.setItem('githome.language', lang),
       lang,

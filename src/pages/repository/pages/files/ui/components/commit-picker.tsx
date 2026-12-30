@@ -90,12 +90,13 @@ export const CommitPicker = () => {
           model.commitsModel.selectedCommitSha ??
           model.commitsModel.activeCommit?.id
         }
+        keyed
       >
         {(commitSha) => (
           <CommitFilesLink
-            sha={commitSha()}
+            sha={commitSha}
             label={model.commitsModel.activeCommit?.short_id}
-            href={model.commitFilesHref(commitSha())}
+            href={model.commitFilesHref(commitSha)}
             className="text-xs"
           />
         )}

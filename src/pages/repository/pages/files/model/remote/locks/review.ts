@@ -10,6 +10,7 @@ import { getProject } from '@/shared/api/gitlab/endpoints/projects/get-project';
 import { checkBranch } from '@/shared/api/gitlab/endpoints/protection/rules';
 import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { validGitPath } from '../folders/path';
 import type { RemoteRepository } from '../repository';
 import { lockablePath } from '../safety/lfs';
 import { readAttributes } from '../safety/lfs-update';
@@ -19,7 +20,6 @@ import {
   type PathState,
   pathLockUrl,
   readPathLocks,
-  validGitPath,
 } from './path-locks';
 
 interface ExclusiveState {

@@ -13,12 +13,17 @@ import {
   Minus,
   Plus,
   ShieldCheck,
+  Tag,
   TrashBin,
 } from '@/shared/lib/solid/icons';
 import { ProjectForks } from '../../../forks/ui';
+import { ResourceLabels } from '../../../labels/ui';
+import { actionLabel } from '../../../model/navigation/items';
+import type { Navigate } from '../../../model/navigation/related';
 import {
   type Choice,
   sectionFor,
+  showLabels,
   showPushRules,
 } from '../../../model/sections';
 import { ResourceVM } from '../../../model/vm';
@@ -38,15 +43,18 @@ const icons: Partial<Record<Choice, typeof Layers>> = {
   unstar: Minus,
 };
 
-export function ActionList() {
+export function ActionList(props: { navigate: Navigate }) {
   const model = useViewModel(ResourceVM);
   const [forks, setForks] = createSignal(false);
   const [push, setPush] = createSignal(false);
+  const [labels, setLabels] = createSignal(false);
+  const canBrowseLabels = () =>
+    model.section === 'actions' && showLabels(model.resource, model.access);
   const canManagePush = () =>
     model.section === 'actions' && showPushRules(model.resource, model.access);
   return (
     <Show
-      when={model.choices.length || canManagePush()}
+      when={model.choices.length || canManagePush() || canBrowseLabels()}
       fallback={
         <p class="gh-hint" role="status">
           {t(
@@ -67,6 +75,42 @@ export function ActionList() {
         {t(model.section === 'danger' ? 'management.danger' : 'common.actions')}
       </h3>
       <div class="resource-actions">
+        <Show when={canBrowseLabels() && model.resource} keyed>
+          {(resource) => (
+            <>
+              <button
+                type="button"
+                class="resource-action"
+                data-manage-labels
+                aria-haspopup="dialog"
+                onClick={() => setLabels(true)}
+              >
+                <Tag aria-hidden="true" />
+                <span class="grid min-w-0 gap-1">
+                  {t('resourceLabels.title')}
+                  <span class="gh-hint">{t('resourceLabels.entry')}</span>
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="ms-auto text-fg-muted"
+                />
+              </button>
+              <Show when={labels()}>
+                <ResourceLabels
+                  connection={model.payload.connection}
+                  id={resource.id}
+                  fullPath={resource.fullPath}
+                  kind={resource.kind}
+                  onClose={() => setLabels(false)}
+                  navigate={(action) => {
+                    setLabels(false);
+                    props.navigate(action);
+                  }}
+                />
+              </Show>
+            </>
+          )}
+        </Show>
         <Show when={canManagePush() && model.resource} keyed>
           {(resource) => (
             <>
@@ -158,11 +202,7 @@ export function ActionList() {
               >
                 <Icon aria-hidden="true" />
                 <span class="grid min-w-0 gap-1">
-                  {t(
-                    action === 'createGroup'
-                      ? 'management.createSubgroup'
-                      : `management.${action}`,
-                  )}
+                  {actionLabel(action)}
                   {action === 'purge' && (
                     <span class="gh-hint">{t('management.purgeHint')}</span>
                   )}

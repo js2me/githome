@@ -1,10 +1,13 @@
 import type { RemoteMode } from '../../../model/remote/operations';
+import { Blame } from './blame/blame';
 import { BranchForm } from './branches/branch-form';
 import { Branches } from './branches/branches';
+import { BranchDetails } from './branches/details';
 import { QueuePreview } from './commit/commit-queue';
 import { FileForm } from './commit/file-form';
 import { StagedEditor } from './commit/staged-editor';
-import { Compare } from './compare';
+import { Compare } from './comparison/compare';
+import { ArchiveForm } from './folders/archive-form';
 import { History } from './history';
 import { LockPanel } from './locks/lock-panel';
 
@@ -15,6 +18,8 @@ export const DialogContent = (props: { mode: RemoteMode }) => {
       return <LockPanel />;
     case 'branches':
       return <Branches />;
+    case 'branchDetails':
+      return <BranchDetails />;
     case 'queue':
       return <QueuePreview />;
     case 'editStaged':
@@ -28,10 +33,12 @@ export const DialogContent = (props: { mode: RemoteMode }) => {
     case 'compare':
       return <Compare />;
     case 'history':
-    case 'blame':
       return <History />;
-    case 'download':
+    case 'blame':
+      return <Blame />;
     case 'archive':
+      return <ArchiveForm />;
+    case 'download':
       return null;
     default:
       return <FileForm mode={mode} />;

@@ -45,16 +45,8 @@ export const createMergeRequest = (
 export type MergeRequestOperation =
   | { type: 'edit'; fields: MergeRequestFields }
   | {
-      type:
-        | 'delete'
-        | 'subscribe'
-        | 'unsubscribe'
-        | 'todo'
-        | 'pipelines'
-        | 'reset_time_estimate'
-        | 'reset_spent_time';
+      type: 'delete' | 'subscribe' | 'unsubscribe' | 'todo' | 'pipelines';
     }
-  | { type: 'time_estimate' | 'add_spent_time'; duration: string }
   | { type: 'rebase'; skipCI: boolean };
 
 export async function manageMergeRequest(
@@ -113,11 +105,7 @@ export async function manageMergeRequest(
       }
       return;
     }
-    default:
-      await gitlabPost(
-        connection,
-        `${path}/${operation.type}`,
-        'duration' in operation ? { duration: operation.duration } : {},
-      );
+    case 'pipelines':
+      await gitlabPost(connection, `${path}/pipelines`, {});
   }
 }

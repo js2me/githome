@@ -36,7 +36,15 @@ export type GitOperation =
       syncedHead?: string;
     };
 
+export interface LocalDiscovery {
+  root: string;
+  checkouts: LocalCheckout[];
+  skipped: number;
+  limited: boolean;
+}
+
 export interface LocalSyncApi {
+  findCopies(connectionId: string): Promise<LocalResult<LocalDiscovery | null>>;
   pickCopies(connectionId: string): Promise<LocalResult<LocalCheckout[]>>;
   registerCopy(
     id: string,

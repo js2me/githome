@@ -116,6 +116,7 @@ export class GroupSearch {
   }
 
   private get query() {
+    if (this.globals.query.data.tab === 'merge-requests') return '';
     const value = this.globals.query.data.inGroup;
     return typeof value === 'string' ? value.trim() : '';
   }
@@ -166,7 +167,11 @@ export class GroupSearch {
     else this.apply();
   }
   @actionBound private apply() {
-    if (!this.globals.routes.group.isOpened) return;
+    if (
+      !this.globals.routes.group.isOpened ||
+      this.globals.query.data.tab === 'merge-requests'
+    )
+      return;
     this.globals.query.update(
       { inGroup: this.enabled ? this.text.trim() : null },
       { replace: true },

@@ -4,7 +4,6 @@ import { GitLabEmail } from '@/features/notifications/gitlab-email/ui';
 import { ResourceManagement } from '@/features/resource-management/ui';
 import { ResourceState } from '@/features/resource-management/ui/components/resource-state';
 import { TeamPanel } from '@/pages/repository/pages/team/ui/components/team-panel';
-import { visibleProject } from '@/shared/lib/gitlab/projects/visibility';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { Folders, Persons } from '@/shared/lib/solid/icons';
@@ -12,10 +11,7 @@ import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GroupAvatar } from '@/shared/ui/group-avatar/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { GroupPageVM } from '../model/vm';
-import { GroupSearchResults } from './components/group-search-results';
-import { GroupToolbar } from './components/group-toolbar';
-import { GroupTree } from './components/group-tree';
-import { GroupTreeSkeleton } from './components/group-tree-skeleton';
+import { GroupContent } from './components/group-content';
 import './group-workspace.css';
 export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
   const [team, setTeam] = createSignal(false);
@@ -27,10 +23,6 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
     model.globals.routes.group.params?.groupPath ||
     '';
 
-  const hasContents = () =>
-    model.overview?.data &&
-    (model.overview?.data.subgroups.length > 0 ||
-      model.overview?.data.projects.some(visibleProject));
   return (
     <section
       ref={(element) => bindElement(element, () => model.keyboard.root)}
@@ -46,7 +38,7 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
             <Folders className="size-5" />
           </GroupAvatar>
         </span>
-        <div class="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
+        <div class="group-workspace-main flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h1 id="group-workspace-title" class="min-w-0">
@@ -73,7 +65,7 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
             )}
           </div>
           {groupId() && (
-            <div class="flex flex-wrap items-center gap-1.5">
+            <div class="group-workspace-actions flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 class="gh-btn aria-pressed:bg-[var(--glass-selected)] aria-pressed:text-[var(--glass-accent)]"
@@ -97,19 +89,7 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
           )}
         </div>
       </header>
-      <Show
-        when={
-          team() &&
-          connection() &&
-          groupId() &&
-          JSON.stringify([
-            connection()?.id,
-            connection()?.credentialsRevision,
-            groupId(),
-          ])
-        }
-        keyed
-      >
+      <Show when={team() && model.scopeKey} keyed>
         <div class="p-4">
           <TeamPanel
             scope={{
@@ -137,37 +117,7 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
           </button>
         </StatusMessage>
       )}
-      {model.overview?.isLoading || hasContents() ? (
-        <section class="group-tree-section" aria-labelledby="group-tree-title">
-          <GroupToolbar />
-          <div class="group-tree-columns" aria-hidden="true">
-            <span>{t('group.name')}</span>
-            <span class="group-tree-description">{t('group.description')}</span>
-            <span class="group-tree-default-branch">
-              {t('analytics.defaultBranch')}
-            </span>
-            <span class="group-tree-last-activity">
-              {t('group.lastActivity')}
-            </span>
-            <span class="group-tree-visibility">{t('group.visibility')}</span>
-          </div>
-          {model.search.enabled ? (
-            <GroupSearchResults />
-          ) : model.overview?.isLoading ? (
-            <GroupTreeSkeleton />
-          ) : model.overview?.data ? (
-            <GroupTree contents={model.overview?.data} />
-          ) : null}
-        </section>
-      ) : model.overview?.data ? (
-        <StatusMessage className="m-4">
-          {t(
-            model.overview.data.contentsUnavailable
-              ? 'group.contentsUnavailable'
-              : 'group.thisGroupHasNoSubgroupsOrRepositories',
-          )}
-        </StatusMessage>
-      ) : null}
+      {(model.overview?.isLoading || groupId()) && <GroupContent />}
     </section>
   );
 });

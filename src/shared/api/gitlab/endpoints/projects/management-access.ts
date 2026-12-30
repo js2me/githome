@@ -12,6 +12,7 @@ export interface ManagementAccess {
   delete?: boolean;
   mirrors?: boolean;
   pushRules?: boolean;
+  labels?: boolean;
   fork?: boolean;
   createProject?: boolean;
   createGroup?: boolean;
@@ -168,6 +169,8 @@ export async function getManagementAccess(
     throw new LocalizedError('management.changed');
 
   const { administrator, ...grants } = subject.userPermissions ?? {};
+  // Viewing and subscribing to labels does not require settings access.
+  if (subject.markedForDeletion === false) grants.labels = true;
   if (
     administrator ||
     [40, 50].includes(subject.maxAccessLevel?.integerValue ?? 0)

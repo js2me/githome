@@ -2,22 +2,37 @@ import { compareShallow, computed, observableRef, reaction } from '@xmob/core';
 import { canCreateMergeRequest } from '@/features/manage-merge-request/model/composer/permissions';
 import { initialBranches } from '@/features/manage-merge-request/model/composer/routing';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
+import type { GroupPageVM } from '@/pages/group/model/vm';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { MrBulkSelection } from './bulk-selection';
 import { MrList } from './mr-list';
 
-export class MergeRequestsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
+export class MergeRequestsPageVM extends WorkspaceVM<
+  {},
+  RepositoryPageVM | GroupPageVM
+> {
   @observableRef accessor mrList: MrList | null = null;
   readonly bulk = new MrBulkSelection(this);
 
   @computed
+  get groupId() {
+    return 'groupId' in this.parentViewModel
+      ? this.parentViewModel.groupId
+      : null;
+  }
+
+  @computed
   get projectId() {
-    return this.parentViewModel.projectId;
+    return 'projectId' in this.parentViewModel
+      ? this.parentViewModel.projectId
+      : null;
   }
 
   @computed
   get selectedProject() {
-    return this.parentViewModel.selectedProject;
+    return 'selectedProject' in this.parentViewModel
+      ? this.parentViewModel.selectedProject
+      : null;
   }
 
   @computed
@@ -32,7 +47,9 @@ export class MergeRequestsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   @computed
   get mergeRequestIid() {
-    return this.parentViewModel.mergeRequestIid;
+    return 'mergeRequestIid' in this.parentViewModel
+      ? this.parentViewModel.mergeRequestIid
+      : null;
   }
 
   protected willMount() {

@@ -45,11 +45,18 @@ export function setupLocalCopies(
   };
   const batch = new CheckoutBatch(store);
   let choosing = false;
-  const pickCopies = async (connectionId: string) => {
+  const pickCopies = async (connectionId: string, find = false) => {
     const window = getWindow();
-    if (choosing || !window) return [];
+    if (choosing || !window) return find ? null : [];
     choosing = true;
     try {
+      if (find)
+        return await batch.find(connectionId, async () => {
+          const selection = await dialog.showOpenDialog(window, {
+            properties: ['openDirectory'],
+          });
+          return selection.canceled ? undefined : selection.filePaths[0];
+        });
       return await batch.pick(connectionId, async () => {
         const selection = await dialog.showOpenDialog(window, {
           properties: ['openDirectory', 'multiSelections'],
@@ -92,7 +99,8 @@ export function setupLocalCopies(
     }
   };
   const handlers = {
-    pickCopies,
+    pickCopies: (connectionId: string) => pickCopies(connectionId),
+    findCopies: (connectionId: string) => pickCopies(connectionId, true),
     registerCopy: (id: string, projectId: number, connectionId: string) =>
       batch.register(id, projectId, connectionId),
     entries: (connectionId: string) => store.entriesFor(connectionId),

@@ -64,7 +64,7 @@ export const RequestRow = (props: Props) => {
       )}
       <div class="min-w-0 basis-full sm:flex-1">
         <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span class="shrink-0 font-medium font-mono text-fg-muted text-xs">
+          <span class="max-w-full shrink-0 font-medium font-mono text-fg-muted text-xs [overflow-wrap:anywhere]">
             {props.number}
           </span>
           <span class="min-w-0 font-semibold text-[15px] leading-snug [overflow-wrap:anywhere]">

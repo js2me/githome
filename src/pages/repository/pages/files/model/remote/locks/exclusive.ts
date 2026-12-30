@@ -5,8 +5,9 @@ import {
 } from '@/shared/api/gitlab/client';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { encodeBytes } from '../edit';
+import { encodePath } from '../folders/path';
 import type { RemoteRepository } from '../repository';
-import { encodePath, type LockTarget, pathLockUrl } from './path-locks';
+import { type LockTarget, pathLockUrl } from './path-locks';
 
 export interface ExclusiveLock {
   id: string;

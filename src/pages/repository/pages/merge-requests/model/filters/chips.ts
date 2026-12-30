@@ -1,5 +1,10 @@
 import type { MergeRequestFilters } from '@/shared/lib/gitlab/merge-request-filters';
-import { t } from '@/shared/lib/i18n';
+import {
+  dateFields,
+  tokens,
+} from '@/shared/lib/gitlab/merge-request-list/advanced';
+import { getLocale, t } from '@/shared/lib/i18n';
+import { advancedChip, fieldLabels, ruleLabel } from './advanced';
 
 export function mergeRequestChips(filters: MergeRequestFilters) {
   const chips: { name: string; clear: Partial<MergeRequestFilters> }[] = [];
@@ -19,10 +24,14 @@ export function mergeRequestChips(filters: MergeRequestFilters) {
       name: `${t('mrFilters.reviewer')} @${reviewer}`,
       clear: { reviewer: '' },
     });
-  if (assignee)
+  for (const person of tokens(assignee))
     chips.push({
-      name: `${t('review.assignee')} @${assignee}`,
-      clear: { assignee: '' },
+      name: `${t('review.assignee')} @${person}`,
+      clear: {
+        assignee: tokens(assignee)
+          .filter((item) => item !== person)
+          .join(','),
+      },
     });
   if (source_branch)
     chips.push({
@@ -36,12 +45,12 @@ export function mergeRequestChips(filters: MergeRequestFilters) {
     });
   if (milestone)
     chips.push({
-      name: `${t('issues.milestone')} · ${milestone}`,
+      name: `${t('issues.milestone')} · ${ruleLabel(milestone)}`,
       clear: { milestone: '' },
     });
   for (const label of labels)
     chips.push({
-      name: `${t('issues.labels')} · ${label}`,
+      name: `${t('issues.labels')} · ${ruleLabel(label)}`,
       clear: { labels: labels.filter((value) => value !== label) },
     });
   if (draft)
@@ -54,5 +63,38 @@ export function mergeRequestChips(filters: MergeRequestFilters) {
       name: `${t(`mrFilters.${order_by}`)} ${sort === 'asc' ? '↑' : '↓'}`,
       clear: { order_by: 'updated_at', sort: 'desc' },
     });
+  for (const key of Object.keys(fieldLabels) as (keyof typeof fieldLabels)[]) {
+    const value = filters[key];
+    if (!value) continue;
+    const parts = [
+      'approved_by',
+      'approver_ids',
+      'not_labels',
+      'not_assignee',
+    ].includes(key)
+      ? tokens(value)
+      : [value];
+    for (const part of parts)
+      chips.push({
+        name: advancedChip(key, part),
+        clear: { [key]: parts.filter((other) => other !== part).join(',') },
+      });
+  }
+  for (const key of dateFields) {
+    const value = filters[key];
+    if (!value) continue;
+    const [period, boundary] = key.split('_') as [
+      'created' | 'updated' | 'merged' | 'deployed',
+      'after' | 'before',
+    ];
+    const date = new Date(value).toLocaleString(getLocale(), {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+    chips.push({
+      name: `${t(`mrExtra.${period}`)} · ${t(`mrExtra.${boundary}`)} ${date}`,
+      clear: { [key]: '' },
+    });
+  }
   return chips;
 }
