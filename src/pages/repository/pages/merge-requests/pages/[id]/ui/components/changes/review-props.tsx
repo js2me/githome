@@ -56,7 +56,7 @@ function getAiReviewLoaders(
       readGitlabReviewDiscussions(connection, project, iid, signal),
   };
 }
-function getAiCommentValidator(
+function getCurrentDiffValidator(
   model: MergeRequestDetailVM,
   connection: GitLabConnection | null | undefined,
   project: GitLabProjectDC | null | undefined,
@@ -90,9 +90,33 @@ function getAiCommentValidator(
     );
     return (
       isCurrent() &&
+      latest.project_id === project.id &&
+      latest.iid === mergeRequest.iid &&
       gitlabReviewHeadKey(latest) === reviewHeadKey &&
       (!latest.sha || latest.sha === latest.diff_refs?.head_sha)
     );
+  };
+}
+function getImageReview(
+  info: MrInfoModel,
+  detail: NonNullable<MrInfoModel['detailView']>,
+  displayed: ReviewDiffSnapshot,
+  validate: ReturnType<typeof getCurrentDiffValidator>,
+) {
+  const refs = detail.mergeRequest.diff_refs;
+  return {
+    start: detail.selectedDiffVersion?.start_commit_sha ?? refs?.start_sha,
+    validate:
+      detail.canCommentOnDiff &&
+      canSuggestChanges(info, displayed.headRef) &&
+      refs?.head_sha === displayed.headRef &&
+      refs?.base_sha === displayed.baseRef
+        ? validate
+        : undefined,
+    drafts: info.draftReview.notes.filter(
+      (note) => !note.discussion_id && note.position?.position_type === 'image',
+    ),
+    openDraft: info.draftReview.openImage,
   };
 }
 function getReviewStatus(
@@ -200,7 +224,7 @@ export const getGitlabReviewProps = (
   };
   const validateAiComment = isStale
     ? undefined
-    : getAiCommentValidator(model, connection, project, mergeRequest);
+    : getCurrentDiffValidator(model, connection, project, mergeRequest);
   const props: CodeReviewProps = {
     revision: diffRevision,
     navigation: model.fileNavigation,
@@ -252,6 +276,7 @@ export const getGitlabReviewProps = (
           info.gitDiff.revision === diffRevision,
       ),
       validateAiComment,
+      imageReview: getImageReview(info, detail, displayed, validateAiComment),
       drafts: model.reviewSession.drafts(diffRevision),
       viewportLayout: model.reviewSession.layout(diffRevision),
       singleFile: model.singleFile,

@@ -16,6 +16,7 @@ import type {
   ImageMode,
   ReadyImage,
 } from '../../images/comparison';
+import { ImageDiscussions } from '../../images/notes';
 import { MissingLfsImage, prepareImage } from '../../images/preview';
 import type { FileGitDiff } from '..';
 import { DisposableModel } from '../disposable';
@@ -51,6 +52,7 @@ interface ImageSource {
 }
 
 export class FileGitDiffImages extends DisposableModel {
+  readonly notes: ImageDiscussions;
   @observableRef accessor before: DiffImagePreview = { status: 'loading' };
   @observableRef accessor after: DiffImagePreview = { status: 'loading' };
   @observable accessor visible = false;
@@ -74,6 +76,7 @@ export class FileGitDiffImages extends DisposableModel {
   }
 
   @actionBound setMode(mode: ImageMode) {
+    if (mode !== this.mode) this.notes.choosing = false;
     this.mode = mode;
   }
 
@@ -85,14 +88,17 @@ export class FileGitDiffImages extends DisposableModel {
 
   @actionBound openComparison() {
     if (!this.comparison) return;
+    this.notes.choosing = false;
     this.opened = { title: this.comparison.pair.after.path };
   }
 
   @actionBound open(url: string, title: string) {
+    this.notes.choosing = false;
     this.opened = { url, title };
   }
 
   @actionBound close() {
+    this.notes.choosing = false;
     this.opened = null;
   }
 
@@ -126,6 +132,7 @@ export class FileGitDiffImages extends DisposableModel {
 
   constructor(file: FileGitDiff) {
     super();
+    this.notes = new ImageDiscussions(file);
     this.disposers.push(
       reaction(
         () => {
@@ -195,6 +202,7 @@ export class FileGitDiffImages extends DisposableModel {
 
   @actionBound
   private clearImages() {
+    this.notes.reset();
     this.controller?.abort();
     this.controller = undefined;
     this.source = undefined;

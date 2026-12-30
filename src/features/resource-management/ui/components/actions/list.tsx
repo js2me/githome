@@ -12,11 +12,17 @@ import {
   Layers,
   Minus,
   Plus,
+  ShieldCheck,
   TrashBin,
 } from '@/shared/lib/solid/icons';
 import { ProjectForks } from '../../../forks/ui';
-import { type Choice, sectionFor } from '../../../model/sections';
+import {
+  type Choice,
+  sectionFor,
+  showPushRules,
+} from '../../../model/sections';
 import { ResourceVM } from '../../../model/vm';
+import { PushRules } from '../../../push-rules/ui';
 
 const icons: Partial<Record<Choice, typeof Layers>> = {
   createProject: FolderCode,
@@ -35,9 +41,12 @@ const icons: Partial<Record<Choice, typeof Layers>> = {
 export function ActionList() {
   const model = useViewModel(ResourceVM);
   const [forks, setForks] = createSignal(false);
+  const [push, setPush] = createSignal(false);
+  const canManagePush = () =>
+    model.section === 'actions' && showPushRules(model.resource, model.access);
   return (
     <Show
-      when={model.choices.length}
+      when={model.choices.length || canManagePush()}
       fallback={
         <p class="gh-hint" role="status">
           {t(
@@ -58,6 +67,44 @@ export function ActionList() {
         {t(model.section === 'danger' ? 'management.danger' : 'common.actions')}
       </h3>
       <div class="resource-actions">
+        <Show when={canManagePush() && model.resource} keyed>
+          {(resource) => (
+            <>
+              <button
+                type="button"
+                class="resource-action"
+                data-push-rules
+                aria-haspopup="dialog"
+                onClick={() => setPush(true)}
+              >
+                <ShieldCheck aria-hidden="true" />
+                <span class="grid min-w-0 gap-1">
+                  {t('pushRules.title')}
+                  <span class="gh-hint">
+                    {t(
+                      resource.kind === 'groups'
+                        ? 'pushRules.groupEntry'
+                        : 'pushRules.entry',
+                    )}
+                  </span>
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="ms-auto text-fg-muted"
+                />
+              </button>
+              <Show when={push()}>
+                <PushRules
+                  connection={model.payload.connection}
+                  id={resource.id}
+                  fullPath={resource.fullPath}
+                  kind={resource.kind}
+                  onClose={() => setPush(false)}
+                />
+              </Show>
+            </>
+          )}
+        </Show>
         <Show
           when={
             model.section === 'actions' &&

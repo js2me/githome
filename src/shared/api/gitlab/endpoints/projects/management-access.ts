@@ -11,6 +11,7 @@ export interface ManagementAccess {
   archive?: boolean;
   delete?: boolean;
   mirrors?: boolean;
+  pushRules?: boolean;
   fork?: boolean;
   createProject?: boolean;
   createGroup?: boolean;
@@ -67,10 +68,11 @@ const permissions = (
         subject: project(fullPath: $path) {
           id
           ${deletion}
+          ${extended ? 'maxAccessLevel { integerValue }' : ''}
           userPermissions {
             edit: adminProject rename: renameProject visibility: changeVisibilityLevel
             transfer: changeNamespace delete: removeProject archive: archiveProject fork: forkProject
-            ${extended ? 'mirrors: adminRemoteMirror' : ''}
+            ${extended ? 'mirrors: adminRemoteMirror administrator: adminAllResources' : ''}
           }
         }
         ${extended ? 'currentUser { starredProjects(first: 100, search: $name) { nodes { id } pageInfo { hasNextPage } } }' : ''}
@@ -166,6 +168,11 @@ export async function getManagementAccess(
     throw new LocalizedError('management.changed');
 
   const { administrator, ...grants } = subject.userPermissions ?? {};
+  if (
+    administrator ||
+    [40, 50].includes(subject.maxAccessLevel?.integerValue ?? 0)
+  )
+    grants.pushRules = true;
   readDeletionStatus(subject, resource.pending, grants);
   if (project) {
     const starred = data?.currentUser?.starredProjects;

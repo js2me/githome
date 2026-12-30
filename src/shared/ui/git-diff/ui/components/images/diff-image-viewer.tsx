@@ -8,6 +8,8 @@ import {
   MAX_SCALE,
   ZOOM_STEP,
 } from '../../../model/image-viewer';
+import { ImagePinToggle } from './discussions/image-pin-toggle';
+import { ImagePins } from './discussions/image-pins';
 import { ImageMix } from './image-mix';
 import { ImageModes } from './image-modes';
 import { ImageStage } from './image-stage';
@@ -35,6 +37,14 @@ export const DiffImageViewer = withPropsViewModel(
             >
               {model.payload.title}
             </h2>
+            <Show
+              when={
+                model.payload.annotations?.canCreate &&
+                model.payload.annotations
+              }
+            >
+              {(annotations) => <ImagePinToggle annotations={annotations()} />}
+            </Show>
             <div class="diff-image-zoom flex items-center gap-1">
               <button
                 type="button"
@@ -107,7 +117,7 @@ export const DiffImageViewer = withPropsViewModel(
             >
               <div
                 ref={(element) => bindElement(element, () => model.imageRef)}
-                class="m-auto block max-w-none shrink-0 select-none"
+                class="relative m-auto block max-w-none shrink-0 select-none"
                 style={{
                   width: styleSize(model.size.width * model.scale),
                   height: styleSize(model.size.height * model.scale),
@@ -134,6 +144,14 @@ export const DiffImageViewer = withPropsViewModel(
                     <ImageStage
                       comparison={comparison()}
                       canPan={model.canPan}
+                    />
+                  )}
+                </Show>
+                <Show when={model.payload.annotations}>
+                  {(annotations) => (
+                    <ImagePins
+                      annotations={annotations()}
+                      style={{ position: 'absolute', inset: 0 }}
                     />
                   )}
                 </Show>

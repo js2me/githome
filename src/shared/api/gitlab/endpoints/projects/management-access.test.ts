@@ -156,3 +156,34 @@ it('ignores an unsupported API but rejects a different project that took the sam
     getManagementAccess(connection, resource, signal),
   ).rejects.toThrow();
 });
+
+it.each([
+  [30, false, false],
+  [40, false, true],
+  [50, false, true],
+  [0, true, true],
+] as const)(
+  'checks push rules independently of resource editing at level %s, admin %s',
+  async (level, administrator, expected) => {
+    for (const kind of ['projects', 'groups'] as const) {
+      const fetch = replies({
+        data: {
+          subject: {
+            id: `gid://gitlab/${kind === 'groups' ? 'Group' : 'Project'}/6`,
+            userPermissions: { edit: false, administrator },
+            maxAccessLevel: { integerValue: level },
+          },
+        },
+      });
+      const access = await getManagementAccess(
+        connection,
+        { ...resource, kind },
+        signal,
+      );
+      expect(!!access.pushRules).toBe(expected);
+      expect(access.edit).toBe(false);
+      expect(fetch.mock.calls[0][1].body).toContain('maxAccessLevel');
+      expect(fetch.mock.calls[0][1].body).toContain('adminAllResources');
+    }
+  },
+);

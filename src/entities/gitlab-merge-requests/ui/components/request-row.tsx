@@ -24,6 +24,7 @@ interface Props {
   status: JSX.Element;
   statusId: string;
   selected?: boolean;
+  checked?: boolean;
   onSelect: () => void;
 }
 export const RequestRow = (props: Props) => {
@@ -31,17 +32,36 @@ export const RequestRow = (props: Props) => {
     <li
       class={cn(
         'group relative flex w-full flex-wrap items-center gap-2.5 px-3.5 py-3.5 text-left transition-colors hover:bg-[var(--glass-hover)] sm:flex-nowrap sm:gap-4 sm:px-5',
-        props.selected && 'bg-[var(--glass-selected)]',
+        (props.checked ?? props.selected) && 'bg-[var(--glass-selected)]',
       )}
+      style={
+        props.checked !== undefined
+          ? { 'padding-inline-start': '3rem' }
+          : undefined
+      }
     >
-      <button
-        class="absolute inset-0 cursor-pointer focus-visible:-outline-offset-2"
-        type="button"
-        data-workspace-href={props.href}
-        aria-label={props.label}
-        aria-describedby={props.statusId}
-        onClick={props.onSelect}
-      />
+      {props.checked !== undefined ? (
+        <label class="absolute inset-0 flex cursor-pointer items-center ps-4 focus-within:outline-2 focus-within:outline-brand focus-within:-outline-offset-2">
+          <input
+            type="checkbox"
+            data-bulk-select
+            class="size-4 cursor-pointer accent-brand"
+            checked={props.checked}
+            aria-label={props.label}
+            aria-describedby={props.statusId}
+            onChange={props.onSelect}
+          />
+        </label>
+      ) : (
+        <button
+          class="absolute inset-0 cursor-pointer focus-visible:-outline-offset-2"
+          type="button"
+          data-workspace-href={props.href}
+          aria-label={props.label}
+          aria-describedby={props.statusId}
+          onClick={props.onSelect}
+        />
+      )}
       <div class="min-w-0 basis-full sm:flex-1">
         <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span class="shrink-0 font-medium font-mono text-fg-muted text-xs">
@@ -102,12 +122,14 @@ export const RequestRow = (props: Props) => {
       >
         {props.status}
       </div>
-      <ChevronRight
-        width={16}
-        height={16}
-        className="hidden shrink-0 text-fg-muted group-hover:text-[var(--glass-accent)] sm:block"
-        aria-hidden="true"
-      />
+      {props.checked === undefined && (
+        <ChevronRight
+          width={16}
+          height={16}
+          className="hidden shrink-0 text-fg-muted group-hover:text-[var(--glass-accent)] sm:block"
+          aria-hidden="true"
+        />
+      )}
     </li>
   );
 };

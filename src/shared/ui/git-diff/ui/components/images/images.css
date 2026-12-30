@@ -86,6 +86,9 @@
 }
 
 .diff-image-panel figcaption {
+  display: flex;
+  align-items: center;
+  min-height: 1.625rem;
   padding-inline-start: 0.75rem;
   font-weight: 600;
 }
@@ -111,6 +114,11 @@
 
 .diff-image-preview .diff-image-grid {
   container-type: size;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+}
+
+.diff-image-preview .diff-image-grid > * {
+  grid-area: 1/1;
 }
 
 .diff-image-panels:has([data-image-missing]) {

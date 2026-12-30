@@ -31,7 +31,7 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
         actionClass,
         model.payload.showLabel && 'shrink-0',
         model.payload.branch && 'min-w-0 font-mono',
-        model.payload.branch === 'target' && 'max-w-[45%] shrink-0',
+        model.payload.branch === 'target' && 'max-w-[48cqi] shrink-0',
       )}
       aria-label={actionLabel()}
       title={feedback() || actionLabel()}
@@ -56,7 +56,9 @@ export const CopyControl = withPropsViewModel(CopyControlVM, ({ model }) => {
       {!model.payload.branch && !model.payload.iconOnly && (
         <span
           class={
-            model.payload.showLabel ? undefined : 'sr-only @md:not-sr-only'
+            model.payload.showLabel
+              ? 'sr-only @3xl:not-sr-only'
+              : 'sr-only @md:not-sr-only'
           }
         >
           {feedback() ||

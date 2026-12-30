@@ -53,6 +53,7 @@ import type { DiffThreadVersionHintInfo } from './discussion-rows';
 import { FileGitDiff } from './file-git-diff';
 import type { FileGitDiffContent } from './file-git-diff/content/content';
 import type { DiffImageLoader } from './file-git-diff/content/images';
+import type { ImageReviewContext } from './images/notes';
 import { ReviewFilePager } from './paging/files';
 import { DiffExpansionQueue } from './patch-loading/expansion-queue';
 
@@ -101,6 +102,7 @@ export interface GitDiffProps {
     signal: AbortSignal,
   ) => Promise<{ patch: string; local: boolean }>;
   loadFileImage?: DiffImageLoader;
+  imageReview?: ImageReviewContext;
   onResolveThread?: (discussionId: string, resolved: boolean) => void;
   resolvingDiscussionId?: string | null;
   getThreadVersionHint?: (
@@ -162,6 +164,9 @@ export class GitDiffVM extends VM<GitDiffPayload> {
   }
 
   private readonly fileModelCache = new Map<string, FileGitDiff>();
+  fileByKey(key: string) {
+    return this.fileModelCache.get(getDiffFileElementId(key));
+  }
   private readonly collapsedExpands = new DiffExpansionQueue(
     (content: FileGitDiffContent, priority) =>
       content.expandCollapsedFile(priority),

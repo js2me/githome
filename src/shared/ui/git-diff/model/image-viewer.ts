@@ -3,11 +3,13 @@ import { createRef } from 'yummies/mobx';
 import type { ElementEvent } from '@/shared/lib/solid/dom';
 import { VM } from '@/shared/lib/view-models/vm';
 import { comparisonSize, type ImageComparison } from './images/comparison';
+import type { ImageAnnotations } from './images/notes';
 export const MAX_SCALE = 4;
 export const ZOOM_STEP = 1.25;
 export class DiffImageViewerVM extends VM<{
   url?: string;
   comparison?: ImageComparison;
+  annotations?: ImageAnnotations;
   title: string;
   onClose: () => void;
 }> {

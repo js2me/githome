@@ -16,6 +16,33 @@ const diff = 'diff --git a/a.txt b/b.txt\n@@ -1 +1 @@\n-old\n+new\n';
 const patch = `From ${to} Mon Sep 17 00:00:00 2001\nSubject: [PATCH] Test\n\n${diff}`;
 afterEach(() => vi.unstubAllGlobals());
 
+it.each(['diff', 'patch'] as const)(
+  'exports an immutable commit as %s',
+  async (format) => {
+    const target = { kind: 'commit', sha: to } as const;
+    const body = format === 'patch' ? patch : diff;
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(body));
+    vi.stubGlobal('fetch', request);
+    const file = await downloadPatch({ ...source, target }, format, signal);
+    expect(file.name).toBe(`bbbbbbbb.${format}`);
+    expect(await file.blob.text()).toBe(body);
+    expect(
+      String(request.mock.calls[0][0]).endsWith(
+        `/sub/team/sub/project/-/commit/${to}.${format}`,
+      ),
+    ).toBe(true);
+    expect(request.mock.calls[0][1]).toMatchObject({
+      redirect: 'error',
+      credentials: 'omit',
+    });
+    expect(
+      patchAddress({ ...source, target: { ...target, sha: 'main' } }, format),
+    ).toBeUndefined();
+  },
+);
+
 it('preserves raw bytes and sends the token only in a header with redirects disabled', async () => {
   const contents = new Blob([diff, new Uint8Array([255, 0, 1, 2])]);
   const fetch = vi

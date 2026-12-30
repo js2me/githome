@@ -1,14 +1,16 @@
-import { withPropsViewModel } from 'mobx-view-model-solid';
+import { useViewModel, withPropsViewModel } from 'mobx-view-model-solid';
 import { MrStateBadge } from '@/entities/gitlab-merge-requests/ui/components/mr-state-badge';
 import { RequestRow } from '@/entities/gitlab-merge-requests/ui/components/request-row';
 import { ReviewStatuses } from '@/entities/gitlab-merge-requests/ui/components/review-statuses';
 import { t } from '@/shared/lib/i18n';
 import { Comment } from '@/shared/lib/solid/icons';
 import { MrListPageVM } from '../../model/mr-list-page';
+import { MergeRequestsPageVM } from '../../model/vm';
 import { MrListReactions } from './mr-list-reactions';
 export const MergeRequestListRows = withPropsViewModel(
   MrListPageVM,
   ({ model }) => {
+    const selection = useViewModel(MergeRequestsPageVM).bulk;
     return (
       <>
         {model.payload.mergeRequests.map((mr) => (
@@ -19,7 +21,7 @@ export const MergeRequestListRows = withPropsViewModel(
                 : undefined
             }
             statusId={`mr-list-status-${mr.id}`}
-            label={t('review.open3', {
+            label={t(selection.active ? 'mrBulk.select' : 'review.open3', {
               v1: mr.iid,
               v2: mr.title,
             })}
@@ -37,7 +39,12 @@ export const MergeRequestListRows = withPropsViewModel(
             sourceBranch={mr.source_branch}
             targetBranch={mr.target_branch}
             selected={model.payload.selectedMergeRequestIid === mr.iid}
-            onSelect={() => model.payload.onSelect(mr)}
+            checked={selection.active ? selection.checked(mr.id) : undefined}
+            onSelect={() =>
+              selection.active
+                ? selection.toggle(mr)
+                : model.payload.onSelect(mr)
+            }
             status={
               <>
                 <MrStateBadge mergeRequest={mr} />

@@ -41,7 +41,6 @@ export class DiffSearchVM extends VM<{
   private searchController?: AbortController;
   private needsRefresh = false;
   private searchFrame = 0;
-  private focusFrame = 0;
   private scrollController?: AbortController;
   private jumpTimer?: ReturnType<typeof setTimeout>;
   private initialJump?: {
@@ -58,7 +57,6 @@ export class DiffSearchVM extends VM<{
   didUnmount() {
     registerFindShortcutHandler(null);
     this.cancelSearch();
-    cancelAnimationFrame(this.focusFrame);
     this.clearInitialJump();
     this.scrollController?.abort();
   }
@@ -79,12 +77,14 @@ export class DiffSearchVM extends VM<{
   @actionBound
   open() {
     this.isOpen = true;
-    cancelAnimationFrame(this.focusFrame);
     // Touch browsers can require focus within the original tap to show the keyboard.
     if (this.inputRef.current?.getClientRects().length) this.focusInput();
-    else this.focusFrame = requestAnimationFrame(this.focusInput);
+    // The desktop field mounts at the end of the action. Focus it before
+    // the next keyboard event, even when the next animation frame is late.
+    else queueMicrotask(this.focusInput);
   }
   private readonly focusInput = () => {
+    if (!this.isOpen || this.unmountSignal.aborted) return;
     const input = this.inputRef.current;
     input?.focus({
       preventScroll: true,

@@ -5,6 +5,7 @@ import type { RepositoryBranch } from '@/shared/lib/repository-files/contracts';
 import {
   ArrowRightArrowLeft,
   Check,
+  ClockArrowRotateLeft,
   CodeFork,
   CodeMerge,
   CodePullRequest,
@@ -126,6 +127,14 @@ export const BranchRow = (props: { branch: RepositoryBranch }) => {
       <Show when={expanded()}>
         <div id={id} class="repository-branch-actions">
           <code class="wrap-anywhere basis-full">{branch.name}</code>
+          <button
+            type="button"
+            class="gh-btn gh-btn-sm"
+            onClick={() => ops.open('history', branch)}
+          >
+            <ClockArrowRotateLeft aria-hidden="true" />
+            {t('commits.history')}
+          </button>
           <button
             type="button"
             class="gh-btn gh-btn-sm repository-branch-compare-mobile"

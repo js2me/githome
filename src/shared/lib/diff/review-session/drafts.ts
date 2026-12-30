@@ -1,4 +1,5 @@
 import { computed, observable, observableRef } from '@xmob/core';
+import type { ReviewImagePoint } from '@/shared/api/forge/review-contracts';
 import type { DiffLineSelection } from '../diff-line-selection';
 
 export class CommentDraft {
@@ -14,6 +15,10 @@ export class FileReviewDraft {
   @observableRef accessor lineSelection: DiffLineSelection | null = null;
   readonly fileComment = new CommentDraft();
   readonly lineComment = new CommentDraft();
+  @observableRef accessor imagePoint:
+    | (ReviewImagePoint & { revision: string })
+    | null = null;
+  readonly imageComment = new CommentDraft();
 }
 
 export class ReviewDiffDrafts {

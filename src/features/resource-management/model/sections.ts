@@ -11,6 +11,7 @@ import {
   type Resource,
 } from '@/shared/api/gitlab/endpoints/projects/management';
 import {
+  blockedByDeletion,
   type ManagementAccess,
   mayPurge,
 } from '@/shared/api/gitlab/endpoints/projects/management-access';
@@ -44,6 +45,19 @@ export type Section =
   | 'pull'
   | 'danger';
 export type Panel = Section | Choice;
+
+export function showPushRules(
+  resource: Resource | undefined,
+  access: ManagementAccess,
+) {
+  return (
+    !!resource &&
+    !resource.pending &&
+    !resource.archived &&
+    !blockedByDeletion(access) &&
+    access.pushRules === true
+  );
+}
 
 export function allowed(choice: Choice, access: ManagementAccess) {
   switch (choice) {
@@ -184,7 +198,10 @@ export function sections(
     'pull',
     'danger',
   ] as const)
-    if (available.some((choice) => sectionFor(choice) === section))
+    if (
+      (section === 'actions' && showPushRules(resource, access)) ||
+      available.some((choice) => sectionFor(choice) === section)
+    )
       list.push(section);
   return list;
 }

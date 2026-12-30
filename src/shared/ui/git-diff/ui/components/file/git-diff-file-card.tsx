@@ -16,16 +16,17 @@ import { ReviewFileButton } from '@/shared/ui/review-file-button/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { DiffAiThread } from '../../../ai/ui/components/thread';
 import type { FileGitDiff } from '../../../model/file-git-diff';
-import { DiffThreadRow } from '../diff-rows/discussions/diff-thread-row';
 import { useRowSearchHighlight } from '../diff-search/diff-search-context';
 import { SearchHighlightedText } from '../diff-search/search-highlighted-text';
 import { CopyContentIcon } from '../icons/copy-content-icon';
 import { CopyNameIcon } from '../icons/copy-name-icon';
 import { CopyPathIcon } from '../icons/copy-path-icon';
+import { ImageThreads } from '../images/discussions/image-threads';
 import { FileViewToggle } from '../paging/file-view-toggle';
 import { DiffFileContent } from './diff-file-content';
 import { DiffFileCopyButton } from './diff-file-copy-button';
 import { FileCommentForm } from './file-comment-form';
+import { FileThread } from './file-thread';
 
 const getFileNameFromPath = (path: string) => path.split('/').pop() ?? path;
 const getOpenInFilesHref = ({ meta, parent: { payload } }: FileGitDiff) => {
@@ -49,7 +50,7 @@ const getOpenInFilesHref = ({ meta, parent: { payload } }: FileGitDiff) => {
   return `/repository/${markdownScope.projectId}/files?${query.toString()}`;
 };
 const diffFileBadgeVariants = cva(
-  'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase',
+  'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold',
   {
     variants: {
       badge: {
@@ -177,7 +178,11 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
                 badge: model.meta.badge,
               })}
             >
-              {model.meta.badge}
+              {t(
+                model.meta.badge === 'new'
+                  ? 'review.added'
+                  : `review.${model.meta.badge}`,
+              )}
             </span>
           )}
         </div>
@@ -301,46 +306,10 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
       {model.meta.fileThreads.length > 0 && (
         <div class="border-slate-200 border-b dark:border-[var(--color-border-default)]">
           {model.meta.fileThreads.map((thread) => (
-            <DiffThreadRow
-              noteEdits={model.parent.noteEdits}
-              draftReview={model.parent.payload.draftReview}
-              replyDraft={model.parent.payload.replyDraft?.(
-                thread.discussionId,
-              )}
+            <FileThread
               thread={thread}
-              versionHint={model.parent.payload.getThreadVersionHint?.(
-                thread.discussionId,
-                model.change,
-              )}
-              onResolveThread={model.parent.payload.onResolveThread}
-              resolvingDiscussionId={model.parent.payload.resolvingDiscussionId}
-              onReplyThread={
-                model.parent.payload.onReplyThread
-                  ? model.comments.replyToThread
-                  : undefined
-              }
-              replyingDiscussionId={model.parent.payload.replyingDiscussionId}
-              replyErrorDiscussionId={
-                model.parent.payload.replyErrorDiscussionId
-              }
-              replyError={model.parent.payload.replyError}
-              onClearReplyError={model.parent.payload.onClearReplyError}
-              placement="file"
-              currentUserId={model.parent.payload.currentUserId}
-              onUpdateNote={model.parent.payload.onUpdateDiscussionNote}
-              onDeleteNote={model.parent.payload.onDeleteDiscussionNote}
-              updatingNoteKey={model.parent.payload.updatingNoteKey}
-              deletingNoteKey={model.parent.payload.deletingNoteKey}
-              updateNoteError={model.parent.payload.updateNoteError}
-              deleteNoteErrorKey={model.parent.payload.deleteNoteErrorKey}
-              deleteNoteError={model.parent.payload.deleteNoteError}
-              onClearUpdateNoteError={
-                model.parent.payload.onClearUpdateNoteError
-              }
-              onClearDeleteNoteError={
-                model.parent.payload.onClearDeleteNoteError
-              }
-              markdownScope={model.parent.payload.markdownScope}
+              change={model.change}
+              onReply={model.comments.replyToThread}
             />
           ))}
         </div>
@@ -359,6 +328,7 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
         </p>
       )}
       <DiffFileContent model={model} />
+      {model.meta.isImage && <ImageThreads fileKey={model.fileKey} />}
     </>
   );
 };

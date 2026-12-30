@@ -11,11 +11,14 @@ import { createRef } from 'yummies/mobx';
 import { gitlabApi } from '@/shared/api/gitlab';
 import { getFailedMergeChecks } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-checks';
 import type { GitLabMergeOptions } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-options';
+import { verifyReportHead } from '@/shared/api/gitlab/endpoints/merge-requests/reports/scope';
+import { removeFromTrain } from '@/shared/api/gitlab/endpoints/merge-requests/reports/train';
 import type { MessageKey } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { isOnline } from '@/shared/lib/query/connectivity';
 import type { MrInfoModel } from '../mr-info';
 import { mergeActionTone } from './action-tone';
+import { MergeReports } from './reports/session';
 import { mergeMode } from './strategy';
 
 export const mergingLabels = [
@@ -47,6 +50,7 @@ function removeBranchDefault(options: GitLabMergeOptions) {
 }
 
 export class MrMerge {
+  readonly reports: MergeReports;
   readonly dialog = createRef<HTMLDialogElement>();
   @observableRef accessor options: GitLabMergeOptions | null = null;
   @observable accessor isLoading = false;
@@ -79,6 +83,21 @@ export class MrMerge {
     private readonly info: MrInfoModel,
     private readonly signal: AbortSignal,
   ) {
+    this.reports = new MergeReports(
+      info,
+      signal,
+      () => ({
+        train:
+          this.options?.availableAutoMergeStrategies?.some((strategy) =>
+            strategy.toUpperCase().includes('MERGE_TRAIN'),
+          ) === true || this.failedChecks.includes('need_rebase_merge_train'),
+        external: this.failedChecks.includes('status_checks_must_pass'),
+      }),
+      () => {
+        this.preparedOptions = undefined;
+        void this.refreshChecks();
+      },
+    );
     reaction(
       () =>
         [this.currentScope, this.info.mergeRequestDetail, isOnline()] as const,
@@ -134,12 +153,14 @@ export class MrMerge {
       connection.credentialsRevision,
       project.id,
       mergeRequestIid,
+      this.info.mergeRequestDetail?.sha,
+      this.info.mergeRequestDetail?.target_branch,
     ]);
   }
 
   @computed
   get busy() {
-    return this.info.actionInProgress !== null;
+    return this.info.actionInProgress !== null || this.reports.saving;
   }
 
   @computed
@@ -206,7 +227,8 @@ export class MrMerge {
   @computed
   get canOpen() {
     return Boolean(
-      this.info.mergeContext &&
+      isOnline() &&
+        this.info.mergeContext &&
         (this.scheduled || this.info.canReviewCurrentHead) &&
         this.info.mergeRequestDetail?.state === 'opened' &&
         !this.busy &&
@@ -238,15 +260,39 @@ export class MrMerge {
 
   @computed
   get mode() {
-    return this.canMerge && !this.info.requiresLatestVersion
+    return this.canMerge && this.info.canReviewCurrentHead && !this.staleOptions
       ? mergeMode(this.options)
       : null;
+  }
+
+  @computed get staleOptions() {
+    const mr = this.reports.scope?.mr;
+    return !!(mr && this.options && mr.sha !== this.options.diffHeadSha);
+  }
+
+  @computed get canCancel() {
+    const options = this.options;
+    const scope = this.reports.scope;
+    return !!(
+      options?.autoMergeEnabled &&
+      !options.mergeOngoing &&
+      isOnline() &&
+      !this.staleOptions &&
+      (!scope ||
+        !this.reports.showTrain ||
+        (this.info.canReviewCurrentHead &&
+          (options.userPermissions.canMerge ||
+            (this.info.currentUserId &&
+              this.info.currentUserId === scope.mr.author?.id))))
+    );
   }
 
   @computed
   get unavailableReason(): MessageKey | null {
     const { options } = this;
-    if (!options || this.mode || options.autoMergeEnabled) return null;
+    if (!options || this.mode || this.canCancel) return null;
+    if (!isOnline()) return 'connection.offline';
+    if (this.staleOptions) return 'mrReports.stale';
     if (this.info.requiresLatestVersion) return 'review.latestVersionRequired';
     if (options.mergeOngoing) return 'review.merging';
     if (!options.userPermissions.canMerge)
@@ -318,6 +364,7 @@ export class MrMerge {
 
   @computed
   get error() {
+    if (this.staleOptions) return new LocalizedError('mrReports.stale').message;
     return (
       this.loadError?.message ||
       this.info.mergeActionError ||
@@ -357,6 +404,7 @@ export class MrMerge {
   @actionBound
   async open() {
     if (!this.canOpen) return;
+    this.reports.close('panel');
     this.dialog.current?.showModal();
     await this.load();
   }
@@ -364,6 +412,8 @@ export class MrMerge {
   @actionBound
   async refresh() {
     if (this.busy) return;
+    if (this.staleOptions)
+      void this.info.refreshMetadata().catch(() => undefined);
     this.rememberDraft();
     this.preparedOptions = undefined;
     await this.load(true);
@@ -477,27 +527,61 @@ export class MrMerge {
 
   @actionBound
   onClosed() {
+    this.reports.close('dialog');
     this.optionsRequest?.abort();
     this.optionsRequest = undefined;
     this.isLoading = false;
     this.commitsExpanded = false;
   }
 
+  private async cancelScheduled(scope: string) {
+    if (!this.canCancel) return;
+    const report = this.reports.scope;
+    const entry = this.reports.currentCar?.id;
+    if (
+      await this.info.cancelMerge(
+        report && this.reports.showTrain
+          ? (isCurrent) =>
+              removeFromTrain(
+                report,
+                entry,
+                this.info.currentUserId,
+                this.signal,
+                () =>
+                  isCurrent() &&
+                  this.info.canReviewCurrentHead &&
+                  this.reports.scope?.mr.sha === report.mr.sha,
+              )
+          : undefined,
+      )
+    )
+      this.complete(scope, 'cancelled');
+  }
+
   @actionBound
   async confirm() {
     const { options, mode } = this;
     const scope = this.scope;
-    if (!options || this.busy || scope !== this.currentScope) return;
-    this.preparedOptions = undefined;
-    if (options.autoMergeEnabled) {
-      if (await this.info.cancelMerge()) this.complete(scope, 'cancelled');
+    if (
+      !options ||
+      this.busy ||
+      scope !== this.currentScope ||
+      !isOnline() ||
+      this.reports.loading ||
+      this.reports.candidate
+    )
       return;
-    }
+    this.preparedOptions = undefined;
+    if (options.autoMergeEnabled) return this.cancelScheduled(scope);
     if (!mode || !options.diffHeadSha) return;
     const squash = options.squashReadOnly ? options.squashOnMerge : this.squash;
     const approve = this.approve && this.canApprove;
     const pipeline = this.cancelPipeline ? this.pipeline : null;
     const sha = options.diffHeadSha;
+    const train =
+      mode === 'MERGE_TRAIN' || mode === 'ADD_TO_MERGE_TRAIN_WHEN_CHECKS_PASS'
+        ? this.reports.scope
+        : undefined;
     const request = this.info.merge(
       {
         sha,
@@ -522,9 +606,9 @@ export class MrMerge {
               : undefined
             : undefined,
       },
-      approve || pipeline
+      approve || pipeline || train
         ? (context, isCurrent) =>
-            this.prepareMerge(context, isCurrent, sha, approve, pipeline)
+            this.prepareMerge(context, isCurrent, sha, approve, pipeline, train)
         : undefined,
     );
     if (!approve && !pipeline && mode === 'immediate')
@@ -550,6 +634,7 @@ export class MrMerge {
     sha: string,
     approve: boolean,
     pipeline: MrMerge['pipeline'],
+    train: MergeReports['scope'],
   ) {
     const checkCurrent = () => {
       if (
@@ -560,6 +645,12 @@ export class MrMerge {
       )
         throw new LocalizedError('review.mergeChecksNotPassed');
     };
+    if (train) {
+      await verifyReportHead(train, this.signal);
+      checkCurrent();
+      if (this.reports.scope?.mr.sha !== sha)
+        throw new LocalizedError('mrReports.stale');
+    }
     if (approve) {
       await gitlabApi.approveMergeRequest(
         connection,
@@ -589,6 +680,12 @@ export class MrMerge {
     const next = mergeMode(fresh);
     if (fresh.diffHeadSha !== sha || !next)
       throw new LocalizedError('review.mergeChecksNotPassed');
+    if (
+      train &&
+      next !== 'MERGE_TRAIN' &&
+      next !== 'ADD_TO_MERGE_TRAIN_WHEN_CHECKS_PASS'
+    )
+      throw new LocalizedError('mrReports.stale');
     if (next !== 'immediate') return next;
     this.startImmediateMerge();
     return undefined;

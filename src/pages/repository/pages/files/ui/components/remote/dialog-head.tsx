@@ -15,12 +15,14 @@ export const DialogHead = (props: { mode: RemoteMode; id: string }) => {
   const ops = model.operations;
   const mode = props.mode;
   const file =
-    mode === 'history' ||
     mode === 'blame' ||
     mode === 'download' ||
     fileModes.some((action) => action === mode);
   const ref = () =>
-    mode === 'compare' || mode === 'removeMerged' || mode === 'locks'
+    mode === 'compare' ||
+    mode === 'removeMerged' ||
+    mode === 'locks' ||
+    mode === 'history'
       ? null
       : (ops.target?.name ?? model.ref);
   const sha = () => (ops.target ? null : model.commitsModel.selectedCommitSha);
@@ -46,7 +48,7 @@ export const DialogHead = (props: { mode: RemoteMode; id: string }) => {
       </Show>
       <div class="min-w-0 flex-1">
         <h2 id={props.id} class="gh-dialog-title">
-          {t(`files.${mode}`)}
+          {mode === 'history' ? t('commits.history') : t(`files.${mode}`)}
           {mode === 'branches' && (
             <span class="repository-count ms-2">
               {model.branchOptions.length}

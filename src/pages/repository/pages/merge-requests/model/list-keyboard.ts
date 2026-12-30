@@ -1,6 +1,7 @@
 import { createRef } from 'yummies/mobx';
 
-const rowSelector = '[data-mr-list-rows] > li > button';
+const rowSelector =
+  '[data-mr-list-rows] > li > button, [data-mr-list-rows] [data-bulk-select]';
 const filterSelector = 'button[data-mr-list-filter]';
 
 export class MrListKeyboard {
@@ -27,7 +28,7 @@ export class MrListKeyboard {
       (target !== document.body && !root.contains(target)) ||
       target.isContentEditable ||
       target.closest(
-        'input, textarea, select, [role="textbox"], [role="combobox"], [aria-haspopup], dialog, [role="dialog"]',
+        'input:not([data-bulk-select]), textarea, select, [role="textbox"], [role="combobox"], [aria-haspopup], dialog, [role="dialog"]',
       ) ||
       document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')
     )
@@ -50,7 +51,7 @@ export class MrListKeyboard {
       return;
     }
 
-    const rows = [...root.querySelectorAll<HTMLButtonElement>(rowSelector)];
+    const rows = [...root.querySelectorAll<HTMLElement>(rowSelector)];
     if (!rows.length) return;
     const current = rows.findIndex((row) => row.contains(target));
     const step = key === 'ArrowUp' ? -1 : 1;

@@ -44,6 +44,19 @@ export function draftAuthorId(profile: { data?: number; error: unknown }) {
   return profile.data;
 }
 
+function retainedUnchanged(
+  notes: readonly DraftNote[],
+  retained: readonly DraftNote[] = [],
+  unpublished = 0,
+) {
+  if (notes.length !== retained.length + unpublished) return false;
+  const remaining = new Map(notes.map((note) => [note.id, note]));
+  return retained.every((draft) => {
+    const current = remaining.get(draft.id);
+    return !!current && remaining.delete(draft.id) && sameNote(current, draft);
+  });
+}
+
 export class DraftReview {
   @observableRef private accessor active: DraftTarget | undefined;
   @observableRef accessor notes: DraftNote[] = [];
@@ -159,6 +172,16 @@ export class DraftReview {
 
   @actionBound open() {
     if (this.supported) this.show();
+  }
+
+  @actionBound openImage(id: number) {
+    if (
+      this.available &&
+      this.notes.some(
+        (note) => note.id === id && note.position?.position_type === 'image',
+      )
+    )
+      this.show(undefined, true, id);
   }
 
   @actionBound private show(
@@ -331,26 +354,38 @@ export class DraftReview {
     }
   }
 
-  private async finishReview(decision: ReviewDecision, signal: AbortSignal) {
+  private async finishReview(
+    decision: ReviewDecision,
+    signal: AbortSignal,
+    standalone = false,
+  ) {
     // GitLab may accept comments and reject a decision. Preserve the fact
     // that publication succeeded and do not send the comments a second time.
-    const verified = await decision.verify(signal).catch(() => false);
+    // The reviewed endpoint always checks the version and the reviewer
+    // inside apply, immediately before the POST with an empty ID list.
+    const verified =
+      decision.kind === 'reviewed' ||
+      (await decision.verify(signal).catch(() => false));
     if (signal.aborted) return;
     const sent =
       verified &&
       decision.current() &&
-      (await decision.apply().catch(() => false));
+      (await decision.apply(signal).catch(() => false));
     if (signal.aborted) return;
     runInAction(() => {
       this.message = sent
         ? decision.kind === 'approve'
           ? 'draftReview.approved'
-          : 'draftReview.requested'
+          : decision.kind === 'reviewed'
+            ? 'draftReview.markedReviewed'
+            : 'draftReview.requested'
         : undefined;
       if (!sent)
-        this.failure = verified
-          ? 'draftReview.decisionFailed'
-          : 'draftReview.decisionSkipped';
+        this.failure = standalone
+          ? 'draftReview.completionFailed'
+          : verified
+            ? 'draftReview.decisionFailed'
+            : 'draftReview.decisionSkipped';
     });
   }
 
@@ -388,6 +423,21 @@ export class DraftReview {
     }
   }
 
+  private async completeWithoutComments(
+    target: DraftTarget,
+    retained: readonly DraftNote[] | undefined,
+    decision: ReviewDecision,
+    signal: AbortSignal,
+  ) {
+    const fresh = await readDrafts(target, signal);
+    if (signal.aborted) return false;
+    if (!retainedUnchanged(fresh, retained))
+      throw new LocalizedError('draftReview.changed');
+    await this.finishReview(decision, signal, true);
+    if (!signal.aborted) this.options.published(target);
+    return !signal.aborted;
+  }
+
   @actionBound async change(change: DraftChange, decision?: ReviewDecision) {
     const target = this.active;
     const signal = this.controller?.signal;
@@ -406,6 +456,19 @@ export class DraftReview {
     this.message = this.failure = undefined;
     const publish = change.type === 'publishAll' || change.type === 'publish';
     try {
+      if (
+        change.type === 'publishAll' &&
+        decision?.kind === 'reviewed' &&
+        !change.originals.length &&
+        !change.summary.trim()
+      ) {
+        return await this.completeWithoutComments(
+          target,
+          change.retained,
+          decision,
+          signal,
+        );
+      }
       if (decision && !(await decision.verify(signal).catch(() => false))) {
         if (!signal.aborted)
           runInAction(() => {
@@ -435,18 +498,11 @@ export class DraftReview {
         this.unpublished = new Set(
           notes.filter((note) => tracked.has(note.id)).map((note) => note.id),
         );
-        if (change.type === 'publishAll') {
-          const retained = change.retained ?? [];
-          const remaining = new Map(notes.map((note) => [note.id, note]));
-          if (
-            notes.length !== retained.length + this.unpublished.size ||
-            retained.some((draft) => {
-              const current = remaining.get(draft.id);
-              return !current || !sameNote(current, draft);
-            })
-          )
-            this.failure = 'draftReview.remainingChanged';
-        }
+        if (
+          change.type === 'publishAll' &&
+          !retainedUnchanged(notes, change.retained, this.unpublished.size)
+        )
+          this.failure = 'draftReview.remainingChanged';
         if (!resolved) this.failure = 'draftReview.resolutionFailed';
         this.decisionWithheld =
           !!decision && (this.unpublished.size > 0 || !!this.failure);

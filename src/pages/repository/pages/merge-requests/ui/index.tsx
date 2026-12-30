@@ -6,6 +6,7 @@ import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import {
   CodePullRequest,
+  ListCheck,
   Magnifier,
   Plus,
   Xmark,
@@ -15,6 +16,7 @@ import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MR_FILTERS } from '../model/mr-list';
 import { MergeRequestsPageVM } from '../model/vm';
 import { AuthorFilter } from './components/author-filter';
+import { BulkToolbar } from './components/bulk-toolbar';
 import { FilterSummary } from './components/filters/summary';
 import { FilterTrigger } from './components/filters/trigger';
 import { MergeRequestListRows } from './components/merge-request-list';
@@ -105,7 +107,7 @@ export const MergeRequestsPage = withViewModel(
                   <div class="flex min-w-0 flex-[1_1_26rem] flex-wrap items-center justify-end gap-2">
                     <form
                       role="search"
-                      class="relative mr-list-search flex min-w-0 @4xl/mr:max-w-72 flex-1 items-center"
+                      class="relative mr-list-search flex min-w-0 @4xl/mr:max-w-72 flex-[1_1_9rem] items-center"
                       onSubmit={(event) => {
                         event.preventDefault();
                         mrList.applySearch();
@@ -145,39 +147,62 @@ export const MergeRequestsPage = withViewModel(
                         </button>
                       )}
                     </form>
-                    {mrList.activeFilter.id !== 'mine' && <AuthorFilter />}
-                    <FilterTrigger />
-                    <Show when={scope()}>
-                      {(context) => (
-                        <>
-                          <button
-                            class="gh-btn gh-btn-primary h-9 shrink-0 px-2.5 [@media(pointer:coarse)]:h-10"
-                            aria-label={t('mrManage.create')}
-                            title={t('mrManage.create')}
-                            type="button"
-                            onClick={() => setCreating(true)}
-                          >
-                            <Plus aria-hidden="true" />
-                            <span class="@xs/mr:inline hidden">
-                              {t('mrManage.create')}
-                            </span>
-                          </button>
-                          <Show when={creating()}>
-                            <ManageMergeRequest
-                              action="create"
-                              initialSourceBranch={model.initialBranches.source}
-                              initialTargetBranch={model.initialBranches.target}
-                              connection={context().connection}
-                              project={context().project}
-                              onClose={() => setCreating(false)}
-                            />
-                          </Show>
-                        </>
+                    <div class="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+                      {mrList.activeFilter.id !== 'mine' && <AuthorFilter />}
+                      <FilterTrigger />
+                      {model.bulk.available && (
+                        <button
+                          type="button"
+                          class="gh-btn h-9 shrink-0 px-2.5 aria-pressed:bg-brand-tint [@media(pointer:coarse)]:h-10"
+                          aria-label={t('mrBulk.title')}
+                          title={t('mrBulk.title')}
+                          data-bulk-toggle
+                          aria-pressed={model.bulk.active}
+                          onClick={model.bulk.toggleMode}
+                        >
+                          <ListCheck aria-hidden="true" />
+                          <span class="@5xl/mr:inline hidden">
+                            {t('mrBulk.toggle')}
+                          </span>
+                        </button>
                       )}
-                    </Show>
+                      <Show when={scope()}>
+                        {(context) => (
+                          <>
+                            <button
+                              class="gh-btn gh-btn-primary h-9 shrink-0 px-2.5 [@media(pointer:coarse)]:h-10"
+                              aria-label={t('mrManage.create')}
+                              title={t('mrManage.create')}
+                              type="button"
+                              onClick={() => setCreating(true)}
+                            >
+                              <Plus aria-hidden="true" />
+                              <span class="@xs/mr:inline hidden">
+                                {t('mrManage.create')}
+                              </span>
+                            </button>
+                            <Show when={creating()}>
+                              <ManageMergeRequest
+                                action="create"
+                                initialSourceBranch={
+                                  model.initialBranches.source
+                                }
+                                initialTargetBranch={
+                                  model.initialBranches.target
+                                }
+                                connection={context().connection}
+                                project={context().project}
+                                onClose={() => setCreating(false)}
+                              />
+                            </Show>
+                          </>
+                        )}
+                      </Show>
+                    </div>
                   </div>
                   <FilterSummary />
                 </div>
+                {model.bulk.active && <BulkToolbar />}
 
                 {mrList.isLoading && (
                   <p

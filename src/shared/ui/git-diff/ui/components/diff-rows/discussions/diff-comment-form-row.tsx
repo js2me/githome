@@ -12,9 +12,14 @@ export const DiffCommentFormRow = withPropsViewModel(
     return (
       <div
         class="git-diff-discussion w-full min-w-0 max-w-full overflow-hidden"
-        data-review-draft="line"
+        data-review-draft={model.payload.imageLabel ? 'image' : 'line'}
       >
         <div class="border-slate-200 border-t bg-info-surface px-3.5 py-3 dark:border-[var(--color-border-default)]">
+          {model.payload.imageLabel && (
+            <div class="mb-2 font-semibold text-fg-default text-xs">
+              {model.payload.imageLabel}
+            </div>
+          )}
           {model.payload.rangeLabel && (
             <div class="mb-2 font-semibold text-blue-700 text-xs dark:text-blue-300">
               {t('diff.lineComment')} {model.payload.rangeLabel}

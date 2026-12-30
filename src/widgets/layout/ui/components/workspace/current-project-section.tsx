@@ -1,6 +1,7 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { onCleanup, onMount, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { CodeCommit } from '@/shared/lib/solid/icons';
 import { revealWorkbenchTab } from '@/shared/ui/workbench/model/tab-focus';
 import { LayoutVM } from '../../../model/vm';
 
@@ -37,14 +38,26 @@ export function CurrentProjectSection() {
           ref={keepVisible}
           class="workbench-tab min-w-0 max-w-[min(16rem,100cqw)] @max-[150px]:gap-1 gap-1.5 @max-[150px]:px-1 px-3"
           aria-current="page"
-          title={[account(), path(), t(label)].filter(Boolean).join(' · ')}
+          title={[account(), path(), model.commitLabel ?? t(label)]
+            .filter(Boolean)
+            .join(' · ')}
         >
-          <Icon
-            className="@max-[150px]:size-3.5 size-4 shrink-0 text-brand"
-            aria-hidden="true"
-          />
+          <Show
+            when={model.commitLabel}
+            fallback={
+              <Icon
+                className="@max-[150px]:size-3.5 size-4 shrink-0 text-brand"
+                aria-hidden="true"
+              />
+            }
+          >
+            <CodeCommit
+              className="size-4 shrink-0 text-brand"
+              aria-hidden="true"
+            />
+          </Show>
           <span class="workbench-tab-title truncate">
-            {t(label)}
+            {model.commitLabel ?? t(label)}
             <span class="@max-[210px]:sr-only">
               {` · ${path().split('/').at(-1)}`}
             </span>

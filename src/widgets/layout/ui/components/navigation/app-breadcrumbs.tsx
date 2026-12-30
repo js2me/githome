@@ -117,6 +117,21 @@ export const AppBreadcrumbs = () => {
               </>
             )}
           </Show>
+          <Show when={model.commitSha}>
+            {(sha) => (
+              <>
+                <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+                <span
+                  aria-current="page"
+                  data-commit-breadcrumb
+                  title={sha()}
+                  class="shrink-0 font-mono font-semibold text-xs"
+                >
+                  {sha().slice(0, 8)}
+                </span>
+              </>
+            )}
+          </Show>
           {model.showMergeRequestBreadcrumb && (
             <>
               <ChevronRight className="size-3 shrink-0" aria-hidden="true" />

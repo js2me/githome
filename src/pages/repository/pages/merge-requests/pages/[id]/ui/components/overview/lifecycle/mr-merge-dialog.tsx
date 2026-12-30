@@ -18,6 +18,7 @@ import { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { MrMergeBlockers } from './mr-merge-blockers';
 import { MrMergeCommitPreview } from './mr-merge-commit-preview';
 import { MrMergeFields } from './mr-merge-fields';
+import { MrReports } from './reports/mr-reports';
 import './mr-merge-dialog.css';
 
 const trainLabels = {
@@ -49,6 +50,12 @@ export const MrMergeDialog = (props: { mr: GitLabMergeRequestDC }) => {
   const titleId = createUniqueId();
   const checks = () => (props.mr.state === 'opened' ? merge.failedChecks : []);
   const cancelling = () => merge.options?.autoMergeEnabled === true;
+  const trainNotice = () =>
+    cancelling() &&
+    merge.reports.showTrain &&
+    !merge.reports.candidate &&
+    !merge.error;
+  const noticeId = createUniqueId();
   const immediate = () => merge.mode === 'immediate';
   const scheduled = () => merge.mode != null && !immediate();
   const pipelineWarning = () =>
@@ -59,7 +66,9 @@ export const MrMergeDialog = (props: { mr: GitLabMergeRequestDC }) => {
   const labels = createMemo(() =>
     cancelling()
       ? ({
-          action: 'review.cancelAutoMerge',
+          action: merge.reports.currentCar
+            ? 'mrReports.remove'
+            : 'review.cancelAutoMerge',
           status: 'review.autoMergeEnabled',
         } as const)
       : merge.mode && modeLabels[merge.mode],
@@ -146,6 +155,7 @@ export const MrMergeDialog = (props: { mr: GitLabMergeRequestDC }) => {
               waiting={scheduled() || cancelling()}
             />
           )}
+          <MrReports place="dialog" />
           {scheduled() && (
             <StatusMessage className="mt-0">
               {t('review.mergeAfterGitLabChecks')}
@@ -171,6 +181,11 @@ export const MrMergeDialog = (props: { mr: GitLabMergeRequestDC }) => {
         </div>
 
         <div class="mr-merge-dialog__footer">
+          {trainNotice() && (
+            <p id={noticeId} class="text-fg-muted text-xs">
+              {t('mrReports.removeHint')}
+            </p>
+          )}
           {merge.error && !merge.isLoading && (
             <div class="mr-merge-dialog__error">
               <p role="alert">{merge.error}</p>
@@ -185,7 +200,14 @@ export const MrMergeDialog = (props: { mr: GitLabMergeRequestDC }) => {
             </div>
           )}
           <div class="mr-merge-dialog__actions">
-            <Show when={!pipelineWarning() && !merge.error && labels()?.status}>
+            <Show
+              when={
+                !trainNotice() &&
+                !pipelineWarning() &&
+                !merge.error &&
+                labels()?.status
+              }
+            >
               {(status) => (
                 <span class="mr-merge-dialog__state" data-ready={immediate()}>
                   <Dynamic
@@ -209,8 +231,14 @@ export const MrMergeDialog = (props: { mr: GitLabMergeRequestDC }) => {
               {(mode) => (
                 <button
                   type="button"
+                  aria-describedby={trainNotice() ? noticeId : undefined}
                   class={`${cancelling() ? 'glass-control mr-merge-dialog__cancel-auto' : 'glass-primary'} mr-merge-dialog__button`}
-                  disabled={merge.busy}
+                  disabled={
+                    merge.busy ||
+                    merge.reports.loading ||
+                    !!merge.reports.candidate ||
+                    (cancelling() && !merge.canCancel)
+                  }
                   onClick={merge.confirm}
                 >
                   {!cancelling() && (

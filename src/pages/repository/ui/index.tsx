@@ -1,6 +1,7 @@
 import { withViewModel } from 'mobx-view-model-solid';
 import { createMemo, lazy, Match, Show, Suspense, Switch } from 'solid-js';
 import { LocalCopies } from '@/features/local-copies/ui';
+import { GitLabEmail } from '@/features/notifications/gitlab-email/ui';
 import { ResourceManagement } from '@/features/resource-management/ui';
 import { ResourceState } from '@/features/resource-management/ui/components/resource-state';
 import { t } from '@/shared/lib/i18n';
@@ -211,6 +212,7 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                     <ResourceManagement
                       subject={{ kind: 'projects', id: model.project.id }}
                     />
+                    <GitLabEmail resource={model.project} />
                   </div>
                 </header>
                 <div class="min-w-0 [&>[role=alert]]:mt-0 [&>[role=status]]:mt-0">

@@ -837,10 +837,22 @@ try {
   await checkWorkspaceDrawer(drag);
 
   stage = 'pull down to refresh live MR data without navigating';
-  const pull = (dx, dy) => drag(195, 230, dx, dy);
+  // The toolbar can wrap between rows. Use the live layout to make sure
+  // the positive gesture starts on content and the negative one on a form.
+  const pull = async (dx, dy, selector = 'main .mr-review-heading') => {
+    const point = await page.$eval(selector, element => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      const x = Math.round(left + width / 2);
+      const y = Math.round(top + height / 2);
+      return element.contains(document.elementFromPoint(x, y)) && { x, y };
+    });
+    assert.ok(point, selector);
+    await drag(point.x, point.y, dx, dy);
+  };
   const refreshing = page.locator('[role="status"]::-p-text(Refreshing data…)');
   const reviewReads = () => reads.filter(({ path }) => path.endsWith('/merge_requests/7')).length;
   const beforePull = reviewReads();
+  await pull(0, 150, 'main [data-mr-state] input[type="checkbox"]');
   await pull(0, 40);
   await pull(125, 10);
   assert.equal(reviewReads(), beforePull);

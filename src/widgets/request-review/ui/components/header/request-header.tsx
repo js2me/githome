@@ -110,7 +110,9 @@ export function RequestHeader(props: {
     props.mergeRequest.web_url ? (
       <div class="flex max-w-full flex-wrap items-center gap-1.5">
         {toolbarReactions() && (
-          <div class="me-2.5 min-w-0">{toolbarReactions()}</div>
+          <div class="@md:me-2.5 min-w-0 @max-md:[&_button]:gap-1 @max-md:[&_button]:px-1">
+            {toolbarReactions()}
+          </div>
         )}
         {props.actions}
         <Show when={props.mergeRequest.web_url} keyed>

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { repositoryAccess } from '@/shared/api/gitlab/endpoints/repository/commits/access';
 import { gitlabFilesSource } from '@/shared/lib/repository-files/gitlab';
 import { BranchBrowser, preferredBranchIndex } from './branches';
 import { changedLines, decodeContent, encodeUpload, fileAction } from './edit';
-import { RemoteRepository, repositoryAccess } from './repository';
+import { RemoteRepository } from './repository';
 
 const connection = {
   id: 'test',

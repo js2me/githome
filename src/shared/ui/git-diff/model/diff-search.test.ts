@@ -29,6 +29,24 @@ describe('diff search', () => {
     vi.useRealTimers();
   });
 
+  it('focuses a newly mounted field before the next key and never selects later input', async () => {
+    const input = { focus: vi.fn(), select: vi.fn(), blur: vi.fn() };
+    model.open();
+    model.inputRef(input as unknown as HTMLInputElement);
+    await Promise.resolve();
+    expect(input.focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(input.select).toHaveBeenCalledOnce();
+    model.setQuery('session240Key4');
+    await vi.advanceTimersByTimeAsync(16);
+    expect(input.select).toHaveBeenCalledOnce();
+    model.inputRef(null);
+    model.open();
+    model.onClose();
+    model.inputRef(input as unknown as HTMLInputElement);
+    await Promise.resolve();
+    expect(input.focus).toHaveBeenCalledOnce();
+  });
+
   it('loads offscreen matches on demand and follows the active range after remount', async () => {
     model.registerFiles(owner, [
       [

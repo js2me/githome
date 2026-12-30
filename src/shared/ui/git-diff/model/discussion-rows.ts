@@ -94,6 +94,8 @@ interface DiffThreadVMPayload {
 }
 
 interface DiffCommentFormVMPayload {
+  imageLabel?: string;
+  readOnly?: boolean;
   draftReview?: DraftNoteActions;
   markdownScope?: GitlabMarkdownScope;
   errorMessage: string | null;
@@ -278,6 +280,7 @@ export class DiffCommentFormVM extends VM<DiffCommentFormVMPayload> {
 
   get canSubmit() {
     return (
+      !this.payload.readOnly &&
       !this.payload.isSubmitting &&
       !this.review.blocked &&
       this.payload.draft.hasBody

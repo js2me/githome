@@ -5,16 +5,14 @@ import {
   gitlabFetch,
   gitlabPost,
 } from '@/shared/api/gitlab/client';
-import type {
-  GitLabCommitDC,
-  GitLabProjectDC,
-} from '@/shared/api/gitlab/data-contracts';
+import type { GitLabCommitDC } from '@/shared/api/gitlab/data-contracts';
 import { checkBranch } from '@/shared/api/gitlab/endpoints/protection/rules';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { parseFetchPageResult } from '@/shared/lib/query/create-infinite-fetch-query';
 import type { RepositoryBranch } from '@/shared/lib/repository-files/contracts';
 import { compareFiles } from './comparison/compare';
+import { type CommitFilters, historyQuery } from './history/filters';
 
 export interface Attribution {
   commit: GitLabCommitDC;
@@ -53,43 +51,6 @@ export type FileEdit =
       last_commit_id: string;
       execute_filemode: boolean;
     };
-
-export function repositoryAccess(
-  project: Pick<
-    GitLabProjectDC,
-    | 'permissions'
-    | 'archived'
-    | 'marked_for_deletion_on'
-    | 'marked_for_deletion_at'
-    | 'repository_access_level'
-  >,
-  branches: readonly RepositoryBranch[],
-) {
-  if (
-    project.archived ||
-    project.marked_for_deletion_on ||
-    project.marked_for_deletion_at ||
-    project.repository_access_level === 'disabled'
-  )
-    return { write: false, protect: false };
-  const grants = [
-    project.permissions?.project_access,
-    project.permissions?.group_access,
-  ];
-  const levels = grants.flatMap((grant) =>
-    typeof grant?.access_level === 'number' ? [grant.access_level] : [],
-  );
-  // Custom grants can extend the base level. Leave unknown rights to GitLab.
-  const unknown =
-    !levels.length || grants.some((grant) => grant?.member_role_id);
-  return {
-    write:
-      unknown ||
-      Math.max(...levels) >= 30 ||
-      branches.some((branch) => branch.can_push === true),
-    protect: unknown || Math.max(...levels) >= 40,
-  };
-}
 
 export function canDelete(
   branch: RepositoryBranch,
@@ -184,12 +145,11 @@ export class RemoteRepository {
     });
     return response.blob();
   }
-  async history(path: string, ref: string, page: number) {
+  async history(filter: CommitFilters, page: number) {
     const response = await gitlabFetch(
       this.connection,
       buildGitlabPath(`${this.path}/commits`, {
-        path,
-        ref_name: ref,
+        ...historyQuery(filter),
         page,
         per_page: 30,
       }),

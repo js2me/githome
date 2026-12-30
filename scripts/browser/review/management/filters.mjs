@@ -30,6 +30,7 @@ try {
   });
   page = await browser.newPage();
   page.setDefaultTimeout(9000);
+  page.setDefaultNavigationTimeout(30000);
   page.on('pageerror', (err) => errors.push(err.message));
   await mockProxy(page, base + '/git-proxy/*', (req) => {
     const url = new URL(req.url());
@@ -215,7 +216,10 @@ try {
   await page.waitForSelector(rows);
   await screenshot('mobile-list');
   assert.ok(
-    await page.$eval('main .mr-list-search input', (el) => el.scrollWidth <= el.clientWidth + 1),
+    await page.$eval(
+      'main .mr-list-search input',
+      (el) => el.clientWidth >= 120 && el.scrollWidth <= el.clientWidth + 1,
+    ),
   );
   const { left, right, y } = await page.$eval(summary + ' .mr-filter-chips', (el) => {
     const rect = el.getBoundingClientRect();
@@ -250,11 +254,26 @@ try {
   await page.waitForSelector(rows);
   assert.deepEqual(params(), { account: 'navigation-demo' });
   await screenshot('mobile-initial');
+  await page.evaluate(() => document.fonts.ready);
   assert.ok(
-    await page.$eval(
-      '.mr-list-compact-search',
-      (el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1,
-    ),
+    await page.$eval('main .mr-list-search', (form) => {
+      const compact = form.querySelector('.mr-list-compact-search');
+      if (compact.clientWidth) return compact.scrollWidth <= compact.clientWidth + 1;
+      const input = form.querySelector('input');
+      const style = getComputedStyle(input);
+      const width =
+        input.getBoundingClientRect().width -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight) -
+        parseFloat(style.borderLeftWidth) -
+        parseFloat(style.borderRightWidth);
+      const context = document.createElement('canvas').getContext('2d');
+      context.font = getComputedStyle(input, '::placeholder').font;
+      return (
+        input.matches(':placeholder-shown') &&
+        context.measureText(input.placeholder).width <= width
+      );
+    }),
   );
   assert.deepEqual(errors, []);
   console.log('✓ Touch 320px, dark mode, unavailable suggestions, empty results and reset');

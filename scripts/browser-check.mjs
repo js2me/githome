@@ -3388,7 +3388,7 @@ try {
   await page.setViewport({ width: 1280, height: 800 });
   const mrPath = '/repository/1/merge-requests/157';
   const filesPath = '/repository/1/files';
-  const openFile = '.git-diff > article:first-child a[title="Открыть файл в Files"]';
+  const openFile = '.git-diff > article:first-child a[title="Открыть файл в разделе «Файлы»"]';
   const backToMr = `main a[href^="${mrPath}?"]`;
   const selectedFile = 'main aside nav button[aria-current="true"]';
   await page.goto(BASE + mrPath, { waitUntil: 'domcontentloaded' });
@@ -3469,7 +3469,7 @@ try {
   reviewCommentsEnabled = true;
   showSourceThreadFixtures = true;
   const mrPath = '/repository/1/merge-requests/157';
-  const openFile = '.git-diff > article:first-child a[title="Открыть файл в Files"]';
+  const openFile = '.git-diff > article:first-child a[title="Открыть файл в разделе «Файлы»"]';
   const lineButton = line => `[data-source-comment-line="${line}"]`;
   await page.goto(BASE + mrPath, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(openFile, { visible: true });
@@ -4575,7 +4575,7 @@ try {
     !!(await page.$(`${second} [data-diff-review-toggle][aria-pressed="false"]`)));
 
   // Leave the MR and return through the same app, not just a full reload.
-  await page.click(`${first} header a[title="Открыть файл в Files"]`);
+  await page.click(`${first} header a[title="Открыть файл в разделе «Файлы»"]`);
   const backToMr = 'main a[href^="/repository/1/merge-requests/157?"]';
   await page.waitForSelector(backToMr, { visible: true });
   await page.click(backToMr);

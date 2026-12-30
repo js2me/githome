@@ -1,5 +1,6 @@
 import { withViewModel } from 'mobx-view-model-solid';
 import { createSignal, Show } from 'solid-js';
+import { GitLabEmail } from '@/features/notifications/gitlab-email/ui';
 import { ResourceManagement } from '@/features/resource-management/ui';
 import { ResourceState } from '@/features/resource-management/ui/components/resource-state';
 import { TeamPanel } from '@/pages/repository/pages/team/ui/components/team-panel';
@@ -89,6 +90,9 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
                 canCreate={model.canCreate}
                 access={model.overview?.data?.access}
               />
+              <Show when={!model.overview?.data?.access?.parentDeletion}>
+                <GitLabEmail resource={group()} />
+              </Show>
             </div>
           )}
         </div>

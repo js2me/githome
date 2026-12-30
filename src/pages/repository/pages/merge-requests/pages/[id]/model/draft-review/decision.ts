@@ -1,30 +1,37 @@
 import { hashKey } from '@tanstack/query-core';
 import { getMergeRequestApprovals } from '@/shared/api/gitlab/endpoints/merge-requests/approvals/get-merge-request-approvals';
 import { getMergeRequestDetail } from '@/shared/api/gitlab/endpoints/merge-requests/get-merge-request-detail';
+import {
+  finishReview,
+  readCompletion,
+  verifyCompletion,
+} from '@/shared/api/gitlab/endpoints/merge-requests/reviewers/complete';
 import { reviewRevision } from '@/shared/api/gitlab/endpoints/merge-requests/versions/review-head';
 import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
+import { isOnline } from '@/shared/lib/query/connectivity';
 import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
 import type { MergeRequestDetailVM } from '../merge-request-detail';
 
 export type DecisionKind = 'approve' | 'requestChanges';
 export interface ReviewDecision {
-  kind: DecisionKind;
+  kind: DecisionKind | 'reviewed';
   head: string;
   wasApproved?: boolean;
   resolvesThreads: boolean;
   current: () => boolean;
   verify: (signal: AbortSignal) => Promise<boolean>;
-  apply: () => Promise<boolean>;
+  apply: (signal?: AbortSignal) => Promise<boolean>;
 }
 
 export function decisionAllowed(
   detail: MergeRequestDetailVM,
-  kind: DecisionKind,
+  kind: ReviewDecision['kind'],
 ) {
   const { mrInfo: info } = detail.parentViewModel;
   const mr = info.mergeRequestDetail;
   const approval = info.mergeRequestApprovals;
   if (
+    !isOnline() ||
     !mr ||
     !approval ||
     !info.currentUserId ||
@@ -42,12 +49,82 @@ export function decisionAllowed(
     return false;
   if (kind === 'approve')
     return approval.current_user_can_approve && !approval.current_user_approved;
+  if (kind === 'reviewed')
+    return (
+      !!mr.author?.id &&
+      mr.author.id !== info.currentUserId &&
+      approval.approvals_available &&
+      !approval.current_user_approved &&
+      !info.mergeRequestReviewersQuery?.error &&
+      !info.mergeRequestApprovalsQuery?.error
+    );
   return (
     (approval.current_user_can_approve || approval.current_user_approved) &&
     !approval.current_user_requested_changes &&
     !!mr.author?.id &&
     mr.author?.id !== info.currentUserId
   );
+}
+
+// This option is loaded only while the review form is open. Keep the
+// approver buttons independent of the optional GitLab 19.7 query.
+export async function prepareCompletion(
+  detail: MergeRequestDetailVM,
+  signal: AbortSignal,
+): Promise<ReviewDecision | undefined> {
+  const info = detail.parentViewModel.mrInfo;
+  const context = info.mergeContext;
+  const request = info.mergeRequestDetail;
+  const user = info.currentUserId;
+  if (
+    !context ||
+    !request?.sha ||
+    !context.project.path_with_namespace ||
+    !user ||
+    !decisionAllowed(detail, 'reviewed')
+  )
+    return;
+  const { project, connection } = context;
+  const account = hashKey(gitlabConnectionKey(connection));
+  const revision = reviewRevision(request);
+  const requested = info.mergeRequestApprovals?.current_user_requested_changes;
+  const target = {
+    connection,
+    projectPath: project.path_with_namespace,
+    request: { ...request, project_id: project.id },
+    user,
+  };
+  const current = () =>
+    !signal.aborted &&
+    decisionAllowed(detail, 'reviewed') &&
+    info.currentUserId === user &&
+    info.mergeRequestDetail?.author?.id === request.author?.id &&
+    info.mergeContext?.project.path_with_namespace === target.projectPath &&
+    info.mergeRequestApprovals?.current_user_requested_changes === requested &&
+    reviewRevision(info.mergeRequestDetail) === revision &&
+    !!info.mergeContext &&
+    hashKey(gitlabConnectionKey(info.mergeContext.connection)) === account;
+  const expected = await readCompletion(target, signal);
+  if (
+    !current() ||
+    !expected ||
+    (expected.state === 'UNASSIGNED' &&
+      !info.mergeRequestApprovals?.current_user_can_approve) ||
+    (expected.state === 'REQUESTED_CHANGES') !== requested
+  )
+    return;
+  return {
+    kind: 'reviewed',
+    head: request.sha,
+    resolvesThreads: false,
+    current,
+    verify: async (active) =>
+      current() &&
+      (await verifyCompletion(target, expected, active)) &&
+      current(),
+    apply: (active) =>
+      finishReview(target, expected, current, active ?? signal),
+  };
 }
 
 // An approval is a separate action in GitLab, even on servers supporting

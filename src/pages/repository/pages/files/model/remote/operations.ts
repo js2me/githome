@@ -6,6 +6,7 @@ import {
 } from '@xmob/core';
 import { blockHistoryWhile, type Transition } from 'mobx-location-history';
 import { canCreateMergeRequest } from '@/features/manage-merge-request/model/composer/permissions';
+import { repositoryAccess } from '@/shared/api/gitlab/endpoints/repository/commits/access';
 import { refreshRepository } from '@/shared/api/gitlab/queries/repository';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type {
@@ -16,13 +17,13 @@ import type { FilesPageVM } from '../vm';
 import { BranchBrowser } from './branches';
 import type { FileComparison } from './comparison/compare';
 import { decodeContent, type EditMode } from './edit';
+import { type CommitFilters, rememberFilters } from './history/filters';
 import type { LockTarget } from './locks/path-locks';
 import { changeLock, type LockReview, reviewLocks } from './locks/review';
 import { CommitQueue, readEdits, type StagedText } from './queue';
 import {
   type Attribution,
   RemoteRepository,
-  repositoryAccess,
   type Snapshot,
 } from './repository';
 import { snapshotPointer } from './safety/lfs';
@@ -97,6 +98,7 @@ export class RepositoryOperations {
   @observableRef accessor comparison: FileComparison | undefined;
   @observableRef accessor blame: Attribution[] | undefined;
   @observableRef accessor history: RepositoryCommit[] = [];
+  @observableRef accessor historyFilter: CommitFilters | undefined;
   @observable accessor hasMore = false;
   private readonly queues;
   private queueKey(branch = this.files.branchRef) {
@@ -213,6 +215,7 @@ export class RepositoryOperations {
     this.comparison = undefined;
     this.blame = undefined;
     this.history = [];
+    this.historyFilter = undefined;
     this.hasMore = false;
     this.page = 0;
     this.browser = undefined;
@@ -261,7 +264,12 @@ export class RepositoryOperations {
     }
   }
   @actionBound
-  open(mode: RemoteMode, target?: RepositoryBranch, directory?: string) {
+  open(
+    mode: RemoteMode,
+    target?: RepositoryBranch,
+    directory?: string,
+    filters?: CommitFilters,
+  ) {
     if (this.writing || !this.files.connection) return;
     const browser = this.browser;
     this.reset();
@@ -294,7 +302,13 @@ export class RepositoryOperations {
       return;
     }
     if (!ref) return;
-    if (mode === 'history') void this.loadMore();
+    if (mode === 'history')
+      void this.filterHistory(
+        filters ?? {
+          ref: target?.name ?? ref,
+          path: target ? '' : (directory ?? path ?? ''),
+        },
+      );
     else if (mode === 'archive' || (mode === 'download' && path)) {
       void this.run(async (api) => {
         const data = await api.download(mode === 'archive' ? null : path, ref);
@@ -394,17 +408,35 @@ export class RepositoryOperations {
       }
     }, true);
   }
+  @actionBound filterHistory(filter: CommitFilters) {
+    if (this.mode !== 'history' || this.busy) return;
+    this.historyFilter = filter;
+    this.history = [];
+    this.hasMore = false;
+    this.page = 0;
+    return this.loadMore();
+  }
+  @actionBound openHistoryEntry() {
+    if (this.historyFilter)
+      rememberFilters(this.files.globals, this.historyFilter);
+    this.close();
+  }
   @actionBound
   loadMore() {
-    const path = this.files.selectedFilePath;
-    const ref = this.files.ref;
-    if (!path || !ref) return;
+    const filter = this.historyFilter;
+    if (!filter || this.mode !== 'history') return;
     return this.run(async (api) => {
-      const data = await api.history(path, ref, this.page + 1);
+      const data = await api.history(filter, this.page + 1);
       api.signal.throwIfAborted();
       runInAction(() => {
-        this.history = [...this.history, ...data.items];
-        this.hasMore = data.hasNextPage;
+        const unique = new Map(
+          this.history.map((commit) => [commit.id, commit]),
+        );
+        const count = unique.size;
+        for (const item of data.items) unique.set(item.id, item);
+        this.history = [...unique.values()];
+        this.hasMore =
+          data.hasNextPage && unique.size > count && data.page > this.page;
         this.page = data.page;
       });
     });

@@ -25,6 +25,13 @@ export interface ReviewNoteLinePoint {
   line_code?: string | null;
 }
 
+export interface ReviewImagePoint {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface ReviewNotePosition {
   position_type?: string | null;
   base_sha?: string | null;
@@ -34,6 +41,10 @@ export interface ReviewNotePosition {
   new_path?: string | null;
   old_line?: number | null;
   new_line?: number | null;
+  x?: number | null;
+  y?: number | null;
+  width?: number | null;
+  height?: number | null;
   line_range?: {
     start?: ReviewNoteLinePoint | null;
     end?: ReviewNoteLinePoint | null;
@@ -91,6 +102,7 @@ export interface CreateDiffCommentInput {
   newPath: string;
   oldLine: number | null;
   newLine: number | null;
+  image?: ReviewImagePoint;
   lineRange?: {
     start: DiffCommentLinePoint;
     end: DiffCommentLinePoint;

@@ -7,7 +7,13 @@ import {
   blockedByDeletion,
   getManagementAccess,
 } from '@/shared/api/gitlab/endpoints/projects/management-access';
-import { actionFor, choices, sectionFor, sections } from './sections';
+import {
+  actionFor,
+  choices,
+  sectionFor,
+  sections,
+  showPushRules,
+} from './sections';
 
 const project: Resource = {
   id: 1,
@@ -226,4 +232,33 @@ describe('GitLab settings navigation', () => {
       choices({ ...project, pending: true }, { selfDeletionScheduled: false }),
     ).toEqual([]);
   });
+});
+
+it('offers push rules to group maintainers without changeGroup or unrelated actions', () => {
+  const group = { ...project, kind: 'groups' } as const;
+  const access = {
+    edit: false,
+    delete: false,
+    archive: false,
+    transfer: false,
+    createProject: false,
+    createGroup: false,
+    pushRules: true,
+  };
+  expect(choices(group, access)).toEqual([]);
+  expect(sections(group, access)).toEqual(['actions']);
+  expect(showPushRules(group, access)).toBe(true);
+  expect(showPushRules(project, access)).toBe(true);
+  expect(showPushRules(undefined, access)).toBe(false);
+  expect(showPushRules(project, {})).toBe(false);
+  for (const item of [group, project]) {
+    expect(showPushRules({ ...item, archived: true }, access)).toBe(false);
+    expect(showPushRules({ ...item, pending: true }, access)).toBe(false);
+    expect(showPushRules(item, { ...access, parentDeletion: true })).toBe(
+      false,
+    );
+    expect(showPushRules(item, { ...access, deletionInProgress: true })).toBe(
+      false,
+    );
+  }
 });

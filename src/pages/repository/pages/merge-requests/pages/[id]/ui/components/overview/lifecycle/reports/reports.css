@@ -1,0 +1,104 @@
+.mr-reports {
+  min-width:0;
+  border:1px solid var(--color-border-default);
+  border-radius:.65rem;
+  font-size:.8125rem;
+  overflow-wrap:anywhere;
+}
+.mr-reports > div + div {
+  border-block-start:1px solid var(--color-border-subtle);
+}
+.mr-reports [data-report-toggle] {
+  display:flex;
+  align-items:center;
+  gap:.55rem;
+  text-align:start;
+  font-weight:550;
+  width:100%;
+  min-height:2.375rem;
+  padding:.5rem .7rem;
+  border-radius:.55rem;
+}
+.mr-reports [data-report-toggle]:enabled {
+  cursor:pointer;
+}
+.mr-reports [data-report-toggle]:enabled:hover {
+  background:var(--glass-hover);
+}
+.mr-reports [data-report-toggle] svg {
+  width:1rem;
+  height:1rem;
+  color:var(--color-fg-muted);
+  flex-shrink:0;
+}
+.mr-reports [data-report-toggle] svg:last-child {
+  margin-inline-start:auto;
+}
+.mr-reports [aria-expanded=true] svg:last-child {
+  rotate:180deg;
+}
+.mr-report-content {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:.5rem;
+  padding:.25rem .7rem .75rem;
+  font-size:.75rem;
+}
+.mr-report-content button {
+  white-space:normal;
+  height:auto;
+}
+.mr-report-tools {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.5rem;
+  color:var(--color-fg-muted);
+}
+.mr-report-tools code {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.mr-report-list li {
+  display:grid;
+  gap:.35rem;
+  min-width:0;
+  padding-block:.5rem;
+  border-block-start:1px solid var(--color-border-subtle);
+}
+.mr-report-scroll {
+  max-height:min(46dvh,26rem);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.mr-report-content > div:empty {
+  display:none;
+}
+.mr-report-list li[aria-current] {
+  background:var(--color-brand-tint);
+  padding-inline:.5rem;
+  border-radius:.45rem;
+}
+.mr-report-list a {
+  min-width:0;
+  color:var(--color-fg-link);
+}
+.mr-report-list a:hover {
+  text-decoration:underline;
+}
+.mr-report-state {
+  font-weight:550;
+  color:var(--color-fg-muted);
+}
+[data-check-status=failed] .mr-report-state {
+  color:var(--color-danger-fg);
+}
+[data-check-status=passed] .mr-report-state {
+  color:var(--color-success-fg);
+}
+@media(pointer:coarse){
+  .mr-reports :is(button,[data-report-toggle]) {
+    min-height:2.625rem;
+  }
+}

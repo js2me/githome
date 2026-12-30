@@ -29,7 +29,9 @@ export function ReviewConfirmation() {
               : remove
                 ? 'draftReview.delete'
                 : all
-                  ? 'draftReview.confirmAll'
+                  ? model.completionOnly
+                    ? 'draftReview.confirmReviewed'
+                    : 'draftReview.confirmAll'
                   : 'draftReview.confirmOne',
           );
         return (
@@ -57,7 +59,7 @@ export function ReviewConfirmation() {
             onConfirm={() => void model.confirm()}
           >
             <p class="mb-2 font-medium">{model.destination}</p>
-            {!discard && !remove && (
+            {!discard && !remove && !model.completionOnly && (
               <p class="gh-hint mb-2">{t('draftReview.audience')}</p>
             )}
             {all && !!change.retained?.length && (

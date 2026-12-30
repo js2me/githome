@@ -149,8 +149,18 @@ export class FileGitDiffMeta {
     return this.threads.threadIndex;
   }
 
-  get fileThreads() {
-    return this.threads.fileThreads;
+  @computed get imageThreads() {
+    return this.isImage
+      ? this.threads.fileThreads.filter((thread) =>
+          thread.notes.some((note) => note.position?.position_type === 'image'),
+        )
+      : [];
+  }
+
+  @computed get fileThreads() {
+    if (!this.imageThreads.length) return this.threads.fileThreads;
+    const image = new Set(this.imageThreads);
+    return this.threads.fileThreads.filter((thread) => !image.has(thread));
   }
 
   @computed

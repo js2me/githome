@@ -12,18 +12,25 @@ export function ReviewDecisionPreview() {
             {t(
               model.decision.kind === 'approve'
                 ? 'review.approve'
-                : 'review.requestChanges',
+                : model.decision.kind === 'reviewed'
+                  ? 'draftReview.reviewed'
+                  : 'review.requestChanges',
             )}{' '}
             · <code>{model.decision.head.slice(0, 8)}</code>
           </strong>
-          <p>{t('draftReview.sequence')}</p>
+          {!model.completionOnly && <p>{t('draftReview.sequence')}</p>}
+          {model.decision.kind === 'reviewed' && (
+            <p class="font-medium" data-review-consequence>
+              {t('draftReview.clearRequested')}
+            </p>
+          )}
           {model.decision.wasApproved && (
             <p class="font-medium">{t('draftReview.replaceApproval')}</p>
           )}
           {model.decision.resolvesThreads && (
             <p>{t('draftReview.autoResolve')}</p>
           )}
-          {model.decision.kind === 'requestChanges' && (
+          {model.decision.kind !== 'approve' && (
             <p>{t('draftReview.becomeReviewer')}</p>
           )}
           {model.decisionBlocked && (

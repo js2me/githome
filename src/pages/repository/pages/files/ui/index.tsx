@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowUpToLine,
   BranchesDown,
+  ClockArrowRotateLeft,
   CodeFork,
   CodePullRequest,
   File,
@@ -49,6 +50,18 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
           <>
             <BranchPicker />
             <CommitPicker />
+            <Show when={model.connection && model.ref}>
+              <button
+                class="gh-btn gh-btn-quiet repository-history-trigger"
+                type="button"
+                title={t('commits.history')}
+                aria-label={t('commits.history')}
+                onClick={() => ops.open('history', undefined, '')}
+              >
+                <ClockArrowRotateLeft aria-hidden="true" />
+                <span>{t('commits.historyShort')}</span>
+              </button>
+            </Show>
             {model.connection && (
               <button
                 class="gh-btn gh-btn-quiet repository-manage-branches"

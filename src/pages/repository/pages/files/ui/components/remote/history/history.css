@@ -1,0 +1,95 @@
+.repository-history {
+  container: commit-history / inline-size;
+}
+.repository-history fieldset {
+  min-width: 0;
+  display: grid;
+  gap: .75rem;
+  border-bottom: 1px solid var(--color-border-default);
+  padding-bottom: .875rem;
+}
+.repository-history-main,
+.repository-history-extra {
+  min-width: 0;
+  display: grid;
+  gap: .75rem;
+}
+.repository-history-main {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+}
+.repository-history-extra {
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(9rem, .6fr));
+  margin-bottom: .75rem;
+}
+.repository-history .gh-field {
+  min-width: 0;
+}
+.repository-history .gh-input {
+  width: 100%;
+  min-width: 0;
+}
+.repository-history-actions,
+.repository-history-buttons {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+}
+.repository-history-actions {
+  flex-wrap: wrap;
+}
+.repository-history-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .875rem;
+  padding: .875rem 0;
+}
+.repository-history-entry + .repository-history-entry {
+  border-top: 1px solid var(--color-border-subtle);
+}
+.repository-history-mark {
+  color: var(--color-fg-muted);
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.repository-history-buttons a:first-child {
+  padding: .25rem;
+}
+@container commit-history (width < 36rem) {
+  .repository-history-extra {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .repository-history-extra label:first-child {
+    grid-column: 1 / -1;
+  }
+  .repository-history-mark {
+    display: none;
+  }
+  .repository-history-entry {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+@container commit-history (width < 26rem) {
+  .repository-history-main,
+  .repository-history-entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+  }
+  .repository-history-actions {
+    gap: .125rem;
+  }
+  .repository-history-actions .gh-btn {
+    padding-inline: .375rem;
+  }
+  .repository-history-buttons a:first-child {
+    padding-left: 0;
+  }
+}
+@container commit-history (width < 19rem) {
+  .repository-history-extra {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .repository-history-actions button[type="submit"] {
+    width: 100%;
+  }
+}

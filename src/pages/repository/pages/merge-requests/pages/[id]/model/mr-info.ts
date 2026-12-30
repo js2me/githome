@@ -979,15 +979,22 @@ export class MrInfoModel {
   }
 
   @actionBound
-  async cancelMerge() {
+  async cancelMerge(
+    cancelTrain?: (
+      isCurrent: () => boolean,
+    ) => Promise<Partial<GitLabMergeRequestDC>>,
+  ) {
     const context = this.mergeContext;
     if (!context || this.mergeRequestDetail?.state !== 'opened') return false;
-    return this.runMrAction('cancelMerge', () =>
-      gitlabApi.cancelAutoMerge(
-        context.connection,
-        context.project.id,
-        context.mergeRequestIid,
-      ),
+    return this.runMrAction(
+      'cancelMerge',
+      cancelTrain ??
+        (() =>
+          gitlabApi.cancelAutoMerge(
+            context.connection,
+            context.project.id,
+            context.mergeRequestIid,
+          )),
     );
   }
 

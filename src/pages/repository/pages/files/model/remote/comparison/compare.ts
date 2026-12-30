@@ -3,12 +3,9 @@ import {
   type Comparison,
   getRepositoryComparison,
 } from '@/shared/api/gitlab/endpoints/repository/compare/get-comparison';
-import { getRepositoryFileImage } from '@/shared/api/gitlab/endpoints/repository/get-repository-file-blob';
-import { getRepositoryFileContent } from '@/shared/api/gitlab/endpoints/repository/get-repository-file-content';
+import { revisionFiles } from '@/shared/api/gitlab/endpoints/repository/compare/revisions';
 import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import { isOnline } from '@/shared/lib/query/connectivity';
 import type { GitDiffProps } from '@/shared/ui/git-diff/model/vm';
 
 export type FileComparison = Comparison & {
@@ -87,46 +84,12 @@ export async function compareFiles(
       ? await mergeBase(reported)
       : base;
   signal.throwIfAborted();
-  const check = (ref: string) => {
-    signal.throwIfAborted();
-    if (!ref || (ref !== baseRef && ref !== headRef))
-      throw new LocalizedError('files.couldNotLoadTheFileContents');
-  };
   return {
     ...result,
-    baseRef,
-    headRef,
+    ...revisionFiles(connection, projectId, signal, baseRef, headRef),
     patch:
       start && headRef && start !== headRef
         ? { from: start, to: headRef, straight, signal }
         : undefined,
-    async loadFileContent(path, ref, priority) {
-      check(ref);
-      const text = await getRepositoryFileContent(
-        connection,
-        projectId,
-        path,
-        ref,
-        signal,
-        priority,
-      );
-      signal.throwIfAborted();
-      return text;
-    },
-    async loadFileImage(path, ref, viewSignal) {
-      check(ref);
-      const active = AbortSignal.any([signal, viewSignal]);
-      active.throwIfAborted();
-      if (!isOnline()) throw new LocalizedError('connection.offline');
-      const blob = await getRepositoryFileImage(
-        connection,
-        projectId,
-        path,
-        ref,
-        active,
-      );
-      active.throwIfAborted();
-      return blob;
-    },
   };
 }

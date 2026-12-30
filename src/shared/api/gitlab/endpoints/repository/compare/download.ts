@@ -13,6 +13,7 @@ import {
 
 export type PatchFormat = 'diff' | 'patch';
 export type PatchTarget =
+  | { kind: 'commit'; sha: string }
   | { kind: 'compare'; from: string; to: string; straight: boolean }
   | {
       kind: 'mr';
@@ -54,6 +55,13 @@ function projectAddress({ connection, projectPath }: PatchSource) {
 }
 
 function location(project: string, target: PatchTarget, format: PatchFormat) {
+  if (target.kind === 'commit') {
+    if (!isFullCommitSha(target.sha)) return;
+    return {
+      path: `${project}commit/${target.sha}.${format}`,
+      name: target.sha.slice(0, 8),
+    };
+  }
   if (target.kind === 'compare') {
     const { from, to, straight } = target;
     if (!isFullCommitSha(from) || !isFullCommitSha(to) || from === to) return;

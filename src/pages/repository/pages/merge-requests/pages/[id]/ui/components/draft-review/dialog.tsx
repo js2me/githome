@@ -136,15 +136,15 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
               <ReviewDecisionField />
               <label class="gh-field">
                 {t(
-                  model.selected.length
-                    ? 'draftReview.summary'
-                    : 'draftReview.summaryRequired',
+                  model.needsSummary
+                    ? 'draftReview.summaryRequired'
+                    : 'draftReview.summary',
                 )}
                 <textarea
                   rows={3}
                   class="gh-input resize-y scroll-mb-2"
                   data-draft-summary
-                  required={!model.selected.length}
+                  required={model.needsSummary}
                   disabled={review.saving}
                   value={model.summary}
                   onFocus={(event) =>

@@ -1,0 +1,161 @@
+.commit-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  padding: 1rem 1.125rem;
+  background: var(--color-canvas-default);
+  border: 1px solid var(--color-border-default);
+  border-radius: .75rem;
+  container: commit-detail / inline-size;
+}
+.commit-title-bar,
+.commit-actions,
+.commit-author,
+.commit-parents,
+.commit-metadata,
+.commit-download,
+.commit-saved,
+.commit-warning {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: .5rem .75rem;
+  flex-wrap: wrap;
+}
+.commit-title-bar {
+  justify-content: space-between;
+}
+.commit-actions {
+  gap: .375rem;
+}
+.commit-action-short {
+  display: none;
+}
+.commit-author [data-signature="verified"],
+.commit-stats > span:first-child {
+  color: var(--color-success-fg);
+}
+.commit-stats > span:last-child {
+  color: var(--color-danger-fg);
+}
+.commit-metadata,
+.commit-download,
+.commit-parents,
+.commit-author {
+  font-size: .8125rem;
+  color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
+}
+.commit-metadata:empty {
+  display: none;
+}
+.commit-download {
+  margin-inline-start: auto;
+}
+.commit-author [data-signature] {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  font-weight: 550;
+}
+.commit-detail svg,
+.commit-action-dialog svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+.commit-related {
+  display: grid;
+  gap: .5rem;
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: .75rem;
+}
+.commit-request {
+  display: grid;
+  grid-template-columns: auto auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: .25rem .5rem;
+  font-size: .875rem;
+}
+.commit-saved,
+.commit-warning {
+  padding: .625rem .875rem;
+  background: var(--color-green-50);
+  color: var(--color-success-fg);
+  border-radius: .5rem;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.commit-warning {
+  background: var(--color-canvas-subtle);
+  color: var(--color-fg-default);
+}
+.commit-action-dialog {
+  width: 32rem;
+  font-size: .875rem;
+}
+.commit-action-dialog textarea.gh-input {
+  min-height: 5rem;
+  resize: vertical;
+}
+.commit-action-dialog .gh-dialog-foot {
+  flex-wrap: wrap;
+}
+.commit-action-dialog .gh-dialog-foot button:first-child {
+  margin-inline-end: auto;
+}
+.commit-action-dialog :is(.commit-saved, .commit-warning) {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: start;
+}
+.commit-plan {
+  display: grid;
+  grid-template-columns: minmax(0,auto) minmax(0,1fr);
+  align-items: baseline;
+  gap: .5rem 1rem;
+  padding: .75rem;
+  border-radius: .5rem;
+  background: var(--color-canvas-subtle);
+}
+@container commit-detail (width < 28rem) {
+  .commit-actions .gh-btn {
+    padding-inline: .5rem;
+  }
+  .commit-actions .gh-btn :is(span:not(.commit-action-short)),
+  .commit-actions button svg {
+    display: none;
+  }
+  .commit-actions .commit-action-short {
+    display: inline;
+  }
+  .commit-identity {
+    column-gap: .3rem;
+  }
+  .commit-download {
+    margin-inline-start: 0;
+  }
+  .commit-request {
+    grid-template-columns: auto auto minmax(0,1fr);
+  }
+  .commit-request > span:last-child {
+    grid-column: 3;
+  }
+}
+@media (width < 36rem) {
+  .commit-action-dialog .gh-dialog-foot button:last-child {
+    width: 100%;
+  }
+  .commit-detail {
+    padding: .75rem;
+  }
+  .commit-plan {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .commit-title-bar {
+    display: contents;
+  }
+  .commit-actions {
+    grid-row: 4;
+  }
+}

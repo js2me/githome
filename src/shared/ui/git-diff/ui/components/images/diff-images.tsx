@@ -40,6 +40,11 @@ export const DiffImages = (props: { images: FileGitDiffImages }) => {
               label={t('diff.after')}
               reviewUnit="after"
               preview={props.images.after}
+              annotations={
+                !props.images.opened
+                  ? props.images.notes.annotations
+                  : undefined
+              }
               pair={props.images.comparison?.pair}
               onOpen={props.images.open}
               onError={(url) => props.images.decodeFailed('after', url)}
@@ -62,6 +67,12 @@ export const DiffImages = (props: { images: FileGitDiffImages }) => {
           <DiffImageViewer
             url={opened.url}
             comparison={opened.url ? undefined : props.images.comparison}
+            annotations={
+              props.images.after.status === 'ready' &&
+              props.images.after.url === opened.url
+                ? props.images.notes.annotations
+                : undefined
+            }
             title={opened.title}
             onClose={props.images.close}
           />

@@ -16,6 +16,8 @@ import { createCommitDiffQuery } from '@/shared/api/gitlab/queries/repository';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { userReference } from '@/shared/lib/navigation/user-profile';
 import type { RepositoryPageVM } from '../../../model/vm';
+import { CommitActions } from './commit/actions';
+import { type CommitDetails, CommitInfo } from './commit/info';
 
 type Job = GitLabJobDC & {
   pipeline?: { id: number; project_id?: number; web_url?: string };
@@ -126,15 +128,17 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
     queryOptions: { retry: false },
   });
 
+  readonly commitInfo = new CommitInfo(this);
+  readonly commitActions = new CommitActions(this);
   readonly diff = createCommitDiffQuery({
     globals: this.globals,
     abortSignal: this.unmountSignal,
     params: () =>
       this.target?.resource === 'commit' &&
       !this.openCommitFiles &&
-      Boolean(this.projectId) && {
-        projectId: this.projectId as number,
-        commitId: this.target.value,
+      this.commitInfo.target && {
+        projectId: this.commitInfo.target.projectId,
+        commitId: this.commitInfo.target.sha,
       },
     queryOptions: { retry: false },
   });
@@ -152,7 +156,7 @@ export class ProjectResourcePageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   }
   get commit() {
     return this.target?.resource === 'commit'
-      ? (this.resource.data as GitLabCommitDC | undefined)
+      ? (this.resource.data as CommitDetails | undefined)
       : undefined;
   }
   get deployment() {

@@ -2,7 +2,7 @@ import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, For, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { FilesPageVM } from '../../../model/vm';
-import { Commits } from './commits';
+import { HistoryList } from './history/history-list';
 
 export const History = () => {
   const model = useViewModel(FilesPageVM);
@@ -16,26 +16,8 @@ export const History = () => {
   });
   return (
     <div class="gh-dialog-body">
-      <Commits items={ops.history} />
-      <Show
-        when={
-          ops.mode === 'history' &&
-          !ops.busy &&
-          !ops.error &&
-          !ops.history.length
-        }
-      >
-        <p class="gh-hint">{t('files.noCommitsFound')}</p>
-      </Show>
-      <Show when={ops.hasMore}>
-        <button
-          type="button"
-          class="gh-btn mt-3 w-full"
-          disabled={ops.busy}
-          onClick={() => void ops.loadMore()}
-        >
-          {t('environments.loadMore')}
-        </button>
+      <Show when={ops.mode === 'history' && ops.historyFilter}>
+        {(filter) => <HistoryList initial={filter()} />}
       </Show>
       <Show when={attribution()}>
         {(groups) => (

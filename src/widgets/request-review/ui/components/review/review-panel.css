@@ -123,6 +123,11 @@
   flex-wrap: nowrap;
 }
 
+.mr-review-main > .mr-review-actions > .mr-review-button {
+  min-width: min-content;
+  overflow-wrap: normal;
+}
+
 .mr-review-button {
   display: inline-flex;
   min-width: 0;
@@ -209,6 +214,20 @@
     gap: 5px;
     padding-inline: 6px;
     font-size: clamp(12px, 3.5cqi, 13px);
+  }
+}
+
+@container (inline-size < 18rem) {
+  .mr-review-main > .mr-review-actions {
+    flex-wrap: wrap;
+  }
+
+  .mr-review-main > .mr-review-actions > .mr-review-button {
+    flex-basis: min-content;
+  }
+
+  .mr-review-main > .mr-review-actions > .mr-review-button > svg {
+    display: none;
   }
 }
 

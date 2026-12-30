@@ -1,0 +1,106 @@
+.mr-bulk-dialog.gh-dialog {
+  width: min(54rem, calc(100vw - 1rem));
+  max-height: min(45rem, calc(100dvh - 1rem));
+  container-type:inline-size;
+}
+.mr-bulk-dialog.gh-dialog[open] {
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.mr-bulk-dialog :is(.gh-dialog-head,.gh-dialog-foot) {
+  flex-shrink:0;
+}
+.mr-bulk-dialog .bulk-content {
+  display: grid;
+  gap: 1rem;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  overflow-wrap:anywhere;
+}
+.bulk-fields {
+  display:grid;
+  gap: .65rem;
+  min-width:0;
+  align-content:start;
+}
+.bulk-fields label {
+  display:grid;
+  grid-template-columns:minmax(5.5rem,.8fr) minmax(7rem,1fr);
+  gap:.625rem;
+  align-items:center;
+  font-size:.8125rem;
+  font-weight:500;
+}
+.bulk-fields .gh-input {
+  height:2.125rem;
+  padding-block:0;
+  font-size:inherit;
+}
+.bulk-fields [data-bulk-choice] {
+  border:1px solid var(--glass-border);
+  border-radius:.5rem;
+}
+.bulk-fields label + [data-bulk-choice] {
+  margin-top:.35rem;
+}
+.bulk-fields label + [data-bulk-choice] .mr-meta-trigger {
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  padding:.5rem;
+}
+.bulk-fields label + [data-bulk-choice] .mr-meta-label {
+  order:2;
+  margin-inline-start:auto;
+  font-size:0;
+  gap:0;
+}
+.bulk-fields label + [data-bulk-choice] .mr-meta-label > svg {
+  display:none;
+}
+.bulk-fields label + [data-bulk-choice] .mr-meta-values {
+  padding-inline-start:0;
+}
+.mr-bulk-dialog .bulk-list {
+  min-width:0;
+}
+.bulk-list li {
+  display:grid;
+  gap:.25rem;
+  min-width:0;
+  padding:.625rem;
+  border:1px solid var(--glass-border);
+  border-radius:.5rem;
+  font-size:.8125rem;
+}
+.bulk-status {
+  color: var(--color-fg-muted);
+  font-weight:500;
+}
+.bulk-list li:is([data-bulk-status="saved"],[data-bulk-status="ready"]) .bulk-status {
+  color: var(--glass-accent);
+}
+.bulk-list li:is([data-bulk-status="partial"],[data-bulk-status="rejected"],[data-bulk-status="failed"],[data-bulk-status="stale"],[data-bulk-status="limit"],[data-bulk-status="uncertain"],[data-bulk-status="labelChanged"],[data-bulk-status="scopeConflict"]) .bulk-status {
+  color:var(--color-danger-fg);
+}
+@container (min-width:42rem) {
+  .mr-bulk-dialog[data-bulk-phase="edit"] .bulk-content {
+    grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+  }
+  .bulk-fields,.bulk-list {
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding-inline-end:.375rem;
+  }
+}
+@container (max-width:27rem) {
+  .mr-bulk-dialog :is(.gh-dialog-head,.gh-dialog-body,.gh-dialog-foot) {
+    padding:.75rem;
+  }
+  .mr-bulk-dialog .gh-dialog-foot .gh-btn {
+    flex:1 1 auto;
+    white-space:normal;
+  }
+}

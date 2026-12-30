@@ -140,6 +140,7 @@
     padding-inline: 7px;
   }
   .repository-manage-branches span,
+  .repository-history-trigger span,
   .repository-commit-picker > div > button span,
   .repository-open-queue span:not(.repository-count) {
     display: none;

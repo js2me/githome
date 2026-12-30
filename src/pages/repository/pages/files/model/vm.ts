@@ -4,10 +4,12 @@ import {
   observable,
   observableRef,
   reaction,
+  when,
 } from '@xmob/core';
 import type { ViewModelParams } from 'mobx-view-model';
 import { createRef } from 'yummies/mobx';
 import { PatchDownload } from '@/features/download-patch/model/download';
+import { projectResourceLinks } from '@/features/workspace-navigation/model/links/project-resource';
 import {
   type Workspace,
   WorkspaceVM,
@@ -43,6 +45,7 @@ import {
   type FilesQueryData,
 } from './files-page-query-sync';
 import { RepositoryActivity } from './remote/activity/activity';
+import { previousFilters } from './remote/history/filters';
 import { RepositoryOperations } from './remote/operations';
 import { RemoteRepository } from './remote/repository';
 import { lfsPointer } from './remote/safety/lfs';
@@ -214,6 +217,24 @@ export class FilesPageVM extends WorkspaceVM<
   }
 
   willMount() {
+    if (!this.payload.github) {
+      const filter = previousFilters(this.globals);
+      if (filter)
+        when(
+          () => !!(this.isFileRouteOpen && this.connection && this.ref),
+          () => {
+            queueMicrotask(() => {
+              if (
+                !this.unmountSignal.aborted &&
+                this.isFileRouteOpen &&
+                !this.operations.mode
+              )
+                this.operations.open('history', undefined, undefined, filter);
+            });
+          },
+          { signal: this.unmountSignal },
+        );
+    }
     document.addEventListener('keydown', this.handleFileKey, {
       signal: this.unmountSignal,
     });
@@ -533,6 +554,17 @@ export class FilesPageVM extends WorkspaceVM<
     return connection && projectId !== null
       ? gitlabFilesSource(connection, projectId)
       : null;
+  }
+
+  @computed get commitLinks() {
+    const { connection, projectId, projectPath } = this;
+    return connection && projectId
+      ? projectResourceLinks(this.globals, {
+          connection,
+          projectId,
+          projectPath,
+        })
+      : undefined;
   }
 
   commitFilesHref(sha: string) {

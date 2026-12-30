@@ -195,9 +195,28 @@ export class LayoutVM extends WorkspaceVM {
   }
 
   @computed
+  get commitSha() {
+    const route = this.globals.routes.projectResource;
+    const params = route?.params;
+    return route?.isOpened &&
+      params?.resource === 'commit' &&
+      params.value &&
+      /^[0-9a-f]{7,64}$/i.test(params.value)
+      ? params.value
+      : null;
+  }
+
+  @computed get commitLabel() {
+    return this.commitSha
+      ? `${t('common.commit')} ${this.commitSha.slice(0, 8)}`
+      : null;
+  }
+
+  @computed
   get currentPageTitle() {
     const { routes } = this.globals;
     return (
+      this.commitLabel ??
       this.currentSection?.label ??
       this.repository?.name ??
       routes.group.params?.groupPath ??
@@ -240,6 +259,8 @@ export class LayoutVM extends WorkspaceVM {
           routes.repository.isOpened && !routes.repository.hasOpenedChildren
         );
       if (id === 'mergeRequests' && routes.mergeRequest.isOpened) return true;
+      if (id === 'files' && this.commitSha && !this.globals.query.data.remote)
+        return true;
       if (id === 'issues' && routes.issue.isOpened) return true;
       if (id === 'environments' && routes.environment.isOpened) return true;
       return routes[id].isOpened;

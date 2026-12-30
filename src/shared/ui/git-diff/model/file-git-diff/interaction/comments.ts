@@ -19,7 +19,11 @@ export class FileGitDiffComments {
   }
 
   @computed get isEditingComment() {
-    return this.isFileCommentOpen || Boolean(this.file.selection.formKey);
+    return (
+      this.isFileCommentOpen ||
+      Boolean(this.file.draft.imagePoint) ||
+      Boolean(this.file.selection.formKey)
+    );
   }
 
   @actionBound setFileCommentBody(body: string) {

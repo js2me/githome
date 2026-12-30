@@ -3,6 +3,7 @@ import {
   computed,
   observable,
   observableRef,
+  reaction,
   runInAction,
 } from '@xmob/core';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
@@ -18,6 +19,7 @@ import { reviewCommands } from './commands';
 import {
   captureDecision,
   decisionAllowed,
+  prepareCompletion,
   type ReviewDecision,
 } from './decision';
 
@@ -39,6 +41,48 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
     | undefined;
   @observableRef accessor decision: ReviewDecision | undefined =
     this.review.initialDecision;
+  @observableRef private accessor completion: ReviewDecision | undefined;
+  private check?: AbortController;
+
+  protected override willMount() {
+    reaction(
+      () => decisionAllowed(this.parentViewModel, 'reviewed'),
+      () => this.checkCompletion(),
+      { signal: this.unmountSignal, fireImmediately: true },
+    );
+  }
+
+  @actionBound private checkCompletion() {
+    this.check?.abort();
+    this.completion = undefined;
+    if (!decisionAllowed(this.parentViewModel, 'reviewed')) return;
+    this.check = new AbortController();
+    const signal = AbortSignal.any([this.check.signal, this.unmountSignal]);
+    void prepareCompletion(this.parentViewModel, signal)
+      .then((option) => {
+        if (!signal.aborted)
+          runInAction(() => {
+            this.completion = option;
+          });
+      })
+      .catch(() => undefined);
+  }
+
+  get canComplete() {
+    return this.completion?.current() === true;
+  }
+
+  get completionOnly() {
+    return (
+      this.decision?.kind === 'reviewed' &&
+      !this.selected.length &&
+      !this.summary.trim()
+    );
+  }
+
+  get needsSummary() {
+    return !this.selected.length && this.decision?.kind !== 'reviewed';
+  }
 
   isSelected(note: DraftNote) {
     if (!this.selection) return true;
@@ -98,6 +142,15 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
   }
 
   get publishLabel() {
+    if (this.decision?.kind === 'reviewed')
+      return t(
+        this.completionOnly
+          ? 'draftReview.markReviewed'
+          : this.selected.length
+            ? 'draftReview.publishReviewed'
+            : 'draftReview.summaryReviewed',
+        { count: this.selected.length },
+      );
     if (!this.selected.length)
       return t(
         this.decision?.kind === 'approve'
@@ -120,6 +173,11 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
 
   @actionBound chooseDecision(kind: string) {
     if (!this.canChange || this.prompt) return;
+    if (kind === 'reviewed') {
+      if (this.canComplete && !this.withCommands)
+        this.decision = this.completion;
+      return;
+    }
     this.decision =
       kind === 'approve' || kind === 'requestChanges'
         ? captureDecision(this.parentViewModel, kind)
@@ -131,11 +189,13 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
     if (
       this.decision ||
       this.review.failure === 'draftReview.decisionSkipped' ||
-      this.review.failure === 'draftReview.decisionFailed'
+      this.review.failure === 'draftReview.decisionFailed' ||
+      this.review.failure === 'draftReview.completionFailed'
     ) {
       this.decision = undefined;
       void this.page.mrInfo.refreshMetadata().catch(() => undefined);
     }
+    this.checkCompletion();
     void this.review.reload();
   }
 
@@ -198,7 +258,7 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
   get canPublishAll() {
     return (
       this.canChange &&
-      (this.selected.length > 0 || !!this.summary.trim()) &&
+      (!this.needsSummary || !!this.summary.trim()) &&
       !this.editing &&
       !this.decisionBlocked
     );
@@ -241,6 +301,13 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
   describe(note: DraftNote) {
     const pos = note.position;
     const filename = pos?.new_path || pos?.old_path;
+    if (
+      filename &&
+      pos?.position_type === 'image' &&
+      pos.x != null &&
+      pos.y != null
+    )
+      return `${filename} · X ${pos.x}, Y ${pos.y}`;
     const { start, end } = pos?.line_range ?? {};
     const first = start?.new_line ?? start?.old_line;
     const last =
@@ -363,6 +430,7 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
         });
       if (change.type === 'publishAll')
         runInAction(() => {
+          if (this.decision?.kind === 'reviewed') this.completion = undefined;
           // A partial response may include new drafts from another client.
           // Retry only unmodified comments from the submitted selection.
           this.selection = new Map(
