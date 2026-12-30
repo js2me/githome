@@ -1,6 +1,9 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { createUniqueId, For } from 'solid-js';
-import type { IssueFilters } from '@/shared/api/gitlab/endpoints/issues/contracts';
+import type {
+  IssueFilters,
+  IssueType,
+} from '@/shared/api/gitlab/endpoints/issues/contracts';
 import { t } from '@/shared/lib/i18n';
 import { Magnifier, Plus, Sliders } from '@/shared/lib/solid/icons';
 import { IssueListFiltersVM } from '../../model/list/issue-list-filters';
@@ -92,10 +95,33 @@ export const IssueListFilters = withPropsViewModel(
             id={fieldsId}
             class={
               model.expanded
-                ? 'issue-board-filter-fields grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6'
+                ? 'issue-board-filter-fields grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7'
                 : 'hidden'
             }
           >
+            <label class="issue-field">
+              {t('issues.type')}
+              <select
+                class="glass-input issue-input"
+                name="issue_type"
+                value={model.draft.issue_type ?? ''}
+                onChange={(event) =>
+                  model.setDraft({
+                    ...model.draft,
+                    issue_type: (event.currentTarget.value || undefined) as
+                      | IssueType
+                      | undefined,
+                  })
+                }
+              >
+                <option value="">{t('issues.anyType')}</option>
+                <For each={['issue', 'task', 'incident', 'test_case'] as const}>
+                  {(type) => (
+                    <option value={type}>{t(`issues.type.${type}`)}</option>
+                  )}
+                </For>
+              </select>
+            </label>
             <For each={filterFields}>
               {([field, label]) => (
                 <label class="issue-field">

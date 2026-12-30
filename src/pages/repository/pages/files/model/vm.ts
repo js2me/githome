@@ -18,6 +18,7 @@ import type { ForgeSession } from '@/shared/api/forge/adapter';
 import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
 import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import { parseBlobLineRange } from '@/shared/lib/gitlab/links/blob';
+import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { isImagePath } from '@/shared/lib/image-path';
 import { onAppBack } from '@/shared/lib/navigation/app-back';
@@ -40,11 +41,11 @@ import {
   selectFileLines,
 } from './files/file-link';
 import { resolveFileCommit } from './files/permalink';
-import { isMarkdownPath } from './files/repository-tree-utils';
 import {
   FilesPageQuerySync,
   type FilesQueryData,
 } from './files-page-query-sync';
+import { filePreviewKind } from './previews/kind';
 import { RepositoryActivity } from './remote/activity/activity';
 import { directoryPermalink } from './remote/folders/permalink';
 import { previousFilters } from './remote/history/filters';
@@ -94,7 +95,7 @@ export class FilesPageVM extends WorkspaceVM<
   @observable accessor selectedBranch: string | null = null;
   @observable accessor isBranchPickerOpen = false;
   @observable accessor isCommitPickerOpen = false;
-  @observable accessor showMarkdownSource = false;
+  @observable accessor showFileSource = false;
   @observableRef accessor selectedLines: SelectedLines | undefined;
   @observable accessor isBrowsingFiles = false;
 
@@ -182,7 +183,7 @@ export class FilesPageVM extends WorkspaceVM<
         this.clipboard.reset();
         this.linkClipboard.reset();
         this.directoryClipboard.reset();
-        this.showMarkdownSource = false;
+        this.showFileSource = false;
         this.selectedLines = undefined;
       },
       { signal: this.unmountSignal },
@@ -395,6 +396,10 @@ export class FilesPageVM extends WorkspaceVM<
 
   @computed
   get defaultBranch() {
+    if (this.project?.empty_repo)
+      return (
+        this.branchesQuery.data?.find((branch) => branch.default)?.name ?? null
+      );
     return (
       (this.payload.github
         ? this.defaultBranchQuery.data
@@ -560,10 +565,19 @@ export class FilesPageVM extends WorkspaceVM<
     });
   }
 
+  @computed
+  get fileViewAction() {
+    if (this.isMarkdownFile)
+      return t(this.showFileSource ? 'files.showPreview' : 'files.showSource');
+    return t(
+      this.showFileSource ? 'preview.showPreview' : 'preview.showSource',
+    );
+  }
+
   @actionBound
-  toggleMarkdownSource() {
+  toggleFileSource() {
     this.selectedLines = undefined;
-    this.showMarkdownSource = !this.showMarkdownSource;
+    this.showFileSource = !this.showFileSource;
   }
 
   @computed
@@ -713,9 +727,34 @@ export class FilesPageVM extends WorkspaceVM<
   }
 
   @computed
-  get isMarkdownFile() {
+  get previewKind() {
     const path = this.selectedFilePath;
-    return path ? isMarkdownPath(path) : false;
+    const kind = path ? filePreviewKind(path) : undefined;
+    return kind === 'markup' && this.payload.github ? undefined : kind;
+  }
+
+  @computed get markupSource() {
+    const { connection, projectId, projectPath, ref } = this;
+    if (
+      this.previewKind !== 'markup' ||
+      !connection ||
+      !projectId ||
+      !projectPath ||
+      !ref
+    )
+      return undefined;
+    return {
+      connection,
+      projectId,
+      projectPath,
+      ref,
+      commitId: this.fileContentQuery.data?.commitId,
+    };
+  }
+
+  @computed
+  get isMarkdownFile() {
+    return this.previewKind === 'markdown';
   }
 
   @computed

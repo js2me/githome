@@ -9,7 +9,6 @@ export const filters = [
   'all',
 ] as const;
 export type Filter = (typeof filters)[number];
-export const batch = 40;
 function match(item: Label, filter: Filter) {
   switch (filter) {
     case 'active':

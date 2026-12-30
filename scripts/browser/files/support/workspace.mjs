@@ -22,6 +22,7 @@ export async function workspace(server) {
     await page.setViewport(desktop);
     if(language==='fr')await page.emulateMediaFeatures([{name:'prefers-color-scheme',value:'dark'}]);
     await page.evaluateOnNewDocument((host,language)=>{
+      if(window!==window.top)return;
       const account={id:'files',provider:'gitlab',gitToken:'fixture',gitlabUrl:'https://'+host};
       localStorage.setItem('githome.language',language);
       localStorage.setItem('githome:connections',JSON.stringify({activeId:account.id,items:[account]}));

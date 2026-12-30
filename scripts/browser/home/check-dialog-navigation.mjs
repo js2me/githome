@@ -27,6 +27,13 @@ const discard = 'dialog.resource-prompt[open] .gh-btn-danger';
 const mr = 'dialog.mr-management[open]';
 const discardMR = mr + ' footer button.gh-btn-danger';
 const title = mr + ' [name=title]';
+const editing = () =>
+  page.waitForFunction(
+    (form, prompt) => !!document.querySelector(form) && !document.querySelector(prompt),
+    {},
+    title,
+    discardMR,
+  );
 const name = resource + ' [name=name]:enabled';
 const manage = 'main header button[aria-label="Manage project"]';
 const create = 'main button[aria-label="New merge request"]';
@@ -107,13 +114,23 @@ try {
   await visible(title);
   assert.ok(!(await blocked()));
   await fill(title, 'Unsaved request');
+  // A second Escape without a new activation can force a native close in
+  // Chromium. It must dismiss the prompt, preserving the draft and its guard.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await escape();
+    await visible(discardMR);
+    await escape();
+    await editing();
+    assert.equal(await value(title), 'Unsaved request');
+    assert.ok(await blocked());
+  }
   await warnOnReload();
   assert.equal(await value(title), 'Unsaved request');
   await back();
   await visible(discardMR);
   assert.equal(page.url(), listUrl);
   await escape();
-  await gone(discardMR);
+  await editing();
   assert.equal(await value(title), 'Unsaved request');
   await page.focus(title);
   await page.keyboard.down('Control');
@@ -208,6 +225,9 @@ try {
   await click(resource + ' button[type=submit]');
   await sent;
   assert.ok(await blocked());
+  await escape();
+  await escape();
+  await visible(resource + ' button[type=submit]:disabled');
   await page.evaluate(() => {
     window.addEventListener(
       'popstate',

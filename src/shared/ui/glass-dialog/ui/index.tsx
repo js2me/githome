@@ -1,6 +1,7 @@
-import { type JSX, splitProps } from 'solid-js';
+import { type JSX, onCleanup, splitProps } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import { bindElement, type ElementRef } from '@/shared/lib/solid/dom';
+import { guardDialogCancel } from '../model/dismissal';
 export function GlassDialog(
   props: JSX.DialogHtmlAttributes<HTMLDialogElement> & {
     className?: string;
@@ -17,7 +18,10 @@ export function GlassDialog(
   return (
     <dialog
       {...rest}
-      ref={(element) => bindElement(element, () => props.ref)}
+      ref={(element) => {
+        if (props.onCancel) onCleanup(guardDialogCancel(element));
+        bindElement(element, () => props.ref);
+      }}
       class={cn(
         'glass-overlay fixed inset-0 m-auto rounded-2xl text-fg-default',
         props.className,

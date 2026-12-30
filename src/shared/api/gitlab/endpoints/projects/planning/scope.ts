@@ -33,7 +33,7 @@ export function parentScope(
 }
 export function keyFor(
   scope: PlanningScope,
-  resource: 'labels' | 'milestones',
+  resource: 'labels' | 'milestones' | 'badges',
 ) {
   const { connection } = scope;
   return JSON.stringify([

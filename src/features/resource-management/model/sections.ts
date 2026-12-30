@@ -46,7 +46,20 @@ export type Section =
   | 'danger';
 export type Panel = Section | Choice;
 
-export function showLabels(
+export function showDeployKeys(
+  resource: Resource | undefined,
+  access: ManagementAccess,
+) {
+  return (
+    resource?.kind === 'projects' &&
+    !resource.archived &&
+    !resource.pending &&
+    !blockedByDeletion(access) &&
+    access.edit === true
+  );
+}
+
+export function showPlanning(
   resource: Resource | undefined,
   access: ManagementAccess,
 ) {
@@ -55,7 +68,7 @@ export function showLabels(
     !resource.archived &&
     !resource.pending &&
     !blockedByDeletion(access) &&
-    access.labels === true
+    access.planning === true
   );
 }
 
@@ -69,6 +82,20 @@ export function showPushRules(
     !resource.archived &&
     !blockedByDeletion(access) &&
     access.pushRules === true
+  );
+}
+
+export function showWebhooks(
+  resource: Resource | undefined,
+  access: ManagementAccess,
+) {
+  return (
+    !!resource &&
+    !resource.pending &&
+    !resource.archived &&
+    !blockedByDeletion(access) &&
+    (access.edit === true ||
+      (resource.kind === 'projects' && access.pushRules === true))
   );
 }
 
@@ -165,7 +192,12 @@ export function actionFor(panel: Panel): Choice | undefined {
 }
 
 function hasResourceTools(resource: Resource, access: ManagementAccess) {
-  return showPushRules(resource, access) || showLabels(resource, access);
+  return (
+    showPushRules(resource, access) ||
+    showDeployKeys(resource, access) ||
+    showPlanning(resource, access) ||
+    showWebhooks(resource, access)
+  );
 }
 
 export function sections(

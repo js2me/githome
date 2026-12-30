@@ -1,0 +1,114 @@
+.repository-static-preview {
+  min-width: 0;
+  padding: clamp(4px, 1vw, 14px);
+  font-size: 14px;
+  color: var(--color-fg-default);
+  overflow-wrap: anywhere;
+}
+.repository-notebook {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.repository-notebook-cell,
+.repository-api-operation {
+  min-width: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  overflow: clip;
+}
+.repository-notebook-cell > span {
+  display: block;
+  padding: 8px 12px 0;
+}
+.repository-notebook-cell pre {
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  tab-size: 4;
+}
+.repository-notebook-output {
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--glass-control);
+}
+.repository-notebook-output img {
+  max-width: 100%;
+  max-height: 32rem;
+  object-fit: contain;
+}
+.repository-notebook-output :is(p, img) { padding: 10px 12px; }
+.repository-api-operation summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+.repository-api-operation summary::-webkit-details-marker { display: none; }
+.repository-api-operation summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  margin-inline: 2px 4px;
+}
+.repository-api-operation[open] summary {
+  background: var(--glass-control);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.repository-api-operation[open] summary::before { transform: rotate(45deg); }
+.repository-api-operation summary:hover { background: var(--glass-hover); }
+.repository-api-method {
+  display: inline-block;
+  min-width: 5.5em;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--color-fg-link);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  padding: 2px 5px;
+  border-radius: 5px;
+}
+.repository-api-method[data-method="POST"] { color: var(--color-brand-ink); }
+.repository-api-method[data-method="DELETE"] { color: var(--color-danger-fg); }
+.repository-geo-map {
+  width: 100%;
+  height: auto;
+  background: linear-gradient(var(--color-border-subtle) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-border-subtle) 1px, transparent 1px);
+  background-size: 10% 20%;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+}
+.repository-geo-map g {
+  color: var(--color-fg-muted);
+  cursor: pointer;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.repository-geo-map g:is(:hover, [aria-pressed="true"]) {
+  color: var(--color-brand-ink);
+  stroke-width: 3;
+}
+.repository-geo-map [data-kind="line"] { fill: none; }
+.repository-geo-map [data-kind="area"] { fill: currentColor; fill-opacity: .15; }
+.repository-geo-map [data-kind="point"] { fill: currentColor; }
+.repository-geo-properties {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  font-size: 13px;
+}
+.repository-geo-properties :is(dt, dd) {
+  border-top: 1px solid var(--color-border-subtle);
+  padding-block: .5em;
+  white-space: pre-wrap;
+}
+.repository-geo-properties dt { color: var(--color-fg-muted); padding-inline-end: 8px; }

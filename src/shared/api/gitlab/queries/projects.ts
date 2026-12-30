@@ -118,6 +118,7 @@ type BuildProjectListParamsOptions = {
     | 'inactive'
     | 'accessible';
   search?: string;
+  topic?: string;
   perPage: number;
   userId: number | null | undefined;
 };
@@ -127,6 +128,7 @@ const buildProjectListParams = ({
   perPage,
   userId,
   search,
+  topic,
 }: BuildProjectListParamsOptions): Pick<
   FetchQueryParams,
   'path' | 'query'
@@ -137,6 +139,7 @@ const buildProjectListParams = ({
       ? undefined
       : search?.split('/').filter(Boolean).at(-1);
   const query = {
+    ...(topic && tab !== 'contributed' ? { topic } : {}),
     ...(term ? { search: term, search_namespaces: true } : {}),
     ...(tab === 'inactive' ? {} : archiveFilter()),
     order_by: 'last_activity_at',

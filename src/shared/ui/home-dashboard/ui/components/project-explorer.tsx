@@ -20,6 +20,8 @@ export const HomeProjectExplorer = <T extends string>(props: {
   onCategoryChange: (category: T) => void;
   searchAll?: () => void;
   filterLabel: string;
+  filterAction?: JSX.Element;
+  selectedFilters?: JSX.Element;
   filter: string;
   onFilterChange: (value: string) => void;
   projects: {
@@ -27,6 +29,7 @@ export const HomeProjectExplorer = <T extends string>(props: {
     href: string;
     name: string;
     path: string;
+    topics?: string[];
     archived?: boolean;
     pending?: boolean;
     avatar: JSX.Element;
@@ -108,7 +111,7 @@ export const HomeProjectExplorer = <T extends string>(props: {
             aria-hidden="true"
           />
         </div>
-        <label class="glass-input home-project-search">
+        <span class="glass-input home-project-search">
           <Magnifier
             className="size-4 shrink-0 text-fg-muted"
             aria-hidden="true"
@@ -123,8 +126,10 @@ export const HomeProjectExplorer = <T extends string>(props: {
             value={props.filter}
             onInput={(event) => props.onFilterChange(event.target.value)}
           />
-        </label>
+          {props.filterAction}
+        </span>
       </div>
+      {props.selectedFilters}
       <div class="home-explorer-list">
         {props.loading && (
           <p class="home-explorer-message" role="status">
@@ -169,6 +174,14 @@ export const HomeProjectExplorer = <T extends string>(props: {
                         <span class="block truncate font-mono text-[11px] text-fg-muted">
                           {project.path}
                         </span>
+                        <Show when={project.topics?.length}>
+                          <span
+                            class="mt-0.5 block truncate text-brand-ink text-xs"
+                            data-row-topics
+                          >
+                            {project.topics?.join(' · ')}
+                          </span>
+                        </Show>
                       </span>
                     </button>
                     <For each={project.actions}>

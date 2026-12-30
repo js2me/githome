@@ -29,6 +29,13 @@ describe('issue board lanes', () => {
     ).toBeUndefined();
   });
 
+  it('preserves task filtering when moving between board lanes', () => {
+    for (const lane of ['open', 'progress', 'closed'] as const)
+      expect(
+        issueLaneFilters({ ...filters, issue_type: 'task' }, lane, true)
+          .issue_type,
+      ).toBe('task');
+  });
   it('changes only the workflow label, leaving other labels intact', () => {
     expect(
       issueLanePatch('open', 'progress', { labels: ['bug'] }, true),

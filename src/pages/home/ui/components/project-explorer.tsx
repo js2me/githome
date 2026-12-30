@@ -1,5 +1,9 @@
 import { useViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
+import { TopicFilter } from '@/features/resource-management/topics/filter/ui';
+import { TopicSelection } from '@/features/resource-management/topics/selection/ui';
 import { ResourceManagement } from '@/features/resource-management/ui';
+import { knownTopics } from '@/shared/api/gitlab/endpoints/projects/topics/names';
 import type { GroupScope } from '@/shared/api/gitlab/queries/groups';
 import { formatProjectCount } from '@/shared/lib/gitlab/format-project-count';
 import { t } from '@/shared/lib/i18n';
@@ -20,6 +24,14 @@ export const ProjectExplorer = () => {
   const projects = model.gitlabProjectsList;
   const groups = () => directory.filter.active;
   const filter = () => (groups() ? directory.filter : projects.filter);
+  const gitlab = () => {
+    const connection = model.globals.stores.settings.activeConnection;
+    return (
+      !groups() &&
+      (!connection?.provider || connection.provider === 'gitlab') &&
+      connection
+    );
+  };
   return (
     <HomeProjectExplorer<ProjectListTab | GroupScope>
       groups={groups()}
@@ -50,6 +62,28 @@ export const ProjectExplorer = () => {
         groups() ? 'management.groupSearch' : 'workbench.filterProjects',
       )}
       filter={filter().text}
+      filterAction={
+        <Show when={gitlab()} keyed>
+          {(connection) => (
+            <TopicFilter
+              connection={connection}
+              topics={projects.topics}
+              apply={projects.setTopics}
+            />
+          )}
+        </Show>
+      }
+      selectedFilters={
+        <Show when={gitlab()} keyed>
+          {(connection) => (
+            <TopicSelection
+              server={connection.gitlabUrl}
+              topics={projects.topics}
+              apply={projects.setTopics}
+            />
+          )}
+        </Show>
+      }
       onFilterChange={filter().input}
       loading={groups() ? directory.loading : model.showProjectsLoading}
       loadingMore={
@@ -117,6 +151,9 @@ export const ProjectExplorer = () => {
                 project.data.marked_for_deletion_at
               ),
               path: project.data.path_with_namespace,
+              topics: knownTopics(project.data.topics)
+                ? project.data.topics
+                : undefined,
               href: model.globals.routes.repository.createUrl(
                 {
                   projectId: String(project.data.id),

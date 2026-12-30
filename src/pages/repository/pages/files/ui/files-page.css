@@ -82,6 +82,9 @@
 .repository-create summary.gh-btn-primary:hover {
   background: var(--color-brand-hover);
 }
+.repository-create .sr-only[data-select-popup] {
+  inset-inline-end: 1px;
+}
 .repository-create ul[data-select-popup] {
   min-width: 12rem;
   font-size: 13px;
@@ -114,6 +117,11 @@
   .repository-file-header .repository-header-action,
   .repository-edit-file {
     padding-inline: 6px;
+  }
+}
+@container (width < 35rem) {
+  .repository-file-header .repository-preview-toggle {
+    display: none;
   }
 }
 @container (width < 28rem) {
@@ -162,6 +170,14 @@
   }
   .repository-commit-picker {
     gap: 1px;
+  }
+  .repository-create summary {
+    width: 40px;
+    gap: 0;
+    font-size: 0;
+  }
+  .repository-create summary > span {
+    font-size: 16px;
   }
   .repository-create summary > svg {
     display: none;

@@ -12,6 +12,7 @@ import {
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { gitlabFilesKey, gitlabRestResourceKey } from './core/keys';
 import { refreshAfterWrite } from './core/refresh-after-write';
+import { gitlabProjectKey } from './projects/cache';
 
 export function refreshRepository(
   connection: GitLabConnection,
@@ -77,3 +78,11 @@ export const createCommitQuery = defineGitlabQuery<
   path: `/projects/${projectId}/repository/commits/${encodeURIComponent(sha)}`,
   notFoundAsNull: true,
 }));
+
+export function refreshInitialRepository(
+  connection: GitLabConnection,
+  projectId: number,
+) {
+  refreshRepository(connection, projectId);
+  refreshAfterWrite({ queryKey: gitlabProjectKey(connection, projectId) });
+}

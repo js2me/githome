@@ -41,9 +41,24 @@ describe('GitLab issue links', () => {
     });
   });
 
+  it('opens project work-item links including tasks and nested self-managed paths', () => {
+    expect(
+      parseIssueLocation(
+        'https://gitlab.example/gitlab/team/repo/-/work_items/12?show=all#note_23',
+      ),
+    ).toEqual({
+      origin: 'https://gitlab.example',
+      path: '/gitlab/team/repo',
+      iid: 12,
+    });
+  });
   it('rejects non-issue URLs and invalid IIDs', () => {
     for (const url of [
       'https://gitlab.example/group/project/-/issues/0',
+      'https://gitlab.example/group/project/-/work_items/0',
+      'https://gitlab.example/groups/team/-/work_items/1',
+      'https://gitlab.example/group/project/-/work_items/9/details',
+      'https://gitlab.example/group/project/-/issues/1/-/work_items/2',
       'https://gitlab.example/group/project/-/issues/9007199254740992',
       'https://gitlab.example/group/project/-/merge_requests/42',
       'https://user@gitlab.example/group/project/-/issues/42',

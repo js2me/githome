@@ -3,7 +3,7 @@ import { useViewModel } from 'mobx-view-model-solid';
 import { For, Show } from 'solid-js';
 import { PatchFeedback } from '@/features/download-patch/ui';
 import { t } from '@/shared/lib/i18n';
-import { ArrowDownToLine } from '@/shared/lib/solid/icons';
+import { ArrowDownToLine, ArrowUp } from '@/shared/lib/solid/icons';
 import { GitDiff } from '@/shared/ui/git-diff/ui';
 import { FilesPageVM } from '../../../../model/vm';
 import { Commits } from './commits';
@@ -13,12 +13,56 @@ export const Compare = () => {
   const model = useViewModel(FilesPageVM);
   const ops = model.operations;
   const downloads = model.comparisonPatches;
+  const showResults = (node: HTMLButtonElement) => {
+    if (!window.matchMedia('(width < 42rem)').matches) return;
+    requestAnimationFrame(() => {
+      if (!node.isConnected || !node.getClientRects().length) return;
+      node.focus({ preventScroll: true });
+      node.parentElement?.scrollIntoView({
+        block: 'start',
+        behavior: 'instant',
+      });
+    });
+  };
+  const edit = (button: HTMLButtonElement) => {
+    const form = button
+      .closest('.gh-dialog-body')
+      ?.querySelector<HTMLFormElement>('.repository-compare-form');
+    form
+      ?.querySelector<HTMLInputElement>('[name="from"]')
+      ?.focus({ preventScroll: true });
+    form?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  };
   return (
     <div class="gh-dialog-body">
       <ComparisonForm />
       <Show when={ops.comparison} keyed>
         {(result) => (
           <div class="mt-4 grid min-w-0 gap-3">
+            <div class="repository-compare-return">
+              <button
+                type="button"
+                ref={showResults}
+                class="gh-btn gh-btn-sm gh-btn-quiet"
+                data-compare-modify
+                onClick={(event) => edit(event.currentTarget)}
+              >
+                <ArrowUp aria-hidden="true" />
+                {t('files.modifyCompare')}
+              </button>
+              <For each={['from', 'to'] as const}>
+                {(side) => (
+                  <div class="wrap-anywhere grid min-w-0 gap-0.5">
+                    <span class="gh-hint">
+                      {result.projects?.[side].fullPath}
+                    </span>
+                    <code dir="ltr" class="text-xs">
+                      {side === 'from' ? '−' : '+'} {result.revisions[side]}
+                    </code>
+                  </div>
+                )}
+              </For>
+            </div>
             <Show when={downloads.available}>
               <div class="flex min-w-0 flex-wrap items-center gap-2">
                 <span class="gh-hint me-auto inline-flex items-center gap-1">

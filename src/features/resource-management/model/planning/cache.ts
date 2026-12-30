@@ -1,14 +1,24 @@
-import type { LabelScope } from '@/shared/api/gitlab/endpoints/projects/labels/contracts';
+import type { PlanningScope } from '@/shared/api/gitlab/endpoints/projects/planning/scope';
 import {
   gitlabConnectionKey,
   gitlabRestResourceKey,
 } from '@/shared/api/gitlab/queries/core/keys';
 import { refreshAfterWrite } from '@/shared/api/gitlab/queries/core/refresh-after-write';
 
-export function refreshLabels(scope: LabelScope, promoted: boolean) {
+export function refreshPlanning(
+  scope: PlanningScope,
+  promoted: boolean,
+  kind: 'labels' | 'milestones' | 'badges',
+) {
   const { connection, id } = scope;
   const broad = scope.kind === 'groups' || promoted;
   const key = gitlabConnectionKey(connection);
+  if (kind === 'badges') {
+    refreshAfterWrite({
+      queryKey: ['badge-summary', ...key, ...(broad ? [] : [scope.kind, id])],
+    });
+    return;
+  }
   for (const name of ['merge-request-detail', 'merge-request-metadata'])
     refreshAfterWrite({
       queryKey: [
@@ -25,7 +35,7 @@ export function refreshLabels(scope: LabelScope, promoted: boolean) {
       const path = queryKey[4];
       return (
         typeof path === 'string' &&
-        /\/(?:issues|labels|merge_requests)(?:\/\d+)?$/.test(path) &&
+        /\/(?:issues|labels|milestones|merge_requests)(?:\/\d+)?$/.test(path) &&
         (broad ||
           !path.startsWith('/projects/') ||
           path.startsWith(`/projects/${id}/`))

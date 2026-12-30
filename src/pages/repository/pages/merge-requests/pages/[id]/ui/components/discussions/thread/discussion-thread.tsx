@@ -5,6 +5,7 @@ import { internalNote } from '@/shared/lib/gitlab/discussions/internal';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { ChevronDown } from '@/shared/lib/solid/icons';
+import { DiscussionActionsMenu } from '@/shared/ui/discussion-actions/ui';
 import { DiffThreadVersionHint } from '@/shared/ui/git-diff/ui/components/diff-rows/discussions/diff-thread-version-hint';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { InternalNoteLabel } from '@/shared/ui/internal-note-label/ui';
@@ -161,6 +162,10 @@ export const DiscussionThread = withPropsViewModel(
                         )}
                       </button>
                     )}
+                    <DiscussionActionsMenu
+                      discussionId={id}
+                      rootId={note().id}
+                    />
                   </header>
                 )}
 

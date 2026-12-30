@@ -18,6 +18,7 @@ interface Subject {
     read?: boolean;
     adminAllResources?: boolean;
     createLabel?: boolean;
+    edit?: boolean;
   };
 }
 interface Identity {
@@ -30,13 +31,18 @@ interface Identity {
 }
 const identity =
   'id fullPath archived markedForDeletion maxAccessLevel{integerValue}';
-function query(group: boolean, labels: boolean) {
-  const operation = labels ? 'LabelsAccess' : 'MilestonesAccess';
+function query(group: boolean, resource: 'labels' | 'milestones' | 'badges') {
+  const labels = resource === 'labels';
+  const operation = labels
+    ? 'LabelsAccess'
+    : resource === 'badges'
+      ? 'BadgesAccess'
+      : 'MilestonesAccess';
   return `query ${operation}($path:ID!${!labels || group ? '' : ', $parent:ID!'}){
   currentUser{id}
   subject:${group ? 'group' : 'project'}(fullPath:$path) {
    ${identity}
-   userPermissions { read:${group ? 'readGroup' : labels ? 'readProject createLabel' : 'readProject'} adminAllResources }
+   userPermissions { read:${group ? 'readGroup' : labels ? 'readProject createLabel' : 'readProject'} adminAllResources ${resource === 'badges' ? (group ? 'edit:changeGroup' : 'edit:adminProject') : ''} }
    owner:${group ? 'parent' : 'group'} { ${identity} userPermissions { read:readGroup adminAllResources } }
   }
   ${labels ? `grants:namespace(fullPath:${group ? '$path' : '$parent'}) {fullPath userPermissions{createLabel adminLabel}}` : ''}
@@ -80,18 +86,24 @@ function readParent(
           data.grants.userPermissions.adminLabel === true)),
   };
 }
+function canEditBadges(subject: Subject, group: boolean) {
+  const level = subject.maxAccessLevel?.integerValue;
+  return (
+    subject.userPermissions?.edit === true &&
+    (subject.userPermissions.adminAllResources === true ||
+      level === 50 ||
+      (!group && level === 40))
+  );
+}
 export async function readAccess(
   scope: PlanningScope,
-  resource: 'labels' | 'milestones',
+  resource: 'labels' | 'milestones' | 'badges',
   signal: AbortSignal,
 ): Promise<PlanningAccess> {
   const labels = resource === 'labels';
-  const denied = () =>
-    new LocalizedError(labels ? 'resourceLabels.denied' : 'milestones.denied');
-  const changed = () =>
-    new LocalizedError(
-      labels ? 'resourceLabels.changed' : 'milestones.changed',
-    );
+  const prefix = labels ? 'resourceLabels' : resource;
+  const denied = () => new LocalizedError(`${prefix}.denied` as const);
+  const changed = () => new LocalizedError(`${prefix}.changed` as const);
   if (
     !positive(scope.id) ||
     !scope.fullPath ||
@@ -105,7 +117,7 @@ export async function readAccess(
   const key = keyFor(scope, resource);
   const data = await gitlabGraphql<Identity>(
     scope.connection,
-    query(group, labels),
+    query(group, resource),
     !labels || group ? { path } : { path, parent },
     signal,
   );
@@ -126,9 +138,11 @@ export async function readAccess(
   const grants =
     data.grants?.fullPath === path ? data.grants.userPermissions : undefined;
   const create =
-    planner(subject) &&
-    (!labels ||
-      (group ? grants : subject.userPermissions)?.createLabel === true);
+    resource === 'badges'
+      ? canEditBadges(subject, group)
+      : planner(subject) &&
+        (!labels ||
+          (group ? grants : subject.userPermissions)?.createLabel === true);
   return {
     key,
     actor,
@@ -139,6 +153,12 @@ export async function readAccess(
       labels && group
         ? planner(subject) && grants?.adminLabel === true
         : create,
-    parent: readParent(data, parent, !group, labels, changed),
+    parent: readParent(
+      data,
+      parent,
+      !group && resource !== 'badges',
+      labels,
+      changed,
+    ),
   };
 }

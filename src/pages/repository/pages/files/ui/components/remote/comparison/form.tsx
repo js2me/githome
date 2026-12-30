@@ -1,7 +1,11 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { createUniqueId, For, onCleanup, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { ArrowRightArrowLeft, CodeFork } from '@/shared/lib/solid/icons';
+import {
+  ArrowRightArrowLeft,
+  CodeFork,
+  Magnifier,
+} from '@/shared/lib/solid/icons';
 import { ComparisonInput } from '../../../../model/remote/comparison/input';
 import { FilesPageVM } from '../../../../model/vm';
 
@@ -26,20 +30,23 @@ export function ComparisonForm() {
       <fieldset class="grid min-w-0 gap-3" disabled={ops.busy}>
         <Show when={refs.expanded && directory}>
           <div class="repository-compare-search">
-            <input
-              type="search"
-              class="gh-input min-w-0 flex-1"
-              name="fork"
-              placeholder={t('forks.search')}
-              aria-label={t('forks.search')}
-              value={directory?.search}
-              onInput={(event) =>
-                directory?.change('search', event.currentTarget.value)
-              }
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.preventDefault();
-              }}
-            />
+            <label class="repository-compare-search-field">
+              <Magnifier className="size-4" aria-hidden="true" />
+              <input
+                type="search"
+                class="gh-input min-w-0 flex-1"
+                name="fork"
+                placeholder={t('forks.search')}
+                aria-label={t('forks.search')}
+                value={directory?.search}
+                onInput={(event) =>
+                  directory?.change('search', event.currentTarget.value)
+                }
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.preventDefault();
+                }}
+              />
+            </label>
             <Show when={directory?.loading}>
               <span role="status" class="gh-hint">
                 {t('common.loading')}

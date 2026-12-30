@@ -7,7 +7,10 @@ import {
 import { blockHistoryWhile, type Transition } from 'mobx-location-history';
 import { canCreateMergeRequest } from '@/features/manage-merge-request/model/composer/permissions';
 import { repositoryAccess } from '@/shared/api/gitlab/endpoints/repository/commits/access';
-import { refreshRepository } from '@/shared/api/gitlab/queries/repository';
+import {
+  refreshInitialRepository,
+  refreshRepository,
+} from '@/shared/api/gitlab/queries/repository';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type {
   RepositoryBranch,
@@ -82,6 +85,7 @@ export class RepositoryOperations {
   @observable accessor requestSource: string | null = null;
   @observable accessor busy = false;
   @observable accessor dirty = false;
+  @observable accessor readme = false;
   @observable accessor discarding = false;
   @observable accessor writing = false;
   @observableRef accessor error: unknown;
@@ -200,6 +204,7 @@ export class RepositoryOperations {
     this.controller?.abort();
     this.pendingNavigation = undefined;
     this.mode = null;
+    this.readme = false;
     this.requestSource = null;
     this.dirty = false;
     this.discarding = false;
@@ -269,7 +274,7 @@ export class RepositoryOperations {
   }
   @actionBound
   open(
-    mode: RemoteMode,
+    requested: RemoteMode | 'readme',
     target?: RepositoryBranch,
     directory?: string,
     filters?: CommitFilters,
@@ -277,6 +282,8 @@ export class RepositoryOperations {
     if (this.writing || !this.files.connection) return;
     const browser = this.browser;
     this.reset();
+    this.readme = requested === 'readme';
+    const mode = requested === 'readme' ? 'create' : requested;
     this.browser =
       mode === 'branches' ? (browser ?? new BranchBrowser()) : browser;
     this.target = target;
@@ -708,7 +715,8 @@ export class RepositoryOperations {
       } else if (mode === 'queue' || isEditMode(mode)) {
         ({ nextBranch, nextPath } = await this.commitFile(api, mode, data));
       } else return;
-      refreshRepository(api.connection, api.projectId);
+      if (!branchRef) refreshInitialRepository(api.connection, api.projectId);
+      else refreshRepository(api.connection, api.projectId);
       api.signal.throwIfAborted();
       runInAction(() => {
         this.reset();

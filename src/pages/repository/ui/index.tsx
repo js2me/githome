@@ -11,6 +11,8 @@ import {
 } from 'solid-js';
 import { LocalCopies } from '@/features/local-copies/ui';
 import { GitLabEmail } from '@/features/notifications/gitlab-email/ui';
+import { BadgeSummary } from '@/features/resource-management/badges/summary/ui';
+import { TopicSummary } from '@/features/resource-management/topics/summary/ui';
 import { ResourceManagement } from '@/features/resource-management/ui';
 import { ResourceState } from '@/features/resource-management/ui/components/resource-state';
 import { t } from '@/shared/lib/i18n';
@@ -216,6 +218,20 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                           {model.project.description}
                         </p>
                       )}
+                      <TopicSummary topics={model.project?.topics} />
+                      <Show when={model.project} keyed>
+                        {(project) =>
+                          !project.archived &&
+                          !project.marked_for_deletion_at &&
+                          !project.marked_for_deletion_on && (
+                            <BadgeSummary
+                              kind="projects"
+                              id={project.id}
+                              fullPath={project.path_with_namespace}
+                            />
+                          )
+                        }
+                      </Show>
                     </div>
                   </div>
                   <div

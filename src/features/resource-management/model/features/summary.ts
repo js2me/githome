@@ -3,6 +3,11 @@ import type {
   Fields,
   Resource,
 } from '@/shared/api/gitlab/endpoints/projects/management';
+import {
+  addedTopics,
+  knownTopics,
+  sameTopics,
+} from '@/shared/api/gitlab/endpoints/projects/topics/names';
 import { t } from '@/shared/lib/i18n';
 import {
   accessChecks,
@@ -18,6 +23,7 @@ const toggles = [
   ...automationChecks,
 ] as const;
 const policyKeys = new Set([
+  'topics',
   'path',
   'visibility',
   'default_branch',
@@ -122,10 +128,15 @@ export function summarizeChanges(
     hints.push(t('management.forkPipelinesRisk'));
   if (fields.protect_merge_request_pipelines === true)
     hints.push(t('management.protectedPipelinesRisk'));
+  add('topics', t('management.topics'));
+  if (
+    knownTopics(fields.topics) &&
+    addedTopics(resource.topics ?? [], fields.topics).length
+  )
+    hints.push(t('projectTopics.public'));
   if (!rows.length) return;
   add('name', t('group.name'));
   add('description', t('group.description'));
-  add('topics', t('management.topics'));
   for (const key of templates) add(key, t(`management.${key}`));
 }
 
@@ -140,6 +151,7 @@ export function unconfirmedSettings(saved: Resource, fields: Fields): Fields {
       )
         return true;
       const current = saved[key as keyof Resource];
+      if (key === 'topics') return !sameTopics(current, value);
       if (
         (key === 'default_branch' || key === 'ci_config_path') &&
         value === '' &&

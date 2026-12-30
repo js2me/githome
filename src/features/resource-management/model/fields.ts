@@ -16,6 +16,11 @@ import type {
   Operation,
   Resource,
 } from '@/shared/api/gitlab/endpoints/projects/management';
+import {
+  sameTopics,
+  topicNames,
+  verifyTopics,
+} from '@/shared/api/gitlab/endpoints/projects/topics/names';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { changedAccess } from './features/access';
 import {
@@ -63,6 +68,18 @@ function forkOptions(form: FormData): Fields {
   };
 }
 
+function selectedTopics(form: FormData, original: string[] = []) {
+  const values = [
+    String(form.get('topicValues') ?? ''),
+    String(form.get('topics') ?? ''),
+  ];
+  if (values.some((value) => /[\r\n\0]/.test(value)))
+    throw new LocalizedError('projectTopics.invalid');
+  const names = topicNames(...values);
+  verifyTopics(names, original);
+  return names;
+}
+
 export function buildFields(
   action: Operation,
   resource: Resource | undefined,
@@ -92,8 +109,11 @@ export function buildFields(
   if (action !== 'edit') {
     if (target)
       fields[action === 'createGroup' ? 'parent_id' : 'namespace_id'] = target;
-    if (action === 'createProject')
+    if (action === 'createProject') {
       fields.initialize_with_readme = form.has('readme');
+      const topics = selectedTopics(form);
+      if (topics.length) fields.topics = topics;
+    }
     if (action === 'fork') Object.assign(fields, forkOptions(form));
   }
   if (
@@ -157,11 +177,10 @@ function changedFields(
     changedAccess(resource, form, fields.visibility as GitLabVisibility),
     changedGroupSettings(resource, form),
   );
-  if (form.has('topics'))
-    fields.topics = value('topics')
-      .split(',')
-      .map((v) => v.trim())
-      .filter(Boolean);
+  if (resource.kind === 'projects' && form.has('topics')) {
+    const names = selectedTopics(form, resource.topics);
+    if (!sameTopics(resource.topics, names)) fields.topics = names;
+  }
   readChecks(resource, fields, form);
   for (const key of ['ci_config_path', ...templates] as const) {
     if (!form.has(key)) continue;

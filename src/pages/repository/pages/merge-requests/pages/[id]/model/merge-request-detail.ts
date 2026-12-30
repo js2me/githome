@@ -46,6 +46,7 @@ import { MrCommits } from './changes/mr-commits';
 import type { DiscussionScrollTarget } from './changes/reviewed-files/discussion-cursor';
 import { MrCodexChat } from './chat/mr-codex-chat';
 import { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs';
+import { FollowUpActions } from './discussions/follow-up/actions';
 import {
   captureDecision,
   type DecisionKind,
@@ -136,6 +137,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     this.unmountSignal,
   );
   readonly suggestions = new MergeRequestSuggestions(this);
+  readonly followUp = new FollowUpActions(this);
   readonly comparisonPicker = new ComparePushes(this);
   readonly patches = new PatchDownload(() => {
     const info = this.parentViewModel.mrInfo;

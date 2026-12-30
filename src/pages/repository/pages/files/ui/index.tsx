@@ -21,6 +21,7 @@ import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { FilesPageVM } from '../model/vm';
 import { BranchPicker } from './components/branch-picker';
 import { CommitPicker } from './components/commit-picker';
+import { EmptyRepository } from './components/empty-repository';
 import { FileTree } from './components/file-tree/file-tree';
 import { FileViewer } from './components/file-viewer';
 import { RemoteDialog } from './components/remote/dialog';
@@ -28,6 +29,8 @@ import './files-page.css';
 export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
   const empty = () =>
     model.provider === 'gitlab' &&
+    model.project?.empty_repo !== false &&
+    !!model.project &&
     model.branchesQuery.data?.length === 0 &&
     !model.branchesStatus &&
     !model.ref;
@@ -98,14 +101,14 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
                 </span>
               </button>
             )}
-            {ops.writableProject && (
+            {ops.writableProject && !empty() && (
               <Select
                 className="repository-create"
                 triggerClassName="gh-btn gh-btn-primary"
                 menuLabel={t('files.new')}
                 menuIcon={<Plus />}
                 options={[
-                  ...(ops.canWrite || empty()
+                  ...(ops.canWrite
                     ? [
                         {
                           id: 'create',
@@ -150,10 +153,10 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
                       ]
                     : []),
                 ]}
-                disabled={!model.ref && !empty()}
+                disabled={!model.ref}
               />
             )}
-            {!!model.project && !ops.writableProject && (
+            {!!model.project && !ops.writableProject && !empty() && (
               <span class="gh-hint">{t('files.readOnly')}</span>
             )}
           </div>
@@ -183,14 +186,19 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
             <FileViewer />
           </div>
         </div>
+      ) : empty() ? (
+        <EmptyRepository />
       ) : (
-        <StatusMessage error={model.repositoryStatus?.error}>
-          {empty()
-            ? t(ops.writableProject ? 'files.empty' : 'files.emptyReadOnly')
-            : (model.repositoryStatus?.message ??
-              (model.project || model.projectPath
+        <StatusMessage
+          error={model.repositoryStatus?.error || model.branchesStatus?.error}
+        >
+          {model.repositoryStatus?.message ??
+            model.branchesStatus?.message ??
+            (model.project && model.branchesQuery.data?.length === 0
+              ? t('initial.noBranches')
+              : model.project || model.projectPath
                 ? t('files.loadingBranch')
-                : t('files.loadingRepository')))}
+                : t('files.loadingRepository'))}
         </StatusMessage>
       )}
     </section>

@@ -1,6 +1,11 @@
 import { actionBound, computed } from '@xmob/core';
 import { GitlabProjectInfo } from '@/entities/gitlab-projects/model/gitlab-project-info';
 import type { Workspace } from '@/features/workspace-navigation/model/workspace';
+import {
+  knownTopics,
+  topicFilter,
+  topicKey,
+} from '@/shared/api/gitlab/endpoints/projects/topics/names';
 import { createConnectionUserIdQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import {
   createAccountProjectCountQuery,
@@ -27,6 +32,17 @@ export interface GitlabProjectsListParams {
 export class GitlabProjectsList {
   readonly filter;
   private readonly searchQuery;
+  @computed get topics() {
+    const provider =
+      this.params.globals.stores.settings.activeConnection?.provider;
+    return this.filter.active && (!provider || provider === 'gitlab')
+      ? topicFilter(this.params.globals.query.data.projectTopic)
+      : [];
+  }
+
+  @actionBound setTopics(names: string[]) {
+    this.filter.apply({ projectTopic: names.join(',') || null });
+  }
   @computed get activeTab(): ProjectListTab {
     return (
       PROJECT_LIST_TABS.find(
@@ -65,6 +81,7 @@ export class GitlabProjectsList {
               : {
                   tab: id,
                   perPage: 1,
+                  topic: this.topics.join(','),
                   userId: this.currentUserQuery.data,
                 },
         }),
@@ -74,6 +91,7 @@ export class GitlabProjectsList {
     const scope = () => ({
       tab: this.activeTab,
       perPage: PROJECTS_PER_PAGE,
+      topic: this.topics.join(','),
       userId: this.currentUserQuery.data,
     });
     this.projectsQuery = createAccountProjectsQuery({
@@ -104,12 +122,16 @@ export class GitlabProjectsList {
   }
 
   getTabCount(id: ProjectListTab) {
+    if (this.topics.length && id === 'contributed') return;
     return this.countQueries[id].data?.total;
   }
 
   @computed
   get projects(): GitlabProjectInfo[] {
     const items = new Map<number, GitlabProjectInfo>();
+    // contributed_projects does not accept topic filters.
+    const selected =
+      this.activeTab === 'contributed' ? this.topics.map(topicKey) : [];
     const pages = this.projectsQuery.data?.pages ?? [];
     // Keep immediate local matches while fetching further matches from GitLab.
     const matches =
@@ -118,6 +140,12 @@ export class GitlabProjectsList {
         : [];
     for (const page of [...pages, ...matches]) {
       for (const data of page.items) {
+        if (selected.length) {
+          const topics = knownTopics(data.topics)
+            ? data.topics.map(topicKey)
+            : [];
+          if (!selected.every((topic) => topics.includes(topic))) continue;
+        }
         if (this.activeTab === 'inactive' || visibleProject(data))
           items.set(data.id, new GitlabProjectInfo(data));
       }

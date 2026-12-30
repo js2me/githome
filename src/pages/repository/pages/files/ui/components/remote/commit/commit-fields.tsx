@@ -1,5 +1,6 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { createSignal, Show } from 'solid-js';
+import { firstBranch } from '@/shared/api/gitlab/endpoints/repository/initial/commit';
 import { t } from '@/shared/lib/i18n';
 import { CodeFork } from '@/shared/lib/solid/icons';
 import { FilesPageVM } from '../../../../model/vm';
@@ -17,7 +18,11 @@ export const CommitFields = () => {
     locked() || Boolean(queue && queue.branch !== branch),
   );
   const [draft, setDraft] = createSignal(
-    queue && queue.branch !== branch ? queue.branch : branch ? '' : 'main',
+    queue && queue.branch !== branch
+      ? queue.branch
+      : branch
+        ? ''
+        : firstBranch(model.project),
   );
   const changeTarget = (next: boolean) => {
     setCreate(next);
@@ -34,14 +39,16 @@ export const CommitFields = () => {
           placeholder={t('files.messageHint')}
           rows={2}
           required
-          value={queue?.message ?? ''}
+          value={queue?.message ?? (!branch ? t('initial.message') : '')}
           onInput={(e) => queue?.setMessage(e.currentTarget.value)}
         />
       </label>
       <div class="gh-field">
         <Show
           when={branch && !locked()}
-          fallback={<span>{t('files.newBranch')}</span>}
+          fallback={
+            <span>{t(branch ? 'files.newBranch' : 'initial.branch')}</span>
+          }
         >
           <span>{t('files.commitTarget')}</span>
           <div class="repository-commit-target">

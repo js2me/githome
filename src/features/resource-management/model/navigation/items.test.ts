@@ -26,6 +26,24 @@ function available(
   ];
 }
 afterEach(() => setLanguage('en'));
+it('finds SSH deploy keys only for an active project with verified administration rights', () => {
+  setLanguage('ru');
+  expect(searchItems('deploy keys', available())[0]).toMatchObject({
+    id: 'deployKeys',
+    target: '[data-deploy-keys]',
+  });
+  expect(searchItems('ключи', available())[0]?.id).toBe('deployKeys');
+  for (const entries of [
+    available(resource, {}),
+    available(resource, { edit: false }),
+    available({ ...resource, kind: 'groups' }),
+    available({ ...resource, archived: true }),
+    available({ ...resource, pending: true }),
+    available(resource, { edit: true, parentDeletion: true }),
+  ]) {
+    expect(entries.map(({ id }) => id)).not.toContain('deployKeys');
+  }
+});
 it('shows personal label subscriptions to group viewers without any settings actions', () => {
   const viewer = {
     edit: false,
@@ -34,9 +52,15 @@ it('shows personal label subscriptions to group viewers without any settings act
     createGroup: false,
     createProject: false,
     transfer: false,
-    labels: true,
+    planning: true,
   };
   const group = { ...resource, kind: 'groups' } as const;
+  for (const id of ['milestones', 'badges']) {
+    expect(searchItems(id, available(group, viewer))[0]).toMatchObject({
+      section: 'actions',
+      target: `[data-manage-${id}]`,
+    });
+  }
   expect(searchItems('labels', available(group, viewer))[0]).toMatchObject({
     section: 'actions',
     target: '[data-manage-labels]',

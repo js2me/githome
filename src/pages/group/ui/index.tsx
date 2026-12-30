@@ -1,6 +1,7 @@
 import { withViewModel } from 'mobx-view-model-solid';
 import { createSignal, Show } from 'solid-js';
 import { GitLabEmail } from '@/features/notifications/gitlab-email/ui';
+import { BadgeSummary } from '@/features/resource-management/badges/summary/ui';
 import { ResourceManagement } from '@/features/resource-management/ui';
 import { ResourceState } from '@/features/resource-management/ui/components/resource-state';
 import { TeamPanel } from '@/pages/repository/pages/team/ui/components/team-panel';
@@ -63,6 +64,22 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
                 {model.overview?.data.group.description}
               </p>
             )}
+            <Show
+              when={!model.overview?.data?.access?.parentDeletion && group()}
+              keyed
+            >
+              {(resource) =>
+                !resource.archived &&
+                !resource.marked_for_deletion_at &&
+                !resource.marked_for_deletion_on && (
+                  <BadgeSummary
+                    kind="groups"
+                    id={resource.id}
+                    fullPath={resource.full_path}
+                  />
+                )
+              }
+            </Show>
           </div>
           {groupId() && (
             <div class="group-workspace-actions flex flex-wrap items-center gap-1.5">

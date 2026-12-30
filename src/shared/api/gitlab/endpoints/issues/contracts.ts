@@ -60,6 +60,7 @@ export interface IssueFields {
 }
 
 export interface IssueFilters {
+  issue_type?: IssueType;
   state: IssueState | 'all';
   'not[labels]'?: string;
   search?: string;

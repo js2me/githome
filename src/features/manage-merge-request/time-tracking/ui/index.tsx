@@ -109,13 +109,6 @@ export const TimeTracking = withPropsViewModel(TimeTrackingVM, (props) => {
           event.preventDefault();
           close();
         }}
-        onClose={(event) => {
-          // Chromium can dispatch a non-cancelable cancel on repeated Escape.
-          // Only leaving the report unmounts the dialog. An editor or pending
-          // confirmation must remain visible until the user decides.
-          const dialog = event.currentTarget;
-          if (dialog.isConnected && !dialog.open) dialog.showModal();
-        }}
       >
         <header class="gh-dialog-head">
           <div class="min-w-0">

@@ -11,6 +11,7 @@ import { FilesPageVM } from '../../model/vm';
 import { FileActions } from './file-actions';
 import { FileFind } from './file-find';
 import { FileLink } from './file-link';
+import { StaticPreview } from './previews/preview';
 import { LfsFile } from './source-review/lfs-file';
 import { SourceReview } from './source-review/source-review';
 import { SourceThreads } from './source-review/source-threads';
@@ -21,7 +22,7 @@ export const FileViewer = () => {
     model.mrComments?.enabled ||
     model.linkedLineRange ||
     Boolean(model.mrComments?.threads?.byLine.size);
-  const showSource = () => forceSource() || model.showMarkdownSource;
+  const showSource = () => forceSource() || model.showFileSource;
   const selection = () => {
     const lines = model.selectedLines;
     if (!lines) return;
@@ -108,13 +109,13 @@ export const FileViewer = () => {
                       !model.isFileContentLoading && model.fileContent !== null
                     }
                     target={model.treeModel.fileSearchTarget}
-                    isMarkdown={model.isMarkdownFile && !showSource()}
+                    isMarkdown={!!model.previewKind && !showSource()}
                   />
                 </Show>
               )}
               <FileActions
                 canToggleSource={
-                  model.isMarkdownFile && !model.lfsFile && !forceSource()
+                  !!model.previewKind && !model.lfsFile && !forceSource()
                 }
               />
             </>
@@ -159,6 +160,25 @@ export const FileViewer = () => {
                 />
               )}
 
+            <Show
+              when={
+                !model.isFileContentLoading &&
+                model.fileContent !== null &&
+                !model.lfsFile &&
+                !showSource() &&
+                model.previewKind !== 'markdown' &&
+                model.previewKind
+              }
+              keyed
+            >
+              {(kind) => (
+                <StaticPreview
+                  kind={kind}
+                  name={path()}
+                  text={model.fileContent ?? ''}
+                />
+              )}
+            </Show>
             {model.imageUrl &&
               !model.isFileContentLoading &&
               model.isImageFile && (
@@ -175,7 +195,7 @@ export const FileViewer = () => {
               !model.lfsFile &&
               !model.isFileContentLoading &&
               !model.isImageFile &&
-              (!model.isMarkdownFile || showSource()) && <SourceReview />}
+              (!model.previewKind || showSource()) && <SourceReview />}
           </div>
           <Show
             when={

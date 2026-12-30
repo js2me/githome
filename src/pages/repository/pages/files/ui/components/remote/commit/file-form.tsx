@@ -1,5 +1,6 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { createSignal, Show } from 'solid-js';
+import { readmeHeading } from '@/shared/api/gitlab/endpoints/repository/initial/commit';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { displayGitPath } from '@/shared/lib/repository-files/path/display';
@@ -21,7 +22,9 @@ export const FileForm = (props: { mode: EditMode }) => {
   const upload = mode === 'upload' || mode === 'replace';
   const selected = model.selectedFilePath ?? '';
   const directory = selected.slice(0, selected.lastIndexOf('/') + 1);
-  const [path, setPath] = createSignal(creating ? directory : selected);
+  const [path, setPath] = createSignal(
+    ops.readme ? 'README.md' : creating ? directory : selected,
+  );
   const [uploads, setUploads] = createSignal(0);
   const [changed, setChanged] = createSignal(mode !== 'edit');
   const multiple = () => uploads() > 1;
@@ -100,6 +103,9 @@ export const FileForm = (props: { mode: EditMode }) => {
           )}
           {(mode === 'edit' || mode === 'create') && (
             <Editor
+              initialContent={
+                ops.readme ? readmeHeading(model.project) : undefined
+              }
               creatingPath={mode === 'create' ? path() : undefined}
               onChange={mode === 'edit' ? setChanged : undefined}
             />

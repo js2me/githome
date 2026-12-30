@@ -1,6 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { For, Show, splitProps } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { DiscussionActionsMenu } from '@/shared/ui/discussion-actions/ui';
 import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button/ui';
 import { DiffThreadVM } from '../../../../model/discussion-rows';
 import { CollapsedThreadAvatar } from './collapsed-thread-avatar';
@@ -105,6 +106,10 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, (props) => {
                           }
                         />
                       )}
+                    <DiscussionActionsMenu
+                      discussionId={props.thread.discussionId}
+                      rootId={firstNote().id}
+                    />
                   </div>
                 </Show>
               </div>

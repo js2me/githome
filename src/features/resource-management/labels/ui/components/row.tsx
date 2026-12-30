@@ -36,10 +36,10 @@ export function LabelRow(props: { item: Label }) {
       ? t(project() ? 'resourceLabels.project' : 'resourceLabels.group')
       : t('resourceLabels.source');
   return (
-    <article class="label-row" data-label-id={item.id} aria-label={item.name}>
-      <div class="label-summary">
+    <article class="plan-row" data-label-id={item.id} aria-label={item.name}>
+      <div class="plan-summary">
         <button
-          class="label-toggle"
+          class="plan-toggle"
           type="button"
           data-label-details
           aria-label={`${t('resourceLabels.details')} · ${item.name}`}
@@ -60,7 +60,7 @@ export function LabelRow(props: { item: Label }) {
             <span class="label-chip" style={preview(item.color)}>
               <bdi>{item.name}</bdi>
             </span>
-            <span class="label-info gh-hint">
+            <span class="plan-info gh-hint">
               <span>{meta()}</span>
               {item.archived && <strong>{t('resourceLabels.archived')}</strong>}
               {item.priority !== null && (
@@ -122,7 +122,7 @@ export function LabelRow(props: { item: Label }) {
           </Show>
         </div>
       </div>
-      <div id={id} hidden={!expanded()} class="label-detail">
+      <div id={id} hidden={!expanded()} class="plan-detail">
         <Show when={expanded()}>
           {item.description && (
             <p class="whitespace-pre-wrap">
@@ -152,7 +152,7 @@ export function LabelRow(props: { item: Label }) {
               )}
             </Show>
           </Show>
-          <div class="label-options">
+          <div class="plan-options">
             <Show when={model.subscribable(item)}>
               <button
                 type="button"

@@ -1,9 +1,11 @@
 import { withViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
+import { DiscussionActions } from '@/shared/ui/discussion-actions/model/context';
 import { SuggestionActions } from '@/shared/ui/review-suggestion-link/model/context';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MergeRequestDetailVM } from '../../model/merge-request-detail';
 import { PushComparisonDialog } from './changes/push-comparison-dialog';
+import { DiscussionIssueDialog } from './discussions/follow-up/dialog';
 import { ReviewDraftDialog } from './draft-review/dialog';
 import { MrOverviewWorkspace } from './overview/workspace/mr-overview-workspace';
 import { SuggestionDialog } from './suggestions/dialog';
@@ -14,9 +16,12 @@ export const MergeRequestDetail = withViewModel(
     return (
       <>
         <SuggestionActions.Provider value={model.suggestions.noteAction}>
-          <MrOverviewWorkspace />
-          <PushComparisonDialog />
+          <DiscussionActions.Provider value={model.followUp.menu}>
+            <MrOverviewWorkspace />
+            <PushComparisonDialog />
+          </DiscussionActions.Provider>
         </SuggestionActions.Provider>
+        {model.followUp.selected && <DiscussionIssueDialog />}
         {model.suggestions.openedFor !== undefined && <SuggestionDialog />}
         {draftReview.opened && <ReviewDraftDialog />}
         {draftReview.justAdded && !draftReview.opened && (

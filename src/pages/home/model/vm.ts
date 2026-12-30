@@ -187,6 +187,7 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
       !this.gitlabProjectsList.isInitialLoading &&
       !this.gitlabProjectsList.errorMessage &&
       !this.gitlabProjectsList.filter.text.trim() &&
+      !this.gitlabProjectsList.topics.length &&
       !this.gitlabProjectsList.hasNextPage &&
       this.gitlabProjectsList.projects.length === 0
     );

@@ -85,6 +85,7 @@
     "electron-updater": "^6.8.11",
     "gologen": "0.0.1",
     "i18next": "^27.2.9",
+    "js-yaml": "4.2.0",
     "marked": "^18.3.0",
     "mermaid": "^12.4.1",
     "mobx-location-history": "^9.5.1",

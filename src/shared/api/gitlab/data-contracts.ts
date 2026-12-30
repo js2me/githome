@@ -9,6 +9,9 @@ import type {
 export type GitLabVisibility = 'private' | 'internal' | 'public';
 
 export interface GitLabProjectDC {
+  topics?: string[];
+  issue_branch_template?: string | null;
+  empty_repo?: boolean;
   lfs_enabled?: boolean;
   archived?: boolean;
   marked_for_deletion_on?: string | null;

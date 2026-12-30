@@ -1,4 +1,5 @@
-import { withPropsViewModel } from 'mobx-view-model-solid';
+import { useViewModel, withPropsViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
 import {
   addIssueTodo,
   deleteIssue,
@@ -6,11 +7,15 @@ import {
   updateIssue,
 } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { t } from '@/shared/lib/i18n';
+import { CodeFork } from '@/shared/lib/solid/icons';
 import { IssueActionsVM } from '../../../model/detail/issue-actions';
+import { IssueDetailVM } from '../../../model/detail/issue-detail';
 import { IssueError } from '../issue-error';
+import { IssueBranch } from './issue-branch';
 import { IssueTransferForm } from './issue-transfer-form';
 export const IssueActions = withPropsViewModel(IssueActionsVM, (props) => {
   const model = props.model;
+  const detail = useViewModel(IssueDetailVM);
   const canEdit = () => props.issue.user?.can_edit !== false;
   const blocked = () => props.editing || model.action.pending;
   return (
@@ -49,6 +54,27 @@ export const IssueActions = withPropsViewModel(IssueActionsVM, (props) => {
             </button>
           </>
         )}
+        <Show when={model.branchProject}>
+          <button
+            type="button"
+            class="gh-btn"
+            disabled={blocked()}
+            data-issue-branch
+            onClick={() => model.setBranching(true)}
+          >
+            <CodeFork aria-hidden="true" />
+            {t('files.createBranch')}
+          </button>
+          <Show when={model.branching}>
+            <IssueBranch
+              scope={props.scope}
+              issue={props.issue}
+              project={model.branchProject!}
+              username={detail.viewer.data?.username}
+              onClose={() => model.setBranching(false)}
+            />
+          </Show>
+        </Show>
         {props.issue.subscribed !== undefined && (
           <button
             type="button"

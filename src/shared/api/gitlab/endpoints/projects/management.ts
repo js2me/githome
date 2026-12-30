@@ -24,6 +24,7 @@ import {
   type ManagementAccess,
   mayPurge,
 } from './management-access';
+import { verifyTopics } from './topics/names';
 
 export type ResourceKind = 'projects' | 'groups';
 export type Resource = ProjectFeatureAccess &
@@ -181,6 +182,10 @@ async function createResource(
   destination: Destination | 'top' | undefined,
   signal: AbortSignal,
 ) {
+  if ('topics' in fields) {
+    if (kind !== 'projects') throw new LocalizedError('projectTopics.invalid');
+    verifyTopics(fields.topics);
+  }
   if (
     destination === 'top' ||
     (kind === 'groups' && requiresParent(connection) && !destination)

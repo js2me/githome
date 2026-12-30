@@ -11,4 +11,5 @@ export const sortRepositoryTreeItems = (
     return left.name.localeCompare(right.name);
   });
 
-export const isMarkdownPath = (path: string) => /\.(md|markdown)$/i.test(path);
+export const isMarkdownPath = (path: string) =>
+  /\.(md|markdown|mdown|mkd|mkdn|rmd)$/i.test(path);

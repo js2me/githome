@@ -4,6 +4,8 @@ import {
   observableRef,
   runInAction,
 } from '@xmob/core';
+import type { GitLabCommitDC } from '@/shared/api/gitlab/data-contracts';
+import { commitInitial } from '@/shared/api/gitlab/endpoints/repository/initial/commit';
 import { restoreEndings } from '@/shared/lib/diff/restore-endings';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { type EditMode, encodeUpload, fileAction } from './edit';
@@ -120,12 +122,19 @@ export class CommitQueue {
     const actions = this.actions;
     this.sending = true;
     try {
-      const result = await api.commit(
-        branch,
-        message,
-        actions,
-        this.base && branch !== this.base ? this.base : undefined,
-      );
+      let result: GitLabCommitDC;
+      if (this.base === null) {
+        if (!actions.every((item) => item.action === 'create'))
+          throw new LocalizedError('initial.changed');
+        result = await commitInitial(api, branch, message, actions);
+      } else {
+        result = await api.commit(
+          branch,
+          message,
+          actions,
+          branch !== this.base ? this.base : undefined,
+        );
+      }
       if (!result?.id)
         throw new LocalizedError('common.couldNotCompleteTheAction');
       const last = actions.at(-1);

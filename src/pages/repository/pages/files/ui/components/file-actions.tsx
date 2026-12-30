@@ -1,7 +1,7 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { type JSX, Show } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import { Copy, Pencil } from '@/shared/lib/solid/icons';
+import { Code, Copy, Eye, Pencil } from '@/shared/lib/solid/icons';
 import { CopyContentIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-content-icon';
 import { CopyNameIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-name-icon';
 import { CopyPathIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-path-icon';
@@ -55,6 +55,24 @@ export const FileActions = (props: { canToggleSource: boolean }) => {
       keyed
     >
       <FileRequests />
+      <Show when={props.canToggleSource && fileContent() !== null}>
+        <button
+          type="button"
+          title={model.fileViewAction}
+          aria-label={model.fileViewAction}
+          class="gh-btn gh-btn-sm gh-btn-quiet repository-header-action repository-preview-toggle"
+          onClick={model.toggleFileSource}
+        >
+          {model.showFileSource ? (
+            <Eye aria-hidden="true" />
+          ) : (
+            <Code aria-hidden="true" />
+          )}
+          <span class="repository-action-label">
+            {t(model.showFileSource ? 'preview.view' : 'preview.source')}
+          </span>
+        </button>
+      </Show>
       <Select
         className="repository-file-select"
         menuLabel={t('files.copy')}

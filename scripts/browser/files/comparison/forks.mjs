@@ -136,6 +136,12 @@ try{
   await fits(to);
   await page.$eval('.repository-compare-form',el=>el.scrollIntoView());
   await screen('compare-forks-mobile');
+  await click(submit+':enabled');
+  await page.waitForFunction(()=>document.activeElement?.matches('[data-compare-modify]'));
+  await fits('.repository-compare-return');
+  await screen('compare-forks-mobile-results');
+  await click('[data-compare-modify]');
+  assert.equal(await page.evaluate(()=>document.activeElement?.name),'from');
   deny=true;
   await fill('[name=fork]','deny');
   await visible('.repository-compare-search [role=alert]');

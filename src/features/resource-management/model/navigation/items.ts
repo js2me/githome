@@ -5,8 +5,10 @@ import {
   type Choice,
   type Section,
   sectionFor,
-  showLabels,
+  showDeployKeys,
+  showPlanning,
   showPushRules,
+  showWebhooks,
 } from '../sections';
 
 export const groups = {
@@ -78,14 +80,17 @@ export function actionItems(
     });
   }
   if (sections.includes('actions')) {
-    if (showLabels(resource, access))
-      items.push({
-        section: 'actions',
-        id: 'labels',
-        label: t('resourceLabels.title'),
-        keywords: t('resourceLabels.entry'),
-        target: '[data-manage-labels]',
-      });
+    if (showPlanning(resource, access))
+      for (const id of ['labels', 'milestones', 'badges'] as const) {
+        const prefix = id === 'labels' ? 'resourceLabels' : id;
+        items.push({
+          section: 'actions',
+          id,
+          label: t(`${prefix}.title`),
+          keywords: t(`${prefix}.entry`),
+          target: `[data-manage-${id}]`,
+        });
+      }
     if (showPushRules(resource, access))
       items.push({
         section: 'actions',
@@ -94,6 +99,14 @@ export function actionItems(
         keywords: t('pushRules.entry'),
         target: '[data-push-rules]',
       });
+    if (showDeployKeys(resource, access))
+      items.push({
+        section: 'actions',
+        id: 'deployKeys',
+        label: t('deployKeys.title'),
+        keywords: `deploy keys SSH ${t('deployKeys.entry')}`,
+        target: '[data-deploy-keys]',
+      });
     if (resource.kind === 'projects')
       items.push({
         section: 'actions',
@@ -101,6 +114,14 @@ export function actionItems(
         label: t('forks.title'),
         keywords: t('forks.entry'),
         target: '[data-forks]',
+      });
+    if (showWebhooks(resource, access))
+      items.push({
+        section: 'actions',
+        id: 'webhooks',
+        label: t('hooks.title'),
+        keywords: t('hooks.entry'),
+        target: '[data-webhooks]',
       });
   }
   return items;

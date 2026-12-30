@@ -19,6 +19,19 @@ function draft() {
   return form;
 }
 describe('GitLab resource fields', () => {
+  it('saves issue branch template variables verbatim and allows resetting the pattern', () => {
+    const form = draft();
+    const key = 'issue_branch_template';
+    const template = '%{id}-%{branch_creator}/%{title}';
+    form.set(key, template);
+    expect(buildFields('edit', { ...project, [key]: null }, form)).toEqual({
+      [key]: template,
+    });
+    form.set(key, '');
+    expect(buildFields('edit', { ...project, [key]: template }, form)).toEqual({
+      [key]: '',
+    });
+  });
   it('uses distinct target keys for projects, subgroups and transfers', () => {
     const form = draft();
     form.set('target', '19');

@@ -1,0 +1,73 @@
+.repository-static-markdown {
+  min-width: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.repository-static-markdown :is(p, ul, ol, blockquote, pre, table, hr) {
+  margin-block: .75em;
+}
+.repository-static-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.2em .5em;
+  font-weight: 650;
+  line-height: 1.25;
+  break-after: avoid;
+}
+.repository-static-markdown h1 { font-size: 1.8em; }
+.repository-static-markdown h2 { font-size: 1.45em; }
+.repository-static-markdown h3 { font-size: 1.2em; }
+.repository-static-markdown :is(h1, h2) {
+  padding-bottom: .3em;
+  border-bottom: 1px solid #adb6c1;
+}
+.repository-static-markdown > :first-child { margin-top: 0; }
+.repository-static-markdown > :last-child { margin-bottom: 0; }
+.repository-static-markdown ul { list-style: disc; }
+.repository-static-markdown ol { list-style: decimal; }
+.repository-static-markdown :is(ul, ol) { padding-inline-start: 1.5em; }
+.repository-static-markdown blockquote {
+  padding-inline-start: 1em;
+  border-inline-start: 3px solid #adb6c1;
+}
+.repository-static-markdown pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  padding: .8em;
+  font-size: .9em;
+  border: 1px solid #adb6c1;
+  border-radius: 6px;
+}
+.repository-static-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: .9em;
+}
+.repository-static-markdown :is(td, th) {
+  padding: .35em .6em;
+  vertical-align: top;
+  border: 1px solid #adb6c1;
+}
+.repository-static-markdown tr { break-inside: avoid; }
+.repository-print { display: none; }
+@media print {
+  html:has(body > .repository-print),
+  body:has(> .repository-print) {
+    display: block !important;
+    overflow: visible !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color-scheme: light !important;
+    background: white !important;
+  }
+  body:has(> .repository-print) > :not(.repository-print) { display: none !important; }
+  body > .repository-print {
+    display: block;
+    background: white;
+    color: #1f2329;
+    font: 11pt/1.5 system-ui, sans-serif;
+  }
+}

@@ -2,8 +2,10 @@ import { useViewModel } from 'mobx-view-model-solid';
 import { createSignal, Show } from 'solid-js';
 import type { GitLabVisibility } from '@/shared/api/gitlab/data-contracts';
 import type { Operation } from '@/shared/api/gitlab/endpoints/projects/management';
+import { knownTopics } from '@/shared/api/gitlab/endpoints/projects/topics/names';
 import { t } from '@/shared/lib/i18n';
 import { ResourceVM } from '../../../model/vm';
+import { ProjectTopics } from '../../../topics/ui';
 import { DestinationPicker } from './destination';
 import { NamePath } from './name-path';
 
@@ -120,15 +122,15 @@ export function ResourceFields(props: { action: Operation }) {
             </label>
           </div>
         )}
-        {action === 'edit' && initial?.topics && (
-          <label class="gh-field">
-            {t('management.topics')}
-            <input
-              name="topics"
-              class="gh-input"
-              value={initial.topics.join(', ')}
-            />
-          </label>
+        {(action === 'createProject' ||
+          (action === 'edit' &&
+            !group &&
+            model.access.edit === true &&
+            knownTopics(initial?.topics))) && (
+          <ProjectTopics
+            connection={model.payload.connection}
+            initial={initial?.topics ?? []}
+          />
         )}
       </Show>
     </>

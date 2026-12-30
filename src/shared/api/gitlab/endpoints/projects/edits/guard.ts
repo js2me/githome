@@ -7,6 +7,7 @@ import {
   getManagementAccess,
   type ManagementAccess,
 } from '../management-access';
+import { knownTopics, verifyTopics } from '../topics/names';
 import { dependentFeatures, featureField } from './features';
 import { verifyChoices } from './options';
 import { addPipelineDependencies, checkPipelineChanges } from './pipelines';
@@ -22,6 +23,11 @@ export async function verifyEdit(
   // Only inspect values used by this write. Changes on unrelated settings
   // need not invalidate an otherwise safe partial update.
   const checked = new Set(Object.keys(fields));
+  if (checked.has('topics')) {
+    if (original.kind !== 'projects' || !knownTopics(original.topics))
+      throw new LocalizedError('projectTopics.invalid');
+    verifyTopics(fields.topics, original.topics);
+  }
   verifyChoices(original, fields);
   const pipelineEdit = checkPipelineChanges(original, fields);
   addPipelineDependencies(fields, checked);
@@ -66,7 +72,7 @@ export async function verifyEdit(
   if (
     blockedByDeletion(access) ||
     lost('edit') ||
-    (pipelineEdit && access.edit !== true) ||
+    ((pipelineEdit || checked.has('topics')) && access.edit !== true) ||
     ('path' in fields && lost('rename')) ||
     ('visibility' in fields && lost('visibility'))
   ) {

@@ -20,6 +20,7 @@ export interface ComparisonProjects {
   to: ProjectRef;
 }
 export type FileComparison = Comparison & {
+  revisions: { from: string; to: string };
   projects?: ComparisonProjects;
   patch?: {
     from: string;
@@ -142,6 +143,7 @@ export async function compareFiles(
   signal.throwIfAborted();
   return {
     ...result,
+    revisions: { from, to },
     projects,
     ...revisionFiles(connection, headId, signal, baseRef, headRef, baseId),
     openFileHref: (change) =>

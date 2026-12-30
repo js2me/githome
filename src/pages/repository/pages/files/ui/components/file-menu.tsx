@@ -15,22 +15,26 @@ import {
   Lock,
   PencilToLine,
   Person,
+  Printer,
   TrashBin,
 } from '@/shared/lib/solid/icons';
 import { Popup } from '@/shared/ui/popup/ui';
+import { canPrintMarkdown, printMarkdown } from '../../model/previews/print';
+import './previews/markdown.css';
 import type { RemoteMode } from '../../model/remote/operations';
 import { FilesPageVM } from '../../model/vm';
 
 export const FileMenu = (props: { canToggleSource: boolean }) => {
   const model = useViewModel(FilesPageVM);
   const [open, setOpen] = createSignal(false);
+  const [printFailed, setPrintFailed] = createSignal(false);
   let trigger: HTMLButtonElement;
   const close = () => setOpen(false);
   const run = (mode?: RemoteMode) => {
     close();
     trigger.focus({ preventScroll: true });
     if (mode) model.operations.open(mode);
-    else model.toggleMarkdownSource();
+    else model.toggleFileSource();
   };
   return (
     <Popup isOpen={open()} onClose={close}>
@@ -60,16 +64,12 @@ export const FileMenu = (props: { canToggleSource: boolean }) => {
       >
         <Show when={props.canToggleSource}>
           <button type="button" onClick={() => run()}>
-            {model.showMarkdownSource ? (
+            {model.showFileSource ? (
               <Eye aria-hidden="true" />
             ) : (
               <Code aria-hidden="true" />
             )}
-            {t(
-              model.showMarkdownSource
-                ? 'files.showPreview'
-                : 'files.showSource',
-            )}
+            {model.fileViewAction}
           </button>
         </Show>
         <Show when={model.connection}>
@@ -117,6 +117,40 @@ export const FileMenu = (props: { canToggleSource: boolean }) => {
             <ArrowDownToLine aria-hidden="true" />
             {t('files.download')}
           </button>
+        </Show>
+        <Show
+          when={
+            model.isMarkdownFile &&
+            !model.isFileContentLoading &&
+            !model.fileContentStatus &&
+            !model.lfsFile &&
+            model.fileContent?.trim() &&
+            canPrintMarkdown()
+          }
+        >
+          <button
+            type="button"
+            data-print-markdown
+            onClick={() => {
+              const text = model.fileContent;
+              if (!text) return;
+              setPrintFailed(false);
+              close();
+              trigger.focus({ preventScroll: true });
+              if (!printMarkdown(text)) {
+                setPrintFailed(true);
+                setOpen(true);
+              }
+            }}
+          >
+            <Printer aria-hidden="true" />
+            {t('files.printPdf')}
+          </button>
+          <Show when={printFailed()}>
+            <p class="gh-error p-2" role="alert">
+              {t('files.printFailed')}
+            </p>
+          </Show>
         </Show>
         <Show when={model.fileUrl()}>
           {(url) => (

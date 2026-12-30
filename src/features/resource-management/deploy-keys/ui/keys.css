@@ -1,0 +1,117 @@
+dialog.deploy-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: 39rem;
+  overflow: hidden;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.deploy-dialog form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.deploy-dialog .gh-dialog-body {
+  min-height: 0;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+.deploy-dialog .gh-btn {
+  white-space: normal;
+}
+.deploy-dialog input[type='datetime-local'] {
+  appearance: none;
+}
+.deploy-tools,
+.deploy-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.deploy-filter input {
+  flex: 1 1 15rem;
+}
+.deploy-filter select {
+  width: auto;
+  max-width: 100%;
+}
+.deploy-rows {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+.deploy-rows > li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-block-start: 1px solid var(--color-border-subtle);
+}
+.deploy-rows > li[role='status'] {
+  justify-content: center;
+}
+.deploy-rows > li:last-child {
+  padding-block-end: 0;
+}
+.deploy-rows > li[data-recent] {
+  border-inline-start: 3px solid var(--color-brand);
+  padding-inline-start: 9px;
+}
+.deploy-rows > li > div:last-child {
+  flex: none;
+}
+.deploy-rows [data-key-remove] {
+  color: var(--color-danger-fg);
+}
+.deploy-grant {
+  color: var(--color-fg-muted);
+  background: var(--color-canvas-muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: 6px;
+}
+.deploy-grant[data-write] {
+  background: color-mix(in srgb, var(--color-brand) 10%, var(--color-canvas-default));
+  color: var(--color-brand);
+}
+.deploy-identity {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.deploy-identity bdi {
+  white-space: pre-wrap;
+}
+.deploy-summary {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--color-canvas-muted);
+}
+.deploy-summary .deploy-grant:not([data-write]) {
+  background: var(--color-canvas-default);
+}
+@media (width < 570px) {
+  .deploy-filter select {
+    width: 100%;
+  }
+  .deploy-dialog .gh-dialog-foot .gh-btn,
+  .deploy-tools .gh-btn {
+    flex: 1 1 auto;
+  }
+  .deploy-rows > li {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .deploy-rows > li > div:last-child {
+    align-self: flex-end;
+  }
+}
