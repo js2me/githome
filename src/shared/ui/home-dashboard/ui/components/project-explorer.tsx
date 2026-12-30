@@ -1,4 +1,4 @@
-import { createUniqueId, For, type JSX } from 'solid-js';
+import { createUniqueId, For, type JSX, Show } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { ChevronDown, Folders, Magnifier } from '@/shared/lib/solid/icons';
 import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
@@ -11,11 +11,14 @@ function countSuffix(count: string | number | null) {
 export const HomeProjectExplorer = <T extends string>(props: {
   title: string;
   headerAction?: JSX.Element;
+  groups?: boolean;
+  onChangeDirectory?: (groups: boolean) => void;
   categoryLabel: string;
   category: T;
   tabs: readonly { id: T; labelKey: MessageKey }[];
   tabCount: (id: T) => string | number | null;
   onCategoryChange: (category: T) => void;
+  searchAll?: () => void;
   filterLabel: string;
   filter: string;
   onFilterChange: (value: string) => void;
@@ -24,6 +27,8 @@ export const HomeProjectExplorer = <T extends string>(props: {
     href: string;
     name: string;
     path: string;
+    archived?: boolean;
+    pending?: boolean;
     avatar: JSX.Element;
     open: () => void;
     actions: {
@@ -46,14 +51,41 @@ export const HomeProjectExplorer = <T extends string>(props: {
   return (
     <section class="home-panel home-projects" aria-labelledby={id}>
       <header class="home-panel-header">
-        <h2 id={id}>
-          <Folders className="size-4 text-fg-muted" aria-hidden="true" />
-          {props.title}
+        <h2 id={id} aria-label={props.title}>
+          <Show
+            when={props.onChangeDirectory}
+            fallback={
+              <>
+                <Folders className="size-4 text-fg-muted" aria-hidden="true" />
+                {props.title}
+              </>
+            }
+          >
+            <span class="home-directories">
+              <For each={['projects', 'groups'] as const}>
+                {(key) => (
+                  <button
+                    type="button"
+                    data-directory={key}
+                    aria-pressed={!!props.groups === (key === 'groups')}
+                    onClick={() => props.onChangeDirectory?.(key === 'groups')}
+                  >
+                    {t(`home.${key}`)}
+                  </button>
+                )}
+              </For>
+            </span>
+          </Show>
+          {props.filter.trim() && props.showList && (
+            <span class="home-project-match-count" role="status">
+              {props.projects.length}
+            </span>
+          )}
         </h2>
         {props.headerAction}
       </header>
       <div class="home-explorer-tools">
-        <div class="relative">
+        <div class="relative min-w-0">
           <select
             aria-label={props.categoryLabel}
             class="glass-control home-project-category"
@@ -83,7 +115,10 @@ export const HomeProjectExplorer = <T extends string>(props: {
           />
           <input
             aria-label={props.filterLabel}
-            placeholder={props.filterLabel}
+            title={props.filterLabel}
+            placeholder={t(
+              props.groups ? 'management.groupSearch' : 'home.searchNameOrPath',
+            )}
             type="search"
             value={props.filter}
             onInput={(event) => props.onFilterChange(event.target.value)}
@@ -93,7 +128,7 @@ export const HomeProjectExplorer = <T extends string>(props: {
       <div class="home-explorer-list">
         {props.loading && (
           <p class="home-explorer-message" role="status">
-            {t('home.loadingProjects')}
+            {t(props.groups ? 'common.loading' : 'home.loadingProjects')}
           </p>
         )}
         {props.error && (
@@ -117,10 +152,21 @@ export const HomeProjectExplorer = <T extends string>(props: {
                     >
                       {project.avatar}
                       <span class="min-w-0">
-                        <span class="block truncate font-medium text-[13px]">
-                          {project.name}
+                        <span class="flex min-w-0 items-center gap-1.5">
+                          <span class="truncate font-medium text-[13px]">
+                            {project.name}
+                          </span>
+                          {(project.archived || project.pending) && (
+                            <span class="home-project-archived">
+                              {t(
+                                project.pending
+                                  ? 'home.pendingRemoval'
+                                  : 'home.archivedProject',
+                              )}
+                            </span>
+                          )}
                         </span>
-                        <span class="block truncate font-mono text-[10px] text-fg-muted">
+                        <span class="block truncate font-mono text-[11px] text-fg-muted">
                           {project.path}
                         </span>
                       </span>
@@ -150,9 +196,11 @@ export const HomeProjectExplorer = <T extends string>(props: {
                 ))}
               </ul>
             ) : (
-              <p class="home-explorer-message" role="status">
-                {props.noMatches}
-              </p>
+              !props.loadingMore && (
+                <p class="home-explorer-message" role="status">
+                  {props.noMatches}
+                </p>
+              )
             )}
             {props.filter.trim() ? (
               props.canLoadMore && (
@@ -174,8 +222,19 @@ export const HomeProjectExplorer = <T extends string>(props: {
         )}
         {props.loadingMore && (
           <p class="home-explorer-message" role="status">
-            {t('home.loadingMoreProjects')}
+            {t(props.groups ? 'common.loading' : 'home.loadingMoreProjects')}
           </p>
+        )}
+        {props.filter.trim() && props.searchAll && (
+          <button
+            class="gh-btn gh-btn-quiet gh-btn-sm m-2"
+            type="button"
+            data-search-projects
+            onClick={() => props.searchAll?.()}
+          >
+            <Magnifier aria-hidden="true" />
+            {t('home.searchAllProjects')}
+          </button>
         )}
       </div>
     </section>

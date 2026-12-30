@@ -9,8 +9,15 @@ import {
   createMergeRequestAuthorSearchQuery,
   createProjectMergeRequestListQuery,
 } from '@/shared/api/gitlab/queries/merge-requests/list';
+import {
+  type MergeRequestFilters,
+  mergeRequestFilterQuery,
+  readMergeRequestFilters,
+} from '@/shared/lib/gitlab/merge-request-filters';
 import { t } from '@/shared/lib/i18n';
+import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { isReadUnavailable } from '@/shared/lib/query/transport-error';
+import { mergeRequestChips } from './filters/chips';
 import { MrListKeyboard } from './list-keyboard';
 import { MrListSwipe } from './list-swipe';
 
@@ -109,7 +116,7 @@ export class MrList {
             search: this.appliedSearch,
             filter,
             authorUsername: filter === 'mine' ? undefined : this.author,
-            assigneeUsername: filter === 'mine' ? undefined : this.assignee,
+            filters: this.filters,
           };
         },
       });
@@ -150,21 +157,52 @@ export class MrList {
   }
 
   @computed
-  private get assignee() {
-    const assignee = this.params.globals.query.data.assignee;
-    return typeof assignee === 'string'
-      ? assignee.trim().replace(/^@/, '') || undefined
-      : undefined;
+  get filters() {
+    return readMergeRequestFilters(this.params.globals.query.data);
+  }
+
+  @computed
+  get filterChips() {
+    return mergeRequestChips(this.filters);
   }
 
   @computed
   get appliedAssignee() {
-    return this.activeFilter.id === 'mine' ? undefined : this.assignee;
+    return this.filters.assignee || undefined;
   }
 
   @actionBound
   clearAssignee() {
-    this.params.globals.query.update({ assignee: null }, true);
+    this.applyFilters({ ...this.filters, assignee: '' });
+  }
+
+  @actionBound
+  applyFilters(filters: MergeRequestFilters) {
+    if (!this.params.globals.routes.mergeRequests.isOpened) return;
+    clearTimeout(this.searchTimer);
+    this.params.globals.query.update(
+      {
+        ...mergeRequestFilterQuery(filters),
+        q: this.searchText.trim() || null,
+      },
+      true,
+    );
+  }
+
+  @actionBound
+  resetSearch() {
+    if (!this.params.globals.routes.mergeRequests.isOpened) return;
+    this.closeAuthorPicker();
+    clearTimeout(this.searchTimer);
+    this.searchText = '';
+    this.params.globals.query.update(
+      {
+        ...mergeRequestFilterQuery(readMergeRequestFilters()),
+        q: null,
+        author: null,
+      },
+      true,
+    );
   }
 
   @computed
@@ -386,10 +424,13 @@ export class MrList {
     }
 
     if (!project) {
-      void this.params.globals.routes.mergeRequest.open({
-        projectId: String(projectId),
-        mergeRequestIid: String(mergeRequest.iid),
-      });
+      void this.params.globals.routes.mergeRequest.open(
+        {
+          projectId: String(projectId),
+          mergeRequestIid: String(mergeRequest.iid),
+        },
+        { mergeQuery: false, query: accountQuery(connectionId) },
+      );
       return;
     }
 

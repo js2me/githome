@@ -13,7 +13,6 @@ import type {
 } from '@/shared/api/gitlab/data-contracts';
 import {
   createMergeRequest,
-  type MergeRequestFields,
   type MergeRequestOperation,
   manageMergeRequest,
 } from '@/shared/api/gitlab/endpoints/merge-requests/management/actions';
@@ -23,17 +22,22 @@ import {
 } from '@/shared/api/gitlab/endpoints/merge-requests/management/conflicts';
 import { removeDependency } from '@/shared/api/gitlab/endpoints/merge-requests/management/dependencies';
 import { applyMergedCommit } from '@/shared/api/gitlab/endpoints/merge-requests/management/merged-commit';
-import { gitlabRestResourceKey } from '@/shared/api/gitlab/queries/core/keys';
 import {
   invalidateMergeRequestLists,
   patchMergeRequestDetail,
 } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
+import { refreshRepository } from '@/shared/api/gitlab/queries/repository';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { canCreateMergeRequest } from './composer/permissions';
+import { TargetDraft } from './composer/target';
+import { ConflictDraft } from './conflicts/draft';
 import { dependencyError, linkRequest } from './dependencies';
 import { formText, newRequestFields, requestFields } from './fields';
+import { TemplateLibrary } from './templates/catalog';
+import { DescriptionDraft } from './templates/description';
 
 export const actionLabels = {
   dependencies: 'mrManage.dependencies',
@@ -60,6 +64,10 @@ interface Props {
   project: GitLabProjectDC;
   connection: GitLabConnection;
   request?: GitLabMergeRequestDC;
+  initialSourceBranch?: string;
+  canManageMetadata?: boolean;
+  canUploadFile?: boolean;
+  canEditDependencies?: boolean;
   onClose: () => void;
   onChanged?: () => void;
 }
@@ -68,17 +76,42 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
   readonly project = this.payload.project;
   readonly connection = this.payload.connection;
   readonly action = this.payload.action;
+  readonly description = new DescriptionDraft(this.request);
+  readonly templates = new TemplateLibrary(this.connection, this.project);
   @observable accessor busy = false;
+  @observable accessor uploading = false;
+  @actionBound setUploading(pending: boolean) {
+    this.uploading = pending;
+  }
+  get writing() {
+    return this.busy || this.uploading;
+  }
   @observable accessor error = '';
   @observable accessor result = '';
   @observable accessor targetId = this.project.id;
-  @observableRef accessor metadata: MergeRequestFields = {};
-  @actionBound patch(fields: MergeRequestFields) {
-    this.metadata = { ...this.metadata, ...fields };
-  }
-  @actionBound switchTarget(id: number) {
+  private readonly localDraft = new TargetDraft(this.request);
+  private readonly upstreamDraft = new TargetDraft();
+  @actionBound selectTarget(id: number) {
+    if (id === this.targetId) return;
     this.targetId = id;
-    this.metadata = {};
+    // Do not display a fork's automatic description as upstream content
+    // while waiting for the new template or if its catalog is inaccessible.
+    this.description.prefill('');
+  }
+  get target() {
+    return this.targetId === this.project.id
+      ? this.localDraft
+      : this.upstreamDraft;
+  }
+  get hasMetadataChanges() {
+    return (
+      !!Object.keys(this.localDraft.changes).length ||
+      !!Object.keys(this.upstreamDraft.changes).length ||
+      this.upstreamDraft.collaboration ||
+      (this.upstreamDraft.branch != null &&
+        this.upstreamDraft.branch !==
+          this.project.forked_from_project?.default_branch)
+    );
   }
   get current() {
     const active = this.globals.stores.settings.activeConnection;
@@ -99,7 +132,11 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
       case 'edit':
         return {
           type: 'edit',
-          fields: { ...requestFields(data, mr), ...this.metadata },
+          fields: {
+            ...requestFields(data, mr),
+            ...(this.payload.canManageMetadata !== false &&
+              this.target.changes),
+          },
         };
       case 'reopen':
         return { type: 'edit', fields: { state_event: 'reopen' } };
@@ -139,10 +176,12 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
     const id = project.id;
     if (action !== 'create')
       throw new LocalizedError('review.noMergeRequestSelected');
+    if (!canCreateMergeRequest(this.payload.project))
+      throw new LocalizedError('common.couldNotCompleteTheAction');
     const fields = newRequestFields(data, id);
     const created = await createMergeRequest(connection, id, {
       ...fields,
-      ...this.metadata,
+      ...this.target.changes,
     });
     const target = created.project_id ?? fields.target_project_id ?? id;
     invalidateMergeRequestLists(connection, target);
@@ -162,6 +201,7 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
         });
     }
   }
+  @observableRef accessor conflictDraft: ConflictDraft | undefined;
   private conflictSnapshot?: Awaited<ReturnType<typeof readConflicts>>;
   private get conflictTarget() {
     if (!this.request)
@@ -175,7 +215,11 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
   }
   async loadConflicts() {
     this.conflictSnapshot = await readConflicts(this.conflictTarget);
-    return this.conflictSnapshot;
+    const draft = new ConflictDraft(this.conflictSnapshot.files);
+    runInAction(() => {
+      this.conflictDraft = draft;
+    });
+    return draft;
   }
   private async postMerge(
     data: FormData,
@@ -190,14 +234,7 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
       formText(data, 'branch'),
       formText(data, 'message'),
     );
-    for (const resource of ['branches', 'commits', 'tree']) {
-      void queryClient.invalidateQueries({
-        queryKey: gitlabRestResourceKey(
-          this.connection,
-          `/projects/${this.project.id}/repository/${resource}`,
-        ),
-      });
-    }
+    refreshRepository(this.connection, this.project.id);
     runInAction(() => {
       this.result = t('mrManage.committed', { sha: commit.id.slice(0, 12) });
     });
@@ -205,7 +242,11 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
   private async link(data: FormData, request: GitLabMergeRequestDC) {
     const { connection } = this;
     const id = this.project.id;
-    if (!formText(data, 'reference')) return;
+    if (
+      this.payload.canEditDependencies === false ||
+      !formText(data, 'reference')
+    )
+      return;
     const target = await linkRequest(
       connection,
       id,
@@ -228,11 +269,11 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
     if (action === 'revert' || action === 'cherry_pick')
       return this.postMerge(data, action, request);
     if (action === 'conflicts') {
-      if (!this.conflictSnapshot) return;
+      if (!this.conflictSnapshot || !this.conflictDraft) return;
       await resolveConflicts(
         this.conflictTarget,
         this.conflictSnapshot,
-        data.getAll('resolved').map(String),
+        this.conflictDraft.files.map((file) => file.text),
         formText(data, 'message'),
       );
       invalidateMergeRequestLists(connection, id);
@@ -266,13 +307,15 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
       const tab = globals.stores.navTree.items.find(
         (item) => item.id === tabId,
       );
+      // Dispose the modal's history guard before closing the active tab.
+      const current = this.current;
+      if (current) this.payload.onClose();
       if (tab) globals.navigation.mergeRequests.close(tab);
-      else if (this.current)
+      else if (current)
         void globals.routes.mergeRequests.open({ projectId: String(id) });
       queryClient.removeQueries({
         queryKey: mergeRequestDetailKey(connection, id, request.iid),
       });
-      if (this.current) this.payload.onClose();
       return;
     }
     patchMergeRequestDetail(connection, id, request.iid, updated ?? {}, true);
@@ -296,6 +339,7 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
       !this.current ||
       !this.request ||
       this.action !== 'dependencies' ||
+      this.payload.canEditDependencies === false ||
       this.busy
     )
       return false;
@@ -323,7 +367,7 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
     }
   }
   @actionBound async submit(form: HTMLFormElement) {
-    if (!this.current || this.busy || this.result) return;
+    if (!this.current || this.writing || this.result) return;
     this.error = '';
     const data = new FormData(form);
     this.busy = true;

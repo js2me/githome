@@ -10,6 +10,7 @@ import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
+import { ReviewSuggestionLink } from '@/shared/ui/review-suggestion-link/ui';
 import { InlineNoteVM } from '../../../../model/discussion-rows';
 import { formatRelativeTime } from './format-relative-time';
 export const InlineThreadNote = withPropsViewModel(InlineNoteVM, (props) => {
@@ -145,6 +146,9 @@ export const InlineThreadNote = withPropsViewModel(InlineNoteVM, (props) => {
           />
         )}
 
+        {!model.editor.isEditing && !!props.note.suggestions?.length && (
+          <ReviewSuggestionLink noteId={props.note.id} />
+        )}
         {noteDeleteError() && (
           <div class="mt-2 text-[13px] text-red-700 dark:text-red-300">
             {noteDeleteError()}

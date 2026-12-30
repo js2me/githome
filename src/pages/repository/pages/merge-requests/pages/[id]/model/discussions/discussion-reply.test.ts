@@ -9,6 +9,7 @@ const mount = (onSubmit: (body: string) => Promise<boolean>) => {
     id: 'discussion-reply',
     payload: {
       projectId: 1,
+      discussionId: 'thread',
       isSubmitting: false,
       submitBlocked: false,
       error: null,

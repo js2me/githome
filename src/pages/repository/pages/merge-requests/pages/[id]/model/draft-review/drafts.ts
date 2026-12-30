@@ -1,0 +1,315 @@
+import {
+  actionBound,
+  observable,
+  observableRef,
+  reaction,
+  runInAction,
+} from '@xmob/core';
+import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
+import { GitLabApiError } from '@/shared/api/gitlab/client';
+import type { GitLabMergeRequestDC } from '@/shared/api/gitlab/data-contracts';
+import {
+  changeDrafts,
+  createDraft,
+  type DraftChange,
+  type DraftNote,
+  type DraftTarget,
+  type NewDraft,
+  readDrafts,
+} from '@/shared/api/gitlab/endpoints/merge-requests/notes/drafts';
+import { type MessageKey, t } from '@/shared/lib/i18n';
+import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+
+interface Options {
+  target: () => DraftTarget | undefined;
+  profileFailed?: () => boolean;
+  refreshProfile?: () => Promise<void>;
+  refs: () => GitLabMergeRequestDC['diff_refs'];
+  published: (target: DraftTarget) => void;
+}
+
+// A background profile refresh can fail while the author is typing. The query
+// key already includes the connection and credential revision. Retain its last
+// identity on a transient error, but block writes until GitLab verifies it.
+export function draftAuthorId(profile: { data?: number; error: unknown }) {
+  const error = profile.error;
+  if (error instanceof GitLabApiError && [401, 403, 404].includes(error.status))
+    return;
+  return profile.data;
+}
+
+export class DraftReview {
+  @observableRef private accessor active: DraftTarget | undefined;
+  @observableRef accessor notes: DraftNote[] = [];
+  @observable accessor loading = false;
+  @observable accessor saving = false;
+  @observable accessor opened = false;
+  @observable accessor justAdded = false;
+  @observable private accessor ready = false;
+  @observable private accessor unsupported = false;
+  @observable private accessor addError: MessageKey | undefined;
+  @observable accessor failure: MessageKey | undefined;
+  @observable accessor message: MessageKey | undefined;
+  @observableRef accessor unpublished = new Set<number>();
+  private controller?: AbortController;
+  private timer?: ReturnType<typeof setTimeout>;
+
+  constructor(private readonly options: Options) {}
+
+  connect(signal: AbortSignal) {
+    reaction(
+      () => {
+        const target = this.options.target();
+        if (!target) return null;
+        const { connection, projectId, iid, authorId, mergeRequestId } = target;
+        return JSON.stringify([
+          connection.id,
+          connection.gitlabUrl,
+          connection.credentialsRevision,
+          projectId,
+          iid,
+          mergeRequestId,
+          authorId,
+        ]);
+      },
+      (key) => this.reset(key ? this.options.target() : undefined),
+      { fireImmediately: true, signal },
+    );
+    signal.addEventListener('abort', () => this.reset(), { once: true });
+  }
+
+  @actionBound private reset(target?: DraftTarget) {
+    this.controller?.abort();
+    clearTimeout(this.timer);
+    this.controller = target ? new AbortController() : undefined;
+    this.active = target;
+    this.notes = [];
+    this.unpublished = new Set();
+    this.opened = false;
+    this.justAdded = false;
+    this.saving = false;
+    this.loading = false;
+    this.ready = false;
+    this.unsupported = false;
+    this.failure = undefined;
+    this.message = undefined;
+    this.addError = undefined;
+    if (target) void this.reload();
+  }
+
+  get supported() {
+    return !!this.active && !this.unsupported;
+  }
+
+  get available() {
+    return this.supported && this.ready && !this.options.profileFailed?.();
+  }
+
+  get problem() {
+    if (this.failure === 'draftReview.readAfterPublishFailed')
+      return this.failure;
+    return this.options.profileFailed?.()
+      ? 'draftReview.profileFailed'
+      : this.failure;
+  }
+
+  get error() {
+    return this.addError ? t(this.addError) : '';
+  }
+
+  @actionBound clearError() {
+    this.addError = undefined;
+  }
+
+  @actionBound open() {
+    if (!this.supported || this.saving || this.opened) return;
+    this.opened = true;
+    this.justAdded = false;
+    void this.reload();
+  }
+
+  @actionBound close() {
+    if (!this.saving) this.opened = false;
+  }
+
+  @actionBound async reload() {
+    const target = this.active;
+    const signal = this.controller?.signal;
+    if (!target || !signal || this.saving || this.loading) return;
+    this.loading = true;
+    this.failure = this.message = undefined;
+    try {
+      if (this.options.profileFailed?.()) {
+        await this.options.refreshProfile?.();
+        if (signal.aborted || this.options.profileFailed()) return;
+      }
+      const notes = await readDrafts(target, signal);
+      if (!signal.aborted)
+        runInAction(() => {
+          this.notes = notes;
+          this.unpublished = new Set();
+          this.ready = true;
+          this.unsupported = false;
+        });
+    } catch (error) {
+      if (!signal.aborted)
+        runInAction(() => {
+          this.ready = false;
+          this.unsupported =
+            error instanceof GitLabApiError &&
+            [401, 403, 404].includes(error.status);
+          if (this.unsupported) this.notes = [];
+          this.failure = this.unsupported
+            ? 'draftReview.unavailable'
+            : 'draftReview.loadFailed';
+        });
+    } finally {
+      if (!signal.aborted)
+        runInAction(() => {
+          this.loading = false;
+        });
+    }
+  }
+
+  @actionBound addGeneral(body: string) {
+    return this.add({ body });
+  }
+  @actionBound addReply(discussionId: string, body: string) {
+    if (!discussionId.trim()) return Promise.resolve(false);
+    return this.add({ body, replyTo: discussionId });
+  }
+  @actionBound addDiff(input: CreateDiffCommentInput) {
+    const refs = this.options.refs();
+    if (!refs?.base_sha || !refs.start_sha || !refs.head_sha) {
+      this.addError = 'review.cannotPostACommentWithoutDiffRefs';
+      return Promise.resolve(false);
+    }
+    return this.add({
+      input,
+      refs: {
+        base_sha: refs.base_sha,
+        head_sha: refs.head_sha,
+        start_sha: refs.start_sha,
+      },
+    });
+  }
+
+  private async add(input: NewDraft) {
+    const target = this.active;
+    const signal = this.controller?.signal;
+    if (
+      !target ||
+      !signal ||
+      !this.available ||
+      this.saving ||
+      this.loading ||
+      this.opened
+    )
+      return false;
+    this.saving = true;
+    this.clearError();
+    try {
+      const note = await createDraft(target, input, signal);
+      if (signal.aborted) return false;
+      runInAction(() => {
+        this.notes = [
+          ...this.notes.filter((item) => item.id !== note.id),
+          note,
+        ];
+        this.justAdded = true;
+        clearTimeout(this.timer);
+        this.timer = setTimeout(
+          () =>
+            runInAction(() => {
+              this.justAdded = false;
+            }),
+          6000,
+        );
+      });
+      return true;
+    } catch {
+      if (!signal.aborted)
+        runInAction(() => {
+          this.addError = 'draftReview.addFailed';
+        });
+      return false;
+    } finally {
+      if (!signal.aborted)
+        runInAction(() => {
+          this.saving = false;
+        });
+    }
+  }
+
+  @actionBound async change(change: DraftChange) {
+    const target = this.active;
+    const signal = this.controller?.signal;
+    if (
+      !target ||
+      !signal ||
+      !this.available ||
+      this.saving ||
+      this.loading ||
+      !this.opened
+    )
+      return false;
+    this.saving = true;
+    this.message = this.failure = undefined;
+    const publish = change.type === 'publishAll' || change.type === 'publish';
+    try {
+      const notes = await changeDrafts(target, change, signal);
+      if (signal.aborted) return false;
+      runInAction(() => {
+        this.notes = notes;
+        const tracked = publish
+          ? new Set(
+              change.type === 'publishAll'
+                ? change.originals.map((note) => note.id)
+                : [change.original.id],
+            )
+          : this.unpublished;
+        this.unpublished = new Set(
+          notes.filter((note) => tracked.has(note.id)).map((note) => note.id),
+        );
+        this.message = publish
+          ? this.unpublished.size
+            ? undefined
+            : 'draftReview.published'
+          : change.type === 'edit'
+            ? 'draftReview.saved'
+            : 'draftReview.deleted';
+      });
+      if (publish) this.options.published(target);
+      return true;
+    } catch (error) {
+      if (signal.aborted) return false;
+      const key = error instanceof LocalizedError ? error.key : undefined;
+      const stale = key === 'draftReview.changed';
+      const sent = publish && key === 'draftReview.readAfterPublishFailed';
+      runInAction(() => {
+        if (sent) {
+          this.failure = 'draftReview.readAfterPublishFailed';
+          this.unpublished = new Set();
+        } else {
+          this.failure = stale
+            ? 'draftReview.changed'
+            : publish
+              ? 'draftReview.publishFailed'
+              : 'draftReview.changeFailed';
+        }
+        // GitLab may have applied some or all of the review before an error.
+        // Never send it again from the same snapshot.
+        if (stale || publish) this.ready = false;
+      });
+      if (publish && !stale) this.options.published(target);
+      // The dialog must clear an already submitted summary even if the GET
+      // that verifies the remaining drafts failed.
+      return sent;
+    } finally {
+      if (!signal.aborted)
+        runInAction(() => {
+          this.saving = false;
+        });
+    }
+  }
+}

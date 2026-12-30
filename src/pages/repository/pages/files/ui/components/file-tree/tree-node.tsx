@@ -2,6 +2,7 @@ import { For, Show } from 'solid-js';
 import { cn } from '@/shared/lib/cn';
 import type { ChangeFileStatus } from '@/shared/lib/file-tree/build-changes-tree';
 import type { RepositoryEntry } from '@/shared/lib/repository-files/contracts';
+import { displayGitPath } from '@/shared/lib/repository-files/path/display';
 import { FileStatusIcon } from '@/shared/ui/changes-file-tree/ui/components/nodes/file-status-icon';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon/ui';
 import type { RepositoryTreeModel } from '../../../model/repository-tree';
@@ -36,7 +37,12 @@ export const TreeNode = (props: {
           onClick={() => props.onSelectFile(props.item.path)}
         >
           <FileTypeIcon path={props.item.path} className="shrink-0" />
-          <span class="min-w-0 flex-1 truncate">{props.item.name}</span>
+          <span
+            class="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-pre"
+            title={displayGitPath(props.item.path)}
+          >
+            {displayGitPath(props.item.name)}
+          </span>
           <Show when={props.fileStatuses.get(props.item.path)}>
             {(status) => <FileStatusIcon status={status()} />}
           </Show>
@@ -59,7 +65,12 @@ export const TreeNode = (props: {
             expanded={isExpanded()}
             className="shrink-0"
           />
-          <span class="min-w-0 truncate font-medium">{props.item.name}</span>
+          <span
+            class="min-w-0 overflow-hidden text-ellipsis whitespace-pre font-medium"
+            title={displayGitPath(props.item.path)}
+          >
+            {displayGitPath(props.item.name)}
+          </span>
           {props.treeModel.isFolderLoading(props.item.path) && (
             <span class="ml-auto shrink-0 text-slate-400 text-xs">...</span>
           )}

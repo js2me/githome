@@ -95,7 +95,7 @@ it('sends a file-level comment and requests auto-review suppression even for an 
 
   expect(onAddComment).toHaveBeenCalledExactlyOnceWith({
     ...lineComment,
-    body: 'File comment',
+    body: '  File comment  ',
     newLine: null,
   });
   expect(setReviewed).toHaveBeenCalledExactlyOnceWith(

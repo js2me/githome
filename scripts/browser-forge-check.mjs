@@ -567,10 +567,11 @@ try {
       await page.waitForSelector('main [data-source-linked-line="true"]', { visible: true });
       const backToFiles = 'main button[aria-label="Back to file list"]';
       const findInFile = 'main button[aria-label="Find in file"]';
-      const fileMenu = 'main summary[aria-label="File actions"]';
+      const fileMenu = 'main button[aria-label="File actions"]';
+      const copyMenu = 'main summary[aria-label="Copy"]';
       await page.waitForSelector(filesTree, { hidden: true });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      for (const control of [backToFiles, findInFile, fileMenu]) {
+      for (const control of [backToFiles, findInFile, copyMenu, fileMenu]) {
         assert.equal(await page.$eval(control, element => {
           const { width, height } = element.getBoundingClientRect();
           return width >= 44 && height >= 44;
@@ -581,7 +582,11 @@ try {
         return { x: left + 2, y: top + height / 2 };
       });
       await page.touchscreen.tap(menuHit.x, menuHit.y);
-      await page.waitForSelector('main details[open] summary[aria-label="File actions"]');
+      await page.waitForSelector('.repository-file-menu[aria-label="File actions"]', { visible: true });
+      assert.equal(await page.$('.repository-file-menu button'), null);
+      await page.keyboard.press('Escape');
+      await page.tap(copyMenu);
+      await page.waitForSelector('main details[open] summary[aria-label="Copy"]');
       await page.keyboard.press('Escape');
       assert.equal(await page.$eval('main [data-source-line-code="2"]', (code) => {
         const scroller = code.closest('.overflow-auto');

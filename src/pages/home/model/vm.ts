@@ -1,4 +1,4 @@
-import { actionBound, computed, observable } from '@xmob/core';
+import { actionBound, computed } from '@xmob/core';
 import type { ViewModelParams } from 'mobx-view-model';
 import type { GitlabProjectInfo } from '@/entities/gitlab-projects/model/gitlab-project-info';
 import { ReviewInbox } from '@/features/review-inbox';
@@ -18,21 +18,23 @@ import type { ActivityEntry } from './activity/calendar';
 import { ActivityPanelModel } from './activity/panel';
 import { createHomeActivityQuery } from './activity/query';
 import { readActivitySnapshot } from './activity/snapshot';
+import { GitlabGroupsList } from './gitlab-groups-list';
 import { GitlabProjectsList } from './gitlab-projects-list';
 import { InboxCommandModel } from './inbox-command';
 import type { ProjectListTab } from './project-list-tab';
 
 export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
   readonly gitlabProjectsList: GitlabProjectsList;
+  readonly groups: GitlabGroupsList;
   private readonly frequentProjectIds;
   readonly reviewInbox: ReviewInbox;
   readonly command: InboxCommandModel;
   readonly activity;
   readonly activityPanel = new ActivityPanelModel();
-  @observable accessor projectFilter = '';
 
   constructor(globals: Workspace, params: ViewModelParams<{}, LayoutVM>) {
     super(globals, params);
+    this.groups = new GitlabGroupsList(globals, this.unmountSignal);
     this.gitlabProjectsList = new GitlabProjectsList({
       globals,
       abortSignal: this.unmountSignal,
@@ -114,14 +116,12 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
     this.globals.navigation.mergeRequests.select(item);
   }
 
-  @actionBound
-  setProjectFilter(filter: string) {
-    this.projectFilter = filter;
-  }
-
   @computed
   get visibleProjects() {
-    const query = this.projectFilter.trim().toLowerCase();
+    const query = this.gitlabProjectsList.filter.text
+      .trim()
+      .replace(/^\/+|\/+$/g, '')
+      .toLowerCase();
     const orderedIds = new Set([
       ...(this.frequentProjectIds.data ?? []),
       ...this.globals.stores.repository.frequentlyUsedProjectIds,
@@ -186,13 +186,21 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
       this.isConfigured &&
       !this.gitlabProjectsList.isInitialLoading &&
       !this.gitlabProjectsList.errorMessage &&
+      !this.gitlabProjectsList.filter.text.trim() &&
+      !this.gitlabProjectsList.hasNextPage &&
       this.gitlabProjectsList.projects.length === 0
     );
   }
 
   @computed
   get showProjectsList() {
-    return this.gitlabProjectsList.projects.length > 0;
+    return (
+      this.gitlabProjectsList.projects.length > 0 ||
+      (!this.showProjectsLoading &&
+        !this.showProjectsEmpty &&
+        !this.showProjectsError &&
+        !this.gitlabProjectsList.notCached)
+    );
   }
 
   @actionBound
@@ -218,24 +226,33 @@ export class HomePageVM extends WorkspaceVM<{}, LayoutVM> {
   @actionBound
   openProject(project: GitlabProjectInfo) {
     this.globals.stores.repository.setProject(project.data);
-    void this.globals.routes.repository.open({
-      projectId: String(project.data.id),
-    });
+    void this.globals.routes.repository.open(
+      {
+        projectId: String(project.data.id),
+      },
+      { mergeQuery: false },
+    );
   }
 
   @actionBound
   openProjectMergeRequests(project: GitlabProjectInfo) {
     this.globals.stores.repository.setProject(project.data);
-    void this.globals.routes.mergeRequests.open({
-      projectId: String(project.data.id),
-    });
+    void this.globals.routes.mergeRequests.open(
+      {
+        projectId: String(project.data.id),
+      },
+      { mergeQuery: false },
+    );
   }
 
   @actionBound
   openProjectPipelines(project: GitlabProjectInfo) {
     this.globals.stores.repository.setProject(project.data);
-    void this.globals.routes.pipelines.open({
-      projectId: String(project.data.id),
-    });
+    void this.globals.routes.pipelines.open(
+      {
+        projectId: String(project.data.id),
+      },
+      { mergeQuery: false },
+    );
   }
 }

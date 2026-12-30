@@ -8,12 +8,18 @@ import {
   untracked,
 } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
+import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
 import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import type { CommentDraft } from '@/shared/lib/diff/review-session/drafts';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { DiscussionNoteEditor } from '@/shared/lib/gitlab/discussions/discussion-note-editor';
 import { VM } from '@/shared/lib/view-models/vm';
+import {
+  type DraftNoteActions,
+  DraftNoteForm,
+} from '@/shared/ui/add-to-review/model/draft';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
+import { appendSuggestion } from './discussions/suggestion';
 
 interface InlineNoteVMPayload {
   markdownScope?: GitlabMarkdownScope;
@@ -50,6 +56,7 @@ export interface DiffThreadVersionHintInfo {
 }
 
 interface DiffThreadVMPayload {
+  draftReview?: DraftNoteActions;
   markdownScope?: GitlabMarkdownScope;
   thread: InlineDiffThread;
   versionHint?: DiffThreadVersionHintInfo;
@@ -81,14 +88,19 @@ interface DiffThreadVMPayload {
 }
 
 interface DiffCommentFormVMPayload {
+  draftReview?: DraftNoteActions;
   markdownScope?: GitlabMarkdownScope;
   errorMessage: string | null;
   isSubmitting: boolean;
   rangeLabel?: string | null;
+  suggestionLines?: readonly string[];
   draft: CommentDraft;
   setBody: (body: string) => void;
   onCancel: () => void;
-  onSubmit: (body: string) => void;
+  onSubmit: (
+    body: string,
+    saveDraft?: (input: CreateDiffCommentInput) => Promise<boolean>,
+  ) => Promise<void>;
 }
 
 export class InlineNoteVM extends VM<InlineNoteVMPayload> {
@@ -116,6 +128,7 @@ export class InlineNoteVM extends VM<InlineNoteVMPayload> {
 }
 
 export class DiffThreadVM extends VM<DiffThreadVMPayload> {
+  readonly review = new DraftNoteForm(() => this.payload.draftReview);
   @observable private accessor manuallyExpanded: boolean | null = null;
   @observable accessor isReplying = false;
   @observable private accessor replyBody = '';
@@ -177,12 +190,14 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
   }
 
   @actionBound cancelReply() {
+    this.review.clearError();
     this.isReplying = false;
     this.replyBody = '';
     this.payload.onClearReplyError?.();
   }
 
   @actionBound changeReply(body: string) {
+    this.review.clearError();
     this.replyBody = body;
     if (
       this.payload.replyErrorDiscussionId ===
@@ -192,12 +207,31 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
       this.payload.onClearReplyError?.();
   }
 
-  async submitReply() {
+  async submitReply(asDraft = false) {
     const { thread, onReplyThread } = this.payload;
     const body = this.replyBody;
     const signal = this.unmountSignal;
-    if (!body.trim() || !onReplyThread) return;
-    const sent = await onReplyThread(thread.discussionId, body);
+    if (
+      !body.trim() ||
+      !onReplyThread ||
+      this.review.blocked ||
+      this.payload.replyingDiscussionId === thread.discussionId
+    )
+      return;
+    if (
+      asDraft &&
+      (this.payload.replyingDiscussionId ||
+        this.payload.resolvingDiscussionId === thread.discussionId)
+    )
+      return;
+    this.review.clearError();
+    if (asDraft && this.payload.replyErrorDiscussionId === thread.discussionId)
+      this.payload.onClearReplyError?.();
+    const sent = asDraft
+      ? await this.review.save((actions) =>
+          actions.addReply(thread.discussionId, body),
+        )
+      : await onReplyThread(thread.discussionId, body);
     if (
       sent &&
       !signal.aborted &&
@@ -213,7 +247,50 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
 }
 
 export class DiffCommentFormVM extends VM<DiffCommentFormVMPayload> {
+  readonly review = new DraftNoteForm(() => this.payload.draftReview);
   initialBody = '';
+
+  get canInsertSuggestion() {
+    return (
+      Boolean(this.payload.suggestionLines?.length) &&
+      !this.payload.isSubmitting &&
+      !this.review.blocked
+    );
+  }
+
+  @actionBound insertSuggestion() {
+    const textarea = this.textareaRef.current;
+    const lines = this.payload.suggestionLines;
+    if (!textarea || !lines || !this.canInsertSuggestion) return;
+    const next = appendSuggestion(textarea.value, lines);
+    textarea.value = next.value;
+    this.change(next.value);
+    textarea.focus();
+    textarea.setSelectionRange(next.selectionStart, next.selectionEnd);
+  }
+
+  get canSubmit() {
+    return (
+      !this.payload.isSubmitting &&
+      !this.review.blocked &&
+      this.payload.draft.hasBody
+    );
+  }
+
+  @actionBound change(body: string) {
+    this.review.clearError();
+    this.payload.setBody(body);
+  }
+
+  @actionBound submit(asDraft = false) {
+    if (!this.canSubmit) return;
+    this.review.clearError();
+    return asDraft
+      ? this.payload.onSubmit(this.payload.draft.body, (input) =>
+          this.review.save((actions) => actions.addDiff(input)),
+        )
+      : this.payload.onSubmit(this.payload.draft.body);
+  }
 
   willMount() {
     this.initialBody = untracked(() => this.payload.draft.body);

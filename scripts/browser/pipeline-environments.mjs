@@ -117,8 +117,20 @@ export async function checkPipelineEnvironments({ page, base, check, fixture, sc
   const card = 'section[aria-label="Пайплайн MR"].mr-pipeline-card';
   const rows = `${card} .mr-pipeline-environment`;
   const open = () => page.goto(base + '/repository/1/merge-requests/156', { waitUntil: 'domcontentloaded' });
+  const useFixture = async mode => {
+    // Other scenarios open the same MR too. Its still-fresh offline response
+    // must not hide the new mock data when we switch deployment fixtures.
+    await page.goto('about:blank');
+    const session = await page.createCDPSession();
+    try {
+      await session.send('Storage.clearDataForOrigin', { origin: new URL(base).origin, storageTypes: 'indexeddb' });
+    } finally {
+      await session.detach();
+    }
+    fixture.setMode(mode);
+  };
   try {
-    fixture.setMode('native');
+    await useFixture('native');
     await page.setViewport({ width: 1520, height: 920, deviceScaleFactor: 1.5 });
     await open();
     await page.waitForSelector(`${rows}:nth-child(3)`, { visible: true, timeout: 5000 });
@@ -215,13 +227,8 @@ export async function checkPipelineEnvironments({ page, base, check, fixture, sc
       { timeout: 5000 });
     check('a cross-project popover can open the environment page', true);
 
-    fixture.setMode('fallback');
-    await page.goto('about:blank');
+    await useFixture('fallback');
     await page.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
-    // The same MR would otherwise restore the fresh native response from the offline cache.
-    const session = await page.createCDPSession();
-    await session.send('Storage.clearDataForOrigin', { origin: new URL(base).origin, storageTypes: 'indexeddb' });
-    await session.detach();
     await open();
     await page.waitForSelector(`${card} button[aria-label="Развернуть в ${devEnvironment}"]`, { timeout: 5000 });
     check('REST fallback shows deploy and stop only where GitLab grants permission',

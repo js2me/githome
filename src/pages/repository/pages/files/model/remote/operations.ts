@@ -2,28 +2,32 @@ import {
   actionBound,
   observable,
   observableRef,
-  observableShallow,
   runInAction,
 } from '@xmob/core';
-import { queryClient } from 'mobx-tanstack-query/preset';
-import { gitlabRestResourceKey } from '@/shared/api/gitlab/queries/core/keys';
+import { blockHistoryWhile, type Transition } from 'mobx-location-history';
+import { canCreateMergeRequest } from '@/features/manage-merge-request/model/composer/permissions';
+import { refreshRepository } from '@/shared/api/gitlab/queries/repository';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type {
   RepositoryBranch,
   RepositoryCommit,
 } from '@/shared/lib/repository-files/contracts';
 import type { FilesPageVM } from '../vm';
+import { BranchBrowser } from './branches';
+import type { FileComparison } from './comparison/compare';
 import { decodeContent, type EditMode } from './edit';
-import { CommitQueue, readEdits } from './queue';
+import { CommitQueue, readEdits, type StagedText } from './queue';
 import {
   type Attribution,
-  type Comparison,
   RemoteRepository,
+  repositoryAccess,
   type Snapshot,
 } from './repository';
+import { fileQueues } from './session';
 
 export type RemoteMode =
   | 'queue'
+  | 'editStaged'
   | EditMode
   | 'branches'
   | 'newBranch'
@@ -43,7 +47,7 @@ export const fileModes = [
   'chmod',
   'delete',
 ] as const;
-export const readModes = ['history', 'blame', 'download'] as const;
+
 function isEditMode(mode: RemoteMode): mode is EditMode {
   return (
     mode === 'create' ||
@@ -63,16 +67,21 @@ function saveDownload(blob: Blob, name: string) {
 
 export class RepositoryOperations {
   @observable accessor mode: RemoteMode | null = null;
+  @observable accessor requestSource: string | null = null;
   @observable accessor busy = false;
+  @observable accessor dirty = false;
+  @observable accessor discarding = false;
   @observable accessor writing = false;
   @observableRef accessor error: unknown;
+  @observableRef accessor browser: BranchBrowser | undefined;
   @observableRef accessor target: RepositoryBranch | undefined;
   @observableRef accessor snapshot: Snapshot | undefined;
-  @observableRef accessor comparison: Comparison | undefined;
+  @observableRef accessor staged: StagedText | undefined;
+  @observableRef accessor comparison: FileComparison | undefined;
   @observableRef accessor blame: Attribution[] | undefined;
   @observableRef accessor history: RepositoryCommit[] = [];
   @observable accessor hasMore = false;
-  @observableShallow private accessor queues = new Map<string, CommitQueue>();
+  private readonly queues;
   private queueKey(branch = this.files.branchRef) {
     return JSON.stringify([this.files.source?.key, branch]);
   }
@@ -88,18 +97,73 @@ export class RepositoryOperations {
   }
   private page = 0;
   private controller?: AbortController;
-  constructor(private readonly files: FilesPageVM) {}
+  private pendingNavigation?: Transition;
+  constructor(private readonly files: FilesPageVM) {
+    this.queues = fileQueues(files.globals);
+    // The browser history blocker also registers a native beforeunload prompt.
+    // Staged changes live in the workspace and are safe across in-app navigation.
+    blockHistoryWhile(() => this.dirty || this.writing, {
+      history: files.globals.history,
+      signal: files.unmountSignal,
+      blocker: this.requestNavigation,
+    });
+  }
+  @actionBound
+  private requestNavigation(transition: Transition) {
+    if (this.writing || this.discarding) return;
+    this.pendingNavigation = transition;
+    this.discarding = true;
+  }
+  @actionBound
+  discard() {
+    if (this.writing || !this.discarding) return;
+    const transition = this.pendingNavigation;
+    if (!transition && this.mode === 'editStaged') {
+      this.open('queue');
+      return;
+    }
+    this.reset();
+    // Let the MobX reaction release the blocker before replaying the transition.
+    if (transition)
+      queueMicrotask(() => {
+        if (!this.files.unmountSignal.aborted && !this.mode) transition.retry();
+      });
+  }
+  private get access() {
+    const { project, branchOptions } = this.files;
+    return project && repositoryAccess(project, branchOptions);
+  }
+  get writableProject() {
+    return !!this.access?.write;
+  }
+  get canCreateRequest() {
+    return this.writableProject && canCreateMergeRequest(this.files.project);
+  }
+  get currentRequestSource() {
+    const { branchRef, defaultBranch, commitsModel } = this.files;
+    return this.canCreateRequest &&
+      !commitsModel.selectedCommitSha &&
+      branchRef &&
+      branchRef !== defaultBranch
+      ? branchRef
+      : null;
+  }
+  @actionBound
+  composeRequest(source: string | null) {
+    if (!source || this.canCreateRequest) this.requestSource = source;
+  }
   get canProtect() {
-    const permissions = this.files.project?.permissions;
+    return !!this.access?.protect;
+  }
+  get staleBranches() {
+    const { branchesQuery, branchesStatus } = this.files;
     return (
-      Math.max(
-        permissions?.project_access?.access_level ?? 0,
-        permissions?.group_access?.access_level ?? 0,
-      ) >= 40
+      !!branchesStatus || branchesQuery.isPaused || branchesQuery.isFetching
     );
   }
   get canWrite() {
     return (
+      this.writableProject &&
       !this.files.commitsModel.selectedCommitSha &&
       !!this.files.branchRef &&
       this.files.branchOptions.some(
@@ -111,26 +175,73 @@ export class RepositoryOperations {
   @actionBound
   reset() {
     this.controller?.abort();
+    this.pendingNavigation = undefined;
     this.mode = null;
+    this.requestSource = null;
+    this.dirty = false;
+    this.discarding = false;
     this.busy = false;
     this.writing = false;
     this.error = undefined;
     this.snapshot = undefined;
+    this.staged = undefined;
     this.comparison = undefined;
     this.blame = undefined;
     this.history = [];
     this.hasMore = false;
     this.page = 0;
+    this.browser = undefined;
     this.target = undefined;
   }
   @actionBound
+  edited() {
+    this.dirty = true;
+  }
+  @actionBound
+  dismiss() {
+    if (this.writing) return;
+    this.pendingNavigation = undefined;
+    if (this.dirty) this.discarding = !this.discarding;
+    else this.close();
+  }
+  @actionBound
   close() {
-    if (!this.writing) this.reset();
+    if (this.writing) return;
+    if (this.mode === 'editStaged') this.open('queue');
+    else this.reset();
+  }
+  @actionBound editStaged(item: StagedText) {
+    if (
+      this.busy ||
+      this.mode !== 'queue' ||
+      !this.queue?.actions.includes(item)
+    )
+      return;
+    this.open('editStaged');
+    this.staged = item;
+  }
+  @actionBound changeStaged(dirty: boolean) {
+    this.dirty = dirty;
+    this.error = undefined;
+  }
+  @actionBound saveStaged(content: string) {
+    if (this.mode !== 'editStaged' || !this.staged || this.discarding) return;
+    try {
+      const queue = this.queue;
+      if (!queue) throw new LocalizedError('files.stagedChanged');
+      queue.updateText(this.staged, content);
+      this.open('queue');
+    } catch (error) {
+      this.error = error;
+    }
   }
   @actionBound
   open(mode: RemoteMode, target?: RepositoryBranch) {
     if (this.writing || !this.files.connection) return;
+    const browser = this.browser;
     this.reset();
+    this.browser =
+      mode === 'branches' ? (browser ?? new BranchBrowser()) : browser;
     this.target = target;
     this.mode = mode;
     this.controller = new AbortController();
@@ -189,9 +300,18 @@ export class RepositoryOperations {
     });
   }
   @actionBound
-  compare(from: string, to: string, straight: boolean) {
-    if (this.busy) return;
+  clearComparison() {
+    if (this.mode !== 'compare') return;
+    this.controller?.abort();
+    this.controller = new AbortController();
+    this.busy = false;
     this.comparison = undefined;
+    this.error = undefined;
+  }
+  @actionBound
+  compare(from: string, to: string, straight: boolean) {
+    if (this.mode !== 'compare' || this.busy) return;
+    this.clearComparison();
     return this.run(async (api) => {
       const result = await api.compare(from.trim(), to.trim(), straight);
       api.signal.throwIfAborted();
@@ -230,7 +350,8 @@ export class RepositoryOperations {
   @actionBound
   stage(data: FormData) {
     const mode = this.mode;
-    if (!mode || !isEditMode(mode)) return;
+    const tab = this.files.globals.navigation.files.activeItemId;
+    if (!mode || !isEditMode(mode) || !tab) return;
     const key = this.queueKey();
     const queue = this.queue ?? new CommitQueue(this.files.branchRef);
     return this.run(async (api) => {
@@ -244,7 +365,7 @@ export class RepositoryOperations {
       api.signal.throwIfAborted();
       runInAction(() => {
         queue.add(edits, data);
-        this.queues.set(key, queue);
+        this.queues.set(key, tab, api.connection, queue);
         this.writing = false;
         this.open('queue');
       });
@@ -296,6 +417,40 @@ export class RepositoryOperations {
     await api.deleteBranch(target, defaultBranch);
     return target.name === branchRef ? defaultBranch : branchRef;
   }
+  // GitLab accepts bulk deletion asynchronously. Refresh only this project's
+  // active branch list until the merged branches disappear.
+  private refreshMerged(
+    source: NonNullable<FilesPageVM['source']>,
+    attempt = 0,
+  ) {
+    if (attempt >= 5) return;
+    setTimeout(
+      async () => {
+        const active = () =>
+          !this.files.unmountSignal.aborted && this.files.source === source;
+        if (!active()) return;
+        const pending = () =>
+          this.files.branchOptions.some(
+            (item) => item.merged && !item.protected && !item.default,
+          );
+        if (!pending()) return;
+        if (!this.files.branchesQuery.isFetching)
+          await this.files.branchesQuery.refetch();
+        if (active() && pending()) this.refreshMerged(source, attempt + 1);
+      },
+      1000 * 2 ** attempt,
+    );
+  }
+  private checkAccess(mode: RemoteMode) {
+    const protection = mode === 'protect' || mode === 'unprotect';
+    if (protection ? !this.canProtect : !this.writableProject)
+      throw new LocalizedError('files.readOnly');
+    if (
+      (protection || mode === 'removeBranch' || mode === 'removeMerged') &&
+      this.staleBranches
+    )
+      throw new LocalizedError('files.couldNotLoadBranches');
+  }
   @actionBound
   submit(data: FormData) {
     const mode = this.mode;
@@ -303,18 +458,14 @@ export class RepositoryOperations {
     if (!mode || !source) return;
     const field = (key: string) => String(data.get(key) ?? '').trim();
     return this.run(async (api) => {
+      this.checkAccess(mode);
       let nextBranch = branchRef;
       let nextPath = selectedFilePath;
       if (mode === 'newBranch') {
         nextBranch = (await api.createBranch(field('branch'), field('ref')))
           .name;
       } else if (mode === 'protect' || mode === 'unprotect') {
-        if (
-          !this.canProtect ||
-          !this.target ||
-          field('confirm') !== this.target.name
-        )
-          return;
+        if (!this.target || field('confirm') !== this.target.name) return;
         await api.setProtection(this.target.name, mode === 'protect');
       } else if (mode === 'removeBranch' || mode === 'removeMerged') {
         const name =
@@ -324,13 +475,9 @@ export class RepositoryOperations {
       } else if (mode === 'queue' || isEditMode(mode)) {
         ({ nextBranch, nextPath } = await this.commitFile(api, mode, data));
       } else return;
-      const prefix = ['repository-files', ...source.key];
-      void queryClient.invalidateQueries({
-        queryKey: gitlabRestResourceKey(api.connection, `${api.path}/branches`),
-      });
-      await queryClient.cancelQueries({ queryKey: prefix });
-      void queryClient.invalidateQueries({ queryKey: prefix });
+      refreshRepository(api.connection, api.projectId);
       api.signal.throwIfAborted();
+      if (mode === 'removeMerged') this.refreshMerged(source);
       runInAction(() => {
         this.reset();
         if (nextBranch && (nextBranch !== branchRef || mode === 'newBranch'))
@@ -338,6 +485,20 @@ export class RepositoryOperations {
         if (!nextPath) this.files.treeModel.clearSelectedFile();
         else if (nextPath !== selectedFilePath) this.files.openFile(nextPath);
       });
+      // Selecting the new branch resets repository dialogs. Open the MR
+      // composer only after that transition, with an explicit user opt-in.
+      if (
+        (mode === 'queue' || isEditMode(mode)) &&
+        data.has('openRequest') &&
+        branchRef &&
+        nextBranch &&
+        nextBranch !== branchRef &&
+        nextBranch === this.currentRequestSource &&
+        !this.files.unmountSignal.aborted &&
+        this.files.source === source &&
+        this.files.isFileRouteOpen
+      )
+        this.composeRequest(nextBranch);
     }, true);
   }
 }

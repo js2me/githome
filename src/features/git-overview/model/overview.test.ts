@@ -16,7 +16,14 @@ const row: CopyRow = {
       head: 'a',
       branch: 'main',
       tracking: { remote: 'origin', branch: 'main' },
-      remotes: [],
+      remotes: [
+        {
+          name: 'origin',
+          transport: 'web' as const,
+          host: 'git.example.org',
+          path: 'team/demo',
+        },
+      ],
     },
     dirty: false,
     branches: [],

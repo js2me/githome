@@ -7,7 +7,9 @@ import type {
 import { isDiscussionResolved } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { DiscussionNoteEditor } from '@/shared/lib/gitlab/discussions/discussion-note-editor';
 import { getLocale } from '@/shared/lib/i18n';
+import { readReviewNote } from '@/shared/lib/reviewed-files/note';
 import { VM } from '@/shared/lib/view-models/vm';
+import type { DraftNoteActions } from '@/shared/ui/add-to-review/model/draft';
 import type { DiffThreadVersionHintInfo } from '@/shared/ui/git-diff/model/discussion-rows';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
 import type { DiscussionScrollTarget } from './changes/reviewed-files/discussion-cursor';
@@ -16,6 +18,19 @@ import type { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs
 export const getDiscussionPosition = (discussion: GitLabDiscussionDC) =>
   discussion.notes.find((note) => !note.system && note.position)?.position ??
   null;
+
+export function canStartThread(discussion: GitLabDiscussionDC) {
+  const note = discussion.notes[0];
+  return (
+    discussion.individual_note &&
+    discussion.notes.length === 1 &&
+    Boolean(discussion.id.trim()) &&
+    !note.system &&
+    !note.position &&
+    (!note.type || note.type === 'Note') &&
+    !readReviewNote(note.body)
+  );
+}
 
 export const formatDiscussionDate = (value: string) => {
   const date = new Date(value);
@@ -52,6 +67,7 @@ interface DiscussionNoteProps extends NoteActions {
   discussionId: string;
   showAvatar: boolean;
   note: GitLabNoteDC;
+  onStartReply?: () => void;
 }
 
 export class DiscussionNoteVM extends VM<DiscussionNoteProps> {
@@ -62,6 +78,7 @@ export class DiscussionNoteVM extends VM<DiscussionNoteProps> {
 }
 
 export interface DiscussionsProps extends NoteActions {
+  draftReview?: DraftNoteActions;
   markdownScope: GitlabMarkdownScope;
   mergeRequestUrl?: string;
   getNoteVersionHint: (
@@ -90,6 +107,15 @@ export class DiscussionThreadVM extends VM<
   @observable private accessor expansionOverride: boolean | undefined =
     undefined;
   private restoreToggleFocus = false;
+  @observable accessor startingThread = false;
+
+  @actionBound startThread() {
+    this.startingThread = true;
+  }
+
+  @actionBound closeReply() {
+    this.startingThread = false;
+  }
 
   @computed get expanded() {
     return this.expansionOverride ?? !this.resolved;

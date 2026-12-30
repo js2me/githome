@@ -740,8 +740,9 @@ try {
         value: async (text) => { window.copiedRepositoryLink = text; },
       });
     });
-    const copyProjectLink = 'main article header button[aria-label="Copy repository link"]';
+    const copyProjectLink = 'main header button[aria-label="Copy repository link"]';
     await page.waitForSelector(copyProjectLink, { visible: true });
+    assert.equal(await page.$$eval(copyProjectLink, buttons => buttons.length), 1);
     assert.equal(await page.$eval(copyProjectLink, button => button.innerText), 'Copy link');
     await page.locator(copyProjectLink).click();
     await page.waitForFunction(() => window.copiedRepositoryLink === 'https://beta.gitlab.test/team/demo');
@@ -952,6 +953,7 @@ try {
     id === 'beta' && path.endsWith('/contributed_projects')).length;
   const initialListReads = projectListReads();
   const visit = async id => {
+    await page.locator('[data-home-view=projects]').click();
     await page.locator(`.home-project-row[title="team/project-${id}"]`).click();
     await page.waitForFunction(path => location.pathname === path, {}, `/repository/${id}`);
     await heading('README.md');
@@ -1019,9 +1021,9 @@ try {
   await page.setViewport({ width: 1440, height: 900 });
   const permanentLink = `https://beta.gitlab.test/team/demo/-/blob/${blobSha}/${blobFile}`;
   const fileHeader = '.repository-files-viewer article > header';
-  const fileMenu = `${fileHeader} summary[aria-label="File actions"]`;
-  const runFileAction = async (action) => {
-    await page.locator(fileMenu).click();
+  const copyMenu = `${fileHeader} summary[aria-label="Copy"]`;
+  const runCopyAction = async (action) => {
+    await page.locator(copyMenu).click();
     await page.locator(`${fileHeader} details[open] button::-p-text(${action})`).click();
   };
   for (const [label, expected] of [
@@ -1029,7 +1031,7 @@ try {
     ['Copy name', 'content.tsx'],
     ['Copy contents', blobContent],
   ]) {
-    await runFileAction(label);
+    await runCopyAction(label);
     assert.equal(await page.evaluate(() => window.copiedFileValue), expected);
   }
   await page.locator(`${fileHeader} button[aria-label="Copy link"]`).click();
@@ -1054,6 +1056,10 @@ try {
   assert.deepEqual(aiContext.selectedLines, ['3', '3']);
 
   stage = 'toggle Markdown between source and preview';
+  const runFileAction = async (action) => {
+    await page.locator(`${fileHeader} button[aria-label="File actions"]`).click();
+    await page.locator(`.repository-file-menu button::-p-text(${action})`).click();
+  };
   await page.evaluate(link => window.deliverDesktopLinks(link),
     `https://beta.gitlab.test/team/demo/-/blob/${blobSha.slice(0, 10)}/docs/guide.md`);
   await page.waitForSelector(`${fileHeader} h3 [title="docs/guide.md"]`);
@@ -1062,11 +1068,11 @@ try {
   await runFileAction('Show Markdown preview');
   assert.equal(await page.$('[data-source-line-code]'), null);
 
-  stage = 'copy from the labeled file actions menu on mobile';
+  stage = 'copy from the labeled copy menu on mobile';
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-  await runFileAction('Copy path');
+  await runCopyAction('Copy path');
   assert.equal(await page.evaluate(() => window.copiedFileValue), 'docs/guide.md');
-  assert.equal(await page.$eval(fileMenu, el => el.parentElement.open), false);
+  assert.equal(await page.$eval(copyMenu, el => el.parentElement.open), false);
 
   stage = 'change the mobile project sidebar side and keep it after reload and rotation';
   await assertProjectSidebar(page, 'top');

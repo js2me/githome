@@ -39,6 +39,7 @@ export const VirtualDiffRowView = (props: {
     const expanded = () => file.rows.isThreadExpanded(row.thread);
     return (
       <DiffThreadRow
+        draftReview={file.parent.payload.draftReview}
         markdownScope={file.parent.payload.markdownScope}
         thread={row.thread}
         versionHint={
@@ -82,10 +83,12 @@ export const VirtualDiffRowView = (props: {
     return (
       <Show when={file.selection.formKey} keyed>
         <DiffCommentFormRow
+          draftReview={file.parent.payload.draftReview}
           markdownScope={file.parent.payload.markdownScope}
           errorMessage={file.parent.payload.submitCommentError}
           isSubmitting={file.parent.payload.isSubmittingComment}
           rangeLabel={file.rows.selectionRangeLabel}
+          suggestionLines={file.selection.suggestionLines}
           draft={file.draft.lineComment}
           setBody={file.selection.setBody}
           onCancel={file.selection.clearSelection}

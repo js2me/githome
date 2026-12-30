@@ -1,8 +1,13 @@
 import { actionBound, computed, untracked } from '@xmob/core';
 import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
+import { DraftNoteForm } from '@/shared/ui/add-to-review/model/draft';
 import type { FileGitDiff } from '..';
 
 export class FileGitDiffComments {
+  readonly review = new DraftNoteForm(
+    () => this.file.parent.payload.draftReview,
+  );
+
   get isFileCommentOpen() {
     return this.file.draft.fileOpen;
   }
@@ -19,6 +24,7 @@ export class FileGitDiffComments {
 
   @actionBound setFileCommentBody(body: string) {
     this.file.draft.fileComment.body = body;
+    this.review.clearError();
   }
 
   constructor(private readonly file: FileGitDiff) {}
@@ -59,6 +65,8 @@ export class FileGitDiffComments {
 
   @actionBound
   toggleFileCommentOpen() {
+    if (this.review.blocked) return;
+    this.review.clearError();
     this.file.draft.fileComment.body = '';
     this.file.draft.fileOpen = !this.isFileCommentOpen;
     this.file.selection.clearSelection();
@@ -66,6 +74,7 @@ export class FileGitDiffComments {
 
   @actionBound
   cancelFileComment() {
+    this.review.clearError();
     this.file.draft.fileOpen = false;
     this.file.draft.fileComment.body = '';
     if (!this.file.parent.unmountSignal.aborted)
@@ -73,20 +82,25 @@ export class FileGitDiffComments {
   }
 
   @actionBound
-  async submitFileComment(body: string) {
-    const trimmedBody = body.trim();
-    if (!trimmedBody) {
+  async submitFileComment(body: string, asDraft = false) {
+    const { payload } = this.file.parent;
+    if (!body.trim() || this.review.blocked || payload.isSubmittingComment)
       return;
-    }
+    if (asDraft && (!payload.canComment || !this.isFileCommentOpen)) return;
 
     const { change } = this.file.meta;
-    const success = await this.addComment({
-      body: trimmedBody,
+    const input = {
+      body,
       oldPath: change.old_path,
       newPath: change.new_path,
       oldLine: null,
       newLine: null,
-    });
+    };
+    this.review.clearError();
+    if (asDraft && payload.submitCommentError) payload.onClearSubmitError();
+    const success = asDraft
+      ? await this.review.save((actions) => actions.addDiff(input))
+      : await this.addComment(input);
 
     if (success && this.file.draft.fileComment.body === body) {
       this.cancelFileComment();

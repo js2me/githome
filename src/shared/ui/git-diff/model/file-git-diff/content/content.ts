@@ -121,16 +121,20 @@ export class FileGitDiffContent extends DisposableModel {
     );
   }
 
+  @computed
+  get copyLabel(): 'diff.copyContents' | 'diff.copyPatch' | undefined {
+    if (this.file.meta.isImage) return undefined;
+    if (this.file.meta.canExpand) return 'diff.copyContents';
+    return this.availableDiff.trim() ? 'diff.copyPatch' : undefined;
+  }
+
   @actionBound
   async copyFileContent() {
     const { meta, parent } = this.file;
-    const loadFileContent = parent.payload.loadFileContent;
-
-    if (!loadFileContent || !meta.fileRef) {
-      return this.effectiveDiff;
-    }
-
-    return loadFileContent(meta.filePath, meta.fileRef);
+    if (this.copyLabel === 'diff.copyPatch') return this.availableDiff;
+    if (!this.copyLabel || !parent.payload.loadFileContent || !meta.fileRef)
+      throw new LocalizedError('diff.noDiffForThisFile');
+    return parent.payload.loadFileContent(meta.filePath, meta.fileRef, true);
   }
 
   @actionBound

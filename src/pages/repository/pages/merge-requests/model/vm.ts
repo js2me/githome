@@ -1,4 +1,5 @@
 import { computed, observableRef } from '@xmob/core';
+import { canCreateMergeRequest } from '@/features/manage-merge-request/model/composer/permissions';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { MrList } from './mr-list';
@@ -14,6 +15,11 @@ export class MergeRequestsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   @computed
   get selectedProject() {
     return this.parentViewModel.selectedProject;
+  }
+
+  @computed
+  get canCreate() {
+    return canCreateMergeRequest(this.selectedProject);
   }
 
   @computed

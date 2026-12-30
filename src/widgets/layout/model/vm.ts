@@ -19,6 +19,18 @@ import {
   parseConnectionDraft,
 } from '@/shared/lib/gitlab/connection/connection';
 import { t } from '@/shared/lib/i18n';
+import {
+  BookOpen,
+  ChartLine,
+  CircleExclamation,
+  Code,
+  CodePullRequest,
+  Gear,
+  Layers,
+  Persons,
+  Tag,
+  Timeline,
+} from '@/shared/lib/solid/icons';
 import { AppSettings, type SettingsSection } from './app-settings';
 import { RefreshShortcut } from './refresh-shortcut';
 import { TabCommitUpdates } from './workspace/tab-commit-updates';
@@ -199,64 +211,51 @@ export class LayoutVM extends WorkspaceVM {
   }
 
   @computed
-  get currentSection() {
+  get projectSections() {
+    return [
+      ['repository', 'workbench.overview', BookOpen, this.openRepository],
+      ['files', 'common.files', Code, this.openFiles],
+      ['versions', 'versions.title', Tag, this.openVersions],
+      [
+        'mergeRequests',
+        'common.mergeRequests',
+        CodePullRequest,
+        this.openMergeRequests,
+      ],
+      ['issues', 'issues.title', CircleExclamation, this.openIssues],
+      ['pipelines', 'pipelines.pipelines', Timeline, this.openPipelines],
+      ['environments', 'environments.title', Layers, this.openEnvironments],
+      ['team', 'team.title', Persons, this.openTeam],
+      ['analytics', 'analytics.analytics', ChartLine, this.openAnalytics],
+      ['projectSettings', 'settings.title', Gear, this.openProjectSettings],
+    ] as const;
+  }
+
+  @computed
+  get currentProjectSection() {
     const { routes } = this.globals;
-    if (routes.mergeRequests.isOpened || this.isMergeRequestDetailOpen) {
-      return {
-        label: t('common.mergeRequests'),
-        open: this.openMergeRequests,
-        href: this.sectionHref(routes.mergeRequests),
-      };
-    }
-    if (routes.issue.isOpened || routes.issues.isOpened)
-      return {
-        label: t('issues.title'),
-        open: this.openIssues,
-        href: this.sectionHref(routes.issues),
-      };
-    if (routes.files.isOpened)
-      return {
-        label: t('common.files'),
-        open: this.openFiles,
-        href: this.sectionHref(routes.files),
-      };
-    if (routes.versions.isOpened)
-      return {
-        label: t('versions.title'),
-        open: this.openVersions,
-        href: this.sectionHref(routes.versions),
-      };
-    if (routes.environments.isOpened || routes.environment.isOpened)
-      return {
-        label: t('environments.title'),
-        open: this.openEnvironments,
-        href: this.sectionHref(routes.environments),
-      };
-    if (routes.pipelines.isOpened)
-      return {
-        label: t('pipelines.pipelines'),
-        open: this.openPipelines,
-        href: this.sectionHref(routes.pipelines),
-      };
-    if (routes.team.isOpened)
-      return {
-        label: t('team.title'),
-        open: this.openTeam,
-        href: this.sectionHref(routes.team),
-      };
-    if (routes.projectSettings.isOpened)
-      return {
-        label: t('settings.title'),
-        open: this.openProjectSettings,
-        href: this.sectionHref(routes.projectSettings),
-      };
-    if (routes.analytics.isOpened)
-      return {
-        label: t('analytics.analytics'),
-        open: this.openAnalytics,
-        href: this.sectionHref(routes.analytics),
-      };
-    return null;
+    return this.projectSections.find(([id]) => {
+      if (id === 'repository')
+        return (
+          routes.repository.isOpened && !routes.repository.hasOpenedChildren
+        );
+      if (id === 'mergeRequests' && routes.mergeRequest.isOpened) return true;
+      if (id === 'issues' && routes.issue.isOpened) return true;
+      if (id === 'environments' && routes.environment.isOpened) return true;
+      return routes[id].isOpened;
+    });
+  }
+
+  @computed
+  get currentSection() {
+    const section = this.currentProjectSection;
+    if (!section || section[0] === 'repository') return null;
+    const [id, label, , open] = section;
+    return {
+      label: t(label),
+      open,
+      href: this.sectionHref(this.globals.routes[id]),
+    };
   }
 
   @computed

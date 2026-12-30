@@ -4,6 +4,7 @@ import {
   observableRef,
   runInAction,
 } from '@xmob/core';
+import { restoreEndings } from '@/shared/lib/diff/restore-endings';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { type EditMode, encodeUpload, fileAction } from './edit';
 import type { FileEdit, RemoteRepository, Snapshot } from './repository';
@@ -15,9 +16,7 @@ export async function readEdits(
   snapshot: Snapshot | undefined,
   signal: AbortSignal,
 ) {
-  const path = data.has('path')
-    ? String(data.get('path')).trim()
-    : previousPath;
+  const path = data.has('path') ? String(data.get('path')) : previousPath;
   if (mode !== 'upload' && mode !== 'replace') {
     return [
       fileAction(
@@ -47,10 +46,17 @@ export async function readEdits(
   return actions;
 }
 
+export type StagedText = Extract<FileEdit, { content: string }>;
+
+export function isStagedText(edit: FileEdit): edit is StagedText {
+  return 'content' in edit && !edit.encoding;
+}
+
 export class CommitQueue {
   @observableRef accessor actions: FileEdit[] = [];
   @observable accessor message = '';
   @observable accessor branch = '';
+  @observable accessor openRequest = false;
   @observable accessor sending = false;
   constructor(readonly base: string | null) {
     this.branch = base ?? 'main';
@@ -61,6 +67,10 @@ export class CommitQueue {
   }
   @actionBound setBranch(value: string) {
     this.branch = value;
+    if (value === this.base) this.openRequest = false;
+  }
+  @actionBound setOpenRequest(value: boolean) {
+    this.openRequest = value;
   }
   @actionBound add(edits: FileEdit[], data: FormData) {
     if (this.sending) return;
@@ -79,7 +89,21 @@ export class CommitQueue {
     }
     this.actions = combined;
     if (data.has('message')) this.message = String(data.get('message'));
-    if (data.has('branch')) this.branch = String(data.get('branch'));
+    if (data.has('branch')) {
+      this.branch = String(data.get('branch'));
+      this.openRequest = data.has('openRequest');
+    }
+  }
+  @actionBound updateText(item: StagedText, content: string) {
+    const index = this.actions.indexOf(item);
+    if (this.sending || index < 0 || !isStagedText(item))
+      throw new LocalizedError('files.stagedChanged');
+    // Keep the action, path and original last_commit_id together. A second
+    // server read could silently change the revision this edit is based on.
+    this.actions = this.actions.with(index, {
+      ...item,
+      content: restoreEndings(item.content, content),
+    });
   }
   @actionBound remove(item: FileEdit) {
     if (!this.sending)
@@ -109,6 +133,7 @@ export class CommitQueue {
         this.actions = [];
         this.message = '';
         this.branch = this.base ?? 'main';
+        this.openRequest = false;
       });
       return {
         nextBranch: branch,

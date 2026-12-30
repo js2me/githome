@@ -5,10 +5,11 @@ import {
 } from '@/shared/lib/gitlab/discussions/note-permissions';
 import { t } from '@/shared/lib/i18n';
 import { readReviewNote } from '@/shared/lib/reviewed-files/note';
-import { Pencil, TrashBin } from '@/shared/lib/solid/icons';
+import { ArrowUturnCcwLeft, Pencil, TrashBin } from '@/shared/lib/solid/icons';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
+import { ReviewSuggestionLink } from '@/shared/ui/review-suggestion-link/ui';
 import {
   DiscussionNoteVM,
   formatDiscussionDate,
@@ -48,6 +49,19 @@ export const DiscussionNote = withPropsViewModel(DiscussionNoteVM, (props) => {
             </time>
           </div>
 
+          {props.onStartReply && !model.editor.isEditing && (
+            <button
+              class="gh-btn gh-btn-icon gh-btn-quiet gh-btn-sm"
+              type="button"
+              data-start-thread
+              title={t('diff.reply')}
+              aria-label={t('diff.reply')}
+              disabled={Boolean(props.deletingNoteKey)}
+              onClick={() => props.onStartReply?.()}
+            >
+              <ArrowUturnCcwLeft aria-hidden="true" />
+            </button>
+          )}
           {canEditGitLabNote(props.note, props.currentUserId ?? null) &&
             !model.editor.isEditing && (
               <div class="flex shrink-0 items-center gap-1">
@@ -133,6 +147,9 @@ export const DiscussionNote = withPropsViewModel(DiscussionNoteVM, (props) => {
           />
         )}
 
+        {!model.editor.isEditing && !!props.note.suggestions?.length && (
+          <ReviewSuggestionLink noteId={props.note.id} />
+        )}
         {noteDeleteError() && (
           <div class="text-[13px] text-red-700 dark:text-red-300">
             {noteDeleteError()}

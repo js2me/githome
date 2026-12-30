@@ -1,16 +1,19 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { createResource, For, onCleanup, Show } from 'solid-js';
+import { createMemo, createResource, For, onCleanup, Show } from 'solid-js';
 import {
   getIssueAssignees,
   getIssueLabels,
   getIssueMilestones,
 } from '@/shared/api/gitlab/endpoints/issues/issues';
 import { t } from '@/shared/lib/i18n';
+import { Flag, Person, Persons, Tag } from '@/shared/lib/solid/icons';
+import { memberChoices } from '../../model/picker';
 import { ManageMergeRequestVM } from '../../model/vm';
+import { MetadataField } from './picker/metadata-field';
 
 export function Metadata() {
   const model = useViewModel(ManageMergeRequestVM);
-  const { request, connection, targetId } = model;
+  const { request, connection, targetId, target } = model;
   const controller = new AbortController();
   onCleanup(() => controller.abort());
   const [users, { refetch: reloadUsers }] = createResource(() =>
@@ -23,113 +26,88 @@ export function Metadata() {
     getIssueMilestones(connection, targetId, controller.signal),
   );
   const resources = [users, labels, milestones];
-  const selected = (el: HTMLSelectElement) =>
-    Array.from(el.selectedOptions, ({ value }) => value);
+  const labelChoices = createMemo(() => {
+    const options = new Map<
+      string,
+      { id: string; name: string; color?: string }
+    >();
+    for (const name of request?.labels ?? [])
+      options.set(name, { id: name, name });
+    for (const label of labels.loading || labels.error
+      ? []
+      : (labels() ?? [])) {
+      if (!label.archived)
+        options.set(label.name, {
+          id: label.name,
+          name: label.name,
+          color: label.color,
+        });
+    }
+    return [...options.values()];
+  });
+  const milestoneChoices = createMemo(() => {
+    const existing = request?.milestone ? [request.milestone] : [];
+    const options = new Map(
+      [
+        ...existing,
+        ...(milestones.loading || milestones.error ? [] : (milestones() ?? [])),
+      ].map((item) => [item.id, item.title]),
+    );
+    return [...options].map(([id, name]) => ({ id: String(id), name }));
+  });
   return (
-    <div class="grid min-w-0 gap-3 sm:grid-cols-2">
-      <For each={['assignees', 'reviewers'] as const}>
+    <div class="mr-meta">
+      <For each={['reviewers', 'assignees'] as const}>
         {(kind) => {
           const assigned = request?.[kind] ?? [];
-          const available = () =>
-            new Map(
-              [...assigned, ...(users.error ? [] : (users() ?? []))].map(
-                (user) => [user.id, user],
-              ),
-            );
+          const reviewers = kind === 'reviewers';
+          const choices = createMemo(() =>
+            memberChoices([
+              ...assigned,
+              ...(users.loading || users.error ? [] : (users() ?? [])),
+            ]),
+          );
           return (
-            <label>
-              {t(
-                kind === 'assignees' ? 'review.assignees' : 'review.reviewers',
-              )}
-              <select
-                multiple
-                size={4}
-                disabled={users.loading || !!users.error}
-                onChange={(event) => {
-                  const ids = selected(event.currentTarget).map(Number);
-                  model.patch(
-                    kind === 'assignees'
-                      ? { assignee_ids: ids }
-                      : { reviewer_ids: ids },
-                  );
-                }}
-              >
-                <For each={[...available().values()].filter((user) => user.id)}>
-                  {(user) => (
-                    <option
-                      value={user.id}
-                      selected={assigned.some((item) => item.id === user.id)}
-                    >
-                      {user.name} (@{user.username})
-                    </option>
-                  )}
-                </For>
-              </select>
-            </label>
+            <MetadataField
+              label={t(reviewers ? 'review.reviewers' : 'review.assignees')}
+              icon={reviewers ? <Persons /> : <Person />}
+              placeholder={t('mrMetadata.searchUsers')}
+              choices={choices()}
+              selected={target.selected[kind]}
+              onChange={(items) => target.select(kind, items)}
+              multiple
+              loading={users.loading}
+              failed={!!users.error}
+            />
           );
         }}
       </For>
-      <label>
-        {t('mrMetadata.labels')}
-        <select
-          multiple
-          size={4}
-          disabled={labels.loading || !!labels.error}
-          onChange={(event) =>
-            model.patch({ labels: selected(event.currentTarget).join(',') })
-          }
-        >
-          <For
-            each={[
-              ...new Set([
-                ...(request?.labels ?? []),
-                ...(labels.error ? [] : (labels() ?? []))
-                  .filter((label) => !label.archived)
-                  .map((label) => label.name),
-              ]),
-            ]}
-          >
-            {(name) => (
-              <option selected={request?.labels?.includes(name)}>{name}</option>
-            )}
-          </For>
-        </select>
-      </label>
-      <label>
-        {t('issues.milestone')}
-        <select
-          disabled={milestones.loading || !!milestones.error}
-          onChange={(event) =>
-            model.patch({ milestone_id: Number(event.currentTarget.value) })
-          }
-        >
-          <option value={0}>{t('issues.none')}</option>
-          <For
-            each={[
-              ...new Map(
-                [
-                  ...(request?.milestone ? [request.milestone] : []),
-                  ...(milestones.error ? [] : (milestones() ?? [])),
-                ].map((item) => [item.id, item]),
-              ).values(),
-            ]}
-          >
-            {(item) => (
-              <option
-                value={item.id}
-                selected={request?.milestone?.id === item.id}
-              >
-                {item.title}
-              </option>
-            )}
-          </For>
-        </select>
-      </label>
+      <MetadataField
+        label={t('mrMetadata.labels')}
+        icon={<Tag />}
+        placeholder={t('mrMetadata.searchLabels')}
+        choices={labelChoices()}
+        selected={target.selected.labels}
+        onChange={(items) => target.select('labels', items)}
+        multiple
+        loading={labels.loading}
+        failed={!!labels.error}
+      />
+      <MetadataField
+        label={t('issues.milestone')}
+        icon={<Flag />}
+        placeholder={t('mrManage.findMilestone')}
+        choices={milestoneChoices()}
+        selected={target.selected.milestone}
+        onChange={(items) => target.select('milestone', items)}
+        loading={milestones.loading}
+        failed={!!milestones.error}
+      />
       <Show when={resources.some((resource) => resource.error)}>
-        <p role="alert">
+        <p class="gh-error" role="alert">
           {t('issues.metadataError')}{' '}
           <button
-            class="glass-control rounded px-2"
+            class="gh-btn gh-btn-sm"
             type="button"
             onClick={() => {
               if (users.error) void reloadUsers();

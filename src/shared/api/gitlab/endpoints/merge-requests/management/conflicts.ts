@@ -1,3 +1,4 @@
+import { restoreEndings } from '@/shared/lib/diff/restore-endings';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { gitlabGraphql } from '../../../client';
@@ -78,6 +79,9 @@ export async function readConflicts({
   }
 }
 
+export const hasConflictMarkers = (text: string) =>
+  /^(?:<{7,}|={7,}|>{7,}|\|{7,})(?:\s|$)/m.test(text);
+
 export async function resolveConflicts(
   target: Target,
   original: Awaited<ReturnType<typeof readConflicts>>,
@@ -86,7 +90,7 @@ export async function resolveConflicts(
 ) {
   if (
     contents.length !== original.files.length ||
-    contents.some((text) => /^(?:<{7,}|={7,}|>{7,}|\|{7,})(?:\s|$)/m.test(text))
+    contents.some(hasConflictMarkers)
   )
     throw new LocalizedError('mrManage.markers');
   // GitLab does not accept an expected SHA on this mutation. Refuse stale resolutions.
@@ -107,9 +111,7 @@ export async function resolveConflicts(
   target.signal.throwIfAborted();
   const files = original.files.map((file, index) => ({
     ...file,
-    content: file.content.includes('\r\n')
-      ? contents[index].replace(/\r?\n/g, '\r\n')
-      : contents[index],
+    content: restoreEndings(file.content, contents[index]),
   }));
   const result = await gitlabGraphql<{
     mergeRequestResolveConflicts: {

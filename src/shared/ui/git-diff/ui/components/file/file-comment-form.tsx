@@ -1,4 +1,5 @@
 import { t } from '@/shared/lib/i18n';
+import { AddToReview } from '@/shared/ui/add-to-review/ui';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import type { FileGitDiff } from '../../../model/file-git-diff';
 export const FileCommentForm = (props: {
@@ -7,8 +8,11 @@ export const FileCommentForm = (props: {
   submitError: string | null;
 }) => {
   const model = props.model;
+  const { review } = model.comments;
+  const disabled = () => props.isSubmitting || review.saving;
+  const error = () => review.error || props.submitError;
   const canSubmit = () =>
-    !props.isSubmitting && model.draft.fileComment.hasBody;
+    !disabled() && !review.uploading && model.draft.fileComment.hasBody;
   const submit = () => {
     if (canSubmit())
       void model.comments.submitFileComment(model.draft.fileComment.body);
@@ -27,23 +31,37 @@ export const FileCommentForm = (props: {
         placeholder={t('diff.writeACommentOnThisFile')}
         defaultValue={model.comments.initialFileCommentBody}
         onChange={model.comments.setFileCommentBody}
+        onUploadPending={
+          model.parent.payload.draftReview ? review.setUploading : undefined
+        }
         onSubmitShortcut={submit}
-        disabled={props.isSubmitting}
+        disabled={disabled()}
       />
-      {props.submitError && (
+      {error() && (
         <div class="mt-2 text-red-600 text-xs dark:text-red-300" role="alert">
-          {props.submitError}
+          {error()}
         </div>
       )}
-      <div class="mt-2 flex justify-end gap-2">
+      <div class="mt-2 flex flex-wrap justify-end gap-2">
         <button
           class="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 text-xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-canvas-default dark:text-slate-300 dark:hover:bg-slate-800"
           type="button"
-          disabled={props.isSubmitting}
+          disabled={disabled() || review.uploading}
           onClick={model.comments.cancelFileComment}
         >
           {t('common.cancel')}
         </button>
+        <AddToReview
+          visible={review.visible}
+          pending={review.pending}
+          disabled={!canSubmit()}
+          onClick={() =>
+            void model.comments.submitFileComment(
+              model.draft.fileComment.body,
+              true,
+            )
+          }
+        />
         <button
           class="rounded-md bg-brand px-3 py-1.5 font-semibold text-brand-on text-xs transition enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
           type="button"

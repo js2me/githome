@@ -3,10 +3,19 @@ import type { Workspace } from '@/features/workspace-navigation/model/workspace'
 import { Layout } from '@/widgets/layout/ui';
 import { GroupPage } from '../../routes/group-page';
 import { HomePage } from '../../routes/home-page';
+import { LocalRepositoriesPage } from '../../routes/local-repositories-page';
 import { RepositoryPage } from '../../routes/repository-page';
 import { UserAnalyticsPage } from '../../routes/user-analytics-page';
 import { UserPage } from '../../routes/user-page';
 export const Routing = (props: { globals: Workspace }) => {
+  const localScope = () => {
+    const connection = props.globals.stores.settings.activeConnection;
+    return JSON.stringify([
+      connection?.id,
+      connection?.gitlabUrl,
+      connection?.credentialsRevision,
+    ]);
+  };
   return (
     <Layout>
       <Suspense fallback={null}>
@@ -18,6 +27,16 @@ export const Routing = (props: { globals: Workspace }) => {
             }
           >
             <HomePage />
+          </Match>
+          <Match
+            when={
+              props.globals.routes.localRepositories.isOpened ||
+              props.globals.routes.localRepositories.isOpening
+            }
+          >
+            <Show when={localScope()} keyed>
+              <LocalRepositoriesPage />
+            </Show>
           </Match>
           <Match
             when={

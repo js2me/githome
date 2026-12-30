@@ -1,6 +1,9 @@
 import { t } from '@/shared/lib/i18n';
 import type { GitSnapshot } from '@/shared/lib/local-copies/sync';
-import type { LocalCopyEntry } from '@/shared/lib/local-copies/types';
+import type {
+  LocalCheckout,
+  LocalCopyEntry,
+} from '@/shared/lib/local-copies/types';
 
 export interface CopyRow {
   entry: LocalCopyEntry;
@@ -8,6 +11,24 @@ export interface CopyRow {
   fetched?: string;
   error?: string;
   defaultBranch?: string | null;
+  projectDefaultBranch?: string | null;
+  sourceProjectId?: number;
+}
+
+export function sameEntry(left: LocalCopyEntry, right: LocalCopyEntry) {
+  return (
+    left.id === right.id &&
+    left.connectionId === right.connectionId &&
+    left.projectId === right.projectId &&
+    left.path === right.path
+  );
+}
+
+export function trackingRemote(checkout: LocalCheckout) {
+  const name = checkout.tracking?.remote;
+  if (!name || !/^[\w.-]+$/.test(name)) return;
+  const remotes = checkout.remotes.filter((remote) => remote.name === name);
+  return remotes.length === 1 ? remotes[0] : undefined;
 }
 
 export function canPull(row: CopyRow) {
@@ -15,6 +36,10 @@ export function canPull(row: CopyRow) {
   return !!(
     row.fetched &&
     !row.error &&
+    row.snapshot?.checkout.branch &&
+    sameEntry(row.entry, row.snapshot.checkout.entry) &&
+    trackingRemote(row.snapshot.checkout) &&
+    row.snapshot.checkout.head &&
     !row.snapshot?.dirty &&
     upstream?.behind &&
     !upstream.ahead
@@ -45,12 +70,12 @@ export function agentContext(rows: CopyRow[]) {
 export async function processCopies<T>(
   rows: readonly T[],
   run: (row: T) => Promise<void>,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ) {
   const queue = rows.values();
   async function worker() {
     for (const row of queue) {
-      if (signal.aborted) return;
+      if (signal?.aborted) return;
       await run(row);
     }
   }

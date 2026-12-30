@@ -9,6 +9,8 @@ export const HomeDashboard = (props: {
   account: JSX.Element;
   activity?: JSX.Element;
   command: JSX.Element;
+  mobileNavigation?: JSX.Element;
+  panel?: 'projects' | 'groups' | 'requests';
   hint?: string;
   review: JSX.Element;
   projects: JSX.Element;
@@ -20,6 +22,7 @@ export const HomeDashboard = (props: {
     <div
       ref={(element) => bindElement(element, () => keyboard.root)}
       class="home-dashboard"
+      data-home-panel={props.panel}
     >
       <header
         class="home-dashboard-header"
@@ -47,6 +50,7 @@ export const HomeDashboard = (props: {
           {props.hint && <p class="home-start-hint">{props.hint}</p>}
         </div>
       </header>
+      {props.mobileNavigation}
       <div class="home-dashboard-grid">
         {props.review}
         <div class="home-dashboard-sidebar">

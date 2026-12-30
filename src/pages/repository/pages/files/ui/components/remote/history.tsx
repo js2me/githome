@@ -1,62 +1,65 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { For, Show } from 'solid-js';
-import { getLocale, t } from '@/shared/lib/i18n';
-import type { RepositoryCommit } from '@/shared/lib/repository-files/contracts';
+import { createMemo, For, Show } from 'solid-js';
+import { t } from '@/shared/lib/i18n';
 import { FilesPageVM } from '../../../model/vm';
+import { Commits } from './commits';
+
 export const History = () => {
   const model = useViewModel(FilesPageVM);
   const ops = model.operations;
-  const select = (commit: RepositoryCommit) => {
-    ops.close();
-    model.commitsModel.selectCommit(commit);
-  };
+  const attribution = createMemo(() => {
+    let index = 0;
+    return ops.blame?.map((group) => ({
+      ...group,
+      numbers: group.lines.map(() => ++index).join('\n'),
+    }));
+  });
   return (
-    <div class="grid min-w-0 gap-2">
-      <For each={ops.history}>
-        {(commit) => (
-          <button
-            type="button"
-            class="grid gap-1 rounded-md p-2 text-left hover:bg-brand-tint"
-            onClick={() => select(commit)}
-          >
-            <span class="wrap-anywhere font-semibold">{commit.title}</span>
-            <span class="text-fg-muted text-xs">
-              {commit.short_id} · {commit.author_name} ·{' '}
-              {new Date(commit.committed_date).toLocaleString(getLocale())}
-            </span>
-          </button>
-        )}
-      </For>
-      {ops.mode === 'history' &&
-        !ops.busy &&
-        !ops.error &&
-        !ops.history.length && <p>{t('files.noCommitsFound')}</p>}
-      {ops.hasMore && (
+    <div class="gh-dialog-body">
+      <Commits items={ops.history} />
+      <Show
+        when={
+          ops.mode === 'history' &&
+          !ops.busy &&
+          !ops.error &&
+          !ops.history.length
+        }
+      >
+        <p class="gh-hint">{t('files.noCommitsFound')}</p>
+      </Show>
+      <Show when={ops.hasMore}>
         <button
-          class="glass-control rounded-md px-3 py-2"
           type="button"
+          class="gh-btn mt-3 w-full"
           disabled={ops.busy}
           onClick={() => void ops.loadMore()}
         >
           {t('environments.loadMore')}
         </button>
-      )}
-      <Show when={ops.blame}>
+      </Show>
+      <Show when={attribution()}>
         {(groups) => (
-          <div class="overflow-auto font-mono text-xs">
-            <For each={groups()}>
+          <div class="repository-blame">
+            <For
+              each={groups()}
+              fallback={<p class="gh-hint">{t('files.noCommitsFound')}</p>}
+            >
               {(group) => (
-                <div class="flex items-start gap-3 border-current/10 border-b py-1">
+                <div class="repository-blame-group">
                   <button
-                    class="sticky left-0 grid w-40 shrink-0 bg-canvas-overlay px-2 text-left text-fg-link hover:underline"
-                    title={group.commit.title}
                     type="button"
-                    onClick={() => select(group.commit)}
+                    title={group.commit.title}
+                    onClick={() => {
+                      ops.close();
+                      model.commitsModel.selectCommit(group.commit);
+                    }}
                   >
-                    <span class="truncate">
-                      {group.commit.short_id} · {group.commit.author_name}
-                    </span>
+                    <code class="text-fg-link">{group.commit.short_id}</code>
+                    <span class="truncate">{group.commit.author_name}</span>
                   </button>
+                  <pre aria-hidden="true" class="repository-blame-lines">
+                    {group.numbers}
+                  </pre>
                   <pre>{group.lines.join('\n')}</pre>
                 </div>
               )}

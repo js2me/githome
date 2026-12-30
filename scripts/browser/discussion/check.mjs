@@ -453,6 +453,18 @@ export async function checkDiscussion({ browser, base, check }) {
       return query.get('version') === '40' && query.get('file') === file;
     }, {}, filePath);
     await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('skipLegacySessionChecks'));
+    const latest = '[data-open-latest-version]';
+    const reviewControls = '.mr-review-actions button, button.mr-merge-action';
+    const expectHeadActions = async enabled => page.waitForFunction((selector, enabled) => {
+      const buttons = [...document.querySelectorAll(selector)];
+      return buttons.length === 3 && buttons.every(button => button.disabled !== enabled);
+    }, {}, reviewControls, enabled);
+    await page.waitForSelector(latest, { visible: true });
+    await expectHeadActions(false);
+    await page.keyboard.down('Control');
+    await page.keyboard.press('m');
+    await page.keyboard.up('Control');
+    assert.equal(await page.$('.mr-merge-dialog[open]'), null);
 
     step = 'reveal context in the inline Side-by-side view';
     const urlBeforeComparison = page.url();
@@ -493,11 +505,24 @@ export async function checkDiscussion({ browser, base, check }) {
     const versionLink = await hint.$('a');
     assert.equal(await versionLink.evaluate(node => node.textContent), `version ${lineChange.versionNumber} of the diff`);
     await openLinkedVersion(versionLink);
+    await expectHeadActions(true);
+    assert.equal(await page.$(latest), null);
 
     step = 'switch versions inside the same merge request from its Discussion panel';
     await clickButton(historical, 'View in Changes');
     await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('skipLegacySessionChecks'));
     await openLinkedVersion(await historical.waitForSelector(`${hintSelector} a`));
+    await clickButton(historical, 'View in Changes');
+    await page.waitForFunction(() => document.querySelector('.git-diff')?.innerText.includes('skipLegacySessionChecks') &&
+      document.querySelector('.git-diff > article')?.getBoundingClientRect().top < innerHeight / 2);
+    await expectHeadActions(false);
+    // The diff occupies the full width below the overview, including the sticky review sidebar.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await clickButton(page, 'Open latest version');
+    await page.waitForFunction(() => !new URLSearchParams(location.search).has('version') &&
+      document.querySelector('.git-diff')?.innerText.includes('useCurrentSession'));
+    await expectHeadActions(true);
+    check('Historical diffs block review and merge until the latest version is opened', true);
 
     step = 'prefer the first unresolved thread even when a later thread has an unread reply';
     fixture.addUnreadReply('91');
@@ -553,6 +578,55 @@ export async function checkDiscussion({ browser, base, check }) {
     await openDiscussion();
     await waitForScrolledNote(newestReply.id);
     check('Discussion scrolls to the latest update when no unread activity remains', true);
+    step = 'reply to an individual comment while excluding system and read-position notes';
+    const individual = '[data-mr-discussion-id="95"]';
+    const start = individual + ' [data-start-thread]';
+    await page.waitForSelector(start, { visible: true });
+    assert.equal(await page.$('[data-mr-discussion-id="eyes"] [data-start-thread], .mr-discussion-system-event [data-start-thread]'), null);
+    assert.equal(await page.$(individual + ' textarea'), null);
+    await page.locator(start).click();
+    await page.waitForSelector(individual + ' textarea:focus');
+    await page.locator(individual + ' button::-p-text(Cancel)').click();
+    await page.locator(start).click();
+    const note = '    /approve\n    /close  \n';
+    await page.locator(individual + ' textarea').fill(note);
+    await page.locator(individual + ' [data-add-to-review]').click();
+    await page.waitForSelector(start, { visible: true });
+    assert.deepEqual(fixture.writes.at(-1), {
+      method: 'POST', path: mrApiPath + '/draft_notes',
+      payload: { note, in_reply_to_discussion_id: '95' },
+    });
+    await page.locator(start).click();
+    await page.locator(individual + ' textarea').fill('Ready for the release notes.');
+    await page.locator(individual + ' button[type=submit]').click();
+    await page.waitForSelector(individual + ' .mr-discussion-replies .mr-discussion-note');
+    assert.equal(await page.$(start), null);
+    assert.deepEqual(fixture.writes.at(-1), {
+      method: 'POST', path: discussionPath + '/95/notes',
+      payload: { body: 'Ready for the release notes.' },
+    });
+    check('An ordinary note can start a thread now or in a private review', true);
+
+    step = 'recover from an unknown diff version with the keyboard';
+    await page.goto(`${base}/repository/${projectId}/merge-requests/${iid}?version=500`, { waitUntil: 'domcontentloaded' });
+    const picker = '.mr-version-select summary';
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'Version unavailable', {}, picker);
+    await expectHeadActions(false);
+    assert.equal(await page.$('.mr-version-select [aria-current]'), null);
+    await page.focus(picker);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.$eval('.mr-version-select button:focus', item => item.textContent), 'Latest version');
+    await page.keyboard.press('Escape');
+    assert.ok(await page.$('.mr-version-select details:not([open]) summary:focus'));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !new URLSearchParams(location.search).has('version') &&
+      document.querySelector('.git-diff')?.innerText.includes('useCurrentSession'));
+    await expectHeadActions(true);
+    assert.equal(await page.$eval(picker + ':focus', item => item.textContent), 'Latest version');
+    check('An unavailable version is clearly labelled and the keyboard can restore the latest version', true);
     assert.deepEqual(errors, []);
     check('Discussion groups repeated system events, shows the original diff and supports thread actions', true);
   } catch (error) {

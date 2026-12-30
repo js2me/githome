@@ -182,6 +182,23 @@ export class MergeRequestGitDiff {
     return Boolean(displayed && displayed.revision !== this.revision);
   }
 
+  @computed get requiresLatestVersion() {
+    // A pinned diff can match its own revision while GitLab would approve
+    // a different HEAD. The versions query may still hold the previous list.
+    const version = this.selectedVersion;
+    if (!version) return Boolean(this.options.getRequestedVersionId?.());
+    const detail = this.options.getMergeRequestDetail();
+    const refs = detail?.diff_refs;
+    return (
+      !refs ||
+      version.id !== this.versions[0]?.id ||
+      version.head_commit_sha !== refs.head_sha ||
+      version.base_commit_sha !== refs.base_sha ||
+      version.start_commit_sha !== refs.start_sha ||
+      Boolean(detail.sha && detail.sha !== version.head_commit_sha)
+    );
+  }
+
   @computed
   get revision(): string {
     const version = this.selectedVersion;

@@ -1,4 +1,5 @@
 import { computed, reaction } from '@xmob/core';
+import { blockHistoryWhile } from 'mobx-location-history';
 import type { ViewModelParams } from 'mobx-view-model';
 import {
   type Workspace,
@@ -149,6 +150,13 @@ export class MergeRequestPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   protected override willMount() {
     // Start the worker while the first batch of patches is in flight.
     preloadDiffWorker();
+    const { draftReview } = this.mrInfo;
+    draftReview.connect(this.unmountSignal);
+    blockHistoryWhile(() => draftReview.saving && !draftReview.opened, {
+      history: this.globals.history,
+      signal: this.unmountSignal,
+      blocker: () => {},
+    });
     // A restored MR has details immediately. Update the workspace tabs only
     // after the page mounts, outside the render that creates this VM.
     reaction(

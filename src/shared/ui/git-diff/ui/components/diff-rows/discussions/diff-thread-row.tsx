@@ -12,6 +12,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, (props) => {
   const [, noteProps] = splitProps(props, [
     'model',
     'thread',
+    'draftReview',
     'versionHint',
     'onResolveThread',
     'resolvingDiscussionId',
@@ -89,6 +90,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, (props) => {
                     props.onResolveThread && (
                       <ThreadResolutionButton
                         resolved={props.thread.resolved}
+                        disabled={model.review.saving}
                         pending={
                           props.resolvingDiscussionId ===
                           props.thread.discussionId

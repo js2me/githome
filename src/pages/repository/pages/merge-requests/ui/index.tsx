@@ -4,12 +4,19 @@ import { ManageMergeRequest } from '@/features/manage-merge-request/ui';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
-import { CodePullRequest, Magnifier, Xmark } from '@/shared/lib/solid/icons';
+import {
+  CodePullRequest,
+  Magnifier,
+  Plus,
+  Xmark,
+} from '@/shared/lib/solid/icons';
 import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MR_FILTERS } from '../model/mr-list';
 import { MergeRequestsPageVM } from '../model/vm';
 import { AuthorFilter } from './components/author-filter';
+import { FilterSummary } from './components/filters/summary';
+import { FilterTrigger } from './components/filters/trigger';
 import { MergeRequestListRows } from './components/merge-request-list';
 export const MergeRequestsPage = withViewModel(
   MergeRequestsPageVM,
@@ -18,7 +25,9 @@ export const MergeRequestsPage = withViewModel(
     const scope = () => {
       const project = model.selectedProject;
       const connection = model.globals.stores.settings.activeConnection;
-      return project && connection ? { project, connection } : null;
+      return project && connection && (model.canCreate || creating())
+        ? { project, connection }
+        : null;
     };
     return (
       <Show when={model.mrList} keyed>
@@ -27,7 +36,7 @@ export const MergeRequestsPage = withViewModel(
             Boolean(
               mrList.appliedSearch ||
                 mrList.appliedAuthor ||
-                mrList.appliedAssignee,
+                mrList.filterChips.length,
             );
 
           return (
@@ -43,7 +52,7 @@ export const MergeRequestsPage = withViewModel(
               </h2>
 
               <div
-                class="glass-panel rounded-lg [touch-action:pan-y_pinch-zoom]"
+                class="@container/mr glass-panel rounded-lg [touch-action:pan-y_pinch-zoom]"
                 data-workspace-swipe-ignore
                 oncapture:click={mrList.swipe.onClickCapture}
                 onPointerCancel={mrList.swipe.onPointerCancel}
@@ -51,7 +60,7 @@ export const MergeRequestsPage = withViewModel(
                 onPointerMove={mrList.swipe.onPointerMove}
                 onPointerUp={mrList.swipe.onPointerUp}
               >
-                <div class="flex flex-wrap items-center justify-between gap-3 border-[var(--glass-border)] border-b p-3 sm:p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-[var(--glass-border)] border-b p-2.5 sm:p-3">
                   <div
                     class="flex w-full min-w-0 max-w-full gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [touch-action:pan-y_pinch-zoom] min-[440px]:w-auto"
                     role="group"
@@ -93,31 +102,10 @@ export const MergeRequestsPage = withViewModel(
                       )}
                     </For>
                   </div>
-                  <div class="flex w-full flex-col items-start gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-                    <Show when={scope()}>
-                      {(context) => (
-                        <>
-                          <button
-                            class="glass-control h-10 shrink-0 rounded-lg px-3 font-semibold text-[var(--glass-accent)] text-sm"
-                            type="button"
-                            onClick={() => setCreating(true)}
-                          >
-                            {t('mrManage.create')}
-                          </button>
-                          <Show when={creating()}>
-                            <ManageMergeRequest
-                              action="create"
-                              connection={context().connection}
-                              project={context().project}
-                              onClose={() => setCreating(false)}
-                            />
-                          </Show>
-                        </>
-                      )}
-                    </Show>
+                  <div class="flex min-w-0 flex-[1_1_26rem] flex-wrap items-center justify-end gap-2">
                     <form
                       role="search"
-                      class="relative flex w-full items-center sm:w-72"
+                      class="relative mr-list-search flex min-w-0 @4xl/mr:max-w-72 flex-1 items-center"
                       onSubmit={(event) => {
                         event.preventDefault();
                         mrList.applySearch();
@@ -130,7 +118,8 @@ export const MergeRequestsPage = withViewModel(
                         aria-hidden="true"
                       />
                       <input
-                        class="glass-input h-10 w-full rounded-md pr-10 pl-9 text-sm"
+                        class="gh-input h-9 pl-9 [@media(pointer:coarse)]:h-10"
+                        classList={{ 'pr-9': !!mrList.searchText }}
                         type="text"
                         inputMode="search"
                         aria-label={t(
@@ -142,6 +131,9 @@ export const MergeRequestsPage = withViewModel(
                           mrList.setSearchText(event.target.value)
                         }
                       />
+                      <span class="mr-list-compact-search" aria-hidden="true">
+                        {t('analytics.search')}
+                      </span>
                       {mrList.searchText && (
                         <button
                           type="button"
@@ -153,21 +145,36 @@ export const MergeRequestsPage = withViewModel(
                         </button>
                       )}
                     </form>
-                    {mrList.activeFilter.id !== 'mine' && (
-                      <AuthorFilter model={mrList} />
-                    )}
-                    {mrList.appliedAssignee && (
-                      <button
-                        class="glass-control flex h-10 items-center gap-2 rounded-md px-3 text-sm"
-                        type="button"
-                        title={t('pipelines.clearFilters')}
-                        onClick={mrList.clearAssignee}
-                      >
-                        {t('review.assignee')} @{mrList.appliedAssignee}
-                        <Xmark width={14} height={14} aria-hidden="true" />
-                      </button>
-                    )}
+                    {mrList.activeFilter.id !== 'mine' && <AuthorFilter />}
+                    <FilterTrigger />
+                    <Show when={scope()}>
+                      {(context) => (
+                        <>
+                          <button
+                            class="gh-btn gh-btn-primary h-9 shrink-0 px-2.5 [@media(pointer:coarse)]:h-10"
+                            aria-label={t('mrManage.create')}
+                            title={t('mrManage.create')}
+                            type="button"
+                            onClick={() => setCreating(true)}
+                          >
+                            <Plus aria-hidden="true" />
+                            <span class="@xs/mr:inline hidden">
+                              {t('mrManage.create')}
+                            </span>
+                          </button>
+                          <Show when={creating()}>
+                            <ManageMergeRequest
+                              action="create"
+                              connection={context().connection}
+                              project={context().project}
+                              onClose={() => setCreating(false)}
+                            />
+                          </Show>
+                        </>
+                      )}
+                    </Show>
                   </div>
+                  <FilterSummary />
                 </div>
 
                 {mrList.isLoading && (
@@ -201,22 +208,15 @@ export const MergeRequestsPage = withViewModel(
                         ? t('review.noResultsMatchYourSearch')
                         : t(mrList.activeFilter.emptyKey)}
                     </p>
-                    {mrList.appliedSearch && (
+                    {filtered() && (
                       <button
-                        class="glass-control rounded-lg px-3 py-1.5 text-sm"
+                        class="gh-btn"
                         type="button"
-                        onClick={() => mrList.setSearchText('')}
+                        onClick={mrList.resetSearch}
                       >
-                        {t('review.resetSearch')}
-                      </button>
-                    )}
-                    {mrList.appliedAuthor && (
-                      <button
-                        class="glass-control rounded-lg px-3 py-1.5 text-sm"
-                        type="button"
-                        onClick={() => mrList.setAuthor()}
-                      >
-                        {t('review.allAuthors')}
+                        {mrList.filterChips.length || mrList.appliedAuthor
+                          ? t('mrFilters.resetAll')
+                          : t('review.resetSearch')}
                       </button>
                     )}
                   </div>

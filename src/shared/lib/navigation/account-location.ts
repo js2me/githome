@@ -1,4 +1,5 @@
 export const ACCOUNT_QUERY = 'account';
+export const LOCAL_REPOSITORIES_PATH = '/local-repositories';
 
 export function accountLocation({
   pathname,
@@ -22,7 +23,10 @@ export function accountLocation({
 }
 
 export function isGitLabPath(pathname: string) {
-  return /^\/(repository|group|users)\//.test(pathname);
+  return (
+    pathname === LOCAL_REPOSITORIES_PATH ||
+    /^\/(repository|group|users)\//.test(pathname)
+  );
 }
 
 export const accountQuery = (id: string) => ({ [ACCOUNT_QUERY]: id });

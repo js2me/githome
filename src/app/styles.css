@@ -1,6 +1,7 @@
 @import "./colors.css";
 @import "./typography.css";
 @import "tailwindcss";
+@import "./controls.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -21,9 +22,11 @@
   --color-info-border: var(--color-info-border);
   --color-info-ink: var(--color-info-ink);
   --color-canvas-default: var(--color-canvas-default);
+  --color-canvas-muted: var(--color-canvas-muted);
   --color-canvas-subtle: var(--color-canvas-subtle);
   --color-canvas-overlay: var(--color-canvas-overlay);
   --color-border-default: var(--color-border-default);
+  --color-border-subtle: var(--color-border-subtle);
   --color-fg-default: var(--color-fg-default);
   --color-fg-muted: var(--color-fg-muted);
   --color-fg-subtle: var(--color-fg-subtle);

@@ -41,6 +41,7 @@ import {
 import { getLanguageFromPath } from '@/shared/lib/syntax-highlight/languages/supported-languages';
 import type { DiffFileContentLoader } from '@/shared/lib/syntax-highlight/types';
 import { VM } from '@/shared/lib/view-models/vm';
+import type { DraftNoteActions } from '@/shared/ui/add-to-review/model/draft';
 import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
 import type { FileReviewContext } from '@/shared/ui/review-file-button/model/vm';
 import { ReviewAiDiscussions } from '../ai/model/review/discussions';
@@ -69,6 +70,8 @@ export interface GitDiffProps {
   discussions: ReviewDiscussion[];
   discussionIndex?: ReviewDiscussionIndex;
   canComment: boolean;
+  canSuggest?: boolean;
+  draftReview?: DraftNoteActions;
   isSubmittingComment: boolean;
   submitCommentError: string | null;
   onAddComment: (

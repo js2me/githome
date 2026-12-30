@@ -1,5 +1,6 @@
 import { dialog, ipcMain, type BrowserWindow } from 'electron';
 import type { LocalCloneRequest } from '../../src/shared/lib/local-copies/clone';
+import type { LocalCompareFile, LocalCompareRequest } from '../../src/shared/lib/local-copies/compare';
 import type {
   LocalChange,
   LocalCheckout,
@@ -10,6 +11,7 @@ import { listChanges, readDiff } from './changes';
 import { checkoutRoot, inspectCheckout } from './checkout';
 import { cloneRepository, resolveClone } from './clone/clone';
 import { CloneDirectory } from './clone/directory';
+import { compareCheckout, compareFile } from './compare/operations';
 import { listFiles, readWorkingFile, trackedOrUnignored } from './files';
 import { LocalCopyError } from './git';
 import type { GitOperation } from '../../src/shared/lib/local-copies/sync';
@@ -95,6 +97,9 @@ export function setupLocalCopies(
       batch.register(id, projectId, connectionId),
     entries: (connectionId: string) => store.entriesFor(connectionId),
     sync: (id: string, operation: GitOperation) => syncCheckout(store.get(id), operation),
+    compare: (id: string, request: LocalCompareRequest) => compareCheckout(store, id, request),
+    compareFile: (id: string, request: LocalCompareRequest, file: LocalCompareFile) =>
+      compareFile(store, id, request, file),
     choose,
     getCloneDirectory: () => directory.get(),
     chooseCloneDirectory: chooseDirectory,

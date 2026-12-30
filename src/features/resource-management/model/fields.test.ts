@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Resource } from '@/shared/api/gitlab/endpoints/projects/management';
-import { buildFields } from './fields';
+import { buildFields, suggestedPath } from './fields';
 
 const project: Resource = {
   id: 8,
@@ -41,13 +41,32 @@ describe('GitLab resource fields', () => {
     expect(buildFields('transfer', project, form)).toEqual({ namespace: 19 });
   });
   it('never turns an invalid transfer into a top-level group', () => {
-    for (const value of ['', '0', '-1', 'abc', '1.25']) {
+    for (const value of ['', '0', '-1', 'abc', '1.25', '1e5', '0x19']) {
       const form = draft();
       form.set('target', value);
       expect(() =>
         buildFields('transfer', { ...project, kind: 'groups' }, form),
       ).toThrow();
     }
+  });
+  it('requires explicit promotion of a subgroup with no simultaneous target', () => {
+    const form = draft();
+    form.set('promote', 'on');
+    const child = { ...project, kind: 'groups', parent_id: 3 } as const;
+    expect(buildFields('transfer', child, form)).toEqual({});
+    expect(() => buildFields('transfer', project, form)).toThrow();
+    expect(() =>
+      buildFields('transfer', { ...child, parent_id: null }, form),
+    ).toThrow();
+    form.set('target', '3');
+    expect(() => buildFields('transfer', child, form)).toThrow();
+  });
+  it('requires the additional acknowledgement only for permanent removal', () => {
+    const form = draft();
+    expect(buildFields('delete', project, form)).toEqual({});
+    expect(() => buildFields('purge', project, form)).toThrow();
+    form.set('purgeAcknowledged', 'on');
+    expect(buildFields('purge', project, form)).toEqual({});
   });
   it('updates only changed fields, preserving intentional clearing and false', () => {
     const form = draft();
@@ -69,4 +88,16 @@ describe('GitLab resource fields', () => {
       only_allow_merge_if_pipeline_succeeds: false,
     });
   });
+  it('never submits an empty visibility for disabled project settings', () => {
+    const form = draft();
+    form.delete('visibility');
+    form.set('name', 'Renamed');
+    expect(buildFields('edit', project, form)).toEqual({ name: 'Renamed' });
+  });
+});
+
+it('suggests an editable GitLab path from a project or group name', () => {
+  expect(suggestedPath('Новый проект')).toBe('novyy-proekt');
+  expect(suggestedPath(' Équipe / Démo #12 ')).toBe('equipe-demo-12');
+  expect(suggestedPath(' / ')).toBe('');
 });

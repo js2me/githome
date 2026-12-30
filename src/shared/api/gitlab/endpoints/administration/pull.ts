@@ -6,6 +6,7 @@ import {
   gitlabPut,
 } from '../../client';
 import { mirrorHost, type ToolScope } from './tools';
+import { mirrorRevision } from './verification';
 
 interface PullSettings {
   enabled: boolean;
@@ -14,7 +15,12 @@ interface PullSettings {
   only_mirror_protected_branches: boolean | null;
   mirror_branch_regex: string | null;
 }
-export type PullMirror = PullSettings & { host: string; status: string };
+export type PullMirror = PullSettings & {
+  host: string;
+  status: string;
+  https: boolean;
+  revision: string;
+};
 function path(scope: ToolScope) {
   if (scope.resource.kind !== 'projects')
     throw new LocalizedError('management.changed');
@@ -25,13 +31,22 @@ export async function getPullMirror(
 ): Promise<PullMirror | null> {
   try {
     const data = await fetchGitlabJson<
-      PullSettings & { url: string; update_status: string }
+      PullSettings & { id?: number; url: string; update_status: string }
     >(scope.connection, path(scope), {
       signal: scope.signal,
       cache: 'no-store',
     });
     return {
       host: mirrorHost(data.url),
+      https: URL.parse(data.url)?.protocol === 'https:',
+      revision: await mirrorRevision(data.url, [
+        data.id,
+        data.enabled,
+        data.mirror_trigger_builds,
+        data.mirror_overwrites_diverged_branches,
+        data.only_mirror_protected_branches,
+        data.mirror_branch_regex,
+      ]),
       status: data.update_status,
       enabled: data.enabled,
       mirror_trigger_builds: data.mirror_trigger_builds,
@@ -45,11 +60,13 @@ export async function getPullMirror(
     throw error;
   }
 }
-export function pullFields(form: FormData) {
+export function pullFields(form: FormData, current?: PullMirror | null) {
   const fields: Record<string, string | boolean> = {};
   const address = String(form.get('url') ?? '').trim();
   const user = String(form.get('user') ?? '').trim();
   const password = String(form.get('password') ?? '');
+  if (!address && current === null)
+    throw new LocalizedError('management.pullUrl');
   if (address) {
     let url: URL;
     try {
@@ -69,8 +86,8 @@ export function pullFields(form: FormData) {
     fields.url = url.href;
   }
   if (user || password) {
-    if (!address || !user || !password)
-      throw new LocalizedError('management.pullUrl');
+    if ((!address && !current?.https) || !user || !password)
+      throw new LocalizedError('management.mirrorCredentials');
     fields.auth_user = user;
     fields.auth_password = password;
   }
@@ -88,11 +105,15 @@ export function pullFields(form: FormData) {
   } else fields.only_mirror_protected_branches = filter === 'protected';
   return fields;
 }
-export async function savePullMirror(scope: ToolScope, form: FormData) {
+export async function savePullMirror(
+  scope: ToolScope,
+  form: FormData,
+  current?: PullMirror | null,
+) {
   await gitlabPut(
     scope.connection,
     path(scope),
-    pullFields(form),
+    pullFields(form, current),
     scope.signal,
   );
 }

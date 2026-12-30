@@ -1,167 +1,320 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { For, Show } from 'solid-js';
+import { createEffect, Show } from 'solid-js';
+import { Portal } from 'solid-js/web';
 import { needsConfirmation } from '@/shared/api/gitlab/endpoints/projects/management';
+import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
+import { protectFormHistory } from '@/shared/lib/navigation/model/form-history';
+import { CircleCheck, Xmark } from '@/shared/lib/solid/icons';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog/ui';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
-import { type Choice, ResourceVM } from '../../model/vm';
-import { ExportControls } from './export';
-import { ResourceFields } from './fields';
-import { ImportFields } from './import';
-import { MirrorControls } from './mirrors';
-import { PullControls } from './pull';
+import { hasDraftFields, trackDraft } from '../../model/draft';
+import type { Section } from '../../model/sections';
+import { ResourceVM } from '../../model/vm';
+import { ActionPanel } from './actions/panel';
+import { SettingsFields } from './fields/settings';
+import { ResourceNavigation } from './navigation';
 
 export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
+  let body!: HTMLDivElement;
+  let dialog: HTMLDialogElement | null;
+  let settingsChanged: ReturnType<typeof trackDraft>;
+  let actionChanged: ReturnType<typeof trackDraft>;
+  const discard = (run: () => void, label = t('management.discard')) =>
+    model.ask({
+      title: t('management.discardTitle'),
+      message: t('management.discardHint'),
+      label,
+      danger: true,
+      run,
+    });
+  const select = (section: Section) => {
+    const run = () => model.select(section);
+    if (actionChanged?.()) discard(run);
+    else run();
+  };
+  const dirty = () =>
+    !submitted() &&
+    !!(settingsChanged?.() || model.tools?.edited || actionChanged?.());
+  const dismiss = () => {
+    // The native close event runs later. Release the navigation guard and
+    // clear sensitive fields in the same turn that hides the dialog.
+    dialog?.close();
+    model.payload.close();
+  };
   const close = () => {
-    if (!model.busy) model.payload.close();
+    if (model.busy) return;
+    if (dirty()) discard(dismiss);
+    else dismiss();
   };
   const label = () =>
     t(
-      !model.payload.subject
-        ? 'management.new'
-        : model.payload.subject.kind === 'groups'
+      model.payload.initialAction
+        ? `management.${model.payload.initialAction}`
+        : model.payload.subject?.kind === 'groups'
           ? 'management.group'
           : 'management.project',
     );
+  const submitted = () => !!model.success;
+  const checkDraft = protectFormHistory({
+    history: model.globals.history,
+    dirty,
+    busy: () => model.busy,
+    writing: () => model.writing,
+    confirm: (leave) => {
+      if (!model.prompt) discard(leave);
+    },
+    close: dismiss,
+  });
+  const ready = () => !model.payload.subject || !!model.resource;
+  const navigation = () => model.sections.length > 0 && !submitted();
+  const confirmation = () => needsConfirmation(model.action ?? '');
+  const submitLabel = () => {
+    const action = model.action;
+    if (model.busy) return t('common.saving');
+    if (action === 'edit') return t('common.save');
+    return action ? t(`management.${action}`) : '';
+  };
+  createEffect(() => {
+    const action = model.action;
+    if (!ready() || submitted()) return;
+    queueMicrotask(() => {
+      if (!body?.isConnected || action !== model.action) return;
+      settingsChanged ??= trackDraft(
+        body.querySelector('[data-resource-settings]'),
+      );
+      actionChanged = hasDraftFields(action)
+        ? (model.tools?.hasDraft ??
+          trackDraft(body.querySelector('[data-resource-action]')))
+        : undefined;
+      checkDraft();
+    });
+  });
+  createEffect(() => {
+    const panel = model.panel;
+    if (!ready() || submitted()) return;
+    if (model.payload.initialAction && (model.busy || model.error)) return;
+    queueMicrotask(() => {
+      if (!body?.isConnected || panel !== model.panel) return;
+      body.scrollTop = 0;
+      if (model.payload.initialAction || model.section !== panel) {
+        const input = body.querySelector<HTMLInputElement>(
+          'input:enabled:not([type="hidden"])',
+        );
+        (input ?? body.querySelector('button:enabled'))?.focus({
+          preventScroll: true,
+        });
+      }
+    });
+  });
+  createEffect(() => {
+    if (!submitted() || model.busy) return;
+    queueMicrotask(() =>
+      dialog?.querySelector<HTMLButtonElement>('footer button')?.focus(),
+    );
+  });
   return (
-    <GlassDialog
-      className="max-h-[90dvh] w-[min(92vw,32rem)] overflow-auto p-5 text-sm"
-      aria-label={label()}
-      ref={(element) => element?.showModal()}
-      onClose={close}
-      closeOnBackdrop={!model.busy}
-      onCancel={(event) => {
-        if (model.busy) event.preventDefault();
-      }}
-    >
-      <form
-        class="grid gap-4"
-        onSubmit={(event) => {
+    <Portal>
+      <GlassDialog
+        className={cn(
+          'gh-dialog resource-dialog',
+          navigation() && 'resource-dialog-wide',
+          navigation() &&
+            model.sections.length <= 6 &&
+            'resource-dialog-compact',
+        )}
+        aria-label={label()}
+        ref={(element) => {
+          dialog = element;
+          element?.showModal();
+        }}
+        onClose={(event) => {
+          const node = event.currentTarget;
+          if (!node.isConnected) return;
+          if (model.busy || dirty()) {
+            node.showModal();
+            close();
+          } else model.payload.close();
+        }}
+        closeOnBackdrop={false}
+        onCancel={(event) => {
           event.preventDefault();
-          void model.submit(new FormData(event.currentTarget));
+          close();
         }}
       >
-        <header>
-          <h2 class="font-semibold text-base">{label()}</h2>
-          <p class="break-all text-fg-muted text-xs">
-            {model.payload.connection.gitlabUrl} ·{' '}
-            {model.resource
-              ? `${model.resource.fullPath} #${model.resource.id}`
-              : 'GitLab'}
-          </p>
-        </header>
-        <Show
-          when={!model.success && (!model.payload.subject || model.resource)}
+        <form
+          class="resource-form"
+          onInput={checkDraft}
+          onChange={checkDraft}
+          onClick={checkDraft}
+          onKeyUp={checkDraft}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (model.tools || model.busy || model.prompt) return;
+            const form = event.currentTarget;
+            const run = () => void model.submit(new FormData(form));
+            if (model.action !== 'edit' && settingsChanged?.())
+              discard(run, submitLabel());
+            else run();
+          }}
         >
-          <fieldset disabled={model.busy} class="grid min-w-0 gap-3">
-            <label class="grid gap-1">
-              {t('common.actions')}
-              <select
-                class="glass-input rounded-lg px-3 py-2"
-                value={model.action}
-                onChange={(event) =>
-                  model.select(event.currentTarget.value as Choice)
-                }
-              >
-                <For each={model.choices}>
-                  {(action) => (
-                    <option value={action}>{t(`management.${action}`)}</option>
-                  )}
-                </For>
-              </select>
-            </label>
-            <Show when={model.action} keyed>
-              {(action) =>
-                action === 'importGroup' || action === 'importProject' ? (
-                  <ImportFields />
-                ) : action === 'pull' ? (
-                  <PullControls />
-                ) : action === 'export' ? (
-                  <ExportControls />
-                ) : action === 'mirrors' ? (
-                  <MirrorControls />
-                ) : (
-                  <ResourceFields action={action} />
-                )
-              }
-            </Show>
-            <Show when={needsConfirmation(model.action)}>
-              <p class="text-[var(--color-danger-fg)]">
-                {t(
-                  model.action === 'delete'
-                    ? 'management.warning'
-                    : 'management.affectsChildren',
+          <header class="gh-dialog-head">
+            <div class="min-w-0">
+              <h2 class="gh-dialog-title">{label()}</h2>
+              <p class="gh-hint mt-1 truncate" title={model.resource?.fullPath}>
+                {model.resource && (
+                  <strong class="font-medium text-fg-default">
+                    {model.resource.fullPath} · #{model.resource.id} ·{' '}
+                  </strong>
                 )}
+                {model.payload.connection.gitlabUrl}
               </p>
-              <label class="grid gap-1 break-all">
-                {t('management.confirm', { path: model.resource?.fullPath })}
-                <input
-                  required
-                  autocomplete="off"
-                  class="glass-input rounded-lg px-3 py-2"
-                  value={model.confirmation}
-                  onInput={(e) => model.confirm(e.currentTarget.value)}
-                />
-              </label>
+            </div>
+            <button
+              type="button"
+              class="gh-btn gh-btn-icon gh-btn-quiet"
+              aria-label={t('common.close')}
+              onClick={close}
+              disabled={model.busy}
+            >
+              <Xmark aria-hidden="true" />
+            </button>
+          </header>
+          <div class="resource-layout">
+            <Show when={navigation()}>
+              <ResourceNavigation select={select} />
             </Show>
-          </fieldset>
-        </Show>
-        {model.error && (
-          <p role="alert" class="break-words text-[var(--color-danger-fg)]">
-            {model.error}
-          </p>
-        )}
-        {model.success && <p role="status">{model.success}</p>}
-        {model.importedProject && (
-          <button
-            type="button"
-            disabled={model.busy}
-            class="glass-control rounded-lg px-3 py-2"
-            onClick={model.checkImport}
-          >
-            {t('management.checkImport')}
-          </button>
-        )}
-        <footer class="flex flex-wrap justify-end gap-2">
-          <button
-            class="glass-control rounded-lg px-3 py-2"
-            type="button"
-            disabled={model.busy}
-            onClick={close}
-          >
-            {t(model.success || model.tools ? 'common.close' : 'common.cancel')}
-          </button>
-          <Show when={!model.success && !model.tools}>
-            {model.payload.subject && !model.resource ? (
-              <button
-                class="glass-control rounded-lg px-3 py-2"
-                type="button"
-                disabled={model.busy}
-                onClick={model.load}
-              >
-                {t(model.busy ? 'common.loading' : 'common.retry')}
-              </button>
-            ) : (
-              <button
-                type="submit"
-                class={`rounded-lg px-3 py-2 font-semibold disabled:opacity-50 ${model.action === 'delete' ? 'bg-red-700 text-white' : 'glass-primary'}`}
-                disabled={
-                  model.busy ||
-                  (needsConfirmation(model.action) &&
-                    model.confirmation !== model.resource?.fullPath)
+            <div ref={body} class="gh-dialog-body resource-body">
+              <Show
+                when={!submitted()}
+                fallback={
+                  <div class="resource-stack">
+                    <p role="status" class="flex items-start gap-2">
+                      <CircleCheck
+                        aria-hidden="true"
+                        className="mt-0.5 shrink-0 text-[var(--color-success-fg)]"
+                      />
+                      {model.success}
+                    </p>
+                    {model.importedProject && (
+                      <button
+                        type="button"
+                        disabled={model.busy}
+                        class="gh-btn justify-self-start"
+                        onClick={model.checkImport}
+                      >
+                        {t('management.checkImport')}
+                      </button>
+                    )}
+                  </div>
                 }
               >
-                {t(
-                  model.busy
-                    ? 'common.saving'
-                    : model.action === 'edit'
-                      ? 'common.save'
-                      : `management.${model.action}`,
-                )}
-              </button>
+                <Show
+                  when={ready()}
+                  fallback={
+                    model.busy && (
+                      <p role="status" class="gh-hint">
+                        {t('common.loading')}
+                      </p>
+                    )
+                  }
+                >
+                  <fieldset disabled={model.busy} class="min-w-0">
+                    <Show when={navigation() && model.choices.includes('edit')}>
+                      <fieldset
+                        data-resource-settings
+                        disabled={model.action !== 'edit'}
+                        hidden={model.action !== 'edit'}
+                        class="min-w-0"
+                      >
+                        <SettingsFields />
+                      </fieldset>
+                    </Show>
+                    <Show when={model.action !== 'edit'}>
+                      <div data-resource-action>
+                        <ActionPanel back={() => select(model.section)} />
+                      </div>
+                    </Show>
+                  </fieldset>
+                </Show>
+              </Show>
+            </div>
+          </div>
+          <footer class="gh-dialog-foot">
+            {model.error && (
+              <p role="alert" class="gh-error resource-error">
+                {model.error}
+              </p>
             )}
-          </Show>
-        </footer>
-      </form>
-    </GlassDialog>
+            <button
+              class="gh-btn"
+              type="button"
+              disabled={model.busy}
+              onClick={close}
+            >
+              {t(
+                submitted() || model.tools || !model.action
+                  ? 'common.close'
+                  : 'common.cancel',
+              )}
+            </button>
+            <Show when={!submitted() && !model.tools && model.action}>
+              <Show
+                when={ready()}
+                fallback={
+                  !model.busy && (
+                    <button
+                      type="button"
+                      class="gh-btn gh-btn-primary"
+                      onClick={model.load}
+                    >
+                      {t('common.retry')}
+                    </button>
+                  )
+                }
+              >
+                <button
+                  type="submit"
+                  class={cn(
+                    'gh-btn',
+                    confirmation() ? 'gh-btn-danger' : 'gh-btn-primary',
+                  )}
+                  disabled={
+                    model.busy ||
+                    model.destination === null ||
+                    (model.action === 'purge' && !model.purgeAcknowledged) ||
+                    (confirmation() &&
+                      model.confirmation !== model.resource?.fullPath)
+                  }
+                >
+                  {submitLabel()}
+                </button>
+              </Show>
+            </Show>
+          </footer>
+        </form>
+      </GlassDialog>
+      <Show when={model.prompt} keyed>
+        {(next) => (
+          <ConfirmDialog
+            className="resource-prompt"
+            title={next.title}
+            confirmLabel={next.label}
+            danger={next.danger}
+            blocked={model.busy}
+            onCancel={() => {
+              if (model.prompt === next) model.ask();
+            }}
+            onConfirm={() => {
+              if (model.prompt !== next || model.busy) return;
+              model.ask();
+              next.run();
+            }}
+          >
+            {next.message}
+          </ConfirmDialog>
+        )}
+      </Show>
+    </Portal>
   );
 });

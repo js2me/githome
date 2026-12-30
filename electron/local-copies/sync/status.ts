@@ -16,6 +16,16 @@ export const safeOptions = [
 ];
 const format = '--format=%h %cs %s';
 
+export async function upstreamSha(root: string) {
+  return line(
+    await git(
+      root,
+      ['rev-parse', '--verify', '--quiet', '--end-of-options', '@{upstream}^{commit}'],
+      { allowMissing: true },
+    ).catch(() => ''),
+  );
+}
+
 export async function snapshot(entry: LocalCopyEntry): Promise<GitSnapshot> {
   const checkout = await inspectCheckout(entry);
   const { head, branch } = checkout;
@@ -64,13 +74,7 @@ export async function snapshot(entry: LocalCopyEntry): Promise<GitSnapshot> {
     });
   let upstream: GitSnapshot['upstream'] = null;
   if (head && branch && checkout.tracking) {
-    const sha = line(
-      await git(
-        root,
-        ['rev-parse', '--verify', '--quiet', '--end-of-options', '@{upstream}^{commit}'],
-        { allowMissing: true },
-      ).catch(() => ''),
-    );
+    const sha = await upstreamSha(root);
     if (sha) {
       const [ahead, behind] = (
         await git(root, ['rev-list', '--count', '--left-right', head + '...' + sha])

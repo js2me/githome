@@ -1,160 +1,220 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { For, Show } from 'solid-js';
-import { getLocale, t } from '@/shared/lib/i18n';
+import { createEffect, For, Show } from 'solid-js';
+import { t } from '@/shared/lib/i18n';
+import {
+  Calendar,
+  Check,
+  Magnifier,
+  Plus,
+  Xmark,
+} from '@/shared/lib/solid/icons';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog/ui';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { SchedulesVM } from '../model/vm';
+import { ScheduleConfirm } from './components/confirm';
 import { ScheduleForm } from './components/form';
+import { ScheduleRow } from './components/row';
+import './schedules.css';
 
-const button = 'glass-control rounded-md px-3 py-1.5 text-xs';
 export const PipelineSchedules = withPropsViewModel(
   SchedulesVM,
-  ({ model }) => (
-    <>
-      <button
-        type="button"
-        class="glass-control min-h-9 rounded-lg px-3 text-sm"
-        onClick={model.open}
-      >
-        {t('schedule.title')}
-      </button>
-      <GlassDialog
-        ref={model.dialog}
-        aria-label={t('schedule.title')}
-        className="max-h-[85dvh] w-[min(95vw,740px)] overflow-y-auto p-5"
-        onClose={model.reset}
-      >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-semibold text-lg">{t('schedule.title')}</h2>
-          {!model.editing && (
+  ({ model }) => {
+    let restore: string | undefined;
+    createEffect(() => {
+      const item = model.editing;
+      if (item) {
+        restore =
+          item === 'new'
+            ? '.schedule-tools button'
+            : `[data-edit-schedule="${item.id}"]`;
+        return;
+      }
+      if (model.busy) return;
+      const selector = restore;
+      restore = undefined;
+      queueMicrotask(() => {
+        const dialog = model.dialog.current;
+        if (!dialog?.open || document.activeElement !== document.body) return;
+        const trigger = selector
+          ? dialog.querySelector<HTMLElement>(selector)
+          : null;
+        (
+          trigger ??
+          dialog.querySelector<HTMLElement>(
+            '.schedule-list [role=alert] + button',
+          ) ??
+          dialog.querySelector<HTMLElement>('.schedule-tools button:enabled') ??
+          dialog.querySelector<HTMLElement>('.gh-dialog-head button')
+        )?.focus();
+      });
+    });
+    const title = () =>
+      t(
+        !model.editing
+          ? 'schedule.title'
+          : model.editing === 'new'
+            ? 'schedule.new'
+            : 'schedule.edit',
+      );
+    return (
+      <>
+        <button
+          type="button"
+          class="gh-btn"
+          onClick={model.open}
+          aria-haspopup="dialog"
+        >
+          <Calendar aria-hidden="true" />
+          {t('schedule.title')}
+        </button>
+        <GlassDialog
+          ref={model.dialog}
+          aria-label={title()}
+          className="gh-dialog schedule-dialog"
+          data-editing={!!model.editing}
+          onClose={model.reset}
+          onCancel={(event) => {
+            event.preventDefault();
+            model.dismiss(model.editing ? 'form' : 'dialog');
+          }}
+          closeOnBackdrop={!model.editing && !model.writing}
+        >
+          <header class="gh-dialog-head">
+            <div class="flex min-w-0 items-center gap-2">
+              <Calendar
+                className="size-5 shrink-0 text-brand-ink"
+                aria-hidden="true"
+              />
+              <h2 class="gh-dialog-title">{title()}</h2>
+              {!model.editing && !model.busy && (
+                <span class="gh-hint">{model.schedules.length}</span>
+              )}
+            </div>
             <button
               type="button"
-              class={button}
-              disabled={model.busy}
-              onClick={() => {
-                model.reset();
-                model.editing = 'new';
-              }}
+              class="gh-btn gh-btn-quiet gh-btn-icon"
+              aria-label={t('common.close')}
+              disabled={model.writing}
+              onClick={() => model.dismiss('dialog')}
             >
-              {t('schedule.new')}
+              <Xmark aria-hidden="true" />
             </button>
-          )}
-          <button
-            type="button"
-            class={button}
-            onClick={() => model.dialog.current?.close()}
-          >
-            {t('common.close')}
-          </button>
-        </div>
-        {model.busy && <p role="status">{t('common.loading')}</p>}
-        {model.success && (
-          <p class="my-2 text-sm" role="status">
-            {t('schedule.done')}
-          </p>
-        )}
-        {model.error && (
-          <p class="my-2 break-all text-sm" role="alert">
-            {model.error}
-          </p>
-        )}
-        <Show
-          when={model.editing}
-          keyed
-          fallback={
-            <fieldset disabled={model.busy} class="mt-3 grid gap-2">
-              {!model.busy && !model.error && !model.schedules.length && (
-                <p>{t('schedule.empty')}</p>
-              )}
-              <For each={model.schedules}>
-                {(item) => (
-                  <article class="grid gap-2 border-[var(--glass-border)] border-t py-3 text-xs">
-                    <strong class="break-all text-sm">
-                      #{item.id} · {item.description} ·{' '}
-                      {t(item.active ? 'environments.active' : 'home.inactive')}
-                    </strong>
-                    <p class="break-all font-mono">
-                      {item.ref} · {item.cron} · {item.cron_timezone}{' '}
-                      {item.owner && ` · @${item.owner.username}`}
+          </header>
+          <Show
+            when={model.editing}
+            keyed
+            fallback={
+              <>
+                <div class="schedule-tools">
+                  <label>
+                    <Magnifier className="size-4" aria-hidden="true" />
+                    <input
+                      type="search"
+                      class="gh-input"
+                      aria-label={t('schedule.find')}
+                      placeholder={t('schedule.search')}
+                      value={model.filter}
+                      onInput={(e) => {
+                        model.filter = e.currentTarget.value;
+                      }}
+                    />
+                  </label>
+                  <Show when={model.access().save}>
+                    <button
+                      type="button"
+                      class="gh-btn gh-btn-primary"
+                      disabled={model.busy || model.stale}
+                      onClick={() => {
+                        model.reset();
+                        model.editing = 'new';
+                      }}
+                    >
+                      <Plus aria-hidden="true" />
+                      {t('schedule.new')}
+                    </button>
+                  </Show>
+                </div>
+                <div class="schedule-list">
+                  {model.busy && (
+                    <p class="gh-hint" role="status">
+                      {t('common.loading')}
                     </p>
-                    {item.active && item.next_run_at && (
-                      <p>
-                        {t('schedule.next')} ·{' '}
-                        {new Date(item.next_run_at).toLocaleString(getLocale())}
+                  )}
+                  {model.success && (
+                    <p
+                      role="status"
+                      class="flex items-center gap-2 text-brand-ink text-sm"
+                    >
+                      <Check className="size-4" aria-hidden="true" />
+                      {t('schedule.done')}
+                    </p>
+                  )}
+                  {model.error && (
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="gh-error" role="alert">
+                        {model.error}
                       </p>
-                    )}
-                    <div class="flex flex-wrap gap-2">
                       <button
-                        class={button}
+                        class="gh-btn gh-btn-sm"
                         type="button"
-                        onClick={() => {
-                          model.reset();
-                          model.editing = item;
-                        }}
+                        disabled={model.busy}
+                        onClick={() => void model.execute()}
                       >
-                        {t('management.edit')}
+                        {t('localCopies.refresh')}
                       </button>
-                      <For each={['play', 'take_ownership', 'delete'] as const}>
-                        {(kind) => (
-                          <button
-                            class={button}
-                            type="button"
-                            onClick={() => {
-                              model.reset();
-                              model.pending = { kind, id: item.id };
-                            }}
-                          >
-                            {t(
-                              kind === 'play'
-                                ? 'pipelines.runPipeline'
-                                : kind === 'delete'
-                                  ? 'management.delete'
-                                  : 'schedule.take',
-                            )}
-                          </button>
-                        )}
-                      </For>
                     </div>
-                    <Show when={model.pending?.id === item.id && model.pending}>
-                      {(pending) => (
-                        <div class="flex flex-wrap items-center gap-2">
-                          <strong>
+                  )}
+                  <Show
+                    when={model.visible.length}
+                    fallback={
+                      !model.busy &&
+                      !model.error && (
+                        <div class="schedule-empty">
+                          <Calendar aria-hidden="true" className="size-7" />
+                          <h3>
                             {t(
-                              pending().kind === 'delete'
-                                ? 'schedule.remove'
-                                : pending().kind === 'play'
-                                  ? 'pipelines.runPipeline'
-                                  : 'schedule.take',
-                            )}{' '}
-                            #{item.id}?
-                          </strong>
-                          <button
-                            type="button"
-                            class={button}
-                            onClick={model.reset}
-                          >
-                            {t('common.cancel')}
-                          </button>
-                          <button
-                            type="button"
-                            class={button}
-                            onClick={() => void model.execute(pending())}
-                          >
-                            {t('sync.confirm')}
-                          </button>
+                              model.schedules.length
+                                ? 'palette.noResults'
+                                : 'schedule.empty',
+                            )}
+                          </h3>
+                          {!model.schedules.length && model.access().save && (
+                            <p class="gh-hint">{t('schedule.newHint')}</p>
+                          )}
                         </div>
-                      )}
-                    </Show>
-                  </article>
-                )}
-              </For>
-            </fieldset>
-          }
-        >
-          {(item) => (
-            <ScheduleForm schedule={item === 'new' ? undefined : item} />
-          )}
-        </Show>
-      </GlassDialog>
-    </>
-  ),
+                      )
+                    }
+                  >
+                    <fieldset disabled={model.busy} class="min-w-0">
+                      <For each={model.visible}>
+                        {(item) => <ScheduleRow item={item} />}
+                      </For>
+                    </fieldset>
+                  </Show>
+                </div>
+              </>
+            }
+          >
+            {(item) => (
+              <ScheduleForm schedule={item === 'new' ? undefined : item} />
+            )}
+          </Show>
+          <ScheduleConfirm />
+          <Show when={model.discard}>
+            <ConfirmDialog
+              title={t('management.discardTitle')}
+              confirmLabel={t('management.discard')}
+              danger
+              onCancel={() => {
+                model.discard = null;
+              }}
+              onConfirm={model.discardChanges}
+            >
+              {t('management.discardHint')}
+            </ConfirmDialog>
+          </Show>
+        </GlassDialog>
+      </>
+    );
+  },
 );

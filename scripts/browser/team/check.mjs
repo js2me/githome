@@ -31,6 +31,8 @@ try {
   const direct = new Map([[1, admin], [2, { ...inherited, access_level: 10 }]]);
   const pending = new Map();
   const changes = [];
+  const removal = Promise.withResolvers();
+  let archived = false;
   let failInvite = true;
 
   await mockProxy(page, '*/git-proxy/*', async (request) => {
@@ -63,6 +65,7 @@ try {
     });
     if (path === '/projects/77') return send({
       id: 77, name: 'Demo', path_with_namespace: 'group/demo',
+      archived,
       default_branch: 'main',
       permissions: { group_access: { access_level: readOnly ? 30 : 40 } },
     });
@@ -96,6 +99,7 @@ try {
     }
     if (path === '/projects/77/members/2' && method === 'DELETE') {
       changes.push({ method, path, unassign: url.searchParams.get('unassign_issuables') });
+      await removal.promise;
       direct.delete(2);
       return send(null, 204);
     }
@@ -171,8 +175,21 @@ try {
   assert.equal(changes.length, 0);
   await button('Remove Inherited User').click();
   await page.locator('dialog[open] input[type=checkbox]').click();
+  const deleting = page.waitForRequest(request => request.method() === 'DELETE');
   await button('Remove member').click();
+  await deleting;
+  const blocksReload = () => page.evaluate(() =>
+    !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  assert.ok(await blocksReload());
+  await page.evaluate(() => {
+    window.addEventListener('popstate', () => { window.wentBack = true; }, { once: true });
+    history.back();
+  });
+  await page.waitForFunction(url => window.wentBack && location.href === url, {}, teamUrl);
+  assert.ok(await page.$('dialog[open] button[type=submit]:disabled'));
+  removal.resolve();
   await page.waitForFunction(() => !document.querySelector('dialog[open]') && !document.querySelector('tbody')?.textContent.includes('Inherited User'));
+  assert.ok(!await blocksReload());
   await button('Inherited or shared').click();
   await row('Inherited User');
 
@@ -190,7 +207,18 @@ try {
   await page.locator('dialog[open] button[type=submit]').click();
   await row('New Member');
 
+  await page.setViewport({ width: 320, height: 640 });
+  const fits = async selector => assert.ok(await page.$$eval(selector, elements =>
+    elements.length && elements.every(element => {
+      const { left, right } = element.getBoundingClientRect();
+      return left >= 0 && right <= innerWidth && element.scrollWidth <= element.clientWidth;
+    })), selector);
+  await fits('section[aria-label=Team]');
+  await fits('tbody tr');
+  await fits('tbody tr button');
   await button('Edit access for New Member').click();
+  await fits('dialog[open]');
+  await fits('dialog[open] .gh-dialog-body');
   await page.select('dialog[open] select', '30');
   await button('Save').click();
   await page.waitForFunction(() => [...document.querySelectorAll('tbody tr')].some((row) =>
@@ -199,8 +227,10 @@ try {
   await button('Invite members').click();
   await page.locator(selector('Email address', 'radio')).click();
   await page.locator('dialog[open] input[type=email]').fill('invite+team@example.org');
+  await fits('dialog[open] .gh-dialog-body');
   await page.locator('dialog[open] button[type=submit]').click();
   await row('invite+team@example.org');
+  await fits('tbody tr');
   await button('Revoke invitation for invite+team@example.org').click();
   await button('Revoke invitation').click();
   await page.waitForFunction(() => document.querySelector('main')?.textContent.includes('No matching members or invitations.'));
@@ -214,6 +244,12 @@ try {
     { method: 'DELETE', path: '/projects/77/invitations/invite%2Bteam%40example.org' },
   ]);
 
+  archived = true;
+  await page.reload();
+  await row('New Member');
+  assert.equal(await page.$(selector('Invite members', 'button')), null);
+  assert.equal(await page.$(selector('Edit access for New Member', 'button')), null);
+  archived = false;
   await page.goto(`${base}/repository/77/team?account=team-read`);
   await row('New Member');
   assert.equal(await page.$(selector('Invite members', 'button')), null);

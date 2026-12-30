@@ -16,3 +16,8 @@ export const gitlabRestResourceKey = (
   connection: ConnectionIdentity,
   path: string,
 ) => ['gitlab-rest', ...gitlabConnectionKey(connection), path] as const;
+
+export const gitlabFilesKey = (
+  connection: ConnectionIdentity,
+  projectId: number,
+) => ['gitlab', ...gitlabConnectionKey(connection), projectId] as const;

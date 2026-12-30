@@ -1,9 +1,10 @@
 import type { GitOperation } from '../../../src/shared/lib/local-copies/sync';
 import type { LocalCopyEntry } from '../../../src/shared/lib/local-copies/types';
 import { inspectCheckout } from '../checkout';
-import { git, LocalCopyError, filterOverrides } from '../git';
+import { git, line, LocalCopyError, filterOverrides } from '../git';
 import { fetchTracking } from './fetch';
-import { snapshot, safeOptions } from './status';
+import { checkCheckoutFilters } from './filters';
+import { snapshot, safeOptions, upstreamSha } from './status';
 
 const running = new Set<string>();
 
@@ -27,14 +28,33 @@ export async function syncCheckout(entry: LocalCopyEntry, operation: GitOperatio
         '-c',
         'merge.autoStash=false',
       ];
+      const branch = operation.kind === 'switch' || operation.kind === 'delete'
+        ? state.branches.find(
+            (item) => item.name === operation.branch && item.sha === operation.sha,
+          )
+        : undefined;
+      if (operation.kind === 'pull') {
+        if (
+          !checkout.branch || !upstream || upstream.sha !== operation.sha ||
+          upstream.ahead || !upstream.behind
+        )
+          throw new LocalCopyError('checkoutChanged');
+        await checkCheckoutFilters(root, checkout.head, upstream.sha, overrides);
+      } else if (operation.kind === 'switch' && branch) {
+        await checkCheckoutFilters(root, checkout.head, branch.sha, overrides);
+      }
       if (JSON.stringify(await inspectCheckout(entry)) !== JSON.stringify(checkout))
         throw new LocalCopyError('checkoutChanged');
       if (operation.kind === 'pull') {
-        if (!upstream || upstream.sha !== operation.sha || upstream.ahead || !upstream.behind)
-          throw new LocalCopyError('checkoutChanged');
+        // A concurrent fetch may have advanced the tracking ref during preflight.
+        if (await upstreamSha(root) !== operation.sha) throw new LocalCopyError('checkoutChanged');
+        // A per-branch --squash would stage the changes and leave HEAD behind.
         await git(
           root,
-          ['merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', '--', upstream.sha],
+          [
+            'merge', '--ff-only', '--no-squash', '--no-autostash',
+            '--no-overwrite-ignore', '--', operation.sha,
+          ],
           { overrides },
         );
       } else if (operation.kind === 'create') {
@@ -54,16 +74,28 @@ export async function syncCheckout(entry: LocalCopyEntry, operation: GitOperatio
           { overrides },
         );
       } else {
-        const branch = state.branches.find(
-          (item) => item.name === operation.branch && item.sha === operation.sha,
-        );
         if (!branch || branch.name === checkout.branch || branch.name.startsWith('-'))
           throw new LocalCopyError('checkoutChanged');
+        // inspectCheckout only covers HEAD. Re-read the exact target ref as
+        // close to the mutation as possible, including its current ancestry.
+        const target = await git(root, [
+          'for-each-ref',
+          ...(operation.kind === 'delete' ? ['--merged=' + checkout.head] : []),
+          '--format=%(objectname)%00%(symref)',
+          'refs/heads/' + branch.name,
+        ]);
+        if (line(target) !== branch.sha + '\0') throw new LocalCopyError('checkoutChanged');
         if (operation.kind === 'switch') {
           await git(root, ['switch', '--no-guess', '--no-overwrite-ignore', '--', branch.name], {
             overrides,
           });
-        } else if (operation.kind === 'delete' && branch.merged && checkout.branch) {
+        } else if (
+          operation.kind === 'delete' &&
+          branch.merged &&
+          checkout.branch &&
+          checkout.tracking &&
+          checkout.remotes.filter((remote) => remote.name === checkout.tracking?.remote).length === 1
+        ) {
           await git(root, ['branch', '-d', '--', branch.name], { overrides });
         } else throw new LocalCopyError('checkoutChanged');
       }

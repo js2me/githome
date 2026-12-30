@@ -248,8 +248,63 @@ describe('merge request info', () => {
     expect(merge.cancelPipeline).toBe(false);
     expect(merge.canApprove).toBe(true);
     expect(merge.pipeline?.id).toBe(56);
-    return { merge, load, options, approve, cancel, send };
+    return { info, merge, load, options, approve, cancel, send };
   };
+
+  it('requires the latest version for approval, change requests and merge, including an already open dialog', async () => {
+    const { info, merge, approve, cancel, send } = await openMerge();
+    const changes = vi.spyOn(gitlabApi, 'requestMergeRequestChanges');
+    info.selectDiffVersion(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(info.gitDiff.showingPreviousDiff).toBe(false);
+    expect(info.gitDiff.requiresLatestVersion).toBe(true);
+    expect(info.canReviewCurrentHead).toBe(false);
+    expect(merge.canOpen).toBe(false);
+    expect(merge.canOpenFromShortcut).toBe(false);
+    expect(merge.mode).toBeNull();
+    expect(merge.unavailableReason).toBe('review.latestVersionRequired');
+    expect(await info.approve()).toBe(false);
+    expect(await info.requestChanges()).toBe(false);
+    await merge.confirm();
+    expect(await info.merge({ sha: 'head-2', squash: false })).toBe(false);
+    expect(approve).not.toHaveBeenCalled();
+    expect(changes).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    info.selectDiffVersion(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(info.canReviewCurrentHead).toBe(true);
+    expect(merge.canOpen).toBe(true);
+    expect(merge.mode).toBe('MERGE_WHEN_CHECKS_PASS');
+  });
+
+  it('checks pinned links against the actual head even before a refreshed version list arrives', async () => {
+    const info = await openMr(undefined, 2);
+    expect(info.gitDiff.requiresLatestVersion).toBe(false);
+    expect(info.canReviewCurrentHead).toBe(true);
+    const pending = Promise.withResolvers<Response>();
+    latestId = 3;
+    versions = pending.promise;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(info.gitDiff.versions[0].id).toBe(2);
+    expect(info.gitDiff.requiresLatestVersion).toBe(true);
+    expect(info.canReviewCurrentHead).toBe(false);
+    pending.resolve(Response.json([makeVersion(3), makeVersion(2)]));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(info.gitDiff.requiresLatestVersion).toBe(true);
+  });
+
+  it('blocks review when a requested diff cannot be verified or has the wrong base', async () => {
+    versions = Promise.resolve(
+      Response.json([{ ...makeVersion(2), base_commit_sha: 'other' }]),
+    );
+    const differentBase = await openMr(undefined, 2);
+    expect(differentBase.gitDiff.requiresLatestVersion).toBe(true);
+    const missing = await openMr(undefined, 500);
+    expect(missing.selectedDiffVersionId).toBeNull();
+    expect(missing.gitDiff.requiresLatestVersion).toBe(true);
+    expect(missing.canReviewCurrentHead).toBe(false);
+  });
 
   it.each([true, false])(
     'approves and cancels before merging with refreshed mergeability %s',
@@ -728,6 +783,72 @@ describe('merge request info', () => {
     expect(diffRequests).toEqual([2, 3, 4]);
   });
 
+  it('preserves Markdown indentation and line breaks in GitLab comments, replies and edits', async () => {
+    const model = await openMr();
+    const body = '    /approve\n    /close  \n';
+    const empty = '   \n\t';
+    const thread = makeDiscussion('thread');
+    const general = vi
+      .spyOn(gitlabApi, 'createMergeRequestDiscussion')
+      .mockResolvedValue(thread);
+    const inline = vi
+      .spyOn(gitlabApi, 'createMergeRequestDiffDiscussion')
+      .mockResolvedValue(thread);
+    const reply = vi
+      .spyOn(gitlabApi, 'createMergeRequestDiscussionNote')
+      .mockResolvedValue(thread.notes[0]);
+    const edit = vi
+      .spyOn(gitlabApi, 'updateMergeRequestDiscussionNote')
+      .mockResolvedValue(thread.notes[0]);
+    const position = {
+      oldPath: 'same.ts',
+      newPath: 'same.ts',
+      oldLine: null,
+      newLine: 1,
+    };
+
+    expect(await model.submitMrComment(empty)).toBe(false);
+    expect(await model.submitDiffComment({ ...position, body: empty })).toBe(
+      false,
+    );
+    expect(await model.replyToDiscussion('thread', empty)).toBe(false);
+    expect(await model.updateDiscussionNote('thread', 1, empty)).toBe(false);
+    expect(await model.submitMrComment(body)).toBe(true);
+    expect(await model.submitDiffComment({ ...position, body })).toBe(true);
+    expect(await model.replyToDiscussion('thread', body)).toBe(true);
+    expect(await model.updateDiscussionNote('thread', 1, body)).toBe(true);
+
+    expect(general).toHaveBeenCalledExactlyOnceWith(
+      connection,
+      project,
+      13,
+      body,
+    );
+    expect(inline).toHaveBeenCalledExactlyOnceWith(
+      connection,
+      project,
+      13,
+      expect.any(Object),
+      { ...position, body },
+      undefined,
+    );
+    expect(reply).toHaveBeenCalledExactlyOnceWith(
+      connection,
+      project,
+      13,
+      'thread',
+      body,
+    );
+    expect(edit).toHaveBeenCalledExactlyOnceWith(
+      connection,
+      project,
+      13,
+      'thread',
+      1,
+      body,
+    );
+  });
+
   it.each([true, false])(
     'keeps the posted reply if reopening fails or is not permitted (permitted: %s)',
     async (canReopen) => {
@@ -758,7 +879,7 @@ describe('merge request info', () => {
         project,
         13,
         'thread',
-        'Follow-up',
+        ' Follow-up ',
       );
       expect(reopen).toHaveBeenCalledTimes(canReopen ? 1 : 0);
       expect(model.replyDiscussionError).toBe('');

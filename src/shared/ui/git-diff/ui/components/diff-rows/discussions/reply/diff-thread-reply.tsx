@@ -1,5 +1,6 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
+import { AddToReview } from '@/shared/ui/add-to-review/ui';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import type { DiffThreadVM } from '../../../../../model/discussion-rows';
 export const DiffThreadReply = () => {
@@ -7,13 +8,13 @@ export const DiffThreadReply = () => {
 
   const isSubmittingReply = () =>
     model.payload.replyingDiscussionId === model.payload.thread.discussionId;
-  const submit = () => {
-    if (!isSubmittingReply()) void model.submitReply();
-  };
+  const blocked = () => isSubmittingReply() || model.review.blocked;
+  const submit = () => void model.submitReply();
   const threadReplyError = () =>
-    model.payload.replyErrorDiscussionId === model.payload.thread.discussionId
+    model.review.error ||
+    (model.payload.replyErrorDiscussionId === model.payload.thread.discussionId
       ? model.payload.replyError
-      : null;
+      : null);
 
   return (
     <>
@@ -27,12 +28,20 @@ export const DiffThreadReply = () => {
                 placeholder={t('diff.writeAReply')}
                 defaultValue={model.initialReplyBody}
                 onChange={model.changeReply}
+                onUploadPending={
+                  model.payload.draftReview
+                    ? model.review.setUploading
+                    : undefined
+                }
                 onSubmitShortcut={submit}
                 rows={3}
-                disabled={isSubmittingReply()}
+                disabled={isSubmittingReply() || model.review.saving}
               />
               {threadReplyError() && (
-                <div class="mt-2 text-[13px] text-red-700 dark:text-red-300">
+                <div
+                  class="mt-2 text-[13px] text-red-700 dark:text-red-300"
+                  role="alert"
+                >
                   {threadReplyError()}
                 </div>
               )}
@@ -41,15 +50,27 @@ export const DiffThreadReply = () => {
                   class="cursor-pointer rounded-lg border border-brand bg-brand px-3.5 py-2 font-semibold text-[13px] text-brand-on enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
                   type="button"
                   aria-keyshortcuts="Control+Enter"
-                  disabled={isSubmittingReply() || !model.hasReplyBody}
+                  disabled={blocked() || !model.hasReplyBody}
                   onClick={submit}
                 >
                   {isSubmittingReply() ? t('review.posting') : t('diff.reply')}
                 </button>
+                <AddToReview
+                  visible={model.review.visible}
+                  pending={model.review.pending}
+                  disabled={
+                    blocked() ||
+                    !model.hasReplyBody ||
+                    !!model.payload.replyingDiscussionId ||
+                    model.payload.resolvingDiscussionId ===
+                      model.payload.thread.discussionId
+                  }
+                  onClick={() => void model.submitReply(true)}
+                />
                 <button
                   class="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 font-semibold text-[13px] text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-gray-900 dark:text-slate-200 dark:enabled:hover:bg-slate-800"
                   type="button"
-                  disabled={isSubmittingReply()}
+                  disabled={blocked()}
                   onClick={model.cancelReply}
                 >
                   {t('common.cancel')}

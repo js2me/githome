@@ -18,11 +18,11 @@ export const FileLink = (props: {
         type="button"
         aria-label={label()}
         title={label()}
-        class="glass-control inline-flex min-h-7 items-center gap-1.5 rounded-md px-2 font-medium text-xs [@media(pointer:coarse)]:min-h-11"
+        class="gh-btn gh-btn-sm gh-btn-quiet repository-header-action"
         onClick={() => void props.clipboard.copy(() => props.url)}
       >
         <Link className="size-4" aria-hidden="true" />
-        {t('files.link')}
+        <span class="repository-action-label">{t('files.link')}</span>
       </button>
       <span
         role="status"

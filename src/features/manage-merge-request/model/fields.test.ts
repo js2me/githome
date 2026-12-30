@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { localDateTime, newRequestFields, requestFields } from './fields';
+import {
+  localDateTime,
+  newRequestFields,
+  requestFields,
+  titleFromBranch,
+} from './fields';
 
 const mr = {
   id: 10,
@@ -68,4 +73,22 @@ it('does not clear hidden options on completed requests', () => {
       force_remove_source_branch: true,
     }),
   ).toEqual({ title: 'New', lock_version: 4 });
+});
+
+it('suggests editable titles while keeping issue references and the GitLab length limit', () => {
+  expect(titleFromBranch('feature/NOVA-123-show_orders')).toBe(
+    'NOVA-123 show orders',
+  );
+  expect(titleFromBranch('add-check')).toBe('Add check');
+  expect(titleFromBranch('fix/')).toBe('');
+  expect(titleFromBranch('x'.repeat(300))).toHaveLength(255);
+});
+
+it('does not replace an untouched CRLF description after native textarea normalization', () => {
+  const d = data();
+  d.set('after', localDateTime(mr.merge_after));
+  d.set('description', 'Line one\nLine two');
+  expect(
+    requestFields(d, { ...mr, description: 'Line one\r\nLine two' }),
+  ).toEqual({});
 });

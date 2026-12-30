@@ -15,14 +15,14 @@ export const FileFind = withPropsViewModel(FileFindVM, ({ model }) => {
         aria-expanded={model.isOpen}
         aria-label={label()}
         aria-keyshortcuts="Control+F Meta+F"
-        class="glass-control inline-flex min-h-7 items-center gap-1.5 rounded-md px-2 font-medium text-xs [@media(pointer:coarse)]:min-h-11"
+        class="gh-btn gh-btn-sm gh-btn-quiet repository-header-action"
         onClick={model.toggle}
         ref={(element) => bindElement(element, () => model.trigger)}
         title={`${label()} (Ctrl/⌘+F)`}
         type="button"
       >
         <Magnifier className="size-4 shrink-0" aria-hidden="true" />
-        {label()}
+        <span class="repository-action-label">{label()}</span>
       </button>
       {model.isOpen && (
         <div

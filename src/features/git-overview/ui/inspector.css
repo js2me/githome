@@ -1,0 +1,229 @@
+.git-inspector {
+  --git-inset: 18px;
+  flex: 0 0 clamp(385px, 31vw, 440px);
+  min-width: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-canvas-default);
+  color: var(--color-fg-default);
+  overflow: hidden;
+  padding: 0;
+}
+
+.git-inspector[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.git-inspector:not(:modal) {
+  position: relative;
+  inset: auto;
+}
+
+.git-inspector:modal {
+  position: fixed;
+  inset: var(--app-safe-top) var(--app-safe-right) var(--app-safe-bottom) auto;
+  width: min(430px, 100vw - var(--app-safe-left) - var(--app-safe-right));
+  max-width: none;
+  min-height: 0;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: var(--glass-float-shadow);
+}
+
+.git-inspector::backdrop {
+  background: rgb(17 23 37 / 0.38);
+}
+
+.git-detail-top {
+  padding: 12px var(--git-inset) 16px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-canvas-overlay);
+}
+
+.git-detail-top header,
+.git-path,
+.git-refs,
+.git-detail-actions,
+.git-detail-bottom,
+.git-delta,
+.git-commit,
+.git-branch-tools,
+.git-branch,
+.git-current,
+.git-delta h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.git-detail-top header,
+.git-detail-bottom {
+  justify-content: space-between;
+}
+
+.git-detail-top h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.git-path {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--color-fg-muted);
+}
+
+.git-refs,
+.git-detail-actions {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.git-refs {
+  align-items: flex-start;
+  color: var(--color-fg-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.git-refs code:first-of-type {
+  color: var(--color-fg-default);
+  font-weight: 600;
+}
+
+.git-detail-content {
+  min-height: 0;
+  flex: 1;
+  padding: 14px var(--git-inset);
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+.git-detail-content .git-filters {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.git-detail-warning {
+  overflow-wrap: anywhere;
+  margin-bottom: 10px;
+  padding: 10px;
+  border-radius: 6px;
+  color: var(--color-pipeline-manual);
+  background: var(--color-canvas-subtle);
+  font-size: 12px;
+}
+
+.git-detail-bottom {
+  border-top: 1px solid var(--color-border-subtle);
+  padding: 10px var(--git-inset);
+  flex-wrap: wrap;
+}
+
+.git-commits h3 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-fg-muted);
+}
+
+.git-commit {
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+  padding: 9px 0;
+  gap: 9px;
+}
+
+.git-commit > svg {
+  margin-top: 2px;
+}
+
+.git-delta {
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+  border-top: 1px solid var(--color-border-subtle);
+  padding: 14px 0 4px;
+}
+
+.git-delta h3 {
+  gap: 4px;
+  color: var(--color-fg-default);
+}
+
+.git-delta h3:first-child svg,
+.git-branch[data-current="true"] code,
+.git-current {
+  color: var(--color-brand-ink);
+}
+
+.git-delta h3:last-child svg {
+  color: var(--color-accent-blue);
+}
+
+.git-new {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.git-branch-tools {
+  align-items: stretch;
+  margin-bottom: 12px;
+}
+
+.git-branch-tools .gh-btn {
+  flex: none;
+  max-width: 46%;
+}
+
+.git-branch-tools .gh-input {
+  font-size: 13px;
+}
+
+.git-branch {
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.git-branch code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.git-merged {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--color-mr-merged);
+}
+
+.git-current {
+  font-size: 12px;
+}
+
+@media (height < 570px) {
+  .git-inspector:not(:modal) {
+    position: sticky;
+    top: var(--workbench-header-height);
+    align-self: flex-start;
+  }
+
+  .git-inspector {
+    overflow: auto;
+    max-height: calc(100dvh - var(--workbench-header-height));
+  }
+
+  .git-detail-content {
+    overflow: visible;
+    flex: none;
+  }
+}
+
+@media (width < 400px) {
+  .git-inspector {
+    --git-inset: 12px;
+  }
+}

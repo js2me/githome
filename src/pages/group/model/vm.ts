@@ -6,7 +6,9 @@ import {
   reaction,
 } from '@xmob/core';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
+import { blockedByDeletion } from '@/shared/api/gitlab/endpoints/projects/management-access';
 import { createGroupOverviewQuery } from '@/shared/api/gitlab/queries/groups';
+import { GroupSearch } from './group-search';
 import { GroupTreeKeyboard } from './tree-keyboard';
 
 export class GroupPageVM extends WorkspaceVM {
@@ -16,6 +18,24 @@ export class GroupPageVM extends WorkspaceVM {
   @observableRef accessor overview:
     | ReturnType<GroupPageVM['createOverviewQuery']>
     | undefined;
+  readonly search = new GroupSearch(
+    this.globals,
+    () => this.overview?.data,
+    this.unmountSignal,
+  );
+
+  get canCreate() {
+    const group = this.overview?.data?.group;
+    const access = this.overview?.data?.access;
+    return (
+      !!group &&
+      !blockedByDeletion(access) &&
+      (access?.createProject !== false || access?.createGroup !== false) &&
+      !group.archived &&
+      !group.marked_for_deletion_at &&
+      !group.marked_for_deletion_on
+    );
+  }
 
   protected willMount() {
     this.keyboard.connect(this.unmountSignal);

@@ -8,13 +8,16 @@ export function DiffVersionPicker(props: {
   selectedVersionId: number | null;
   onSelectVersion: (id: number | null) => void;
   saved: boolean;
+  latest: boolean;
+  loading: boolean;
 }) {
-  const selectedIndex = createMemo(() =>
-    Math.max(
-      0,
-      props.versions.findIndex(({ id }) => id === props.selectedVersionId),
-    ),
-  );
+  const selectedIndex = createMemo(() => {
+    if (props.latest) return 0;
+    // The first entry always opens the live diff, even if GitLab's list is still stale.
+    return props.versions.findIndex(
+      ({ id }, index) => index > 0 && id === props.selectedVersionId,
+    );
+  });
   const options = createMemo(() =>
     props.versions.map((version, index) => ({
       id: String(version.id),
@@ -23,18 +26,22 @@ export function DiffVersionPicker(props: {
       onSelect: () => props.onSelectVersion(index === 0 ? null : version.id),
     })),
   );
+  const label = () => {
+    if (props.saved) return t('connection.savedDiff');
+    if (props.latest) return t('review.latestVersion');
+    const selected = options()[selectedIndex()];
+    if (selected) return selected.label;
+    if (props.selectedVersionId !== null) return t('discussion.olderDiff');
+    return t(props.loading ? 'common.loading' : 'review.versionUnavailable');
+  };
   return (
     <Select
       className="mr-version-select"
       size="s"
       menuAlign="start"
-      menuLabel={
-        props.saved
-          ? t('connection.savedDiff')
-          : (options()[selectedIndex()]?.label ?? t('review.latestVersion'))
-      }
+      menuLabel={label()}
       options={options()}
-      disabled={options().length <= 1}
+      disabled={!options().length || (props.latest && options().length === 1)}
     />
   );
 }

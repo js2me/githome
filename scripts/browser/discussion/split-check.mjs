@@ -25,6 +25,8 @@ try {
   const toggle = 'button[aria-label="Side-by-side"]';
   const split = '[data-split-diff]';
   await page.waitForFunction(selector => document.querySelectorAll(selector).length === 2, {}, toggle);
+  assert.deepEqual(await page.$$eval(toggle, buttons => buttons.map(button => button.getAttribute('aria-pressed'))), ['false', 'false']);
+  await page.locator(toggle).click();
   await page.waitForFunction(selector => document.querySelectorAll(selector).length === 2, {}, split);
   assert.deepEqual(await page.$$eval(toggle, buttons => buttons.map(button => button.getAttribute('aria-pressed'))), ['true', 'true']);
   assert.equal(await page.$('dialog:modal'), null);
@@ -61,7 +63,7 @@ try {
   assert.deepEqual(await page.$$eval(toggle, buttons => buttons.map(button => button.getAttribute('aria-pressed'))), ['false', 'false']);
   await page.click(toggle);
   await page.waitForFunction(selector => document.querySelectorAll(selector).length === 2, {}, split);
-  console.log('Side-by-side starts enabled, toggles both files inline, and supports a line comment without a modal.');
+  console.log('Side-by-side starts disabled, toggles both files inline, and supports a line comment without a modal.');
 } finally {
   await browser.close();
 }

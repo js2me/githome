@@ -1,33 +1,190 @@
 @media (width < 64rem) {
-  .repository-files[data-reading="true"] :is(.repository-files-toolbar, .repository-files-tree),
+  .repository-files[data-reading="true"] .repository-files-tree,
   .repository-files[data-reading="false"] .repository-files-viewer {
     display: none;
   }
 }
-
 .repository-file-header {
   position: sticky;
   top: var(--workbench-header-height);
+  container-type: inline-size;
 }
-
 /* Keep highlight repaints in the file layer, separate from the surrounding UI. */
 .repository-file-header:has([data-file-find-panel]) + .repository-file-content {
   will-change: transform;
 }
 
-@media (width <= 380px) {
-  .repository-file-select {
-    position: static;
-    --select-hover-bridge: 1rem;
-  }
-
-  .repository-file-select [data-select-popup] {
-    inset-inline-end: 0.5rem;
-  }
+.repository-files-toolbar {
+  row-gap: 6px;
 }
-
+.repository-branch-trigger {
+  max-width: min(44vw, 22rem);
+}
+.repository-branch-trigger[aria-expanded="true"],
+.repository-commit-picker button[aria-expanded="true"],
+.repository-branch-option[aria-selected="true"],
+.repository-open-queue {
+  color: var(--color-brand-ink);
+  border-color: transparent;
+  background: var(--glass-selected);
+}
+.repository-branch-option,
+.repository-file-menu :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  width: 100%;
+  border-radius: 6px;
+  text-align: start;
+  font-size: 13px;
+  cursor: pointer;
+}
+.repository-branch-option:is(:hover, [data-focused="true"]),
+.repository-file-menu :is(button, a):is(:hover, :focus-visible) {
+  background: var(--glass-hover);
+}
+.repository-branch-option[data-focused="true"] {
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+}
+.repository-file-menu :is(button, a) > svg {
+  flex: none;
+}
+.repository-file-menu hr {
+  border-color: var(--color-border-default);
+  margin-block: 4px;
+}
+.repository-file-menu .text-danger-fg {
+  color: var(--color-danger-fg);
+}
+.repository-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  vertical-align: middle;
+  color: var(--color-fg-muted);
+  background: var(--glass-control);
+}
+.repository-open-queue .repository-count {
+  color: var(--color-brand-ink);
+  background: var(--color-brand-tint);
+}
+.repository-create summary.gh-btn-primary {
+  background: var(--color-brand);
+  color: var(--color-brand-on);
+}
+.repository-create summary.gh-btn-primary:hover {
+  background: var(--color-brand-hover);
+}
+.repository-create ul[data-select-popup] {
+  min-width: 12rem;
+  font-size: 13px;
+}
+.repository-create ul[data-select-popup] button {
+  padding: 8px 12px;
+}
 .repository-file-select ul[data-select-popup] {
   max-height: 60dvh;
   overflow-y: auto;
   margin-top: 0;
+}
+.repository-file-select :is(button, summary).glass-control {
+  min-height: 28px;
+  background: transparent;
+  color: var(--color-fg-muted);
+}
+.repository-file-select :is(button, summary).glass-control:hover {
+  background: var(--glass-hover);
+}
+.repository-edit-file {
+  color: var(--color-brand-ink);
+  background: var(--glass-selected);
+  border-color: transparent;
+}
+@container (width < 44rem) {
+  .repository-file-header .repository-action-label {
+    display: none;
+  }
+  .repository-file-header .repository-header-action,
+  .repository-edit-file {
+    padding-inline: 6px;
+  }
+}
+@container (width < 28rem) {
+  .repository-file-header > div {
+    padding-inline: 8px;
+    column-gap: 5px;
+  }
+  .repository-file-header > div > div {
+    gap: 3px;
+  }
+  .repository-file-header .repository-file-select {
+    position: static;
+    --select-hover-bridge: 1rem;
+  }
+  .repository-file-select [data-select-popup] {
+    inset-inline-end: 0.5rem;
+  }
+}
+@media (width < 48rem) {
+  .repository-files-toolbar {
+    column-gap: 4px;
+  }
+  .repository-files-toolbar .gh-btn {
+    padding-inline: 7px;
+  }
+  .repository-manage-branches span,
+  .repository-commit-picker > div > button span,
+  .repository-open-queue span:not(.repository-count) {
+    display: none;
+  }
+  .repository-branch-trigger {
+    max-width: min(31vw, 12rem);
+  }
+}
+@media (width < 30rem) {
+  .repository-files-toolbar .repository-commit-picker:not(:has(> button)) > a {
+    display: none;
+  }
+  .repository-commit-picker > div > button svg:last-child {
+    display: none;
+  }
+  .repository-files-toolbar .repository-commit-picker .gh-btn-icon {
+    width: 24px;
+    padding-inline: 0;
+  }
+  .repository-commit-picker {
+    gap: 1px;
+  }
+  .repository-create summary > svg {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .repository-file-header
+    :is(button.gh-btn, .repository-file-select :is(button, summary).glass-control) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  @container (width < 27rem) {
+    .repository-file-header > div > div {
+      flex-basis: 100%;
+      gap: 3px;
+      justify-content: space-between;
+      padding-block-end: 4px;
+    }
+  }
+  .repository-branch-option,
+  .repository-file-menu :is(button, a) {
+    min-height: 40px;
+  }
+  .repository-files-toolbar .gh-btn {
+    min-width: 40px;
+  }
 }

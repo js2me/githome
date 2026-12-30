@@ -2,11 +2,13 @@ import { useViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
+import { draftNoteActions } from '../../../model/discussions/drafts/actions';
 import { MergeRequestDetailVM } from '../../../model/merge-request-detail';
 import { MergeRequestCommentForm } from './merge-request-comment-form';
 import { MergeRequestDiscussions } from './merge-request-discussions';
 export const MrDiscussionPanel = () => {
   const model = useViewModel(MergeRequestDetailVM);
+  const draftReview = draftNoteActions(model.parentViewModel.mrInfo);
 
   return (
     <div
@@ -19,6 +21,7 @@ export const MrDiscussionPanel = () => {
         <StatusMessage>{t('common.loading')}</StatusMessage>
       ) : model.visibleActivityDiscussions.length ? (
         <MergeRequestDiscussions
+          draftReview={draftReview}
           markdownScope={model.markdownScope}
           mergeRequestUrl={
             model.parentViewModel.mrInfo.mergeRequestDetail?.web_url
@@ -53,6 +56,7 @@ export const MrDiscussionPanel = () => {
         <p class="mr-pane-message">{t('workbench.noDiscussion')}</p>
       )}
       <MergeRequestCommentForm
+        draftReview={draftReview}
         draft={model.reviewSession}
         projectId={model.markdownScope.projectId}
         canComment={

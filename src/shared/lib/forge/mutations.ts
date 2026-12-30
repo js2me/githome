@@ -20,7 +20,12 @@ export const createForgeCommentMutation = (abortSignal: AbortSignal) =>
       abortSignal.throwIfAborted();
       if (!isOnline()) throw new LocalizedError('connection.offline');
       if (!body.trim()) throw new LocalizedError('review.enterAComment');
-      return session.adapter.createComment(ref, body.trim(), abortSignal);
+      // Leading Markdown indentation can keep a GitLab quick action inside a code block.
+      return session.adapter.createComment(
+        ref,
+        session.provider === 'gitlab' ? body : body.trim(),
+        abortSignal,
+      );
     },
     {
       abortSignal,

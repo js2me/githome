@@ -9,6 +9,7 @@ import {
   isFilesNavItem,
   isForgeWorkspaceTab,
 } from '../workspace-tab';
+import { FileTabQueues } from './file-tab-queues';
 
 const tabId = (target: FilesNavItem['payload']) =>
   JSON.stringify([
@@ -20,6 +21,8 @@ const tabId = (target: FilesNavItem['payload']) =>
   ]);
 
 export class FilesNavAdapter {
+  readonly queues = new FileTabQueues();
+
   constructor(private readonly workspace: Workspace) {}
 
   private get target(): FilesNavItem['payload'] | null {
@@ -131,6 +134,10 @@ export class FilesNavAdapter {
   }
 
   close(item: FilesNavItem) {
+    this.queues.requestClose(new Set([item.id]), () => this.dismiss(item));
+  }
+
+  private dismiss(item: FilesNavItem) {
     const { routes, navigation } = this.workspace;
     closeWorkspaceTab(this.workspace, item, this.activeItemId, () => {
       if (isForgeWorkspaceTab(item)) {

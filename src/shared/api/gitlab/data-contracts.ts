@@ -10,6 +10,13 @@ export type GitLabVisibility = 'private' | 'internal' | 'public';
 
 export interface GitLabProjectDC {
   archived?: boolean;
+  marked_for_deletion_on?: string | null;
+  marked_for_deletion_at?: string | null;
+  merge_requests_enabled?: boolean;
+  merge_requests_template?: string | null;
+  autoclose_referenced_issues?: boolean;
+  merge_requests_access_level?: string;
+  repository_access_level?: string;
   shared_with_groups?: {
     group_id: number;
     group_name: string;
@@ -21,7 +28,11 @@ export interface GitLabProjectDC {
   path_with_namespace: string;
   web_url: string;
   ssh_url_to_repo?: string;
-  forked_from_project?: { id: number } | null;
+  forked_from_project?: {
+    id: number;
+    path_with_namespace?: string;
+    default_branch?: string | null;
+  } | null;
   avatar_url?: string | null;
   description?: string | null;
   visibility?: GitLabVisibility;
@@ -29,8 +40,14 @@ export interface GitLabProjectDC {
   default_branch?: string | null;
   namespace?: { kind: 'group' | 'user' };
   permissions?: {
-    project_access?: { access_level?: number | null } | null;
-    group_access?: { access_level?: number | null } | null;
+    project_access?: {
+      access_level?: number | null;
+      member_role_id?: number | null;
+    } | null;
+    group_access?: {
+      access_level?: number | null;
+      member_role_id?: number | null;
+    } | null;
   } | null;
 }
 
@@ -38,6 +55,9 @@ export interface GitLabGroupDC {
   id: number;
   name: string;
   full_path: string;
+  archived?: boolean;
+  marked_for_deletion_on?: string | null;
+  marked_for_deletion_at?: string | null;
   web_url?: string;
   description?: string | null;
   visibility?: GitLabVisibility;

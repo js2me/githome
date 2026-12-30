@@ -1,4 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { mediaQuery } from 'mobx-web-api';
 import { createUniqueId } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { PipelineRefInputVM } from '../../model/pipeline-ref-input';
@@ -22,7 +23,7 @@ export const PipelineRefInput = withPropsViewModel(
         </label>
         <input
           id={id}
-          class="glass-input h-9 min-w-0 rounded-lg px-3 text-fg-default text-sm"
+          class="gh-input"
           type="text"
           role="combobox"
           aria-autocomplete="list"
@@ -34,11 +35,17 @@ export const PipelineRefInput = withPropsViewModel(
           autocomplete="off"
           autoCapitalize="none"
           spellcheck={false}
-          placeholder={t(
-            props.list.state.latestByTag
-              ? 'pipelines.forExampleTag'
-              : 'pipelines.forExampleMain',
-          )}
+          placeholder={
+            mediaQuery.match('(width < 480px)')
+              ? props.list.state.latestByTag
+                ? 'v1.0'
+                : 'main'
+              : t(
+                  props.list.state.latestByTag
+                    ? 'pipelines.forExampleTag'
+                    : 'pipelines.forExampleMain',
+                )
+          }
           value={props.list.state.refSearch}
           onFocus={model.open}
           onClick={model.open}

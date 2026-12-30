@@ -92,6 +92,7 @@ export const Editor = withPropsViewModel(GitlabCommentEditorVM, (props) => {
             class="hidden"
             onChange={model.selectAttachment}
           />
+          {props.toolbarEnd}
         </div>
         {model.isUploadingImage && (
           <div class="px-3 pt-2 text-[13px] text-slate-500 dark:text-slate-400">

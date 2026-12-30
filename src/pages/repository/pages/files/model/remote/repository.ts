@@ -7,7 +7,7 @@ import {
 } from '@/shared/api/gitlab/client';
 import type {
   GitLabCommitDC,
-  GitLabMergeRequestChangeDC,
+  GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
 import {
   checkBranch,
@@ -19,12 +19,8 @@ import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { parseFetchPageResult } from '@/shared/lib/query/create-infinite-fetch-query';
 import type { RepositoryBranch } from '@/shared/lib/repository-files/contracts';
+import { compareFiles } from './comparison/compare';
 
-export interface Comparison {
-  commits: GitLabCommitDC[];
-  diffs: GitLabMergeRequestChangeDC[];
-  compare_timeout?: boolean;
-}
 export interface Attribution {
   commit: GitLabCommitDC;
   lines: string[];
@@ -55,7 +51,49 @@ export type FileEdit =
       last_commit_id: string;
     }
   | { action: 'delete'; file_path: string; last_commit_id: string }
-  | { action: 'chmod'; file_path: string; execute_filemode: boolean };
+  | {
+      action: 'chmod';
+      file_path: string;
+      last_commit_id: string;
+      execute_filemode: boolean;
+    };
+
+export function repositoryAccess(
+  project: Pick<
+    GitLabProjectDC,
+    | 'permissions'
+    | 'archived'
+    | 'marked_for_deletion_on'
+    | 'marked_for_deletion_at'
+    | 'repository_access_level'
+  >,
+  branches: readonly RepositoryBranch[],
+) {
+  if (
+    project.archived ||
+    project.marked_for_deletion_on ||
+    project.marked_for_deletion_at ||
+    project.repository_access_level === 'disabled'
+  )
+    return { write: false, protect: false };
+  const grants = [
+    project.permissions?.project_access,
+    project.permissions?.group_access,
+  ];
+  const levels = grants.flatMap((grant) =>
+    typeof grant?.access_level === 'number' ? [grant.access_level] : [],
+  );
+  // Custom grants can extend the base level. Leave unknown rights to GitLab.
+  const unknown =
+    !levels.length || grants.some((grant) => grant?.member_role_id);
+  return {
+    write:
+      unknown ||
+      Math.max(...levels) >= 30 ||
+      branches.some((branch) => branch.can_push === true),
+    protect: unknown || Math.max(...levels) >= 40,
+  };
+}
 
 export function canDelete(
   branch: RepositoryBranch,
@@ -64,6 +102,7 @@ export function canDelete(
   return (
     !branch.default &&
     !branch.protected &&
+    branch.can_push !== false &&
     branch.name !== defaultBranch &&
     branch.name !== '.' &&
     branch.name !== '..' &&
@@ -90,6 +129,15 @@ export class RemoteRepository {
   }
   async deleteBranch(branch: RepositoryBranch, defaultBranch: string | null) {
     if (!canDelete(branch, defaultBranch)) throw new Error(branch.name);
+    const current = await checkBranch(this, branch.name, this.signal);
+    if (
+      current.name !== branch.name ||
+      !canDelete(current, defaultBranch) ||
+      !branch.commit?.id ||
+      branch.commit.id !== current.commit?.id
+    )
+      throw new LocalizedError('protection.changed');
+    this.signal.throwIfAborted();
     return gitlabDelete(
       this.connection,
       `${this.path}/branches/${encodeURIComponent(branch.name)}`,
@@ -129,10 +177,13 @@ export class RemoteRepository {
     );
   }
   compare(from: string, to: string, straight: boolean) {
-    return fetchGitlabJson<Comparison>(
+    return compareFiles(
       this.connection,
-      `${this.path}/compare`,
-      { query: { from, to, straight }, signal: this.signal, cache: 'no-store' },
+      this.projectId,
+      from,
+      to,
+      straight,
+      this.signal,
     );
   }
   filePath(path: string) {

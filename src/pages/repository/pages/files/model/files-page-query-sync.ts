@@ -67,13 +67,16 @@ export class FilesPageQuerySync {
   readQuery(): FilesQueryData {
     const data = this.globals.query.data;
 
-    const file = data[FILES_QUERY_KEYS.file]?.trim() || null;
-    const directory = this.legacyDirectory ? data.dir?.trim() : undefined;
+    const query = (name: string) =>
+      typeof data[name] === 'string' ? data[name] : undefined;
+    // Whitespace is part of a Git path. Normalizing it can redirect an edit to a sibling file.
+    const file = query(FILES_QUERY_KEYS.file) || null;
+    const directory = this.legacyDirectory ? query('dir') : undefined;
     return {
-      branch: data[FILES_QUERY_KEYS.branch]?.trim() || null,
-      commit: data[FILES_QUERY_KEYS.commit]?.trim() || null,
+      branch: query(FILES_QUERY_KEYS.branch)?.trim() || null,
+      commit: query(FILES_QUERY_KEYS.commit)?.trim() || null,
       file: file && directory ? `${directory}/${file}` : file,
-      lines: data[FILES_QUERY_KEYS.lines] ?? null,
+      lines: query(FILES_QUERY_KEYS.lines) ?? null,
     };
   }
 

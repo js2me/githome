@@ -1,4 +1,11 @@
+import type { InfiniteData } from '@tanstack/query-core';
+import { queryClient } from 'mobx-tanstack-query/preset';
+import type { GitLabProjectDC } from '@/shared/api/gitlab/data-contracts';
 import { getProject } from '@/shared/api/gitlab/endpoints/projects/get-project';
+import {
+  gitlabConnectionKey,
+  gitlabRestResourceKey,
+} from '@/shared/api/gitlab/queries/core/keys';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { normalizeGitlabBaseUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { parseLocalRemote } from '@/shared/lib/local-copies/remote';
@@ -6,6 +13,7 @@ import type {
   LocalCheckout,
   LocalRemote,
 } from '@/shared/lib/local-copies/types';
+import type { FetchPageResult } from '@/shared/lib/query/create-infinite-fetch-query';
 import { processCopies } from './overview';
 
 export interface Match {
@@ -14,7 +22,37 @@ export interface Match {
   project?: { id: number; path: string };
 }
 
-export function projectCandidate(checkout: LocalCheckout, gitlabUrl: string) {
+// Never send a path from an unknown SSH server to the active GitLab. A
+// previously advertised host only permits lookup. The exact URL is checked
+// again against live metadata before a folder can be added.
+function advertisedHosts(connection: GitLabConnection) {
+  const hosts = new Set<string>();
+  const add = (project?: GitLabProjectDC) => {
+    if (!project?.ssh_url_to_repo) return;
+    const remote = parseLocalRemote('', project.ssh_url_to_repo);
+    if (remote?.transport === 'ssh') hosts.add(sshEndpoint(remote));
+  };
+  for (const [, project] of queryClient.getQueriesData<GitLabProjectDC>({
+    queryKey: ['gitlab-project-details', ...gitlabConnectionKey(connection)],
+  }))
+    add(project);
+  for (const [, list] of queryClient.getQueriesData<
+    InfiniteData<FetchPageResult<GitLabProjectDC>>
+  >({
+    queryKey: [...gitlabRestResourceKey(connection, '/projects'), 'infinite'],
+  }))
+    for (const page of list?.pages ?? []) page.items.forEach(add);
+  return hosts;
+}
+
+const sshEndpoint = (remote: LocalRemote) =>
+  JSON.stringify([remote.host, remote.port]);
+
+export function projectCandidate(
+  checkout: LocalCheckout,
+  gitlabUrl: string,
+  hosts?: ReadonlySet<string>,
+) {
   const base = new URL(normalizeGitlabBaseUrl(gitlabUrl));
   const preferred =
     checkout.tracking?.remote ??
@@ -38,7 +76,8 @@ export function projectCandidate(checkout: LocalCheckout, gitlabUrl: string) {
     const prefix = base.pathname.slice(1).replace(/\/+$/, '');
     if (prefix && !path.startsWith(`${prefix}/`)) return;
     if (prefix) path = path.slice(prefix.length + 1);
-  } else if (remote.host !== base.hostname) return;
+  } else if (remote.host !== base.hostname && !hosts?.has(sshEndpoint(remote)))
+    return;
   if (
     !/^[\w.-]+(?:\/[\w.-]+)+$/.test(path) ||
     path.split('/').some((part) => part === '.' || part === '..')
@@ -63,6 +102,8 @@ export async function matchCopies(
   signal: AbortSignal,
 ) {
   const matches: Match[] = [];
+  const hosts = advertisedHosts(connection);
+  const requests = new Map<string, Promise<GitLabProjectDC>>();
   await processCopies(
     checkouts,
     async (checkout) => {
@@ -70,10 +111,14 @@ export async function matchCopies(
       if (entry.connectionId !== connection.id) return;
       const match: Match = { id: entry.id, path: entry.path };
       matches.push(match);
-      const candidate = projectCandidate(checkout, connection.gitlabUrl);
+      const candidate = projectCandidate(checkout, connection.gitlabUrl, hosts);
       if (!candidate) return;
       try {
-        const project = await getProject(connection, candidate.path, signal);
+        const request =
+          requests.get(candidate.path) ??
+          getProject(connection, candidate.path, signal, 'no-store');
+        requests.set(candidate.path, request);
+        const project = await request;
         if (
           project.path_with_namespace !== candidate.path ||
           !Number.isSafeInteger(project.id) ||

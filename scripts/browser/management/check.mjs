@@ -1,0 +1,39 @@
+import { spawnSync } from 'node:child_process';
+
+// Use separate Chrome profiles and processes so account state, Vite fixtures
+// and staged commits cannot leak into another scenario.
+function run(script, env = {}) {
+  console.log('\nGitLab ·', script, ...Object.keys(env));
+  const result = spawnSync(process.execPath, [script], {
+    cwd: new URL('../../../', import.meta.url),
+    stdio: 'inherit',
+    env: { ...process.env, ...env },
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+run('scripts/browser-check.mjs', { GITHOME_FILES: '1' });
+run('scripts/browser-check.mjs', { GITHOME_GROUP_TREE: '1' });
+for (const path of [
+  'home/check-local-git',
+  'home/comparison/check',
+  'home/check-resource-management',
+  'home/check-mirrors',
+  'home/check-deletion',
+  'home/check-dialog-navigation',
+  'home/transfers/check',
+  'group/check-search',
+  'team/check',
+  'team/check-access-requests',
+  'files/check-tabs',
+  'workspace/current-section',
+  'discussion/review-drafts',
+  'discussion/suggestions/check',
+  'review/management/check',
+  'review/management/filters',
+  'review/management/preview',
+]) {
+  run(`scripts/browser/${path}.mjs`);
+}
+if (process.env.GITHOME_PIPELINES_DEMO_URL) run('scripts/browser/pipelines/check-management.mjs');

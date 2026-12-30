@@ -1,0 +1,37 @@
+import {
+  ArrowRotateLeft,
+  ArrowUturnCcwLeft,
+  Bell,
+  BranchesDown,
+  CircleExclamation,
+  Clock,
+  CodeCommit,
+  CodePullRequest,
+  Link,
+  ListCheck,
+  Lock,
+  LockOpen,
+  Pencil,
+  Play,
+  TrashBin,
+} from '@/shared/lib/solid/icons';
+import type { ManagementAction } from '../model/vm';
+
+export const actionIcons = {
+  create: CodePullRequest,
+  edit: Pencil,
+  dependencies: Link,
+  conflicts: CircleExclamation,
+  revert: ArrowUturnCcwLeft,
+  cherry_pick: CodeCommit,
+  reopen: ArrowRotateLeft,
+  delete: TrashBin,
+  rebase: BranchesDown,
+  subscribe: Bell,
+  unsubscribe: Bell,
+  todo: ListCheck,
+  time: Clock,
+  pipelines: Play,
+  lock: Lock,
+  unlock: LockOpen,
+} satisfies Record<ManagementAction, typeof Pencil>;

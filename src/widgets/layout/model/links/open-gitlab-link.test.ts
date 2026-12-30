@@ -28,7 +28,7 @@ describe('openGitLabLink', () => {
 
     await openGitLabLink(
       workspace,
-      `${connection.gitlabUrl}/team/sub/project/-/merge_requests?state=opened&assignee_username%5B%5D=alice&author_username=bob&search=fix+menu`,
+      `${connection.gitlabUrl}/team/sub/project/-/merge_requests?state=opened&assignee_username%5B%5D=alice&author_username=bob&search=fix+menu&reviewer_username=carol&source_branch=fix%2Fui&target_branch=main&label_name[]=frontend&label_name[]=bug&milestone_title=v1&wip=no&sort=created_asc`,
       signal,
       beforeNavigate,
     );
@@ -49,6 +49,14 @@ describe('openGitLabLink', () => {
           q: 'fix menu',
           author: 'bob',
           assignee: 'alice',
+          reviewer: 'carol',
+          source_branch: 'fix/ui',
+          target_branch: 'main',
+          labels: 'frontend,bug',
+          milestone: 'v1',
+          draft: 'false',
+          order_by: 'created_at',
+          sort: 'asc',
         },
       },
     );

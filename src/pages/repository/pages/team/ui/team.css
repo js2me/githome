@@ -1,0 +1,135 @@
+.team-panel {
+  container-type: inline-size;
+}
+
+.team-filter {
+  padding-inline: 9px;
+}
+
+.team-filter[aria-pressed="true"] {
+  background: var(--glass-selected);
+  color: var(--glass-accent);
+  font-weight: 600;
+}
+
+.team-filter-select {
+  display: none;
+}
+
+.team-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) minmax(0, 12rem);
+  gap: 8px;
+}
+
+.team-search[data-requests="true"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.team-table {
+  overflow-wrap: anywhere;
+}
+
+.team-table :is(th, td) {
+  padding: 10px 14px;
+}
+
+.team-table th {
+  font-weight: 500;
+}
+
+.team-account {
+  width: 32%;
+}
+
+.team-actions {
+  width: 1%;
+}
+
+.team-expiration > span {
+  display: none;
+}
+
+@container (max-width: 670px) {
+  .team-filters, .team-invite span {
+    display: none;
+  }
+
+  .team-filter-select {
+    display: block;
+    width: 0;
+    flex: 1;
+  }
+
+  .team-invite {
+    width: var(--gh-control-height);
+    padding-inline: 0;
+  }
+
+  .team-search:not([data-requests="true"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .team-search:not([data-requests="true"]) input {
+    grid-column: 1 / -1;
+  }
+
+  .team-table, .team-table tbody {
+    display: block;
+  }
+
+  .team-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .team-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 8px;
+    padding: 12px;
+  }
+
+  .team-table tbody td {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .team-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .team-actions:empty, .team-expiration:not(:has(time)) {
+    display: none;
+  }
+
+  .team-account {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .team-table tr:has(.team-actions button) .team-account {
+    grid-column: 1;
+  }
+
+  .team-role, .team-source, .team-expiration {
+    grid-column: 1 / -1;
+    margin-inline-start: 42px;
+    font-size: 12px;
+  }
+
+  .team-role {
+    grid-row: 2;
+  }
+
+  .team-expiration > span {
+    display: inline;
+  }
+}

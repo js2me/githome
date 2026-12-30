@@ -3,6 +3,7 @@ import type { ComponentProps, JSX } from 'solid-js';
 import { createRef } from 'yummies/mobx';
 import { gitlabApi } from '@/shared/api/gitlab';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { resolveMarkdownUpload } from '@/shared/lib/gitlab/markdown/project-upload';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import {
   insertMarkdownAtSelection,
@@ -44,6 +45,8 @@ interface EditorOptions {
   onInput?: () => void;
   onPaste?: (event: ElementEvent<ClipboardEvent, HTMLTextAreaElement>) => void;
   onSubmitShortcut?: () => void;
+  onUploadPending?: (pending: boolean) => void;
+  bindUploadsToProject?: boolean;
   projectId?: number | null;
   wrapperClassName?: string;
   editorClassName?: string;
@@ -52,6 +55,7 @@ interface EditorOptions {
     accept: string;
     onSelect: (files: File[]) => void;
   };
+  toolbarEnd?: JSX.Element;
   footer?: JSX.Element;
 }
 export type GitlabCommentEditorProps = TextareaProps & EditorOptions;
@@ -80,6 +84,10 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
   accessor isUploadingImage = false;
   @observable
   private accessor uploadErrorValue: Error | null = null;
+  willUnmount() {
+    // A collapsed thread keeps its form while the editor aborts its upload.
+    if (this.isUploadingImage) this.payload.onUploadPending?.(false);
+  }
   get uploadError() {
     return this.uploadErrorValue?.message ?? null;
   }
@@ -165,21 +173,24 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
       const image = item.type.startsWith('image/') && item.getAsFile();
       if (image) {
         event.preventDefault();
-        void this.uploadImage(image, 'clipboard');
+        if (this.canUploadImage) void this.uploadImage(image, 'clipboard');
         return;
       }
     }
   }
   private async uploadImage(image: File, source: 'picker' | 'clipboard') {
     const textarea = this.textareaRef.current;
-    const { connection, projectId } = this.payload;
+    const { connection, projectId, onUploadPending, bindUploadsToProject } =
+      this.payload;
     if (!textarea || !connection || !projectId) return;
-    const { selectionStart, selectionEnd } = textarea;
+    const { selectionStart, selectionEnd, value } = textarea;
     const signal = this.unmountSignal;
     const fromPicker = source === 'picker';
-    if (fromPicker) {
+    const tracked = fromPicker || !!onUploadPending;
+    if (tracked) {
       this.isUploadingImage = true;
       this.uploadErrorValue = null;
+      onUploadPending?.(true);
     }
     const isCurrent = () =>
       !signal.aborted &&
@@ -194,18 +205,27 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
         signal,
       );
       if (isCurrent()) {
+        // An MR can still change its target project after the upload completed.
+        const scoped =
+          bindUploadsToProject && upload.url
+            ? resolveMarkdownUpload(upload.url, connection.gitlabUrl, {
+                projectId,
+                projectPath: '',
+              })
+            : undefined;
+        const markdown = scoped
+          ? upload.markdown.replace(`(${upload.url})`, () => `(${scoped.web})`)
+          : upload.markdown;
         const result = insertMarkdownAtSelection(
-          {
-            value: textarea.value,
-            selectionStart,
-            selectionEnd,
-          },
-          upload.markdown,
+          textarea.value === value
+            ? { value, selectionStart, selectionEnd }
+            : textarea,
+          markdown,
         );
         this.applySelection(textarea, result, fromPicker);
       }
     } catch (error) {
-      if (fromPicker && isCurrent()) {
+      if (tracked && isCurrent()) {
         runInAction(() => {
           this.uploadErrorValue =
             error instanceof Error
@@ -214,9 +234,10 @@ export class GitlabCommentEditorVM extends VM<EditorPayload> {
         });
       }
     } finally {
-      if (fromPicker && !signal.aborted) {
+      if (tracked && !signal.aborted) {
         runInAction(() => {
           this.isUploadingImage = false;
+          onUploadPending?.(false);
         });
       }
     }

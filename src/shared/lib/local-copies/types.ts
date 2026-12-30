@@ -48,6 +48,8 @@ export type LocalErrorCode =
   | 'cloneFailed'
   | 'cloneHttps'
   | 'checkoutChanged'
+  | 'checkoutFilter'
+  | 'comparisonBase'
   | 'gitMissing'
   | 'notRepository'
   | 'folderUnavailable'
@@ -59,7 +61,9 @@ export type LocalResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: LocalErrorCode };
 
-export interface LocalCopiesApi extends Partial<import('./sync').LocalSyncApi> {
+export interface LocalCopiesApi
+  extends Partial<import('./sync').LocalSyncApi>,
+    Partial<import('./compare').LocalCompareApi> {
   choose(scope: LocalCopyScope): Promise<LocalResult<LocalCheckout | null>>;
   remember(id: string): Promise<LocalResult<LocalCopyEntry>>;
   forget(id: string): Promise<LocalResult<void>>;

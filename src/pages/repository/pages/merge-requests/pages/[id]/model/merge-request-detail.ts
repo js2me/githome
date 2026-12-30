@@ -41,6 +41,7 @@ import { getDiscussionPosition } from './merge-request-discussions';
 import { MrMetadataEditor } from './metadata/editor';
 import { MergeRequestPipelines } from './pipelines/merge-request-pipelines';
 import { connectReviewShortcuts } from './review-shortcuts';
+import { MergeRequestSuggestions } from './suggestions/suggestions';
 import type { MergeRequestPageVM } from './vm';
 
 export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
@@ -85,6 +86,7 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     }),
   );
   readonly merge = new MrMerge(this.parentViewModel.mrInfo, this.unmountSignal);
+  readonly suggestions = new MergeRequestSuggestions(this);
   readonly closeMrDialog = createRef<HTMLDialogElement>();
   readonly commitPicker = createRef<HTMLDetailsElement>();
   readonly commitsPanel = createRef<HTMLDivElement>();

@@ -1,0 +1,88 @@
+dialog.mr-list-filters {
+  width: 38rem;
+  overflow: hidden;
+}
+
+.mr-list-filters form {
+  display: flex;
+  flex-direction: column;
+  max-height: min(90dvh - 2px, 100dvh - var(--app-safe-top) - var(--app-safe-bottom) - 26px);
+}
+
+.mr-list-filters .gh-dialog-foot .gh-btn {
+  white-space: normal;
+}
+
+.mr-list-search {
+  container: mr-search / inline-size;
+}
+
+.mr-list-compact-search {
+  display: none;
+}
+
+@container mr-search (width < 13rem) {
+  .mr-list-search input::placeholder {
+    color: transparent;
+  }
+
+  .mr-list-search input:placeholder-shown + .mr-list-compact-search {
+    display: block;
+    position: absolute;
+    inset-inline: 36px 8px;
+    pointer-events: none;
+    color: var(--color-fg-subtle);
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@container mr-search (width < 9rem) {
+  .mr-list-search > svg {
+    display: none;
+  }
+
+  .mr-list-search input {
+    padding-inline-start: 10px;
+  }
+
+  .mr-list-search input:placeholder-shown + .mr-list-compact-search {
+    inset-inline-start: 10px;
+  }
+}
+
+.mr-filter-chips {
+  flex-wrap: wrap;
+}
+
+@container mr (width < 38rem) {
+  .mr-filter-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding-inline-end: 18px;
+    scroll-padding-inline-end: 18px;
+    mask-image: linear-gradient(to right, black calc(100% - 16px), transparent);
+  }
+}
+
+@container mr (width < 24rem) {
+  .mr-filter-count {
+    position: absolute;
+    inset-block-start: -5px;
+    inset-inline-end: -4px;
+    display: grid;
+    place-items: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 3px;
+    border-radius: 999px;
+    background: var(--color-brand);
+    color: var(--color-brand-on);
+    font-size: 10px;
+    font-weight: 600;
+  }
+}

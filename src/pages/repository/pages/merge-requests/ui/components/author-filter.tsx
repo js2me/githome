@@ -1,10 +1,13 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { ChevronDown, Person } from '@/shared/lib/solid/icons';
 import { Popup } from '@/shared/ui/popup/ui';
-import type { MrList } from '../../model/mr-list';
-export const AuthorFilter = ({ model }: { model: MrList }) => {
+import { MergeRequestsPageVM } from '../../model/vm';
+export const AuthorFilter = () => {
+  const model = useViewModel(MergeRequestsPageVM).mrList;
+  if (!model) return null;
   const label = () => t('review.authorFilter');
   return (
     <Popup isOpen={model.authorPickerOpen} onClose={model.closeAuthorPicker}>
@@ -18,7 +21,7 @@ export const AuthorFilter = ({ model }: { model: MrList }) => {
               })
             }
             class={cn(
-              'glass-control flex h-10 max-w-52 cursor-pointer items-center gap-2 rounded-md px-3 text-sm',
+              'gh-btn h-9 max-w-52 px-2.5 [@media(pointer:coarse)]:h-10',
               model.appliedAuthor && 'text-[var(--glass-accent)]',
             )}
             type="button"
@@ -32,18 +35,22 @@ export const AuthorFilter = ({ model }: { model: MrList }) => {
             onClick={model.toggleAuthorPicker}
           >
             <Person className="size-4 shrink-0" aria-hidden="true" />
-            <span class="truncate">
+            <span class="@md/mr:inline hidden truncate">
               {model.appliedAuthor
                 ? `@${model.appliedAuthor}`
                 : t('review.author')}
             </span>
-            <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
+            <ChevronDown
+              className="@md/mr:block hidden size-3 shrink-0"
+              aria-hidden="true"
+            />
           </button>
         )}
       </Popup.Trigger>
       <Popup.Panel
         ariaLabel={label()}
-        className="start-0 w-[min(18rem,calc(100vw-4rem))] space-y-2 p-2 sm:start-auto sm:end-0"
+        floating
+        className="w-[min(18rem,calc(100vw-2rem))] space-y-2 overflow-y-auto p-2"
       >
         <input
           ref={(element) => bindElement(element, () => model.focusAuthorSearch)}

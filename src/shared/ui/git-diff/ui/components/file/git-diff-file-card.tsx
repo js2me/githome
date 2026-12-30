@@ -182,13 +182,15 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
 
         <div class="git-diff-file-actions">
           <div class="flex shrink-0 items-center gap-1 sm:ml-2 sm:gap-2">
-            {!model.images && (
-              <DiffFileCopyButton
-                label={t('diff.copyContents')}
-                icon={<CopyContentIcon />}
-                getValue={model.content.copyFileContent}
-              />
-            )}
+            <Show when={model.content.copyLabel} keyed>
+              {(label) => (
+                <DiffFileCopyButton
+                  label={t(label)}
+                  icon={<CopyContentIcon />}
+                  getValue={model.content.copyFileContent}
+                />
+              )}
+            </Show>
             {!model.meta.isImage && (
               <button
                 type="button"
@@ -257,6 +259,7 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
                   : 'diff.fileComment',
               )}
               aria-expanded={model.comments.isFileCommentOpen}
+              disabled={model.comments.review.blocked}
               onClick={model.comments.toggleFileCommentOpen}
             >
               <Comment className="size-4 sm:hidden" aria-hidden="true" />
@@ -294,6 +297,7 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
         <div class="border-slate-200 border-b dark:border-[var(--color-border-default)]">
           {model.meta.fileThreads.map((thread) => (
             <DiffThreadRow
+              draftReview={model.parent.payload.draftReview}
               thread={thread}
               versionHint={model.parent.payload.getThreadVersionHint?.(
                 thread.discussionId,

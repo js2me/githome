@@ -1,15 +1,14 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { t } from '@/shared/lib/i18n';
+import { AddToReview } from '@/shared/ui/add-to-review/ui';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MergeRequestCommentFormVM } from '../../../model/merge-request-comment-form';
 export const MergeRequestCommentForm = withPropsViewModel(
   MergeRequestCommentFormVM,
   ({ model }) => {
-    const canSubmit = () => !model.payload.isSubmitting && !!model.body.trim();
-    const submit = () => {
-      if (canSubmit()) void model.submit();
-    };
+    const submit = () => void model.submit();
+    const error = () => model.review.error || model.payload.submitError;
     return (
       <>
         {model.payload.canComment && (
@@ -27,31 +26,36 @@ export const MergeRequestCommentForm = withPropsViewModel(
                 placeholder={t('review.writeAGeneralCommentOnThisMerge')}
                 value={model.body}
                 onChange={model.change}
+                onUploadPending={model.review.setUploading}
                 onSubmitShortcut={submit}
                 rows={4}
-                disabled={model.payload.isSubmitting}
+                disabled={model.payload.isSubmitting || model.review.saving}
               />
 
-              {model.payload.submitError && (
+              {error() && (
                 <div class="mt-2">
-                  <StatusMessage error>
-                    {model.payload.submitError}
-                  </StatusMessage>
+                  <StatusMessage error>{error()}</StatusMessage>
                 </div>
               )}
 
-              <div class="mt-3">
+              <div class="mt-3 flex flex-wrap gap-2">
                 <button
                   class="glass-primary rounded-lg px-3.5 py-2 font-semibold text-[13px]"
                   type="button"
                   aria-keyshortcuts="Control+Enter"
-                  disabled={!canSubmit()}
+                  disabled={!model.canSubmit}
                   onClick={submit}
                 >
                   {model.payload.isSubmitting
                     ? t('review.posting')
                     : t('review.postComment')}
                 </button>
+                <AddToReview
+                  visible={model.review.visible}
+                  disabled={!model.canSubmit}
+                  pending={model.review.pending}
+                  onClick={() => void model.submit(true)}
+                />
               </div>
             </div>
           </div>

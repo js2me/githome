@@ -27,6 +27,12 @@ export const MrMergeAction = () => {
     <Show when={model.parentViewModel.mrInfo.mergeRequestDetail}>
       {(mr) => {
         const hint = createMemo(() => {
+          if (
+            !merge.isMerging &&
+            !merge.scheduled &&
+            model.parentViewModel.mrInfo.gitDiff.requiresLatestVersion
+          )
+            return t('review.latestVersionRequired');
           const checks = merge.failedChecks;
           if (!merge.isMerging && checks.length && mr().state === 'opened')
             return t('mergeChecks.blocked', { count: checks.length });

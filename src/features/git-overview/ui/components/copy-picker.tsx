@@ -1,57 +1,85 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { Xmark } from '@/shared/lib/solid/icons';
+import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { GitOverviewVM } from '../../model/vm';
-
-const button =
-  'glass-control rounded-md px-3 py-1.5 text-xs disabled:opacity-50';
 
 export function CopyPicker() {
   const model = useViewModel(GitOverviewVM);
   const picker = model.picker;
+  const close = () => picker.dialog.current?.close();
   return (
-    <>
-      {picker.busy && <p role="status">{t('common.loading')}</p>}
-      {picker.error && <p role="alert">{picker.error}</p>}
-      {picker.matches.length > 0 && (
-        <fieldset
-          disabled={picker.busy || model.busy}
-          class="mb-3 grid gap-2 rounded-md border border-[var(--glass-border)] p-3 text-xs"
+    <GlassDialog
+      ref={picker.dialog}
+      className="gh-dialog git-modal"
+      aria-label={t('sync.pick')}
+      onClose={picker.reset}
+      closeOnBackdrop={!picker.busy}
+      onCancel={(event) => {
+        if (picker.busy) event.preventDefault();
+      }}
+    >
+      <header class="gh-dialog-head">
+        <h2 class="gh-dialog-title">{t('sync.pick')}</h2>
+        <button
+          type="button"
+          class="gh-btn gh-btn-icon gh-btn-quiet"
+          aria-label={t('common.close')}
+          disabled={picker.busy}
+          onClick={close}
         >
-          <legend>{t('sync.pick')}</legend>
-          <div class="max-h-60 overflow-y-auto">
-            <For each={picker.matches}>
-              {(item) => (
-                <label class="flex items-center gap-2 break-all py-1">
-                  <input
-                    type="checkbox"
-                    disabled={!item.project}
-                    checked={picker.checked.has(item.id)}
-                    onChange={() => picker.toggle(item.id)}
-                  />
-                  <span>
-                    {item.path} →{' '}
+          <Xmark />
+        </button>
+      </header>
+      <div class="gh-dialog-body">
+        <p class="mb-3 text-sm">{t('sync.addHint')}</p>
+        <fieldset disabled={picker.busy || model.busy} class="min-w-0">
+          <For each={picker.matches}>
+            {(item) => (
+              <label class="git-match">
+                <input
+                  type="checkbox"
+                  disabled={!item.project}
+                  checked={picker.checked.has(item.id)}
+                  onChange={() => picker.toggle(item.id)}
+                />
+                <span>
+                  <strong class="font-medium">{item.path}</strong>
+                  <span class={item.project ? 'gh-hint' : 'gh-error'}>
                     {item.project?.path ?? t('localCopies.wrongRepository')}
                   </span>
-                </label>
-              )}
-            </For>
-          </div>
-          <div class="flex justify-end gap-2">
-            <button type="button" class={button} onClick={picker.reset}>
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              class={button}
-              disabled={!picker.selected.length}
-              onClick={picker.save}
-            >
-              {t('localCopies.add')} · {picker.selected.length}
-            </button>
-          </div>
+                </span>
+              </label>
+            )}
+          </For>
         </fieldset>
-      )}
-    </>
+      </div>
+      <footer class="gh-dialog-foot">
+        {picker.error && (
+          <p class="gh-error w-full" role="alert">
+            {picker.error}
+          </p>
+        )}
+        <button
+          type="button"
+          class="gh-btn"
+          disabled={picker.busy}
+          onClick={close}
+        >
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          class="gh-btn gh-btn-primary"
+          disabled={!picker.selected.length || picker.busy || model.busy}
+          onClick={picker.save}
+        >
+          {picker.busy
+            ? t('common.loading')
+            : `${t('localCopies.add')} · ${picker.selected.length}`}
+        </button>
+      </footer>
+    </GlassDialog>
   );
 }

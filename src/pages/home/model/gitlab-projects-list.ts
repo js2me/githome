@@ -1,5 +1,6 @@
-import { actionBound, computed, observable } from '@xmob/core';
+import { actionBound, computed } from '@xmob/core';
 import { GitlabProjectInfo } from '@/entities/gitlab-projects/model/gitlab-project-info';
+import type { Workspace } from '@/features/workspace-navigation/model/workspace';
 import { createConnectionUserIdQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
 import {
   createAccountProjectCountQuery,
@@ -11,7 +12,7 @@ import {
   isReadUnavailable,
   isTransportError,
 } from '@/shared/lib/query/transport-error';
-import type { Globals } from '@/shared/model/globals';
+import { DirectoryFilter } from './directory-filter';
 import {
   PROJECT_LIST_TABS,
   PROJECTS_PER_PAGE,
@@ -19,12 +20,20 @@ import {
 } from './project-list-tab';
 
 export interface GitlabProjectsListParams {
-  globals: Globals;
+  globals: Workspace;
   abortSignal: AbortSignal;
 }
 
 export class GitlabProjectsList {
-  @observable accessor activeTab: ProjectListTab = PROJECT_LIST_TABS[0].id;
+  readonly filter;
+  private readonly searchQuery;
+  @computed get activeTab(): ProjectListTab {
+    return (
+      PROJECT_LIST_TABS.find(
+        ({ id }) => id === this.params.globals.query.data.projectTab,
+      )?.id ?? PROJECT_LIST_TABS[0].id
+    );
+  }
 
   readonly currentUserQuery;
   readonly projectsQuery;
@@ -33,7 +42,12 @@ export class GitlabProjectsList {
     ReturnType<typeof createAccountProjectCountQuery>
   >;
 
-  constructor(params: GitlabProjectsListParams) {
+  constructor(private readonly params: GitlabProjectsListParams) {
+    this.filter = new DirectoryFilter(
+      params.globals,
+      'projects',
+      params.abortSignal,
+    );
     this.currentUserQuery = createConnectionUserIdQuery(
       () => params.globals.stores.settings.activeConnection,
       params.abortSignal,
@@ -45,24 +59,48 @@ export class GitlabProjectsList {
         createAccountProjectCountQuery({
           globals: params.globals,
           abortSignal: params.abortSignal,
-          params: () => ({
-            tab: id,
-            perPage: 1,
-            userId: this.currentUserQuery.data,
-          }),
+          params: () =>
+            id === 'accessible'
+              ? false
+              : {
+                  tab: id,
+                  perPage: 1,
+                  userId: this.currentUserQuery.data,
+                },
         }),
       ]),
     ) as GitlabProjectsList['countQueries'];
 
-    this.projectsQuery = createAccountProjectsQuery({
-      globals: params.globals,
-      abortSignal: params.abortSignal,
-      params: () => ({
-        tab: this.activeTab,
-        perPage: PROJECTS_PER_PAGE,
-        userId: this.currentUserQuery.data,
-      }),
+    const scope = () => ({
+      tab: this.activeTab,
+      perPage: PROJECTS_PER_PAGE,
+      userId: this.currentUserQuery.data,
     });
+    this.projectsQuery = createAccountProjectsQuery({
+      ...params,
+      params: () =>
+        this.activeTab === 'accessible' &&
+        (!this.filter.active || this.filter.search)
+          ? false
+          : scope(),
+    });
+    this.searchQuery = createAccountProjectsQuery({
+      ...params,
+      params: () =>
+        this.serverSearch ? { ...scope(), search: this.filter.search } : false,
+    });
+  }
+
+  @computed get serverSearch() {
+    return (
+      this.filter.active &&
+      this.activeTab !== 'contributed' &&
+      !!this.filter.search
+    );
+  }
+
+  private get result() {
+    return this.serverSearch ? this.searchQuery : this.projectsQuery;
   }
 
   getTabCount(id: ProjectListTab) {
@@ -71,22 +109,35 @@ export class GitlabProjectsList {
 
   @computed
   get projects(): GitlabProjectInfo[] {
-    return (this.projectsQuery.data?.pages ?? [])
-      .flatMap((page) => page.items)
-      .filter((data) => this.activeTab === 'inactive' || visibleProject(data))
-      .map((data) => new GitlabProjectInfo(data));
+    const items = new Map<number, GitlabProjectInfo>();
+    const pages = this.projectsQuery.data?.pages ?? [];
+    // Keep immediate local matches while fetching further matches from GitLab.
+    const matches =
+      this.serverSearch && !this.filter.pending
+        ? (this.searchQuery.data?.pages ?? [])
+        : [];
+    for (const page of [...pages, ...matches]) {
+      for (const data of page.items) {
+        if (this.activeTab === 'inactive' || visibleProject(data))
+          items.set(data.id, new GitlabProjectInfo(data));
+      }
+    }
+    return [...items.values()];
   }
 
   @computed
   get hasNextPage() {
-    return this.projectsQuery.hasNextPage;
+    return this.result.hasNextPage;
   }
 
   @computed
   get isInitialLoading() {
     return (
       !this.notCached &&
-      (this.projectsQuery.isLoading ||
+      ((this.serverSearch &&
+        !this.projects.length &&
+        this.searchQuery.isLoading) ||
+        (!this.serverSearch && this.projectsQuery.isLoading) ||
         (this.activeTab === 'contributed' && this.currentUserQuery.isLoading))
     );
   }
@@ -95,7 +146,8 @@ export class GitlabProjectsList {
   get notCached() {
     return (
       !this.projectsQuery.data &&
-      (isReadUnavailable(this.projectsQuery) ||
+      !this.result.data &&
+      (isReadUnavailable(this.result) ||
         (this.activeTab === 'contributed' &&
           !this.currentUserQuery.data &&
           isReadUnavailable(this.currentUserQuery)))
@@ -104,7 +156,16 @@ export class GitlabProjectsList {
 
   @computed
   get isFetchingNextPage() {
-    return this.projectsQuery.isFetchingNextPage;
+    return (
+      this.result.isFetchingNextPage ||
+      (this.serverSearch &&
+        this.searchQuery.isLoading &&
+        !this.notCached &&
+        !this.isInitialLoading) ||
+      (this.filter.active &&
+        this.activeTab !== 'contributed' &&
+        this.filter.pending)
+    );
   }
 
   @computed
@@ -115,7 +176,7 @@ export class GitlabProjectsList {
   @computed
   get errorMessage() {
     const error =
-      this.projectsQuery.error ??
+      this.result.error ??
       (this.activeTab === 'contributed' && this.currentUserQuery.error);
     if (!error || isTransportError(error)) {
       return null;
@@ -132,13 +193,15 @@ export class GitlabProjectsList {
       this.hasNextPage &&
       !this.isInitialLoading &&
       !this.isFetchingNextPage &&
-      !isReadUnavailable(this.projectsQuery)
+      !isReadUnavailable(this.result)
     );
   }
 
   @actionBound
   setActiveTab(tab: ProjectListTab) {
-    this.activeTab = tab;
+    this.filter.apply({
+      projectTab: tab === PROJECT_LIST_TABS[0].id ? null : tab,
+    });
   }
 
   @actionBound
@@ -147,6 +210,6 @@ export class GitlabProjectsList {
       return;
     }
 
-    void this.projectsQuery.fetchNextPage();
+    void this.result.fetchNextPage();
   }
 }

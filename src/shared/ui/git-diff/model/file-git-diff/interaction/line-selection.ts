@@ -1,8 +1,10 @@
 import { actionBound, computed, observable } from '@xmob/core';
+import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
 import {
   type DiffLineSelection,
   normalizeDiffLineSelection,
 } from '@/shared/lib/diff/diff-line-selection';
+import { getSuggestionLines } from '../../discussions/suggestion';
 import type { FileGitDiff } from '..';
 import { DisposableModel } from '../disposable';
 import { getLineCommentInput } from './line-comment-input';
@@ -28,6 +30,22 @@ export class FileGitDiffLineSelection extends DisposableModel {
     return selection
       ? `${selection.startKey}\0${selection.endKey}\0${this.formRevision}`
       : undefined;
+  }
+
+  @computed get suggestionLines() {
+    const { payload } = this.file.parent;
+    if (
+      !payload.canSuggest ||
+      !payload.canComment ||
+      !this.lineSelection ||
+      this.isDraggingSelection ||
+      this.file.meta.change.deleted_file
+    )
+      return undefined;
+    return getSuggestionLines(
+      this.file.rows.baseVirtualRows,
+      this.lineSelection,
+    );
   }
 
   private resetBody() {
@@ -65,7 +83,10 @@ export class FileGitDiffLineSelection extends DisposableModel {
 
   @actionBound
   applyLineSelection(lineKey: string, shiftKey: boolean) {
-    if (!this.file.parent.payload.canComment) {
+    if (
+      !this.file.parent.payload.canComment ||
+      this.file.parent.payload.draftReview?.saving
+    ) {
       return;
     }
 
@@ -105,7 +126,10 @@ export class FileGitDiffLineSelection extends DisposableModel {
 
   @actionBound
   handleLineMouseDown(lineKey: string) {
-    if (!this.file.parent.payload.canComment) {
+    if (
+      !this.file.parent.payload.canComment ||
+      this.file.parent.payload.draftReview?.saving
+    ) {
       return;
     }
 
@@ -133,10 +157,18 @@ export class FileGitDiffLineSelection extends DisposableModel {
   }
 
   @actionBound
-  async submitLineComment(body: string) {
-    if (!this.lineSelection) {
+  async submitLineComment(
+    body: string,
+    saveDraft?: (input: CreateDiffCommentInput) => Promise<boolean>,
+  ) {
+    if (!this.lineSelection || !body.trim()) return;
+    const { payload } = this.file.parent;
+    if (
+      payload.isSubmittingComment ||
+      payload.draftReview?.saving ||
+      (saveDraft && !payload.canComment)
+    )
       return;
-    }
 
     const { rows, meta } = this.file;
     const input = getLineCommentInput(
@@ -149,7 +181,10 @@ export class FileGitDiffLineSelection extends DisposableModel {
     if (!input) return;
 
     const formKey = this.formKey;
-    const success = await this.file.comments.addComment(input);
+    if (saveDraft && payload.submitCommentError) payload.onClearSubmitError();
+    const success = await (saveDraft
+      ? saveDraft(input)
+      : this.file.comments.addComment(input));
 
     if (
       success &&

@@ -1,19 +1,13 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { createMemo, type JSX, Show } from 'solid-js';
+import { type JSX, Show } from 'solid-js';
 import { type MessageKey, t } from '@/shared/lib/i18n';
-import {
-  ArrowUpRightFromSquare,
-  Code,
-  Copy,
-  Eye,
-} from '@/shared/lib/solid/icons';
+import { Copy, Pencil } from '@/shared/lib/solid/icons';
 import { CopyContentIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-content-icon';
 import { CopyNameIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-name-icon';
 import { CopyPathIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-path-icon';
-import type { SelectOption } from '@/shared/ui/select/model/vm';
 import { Select } from '@/shared/ui/select/ui';
-import { fileModes, readModes } from '../../model/remote/operations';
 import { FilesPageVM } from '../../model/vm';
+import { FileMenu } from './file-menu';
 export const FileActions = (props: { canToggleSource: boolean }) => {
   const model = useViewModel(FilesPageVM);
 
@@ -48,32 +42,6 @@ export const FileActions = (props: { canToggleSource: boolean }) => {
     copy('diff.copyName', <CopyNameIcon />, () => model.selectedFileName),
     copy('diff.copyContents', <CopyContentIcon />, fileContent),
   ];
-  const providerUrl = createMemo(() => model.fileUrl());
-  const providerAction: SelectOption = {
-    id: 'open-on-provider',
-    get label() {
-      return t('forge.openOnProvider');
-    },
-    icon: <ArrowUpRightFromSquare />,
-    get href() {
-      return providerUrl() ?? '';
-    },
-    target: '_blank',
-    separatorBefore: true,
-  };
-  const sourceAction: SelectOption = {
-    id: 'toggle-markdown',
-    get label() {
-      return t(
-        model.showMarkdownSource ? 'files.showPreview' : 'files.showSource',
-      );
-    },
-    icon: <>{model.showMarkdownSource ? <Eye /> : <Code />}</>,
-    onSelect: model.toggleMarkdownSource,
-    get separatorBefore() {
-      return !providerUrl();
-    },
-  };
   return (
     <Show
       when={JSON.stringify([
@@ -86,26 +54,10 @@ export const FileActions = (props: { canToggleSource: boolean }) => {
     >
       <Select
         className="repository-file-select"
-        menuLabel={t('files.fileActions')}
-        options={[
-          ...copyActions,
-          ...(model.connection
-            ? [
-                ...readModes,
-                ...(model.operations.canWrite ? fileModes : []),
-              ].map((mode) => ({
-                id: mode,
-                label: t(`files.${mode}`),
-                separatorBefore:
-                  mode === 'history' || mode === 'edit' || mode === 'delete',
-                onSelect: () => model.operations.open(mode),
-              }))
-            : []),
-          ...(providerUrl() ? [providerAction] : []),
-          ...(props.canToggleSource ? [sourceAction] : []),
-        ]}
+        menuLabel={t('files.copy')}
+        options={copyActions}
         primaryAction={{
-          label: t('files.copy'),
+          label: <span class="repository-action-label">{t('files.copy')}</span>,
           ariaLabel: t('diff.copyPath'),
           icon: <Copy />,
           onSelect: pathAction.onSelect,
@@ -119,6 +71,23 @@ export const FileActions = (props: { canToggleSource: boolean }) => {
               : undefined
         }
       />
+      <Show
+        when={
+          model.connection && model.operations.canWrite && !model.isImageFile
+        }
+      >
+        <button
+          type="button"
+          class="gh-btn gh-btn-sm repository-edit-file"
+          title={t('files.edit')}
+          aria-label={t('files.edit')}
+          onClick={() => model.operations.open('edit')}
+        >
+          <Pencil aria-hidden="true" />
+          <span class="repository-action-label">{t('review.edit')}</span>
+        </button>
+      </Show>
+      <FileMenu canToggleSource={props.canToggleSource} />
     </Show>
   );
 };

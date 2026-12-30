@@ -20,7 +20,7 @@ export class MrListSwipe {
       !event.isPrimary ||
       !(event.target instanceof Element) ||
       event.target.closest(
-        'form, a, [aria-haspopup], [role="dialog"], [contenteditable]',
+        'form, a, [data-mr-filter-summary], [aria-haspopup], [role="dialog"], [contenteditable]',
       )
     )
       return;

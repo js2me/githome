@@ -202,6 +202,27 @@
   transform: translateX(var(--diff-discussion-offset));
 }
 
+/* The split diff uses a table instead of the unified diff's scroll container. */
+.git-diff-discussion:has([data-suggestion-actions]) {
+  container-type: inline-size;
+  font-family: var(--font-sans);
+}
+
+@container (width < 24rem) {
+  .git-diff-discussion [data-suggestion-actions] {
+    gap: 6px;
+  }
+
+  .git-diff-discussion [data-suggestion-actions] > button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding-inline: 6px;
+    text-align: center;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+
 .git-diff-body-inner[data-diff-notice] {
   width: 100%;
 }

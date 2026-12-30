@@ -20,7 +20,7 @@ export async function checkFilesTree({ page, base, check, filePath }) {
     };
     await checkIndent('desktop');
     const fileHeader = '.repository-files-viewer article > header';
-    const copyMenu = fileHeader + ' summary[aria-label="Действия с файлом"]';
+    const copyMenu = fileHeader + ' summary[aria-label="Копировать"]';
     const copyPathButton = fileHeader + ' button[aria-label="копировать путь"]';
     check('Files tree and viewer headers align and show labeled actions',
       await page.evaluate((tree, viewer) => {
@@ -109,12 +109,19 @@ export async function checkFilesTree({ page, base, check, filePath }) {
     check('Files copy menu no longer includes a link action',
       await page.$$eval(openMenu + ' button', buttons =>
         buttons.every(button => !button.textContent.toLowerCase().includes('ссылк')) &&
-        buttons.some(button => button.textContent.includes('История файла'))));
+        buttons.every(button => button.textContent.toLowerCase().includes('копировать')) &&
+        buttons.length === 3));
     await page.click(fileHeader + ' details button::-p-text(копировать путь)');
     await page.waitForFunction(() => typeof window.copiedFilePath === 'string');
     check('Files copy menu copies the full path',
       await page.evaluate(() => window.copiedFilePath) === filePath);
 
+    await page.click(fileHeader + ' button[aria-label="Действия с файлом"]');
+    check('File history lives in the separate file menu, which hides writes on a read-only ref',
+      await page.$$eval('.repository-file-menu button', buttons =>
+        buttons.some(button => button.textContent.includes('История файла')) &&
+        buttons.every(button => !button.textContent.includes('Удалить файл'))));
+    await page.keyboard.press('Escape');
     const measureTree = () => page.$eval(tree, panel => {
       const bounds = panel.getBoundingClientRect();
       const nav = panel.querySelector('nav');

@@ -72,3 +72,29 @@ it('leaves Cmd+W alone outside Mac desktop and retains Ctrl+F4', () => {
   ).toBe(true);
   expect(click).toHaveBeenCalledOnce();
 });
+
+it('keeps the workspace in place while a modal draft is open', () => {
+  const { keydown, setActiveClose, focus } = setup(true);
+  const close = vi.fn();
+  const closest = vi.fn();
+  focus.homeRef({ closest } as unknown as HTMLButtonElement);
+  setActiveClose(close);
+  const querySelector = vi.fn(
+    (selector: string) => selector === 'dialog:modal',
+  );
+  vi.stubGlobal('document', { querySelector });
+  try {
+    expect(keydown().defaultPrevented).toBe(true);
+    for (const key of ['F4', 'Tab']) {
+      expect(
+        keydown({ key, ctrlKey: true, metaKey: false }).defaultPrevented,
+      ).toBe(true);
+    }
+    expect(close).not.toHaveBeenCalled();
+    expect(closest).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  keydown();
+  expect(close).toHaveBeenCalledOnce();
+});

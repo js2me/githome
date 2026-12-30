@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -73,6 +73,18 @@ describe('local Git copies', () => {
     git('checkout', '--detach', 'HEAD');
     expect((await inspectCheckout({ ...entry, path: await checkoutRoot(root) })).branch).toBeNull();
   });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'distinguishes inaccessible folders from invalid Git repositories',
+    async () => {
+      await chmod(root, 0);
+      try {
+        await expect(checkoutRoot(root)).rejects.toMatchObject({ code: 'folderUnavailable' });
+      } finally {
+        await chmod(root, 0o700);
+      }
+    },
+  );
 
   it('persists scoped entries, deduplicates the canonical path and forgets entries', async () => {
     const file = path.join(sandbox, 'copies.json');

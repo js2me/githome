@@ -238,13 +238,17 @@ export class MrMerge {
 
   @computed
   get mode() {
-    return this.canMerge ? mergeMode(this.options) : null;
+    return this.canMerge && !this.info.gitDiff.requiresLatestVersion
+      ? mergeMode(this.options)
+      : null;
   }
 
   @computed
   get unavailableReason(): MessageKey | null {
     const { options } = this;
     if (!options || this.mode || options.autoMergeEnabled) return null;
+    if (this.info.gitDiff.requiresLatestVersion)
+      return 'review.latestVersionRequired';
     if (options.mergeOngoing) return 'review.merging';
     if (!options.userPermissions.canMerge)
       return 'review.mergePermissionRequired';
@@ -551,6 +555,7 @@ export class MrMerge {
     const checkCurrent = () => {
       if (
         !isCurrent() ||
+        !this.info.canReviewCurrentHead ||
         this.signal.aborted ||
         this.scope !== this.currentScope
       )

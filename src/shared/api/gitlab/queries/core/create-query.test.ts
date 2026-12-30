@@ -1,6 +1,7 @@
 import { environmentManager, isServer } from '@tanstack/query-core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, expect, it, vi } from 'vitest';
+import { readMergeRequestFilters } from '@/shared/lib/gitlab/merge-request-filters';
 import { createProjectMergeRequestListQuery } from '../merge-requests/list';
 import { gitlabRestResourceKey } from './keys';
 
@@ -24,6 +25,13 @@ it('paginates GitLab without putting credentials in cache keys', async () => {
     expect(url.pathname).toMatch(/\/api\/v4\/projects\/20\/merge_requests$/);
     expect(url.searchParams.get('scope')).toBe('created_by_me');
     expect(url.searchParams.get('iids[]')).toBe('42');
+    expect(url.searchParams.get('draft')).toBe('false');
+    expect(url.searchParams.get('reviewer_username')).toBe('alice');
+    expect(url.searchParams.getAll('assignee_username[]')).toEqual(['bob']);
+    expect(url.searchParams.get('labels')).toBe('bug,team::UI');
+    expect(url.searchParams.get('source_branch')).toBe('fix/ui+ux');
+    expect(url.searchParams.get('order_by')).toBe('title');
+    expect(url.searchParams.get('sort')).toBe('asc');
     expect(new Headers(init.headers).get('PRIVATE-TOKEN')).toBe(
       connection.gitToken,
     );
@@ -38,7 +46,20 @@ it('paginates GitLab without putting credentials in cache keys', async () => {
   try {
     const query = createProjectMergeRequestListQuery({
       globals: { stores: { settings: { activeConnection: connection } } },
-      params: () => ({ projectId: 20, search: '!42', filter: 'mine' }),
+      params: () => ({
+        projectId: 20,
+        search: '!42',
+        filter: 'mine',
+        filters: readMergeRequestFilters({
+          draft: 'false',
+          reviewer: 'alice',
+          assignee: 'bob',
+          labels: 'bug,team::UI',
+          source_branch: 'fix/ui+ux',
+          order_by: 'title',
+          sort: 'asc',
+        }),
+      }),
       abortSignal: controller.signal,
     });
     await vi.waitFor(() => expect(query.data?.pages[0].items[0].iid).toBe(42));

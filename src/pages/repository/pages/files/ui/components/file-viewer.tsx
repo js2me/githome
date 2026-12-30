@@ -1,6 +1,7 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { displayGitPath } from '@/shared/lib/repository-files/path/display';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { ArrowLeft } from '@/shared/lib/solid/icons';
 import { Card } from '@/shared/ui/card/ui';
@@ -36,14 +37,19 @@ export const FileViewer = () => {
           className="min-h-[320px] flex-1"
           headerClassName="repository-file-header z-10 bg-canvas-overlay"
           title={
-            <span class="block min-w-0 leading-4" title={path()}>
+            <span
+              class="block min-w-0 leading-4"
+              title={displayGitPath(path())}
+            >
               {model.selectedFileName && path() !== model.selectedFileName && (
-                <span class="block truncate font-normal text-fg-muted text-xs leading-3.5">
-                  {path().slice(0, -model.selectedFileName.length - 1)}
+                <span class="block overflow-hidden text-ellipsis whitespace-pre font-normal text-fg-muted text-xs leading-3.5">
+                  {displayGitPath(
+                    path().slice(0, -model.selectedFileName.length - 1),
+                  )}
                 </span>
               )}
-              <span class="block truncate">
-                {model.selectedFileName ?? path()}
+              <span class="block overflow-hidden text-ellipsis whitespace-pre">
+                {displayGitPath(model.selectedFileName ?? path())}
               </span>
             </span>
           }

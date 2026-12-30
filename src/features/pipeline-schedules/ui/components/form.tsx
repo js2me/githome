@@ -1,77 +1,149 @@
 import { useViewModel } from 'mobx-view-model-solid';
+import { createSignal, createUniqueId, For } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { bindElement } from '@/shared/lib/solid/dom';
 import type { Schedule } from '../../model/api';
+import { intervals, zones } from '../../model/presentation';
 import { SchedulesVM } from '../../model/vm';
 
-const input = 'glass-input rounded-md p-2 text-sm';
 export function ScheduleForm(props: { schedule?: Schedule }) {
   const model = useViewModel(SchedulesVM);
   const item = props.schedule;
+  const editable = () => model.access(item).save;
+  const [cron, setCron] = createSignal(item?.cron ?? '0 0 * * *');
+  const preset = () => intervals.find(([value]) => value === cron())?.[0] ?? '';
+  const zoneList = createUniqueId();
+  const refList = createUniqueId();
+  const knownRefs = Array.from(
+    new Set(
+      [
+        model.payload.project.default_branch ?? '',
+        ...model.schedules.map((row) => row.ref),
+      ].filter(Boolean),
+    ),
+  );
+  let expression!: HTMLInputElement;
   return (
     <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        model.save(new FormData(event.currentTarget));
+      ref={(element) => bindElement(element, () => model.form)}
+      onInput={model.checkDraft}
+      onChange={model.checkDraft}
+      onSubmit={(e) => {
+        e.preventDefault();
+        model.save(new FormData(e.currentTarget));
       }}
     >
-      <fieldset
-        disabled={model.busy}
-        class="my-3 grid gap-3 text-xs sm:grid-cols-2"
-      >
-        <label class="grid gap-1">
-          {t('review.description')}
-          <input
-            required
-            class={input}
-            name="description"
-            value={item?.description ?? ''}
-          />
-        </label>
-        <label class="grid gap-1">
-          {t('pipelines.branchOrTag')}
-          <input
-            required
-            class={input}
-            name="ref"
-            value={item?.ref ?? model.payload.defaultBranch}
-          />
-        </label>
-        <label class="grid gap-1">
-          Cron
-          <input
-            required
-            class={input}
-            name="cron"
-            placeholder="0 9 * * 1-5"
-            value={item?.cron ?? ''}
-          />
-        </label>
-        <label class="grid gap-1">
-          {t('schedule.timezone')}
-          <input
-            required
-            class={input}
-            name="timezone"
-            value={item?.cron_timezone ?? 'UTC'}
-          />
-        </label>
-        <label class="flex items-center gap-2">
-          <input name="active" type="checkbox" checked={item?.active ?? true} />
-          {t('environments.active')}
-        </label>
-        <div class="flex justify-end gap-2">
-          <button
-            type="button"
-            class="glass-control rounded-md p-2"
-            onClick={model.reset}
-          >
-            {t('common.cancel')}
-          </button>
-          <button type="submit" class="glass-primary rounded-md p-2">
-            {t('common.save')}
-          </button>
-        </div>
-      </fieldset>
+      <div class="gh-dialog-body">
+        <fieldset disabled={model.busy} class="schedule-fields">
+          <label class="gh-field">
+            {t('review.description')}
+            <input
+              required
+              class="gh-input"
+              name="description"
+              ref={(node) => {
+                if (!window.matchMedia('(pointer: coarse)').matches)
+                  queueMicrotask(() => node.focus());
+              }}
+              value={item?.description ?? ''}
+            />
+          </label>
+          <label class="gh-field">
+            {t('pipelines.branchOrTag')}
+            <input
+              required
+              class="gh-input font-mono"
+              name="ref"
+              list={refList}
+              value={item?.ref ?? model.payload.project.default_branch ?? ''}
+            />
+            <datalist id={refList}>
+              <For each={knownRefs}>{(ref) => <option value={ref} />}</For>
+            </datalist>
+          </label>
+          <div class="schedule-frequency">
+            <label class="gh-field">
+              {t('schedule.interval')}
+              <select
+                class="gh-input"
+                value={preset()}
+                onChange={(e) => {
+                  const value = e.currentTarget.value;
+                  if (value) setCron(value);
+                  else {
+                    setCron('');
+                    expression.focus();
+                  }
+                }}
+              >
+                <For each={intervals}>
+                  {([value, key]) => <option value={value}>{t(key)}</option>}
+                </For>
+                <option value="">{t('schedule.custom')}</option>
+              </select>
+            </label>
+            <label class="gh-field">
+              {t('schedule.timezone')}
+              <input
+                required
+                class="gh-input"
+                name="timezone"
+                list={zoneList}
+                value={item?.cron_timezone ?? 'UTC'}
+              />
+              <datalist id={zoneList}>
+                <For each={zones(item?.cron_timezone)}>
+                  {(zone) => <option value={zone} />}
+                </For>
+              </datalist>
+            </label>
+          </div>
+          <label class="gh-field">
+            Cron
+            <input
+              required
+              ref={expression}
+              class="gh-input font-mono"
+              name="cron"
+              placeholder="0 9 * * 1-5"
+              value={cron()}
+              onInput={(e) => setCron(e.currentTarget.value)}
+            />
+            <span class="gh-hint">{t('schedule.cronHint')}</span>
+          </label>
+          <label class="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              class="size-4 accent-brand"
+              name="active"
+              checked={item?.active ?? true}
+            />
+            {t('schedule.enable')}
+          </label>
+        </fieldset>
+        {(model.error || !editable()) && (
+          <p class="gh-error mt-3" role="alert">
+            {model.error || t('schedule.forbidden')}
+          </p>
+        )}
+      </div>
+      <footer class="gh-dialog-foot">
+        <button
+          type="button"
+          class="gh-btn"
+          disabled={model.busy}
+          onClick={() => model.dismiss('form')}
+        >
+          {t('common.cancel')}
+        </button>
+        <button
+          type="submit"
+          class="gh-btn gh-btn-primary"
+          disabled={model.busy || model.stale || !editable()}
+        >
+          {t(model.busy ? 'common.loading' : 'common.save')}
+        </button>
+      </footer>
     </form>
   );
 }

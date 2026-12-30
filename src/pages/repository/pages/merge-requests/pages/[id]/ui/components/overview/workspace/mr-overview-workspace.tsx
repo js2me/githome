@@ -90,6 +90,8 @@ export const MrOverviewWorkspace = () => {
                 <>
                   <DiffVersionPicker
                     saved={gitDiff.showingPreviousDiff}
+                    latest={!gitDiff.requiresLatestVersion}
+                    loading={gitDiff.isLoading}
                     versions={detail().diffVersions}
                     selectedVersionId={detail().selectedDiffVersionId}
                     onSelectVersion={model.selectVersion}

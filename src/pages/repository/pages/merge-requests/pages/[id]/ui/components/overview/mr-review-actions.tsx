@@ -143,7 +143,32 @@ export const MrReviewActions = () => {
             }
             error={isOpenForReview ? info.reviewActionError : null}
             people={
-              <ReviewPeople metadata={model.metadata} approvals={approvals} />
+              <>
+                <Show when={info.gitDiff.requiresLatestVersion}>
+                  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-border-default border-t bg-canvas-subtle px-3 py-2 text-[13px]">
+                    <p
+                      class="min-w-0 flex-[1_1_14rem] text-fg-muted"
+                      role="status"
+                    >
+                      {t(
+                        mergeRequest.state === 'opened'
+                          ? 'review.latestVersionRequired'
+                          : 'discussion.olderDiff',
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      data-open-latest-version
+                      class="gh-btn gh-btn-sm"
+                      disabled={info.draftReview.saving || isBusy()}
+                      onClick={() => model.selectVersion(null)}
+                    >
+                      {t('review.openLatestVersion')}
+                    </button>
+                  </div>
+                </Show>
+                <ReviewPeople metadata={model.metadata} approvals={approvals} />
+              </>
             }
           />
         );

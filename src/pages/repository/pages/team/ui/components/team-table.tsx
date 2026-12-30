@@ -21,9 +21,9 @@ export const TeamTable = (props: {
   onRemove: (entry: EditableEntry) => void;
 }) => {
   return (
-    <div class="glass-panel overflow-x-auto rounded-xl">
-      <table class="w-full border-collapse text-left text-sm [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3">
-        <thead class="border-border-default border-b text-fg-muted">
+    <div class="glass-panel rounded-xl">
+      <table class="team-table w-full border-collapse text-left text-sm">
+        <thead class="border-border-default border-b text-fg-muted text-xs">
           <tr>
             <th scope="col">{t('team.account')}</th>
             <th scope="col">{t('team.source')}</th>
@@ -50,8 +50,8 @@ export const TeamTable = (props: {
             const member = entry.kind !== 'invitation' ? entry.member : null;
             return (
               <tr>
-                <td>
-                  <div class="flex min-w-36 items-center gap-2.5">
+                <td class="team-account">
+                  <div class="flex min-w-0 items-center gap-2.5">
                     <GitlabAvatar
                       connection={props.scope.connection}
                       avatarUrl={member?.avatar_url}
@@ -59,22 +59,24 @@ export const TeamTable = (props: {
                       className="size-8 shrink-0 rounded-full object-cover"
                     />
                     {member ? (
-                      <div>
+                      <div class="min-w-0">
                         <GitlabUserPopover
-                          className="font-semibold"
+                          className="max-w-full font-semibold"
                           user={member}
                           connection={props.scope.connection}
                         >
                           {name}
                         </GitlabUserPopover>
-                        <div class="text-fg-muted">@{member.username}</div>
+                        <div class="text-fg-muted text-xs">
+                          @{member.username}
+                        </div>
                       </div>
                     ) : (
                       <span class="font-semibold">{name}</span>
                     )}
                   </div>
                 </td>
-                <td class="text-fg-muted">
+                <td class="team-source text-fg-muted">
                   {group ? (
                     <a
                       href={`${base}/${group.fullPath.split('/').map(encodeURIComponent).join('/')}`}
@@ -94,12 +96,13 @@ export const TeamTable = (props: {
                     )
                   )}
                 </td>
-                <td>
-                  <span class="glass-control whitespace-nowrap rounded-md px-2 py-1">
+                <td class="team-role">
+                  <span class="inline-block rounded-md bg-canvas-muted px-2 py-1 font-medium text-xs">
                     {roleName(access_level)}
                   </span>
                 </td>
-                <td class="whitespace-nowrap text-fg-muted">
+                <td class="team-expiration text-fg-muted">
+                  {date && <span>{t('team.expiration')} · </span>}
                   {date ? (
                     <time dateTime={date}>
                       {new Date(`${date}T00:00:00Z`).toLocaleDateString(
@@ -115,15 +118,15 @@ export const TeamTable = (props: {
                   )}
                 </td>
                 {props.access >= 40 && (
-                  <td>
+                  <td class="team-actions">
                     {editable && (
-                      <div class="flex justify-end gap-2">
+                      <div class="flex justify-end gap-1">
                         <button
                           aria-label={t('team.editNamed', {
                             name,
                           })}
                           type="button"
-                          class="glass-control rounded-md p-2"
+                          class="gh-btn gh-btn-sm gh-btn-icon gh-btn-quiet"
                           onClick={() => props.onEdit(editable)}
                         >
                           <Pencil className="size-4" aria-hidden="true" />
@@ -138,7 +141,7 @@ export const TeamTable = (props: {
                             },
                           )}
                           type="button"
-                          class="glass-control rounded-md p-2 text-red-600 dark:text-red-400"
+                          class="gh-btn gh-btn-sm gh-btn-icon gh-btn-quiet gh-btn-danger"
                           onClick={() => props.onRemove(editable)}
                         >
                           <TrashBin className="size-4" aria-hidden="true" />

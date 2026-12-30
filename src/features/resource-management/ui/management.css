@@ -1,0 +1,326 @@
+.resource-create-popup.glass-overlay {
+  width: max-content;
+  overflow-y: auto;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--color-canvas-default);
+}
+
+.resource-create-menu,
+.resource-destinations {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.resource-create-menu button,
+.resource-destinations button,
+.resource-nav-item,
+.resource-action {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 35px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--color-fg-default);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.resource-create-menu button svg,
+.resource-nav-item svg,
+.resource-action svg {
+  flex: none;
+  color: var(--color-fg-muted);
+}
+
+.resource-create-menu button:hover,
+.resource-create-menu button:focus-visible,
+.resource-nav-item:enabled:hover,
+.resource-action:enabled:hover,
+.resource-destinations button:hover,
+.resource-destinations button[aria-selected="true"] {
+  background: var(--glass-control);
+}
+
+.resource-create-menu .resource-menu-divider,
+.resource-nav-item:is([data-section="actions"], [data-section="danger"]):not(:first-child) {
+  margin-top: 10px;
+}
+
+.resource-menu-divider::before,
+.resource-nav-item:is([data-section="actions"], [data-section="danger"]):not(:first-child)::before {
+  position: absolute;
+  inset: -6px 5px auto;
+  border-top: 1px solid var(--color-border-subtle);
+  content: "";
+}
+
+dialog.resource-dialog {
+  width: 520px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.45;
+}
+dialog.resource-dialog-wide {
+  width: 800px;
+}
+
+dialog.resource-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.resource-form {
+  display: flex;
+  min-height: 0;
+  max-height: inherit;
+  flex-direction: column;
+}
+
+.resource-dialog-wide .resource-form {
+  height: 570px;
+}
+
+.resource-layout {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.resource-body,
+.resource-nav {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.resource-body {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.resource-layout [hidden] {
+  display: none;
+}
+
+.resource-nav {
+  width: 220px;
+  flex: none;
+  padding: 12px 10px;
+  border-right: 1px solid var(--color-border-subtle);
+  background: var(--color-canvas-overlay);
+}
+
+.resource-nav .resource-nav-trigger {
+  display: none;
+}
+
+.resource-nav-list {
+  display: grid;
+  gap: 2px;
+}
+
+.resource-nav-item[aria-current] {
+  background: var(--glass-selected);
+  color: var(--glass-accent);
+  font-weight: 600;
+}
+
+.resource-nav-item[aria-current] svg {
+  color: inherit;
+}
+
+.resource-nav-item[data-section="danger"],
+.resource-action[data-action="delete"],
+.resource-nav-item[data-section="danger"] svg,
+.resource-action[data-action="delete"] svg {
+  color: var(--color-danger-fg);
+}
+
+.resource-nav-item[data-section="danger"][aria-current] {
+  background: var(--color-red-50);
+}
+
+.resource-stack,
+.resource-pair {
+  display: grid;
+  min-width: 0;
+  gap: 15px;
+}
+
+.resource-stack:empty {
+  display: none;
+}
+
+.resource-stack > .gh-btn {
+  justify-self: start;
+}
+
+.resource-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  align-items: end;
+}
+
+.resource-readme {
+  align-items: center;
+  padding-top: 13px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.resource-check {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.resource-check input {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 2px;
+  accent-color: var(--color-brand);
+}
+
+.resource-dialog textarea {
+  resize: vertical;
+}
+
+.resource-dialog input[type="file"]::file-selector-button {
+  margin-right: 8px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: var(--glass-control);
+  cursor: pointer;
+}
+
+.resource-error {
+  max-height: 15dvh;
+  flex-basis: 100%;
+  overflow-y: auto;
+}
+
+.resource-actions {
+  display: grid;
+  gap: 4px;
+}
+
+.resource-action {
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border-subtle);
+  font-weight: 500;
+}
+
+.resource-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-red-200);
+  border-radius: 7px;
+  background: var(--color-red-50);
+  color: var(--color-danger-fg);
+  font-size: 13px;
+}
+
+.resource-destination {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.resource-destination > svg {
+  position: absolute;
+  left: 10px;
+  color: var(--color-fg-muted);
+  pointer-events: none;
+}
+
+.resource-destination .gh-input {
+  padding-left: 34px;
+}
+
+.resource-destinations {
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+}
+
+.resource-destinations button {
+  justify-content: space-between;
+}
+
+@media (min-width:681px) {
+  .resource-dialog-compact .resource-form {
+    height: 490px;
+  }
+}
+
+@media (max-width: 680px) {
+  .resource-layout {
+    flex-direction: column;
+  }
+  .resource-nav {
+    width: 100%;
+    padding: 10px var(--gh-inset);
+    overflow: visible;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+  .resource-nav .resource-nav-trigger {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .resource-nav-list {
+    position: absolute;
+    z-index: 1;
+    inset: 50px var(--gh-inset) auto;
+    display: none;
+    max-height: calc(100% - 58px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px;
+    border: 1px solid var(--color-border-default);
+    border-radius: 8px;
+    background: var(--color-canvas-default);
+    box-shadow: 0 5px 18px #0002;
+  }
+  .resource-nav-open {
+    display: grid;
+    gap: 0;
+  }
+  .resource-nav-item {
+    min-height: 33px;
+  }
+  .resource-dialog .gh-dialog-foot {
+    gap: 6px;
+    padding-block: 10px;
+  }
+}
+@media (max-height: 420px) {
+  .resource-dialog .gh-dialog-head,
+  .resource-dialog .gh-dialog-foot,
+  .resource-nav {
+    padding-block: 5px;
+  }
+  .resource-dialog .gh-dialog-head .gh-hint {
+    display: none;
+  }
+}

@@ -27,7 +27,10 @@ try {
     const context = await browser.createBrowserContext();
     try {
       const page = await context.newPage();
-      await page.setViewport({ width: 1440, height: 900 });
+      // Keep emulation stable while resizing. Toggling touch reloads the page
+      // and would discard an in-memory queue before the close action runs.
+      const device = connection.provider === 'gitlab' ? { isMobile: true, hasTouch: true } : {};
+      await page.setViewport({ width: 1440, height: 900, ...device });
       page.setDefaultTimeout(10000);
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
@@ -38,10 +41,32 @@ try {
       }, connection);
       const respond = (request, body, contentType = 'application/json') =>
         request.respond({ status: 200, contentType, body: contentType === 'application/json' ? JSON.stringify(body) : body });
+      const commits = [];
+      const requests = [];
+      const branches = [{ name: 'main', default: true }];
       await mockProxy(page, '*/git-proxy/*', request => {
         const { pathname } = new URL(request.url());
         if (pathname.endsWith('/projects/77'))
-          return respond(request, { id: 77, name: 'Demo', path_with_namespace: repository, default_branch: 'main' });
+          return respond(request, {
+            id: 77, name: 'Demo', path_with_namespace: repository, default_branch: 'main',
+            forked_from_project: { id: 99, path_with_namespace: 'upstream/demo', default_branch: 'stable' },
+          });
+        if (pathname.endsWith('/projects/99'))
+          return respond(request, { id: 99, path_with_namespace: 'upstream/demo', default_branch: 'stable' });
+        if (pathname.endsWith('/projects/99/repository/branches'))
+          return respond(request, [{ name: 'stable', default: true }]);
+        if (pathname.endsWith('/repository/branches'))
+          return respond(request, branches);
+        if (pathname.endsWith('/repository/commits') && request.method() === 'POST') {
+          const commit = JSON.parse(request.postData());
+          commits.push(commit);
+          if (commits.length === 1)
+            return request.respond({ status: 409, contentType: 'text/plain', body: 'conflict' });
+          branches.push({ name: commit.branch });
+          return respond(request, { id: 'created' });
+        }
+        if (pathname.endsWith('/merge_requests') && request.method() === 'POST')
+          requests.push(request.postData());
         if (pathname.endsWith('/raw')) return respond(request, 'export const value = 1;', 'text/plain');
         return respond(request, []);
       });
@@ -88,6 +113,37 @@ try {
       await page.locator('.workbench-sections button::-p-text(Files)').click();
       await page.waitForSelector(`${tab}[aria-current="page"]`);
       assert.equal(new URL(page.url()).searchParams.get('file'), null);
+      if (connection.provider === 'gitlab') {
+        const toolbar = '.repository-files-toolbar';
+        const editor = '.repository-files dialog[open]';
+        const prompt = 'dialog.workbench-discard-queue[open]';
+        const click = (selector) => page.locator(selector).click();
+        await click(toolbar + ' summary::-p-text(New)');
+        await click(toolbar + ' button::-p-text(New file)');
+        await page.locator(editor + ' [name=path]').fill('notes.txt');
+        await page.locator(editor + ' [name=content]').fill('local work');
+        await click(editor + ' button[name=stage]');
+        await click(editor + ' button::-p-text(Continue browsing)');
+        await page.waitForSelector(tab + ' [data-workbench-queued="1"]');
+        await page.setViewport({ width: 320, height: 640, ...device });
+        await click('.workbench-footer .workbench-picker-button');
+        await click('[data-workbench-row]:has([data-workbench-queued]) > button:not([data-workbench-option])');
+        await page.waitForSelector(prompt);
+        assert.ok(await page.$eval(prompt, node =>
+          node.innerText.includes('team/demo') && node.innerText.includes('main') &&
+          node.innerText.includes('1 queued operation') && node.scrollWidth <= node.clientWidth));
+        await click(prompt + ' .gh-btn-danger');
+        await page.waitForFunction(expected => location.pathname === expected, {}, path);
+        assert.equal(await page.$(tab), null);
+        assert.ok(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))));
+        await page.setViewport({ width: 1440, height: 900, ...device });
+        await click('.workbench-sections button::-p-text(Files)');
+        await page.waitForSelector(toolbar);
+        assert.equal(await page.$(tab + ' [data-workbench-queued]'), null);
+        assert.equal(await page.$(toolbar + ' .repository-open-queue'), null);
+        console.log('✓ Explicitly discarding a staged queue closes Files on a narrow screen and releases its unload warning');
+        await checkCommitRequest(page, commits, requests, device);
+      }
       assert.deepEqual(errors, []);
       console.log(`✓ ${connection.provider}: Files tab opens, restores the file and lines, and closes`);
     } finally {
@@ -96,4 +152,60 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+async function checkCommitRequest(page, commits, requests, device) {
+  const toolbar = '.repository-files-toolbar';
+  const editor = 'dialog.repository-remote[open]';
+  const mr = 'dialog.mr-management[open]';
+  const click = selector => page.locator(selector).click();
+  const fill = (name, value) => page.locator(editor + ' [name=' + name + ']').fill(value);
+  for (const staged of [false, true]) {
+    const branch = staged ? 'fix/queued' : 'fix/immediate';
+    const file = staged ? 'queued.md' : 'immediate.md';
+    await click(toolbar + ' summary::-p-text(New)');
+    await click(toolbar + ' button::-p-text(New file)');
+    await fill('path', file);
+    await fill('content', 'local draft');
+    await fill('message', 'Update docs');
+    assert.equal(await page.$(editor + ' [name=openRequest]'), null);
+    await click(editor + ' [name=destination][value=new]');
+    await fill('branch', branch);
+    await click(editor + ' [name=openRequest]');
+    if (staged) {
+      await click(editor + ' [name=stage]');
+      await page.waitForSelector(editor + '[data-mode=queue] [name=openRequest]:checked');
+      await page.setViewport({ width: 320, height: 640, ...device });
+      assert.ok(await page.$eval(editor, node => node.scrollWidth <= node.clientWidth));
+    }
+    await click(editor + ' [type=submit]');
+    if (!staged) {
+      await page.waitForSelector(editor + ' [role=alert]');
+      assert.equal(await page.$(mr), null);
+      assert.equal(requests.length, 0);
+      await click(editor + ' [type=submit]');
+    }
+    await page.waitForSelector(mr + ' [name=source]');
+    const current = () => page.$eval(mr + ' form', form => Object.fromEntries(new FormData(form)));
+    const fields = await current();
+    assert.equal(fields.source, branch);
+    assert.equal(fields.target, 'main');
+    assert.equal(fields.targetProject, '77');
+    assert.equal(commits.at(-1).start_branch, staged ? 'fix/immediate' : 'main');
+    assert.equal(commits.at(-1).branch, branch);
+    assert.equal(commits.at(-1).openRequest, undefined);
+    if (staged) {
+      await page.select(mr + ' [name=targetProject]', '99');
+      assert.equal((await current()).target, 'stable');
+      await page.select(mr + ' [name=targetProject]', '77');
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(mr, { hidden: true });
+    const query = new URL(page.url()).searchParams;
+    assert.equal(query.get('branch'), branch);
+    assert.equal(query.get('file'), file);
+    assert.equal(requests.length, 0);
+  }
+  assert.equal(commits.length, 3);
+  console.log('✓ Immediate and staged commits open an editable MR only on success, including fork target selection, without publishing');
 }

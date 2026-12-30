@@ -10,7 +10,7 @@ const inviteModes = ['user', 'email'] as const;
 export const MemberPicker = withPropsViewModel(MemberPickerVM, (props) => {
   const model = props.model;
   return (
-    <fieldset disabled={props.disabled} class="grid gap-2">
+    <fieldset disabled={props.disabled} class="grid min-w-0 gap-2">
       <legend class="mb-2 font-medium">
         {t(props.group ? 'management.inviteGroup' : 'team.inviteToProject')}
       </legend>
@@ -30,10 +30,10 @@ export const MemberPicker = withPropsViewModel(MemberPickerVM, (props) => {
         </For>
       </div>
       {model.mode === 'email' ? (
-        <label class="grid gap-1.5">
+        <label class="gh-field">
           {t('team.email')}
           <input
-            class="glass-input rounded-lg px-3 py-2"
+            class="gh-input"
             type="email"
             required
             value={model.search}
@@ -43,24 +43,20 @@ export const MemberPicker = withPropsViewModel(MemberPickerVM, (props) => {
           />
         </label>
       ) : model.selected ? (
-        <div class="glass-panel flex items-center justify-between gap-2 rounded-lg p-2">
+        <div class="glass-panel flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg p-2">
           <span>
             {model.selected.name} (@{model.selected.username})
           </span>
-          <button
-            type="button"
-            class="glass-control rounded-md px-2 py-1"
-            onClick={model.clear}
-          >
+          <button type="button" class="gh-btn gh-btn-sm" onClick={model.clear}>
             {t('team.changeAccount')}
           </button>
         </div>
       ) : (
         <>
-          <label class="grid gap-1.5">
+          <label class="gh-field">
             {t('team.searchUsers')}
             <input
-              class="glass-input rounded-lg px-3 py-2"
+              class="gh-input"
               type="search"
               value={model.search}
               onInput={(event) => model.setSearch(event.currentTarget.value)}
@@ -71,7 +67,7 @@ export const MemberPicker = withPropsViewModel(MemberPickerVM, (props) => {
           </label>
           {model.term.length >= 2 &&
             (model.error != null ? (
-              <p role="alert" class="text-red-600 dark:text-red-400">
+              <p role="alert" class="gh-error">
                 {errorMessage(model.error)}
               </p>
             ) : model.matches?.length ? (

@@ -7,6 +7,17 @@ import {
   gitlabPut,
 } from '../../client';
 import type { GitLabVisibility } from '../../data-contracts';
+import {
+  type Destination,
+  requiresParent,
+  verifyDestination,
+} from './destinations/api';
+import { transferResource } from './destinations/transfer';
+import {
+  blockedByDeletion,
+  getManagementAccess,
+  mayPurge,
+} from './management-access';
 
 export type ResourceKind = 'projects' | 'groups';
 export type Resource = {
@@ -18,8 +29,11 @@ export type Resource = {
   description: string;
   visibility: GitLabVisibility;
   default_branch?: string | null;
+  parent_id?: number | null;
   archived?: boolean;
   pending: boolean;
+  deletionMark?: string;
+  canPurge?: boolean;
   allow_merge_on_skipped_pipeline?: boolean;
   automatic_rebase_enabled?: boolean;
   resolve_outdated_diff_discussions?: boolean;
@@ -62,12 +76,16 @@ function normalize(kind: ResourceKind, data: ResponseData): Resource {
     kind === 'projects' ? data.path_with_namespace : data.full_path;
   if (!Number.isSafeInteger(data.id) || data.id < 1 || !fullPath)
     throw new LocalizedError('gitlab.missingIdInTheGitlabResponse');
+  const deletionMark =
+    data.marked_for_deletion_on || data.marked_for_deletion_at || undefined;
   return {
     ...data,
     kind,
     fullPath,
     description: data.description ?? '',
-    pending: !!(data.marked_for_deletion_at || data.marked_for_deletion_on),
+    pending: !!deletionMark,
+    deletionMark,
+    canPurge: false,
   };
 }
 export async function getResource(
@@ -85,17 +103,29 @@ export async function getResource(
       query: kind === 'groups' ? { with_projects: false } : undefined,
     },
   );
-  return normalize(kind, data);
+  const resource = normalize(kind, data);
+  if (resource.pending) {
+    const host = new URL(connection.gitlabUrl).hostname
+      .toLowerCase()
+      .replace(/\.$/, '');
+    resource.canPurge =
+      kind === 'groups'
+        ? Number.isSafeInteger(data.parent_id) &&
+          Number(data.parent_id) > 0 &&
+          resource.fullPath.includes('/')
+        : host !== 'gitlab.com' && !host.endsWith('.gitlab-dedicated.com');
+  }
+  return resource;
 }
 
 export type Operation =
   | 'createProject'
   | 'createGroup'
-  | 'openGroup'
   | 'edit'
   | 'archive'
   | 'unarchive'
   | 'delete'
+  | 'purge'
   | 'restore'
   | 'transfer'
   | 'fork'
@@ -103,8 +133,11 @@ export type Operation =
   | 'unstar';
 export type Fields = Record<string, string | boolean | number | string[]>;
 export function operations(resource?: Resource): Operation[] {
-  if (!resource) return ['createProject', 'createGroup', 'openGroup'];
-  if (resource.pending) return ['restore'];
+  if (!resource) return ['createProject', 'createGroup'];
+  if (resource.pending)
+    return resource.canPurge && resource.deletionMark
+      ? ['restore', 'purge']
+      : ['restore'];
   const extra: Operation[] =
     resource.kind === 'projects'
       ? ['fork', 'star', 'unstar']
@@ -116,7 +149,56 @@ export function operations(resource?: Resource): Operation[] {
     : ['edit', ...extra, 'archive', 'transfer', 'delete'];
 }
 export function needsConfirmation(action: string) {
-  return action === 'delete' || action === 'archive' || action === 'transfer';
+  return (
+    action === 'delete' ||
+    action === 'purge' ||
+    action === 'archive' ||
+    action === 'transfer'
+  );
+}
+
+async function createResource(
+  connection: GitLabConnection,
+  kind: ResourceKind,
+  fields: Fields,
+  destination: Destination | 'top' | undefined,
+  signal: AbortSignal,
+) {
+  if (
+    destination === 'top' ||
+    (kind === 'groups' && requiresParent(connection) && !destination)
+  )
+    throw new LocalizedError('management.invalidId');
+  await verifyDestination(
+    connection,
+    kind === 'groups' ? fields.parent_id : fields.namespace_id,
+    destination,
+    signal,
+  );
+  signal.throwIfAborted();
+  return normalize(
+    kind,
+    await gitlabPost<ResponseData>(connection, `/${kind}`, fields, signal),
+  );
+}
+
+async function scheduleDeletion(
+  connection: GitLabConnection,
+  resource: Resource,
+  signal: AbortSignal,
+) {
+  const { kind, id, fullPath } = resource;
+  // If the parent was scheduled while the confirmation was open, GitLab
+  // accepts DELETE with 202 but does not schedule the child independently.
+  if (fullPath.includes('/')) {
+    const access = await getManagementAccess(connection, resource, signal);
+    signal.throwIfAborted();
+    if (access.parentDeletion)
+      throw new LocalizedError('management.parentDeletion');
+    if (blockedByDeletion(access) || access.delete === false)
+      throw new LocalizedError('management.changed');
+  }
+  await gitlabDelete(connection, `/${kind}/${id}`, signal);
 }
 
 export async function manageResource(
@@ -126,53 +208,88 @@ export async function manageResource(
   fields: Fields,
   confirmation: string,
   signal: AbortSignal,
+  destination?: Destination | 'top',
 ) {
   if (!operations(resource).includes(action))
     throw new LocalizedError('management.changed');
-  if (action === 'openGroup') {
-    if (!Number.isSafeInteger(fields.group_id) || Number(fields.group_id) < 1)
-      throw new LocalizedError('management.invalidId');
-    return getResource(connection, 'groups', Number(fields.group_id), signal);
-  }
-  if (action === 'createProject' || action === 'createGroup') {
-    const kind = action === 'createProject' ? 'projects' : 'groups';
-    return normalize(
-      kind,
-      await gitlabPost<ResponseData>(connection, `/${kind}`, fields, signal),
+  if (action === 'createProject' || action === 'createGroup')
+    return createResource(
+      connection,
+      action === 'createProject' ? 'projects' : 'groups',
+      fields,
+      destination,
+      signal,
     );
-  }
   if (!resource) throw new LocalizedError('management.changed');
   const { kind, id, fullPath } = resource;
   const path = `/${kind}/${id}`;
-  if (needsConfirmation(action)) {
-    if (confirmation !== fullPath)
+  if (needsConfirmation(action) || action === 'restore') {
+    if (needsConfirmation(action) && confirmation !== fullPath)
       throw new LocalizedError('management.changed');
     const latest = await getResource(connection, kind, id, signal);
+    signal.throwIfAborted();
     if (
       latest.id !== id ||
       latest.fullPath !== fullPath ||
+      latest.deletionMark !== resource.deletionMark ||
+      (destination === 'top' && latest.parent_id !== resource.parent_id) ||
       !operations(latest).includes(action)
     )
       throw new LocalizedError('management.changed');
   }
   switch (action) {
-    case 'delete':
-      await gitlabDelete(connection, path, signal);
+    case 'purge': {
+      const access = await getManagementAccess(connection, resource, signal);
+      signal.throwIfAborted();
+      if (!mayPurge(access)) throw new LocalizedError('management.changed');
+      const query = new URLSearchParams({
+        permanently_remove: 'true',
+        full_path: fullPath,
+      });
+      await gitlabDelete(connection, `${path}?${query}`, signal);
       return;
+    }
+    case 'delete':
+      return scheduleDeletion(connection, resource, signal);
+    case 'restore': {
+      const restored = await gitlabPost<ResponseData | undefined>(
+        connection,
+        `${path}/restore`,
+        {},
+        signal,
+      );
+      if (
+        restored?.id === id &&
+        (kind === 'projects'
+          ? restored.path_with_namespace
+          : restored.full_path)
+      )
+        return normalize(kind, restored);
+      return;
+    }
     case 'edit':
       return normalize(
         kind,
         await gitlabPut<ResponseData>(connection, path, fields, signal),
       );
-    case 'transfer': {
-      const target = kind === 'projects' ? fields.namespace : fields.group_id;
-      if (!Number.isSafeInteger(target) || Number(target) < 1)
-        throw new LocalizedError('management.changed');
-      const move = kind === 'groups' ? gitlabPost : gitlabPut;
-      await move(connection, `${path}/transfer`, fields, signal);
-      return;
-    }
+    case 'transfer':
+      return transferResource(
+        connection,
+        resource,
+        fields,
+        destination,
+        signal,
+      );
     case 'fork':
+      if (destination === 'top')
+        throw new LocalizedError('management.invalidId');
+      await verifyDestination(
+        connection,
+        fields.namespace_id,
+        destination,
+        signal,
+      );
+      signal.throwIfAborted();
       return normalize(
         kind,
         await gitlabPost<ResponseData>(
@@ -185,24 +302,4 @@ export async function manageResource(
     default:
       await gitlabPost(connection, `${path}/${action}`, {}, signal);
   }
-}
-
-export interface Destination {
-  id: number;
-  full_path: string;
-}
-export function findDestinations(
-  connection: GitLabConnection,
-  groupsOnly: boolean,
-  search: string,
-  signal: AbortSignal,
-) {
-  return fetchGitlabJson<Destination[]>(
-    connection,
-    groupsOnly ? '/groups' : '/namespaces',
-    {
-      signal,
-      query: { search: search.split('/').filter(Boolean).at(-1), per_page: 20 },
-    },
-  );
 }

@@ -1,6 +1,6 @@
 import { actionBound, computed } from '@xmob/core';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
-import type { GitLabGroupDC } from '@/shared/api/gitlab';
+import type { GitLabGroupDC } from '@/shared/api/gitlab/data-contracts';
 import { createGroupContentsQuery } from '@/shared/api/gitlab/queries/groups';
 import type { GroupPageVM } from './vm';
 

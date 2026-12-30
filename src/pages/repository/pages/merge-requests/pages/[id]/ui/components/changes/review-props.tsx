@@ -16,10 +16,21 @@ import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection
 import { t } from '@/shared/lib/i18n';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import type { CodeReviewProps } from '@/widgets/code-review/model/props';
+import { draftNoteActions } from '../../../model/discussions/drafts/actions';
 import type { MergeRequestDetailVM } from '../../../model/merge-request-detail';
+import type { MrInfoModel } from '../../../model/mr-info';
 
 const emptyDiscussions: GitLabDiscussionDC[] = [];
 const ignoreStaleComment = async () => false;
+function canSuggestChanges(info: MrInfoModel, headRef?: string | null) {
+  const mr = info.mergeRequestDetail;
+  return (
+    mr?.state === 'opened' &&
+    info.canReviewCurrentHead &&
+    info.selectedDiffVersionId === null &&
+    (!mr.sha || mr.sha === headRef)
+  );
+}
 function getAiReviewLoaders(
   connection: GitLabConnection | null | undefined,
   project: GitLabProjectDC | null | undefined,
@@ -197,6 +208,8 @@ export const getGitlabReviewProps = (
       markdownScope: model.markdownScope,
       navigationProjectId: mergeRequest.source_project_id ?? project?.id,
       canComment: detail.canCommentOnDiff,
+      canSuggest: canSuggestChanges(info, headRef),
+      draftReview: draftNoteActions(info, diffRevision),
       isSubmittingComment: info.isSubmittingDiffComment,
       submitCommentError: info.submitDiffCommentError,
       onAddComment: isStale ? ignoreStaleComment : info.submitDiffComment,

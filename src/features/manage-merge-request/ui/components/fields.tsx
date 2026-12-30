@@ -1,17 +1,36 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { createResource, createUniqueId, For, Show } from 'solid-js';
+import {
+  createEffect,
+  createResource,
+  createSignal,
+  createUniqueId,
+  Show,
+} from 'solid-js';
 import { getProjectBranches } from '@/shared/api/gitlab/endpoints/repository/get-project-branches';
 import { t } from '@/shared/lib/i18n';
-import { localDateTime } from '../../model/fields';
+import {
+  ArrowRight,
+  ChevronRight,
+  Eye,
+  Pencil,
+  Sliders,
+} from '@/shared/lib/solid/icons';
+import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
+import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
+import { localDateTime, titleFromBranch } from '../../model/fields';
 import { ManageMergeRequestVM } from '../../model/vm';
+import { Preview } from './compare/preview';
 import { Metadata } from './metadata';
+import { BranchField } from './picker/branch-field';
+import { TemplateField } from './picker/template-field';
 
-export function Fields() {
+export function Fields(props: {
+  onReady: (ready: boolean) => void;
+  onDraft: () => void;
+}) {
   const model = useViewModel(ManageMergeRequestVM);
   const { request, connection, project, unmountSignal } = model;
-  const sourceId = createUniqueId();
-  const targetId = createUniqueId();
-  const [source] = createResource(() =>
+  const [branches] = createResource(() =>
     getProjectBranches(connection, project.id, unmountSignal),
   );
   const [forkTarget] = createResource(
@@ -19,120 +38,253 @@ export function Fields() {
     (id) => getProjectBranches(connection, id, unmountSignal),
   );
   const fork = project.forked_from_project;
-  const targetBranches = () =>
-    model.targetId === project.id ? source : forkTarget;
+  const upstream = () => model.targetId !== project.id;
+  const targetBranches = () => (upstream() ? forkTarget : branches);
+  const initialSource =
+    request?.source_branch ?? model.payload.initialSourceBranch ?? '';
+  const [source, setSource] = createSignal(initialSource);
+  const target = () => {
+    const options = targetBranches();
+    if (model.target.branch != null) return model.target.branch;
+    const defaultTarget =
+      (upstream() ? fork?.default_branch : project.default_branch) ??
+      (!options.error && !options.loading
+        ? options()?.find((item) => item.default)?.name
+        : undefined) ??
+      '';
+    return !upstream() &&
+      !request &&
+      defaultTarget === initialSource &&
+      source() === initialSource
+      ? ''
+      : defaultTarget;
+  };
+  const [title, setTitle] = createSignal(
+    request?.title ?? titleFromBranch(initialSource),
+  );
+  const description = () => model.description.text;
+  const [templatePending, setTemplatePending] = createSignal(false);
+  const [preview, setPreview] = createSignal(false);
+  const titleId = createUniqueId();
+  const descriptionId = createUniqueId();
+  let manualTitle = !!request;
+  const sameBranch = () =>
+    !!source().trim() &&
+    source().trim() === target().trim() &&
+    !upstream() &&
+    (!request?.source_project_id || request.source_project_id === project.id);
+  createEffect(() =>
+    props.onReady(
+      !model.uploading &&
+        !templatePending() &&
+        !!(title().trim() && source().trim() && target().trim()) &&
+        !sameBranch(),
+    ),
+  );
   return (
-    <>
-      <Show when={!request && fork}>
-        <label>
-          {t('mrManage.targetProject')}
-          <select
-            name="targetProject"
-            onChange={(event) =>
-              model.switchTarget(Number(event.currentTarget.value))
-            }
-          >
-            <option value={project.id}>{project.path_with_namespace}</option>
-            <option value={fork?.id}>
-              {t('mrManage.upstream')} #{fork?.id}
-            </option>
-          </select>
-        </label>
-      </Show>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <label>
-          {t('review.mergeSourceBranch')}
-          <input
+    <div class="mr-composer">
+      <div class="mr-content">
+        <Show when={!request && fork}>
+          <label class="gh-field">
+            {t('mrManage.targetProject')}
+            <select
+              class="gh-input"
+              name="targetProject"
+              disabled={model.uploading}
+              onChange={(event) => {
+                model.selectTarget(Number(event.currentTarget.value));
+              }}
+            >
+              <option value={project.id}>{project.path_with_namespace}</option>
+              <option value={fork?.id}>
+                {fork?.path_with_namespace ||
+                  `${t('mrManage.upstream')} #${fork?.id}`}
+              </option>
+            </select>
+          </label>
+        </Show>
+        <div class="mr-direction">
+          <BranchField
             name="source"
-            required
+            value={source()}
             readOnly={!!request}
-            value={request?.source_branch ?? ''}
-            list={sourceId}
+            branches={branches}
+            onChange={(name) => {
+              setSource(name);
+              if (!manualTitle) setTitle(titleFromBranch(name));
+              props.onDraft();
+            }}
           />
-          <datalist id={sourceId}>
-            <For each={source.error ? [] : source()}>
-              {(item) => <option value={item.name} />}
-            </For>
-          </datalist>
-        </label>
-        <label>
-          {t('review.mergeTargetBranch')}
-          <input
+          <ArrowRight className="mr-arrow" aria-hidden="true" />
+          <BranchField
             name="target"
-            required
+            value={target()}
             readOnly={request?.state === 'merged'}
-            value={request?.target_branch ?? project.default_branch ?? ''}
-            list={targetId}
+            branches={targetBranches()}
+            onChange={(name) => {
+              model.target.branch = name;
+              props.onDraft();
+            }}
+            invalid={sameBranch()}
           />
-          <datalist id={targetId}>
-            <For each={targetBranches().error ? [] : targetBranches()()}>
-              {(item) => <option value={item.name} />}
-            </For>
-          </datalist>
-        </label>
+        </div>
+        <Show when={sameBranch()}>
+          <p role="alert" class="gh-error">
+            {t('mrManage.sameBranch')}
+          </p>
+        </Show>
+        {!request && <Preview source={source()} target={target()} />}
+        <div class="gh-field">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for={titleId}>{t('issues.issueTitle')}</label>
+            {!request && (
+              <label class="mr-check">
+                <input type="checkbox" name="draft" />
+                {t('review.draft')}
+              </label>
+            )}
+          </div>
+          <input
+            id={titleId}
+            class="gh-input"
+            name="title"
+            maxlength={255}
+            required
+            placeholder={t('mrManage.titleHint')}
+            value={title()}
+            onInput={(event) => {
+              manualTitle = true;
+              setTitle(event.currentTarget.value);
+            }}
+          />
+        </div>
+        <div class="gh-field">
+          <div class="flex flex-wrap items-center gap-1">
+            <label class="me-auto" for={descriptionId}>
+              {t('review.description')}
+            </label>
+            <Show when={request?.project_id ?? model.targetId} keyed>
+              {(projectId) => (
+                <TemplateField
+                  projectId={projectId}
+                  source={source()}
+                  target={target()}
+                  title={title()}
+                  onPending={setTemplatePending}
+                  onDraft={props.onDraft}
+                  onApplied={() => {
+                    setPreview(false);
+                    props.onDraft();
+                    queueMicrotask(() =>
+                      document.getElementById(descriptionId)?.focus(),
+                    );
+                  }}
+                />
+              )}
+            </Show>
+            <button
+              class="gh-btn gh-btn-sm gh-btn-quiet mr-show-preview"
+              type="button"
+              disabled={!description().trim() && !preview()}
+              aria-pressed={preview()}
+              aria-label={t(preview() ? 'mrMetadata.edit' : 'issues.preview')}
+              title={t(preview() ? 'mrMetadata.edit' : 'issues.preview')}
+              onClick={() => setPreview(!preview())}
+            >
+              {preview() ? <Pencil /> : <Eye />}
+              <span>{t(preview() ? 'mrMetadata.edit' : 'issues.preview')}</span>
+            </button>
+          </div>
+          <div hidden={preview()}>
+            <GitlabCommentEditor
+              id={descriptionId}
+              projectId={
+                model.payload.canUploadFile === false ? null : model.targetId
+              }
+              onUploadPending={model.setUploading}
+              bindUploadsToProject={!request && !!fork}
+              name="description"
+              rows={5}
+              editorClassName="mr-description"
+              className="font-normal text-sm"
+              value={description()}
+              placeholder={t('mrManage.descriptionHint')}
+              onChange={model.description.edit}
+              onInput={props.onDraft}
+            />
+          </div>
+          <Show when={preview()}>
+            <GitLabMarkdown
+              connection={connection}
+              projectId={model.targetId}
+              projectPath={
+                upstream()
+                  ? (fork?.path_with_namespace ?? '')
+                  : project.path_with_namespace
+              }
+              text={description()}
+              className="mr-preview"
+            />
+          </Show>
+        </div>
+        <Show when={!request || request.state === 'opened'}>
+          <details class="mr-settings" open={!!request?.merge_after}>
+            <summary>
+              <Sliders aria-hidden="true" />
+              {t('review.mergeSettings')}
+              <ChevronRight className="ms-auto" aria-hidden="true" />
+            </summary>
+            <div class="grid min-w-0 gap-3 py-2">
+              <label class="mr-check">
+                <input
+                  type="checkbox"
+                  name="squash"
+                  checked={request?.squash}
+                />
+                {t('review.squashCommits')}
+              </label>
+              <label class="mr-check">
+                <input
+                  type="checkbox"
+                  name="remove"
+                  checked={request?.force_remove_source_branch}
+                />
+                {t('review.deleteSourceBranch')}
+              </label>
+              {(upstream() ||
+                (request?.source_project_id &&
+                  request.source_project_id !== project.id)) && (
+                <label class="mr-check">
+                  <input
+                    type="checkbox"
+                    name="collaboration"
+                    checked={model.target.collaboration}
+                    onChange={(event) => {
+                      model.target.collaboration = event.currentTarget.checked;
+                    }}
+                  />
+                  {t('mrManage.collaboration')}
+                </label>
+              )}
+              <label class="gh-field">
+                {t('mrManage.after')}
+                <input
+                  class="gh-input"
+                  name="after"
+                  type="datetime-local"
+                  value={localDateTime(request?.merge_after)}
+                />
+              </label>
+            </div>
+          </details>
+        </Show>
       </div>
-      <label>
-        {t('issues.issueTitle')}
-        <input
-          name="title"
-          required
-          maxlength={255}
-          value={request?.title ?? ''}
-        />
-      </label>
-      <label>
-        {t('review.description')}
-        <textarea
-          rows={5}
-          name="description"
-          value={request?.description ?? ''}
-        />
-      </label>
-      <Show when={model.targetId} keyed>
+      <Show
+        when={model.payload.canManageMetadata !== false && model.targetId}
+        keyed
+      >
         {(_targetId) => <Metadata />}
       </Show>
-      <Show when={!request || request.state === 'opened'}>
-        <label>
-          {t('mrManage.after')}
-          <input
-            name="after"
-            type="datetime-local"
-            value={localDateTime(request?.merge_after)}
-          />
-        </label>
-        <div class="flex flex-wrap gap-3">
-          {!request && (
-            <label>
-              <input type="checkbox" name="draft" />
-              {t('review.draft')}
-            </label>
-          )}
-          <label>
-            <input type="checkbox" name="squash" checked={request?.squash} />
-            {t('review.squashCommits')}
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              name="remove"
-              checked={request?.force_remove_source_branch}
-            />
-            {t('review.deleteSourceBranch')}
-          </label>
-          {(model.targetId !== project.id ||
-            (request?.source_project_id &&
-              request.source_project_id !== project.id)) && (
-            <label>
-              <input
-                type="checkbox"
-                name="collaboration"
-                checked={request?.allow_collaboration}
-              />
-              {t('mrManage.collaboration')}
-            </label>
-          )}
-        </div>
-      </Show>
-    </>
+    </div>
   );
 }

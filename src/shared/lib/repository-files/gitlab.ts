@@ -1,6 +1,6 @@
 import { type GitLabCommitDC, gitlabApi } from '@/shared/api/gitlab';
 import { buildGitlabPath, gitlabFetch } from '@/shared/api/gitlab/client';
-import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
+import { gitlabFilesKey } from '@/shared/api/gitlab/queries/core/keys';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { isImagePath } from '@/shared/lib/image-path';
 import { parseFetchPageResult } from '@/shared/lib/query/create-infinite-fetch-query';
@@ -11,7 +11,7 @@ export function gitlabFilesSource(
   projectId: number,
 ): RepositoryFilesSource {
   return {
-    key: ['gitlab', ...gitlabConnectionKey(connection), projectId],
+    key: gitlabFilesKey(connection, projectId),
     loadBranches: (signal) =>
       gitlabApi.getProjectBranches(connection, projectId, signal),
     async loadCommits(ref, cursor, signal) {

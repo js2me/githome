@@ -1,104 +1,211 @@
 import { useViewModel } from 'mobx-view-model-solid';
-import { cn } from '@/shared/lib/cn';
+import { createMemo, createSignal, createUniqueId, For, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
+import {
+  Check,
+  ChevronDown,
+  CodeFork,
+  Lock,
+  Magnifier,
+} from '@/shared/lib/solid/icons';
 import { Popup } from '@/shared/ui/popup/ui';
+import {
+  matchingBranches,
+  preferredBranchIndex,
+} from '../../model/remote/branches';
 import { FilesPageVM } from '../../model/vm';
+
 export const BranchPicker = () => {
   const model = useViewModel(FilesPageVM);
-
+  const id = createUniqueId();
+  const [search, setSearch] = createSignal('');
+  const [cursor, setCursor] = createSignal(0);
+  const options = createMemo(() =>
+    matchingBranches(model.branchOptions, search()),
+  );
+  const position = () => Math.min(cursor(), options().length - 1);
+  let trigger: HTMLButtonElement;
+  const closeOnExit = (event: FocusEvent) => {
+    const next = event.relatedTarget;
+    const panel =
+      event.target instanceof HTMLElement &&
+      event.target.closest('[role="dialog"]');
+    if (
+      panel &&
+      next instanceof Node &&
+      next !== trigger &&
+      !panel.contains(next)
+    )
+      model.closeBranchPicker();
+  };
+  const select = (name: string) => {
+    model.selectBranch(name);
+    trigger.focus({ preventScroll: true });
+  };
+  const focus = (input: HTMLInputElement | null) => {
+    if (!input) return;
+    setSearch('');
+    setCursor(
+      Math.max(
+        0,
+        options().findIndex((branch) => branch.name === model.branchRef),
+      ),
+    );
+    queueMicrotask(() => {
+      input.focus({ preventScroll: true });
+      document
+        .getElementById(`${id}-${position()}`)
+        ?.scrollIntoView({ block: 'nearest' });
+    });
+  };
   return (
     <Popup
       isOpen={model.isBranchPickerOpen}
       onClose={model.closeBranchPicker}
-      className="inline-flex"
+      className="inline-flex min-w-0"
     >
       <Popup.Trigger>
-        {(setTriggerRef) => (
+        {(ref) => (
           <button
-            ref={(element) => bindElement(element, () => setTriggerRef)}
-            class={cn(
-              'glass-control inline-flex min-h-11 max-w-[min(100vw-10rem,320px)] items-center gap-1.5 rounded-[10px] px-3 py-1.5 font-semibold text-sm lg:min-h-0',
-              model.isBranchPickerOpen &&
-                'border-[var(--glass-accent)] bg-[var(--glass-selected)] text-[var(--glass-accent)]',
-            )}
             type="button"
-            onClick={model.toggleBranchPicker}
+            ref={(element) => {
+              trigger = element;
+              bindElement(element, () => ref);
+            }}
+            class="gh-btn repository-branch-trigger"
+            title={model.branchRef ?? t('files.branch')}
             aria-expanded={model.isBranchPickerOpen}
-            aria-haspopup="listbox"
+            aria-haspopup="dialog"
+            onClick={model.toggleBranchPicker}
           >
-            <span class="min-w-0 truncate">
+            <CodeFork aria-hidden="true" />
+            <span class="truncate font-mono">
               {model.branchRef ?? t('files.branch')}
             </span>
-            <svg
-              aria-hidden="true"
-              class="h-3.5 w-3.5 shrink-0"
-              viewBox="0 0 16 16"
-              fill="currentColor"
-            >
-              <path d="M4.427 6.427a.75.75 0 0 1 1.06 0L8 8.94l2.513-2.513a.75.75 0 1 1 1.06 1.06l-3.043 3.043a.75.75 0 0 1-1.06 0L4.427 7.487a.75.75 0 0 1 0-1.06Z" />
-            </svg>
+            <ChevronDown aria-hidden="true" />
           </button>
         )}
       </Popup.Trigger>
-
       <Popup.Panel
         ariaLabel={t('files.branches')}
-        className="w-[320px] overflow-auto p-1"
+        className="flex w-[22rem] flex-col gap-1 overflow-auto p-2! [--popup-max-height:23rem]"
         floating
       >
-        {model.isBranchesLoading && (
-          <p class="px-3 py-2 text-slate-500 text-sm">
+        <div class="relative">
+          <Magnifier
+            className="absolute start-2.5 top-2.5 text-fg-muted"
+            aria-hidden="true"
+          />
+          <input
+            class="gh-input ps-8!"
+            type="search"
+            role="combobox"
+            aria-label={t('files.filter')}
+            aria-expanded="true"
+            aria-controls={id}
+            aria-activedescendant={
+              position() >= 0 ? `${id}-${position()}` : undefined
+            }
+            placeholder={t('files.filter')}
+            ref={(element) => bindElement(element, () => focus)}
+            value={search()}
+            onFocusOut={closeOnExit}
+            onInput={(event) => {
+              setSearch(event.currentTarget.value);
+              setCursor(preferredBranchIndex(options(), search()));
+            }}
+            onKeyDown={(event) => {
+              const matches = options();
+              if (event.isComposing || !matches.length) return;
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                select(matches[position()].name);
+              } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                event.preventDefault();
+                setCursor(
+                  (position() +
+                    matches.length +
+                    (event.key === 'ArrowUp' ? -1 : 1)) %
+                    matches.length,
+                );
+                document
+                  .getElementById(`${id}-${position()}`)
+                  ?.scrollIntoView({ block: 'nearest' });
+              }
+            }}
+          />
+        </div>
+        <Show when={model.isBranchesLoading}>
+          <p class="gh-hint p-2" role="status">
             {t('files.loadingBranches')}
           </p>
-        )}
-
-        {model.branchesStatus && !model.isBranchesLoading && (
-          <p
-            class={cn(
-              'px-3 py-2 text-sm',
-              model.branchesStatus.error
-                ? 'text-rose-600 dark:text-rose-400'
-                : 'text-fg-muted',
-            )}
-          >
-            {model.branchesStatus.message}
-          </p>
-        )}
-
-        {!model.isBranchesLoading &&
-          !model.branchesStatus &&
-          model.branchOptions.length === 0 && (
-            <p class="px-3 py-2 text-slate-500 text-sm">
-              {t('files.noBranchesFound')}
-            </p>
+        </Show>
+        <Show when={model.branchesStatus}>
+          {(status) => (
+            <button
+              type="button"
+              class="gh-btn gh-btn-quiet"
+              onFocusOut={closeOnExit}
+              onClick={(event) => {
+                event.currentTarget
+                  .closest('[role="dialog"]')
+                  ?.querySelector('input')
+                  ?.focus();
+                void model.branchesQuery.refetch();
+              }}
+            >
+              {status().message} · {t('common.retry')}
+            </button>
           )}
-
-        <div class="max-h-64 overflow-y-auto" role="listbox">
-          {model.branchOptions.map((branch) => {
-            const isSelected = model.branchRef === branch.name;
-            return (
+        </Show>
+        <div
+          class="min-h-0 overflow-y-auto overscroll-contain"
+          role="listbox"
+          aria-label={t('files.branches')}
+          id={id}
+        >
+          <For
+            each={options()}
+            fallback={
+              !model.isBranchesLoading &&
+              !model.branchesStatus && (
+                <p class="gh-hint p-2">{t('files.noBranchesFound')}</p>
+              )
+            }
+          >
+            {(branch, index) => (
               <button
-                class={cn(
-                  'flex w-full items-center border-none px-3 py-2 text-left text-sm transition',
-                  isSelected
-                    ? 'bg-brand-tint font-semibold text-brand-ink hover:bg-brand-selection'
-                    : 'bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800',
-                )}
                 type="button"
                 role="option"
-                aria-selected={isSelected}
-                onClick={() => model.selectBranch(branch.name)}
+                tabIndex={-1}
+                id={`${id}-${index()}`}
+                aria-selected={model.branchRef === branch.name}
+                data-focused={position() === index()}
+                title={branch.name}
+                class="repository-branch-option"
+                onClick={() => select(branch.name)}
               >
-                <span class="min-w-0 truncate">{branch.name}</span>
+                <span class="size-4 shrink-0">
+                  {model.branchRef === branch.name && (
+                    <Check aria-hidden="true" />
+                  )}
+                </span>
+                <span class="min-w-0 flex-1 truncate font-mono">
+                  {branch.name}
+                </span>
+                {branch.protected && (
+                  <Lock
+                    aria-label={t('files.protected')}
+                    className="size-3.5 text-fg-muted"
+                  />
+                )}
                 {branch.default && (
-                  <span class="ml-2 shrink-0 font-normal text-slate-400 text-xs">
-                    {t('files.default')}
-                  </span>
+                  <span class="gh-hint">{t('files.default')}</span>
                 )}
               </button>
-            );
-          })}
+            )}
+          </For>
         </div>
       </Popup.Panel>
     </Popup>

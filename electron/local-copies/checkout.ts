@@ -16,7 +16,10 @@ export async function checkoutRoot(directory: string) {
       throw new LocalCopyError('notRepository');
     return resolved;
   } catch (error) {
-    if (error instanceof LocalCopyError && error.code === 'gitMissing') throw error;
+    if (
+      error instanceof LocalCopyError &&
+      (error.code === 'gitMissing' || error.code === 'folderUnavailable')
+    ) throw error;
     throw new LocalCopyError('notRepository');
   }
 }

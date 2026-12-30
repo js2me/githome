@@ -1,6 +1,7 @@
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab/data-contracts';
 import type { MergeRequestFields } from '@/shared/api/gitlab/endpoints/merge-requests/management/actions';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { editorText } from './templates/description';
 
 export function localDateTime(value?: string | null) {
   if (!value) return '';
@@ -26,7 +27,7 @@ export function requestFields(
   if (title !== mr?.title) fields.title = title;
   if (data.has('description')) {
     const description = String(data.get('description'));
-    if (description !== (mr?.description ?? ''))
+    if (editorText(description) !== editorText(mr?.description ?? ''))
       fields.description = description;
   }
   if (
@@ -67,4 +68,18 @@ export function newRequestFields(data: FormData, projectId: number) {
     target_branch: target,
     ...(projectId !== targetId ? { target_project_id: targetId } : {}),
   };
+}
+
+export function titleFromBranch(branch: string) {
+  const name = branch.trim().split('/').pop() ?? '';
+  const title = name
+    .replace(/[_-]+/g, (separator, index) =>
+      separator === '-' &&
+      /^[A-Z][A-Z0-9]*$/.test(name.slice(0, index)) &&
+      /^\d+/.test(name.slice(index + 1))
+        ? '-'
+        : ' ',
+    )
+    .trim();
+  return (title.charAt(0).toUpperCase() + title.slice(1)).slice(0, 255);
 }

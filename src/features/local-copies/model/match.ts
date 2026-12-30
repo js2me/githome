@@ -42,11 +42,12 @@ const projectPaths = (
     : [];
 };
 
-async function resolveRemote(
+export async function resolveRemote(
   remote: LocalRemote,
   connection: GitLabConnection,
   project: GitLabProjectDC,
   signal: AbortSignal,
+  loadProject = fetchCachedProject,
 ) {
   for (const path of projectPaths(remote, connection, project)) {
     let decoded: string;
@@ -65,7 +66,7 @@ async function resolveRemote(
       source =
         decoded === project.path_with_namespace
           ? project
-          : await fetchCachedProject(connection, decoded, signal);
+          : await loadProject(connection, decoded, signal);
     } catch (error) {
       if (error instanceof GitLabApiError && [403, 404].includes(error.status))
         continue;
@@ -79,7 +80,7 @@ async function resolveRemote(
       source.id === project.id ||
       source.forked_from_project?.id === project.id
     )
-      return { id: source.id, remote: remote.name };
+      return source;
   }
 }
 
@@ -102,7 +103,8 @@ export async function sourceProjects(
         resolveRemote(remote, connection, project, signal),
       ),
     );
-    matches.push(...results.filter((item) => item !== undefined));
+    for (const source of results)
+      if (source && name) matches.push({ id: source.id, remote: name });
     if (preferred.includes(name) && matches.length) return matches;
   }
   return matches;

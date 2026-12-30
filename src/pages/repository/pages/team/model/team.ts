@@ -1,3 +1,4 @@
+import type { GitLabGroupDC } from '@/shared/api/gitlab/data-contracts';
 import type {
   GroupMembership,
   ProjectInvitation,
@@ -8,6 +9,7 @@ import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection
 import { type MessageKey, t } from '@/shared/lib/i18n';
 export type TeamScope = MembershipScope & {
   connection: GitLabConnection;
+  group?: GitLabGroupDC;
 };
 
 export type TeamEntry =
@@ -31,7 +33,6 @@ export const accessRoles: Readonly<Record<number, MessageKey>> = {
   50: 'team.owner',
 };
 
-export const assignableRoles = [10, 15, 20, 25, 30, 40, 50];
 export const roleName = (level: number) =>
   accessRoles[level] ? t(accessRoles[level]) : t('team.unknownRole', { level });
 

@@ -5,12 +5,17 @@ import {
 } from '@tanstack/query-core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createGroupOverviewQuery } from '../groups';
 import {
   createAccountProjectCountQuery,
   createAccountProjectsQuery,
   createProjectQuery,
 } from '../projects';
-import { fetchCachedProject, gitlabProjectKey } from './cache';
+import {
+  fetchCachedProject,
+  gitlabProjectKey,
+  refreshProjectDirectory,
+} from './cache';
 
 const minute = 60_000;
 const connection = {
@@ -101,6 +106,78 @@ it('keeps loaded project pages and their count across navigation for an hour', a
   await vi.waitFor(() => {
     expect(expired.list.isFetching || expired.count.isFetching).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(6);
+  });
+});
+
+it('refreshes a still loading directory after a write without touching a different account', async () => {
+  const stale = Promise.withResolvers<Response>();
+  const other = Promise.withResolvers<Response>();
+  const fetch = vi
+    .fn()
+    .mockReturnValueOnce(stale.promise)
+    .mockReturnValueOnce(other.promise)
+    .mockResolvedValueOnce(Response.json([project]));
+  vi.stubGlobal('fetch', fetch);
+  const mount = (id: string) =>
+    createAccountProjectsQuery({
+      globals: {
+        stores: { settings: { activeConnection: { ...connection, id } } },
+      },
+      abortSignal: createLifecycle().signal,
+      params: () => ({ tab: 'member', perPage: 50, userId: null }),
+    });
+
+  const account = mount(connection.id);
+  const second = mount('other');
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  refreshProjectDirectory(connection);
+  stale.resolve(Response.json([]));
+  other.resolve(Response.json([{ ...project, id: 50 }]));
+  await vi.waitFor(() => {
+    expect(account.data?.pages[0].items).toEqual([project]);
+    expect(second.data?.pages[0].items[0].id).toBe(50);
+  });
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
+  expect(fetch.mock.calls[1][1].signal.aborted).toBe(false);
+});
+
+it('refreshes a child group after a parent restore even with an hour of fresh cached data', async () => {
+  let deleting = true;
+  const child = { id: 72, full_path: 'team/child', name: 'Child' };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.endsWith('/api/graphql'))
+        return Response.json({
+          data: {
+            subject: {
+              id: 'gid://gitlab/Group/72',
+              markedForDeletion: deleting,
+              isSelfDeletionScheduled: false,
+              isSelfDeletionInProgress: false,
+              userPermissions: { createProject: true },
+            },
+          },
+        });
+      if (url.includes('/groups/team%2Fchild')) return Response.json(child);
+      return Response.json([]);
+    }),
+  );
+  const overview = createGroupOverviewQuery({
+    globals,
+    abortSignal: createLifecycle().signal,
+    params: () => ({ groupPath: child.full_path }),
+    queryOptions: { staleTime: 60 * minute },
+  });
+  await vi.waitFor(() =>
+    expect(overview.data?.access.parentDeletion).toBe(true),
+  );
+  deleting = false;
+  refreshProjectDirectory(connection);
+  await vi.waitFor(() => {
+    expect(overview.data?.access.createProject).toBe(true);
+    expect(overview.data?.access.parentDeletion).toBeUndefined();
   });
 });
 

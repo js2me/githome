@@ -40,6 +40,16 @@ export interface ReviewNotePosition {
   } | null;
 }
 
+export interface ReviewSuggestion {
+  id: number;
+  from_line: number;
+  to_line: number;
+  appliable: boolean;
+  applied: boolean;
+  from_content: string;
+  to_content: string;
+}
+
 export interface ReviewNote {
   id: number;
   type?: string | null;
@@ -58,6 +68,7 @@ export interface ReviewNote {
   resolved?: boolean;
   can_update?: boolean;
   position?: ReviewNotePosition | null;
+  suggestions?: ReviewSuggestion[] | null;
 }
 
 export interface ReviewDiscussion {

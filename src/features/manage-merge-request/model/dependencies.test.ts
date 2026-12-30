@@ -63,3 +63,28 @@ it('preserves restricted dependencies, handles tier errors and removes by block 
   );
   expect(dependencyError(new GitLabApiError(403))).toContain('tier');
 });
+
+it('reads the MRs blocked by the selected MR separately from its blockers', async () => {
+  const other = { ...request, id: 777, iid: 6 };
+  const fetch = vi.fn().mockResolvedValueOnce(
+    Response.json([
+      {
+        id: 11,
+        blocking_merge_request: request,
+        blocked_merge_request: other,
+      },
+    ]),
+  );
+  vi.stubGlobal('fetch', fetch);
+  const rows = await listDependencies(
+    connection,
+    1,
+    request.iid,
+    undefined,
+    true,
+  );
+  expect(rows[0].blocked_merge_request).toEqual(other);
+  expect(fetch.mock.calls[0][0]).toContain(
+    '/projects/1/merge_requests/1/blockees?',
+  );
+});

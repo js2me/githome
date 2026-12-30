@@ -66,6 +66,32 @@ it('reads all pages, rechecks contents, preserves CRLF and resolves every file t
   });
 });
 
+it('keeps the original separators of surviving lines when conflict markers have different endings', async () => {
+  const text =
+    'first\r\n<<<<<<< ours\nkeep\r\n=======\nskip\n>>>>>>> theirs\nlast\n';
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(page('a', false, 'original', text))
+    .mockResolvedValueOnce(page('a', false, 'original', text))
+    .mockResolvedValueOnce(
+      Response.json({
+        data: {
+          mergeRequestResolveConflicts: {
+            mergeRequest: { id: 'ok' },
+            errors: [],
+          },
+        },
+      }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  await resolveConflicts(target, await readConflicts(target), [
+    'first\nkeep\nlast\n',
+  ]);
+  expect(
+    JSON.parse(fetch.mock.calls[2][1].body).variables.input.files[0].content,
+  ).toBe('first\r\nkeep\r\nlast\n');
+});
+
 it('does not write stale, binary or unresolved contents', async () => {
   const fetch = vi
     .fn()

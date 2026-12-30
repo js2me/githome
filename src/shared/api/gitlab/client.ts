@@ -382,14 +382,46 @@ export const gitlabPostForm = async <T>(
 
   if (!response.ok) {
     const errorBody = await response.text();
-    throw new LocalizedError(
-      'gitlab.apiError',
-      { status: response.status },
+    throw new GitLabApiError(
+      response.status,
+      response.status === 429 ? getRetryAfterMs(response) : null,
       errorBody,
     );
   }
 
   return (await response.json()) as T;
+};
+
+const sendGitlabJson = async (
+  method: 'POST' | 'PUT' | 'PATCH',
+  connection: GitLabConnection,
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<Response> => {
+  const response = await fetch(
+    resolveGitlabRequestUrl(connection.gitlabUrl, `/api/v4${path}`),
+    {
+      method,
+      headers: buildGitlabRequestHeaders(connection.gitlabUrl, {
+        'PRIVATE-TOKEN': connection.gitToken,
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify(body),
+      signal,
+    },
+  );
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    throw new GitLabApiError(
+      response.status,
+      response.status === 429 ? getRetryAfterMs(response) : null,
+      errorBody,
+    );
+  }
+
+  return response;
 };
 
 const writeGitlabJson =
@@ -400,30 +432,24 @@ const writeGitlabJson =
     body: unknown,
     signal?: AbortSignal,
   ): Promise<T> => {
-    const response = await fetch(
-      resolveGitlabRequestUrl(connection.gitlabUrl, `/api/v4${path}`),
-      {
-        method,
-        headers: buildGitlabRequestHeaders(connection.gitlabUrl, {
-          'PRIVATE-TOKEN': connection.gitToken,
-          'Content-Type': 'application/json',
-        }),
-        body: JSON.stringify(body),
-        signal,
-      },
+    const response = await sendGitlabJson(
+      method,
+      connection,
+      path,
+      body,
+      signal,
     );
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      throw new GitLabApiError(
-        response.status,
-        response.status === 429 ? getRetryAfterMs(response) : null,
-        errorBody,
-      );
-    }
-
     return (await response.json()) as T;
   };
+
+export const gitlabPostNoContent = async (
+  connection: GitLabConnection,
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+) => {
+  await sendGitlabJson('POST', connection, path, body, signal);
+};
 
 export const gitlabPost = writeGitlabJson('POST');
 export const gitlabPut = writeGitlabJson('PUT');

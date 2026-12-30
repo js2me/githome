@@ -1,5 +1,13 @@
 import type { GitLabUserDC } from '../../data-contracts';
 
+export const assignableRoles = [10, 15, 20, 25, 30, 40, 50];
+
+export interface AccessRequest extends GitLabUserDC {
+  requested_at: string;
+  state: string;
+  locked?: boolean;
+}
+
 export interface ProjectMember extends GitLabUserDC {
   access_level: number;
   expires_at?: string | null;

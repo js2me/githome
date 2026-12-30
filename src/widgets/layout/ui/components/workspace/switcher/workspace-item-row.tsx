@@ -17,6 +17,7 @@ import { CircleExclamation, Code, Timeline } from '@/shared/lib/solid/icons';
 import { WorkspacePickerVM } from '../../../../model/workspace/workspace-picker';
 import { workspaceTabTitle } from '../../../../model/workspace/workspace-tab-title';
 import { CloseIcon } from '../../close-icon';
+import { QueueCount } from '../queue-count';
 import { WorkspaceMrStatuses } from './workspace-mr-statuses';
 import { WorkspaceTabIcon } from './workspace-tab-icon';
 export function WorkspaceItemRow(props: {
@@ -25,6 +26,8 @@ export function WorkspaceItemRow(props: {
   onClose: () => void;
 }) {
   const model = useViewModel(WorkspacePickerVM);
+  const queued = () =>
+    model.globals.navigation.files.queues.count(props.item.id);
 
   const isList = () => props.details !== undefined;
   const TreeIcon = isPipelinesNavItem(props.item)
@@ -100,6 +103,7 @@ export function WorkspaceItemRow(props: {
             />
           )}
         </span>
+        <QueueCount count={queued()} />
       </button>
       <button
         class="mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-fg-muted transition hover:bg-black/5 hover:text-fg-default focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 dark:hover:bg-white/10"
@@ -109,6 +113,7 @@ export function WorkspaceItemRow(props: {
         })}
         title={t('navigation.closeItem')}
         onClick={() => {
+          if (queued()) props.onClose();
           dismissWorkspaceTab(model.globals, props.item);
         }}
       >

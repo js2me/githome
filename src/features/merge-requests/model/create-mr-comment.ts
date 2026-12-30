@@ -85,10 +85,7 @@ export class CreateMrComment {
           head_sha: diffRefs.head_sha,
           start_sha: diffRefs.start_sha,
         },
-        {
-          ...input,
-          body: input.body.trim(),
-        },
+        input,
         signal,
       );
 

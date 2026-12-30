@@ -176,7 +176,7 @@ export async function openGitLabLink(
           query: { ...accountQuery(connectionId), scope, search, folder, page },
         });
       } else if (mergeRequests) {
-        const { state, search, author, assignee } = mergeRequests;
+        const { state, search, author, filters } = mergeRequests;
         await workspace.routes.mergeRequests.open(params, {
           mergeQuery: false,
           query: {
@@ -184,7 +184,7 @@ export async function openGitLabLink(
             state,
             q: search,
             author,
-            assignee,
+            ...filters,
           },
         });
       } else if (pipelines) {

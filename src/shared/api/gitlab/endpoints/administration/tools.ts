@@ -10,6 +10,7 @@ import {
 } from '../../client';
 import { fetchPaginatedItems } from '../../fetch-paginated-items';
 import type { Resource } from '../projects/management';
+import { gzipArchive, mirrorRevision } from './verification';
 
 export type ToolScope = {
   connection: GitLabConnection;
@@ -40,7 +41,10 @@ export async function downloadExport(scope: ToolScope) {
       scope.signal,
       { cache: 'no-store' },
     );
-    return await response.blob();
+    const blob = await response.blob();
+    if (!(await gzipArchive(blob)))
+      throw new LocalizedError('management.notReady');
+    return blob;
   } catch (error) {
     if (error instanceof GitLabApiError && error.status === 404)
       throw new LocalizedError('management.notReady');
@@ -56,6 +60,9 @@ interface MirrorResponse {
   last_successful_update_at?: string;
   only_protected_branches: boolean;
   keep_divergent_refs: boolean;
+  auth_method?: string;
+  mirror_branch_regex?: string | null;
+  host_keys?: { fingerprint_sha256: string }[];
 }
 export function mirrorHost(value: string) {
   try {
@@ -84,16 +91,58 @@ export function mirrorFields(form: FormData) {
   )
     throw new LocalizedError('management.invalidMirror');
   const ssh = url.protocol === 'ssh:';
+  const user = String(form.get('user') ?? '').trim();
   const password = String(form.get('password') ?? '');
+  if (user && (ssh || url.username))
+    throw new LocalizedError('management.invalidMirror');
+  if (user) url.username = encodeURIComponent(user);
   if (password && (!url.username || ssh))
     throw new LocalizedError('management.invalidMirror');
-  if (password) url.password = password;
+  if (password) url.password = encodeURIComponent(password);
   return {
     url: url.href,
     enabled: false,
     auth_method: ssh ? 'ssh_public_key' : 'password',
-    only_protected_branches: form.has('protected'),
-    keep_divergent_refs: form.has('divergent'),
+    ...mirrorSettings(form, ssh),
+  };
+}
+function mirrorSettings(form: FormData, ssh: boolean, current?: Mirror) {
+  const pattern = String(form.get('pattern') ?? '').trim();
+  const filter = form.get('filter');
+  if (filter === 'pattern' && !pattern)
+    throw new LocalizedError('management.regex');
+  const hostKeys = String(form.get('hostKeys') ?? '')
+    .split(/\r?\n/)
+    .map((key) => key.trim())
+    .filter(Boolean);
+  if (
+    ssh &&
+    hostKeys.some(
+      (key) =>
+        !/^(?:\S+\s+)?(?:ssh-[\w-]+|ecdsa-sha2-[\w-]+|sk-\S+)\s+[A-Za-z0-9+/]+={0,2}(?:\s.*)?$/.test(
+          key,
+        ),
+    )
+  )
+    throw new LocalizedError('management.invalidHostKeys');
+  const protectedOnly = filter === 'protected' || form.has('protected');
+  const divergent = form.has('divergent');
+  const useKey = form.get('authentication') === 'ssh_public_key';
+  return {
+    ...(current && ssh && form.has('authentication') && current.ssh !== useKey
+      ? { auth_method: useKey ? 'ssh_public_key' : 'password' }
+      : {}),
+    ...(ssh && hostKeys.length ? { host_keys: hostKeys } : {}),
+    ...(filter === 'pattern'
+      ? pattern === current?.pattern
+        ? {}
+        : { mirror_branch_regex: pattern }
+      : !current?.pattern && current?.only_protected_branches === protectedOnly
+        ? {}
+        : { only_protected_branches: protectedOnly }),
+    ...(current?.keep_divergent_refs !== divergent
+      ? { keep_divergent_refs: divergent }
+      : {}),
   };
 }
 
@@ -101,6 +150,36 @@ function mirrorsPath(scope: ToolScope) {
   if (scope.resource.kind !== 'projects')
     throw new LocalizedError('management.changed');
   return `/projects/${scope.resource.id}/remote_mirrors`;
+}
+async function mirrorInfo(data: MirrorResponse) {
+  if (!Number.isSafeInteger(data.id) || data.id < 1)
+    throw new LocalizedError('management.mirrorError');
+  const ssh = data.auth_method
+    ? data.auth_method === 'ssh_public_key'
+    : data.url?.startsWith('ssh://');
+  const fingerprints =
+    data.host_keys?.map((k) => k.fingerprint_sha256).sort() ?? [];
+  return {
+    id: data.id,
+    host: mirrorHost(data.url),
+    enabled: data.enabled,
+    status: data.update_status,
+    lastSuccess: data.last_successful_update_at,
+    only_protected_branches: data.only_protected_branches,
+    keep_divergent_refs: data.keep_divergent_refs,
+    pattern: data.mirror_branch_regex,
+    sshTransport: URL.parse(data.url)?.protocol === 'ssh:',
+    fingerprints,
+    ssh,
+    revision: await mirrorRevision(data.url, [
+      data.id,
+      data.enabled,
+      data.only_protected_branches,
+      data.keep_divergent_refs,
+      data.mirror_branch_regex,
+      fingerprints,
+    ]),
+  };
 }
 export async function listMirrors(scope: ToolScope) {
   const data = await fetchPaginatedItems<MirrorResponse>(
@@ -111,34 +190,28 @@ export async function listMirrors(scope: ToolScope) {
     undefined,
     'no-store',
   );
-  return data.map(
-    ({
-      id,
-      url,
-      enabled,
-      update_status,
-      last_successful_update_at,
-      only_protected_branches,
-      keep_divergent_refs,
-    }) => ({
-      id,
-      host: mirrorHost(url),
-      enabled,
-      status: update_status,
-      lastSuccess: last_successful_update_at,
-      only_protected_branches,
-      keep_divergent_refs,
-    }),
-  );
+  return Promise.all(data.map(mirrorInfo));
+}
+export async function verifyMirror(scope: ToolScope, expected: Mirror) {
+  try {
+    const data = await fetchGitlabJson<MirrorResponse>(
+      scope.connection,
+      `${mirrorsPath(scope)}/${expected.id}`,
+      { signal: scope.signal, cache: 'no-store' },
+    );
+    const current = await mirrorInfo(data);
+    if (
+      current.revision === expected.revision &&
+      (!data.auth_method || expected.ssh === current.ssh)
+    )
+      return;
+  } catch (error) {
+    if (!(error instanceof GitLabApiError && error.status === 404)) throw error;
+  }
+  throw new LocalizedError('management.mirrorChanged');
 }
 export type Mirror = Awaited<ReturnType<typeof listMirrors>>[number];
-export type MirrorAction =
-  | 'enabled'
-  | 'only_protected_branches'
-  | 'keep_divergent_refs'
-  | 'sync'
-  | 'delete'
-  | 'publicKey';
+export type MirrorAction = 'enabled' | 'sync' | 'delete' | 'publicKey';
 export function addMirror(scope: ToolScope, form: FormData) {
   const fields = mirrorFields(form);
   return gitlabPost(
@@ -151,11 +224,15 @@ export function addMirror(scope: ToolScope, form: FormData) {
 export async function changeMirror(
   scope: ToolScope,
   mirror: Mirror,
-  action: MirrorAction,
+  action: MirrorAction | FormData,
 ) {
   const { connection, signal } = scope;
   const path = `${mirrorsPath(scope)}/${mirror.id}`;
-  if (action === 'sync')
+  if (action instanceof FormData) {
+    const fields = mirrorSettings(action, mirror.sshTransport, mirror);
+    if (Object.keys(fields).length)
+      await gitlabPut(connection, path, fields, signal);
+  } else if (action === 'sync')
     await gitlabFetch(connection, `${path}/sync`, signal, { method: 'POST' });
   else if (action === 'publicKey') {
     const data = await fetchGitlabJson<{ public_key: string }>(

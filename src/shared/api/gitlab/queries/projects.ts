@@ -110,7 +110,14 @@ export const createProjectPaletteQuery = withProjectCache(
 );
 
 type BuildProjectListParamsOptions = {
-  tab: 'contributed' | 'starred' | 'personal' | 'member' | 'inactive';
+  tab:
+    | 'contributed'
+    | 'starred'
+    | 'personal'
+    | 'member'
+    | 'inactive'
+    | 'accessible';
+  search?: string;
   perPage: number;
   userId: number | null | undefined;
 };
@@ -119,11 +126,18 @@ const buildProjectListParams = ({
   tab,
   perPage,
   userId,
+  search,
 }: BuildProjectListParamsOptions): Pick<
   FetchQueryParams,
   'path' | 'query'
 > | null => {
+  // GitLab's contributed_projects endpoint has no search parameter.
+  const term =
+    tab === 'contributed'
+      ? undefined
+      : search?.split('/').filter(Boolean).at(-1);
   const query = {
+    ...(term ? { search: term, search_namespaces: true } : {}),
     ...(tab === 'inactive' ? {} : archiveFilter()),
     order_by: 'last_activity_at',
     sort: 'desc',
@@ -156,6 +170,8 @@ const buildProjectListParams = ({
         path: '/projects',
         query: { ...query, membership: true },
       };
+    case 'accessible':
+      return { path: '/projects', query };
     case 'inactive':
       return {
         path: '/projects',

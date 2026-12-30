@@ -18,9 +18,6 @@ export const PipelinesPage = withViewModel(PipelinesPageVM, ({ model }) => {
       class="w-full min-w-0"
       aria-labelledby="pipelines-heading"
     >
-      <h2 id="pipelines-heading" class="sr-only">
-        {t('pipelines.pipelines')}
-      </h2>
       <div class="glass-panel pipeline-list overflow-hidden rounded-lg">
         <PipelineFilters list={list} />
         {list.state.isCreateFormOpen && <PipelineCreateForm list={list} />}

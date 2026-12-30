@@ -2,12 +2,14 @@ import { withViewModel } from 'mobx-view-model-solid';
 import { createMemo, lazy, Match, Show, Suspense, Switch } from 'solid-js';
 import { LocalCopies } from '@/features/local-copies/ui';
 import { ResourceManagement } from '@/features/resource-management/ui';
+import { ResourceState } from '@/features/resource-management/ui/components/resource-state';
 import { t } from '@/shared/lib/i18n';
 import { localCopiesApi } from '@/shared/lib/local-copies/platform';
 import { BookOpen } from '@/shared/lib/solid/icons';
+import { CopyButton } from '@/shared/ui/copy-button/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
+import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
-import { CopyControl } from '@/widgets/request-review/ui/components/header/copy-control';
 import { RepositoryPageVM } from '../model/vm';
 import { OverviewCardHeader } from './components/overview/card-header';
 import { RecentActivity } from './components/overview/recent-activity';
@@ -45,17 +47,6 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
         a?.connectionId === b?.connectionId &&
         a?.projectId === b?.projectId,
     },
-  );
-  const copyProjectLink = (
-    <Show when={model.project?.web_url} keyed>
-      {(url) => (
-        <CopyControl
-          value={url}
-          label={t('repository.copyProjectLink')}
-          showLabel
-        />
-      )}
-    </Show>
   );
   return (
     <Suspense>
@@ -180,12 +171,49 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
 
             {model.project && (
               <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-                <div class="min-w-0">
-                  {!model.readme &&
-                    !model.isReadmeLoading &&
-                    model.project?.web_url && (
-                      <div class="mb-3 flex justify-end">{copyProjectLink}</div>
+                <header class="col-span-full flex min-w-0 flex-wrap items-start justify-between gap-3">
+                  <div class="flex min-w-0 items-start gap-3">
+                    <ProjectAvatar
+                      id={model.project.id}
+                      name={model.project.name}
+                      avatarUrl={model.project.avatar_url}
+                      connection={
+                        model.globals.stores.settings.activeConnection
+                      }
+                      className="size-9 shrink-0 rounded-md object-cover"
+                    />
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="wrap-anywhere min-w-0 font-semibold text-[21px] leading-tight">
+                          {model.project.name}
+                        </h1>
+                        <ResourceState resource={model.project} />
+                      </div>
+                      <p class="mt-1 break-all font-mono text-fg-muted text-xs">
+                        {model.project.path_with_namespace}
+                      </p>
+                      {model.project.description && (
+                        <p class="wrap-anywhere mt-2 line-clamp-3 whitespace-pre-wrap text-[13px] text-fg-muted">
+                          {model.project.description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div class="flex min-w-0 flex-wrap items-center gap-2">
+                    {model.project.web_url && (
+                      <CopyButton
+                        className="gh-btn"
+                        value={model.project.web_url}
+                        label={t('common.copyLink')}
+                        ariaLabel={t('repository.copyProjectLink')}
+                      />
                     )}
+                    <ResourceManagement
+                      subject={{ kind: 'projects', id: model.project.id }}
+                    />
+                  </div>
+                </header>
+                <div class="min-w-0 [&>[role=alert]]:mt-0 [&>[role=status]]:mt-0">
                   {model.isReadmeLoading && (
                     <StatusMessage>
                       {t('repository.loadingReadme')}
@@ -209,7 +237,6 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                       <OverviewCardHeader
                         title={model.readme.file_name}
                         icon={BookOpen}
-                        action={copyProjectLink}
                       />
                       <GitLabMarkdown
                         connection={
@@ -243,11 +270,6 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                         />
                       </Show>
                     )}
-                  <div class="flex justify-end">
-                    <ResourceManagement
-                      subject={{ kind: 'projects', id: model.project.id }}
-                    />
-                  </div>
                   <RecentActivity />
                 </div>
               </div>

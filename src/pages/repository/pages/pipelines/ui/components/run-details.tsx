@@ -2,7 +2,9 @@ import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, createSignal, Show } from 'solid-js';
 import { durationLabel } from '@/entities/gitlab-pipelines/model/duration-label';
 import { t } from '@/shared/lib/i18n';
+import { TrashBin } from '@/shared/lib/solid/icons';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { PipelineDetailsDialog } from '@/widgets/pipeline-card/ui/components/dialogs/pipeline-details-dialog';
 import { getPipelineMergeRequestIid } from '../../model/pipeline-list';
@@ -115,33 +117,41 @@ export const RunDetails = (props: RunProps) => {
     <>
       <RunAction run={props.run} />
       {list.canDeleteRun(props.run) && (
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          {confirming() && (
-            <>
-              <span>
-                {t('pipelines.confirmDeleteRun', { id: props.run.id })}
-              </span>
-              <button
-                class="glass-control rounded-md px-2 py-1"
-                type="button"
-                onClick={() => setConfirming(false)}
-              >
-                {t('common.cancel')}
-              </button>
-            </>
-          )}
+        <>
           <button
-            class="glass-control rounded-md px-2 py-1 text-[var(--color-danger-fg)]"
             type="button"
+            class="gh-btn gh-btn-quiet gh-btn-icon gh-btn-danger order-last ms-auto"
+            aria-label={t('pipelines.deleteRun')}
+            title={t('pipelines.deleteRun')}
+            aria-haspopup="dialog"
             disabled={list.busyPipelineId !== null || list.jobRunner.hasPending}
-            onClick={() => {
-              if (confirming()) void model.deletePipeline(props.run);
-              setConfirming(!confirming());
-            }}
+            onClick={() => setConfirming(true)}
           >
-            {t(confirming() ? 'sync.confirm' : 'pipelines.deleteRun')}
+            <TrashBin aria-hidden="true" />
           </button>
-        </div>
+          <Show when={confirming()}>
+            <ConfirmDialog
+              title={t('pipelines.deleteRun')}
+              confirmLabel={t('management.delete')}
+              danger
+              blocked={
+                list.busyPipelineId !== null ||
+                list.jobRunner.hasPending ||
+                !list.canDeleteRun(props.run)
+              }
+              onCancel={() => setConfirming(false)}
+              onConfirm={() => {
+                setConfirming(false);
+                void model.deletePipeline(props.run);
+              }}
+            >
+              <p class="mb-2 font-mono text-fg-muted text-xs">
+                {props.run.ref} · {props.run.sha?.slice(0, 8)}
+              </p>
+              <p>{t('pipelines.confirmDeleteRun', { id: props.run.id })}</p>
+            </ConfirmDialog>
+          </Show>
+        </>
       )}
     </>
   );

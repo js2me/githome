@@ -7,6 +7,7 @@ import type {
   GitLabMergeRequestDC,
 } from '../../data-contracts';
 import { gitlabRestResourceKey } from '../core/keys';
+import { refreshAfterWrite } from '../core/refresh-after-write';
 import { mergeRequestDetailKey } from './detail-key';
 
 export const invalidateProjectMergeRequests = (
@@ -49,10 +50,13 @@ export const invalidateMergeRequestLists = (
   connection: GitLabConnection,
   projectId: number,
 ) => {
-  void invalidateProjectMergeRequests(connection, projectId);
-  void queryClient.invalidateQueries({
-    queryKey: gitlabRestResourceKey(connection, '/merge_requests'),
-  });
+  for (const path of [
+    `/projects/${projectId}/merge_requests`,
+    '/merge_requests',
+  ])
+    refreshAfterWrite({
+      queryKey: gitlabRestResourceKey(connection, path),
+    });
 };
 
 export const updateMergeRequestDetailCache = (

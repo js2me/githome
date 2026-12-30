@@ -16,8 +16,12 @@ export const PROJECT_LIST_TABS = [
     labelKey: 'home.member',
   },
   {
+    id: 'accessible',
+    labelKey: 'home.allProjects',
+  },
+  {
     id: 'inactive',
-    labelKey: 'home.inactive',
+    labelKey: 'home.archivedAndInactive',
   },
 ] as const;
 

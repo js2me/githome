@@ -17,7 +17,7 @@ import type {
 } from './contracts';
 
 export type MembershipScope = { projectId: number } | { groupId: number };
-const resourcePath = (scope: MembershipScope) =>
+export const resourcePath = (scope: MembershipScope) =>
   'groupId' in scope
     ? `/groups/${scope.groupId}`
     : `/projects/${scope.projectId}`;
@@ -39,6 +39,8 @@ export const getMembers = (
     `${membersPath(scope)}${direct ? '' : '/all'}`,
     {},
     signal,
+    undefined,
+    'no-store',
   );
 
 export const getInvitations = (
@@ -51,6 +53,8 @@ export const getInvitations = (
     invitationsPath(scope),
     {},
     signal,
+    undefined,
+    'no-store',
   );
 
 export const findGitlabUsers = (

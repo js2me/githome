@@ -13,6 +13,9 @@ const localCopies: LocalCopiesApi = {
     ipcRenderer.invoke("local-copies:registerCopy", id, projectId, connectionId),
   entries: (connectionId) => ipcRenderer.invoke("local-copies:entries", connectionId),
   sync: (id, operation) => ipcRenderer.invoke("local-copies:sync", id, operation),
+  compare: (id, request) => ipcRenderer.invoke("local-copies:compare", id, request),
+  compareFile: (id, request, file) =>
+    ipcRenderer.invoke("local-copies:compareFile", id, request, file),
   choose: (scope) => ipcRenderer.invoke("local-copies:choose", scope),
   remember: (id) => ipcRenderer.invoke("local-copies:remember", id),
   forget: (id) => ipcRenderer.invoke("local-copies:forget", id),

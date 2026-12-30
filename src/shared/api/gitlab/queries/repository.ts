@@ -9,7 +9,26 @@ import {
   defineGitlabQuery,
   defineInfiniteGitlabQuery,
 } from '@/shared/api/gitlab/queries/core/define-query';
-import { gitlabRestResourceKey } from './core/keys';
+import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { gitlabFilesKey, gitlabRestResourceKey } from './core/keys';
+import { refreshAfterWrite } from './core/refresh-after-write';
+
+export function refreshRepository(
+  connection: GitLabConnection,
+  projectId: number,
+) {
+  for (const resource of ['branches', 'commits', 'tree']) {
+    refreshAfterWrite({
+      queryKey: gitlabRestResourceKey(
+        connection,
+        `/projects/${projectId}/repository/${resource}`,
+      ),
+    });
+  }
+  refreshAfterWrite({
+    queryKey: ['repository-files', ...gitlabFilesKey(connection, projectId)],
+  });
+}
 
 type RefSearch = { projectId: number; search: string };
 

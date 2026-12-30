@@ -2,206 +2,145 @@ import { useViewModel } from 'mobx-view-model-solid';
 import { For, Show } from 'solid-js';
 import { checkoutLabel } from '@/features/local-copies/model/context';
 import { t } from '@/shared/lib/i18n';
-import { type CopyRow, canPull } from '../../model/overview';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  CodeFork,
+  FolderOpen,
+} from '@/shared/lib/solid/icons';
+import {
+  columns,
+  commitParts,
+  copyName,
+  stateLabels,
+  stateOf,
+  timeLabel,
+} from '../../model/list';
+import type { CopyRow } from '../../model/overview';
 import { GitOverviewVM } from '../../model/vm';
 
-const control =
-  'glass-control rounded-md px-2 py-1 text-xs disabled:opacity-50';
-export const CheckoutRow = (props: { row: CopyRow }) => {
+export function CheckoutRow(props: { row: CopyRow }) {
   const model = useViewModel(GitOverviewVM);
   const row = props.row;
-  const state = row.snapshot;
-  const checkout = state?.checkout;
-  const pending = () =>
-    model.pending?.row === row ? model.pending.operation : null;
+  const { entry, snapshot } = row;
+  const { name, parent } = copyName(entry.path);
+  const branch =
+    snapshot && checkoutLabel(snapshot.checkout.branch, snapshot.checkout.head);
+  const state = stateOf(row);
+  const latest = snapshot?.latest ? commitParts(snapshot.latest) : undefined;
+  const current = () => model.inspectedId === entry.id;
   return (
-    <article class="border-[var(--glass-border)] border-t py-3 text-xs">
-      <div class="flex flex-wrap items-center gap-2">
+    <tr
+      data-git-row={entry.id}
+      data-selected={model.selected.has(entry.id)}
+      data-active={current()}
+    >
+      <td class="git-check">
         <input
           type="checkbox"
-          aria-label={row.entry.path}
-          checked={model.selected.has(row.entry.id)}
-          onChange={() => model.toggle(row.entry.id)}
+          aria-label={entry.path}
+          checked={model.selected.has(entry.id)}
+          onChange={() => model.toggle(entry.id)}
         />
+      </td>
+      <td class="git-col-name">
         <button
-          class="min-w-0 flex-1 break-all text-left font-semibold text-fg-link text-sm"
           type="button"
-          onClick={() => model.openFiles(row)}
+          data-git-detail
+          aria-expanded={current()}
+          aria-controls="git-inspector"
+          title={entry.path}
+          aria-label={t('sync.details', { path: entry.path })}
+          onClick={() => model.inspect(current() ? null : entry.id)}
         >
-          {row.entry.path}
+          <strong class="truncate">{name}</strong>
+          <span class="git-directory truncate">
+            <bdi dir="ltr">{parent}</bdi>
+          </span>
         </button>
-        {checkout?.tracking && (
-          <button
-            type="button"
-            class={control}
-            disabled={model.busy}
-            onClick={() => void model.run([row])}
-          >
-            {t('sync.fetch')}
-          </button>
-        )}
-        {canPull(row) && (
-          <button
-            type="button"
-            class={control}
-            disabled={model.busy}
-            onClick={() => void model.run([row], 'pull')}
-          >
-            {t('sync.pull')}
-          </button>
-        )}
-      </div>
-      {state && checkout && (
-        <div class="mt-1 ml-5 break-all">
-          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <strong class="font-mono">
-              {checkoutLabel(checkout.branch, checkout.head)}
-            </strong>
-            {checkout.tracking && (
-              <span>
-                → {checkout.tracking.remote}/{checkout.tracking.branch}
-              </span>
-            )}
-            <span>{t(state.dirty ? 'sync.dirty' : 'sync.clean')}</span>
-            {state.upstream ? (
-              <strong>
-                {t('sync.incoming')} ↓{state.upstream.behind} ·{' '}
-                {t('sync.outgoing')} ↑{state.upstream.ahead}
-              </strong>
-            ) : (
-              <span>{t('sync.unknown')}</span>
-            )}
-            <span class="text-fg-muted">
-              {row.fetched
-                ? new Date(row.fetched).toLocaleTimeString()
-                : t('sync.cached')}
-            </span>
-          </div>
-          <div class="mt-1 text-fg-muted">{state.latest}</div>
-          <For each={state.upstream?.incoming}>
-            {(commit) => <p class="mt-1 font-mono">↓ {commit}</p>}
-          </For>
-          {checkout.head && (
-            <details class="mt-2">
-              <summary class="cursor-pointer">
-                {t('sync.branches')} · {state.branches.length}
-              </summary>
-              <form
-                class="my-2 flex flex-wrap gap-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const branch = String(
-                    new FormData(event.currentTarget).get('branch') ?? '',
-                  ).trim();
-                  if (branch && checkout.head)
-                    void model.run([row], {
-                      kind: 'create',
-                      branch,
-                      expected: checkout,
-                      sha: checkout.head,
-                    });
-                }}
-              >
-                <input
-                  name="branch"
-                  required
-                  class="glass-input rounded-md px-2 py-1"
-                  aria-label={t('files.newBranch')}
-                  placeholder={t('files.newBranch')}
-                />
-                <button
-                  type="submit"
-                  disabled={model.busy || state.dirty}
-                  class={control}
-                >
-                  {t('sync.create')}
-                </button>
-              </form>
-              <For
-                each={state.branches.filter((b) => b.name !== checkout.branch)}
-              >
-                {(branch) => (
-                  <div class="mt-1 flex flex-wrap items-center gap-2">
-                    <code>{branch.name}</code>
-                    <span class="text-fg-muted">
-                      {branch.sha.slice(0, 8)} · {branch.latest}
-                    </span>
-                    <button
-                      class={control}
-                      type="button"
-                      disabled={model.busy || state.dirty}
-                      onClick={() =>
-                        model.confirm(row, {
-                          kind: 'switch',
-                          branch: branch.name,
-                          sha: branch.sha,
-                          expected: checkout,
-                        })
-                      }
-                    >
-                      {t('sync.switch')}
-                    </button>
-                    {branch.merged &&
-                      checkout.branch &&
-                      row.defaultBranch &&
-                      row.defaultBranch !== branch.name && (
-                        <button
-                          type="button"
-                          class={control}
-                          disabled={model.busy || state.dirty}
-                          onClick={() =>
-                            model.confirm(row, {
-                              kind: 'delete',
-                              branch: branch.name,
-                              sha: branch.sha,
-                              expected: checkout,
-                            })
-                          }
-                        >
-                          {t('sync.delete')}
-                        </button>
-                      )}
-                  </div>
-                )}
-              </For>
-              <Show when={pending()}>
-                {(op) => (
-                  <div class="my-2 flex flex-wrap items-center gap-2">
-                    <strong>
-                      {t(
-                        op().kind === 'delete' ? 'sync.delete' : 'sync.switch',
-                      )}{' '}
-                      «{op().branch}»?
-                    </strong>
-                    <button
-                      type="button"
-                      class={control}
-                      onClick={() => {
-                        model.pending = null;
-                      }}
-                    >
-                      {t('common.cancel')}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={model.busy}
-                      class={control}
-                      onClick={() => void model.run([row], op())}
-                    >
-                      {t('sync.confirm')}
-                    </button>
-                  </div>
-                )}
-              </Show>
-            </details>
+      </td>
+      <td class="git-col-branch">
+        <button
+          type="button"
+          class="git-branch-link"
+          title={branch}
+          aria-label={`${t('sync.branches')} · ${branch ?? name}`}
+          disabled={!snapshot?.checkout.head}
+          onClick={() => model.inspect(entry.id, 'branches')}
+        >
+          {branch && (
+            <CodeFork aria-hidden="true" className="size-3.5 shrink-0" />
           )}
+          <code class="truncate">{branch || '—'}</code>
+        </button>
+      </td>
+      <For each={['behind', 'ahead'] as const}>
+        {(column) => {
+          const count = snapshot?.upstream?.[column];
+          return (
+            <td
+              class={`git-col-${column}`}
+              data-nonzero={!!count}
+              title={
+                row.fetched
+                  ? t('sync.checkedAt', { time: timeLabel(row.fetched) })
+                  : t('sync.cached')
+              }
+            >
+              <span>
+                {column === 'behind' ? (
+                  <ArrowDown aria-hidden="true" />
+                ) : (
+                  <ArrowUp aria-hidden="true" />
+                )}
+                <span class="sr-only">{t(columns[column])} </span>
+                {count ?? '—'}
+              </span>
+            </td>
+          );
+        }}
+      </For>
+      <td class="git-col-status">
+        <span
+          class="git-state"
+          data-state={state}
+          title={
+            row.error ||
+            (snapshot?.dirty ? t('sync.dirty') : t(stateLabels[state]))
+          }
+        >
+          <span class="truncate">{t(stateLabels[state])}</span>
+        </span>
+      </td>
+      <td class="git-col-latest">
+        <Show when={latest} fallback={<span class="gh-hint">—</span>}>
+          {(commit) => (
+            <div title={snapshot?.latest}>
+              <p class="truncate">{commit().subject}</p>
+              <div class="git-subline">
+                <code>{commit().sha}</code>
+                <time>{commit().date}</time>
+              </div>
+            </div>
+          )}
+        </Show>
+      </td>
+      <td class="git-shortcuts">
+        <div>
+          <button
+            type="button"
+            class="gh-btn gh-btn-icon gh-btn-sm gh-btn-quiet"
+            title={t('localCopies.openFiles')}
+            aria-label={`${t('localCopies.openFiles')} · ${name}`}
+            disabled={!snapshot}
+            onClick={() => model.openFiles(row)}
+          >
+            <FolderOpen aria-hidden="true" />
+          </button>
+          <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
         </div>
-      )}
-      {row.error && (
-        <p role="alert" class="mt-1 text-[var(--color-danger-fg)]">
-          {row.error}
-        </p>
-      )}
-    </article>
+      </td>
+    </tr>
   );
-};
+}

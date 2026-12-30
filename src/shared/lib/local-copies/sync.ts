@@ -14,9 +14,13 @@ export interface GitSnapshot {
   };
 }
 
+export interface LocalFetchRequest extends LocalCloneRequest {
+  sshUrl?: string;
+}
+
 export type GitOperation =
   | { kind: 'status' }
-  | { kind: 'fetch'; request: LocalCloneRequest; expected: LocalCheckout }
+  | { kind: 'fetch'; request: LocalFetchRequest; expected: LocalCheckout }
   | { kind: 'pull'; sha: string; expected: LocalCheckout }
   | {
       kind: 'switch' | 'delete' | 'create';

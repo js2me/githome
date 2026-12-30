@@ -1,0 +1,122 @@
+import { useViewModel } from 'mobx-view-model-solid';
+import { createSignal, Show } from 'solid-js';
+import { t } from '@/shared/lib/i18n';
+import { bindElement } from '@/shared/lib/solid/dom';
+import {
+  ArrowDownToLine,
+  ArrowUpRightFromSquare,
+  ArrowUpToLine,
+  ClockArrowRotateLeft,
+  Code,
+  EllipsisVertical,
+  Eye,
+  FileCode,
+  PencilToLine,
+  Person,
+  TrashBin,
+} from '@/shared/lib/solid/icons';
+import { Popup } from '@/shared/ui/popup/ui';
+import type { RemoteMode } from '../../model/remote/operations';
+import { FilesPageVM } from '../../model/vm';
+
+export const FileMenu = (props: { canToggleSource: boolean }) => {
+  const model = useViewModel(FilesPageVM);
+  const [open, setOpen] = createSignal(false);
+  let trigger: HTMLButtonElement;
+  const close = () => setOpen(false);
+  const run = (mode?: RemoteMode) => {
+    close();
+    trigger.focus({ preventScroll: true });
+    if (mode) model.operations.open(mode);
+    else model.toggleMarkdownSource();
+  };
+  return (
+    <Popup isOpen={open()} onClose={close}>
+      <Popup.Trigger>
+        {(ref) => (
+          <button
+            type="button"
+            ref={(element) => {
+              trigger = element;
+              bindElement(element, () => ref);
+            }}
+            aria-label={t('files.fileActions')}
+            title={t('files.fileActions')}
+            class="gh-btn gh-btn-sm gh-btn-icon gh-btn-quiet"
+            aria-haspopup="dialog"
+            aria-expanded={open()}
+            onClick={() => setOpen(!open())}
+          >
+            <EllipsisVertical aria-hidden="true" />
+          </button>
+        )}
+      </Popup.Trigger>
+      <Popup.Panel
+        ariaLabel={t('files.fileActions')}
+        className="repository-file-menu w-max overflow-auto p-1!"
+        floating
+      >
+        <Show when={props.canToggleSource}>
+          <button type="button" onClick={() => run()}>
+            {model.showMarkdownSource ? (
+              <Eye aria-hidden="true" />
+            ) : (
+              <Code aria-hidden="true" />
+            )}
+            {t(
+              model.showMarkdownSource
+                ? 'files.showPreview'
+                : 'files.showSource',
+            )}
+          </button>
+        </Show>
+        <Show when={model.connection}>
+          <button type="button" onClick={() => run('history')}>
+            <ClockArrowRotateLeft aria-hidden="true" />
+            {t('files.history')}
+          </button>
+          <button type="button" onClick={() => run('blame')}>
+            <Person aria-hidden="true" />
+            {t('files.blame')}
+          </button>
+          <button type="button" onClick={() => run('download')}>
+            <ArrowDownToLine aria-hidden="true" />
+            {t('files.download')}
+          </button>
+        </Show>
+        <Show when={model.fileUrl()}>
+          {(url) => (
+            <a href={url()} target="_blank" rel="noreferrer" onClick={close}>
+              <ArrowUpRightFromSquare aria-hidden="true" />
+              {t('forge.openOnProvider')}
+            </a>
+          )}
+        </Show>
+        <Show when={model.connection && model.operations.canWrite}>
+          <hr />
+          <button type="button" onClick={() => run('move')}>
+            <PencilToLine aria-hidden="true" />
+            {t('files.move')}
+          </button>
+          <button type="button" onClick={() => run('replace')}>
+            <ArrowUpToLine aria-hidden="true" />
+            {t('files.replace')}
+          </button>
+          <button type="button" onClick={() => run('chmod')}>
+            <FileCode aria-hidden="true" />
+            {t('files.chmod')}
+          </button>
+          <hr />
+          <button
+            type="button"
+            class="text-danger-fg"
+            onClick={() => run('delete')}
+          >
+            <TrashBin aria-hidden="true" />
+            {t('files.delete')}
+          </button>
+        </Show>
+      </Popup.Panel>
+    </Popup>
+  );
+};

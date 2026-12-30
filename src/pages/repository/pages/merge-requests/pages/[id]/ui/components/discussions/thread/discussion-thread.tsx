@@ -8,6 +8,7 @@ import { DiffThreadVersionHint } from '@/shared/ui/git-diff/ui/components/diff-r
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
 import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button/ui';
 import {
+  canStartThread,
   DiscussionThreadVM,
   formatDiscussionDate,
   getDiscussionPosition,
@@ -25,6 +26,7 @@ export const DiscussionThread = withPropsViewModel(
     const [, noteProps] = splitProps(props, [
       'model',
       'discussion',
+      'draftReview',
       'scrollTarget',
       'mergeRequestUrl',
       'getNoteVersionHint',
@@ -47,9 +49,13 @@ export const DiscussionThread = withPropsViewModel(
     const canResolve = createMemo(() =>
       canToggleDiscussionResolution(props.discussion),
     );
+    const singleReply = createMemo(() =>
+      Boolean(props.onReplyDiscussion && canStartThread(props.discussion)),
+    );
     const canReply = () =>
-      threaded() &&
-      !props.discussion.individual_note &&
+      (singleReply()
+        ? model.startingThread
+        : threaded() && !props.discussion.individual_note) &&
       props.onReplyDiscussion;
     const expandAction = () =>
       compact() ? (
@@ -70,7 +76,9 @@ export const DiscussionThread = withPropsViewModel(
           className="ms-auto mr-discussion-footer-action"
           resolved={model.resolved}
           pending={props.resolvingDiscussionId === id}
-          disabled={props.replyingDiscussionId === id}
+          disabled={
+            props.replyingDiscussionId === id || props.draftReview?.saving
+          }
           onClick={() => props.onResolveDiscussion(id, !model.resolved)}
         />
       );
@@ -190,6 +198,11 @@ export const DiscussionThread = withPropsViewModel(
                         note={note()}
                         discussionId={id}
                         showAvatar={false}
+                        onStartReply={
+                          singleReply() && !model.startingThread
+                            ? model.startThread
+                            : undefined
+                        }
                       />
                     )}
                     {props.discussion.notes.length > 1 && (
@@ -230,6 +243,8 @@ export const DiscussionThread = withPropsViewModel(
                         >
                           {(reply) => (
                             <DiscussionReply
+                              discussionId={id}
+                              draftReview={props.draftReview}
                               projectId={noteProps.markdownScope.projectId}
                               isSubmitting={props.replyingDiscussionId === id}
                               submitBlocked={
@@ -242,6 +257,9 @@ export const DiscussionThread = withPropsViewModel(
                                   : null
                               }
                               onSubmit={(body) => reply(id, body)}
+                              onClose={
+                                singleReply() ? model.closeReply : undefined
+                              }
                               onClearError={() => {
                                 if (props.replyErrorDiscussionId === id)
                                   props.onClearReplyError();

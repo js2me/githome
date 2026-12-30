@@ -1,3 +1,5 @@
+import { structuredPatch } from 'diff';
+import { restoreEndings } from '@/shared/lib/diff/restore-endings';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { FileEdit, Snapshot } from './repository';
 
@@ -79,7 +81,7 @@ export function fileAction(
     case 'chmod':
       return {
         action: 'chmod',
-        file_path: previousPath,
+        ...revision,
         execute_filemode: !snapshot.execute_filemode,
       };
     case 'replace':
@@ -87,12 +89,28 @@ export function fileAction(
     case 'edit': {
       const initial = decodeContent(snapshot.content);
       if (initial === null) throw new LocalizedError('files.binary');
-      const normalized =
-        initial.includes('\r\n') &&
-        !initial.replaceAll('\r\n', '').includes('\n')
-          ? content.replace(/\r?\n/g, '\r\n')
-          : content;
-      return { action: 'update', ...revision, content: normalized };
+      return {
+        action: 'update',
+        ...revision,
+        content: restoreEndings(initial, content),
+      };
     }
   }
+}
+
+export function changedLines(previous: string, next: string) {
+  if (previous.length + next.length > 2_000_000) return undefined;
+  const result = structuredPatch('', '', previous, next, undefined, undefined, {
+    context: 3,
+    timeout: 180,
+  });
+  if (
+    !result ||
+    result.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0) > 10_000
+  )
+    return undefined;
+  return result.hunks.flatMap((hunk) => [
+    `@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`,
+    ...hunk.lines,
+  ]);
 }

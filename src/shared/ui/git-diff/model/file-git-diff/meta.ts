@@ -149,6 +149,9 @@ export class FileGitDiffMeta {
       !change.too_large &&
       !change.generated_file &&
       !change.diff?.trim() &&
+      (change.new_file ||
+        change.deleted_file ||
+        !!this.file.parent.payload.baseRef) &&
       this.canExpand
     );
   }

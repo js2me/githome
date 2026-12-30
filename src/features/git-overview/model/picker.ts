@@ -4,12 +4,14 @@ import {
   observableRef,
   runInAction,
 } from '@xmob/core';
+import { createRef } from 'yummies/mobx';
 import { localError, unwrapLocal } from '@/features/local-copies/model/context';
 import { localCopiesApi } from '@/shared/lib/local-copies/platform';
 import { type Match, matchCopies } from './discovery';
 import type { GitOverviewVM } from './vm';
 
 export class CopyPicker {
+  readonly dialog = createRef<HTMLDialogElement>();
   private readonly api = localCopiesApi();
   @observableRef accessor matches: Match[] = [];
   @observable accessor busy = false;
@@ -51,6 +53,8 @@ export class CopyPicker {
         for (const match of matches)
           if (match.project) this.checked.add(match.id);
       });
+      if (matches.length && !this.overview.abortSignal.aborted)
+        this.dialog.current?.showModal();
     } catch (error) {
       runInAction(() => {
         this.error = localError(error);
@@ -90,6 +94,8 @@ export class CopyPicker {
         });
       }
       this.reset();
+      this.dialog.current?.close();
+      this.overview.setFilter('', 'all');
     } catch (error) {
       runInAction(() => {
         this.error = localError(error);

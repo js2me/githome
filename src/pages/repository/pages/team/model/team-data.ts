@@ -1,6 +1,17 @@
-import type { GitLabProjectDC } from '@/shared/api/gitlab/data-contracts';
-import { getCurrentUserId } from '@/shared/api/gitlab/endpoints/get-current-user';
+import { fetchGitlabJson, GitLabApiError } from '@/shared/api/gitlab/client';
 import type {
+  GitLabGroupDC,
+  GitLabProjectDC,
+} from '@/shared/api/gitlab/data-contracts';
+import { getCurrentUserId } from '@/shared/api/gitlab/endpoints/get-current-user';
+import {
+  listAccessRequests,
+  projectAccess,
+  type RequestTarget,
+  requestTarget,
+} from '@/shared/api/gitlab/endpoints/members/access-requests';
+import type {
+  AccessRequest,
   GroupMembership,
   ProjectInvitation,
   ProjectMember,
@@ -9,8 +20,9 @@ import { getGroupMemberships } from '@/shared/api/gitlab/endpoints/members/group
 import {
   getInvitations,
   getMembers,
+  resourcePath,
 } from '@/shared/api/gitlab/endpoints/members/members';
-import { fetchCachedProject } from '@/shared/api/gitlab/queries/projects/cache';
+import { getProject } from '@/shared/api/gitlab/endpoints/projects/get-project';
 import type { TeamScope } from './team';
 
 type Result<T> = { data: T; error?: never } | { data?: never; error: unknown };
@@ -21,8 +33,39 @@ export type TeamData = {
   direct: Result<ProjectMember[]>;
   effective: Result<ProjectMember[]>;
   invitations: Result<ProjectInvitation[]>;
+  requests?: Result<{ target: RequestTarget; items: AccessRequest[] }>;
   groupMemberships: GroupMembership[];
 };
+
+async function loadRequests(
+  scope: TeamScope,
+  resource: GitLabProjectDC | GitLabGroupDC | undefined,
+  access: number,
+  signal: AbortSignal,
+  refreshGroup = false,
+): Promise<TeamData['requests']> {
+  if (!access || signal.aborted) return;
+  try {
+    const current = refreshGroup
+      ? await fetchGitlabJson<GitLabGroupDC>(
+          scope.connection,
+          resourcePath(scope),
+          { signal, cache: 'no-store', query: { with_projects: false } },
+        )
+      : resource;
+    const target = requestTarget(current, access);
+    if (!target || resourcePath(scope) !== resourcePath(target.scope)) return;
+    const items = await listAccessRequests(scope.connection, scope, signal);
+    return { data: { target, items } };
+  } catch (error) {
+    if (
+      error instanceof GitLabApiError &&
+      [401, 403, 404].includes(error.status)
+    )
+      return;
+    return { error };
+  }
+}
 
 const resultOf = async <T>(request: Promise<T>): Promise<Result<T>> => {
   try {
@@ -35,6 +78,7 @@ const resultOf = async <T>(request: Promise<T>): Promise<Result<T>> => {
 export async function loadTeam(
   scope: TeamScope,
   signal: AbortSignal,
+  refresh = false,
 ): Promise<TeamData> {
   const { connection } = scope;
   const direct = resultOf(getMembers(connection, scope, true, signal));
@@ -49,29 +93,30 @@ export async function loadTeam(
       effectiveResult.data?.find((member) => member.id === user.data)
         ?.access_level ?? 0;
     // Only group owners can grant group membership.
-    const access = level >= 50 ? level : 0;
-    const invitations =
+    const access = requestTarget(scope.group, level)?.access ?? 0;
+    const [invitations, requests] = await Promise.all([
       access && !signal.aborted
-        ? await resultOf(getInvitations(connection, scope, signal))
-        : { data: [] };
+        ? resultOf(getInvitations(connection, scope, signal))
+        : { data: [] },
+      loadRequests(scope, scope.group, access, signal, refresh),
+    ]);
     return {
       userError: user.error,
       access,
       direct: directResult,
       effective: effectiveResult,
       invitations,
+      requests,
       groupMemberships: [],
     };
   }
   const { projectId } = scope;
+  // Saved project details may retain a higher role after a demotion.
   const project = await resultOf(
-    fetchCachedProject(connection, projectId, signal),
+    getProject(connection, projectId, signal, 'no-store'),
   );
-  const permissions = project.data?.permissions;
-  const access = Math.max(
-    permissions?.project_access?.access_level ?? 0,
-    permissions?.group_access?.access_level ?? 0,
-  );
+  const access =
+    requestTarget(project.data, projectAccess(project.data))?.access ?? 0;
   const invitations =
     access >= 40 && !signal.aborted
       ? resultOf(getInvitations(connection, scope, signal))
@@ -81,14 +126,26 @@ export async function loadTeam(
     path && !signal.aborted && project.data?.namespace?.kind !== 'user'
       ? getGroupMemberships(connection, path, signal).catch(() => [])
       : Promise.resolve([]);
-  const [directResult, effectiveResult, invitationsResult, groupMemberships] =
-    await Promise.all([direct, effective, invitations, groups]);
+  const [
+    directResult,
+    effectiveResult,
+    invitationsResult,
+    groupMemberships,
+    requests,
+  ] = await Promise.all([
+    direct,
+    effective,
+    invitations,
+    groups,
+    loadRequests(scope, project.data, access, signal),
+  ]);
   return {
     project,
     access,
     direct: directResult,
     effective: effectiveResult,
     invitations: invitationsResult,
+    requests,
     groupMemberships,
   };
 }

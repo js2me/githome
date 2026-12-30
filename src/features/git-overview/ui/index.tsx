@@ -1,161 +1,106 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { For, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
-import { CopyButton } from '@/shared/ui/copy-button/ui';
-import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
+import { Folders, Plus, Xmark } from '@/shared/lib/solid/icons';
 import { GitOverviewVM } from '../model/vm';
-import { CheckoutRow } from './components/checkout-row';
+import { ComparisonDialog } from './components/comparison/dialog';
 import { CopyPicker } from './components/copy-picker';
+import { GitHeader } from './components/header';
+import { CheckoutDetails } from './components/inspector/details';
+import { GitReview } from './components/review';
+import { CheckoutTable } from './components/table';
+import './overview.css';
+import './inspector.css';
 
-const control =
-  'glass-control rounded-md px-3 py-1.5 text-xs disabled:opacity-50';
-export const GitOverview = withViewModel(
-  GitOverviewVM,
-  ({ model }) =>
-    model.available && (
-      <>
+export const GitOverview = withViewModel(GitOverviewVM, ({ model }) => (
+  <section class="git-screen" aria-label={t('sync.title')}>
+    <GitHeader />
+    {(model.error || model.result || model.selectionCleared) && (
+      <div class="flex items-center gap-3 rounded-lg bg-canvas-subtle px-3 py-1">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+          {model.result && (
+            <span class="text-brand-ink" role="status">
+              {model.result}
+            </span>
+          )}
+          {model.error && (
+            <span class="gh-error" role="alert">
+              {model.error}
+            </span>
+          )}
+          {model.selectionCleared && (
+            <span role="status">{t('sync.selectionCleared')}</span>
+          )}
+        </div>
         <button
+          class="gh-btn gh-btn-icon gh-btn-quiet gh-btn-sm ml-auto"
           type="button"
-          class="glass-control rounded-md px-2 py-1.5 text-xs"
-          onClick={model.open}
+          aria-label={t('common.close')}
+          onClick={() => {
+            model.error = '';
+            model.result = '';
+            model.selectionCleared = false;
+          }}
         >
-          {t('sync.title')}
+          <Xmark aria-hidden="true" />
         </button>
-        <GlassDialog
-          ref={model.dialog}
-          onClose={model.close}
-          className="max-h-[90dvh] w-[min(960px,95vw)] overflow-y-auto p-5"
-          aria-label={t('sync.title')}
-        >
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="font-semibold text-lg">
-              {t('sync.title')} · {model.rows.length}
-            </h2>
-            {model.picker.available && (
-              <button
-                type="button"
-                class={control}
-                disabled={model.busy || model.picker.busy}
-                onClick={model.picker.pick}
-              >
-                {t('sync.pick')}
-              </button>
-            )}
-            <button type="button" class={control} onClick={model.close}>
-              {t('common.close')}
-            </button>
-          </div>
-          <p class="my-2 text-fg-muted text-xs">{t('sync.hint')}</p>
-          <CopyPicker />
-          <fieldset
-            disabled={model.picker.busy || !!model.picker.matches.length}
-            class="min-w-0"
+      </div>
+    )}
+    {model.picker.error && !model.picker.matches.length && (
+      <p class="gh-error" role="alert">
+        {model.picker.error}
+      </p>
+    )}
+    <Show
+      when={!model.restoring && model.rows.length}
+      fallback={
+        <div class="git-empty">
+          <Folders aria-hidden="true" className="size-9 text-fg-muted" />
+          <Show
+            when={model.available}
+            fallback={
+              <>
+                <p>{t('sync.desktop')}</p>
+                <button
+                  type="button"
+                  class="gh-btn"
+                  onClick={() => model.globals.navigation.tabState.openHome()}
+                >
+                  {t('workbench.home')}
+                </button>
+              </>
+            }
           >
-            <div class="flex flex-wrap items-center gap-2 py-2 text-xs">
-              <input
-                type="search"
-                class="glass-input min-w-0 flex-1 rounded-md px-2 py-1.5"
-                value={model.filter}
-                placeholder={t('sync.search')}
-                aria-label={t('sync.search')}
-                onInput={(event) => {
-                  model.filter = event.currentTarget.value;
-                }}
-              />
-              <label class="flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  checked={model.incomingOnly}
-                  onChange={(event) => {
-                    model.incomingOnly = event.currentTarget.checked;
-                  }}
-                />
-                {t('sync.incoming')}
-              </label>
-              <button
-                type="button"
-                class={control}
-                disabled={model.busy}
-                onClick={() => void model.run()}
-              >
-                {t('sync.scan')}
-              </button>
-              <button
-                type="button"
-                class={control}
-                disabled={model.busy || !model.visible.length}
-                onClick={() =>
-                  void model.run(
-                    model.chosen.length ? model.chosen : model.visible,
-                  )
-                }
-              >
-                {t('sync.fetch')} ·{' '}
-                {model.chosen.length || model.visible.length}
-              </button>
-              {!model.busy && model.updatable.length > 1 && (
+            <Show
+              when={!model.busy && !model.picker.busy && !model.restoring}
+              fallback={<p role="status">{t('common.loading')}</p>}
+            >
+              <h2>{t('localCopies.empty')}</h2>
+              <p>{t('sync.empty')}</p>
+              {model.picker.available && (
                 <button
                   type="button"
-                  class={control}
-                  onClick={model.reviewBatch}
+                  class="gh-btn gh-btn-primary"
+                  onClick={model.picker.pick}
                 >
-                  {t('sync.pull')} · {model.updatable.length}
+                  <Plus aria-hidden="true" />
+                  {t('sync.pick')}
                 </button>
               )}
-              {!model.busy && model.visible.length > 0 && (
-                <CopyButton
-                  className={`${control} inline-flex items-center gap-1`}
-                  value={model.context}
-                  label={
-                    t('sync.copy') +
-                    ' · ' +
-                    (model.chosen.length || model.visible.length)
-                  }
-                />
-              )}
-            </div>
-            <Show when={model.batch.length > 0}>
-              <section class="my-2 rounded-md border border-[var(--glass-border)] p-3 text-xs">
-                <strong>
-                  {t('sync.pull')} · {model.batch.length}?
-                </strong>
-                <ul class="my-2 max-h-48 overflow-y-auto font-mono">
-                  <For each={model.batch}>
-                    {(row) => (
-                      <li class="break-all">
-                        {row.entry.path} · {row.snapshot?.checkout.branch} →{' '}
-                        {row.snapshot?.upstream?.sha.slice(0, 10)}
-                      </li>
-                    )}
-                  </For>
-                </ul>
-                <button
-                  type="button"
-                  class={control}
-                  onClick={model.clearBatch}
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  class={control}
-                  onClick={() => void model.run(model.batch, 'pull')}
-                >
-                  {t('sync.confirm')}
-                </button>
-              </section>
             </Show>
-            {model.busy && <p role="status">{t('common.loading')}</p>}
-            {model.error && <p role="alert">{model.error}</p>}
-            {!model.busy && !model.rows.length && !model.error && (
-              <p class="py-5 text-sm">{t('sync.empty')}</p>
-            )}
-            {!model.busy && !!model.rows.length && !model.visible.length && (
-              <p class="py-5 text-sm">{t('workbench.noMatchingProjects')}</p>
-            )}
-            <For each={model.visible}>{(row) => <CheckoutRow row={row} />}</For>
-          </fieldset>
-        </GlassDialog>
-      </>
-    ),
-);
+          </Show>
+        </div>
+      }
+    >
+      <div class="git-workspace">
+        <CheckoutTable />
+        <CheckoutDetails />
+      </div>
+    </Show>
+    <CopyPicker />
+    <GitReview />
+    <Show when={!!model.comparison.request}>
+      <ComparisonDialog />
+    </Show>
+  </section>
+));

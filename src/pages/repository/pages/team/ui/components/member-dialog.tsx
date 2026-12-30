@@ -14,97 +14,113 @@ export const MemberDialog = withPropsViewModel(MemberDialogVM, (props) => {
       ref={model.bindDialog}
       closeOnBackdrop={false}
       aria-labelledby={titleId}
-      className="max-h-[90dvh] w-[min(30rem,calc(100%-2rem))] overflow-y-auto p-5"
+      className="gh-dialog w-[30rem] open:flex open:flex-col"
       onCancel={(event) => {
         event.preventDefault();
         if (!model.pending) props.onClose();
       }}
     >
-      <h2 id={titleId} class="mb-4 font-semibold text-lg">
-        {title()}
-      </h2>
+      <header class="gh-dialog-head">
+        <h2 id={titleId} class="gh-dialog-title">
+          {title()}
+        </h2>
+      </header>
       <form
-        class="grid gap-4 text-sm"
+        class="flex min-h-0 flex-col text-sm"
         onSubmit={(event) => {
           event.preventDefault();
           void model.submit();
         }}
       >
-        {model.removal && model.entry ? (
-          <>
-            <p>
-              {t(
-                model.invitation ? 'team.confirmRevoke' : 'team.confirmRemove',
-                {
-                  name: entryName(model.entry),
-                },
+        <div class="gh-dialog-body wrap-anywhere grid min-h-0 gap-4 overflow-y-auto">
+          {model.removal && model.entry ? (
+            <>
+              <p>
+                {t(
+                  model.invitation
+                    ? 'team.confirmRevoke'
+                    : 'team.confirmRemove',
+                  {
+                    name: entryName(model.entry),
+                  },
+                )}
+              </p>
+              {!model.invitation && 'projectId' in props.scope && (
+                <label class="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={model.unassign}
+                    disabled={model.pending}
+                    onChange={(event) =>
+                      model.setUnassign(event.currentTarget.checked)
+                    }
+                  />
+                  {t('team.unassign')}
+                </label>
               )}
-            </p>
-            {!model.invitation && 'projectId' in props.scope && (
-              <label class="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  checked={model.unassign}
+            </>
+          ) : (
+            <>
+              {!model.entry ? (
+                <MemberPicker
+                  group={'groupId' in props.scope}
+                  connection={props.scope.connection}
+                  excluded={props.excluded}
                   disabled={model.pending}
+                  onChange={model.setTarget}
+                />
+              ) : (
+                <p class="font-medium">{entryName(model.entry)}</p>
+              )}
+              <label class="gh-field">
+                {t('team.role')}
+                <select
+                  value={model.role}
+                  disabled={model.pending}
+                  class="gh-input"
                   onChange={(event) =>
-                    model.setUnassign(event.currentTarget.checked)
+                    model.setRole(Number(event.currentTarget.value))
+                  }
+                >
+                  <For each={model.roles}>
+                    {(level) => (
+                      <option value={level}>
+                        {roleName(level)}
+                        {level === 5 && ' · Premium / Ultimate'}
+                      </option>
+                    )}
+                  </For>
+                </select>
+              </label>
+              {model.role === 50 && (
+                <p role="status" class="gh-hint text-[var(--color-danger-fg)]">
+                  {t('team.ownerAccess')}
+                </p>
+              )}
+              <label class="gh-field">
+                {t('team.expiration')}
+                <input
+                  class="gh-input"
+                  type="date"
+                  value={model.expiration}
+                  disabled={model.pending}
+                  onInput={(event) =>
+                    model.setExpiration(event.currentTarget.value)
                   }
                 />
-                {t('team.unassign')}
               </label>
-            )}
-          </>
-        ) : (
-          <>
-            {!model.entry ? (
-              <MemberPicker
-                group={'groupId' in props.scope}
-                connection={props.scope.connection}
-                excluded={props.excluded}
-                disabled={model.pending}
-                onChange={model.setTarget}
-              />
-            ) : (
-              <p class="font-medium">{entryName(model.entry)}</p>
-            )}
-            <label class="grid gap-1.5">
-              {t('team.role')}
-              <select
-                value={model.role}
-                disabled={model.pending}
-                class="glass-input rounded-lg px-3 py-2"
-                onChange={(event) =>
-                  model.setRole(Number(event.currentTarget.value))
-                }
-              >
-                <For each={model.roles}>
-                  {(level) => <option value={level}>{roleName(level)}</option>}
-                </For>
-              </select>
-            </label>
-            <label class="grid gap-1.5">
-              {t('team.expiration')}
-              <input
-                class="glass-input rounded-lg px-3 py-2"
-                type="date"
-                value={model.expiration}
-                disabled={model.pending}
-                onInput={(event) =>
-                  model.setExpiration(event.currentTarget.value)
-                }
-              />
-            </label>
-          </>
-        )}
-        {model.error != null && (
-          <p role="alert" class="break-words text-red-600 dark:text-red-400">
-            {errorMessage(model.error)}
-          </p>
-        )}
-        <div class="flex flex-wrap justify-end gap-2">
+            </>
+          )}
+          {model.error != null && (
+            <p role="alert" class="gh-error">
+              {errorMessage(model.error)}
+            </p>
+          )}
+        </div>
+        <footer class="gh-dialog-foot">
           <button
             type="button"
-            class="glass-control rounded-lg px-3 py-2"
+            class="gh-btn"
             disabled={model.pending}
             onClick={props.onClose}
           >
@@ -113,9 +129,7 @@ export const MemberDialog = withPropsViewModel(MemberDialogVM, (props) => {
           <button
             type="submit"
             class={
-              model.removal
-                ? 'cursor-pointer rounded-lg bg-red-700 px-3 py-2 font-medium text-white hover:bg-red-800 disabled:opacity-50'
-                : 'glass-primary rounded-lg px-3 py-2 font-medium'
+              model.removal ? 'gh-btn gh-btn-danger' : 'gh-btn gh-btn-primary'
             }
             disabled={model.pending || (!model.entry && !model.target)}
           >
@@ -125,7 +139,7 @@ export const MemberDialog = withPropsViewModel(MemberDialogVM, (props) => {
                 ? t('common.save')
                 : title()}
           </button>
-        </div>
+        </footer>
       </form>
     </GlassDialog>
   );

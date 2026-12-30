@@ -1,7 +1,19 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
+import { ManageMergeRequest } from '@/features/manage-merge-request/ui';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
-import { ArrowLeft } from '@/shared/lib/solid/icons';
+import {
+  ArrowLeft,
+  ArrowUpToLine,
+  BranchesDown,
+  CodeFork,
+  CodePullRequest,
+  File,
+  Folder,
+  Layers,
+  Plus,
+} from '@/shared/lib/solid/icons';
 import { Link } from '@/shared/ui/route-link/ui';
 import { Select } from '@/shared/ui/select/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
@@ -18,6 +30,7 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
     model.branchesQuery.data?.length === 0 &&
     !model.branchesStatus &&
     !model.ref;
+  const ops = model.operations;
   return (
     <section
       class="repository-files"
@@ -25,55 +38,127 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
       aria-label={t('common.files')}
       data-reading={Boolean(model.selectedFilePath && !model.isBrowsingFiles)}
     >
-      <div class="repository-files-toolbar mb-4 flex flex-wrap items-center gap-3">
+      <div class="repository-files-toolbar mb-3 flex flex-wrap items-center gap-2">
         {model.mergeRequestHref && (
-          <Link
-            className="glass-control inline-flex h-8 items-center gap-2 rounded-lg px-2.5 font-semibold text-xs"
-            href={model.mergeRequestHref}
-          >
+          <Link className="gh-btn gh-btn-quiet" href={model.mergeRequestHref}>
             <ArrowLeft className="size-4" aria-hidden="true" />
             {t('files.backToMergeRequest')}
           </Link>
         )}
-        <BranchPicker />
-        <CommitPicker />
-        {model.connection && (
+        {!empty() && (
           <>
-            <button
-              type="button"
-              class="glass-control min-h-8 rounded-lg px-3 py-1.5 font-semibold text-xs"
-              onClick={() => model.operations.open('branches')}
-            >
-              {t('files.manage')}
-            </button>
-            {!!model.operations.queue?.actions.length && (
+            <BranchPicker />
+            <CommitPicker />
+            {model.connection && (
               <button
+                class="gh-btn gh-btn-quiet repository-manage-branches"
                 type="button"
-                class="glass-control min-h-8 rounded-lg px-3 py-1.5 font-semibold text-fg-link text-xs"
-                onClick={() => model.operations.open('queue')}
+                title={t('files.manage')}
+                aria-label={t('files.manage')}
+                onClick={() => ops.open('branches')}
               >
-                {t('files.queue')} ({model.operations.queue?.actions.length})
+                <BranchesDown aria-hidden="true" />
+                <span>{t('files.branches')}</span>
+                {!!model.branchOptions.length && (
+                  <span class="repository-count">
+                    {model.branchOptions.length}
+                  </span>
+                )}
               </button>
             )}
-            <Select
-              menuLabel={t('files.new')}
-              options={[
-                ...(model.ref ? ['newBranch' as const] : []),
-                ...(model.operations.canWrite || empty()
-                  ? (['create', 'upload', 'directory'] as const)
-                  : []),
-              ].map((mode) => ({
-                id: mode,
-                label: t(`files.${mode}`),
-                onSelect: () => model.operations.open(mode),
-              }))}
-              disabled={!model.ref && !empty()}
-            />
           </>
+        )}
+        {model.connection && (
+          <div class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+            {!!ops.queue?.actions.length && (
+              <button
+                type="button"
+                class="gh-btn repository-open-queue"
+                onClick={() => ops.open('queue')}
+                title={t('files.queue')}
+                aria-label={`${t('files.queue')} (${ops.queue?.actions.length})`}
+              >
+                <Layers aria-hidden="true" />
+                <span>{t('files.queue')}</span>
+                <span class="repository-count">
+                  {ops.queue?.actions.length}
+                </span>
+              </button>
+            )}
+            {ops.writableProject && (
+              <Select
+                className="repository-create"
+                triggerClassName="gh-btn gh-btn-primary"
+                menuLabel={t('files.new')}
+                menuIcon={<Plus />}
+                options={[
+                  ...(ops.canWrite || empty()
+                    ? [
+                        {
+                          id: 'create',
+                          icon: <File />,
+                          label: t('files.create'),
+                          onSelect: () => ops.open('create'),
+                        },
+                        {
+                          id: 'directory',
+                          icon: <Folder />,
+                          label: t('files.directory'),
+                          onSelect: () => ops.open('directory'),
+                        },
+                        {
+                          id: 'upload',
+                          icon: <ArrowUpToLine />,
+                          label: t('files.upload'),
+                          onSelect: () => ops.open('upload'),
+                        },
+                      ]
+                    : []),
+                  ...(model.ref
+                    ? [
+                        {
+                          id: 'newBranch',
+                          icon: <CodeFork />,
+                          label: t('files.newBranch'),
+                          separatorBefore: ops.canWrite,
+                          onSelect: () => ops.open('newBranch'),
+                        },
+                      ]
+                    : []),
+                  ...(ops.currentRequestSource
+                    ? [
+                        {
+                          id: 'newMergeRequest',
+                          icon: <CodePullRequest />,
+                          label: t('mrManage.create'),
+                          onSelect: () =>
+                            ops.composeRequest(ops.currentRequestSource),
+                        },
+                      ]
+                    : []),
+                ]}
+                disabled={!model.ref && !empty()}
+              />
+            )}
+            {!!model.project && !ops.writableProject && (
+              <span class="gh-hint">{t('files.readOnly')}</span>
+            )}
+          </div>
         )}
       </div>
 
       <RemoteDialog />
+      <Show when={model.connection && model.project && ops.requestSource} keyed>
+        {(source) => (
+          <ManageMergeRequest
+            action="create"
+            initialSourceBranch={source}
+            connection={model.connection!}
+            project={model.project!}
+            onClose={() => ops.composeRequest(null)}
+          />
+        )}
+      </Show>
       {model.ref ? (
         <div class="flex min-w-0 flex-col gap-4 lg:flex-row">
           <FileTree
@@ -88,7 +173,7 @@ export const FilesPage = withPropsViewModel(FilesPageVM, ({ model }) => {
       ) : (
         <StatusMessage error={model.repositoryStatus?.error}>
           {empty()
-            ? t('files.empty')
+            ? t(ops.writableProject ? 'files.empty' : 'files.emptyReadOnly')
             : (model.repositoryStatus?.message ??
               (model.project || model.projectPath
                 ? t('files.loadingBranch')

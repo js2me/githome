@@ -1,3 +1,7 @@
+import {
+  mergeRequestFilterQuery,
+  readMergeRequestFilters,
+} from '../merge-request-filters';
 import { parseWebUrl } from './gitlab-url';
 
 export function parseMergeRequestLocation(input: string) {
@@ -28,9 +32,36 @@ export function parseMergeRequestsLocation(input: string) {
   );
   if (!match) return;
 
-  const state = url.searchParams.get('state');
-  const username = (key: string) =>
-    url.searchParams.get(key) ?? url.searchParams.get(`${key}[]`);
+  const params = url.searchParams;
+  const state = params.get('state');
+  const username = (key: string) => params.get(key) ?? params.get(`${key}[]`);
+  const wip = params.get('wip');
+  const sort = params.get('sort');
+  const combined = sort?.match(/^(.+)_(asc|desc)$/);
+  const field = combined?.[1];
+  const filters = mergeRequestFilterQuery(
+    readMergeRequestFilters({
+      assignee: username('assignee_username'),
+      reviewer: username('reviewer_username'),
+      source_branch: params.get('source_branch'),
+      target_branch: params.get('target_branch'),
+      milestone: params.get('milestone_title') ?? params.get('milestone'),
+      labels: [
+        ...params.getAll('label_name[]'),
+        ...params.getAll('labels'),
+        ...params.getAll('labels[]'),
+      ].join(','),
+      draft:
+        params.get('draft') ??
+        (wip === 'yes' ? 'true' : wip === 'no' ? 'false' : null),
+      order_by:
+        params.get('order_by') ??
+        (field && ['created', 'updated', 'merged'].includes(field)
+          ? `${field}_at`
+          : field),
+      sort: combined?.[2] ?? sort,
+    }),
+  );
   return {
     origin: url.origin,
     path: `/${match[1]}`,
@@ -43,6 +74,6 @@ export function parseMergeRequestsLocation(input: string) {
         : null,
     search: url.searchParams.get('search'),
     author: username('author_username'),
-    assignee: username('assignee_username'),
+    filters,
   };
 }

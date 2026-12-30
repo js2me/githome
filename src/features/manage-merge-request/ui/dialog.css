@@ -1,37 +1,348 @@
-.mr-management {
-  width: min(40rem, 94vw);
-  max-height: 92dvh;
-  padding: 0;
+dialog.mr-management {
+  width: 29rem;
+  overflow: hidden;
   font-size: 0.875rem;
 }
+
+dialog.mr-management.mr-wide {
+  width: 55rem;
+}
+
 .mr-management form {
   display: flex;
   flex-direction: column;
-  max-height: 91dvh;
+  max-height: min(90dvh - 2px, 100dvh - var(--app-safe-top) - var(--app-safe-bottom) - 26px);
 }
-.mr-management label {
+
+.mr-management .gh-dialog-head {
+  align-items: start;
+}
+
+.mr-management .gh-dialog-foot .gh-btn {
+  white-space: normal;
+}
+
+.mr-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mr-feedback {
+  max-height: 18dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 0 var(--gh-inset) 12px;
+}
+
+.mr-content,
+.mr-composer,
+.mr-direction {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+
+.mr-composer {
+  grid-template-columns: minmax(0, 1fr) 15.5rem;
+  gap: var(--gh-inset);
+}
+
+.mr-composer:not(:has(.mr-meta)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mr-direction {
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.mr-arrow {
+  width: 16px;
+  height: 16px;
+  margin-bottom: 10px;
+  color: var(--glass-accent);
+}
+
+.mr-branch-icon {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--color-fg-muted);
+}
+
+.mr-branch {
+  padding-inline: 32px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+
+.mr-branch[readonly] {
+  background: var(--color-canvas-subtle);
+  color: var(--color-fg-muted);
+}
+
+.mr-branch::placeholder {
+  font-family: var(--font-sans);
+}
+
+.mr-filter {
+  padding-inline-start: 30px;
+}
+
+.mr-template {
+  min-width: 0;
+  max-width: 11rem;
+}
+
+.mr-template svg {
+  flex: none;
+}
+
+@media (max-width: 31rem) {
+  .mr-template {
+    max-width: 8rem;
+  }
+
+  .mr-show-preview span {
+    display: none;
+  }
+}
+
+.mr-description,
+.mr-preview {
+  background: var(--color-canvas-default);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+}
+
+.mr-description:focus-within {
+  border-color: var(--color-brand);
+  outline: 2px solid var(--color-brand-focus-shadow);
+}
+
+.mr-description textarea {
+  display: block;
+}
+
+.mr-preview {
+  min-height: 10rem;
+  max-height: 17rem;
+  padding: 12px;
+  overflow: auto;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.mr-settings {
+  min-width: 0;
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: 10px;
+  font-size: 13px;
+}
+
+.mr-settings summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.mr-settings summary::-webkit-details-marker {
+  display: none;
+}
+.mr-settings summary:is(:hover,:focus-visible) {
+  color: var(--glass-accent);
+}
+.mr-settings summary svg,
+.mr-meta-label svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-fg-muted);
+}
+.mr-settings[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+
+.mr-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 400;
+}
+.mr-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--glass-accent);
+  flex: none;
+}
+
+.mr-meta {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 8px;
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--color-border-subtle);
+}
+
+.mr-meta-trigger {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 7px;
+  padding: 8px;
+  text-align: start;
+  cursor: pointer;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.mr-meta-trigger[aria-expanded="true"],
+.mr-meta-trigger:enabled:hover {
+  background: var(--color-canvas-subtle);
+}
+.mr-meta-trigger:disabled {
+  cursor: default;
+}
+.mr-meta-label,
+.mr-meta-values {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mr-meta-label {
+  font-weight: 500;
+}
+.mr-meta-label span svg {
+  width: 14px;
+  height: 14px;
+}
+.mr-meta-values {
+  flex-wrap: wrap;
+  padding-inline-start: 24px;
+  gap: 6px 10px;
+}
+
+.mr-choices {
+  --popup-max-height: min(21rem, 50dvh);
+  width: 20rem;
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  gap: 0.375rem;
+  font-size: 13px;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 10px;
+  color: var(--color-fg-default);
+  font-weight: 400;
 }
-.mr-management label:has(input[type="checkbox"]) {
-  flex-direction: row;
+
+.mr-choice {
+  display: flex;
   align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: 6px;
 }
-.mr-management :is(input:not([type="checkbox"]),textarea,select) {
-  padding: 0.5rem;
-  border-radius: 0.5rem;
-  background: var(--glass-control);
-  border: 1px solid var(--glass-border);
-  width: 100%;
-  font: inherit;
+.mr-choice.is-active {
+  background-color: var(--glass-selected);
 }
-.mr-management button:not(:disabled) {
-  cursor:pointer;
+
+.mr-time {
+  display: flex;
+  gap: 12px 24px;
+  flex-wrap: wrap;
 }
+.mr-time dt {
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+.mr-time dd {
+  font-weight: 500;
+}
+
 .mr-management textarea[name="resolved"] {
-  font: 0.8rem/1.5 monospace;
+  font: 0.8rem/1.5 var(--font-mono);
   white-space: pre;
   tab-size: 2;
+}
+
+@media (max-width: 49rem) {
+  .mr-composer {
+    grid-template-columns: minmax(0,1fr);
+    gap: 10px;
+  }
+  .mr-meta {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    padding-inline-start: 0;
+    padding-top: 8px;
+    border-inline-start: 0;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+  .mr-meta-trigger {
+    padding: 6px 2px;
+  }
+  .mr-meta-label {
+    gap: 5px;
+  }
+  .mr-meta-values {
+    padding-inline-start: 21px;
+  }
+  .mr-meta .gh-error {
+    grid-column: 1/-1;
+  }
+}
+
+@media (max-width: 31rem) {
+  .mr-direction {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .mr-arrow {
+    display: none;
+  }
+  .mr-content {
+    gap: 12px;
+  }
+  .mr-description textarea {
+    height: 6.5rem;
+  }
+  .mr-management .gh-dialog-foot {
+    gap: 6px;
+    padding-block: 10px;
+  }
+}
+
+@media (pointer: coarse) {
+  .mr-choice,
+  .mr-settings summary {
+    min-height: 40px;
+  }
+  .mr-branch,
+  .mr-description textarea {
+    font-size: 16px;
+  }
+  .mr-check {
+    min-height: 28px;
+  }
+}
+
+@media (max-width: 22rem) {
+  .mr-description [data-comment-editor-toolbar] {
+    gap:0;
+    padding-inline: 4px;
+  }
 }

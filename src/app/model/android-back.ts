@@ -4,6 +4,14 @@ import { accountQuery } from '@/shared/lib/navigation/account-location';
 import { requestAppBack } from '@/shared/lib/navigation/app-back';
 import type { AppWorkspace } from './app-workspace';
 
+export function requestDialogClose(dialog: HTMLDialogElement) {
+  if (typeof dialog.requestClose === 'function') {
+    dialog.requestClose();
+  } else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) {
+    dialog.close();
+  }
+}
+
 export function connectAndroidBack(workspace: AppWorkspace) {
   if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android')
     return;
@@ -13,7 +21,7 @@ export function connectAndroidBack(workspace: AppWorkspace) {
       [...document.querySelectorAll<HTMLDialogElement>(selector)].at(-1);
     const dialog = lastDialog('dialog:modal') ?? lastDialog('dialog[open]');
     if (dialog) {
-      dialog.close();
+      requestDialogClose(dialog);
       return;
     }
 

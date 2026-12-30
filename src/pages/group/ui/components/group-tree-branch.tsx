@@ -1,6 +1,7 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { createUniqueId } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { ResourceState } from '@/features/resource-management/ui/components/resource-state';
 import { visibleProject } from '@/shared/lib/gitlab/projects/visibility';
 import { t } from '@/shared/lib/i18n';
 import { ChevronRight, Folder, FolderOpen } from '@/shared/lib/solid/icons';
@@ -48,6 +49,7 @@ export const GroupTreeBranch = withPropsViewModel(
                 aria-hidden="true"
               />
               <span class="truncate">{model.payload.group.name}</span>
+              <ResourceState resource={model.payload.group} />
             </Link>
           </div>
           <GroupTreeDetails item={model.payload.group} />

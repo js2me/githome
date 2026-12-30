@@ -6,6 +6,7 @@ import { isTransportError } from '@/shared/lib/query/transport-error';
 import type { GitLabProjectDC } from '../../data-contracts';
 import { getProject } from '../../endpoints/projects/get-project';
 import { gitlabConnectionKey } from '../core/keys';
+import { refreshAfterWrite } from '../core/refresh-after-write';
 
 export const PROJECT_CACHE_TTL = 60 * 60 * 1000;
 export const PROJECT_CACHE_OPTIONS = {
@@ -17,6 +18,25 @@ export const PROJECT_CACHE_OPTIONS = {
 
 const projectDetailsKey = ['gitlab-project-details'] as const;
 queryClient.setQueryDefaults(projectDetailsKey, PROJECT_CACHE_OPTIONS);
+
+export function refreshProjectDirectory(connection: GitLabConnection) {
+  const identity = gitlabConnectionKey(connection);
+  refreshAfterWrite({
+    predicate: ({ queryKey: key }) => {
+      if (!identity.every((part, i) => key[i + 1] === part)) return false;
+      if (key[0] === 'gitlab-rest')
+        return /^\/(?:projects|groups(?:\/\d+(?:\/(?:projects|descendant_groups))?)?|users\/\d+\/contributed_projects)$/.test(
+          String(key[4]),
+        );
+      return [
+        projectDetailsKey[0],
+        'group-contents',
+        'group-overview',
+        'frecent-projects',
+      ].includes(String(key[0]));
+    },
+  });
+}
 
 export const gitlabProjectKey = (
   connection: GitLabConnection,

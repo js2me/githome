@@ -5,6 +5,7 @@ import {
   gitlabPatch,
   gitlabPost,
 } from '../../client';
+import type { GitLabBranchDC } from '../../data-contracts';
 import { fetchPaginatedItemsByKey } from '../../fetch-paginated-items';
 
 export interface Access {
@@ -49,7 +50,7 @@ export function checkBranch(
   name: string,
   signal: AbortSignal,
 ) {
-  return fetchGitlabJson<{ name: string }>(
+  return fetchGitlabJson<GitLabBranchDC>(
     connection,
     `/projects/${projectId}/repository/branches/${encodeURIComponent(name)}`,
     { signal, cache: 'no-store' },

@@ -6,20 +6,22 @@ import { fetchPaginatedItems } from '../../../fetch-paginated-items';
 export interface MergeRequestBlock {
   id: number;
   blocking_merge_request?: GitLabMergeRequestDC | null;
+  blocked_merge_request?: GitLabMergeRequestDC | null;
 }
 
-const path = (projectId: number, iid: number) =>
-  `/projects/${projectId}/merge_requests/${iid}/blocks`;
+const path = (projectId: number, iid: number, reverse = false) =>
+  `/projects/${projectId}/merge_requests/${iid}/${reverse ? 'blockees' : 'blocks'}`;
 
 export const listDependencies = (
   connection: GitLabConnection,
   projectId: number,
   iid: number,
   signal?: AbortSignal,
+  reverse = false,
 ) =>
   fetchPaginatedItems<MergeRequestBlock>(
     connection,
-    path(projectId, iid),
+    path(projectId, iid, reverse),
     {},
     signal,
     undefined,

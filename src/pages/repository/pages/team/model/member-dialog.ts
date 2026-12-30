@@ -5,6 +5,10 @@ import {
   observableRef,
   runInAction,
 } from '@xmob/core';
+import {
+  requestRoles,
+  requestTarget,
+} from '@/shared/api/gitlab/endpoints/members/access-requests';
 import type {
   InviteTarget,
   MemberAccess,
@@ -17,14 +21,13 @@ import {
   updateMember,
 } from '@/shared/api/gitlab/endpoints/members/members';
 import type { MessageKey } from '@/shared/lib/i18n';
-import { VM } from '@/shared/lib/view-models/vm';
 import {
-  assignableRoles,
   type EditableEntry,
   entryAccess,
   memberDate,
   type TeamScope,
 } from './team';
+import { TeamMutationVM } from './team-mutation';
 
 export type MemberDialogAction =
   | { type: 'invite' }
@@ -39,7 +42,7 @@ interface DialogProps {
   onSuccess: (message: MessageKey) => void;
 }
 
-export class MemberDialogVM extends VM<DialogProps> {
+export class MemberDialogVM extends TeamMutationVM<DialogProps> {
   readonly entry =
     this.payload.action.type === 'invite' ? null : this.payload.action.entry;
   readonly removal = this.payload.action.type === 'remove';
@@ -50,15 +53,15 @@ export class MemberDialogVM extends VM<DialogProps> {
   @observableRef accessor target: InviteTarget | null = null;
   @observable accessor unassign = false;
   @observableRef accessor error: unknown;
-  @observable accessor pending = false;
 
   @computed get roles() {
-    const options =
-      'groupId' in this.payload.scope
-        ? [5, ...assignableRoles]
-        : assignableRoles;
-    const roles = options.filter((level) => level <= this.payload.access);
-    return roles.includes(this.role) ? roles : [this.role, ...roles];
+    const { scope, access } = this.payload;
+    const minimal = requestTarget(scope.group, access)?.minimal ?? false;
+    const roles = requestRoles({ access, minimal });
+    const current = this.existing?.access_level;
+    return current != null && !roles.includes(current)
+      ? [current, ...roles]
+      : roles;
   }
 
   get title(): MessageKey {
@@ -71,6 +74,7 @@ export class MemberDialogVM extends VM<DialogProps> {
   };
 
   @actionBound setRole(role: number) {
+    if (this.pending || !this.roles.includes(role)) return;
     this.role = role;
   }
   @actionBound setExpiration(date: string) {

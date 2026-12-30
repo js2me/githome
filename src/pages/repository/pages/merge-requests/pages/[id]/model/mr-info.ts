@@ -20,7 +20,10 @@ import type {
 import { getCurrentUserId } from '@/shared/api/gitlab/endpoints/get-current-user';
 import type { GitLabMergeInput } from '@/shared/api/gitlab/endpoints/merge-requests/lifecycle/merge-merge-request';
 import { createConnectionUserIdQuery } from '@/shared/api/gitlab/queries/connection-profile-query';
-import { updateMergeRequestDetailCache } from '@/shared/api/gitlab/queries/merge-requests/cache';
+import {
+  invalidateMergeRequestLists,
+  updateMergeRequestDetailCache,
+} from '@/shared/api/gitlab/queries/merge-requests/cache';
 import {
   createMergeRequestApprovalsQuery,
   createMergeRequestDetailQuery,
@@ -45,6 +48,7 @@ import {
 import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
 import type { Globals } from '@/shared/model/globals';
 import { ReviewedFiles } from './changes/reviewed-files/reviewed-files';
+import { DraftReview, draftAuthorId } from './draft-review/drafts';
 import { MergeRequestReactions } from './reactions/merge-request-reactions';
 
 export type MrReviewAction =
@@ -102,6 +106,7 @@ const sortMergeRequestDiscussions = (
 export class MrInfoModel {
   gitDiff: MergeRequestGitDiff;
   diffComment: CreateMrComment;
+  readonly draftReview: DraftReview;
   readonly reviewedFiles: ReviewedFiles;
   readonly reactions: MergeRequestReactions;
   mergeRequestDetailQuery;
@@ -202,19 +207,57 @@ export class MrInfoModel {
       getMergeRequestDetail: () => this.mergeRequestDetail,
     });
 
+    const getDiffRefs = () => {
+      const version = this.gitDiff.selectedVersion;
+      return version
+        ? {
+            base_sha: version.base_commit_sha,
+            head_sha: version.head_commit_sha,
+            start_sha: version.start_commit_sha,
+          }
+        : this.mergeRequestDetail?.diff_refs;
+    };
+
+    this.draftReview = new DraftReview({
+      target: () => {
+        const selected = options.target();
+        const connection = options.globals.stores.settings.activeConnection;
+        const mr = this.mergeRequestDetail;
+        const authorId = draftAuthorId(this.currentUserQuery);
+        if (
+          !selected ||
+          !connection ||
+          !mr ||
+          !authorId ||
+          (connection.provider && connection.provider !== 'gitlab') ||
+          mr.iid !== selected.mergeRequestIid ||
+          (mr.project_id != null && mr.project_id !== selected.projectId)
+        )
+          return;
+        return {
+          connection,
+          projectId: selected.projectId,
+          iid: mr.iid,
+          mergeRequestId: mr.id,
+          authorId,
+        };
+      },
+      profileFailed: () => !!this.currentUserQuery.error,
+      refreshProfile: () => this.currentUserQuery.invalidate(),
+      refs: () =>
+        this.gitDiff.showingPreviousDiff || this.gitDiff.displayChanges === null
+          ? undefined
+          : getDiffRefs(),
+      published: ({ connection, projectId }) => {
+        invalidateMergeRequestLists(connection, projectId);
+        void this.refreshMetadata().catch(() => undefined);
+      },
+    });
+
     this.diffComment = new CreateMrComment({
       globals: options.globals,
       params: () => options.params(),
-      getDiffRefs: () => {
-        const version = this.gitDiff.selectedVersion;
-        return version
-          ? {
-              base_sha: version.base_commit_sha,
-              head_sha: version.head_commit_sha,
-              start_sha: version.start_commit_sha,
-            }
-          : this.mergeRequestDetail?.diff_refs;
-      },
+      getDiffRefs,
       onDiscussionCreated: (discussion) => this.addLocalDiscussion(discussion),
     });
 
@@ -405,6 +448,7 @@ export class MrInfoModel {
   get canReviewCurrentHead() {
     return (
       isOnline() &&
+      !this.gitDiff.requiresLatestVersion &&
       !this.gitDiff.showingPreviousDiff &&
       !this.mergeRequestDetailQuery.error &&
       !(this.gitDiff.connectionFailed && !this.gitDiff.changes) &&
@@ -563,7 +607,7 @@ export class MrInfoModel {
         connection,
         mr.project,
         mr.mergeRequestIid,
-        body.trim(),
+        body,
       );
 
       runInAction(() => {
@@ -626,8 +670,6 @@ export class MrInfoModel {
 
     const connection = this.options.globals.stores.settings.activeConnection;
     const mr = this.options.params();
-    const trimmedBody = body.trim();
-
     this.replyDiscussionErrorKey = discussionId;
     this.replyDiscussionErrorValue = null;
 
@@ -638,7 +680,7 @@ export class MrInfoModel {
       return false;
     }
 
-    if (!trimmedBody) {
+    if (!body.trim()) {
       this.replyDiscussionErrorValue = new LocalizedError('review.enterAReply');
       return false;
     }
@@ -658,7 +700,7 @@ export class MrInfoModel {
         mr.project,
         mr.mergeRequestIid,
         discussionId,
-        trimmedBody,
+        body,
       );
 
       if (shouldReopen) {
@@ -1114,8 +1156,7 @@ export class MrInfoModel {
       return false;
     }
 
-    const trimmedBody = body.trim();
-    if (!trimmedBody) {
+    if (!body.trim()) {
       this.updateNoteErrorValue = new LocalizedError('review.enterAComment');
       return false;
     }
@@ -1131,7 +1172,7 @@ export class MrInfoModel {
         mr.mergeRequestIid,
         discussionId,
         noteId,
-        trimmedBody,
+        body,
       );
 
       await this.refreshDiscussions();

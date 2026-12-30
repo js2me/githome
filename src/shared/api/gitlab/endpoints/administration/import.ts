@@ -1,25 +1,41 @@
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import { fetchGitlabJson, gitlabPostForm } from '../../client';
+import { fetchGitlabJson, GitLabApiError, gitlabPostForm } from '../../client';
+import {
+  type Destination,
+  verifyDestination,
+} from '../projects/destinations/api';
 import type { ResourceKind } from '../projects/management';
+import { gzipArchive } from './verification';
 
 export async function importArchive(
   connection: GitLabConnection,
   kind: ResourceKind,
   form: FormData,
   signal: AbortSignal,
+  destination?: Destination,
 ) {
   const name = String(form.get('name') ?? '').trim();
   const path = String(form.get('path') ?? '').trim();
   const target = String(form.get('target') ?? '');
   const file = form.get('file');
-  if (!name || !path || path.includes('/'))
+  if (!name || !path || /[\\/]/.test(path) || ['.', '..'].includes(path))
     throw new LocalizedError('management.invalidPath');
-  if (target && (!Number.isSafeInteger(Number(target)) || Number(target) < 1))
+  if (
+    target &&
+    (!/^[1-9]\d*$/.test(target) || !Number.isSafeInteger(Number(target)))
+  )
     throw new LocalizedError('management.invalidId');
-  if (!file || typeof file === 'string' || !file.size)
+  if (!file || typeof file === 'string' || !(await gzipArchive(file)))
     throw new LocalizedError('management.invalidFile');
+  await verifyDestination(
+    connection,
+    target ? Number(target) : undefined,
+    destination,
+    signal,
+  );
+  signal.throwIfAborted();
   const body = new FormData();
   body.append('file', file);
   body.append('name', name);
@@ -32,7 +48,11 @@ export async function importArchive(
     `/${kind}/import`,
     body,
     signal,
-  );
+  ).catch((error) => {
+    if (error instanceof GitLabApiError)
+      throw new LocalizedError('gitlab.apiError', { status: error.status });
+    throw error;
+  });
   return result?.id && Number.isSafeInteger(result.id) && result.id > 0
     ? result.id
     : undefined;

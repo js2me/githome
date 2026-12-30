@@ -7,11 +7,13 @@ import { HomeDashboard } from '@/shared/ui/home-dashboard/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { HomePageVM } from '../model/vm';
 import { ActivityHeatmap } from './components/activity-heatmap';
+import { DirectoryNavigation } from './components/directory-navigation';
 import { InboxCommand } from './components/inbox-command';
 import { ProjectExplorer } from './components/project-explorer';
 import { RecentRequests } from './components/recent-requests';
 import { ReviewInbox } from './components/review-inbox';
 import './page.css';
+import './sections.css';
 export const HomePage = withViewModel(
   HomePageVM,
   ({ model }) => {
@@ -59,18 +61,23 @@ export const HomePage = withViewModel(
                   <Link
                     href={model.analyticsHref}
                     className="glass-control home-analytics-link"
+                    title={t('analytics.analytics')}
                   >
                     <ChartColumn
                       className="size-4 shrink-0"
                       aria-hidden="true"
                     />
-                    {t('analytics.analytics')}
+                    <span class="max-[400px]:sr-only">
+                      {t('analytics.analytics')}
+                    </span>
                   </Link>
                 )}
               </div>
             }
-            command={<InboxCommand model={model.command} />}
-            review={<ReviewInbox reviewInbox={model.reviewInbox} />}
+            command={<InboxCommand />}
+            mobileNavigation={<DirectoryNavigation />}
+            panel={model.groups.filter.section}
+            review={<ReviewInbox />}
             projects={<ProjectExplorer />}
             recent={<RecentRequests />}
           />

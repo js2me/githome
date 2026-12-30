@@ -41,16 +41,18 @@ export class HomeDashboardKeyboardVM extends VM {
         !target.closest(homeTrigger)) ||
       target.isContentEditable ||
       target.closest(
-        'input, textarea, select, dialog, [role="combobox"], [role="dialog"]',
+        'input, textarea, select, dialog, .home-directory-navigation, [role="combobox"], [role="dialog"]',
       ) ||
       document.querySelector('dialog:modal')
     ) {
       return;
     }
 
-    const column: Column = target.closest('.home-projects')
-      ? 'projects'
-      : 'requests';
+    const column: Column =
+      target.closest('.home-projects') ||
+      !root.querySelector('.home-review')?.getClientRects().length
+        ? 'projects'
+        : 'requests';
     const activeRow =
       target
         .closest('.home-request-row')
@@ -70,7 +72,7 @@ export class HomeDashboardKeyboardVM extends VM {
     const rows = Array.from(
       root.querySelectorAll<HTMLButtonElement>(rowSelectors[destination]),
     );
-    if (!rows.length) return;
+    if (!rows[0]?.getClientRects().length) return;
 
     const selected = isHorizontal ? this.lastRows[destination] : activeRow;
     const index = selected ? rows.indexOf(selected) : -1;

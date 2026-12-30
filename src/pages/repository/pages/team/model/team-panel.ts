@@ -6,6 +6,8 @@ import {
   runInAction,
 } from '@xmob/core';
 import { normalizeGitlabBaseUrl } from '@/shared/api/gitlab/client';
+import type { RequestTarget } from '@/shared/api/gitlab/endpoints/members/access-requests';
+import type { AccessRequest } from '@/shared/api/gitlab/endpoints/members/contracts';
 import { getLocale, type MessageKey } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { MemberDialogAction } from './member-dialog';
@@ -18,13 +20,14 @@ import {
 } from './team';
 import { loadTeam, type TeamData } from './team-data';
 
-export const filters = ['all', 'direct', 'indirect', 'invitation'] as const;
+const filters = ['all', 'direct', 'indirect', 'invitation', 'request'] as const;
 type Filter = (typeof filters)[number];
 export const filterLabel: Record<Filter, MessageKey> = {
   all: 'team.members',
   direct: 'team.direct',
   indirect: 'team.indirect',
   invitation: 'team.invitations',
+  request: 'team.accessRequests',
 };
 
 export class TeamPanelVM extends VM<{ scope: TeamScope }> {
@@ -35,6 +38,9 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
   @observable accessor role = '';
   @observable accessor sort: 'name' | 'role' = 'name';
   @observableRef accessor dialogAction: MemberDialogAction | undefined;
+  @observableRef accessor review:
+    | { target: RequestTarget; request: AccessRequest; approve: boolean }
+    | undefined;
   @observable accessor message: MessageKey | undefined;
 
   protected override willMount() {
@@ -45,10 +51,11 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
   async reload() {
     const signal = this.unmountSignal;
     this.loading = true;
-    const data = await loadTeam(this.payload.scope, signal);
+    const data = await loadTeam(this.payload.scope, signal, !!this.data);
     if (!signal.aborted)
       runInAction(() => {
         this.data = data;
+        if (!this.filters.includes(this.filter)) this.setFilter('all');
         this.loading = false;
       });
   }
@@ -60,7 +67,16 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
     return this.data?.access ?? 0;
   }
 
+  @computed get filters() {
+    return filters.filter((item) =>
+      item === 'request'
+        ? !!this.data?.requests
+        : item !== 'invitation' || this.access >= 40,
+    );
+  }
+
   @computed get list(): TeamEntry[] {
+    if (this.filter === 'request') return [];
     if (this.filter === 'invitation')
       return (this.data?.invitations.data ?? []).map((invitation) => ({
         kind: 'invitation',
@@ -71,6 +87,21 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
       this.data?.effective.data ?? [],
       this.data?.groupMemberships,
     ).filter((entry) => this.filter === 'all' || entry.kind === this.filter);
+  }
+  @computed get visibleRequests() {
+    const locale = getLocale();
+    const term = this.query.trim().replace(/^@/, '').toLocaleLowerCase(locale);
+    return (this.data?.requests?.data?.items ?? [])
+      .filter(
+        (item) =>
+          !term ||
+          item.name.toLocaleLowerCase(locale).includes(term) ||
+          item.username.toLocaleLowerCase(locale).includes(term),
+      )
+      .sort(
+        (left, right) =>
+          Date.parse(left.requested_at) - Date.parse(right.requested_at),
+      );
   }
 
   @computed get visible() {
@@ -109,6 +140,7 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
 
   @computed get error() {
     const { data, filter } = this;
+    if (filter === 'request') return data?.requests?.error;
     const errors =
       filter === 'invitation'
         ? [data?.invitations.error]
@@ -148,8 +180,15 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
   @actionBound openDialog(action: MemberDialogAction) {
     this.dialogAction = action;
   }
+  @actionBound openReview(request: AccessRequest, approve: boolean) {
+    const inbox = this.data?.requests?.data;
+    if (this.loading || !inbox?.items.includes(request)) return;
+    this.message = undefined;
+    this.review = { target: inbox.target, request, approve };
+  }
   @actionBound closeDialog() {
     this.dialogAction = undefined;
+    this.review = undefined;
   }
 
   @actionBound saved(message: MessageKey) {

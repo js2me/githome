@@ -1,9 +1,17 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { createEffect, on } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { t } from '@/shared/lib/i18n';
 import { Check, Copy, Xmark } from '@/shared/lib/solid/icons';
 import { CopyButtonVM } from '../model/vm';
 export const CopyButton = withPropsViewModel(CopyButtonVM, ({ model }) => {
+  createEffect(
+    on(
+      () => model.payload.value,
+      () => model.clipboard.reset(),
+      { defer: true },
+    ),
+  );
   const label = () => model.payload.label ?? t('common.copyLink');
   const feedback = () =>
     model.clipboard.status === 'copied'

@@ -12,10 +12,13 @@ export const GitlabCommentEditor = (props: GitlabCommentEditorProps) => {
     'onInput',
     'onPaste',
     'onSubmitShortcut',
+    'onUploadPending',
+    'bindUploadsToProject',
     'projectId',
     'wrapperClassName',
     'editorClassName',
     'localAttachments',
+    'toolbarEnd',
     'footer',
   ]);
   return (
@@ -26,10 +29,13 @@ export const GitlabCommentEditor = (props: GitlabCommentEditorProps) => {
       onChange={props.onChange}
       onInput={props.onInput}
       onPaste={props.onPaste}
+      onUploadPending={props.onUploadPending}
+      bindUploadsToProject={props.bindUploadsToProject}
       projectId={props.projectId}
       wrapperClassName={props.wrapperClassName}
       editorClassName={props.editorClassName}
       localAttachments={props.localAttachments}
+      toolbarEnd={props.toolbarEnd}
       footer={props.footer}
       textareaProps={
         props.onSubmitShortcut

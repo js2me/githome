@@ -263,7 +263,7 @@ export const createFixture = ({ secondFile = false } = {}) => {
         const content = rawFiles.get(`${searchParams.get('ref')}:${file}`);
         return request.respond({ status: content === undefined ? 404 : 200, contentType: 'text/plain', body: content ?? '' });
       } else if (path === `${mrApiPath}/diffs`) result = currentDiffs;
-      else if (path === `${mrApiPath}/approvals`) result = { approved_by: [], approvals_left: 0 };
+      else if (path === `${mrApiPath}/approvals`) result = { approved_by: [], approvals_left: 0, user_can_approve: true };
       else if (path === '/api/graphql') result = { data: {} };
       else if (path === '/api/v4/markdown') {
         const { text } = JSON.parse(request.postData());
@@ -285,7 +285,19 @@ export const createFixture = ({ secondFile = false } = {}) => {
           id: 1000, body, author, created_at: reviewNote?.created_at ?? now, updated_at: now,
         };
       }
-      else if (path === `${discussionPath}/91/notes` && method === 'POST') {
+      else if (path === `${mrApiPath}/draft_notes` && method === 'POST') {
+        const payload = JSON.parse(request.postData());
+        writes.push({ method, path, payload });
+        result = { id: 1, author_id: author.id, merge_request_id: mr.id, note: payload.note, discussion_id: payload.in_reply_to_discussion_id };
+      } else if (path === `${discussionPath}/95/notes` && method === 'POST') {
+        const payload = JSON.parse(request.postData());
+        writes.push({ method, path, payload });
+        const general = discussions.find(({ id }) => id === '95');
+        general.individual_note = false;
+        general.notes[0].type = 'DiscussionNote';
+        result = { id: nextReplyId++, body: payload.body, author, created_at: date, updated_at: date };
+        general.notes.push(result);
+      } else if (path === `${discussionPath}/91/notes` && method === 'POST') {
         const payload = JSON.parse(request.postData());
         writes.push({ method, path, payload });
         if (rejectNextReply) {
