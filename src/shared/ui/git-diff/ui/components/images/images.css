@@ -1,0 +1,315 @@
+.diff-images,
+.diff-image-dialog {
+  container: image-diff / inline-size;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-images {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+
+.diff-image-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.diff-image-dialog .diff-image-toolbar {
+  padding: 0.5rem 0.75rem;
+}
+
+.diff-image-modes {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  padding: 0.125rem;
+  background: var(--color-canvas-muted);
+  border-radius: 0.5rem;
+}
+
+.diff-image-toolbar button {
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.375rem;
+  font-weight: 550;
+  color: var(--color-fg-muted);
+}
+
+.diff-image-toolbar button:hover {
+  background: var(--color-canvas-emphasis);
+  color: var(--color-fg-default);
+}
+
+.diff-image-toolbar [aria-pressed='true'],
+.diff-image-toolbar .diff-image-expand {
+  color: var(--color-fg-default);
+  background: var(--color-canvas-default);
+  box-shadow: 0 0 0 1px var(--diff-border), 0 1px 2px #0001;
+}
+
+.diff-image-toolbar .diff-image-expand {
+  display: grid;
+  flex: none;
+  width: 2.125rem;
+  height: 2.125rem;
+  margin-inline-start: auto;
+  padding: 0;
+  place-items: center;
+}
+
+.diff-image-delta,
+.diff-image-panel > span,
+.diff-image-mix {
+  font-size: 0.75rem;
+  color: var(--color-fg-muted);
+}
+
+.diff-image-delta {
+  margin-inline-start: 0.25rem;
+  white-space: nowrap;
+}
+
+.diff-image-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.diff-image-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  padding-top: 0.375rem;
+}
+
+.diff-image-panel figcaption {
+  padding-inline-start: 0.75rem;
+  font-weight: 600;
+}
+
+.diff-image-panel > span {
+  margin-inline-start: auto;
+  padding-inline-end: 0.75rem;
+}
+
+.diff-image-preview,
+.diff-image-overlay {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(12rem, 35dvh, 20rem);
+  background-color: var(--color-canvas-subtle);
+}
+
+.diff-image-preview {
+  border-top: 1px solid var(--diff-border);
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+}
+
+.diff-image-preview .diff-image-grid {
+  container-type: size;
+}
+
+.diff-image-panels:has([data-image-missing]) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+}
+
+.diff-image-panel[data-image-missing] {
+  border: none;
+  padding-block: 0;
+}
+
+.diff-image-panel[data-image-missing] .diff-image-preview {
+  width: auto;
+  height: auto;
+  background: none;
+  border: none;
+}
+
+.diff-image-panel[data-image-missing] [role='status'] {
+  padding: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.diff-image-grid {
+  background: conic-gradient(
+      var(--color-canvas-subtle) 25%,
+      var(--color-canvas-emphasis) 0 50%,
+      var(--color-canvas-subtle) 0 75%,
+      var(--color-canvas-emphasis) 0
+    ) 50% / 1rem 1rem;
+}
+
+.diff-image-overlay {
+  container-type: size;
+}
+
+.diff-image-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  isolation: isolate;
+}
+
+.diff-image-overlay .diff-image-stage {
+  width: min(100cqw, calc(100cqh * var(--image-ratio)), var(--image-max-width));
+  height: auto;
+  aspect-ratio: var(--image-ratio);
+}
+
+.diff-image-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  pointer-events: none;
+}
+
+[data-image-stage='split'] [data-layer='before'] {
+  right: 50%;
+  box-shadow: 1px 0 var(--diff-border);
+}
+
+[data-image-stage='split'] [data-layer='after'] {
+  left: 50%;
+}
+
+[data-image-stage='blend'] [data-layer='before'] {
+  opacity: var(--image-position);
+}
+
+[data-image-stage='difference'] [data-layer='before'] {
+  mix-blend-mode: difference;
+}
+
+[data-image-stage='swipe'] [data-layer='before'] {
+  clip-path: inset(0 calc(100% - var(--image-position)) 0 0);
+}
+
+[data-image-stage='swipe']:not([data-can-pan]),
+[data-image-grip] {
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+[data-image-grip] {
+  position: absolute;
+  inset: 0 auto 0 var(--image-position);
+  display: grid;
+  width: 2rem;
+  transform: translateX(-50%);
+  place-items: center;
+}
+
+[data-image-grip]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px #0005;
+}
+
+[data-image-grip] span {
+  position: relative;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 1.125rem;
+  font-weight: 600;
+  background: white;
+  color: #212121;
+  box-shadow: 0 1px 5px #0006;
+}
+
+.diff-image-mix {
+  display: grid;
+  grid-template-columns: 1fr minmax(5rem, 40%) 1fr;
+  gap: 0.25rem 0.625rem;
+  align-items: center;
+  flex-shrink: 0;
+  border-top: 1px solid var(--diff-border);
+  padding: 0.5rem 0.75rem;
+}
+
+.diff-image-mix strong {
+  color: var(--color-fg-default);
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+.diff-image-mix div > span {
+  margin-inline-start: 0.5rem;
+}
+
+.diff-image-mix small {
+  display: block;
+  font-size: inherit;
+}
+
+.diff-image-mix > :last-child {
+  grid-column: -2;
+  text-align: right;
+}
+
+.diff-image-mix > span {
+  text-align: center;
+}
+
+.diff-image-mix input {
+  width: 100%;
+  height: 2rem;
+  min-width: 0;
+  cursor: ew-resize;
+  accent-color: var(--color-accent-blue);
+}
+
+@container image-diff (width < 35rem) {
+  .diff-image-delta {
+    display: none;
+  }
+
+  .diff-image-mix {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+
+  .diff-image-mix > :is(input, span) {
+    grid-area: 2 / 1 / auto / -1;
+  }
+}
+
+@container image-diff (width < 29rem) {
+  .diff-image-modes {
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    font-size: 0.75rem;
+  }
+
+  .diff-image-modes button {
+    padding-inline: 0.125rem;
+  }
+
+  .diff-image-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diff-image-zoom {
+    flex: 1;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .diff-image-zoom button {
+    min-width: 1.875rem;
+    padding-inline: 0.25rem;
+    font-size: 0.75rem;
+  }
+}

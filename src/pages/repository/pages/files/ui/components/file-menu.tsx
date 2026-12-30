@@ -12,6 +12,7 @@ import {
   Eye,
   FileCode,
   Link,
+  Lock,
   PencilToLine,
   Person,
   TrashBin,
@@ -93,6 +94,12 @@ export const FileMenu = (props: { canToggleSource: boolean }) => {
             <ClockArrowRotateLeft aria-hidden="true" />
             {t('files.history')}
           </button>
+          <Show when={model.defaultBranch && model.projectPath}>
+            <button type="button" data-file-locks onClick={() => run('locks')}>
+              <Lock aria-hidden="true" />
+              {t('files.locks')}
+            </button>
+          </Show>
           <Show when={!model.lfsFile}>
             <button type="button" onClick={() => run('blame')}>
               <Person aria-hidden="true" />

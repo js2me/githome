@@ -232,28 +232,33 @@ export const RepositoryPage = withViewModel(RepositoryPageVM, ({ model }) => {
                     </StatusMessage>
                   )}
 
-                  {model.readme && (
-                    <article class="glass-panel rounded-lg">
-                      <OverviewCardHeader
-                        title={model.readme.file_name}
-                        icon={BookOpen}
-                      />
-                      <GitLabMarkdown
-                        connection={
-                          model.globals.stores.settings.activeConnection
-                        }
-                        projectPath={model.project?.path_with_namespace ?? ''}
-                        projectId={model.project.id}
-                        repositoryFile={{
-                          ref: model.project.default_branch || 'HEAD',
-                          filePath:
-                            model.readme.file_path || model.readme.file_name,
-                        }}
-                        text={model.readme.content}
-                        className="p-4 text-slate-800 text-sm leading-normal sm:p-5 dark:text-slate-300"
-                      />
-                    </article>
-                  )}
+                  <Show when={model.project} keyed>
+                    {(project) => (
+                      <Show when={model.readme} keyed>
+                        {(readme) => (
+                          <article class="glass-panel rounded-lg">
+                            <OverviewCardHeader
+                              title={readme.file_name}
+                              icon={BookOpen}
+                            />
+                            <GitLabMarkdown
+                              connection={
+                                model.globals.stores.settings.activeConnection
+                              }
+                              projectPath={project.path_with_namespace}
+                              projectId={project.id}
+                              repositoryFile={{
+                                ref: project.default_branch || 'HEAD',
+                                filePath: readme.file_path || readme.file_name,
+                              }}
+                              text={readme.content}
+                              className="p-4 text-slate-800 text-sm leading-normal sm:p-5 dark:text-slate-300"
+                            />
+                          </article>
+                        )}
+                      </Show>
+                    )}
+                  </Show>
                 </div>
                 <div class="grid min-w-0 gap-4">
                   {localCopiesApi() &&

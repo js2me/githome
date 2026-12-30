@@ -8,6 +8,7 @@ import { getRepositoryFileContent } from '@/shared/api/gitlab/endpoints/reposito
 import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isOnline } from '@/shared/lib/query/connectivity';
 import type { GitDiffProps } from '@/shared/ui/git-diff/model/vm';
 
 export type FileComparison = Comparison & {
@@ -116,6 +117,7 @@ export async function compareFiles(
       check(ref);
       const active = AbortSignal.any([signal, viewSignal]);
       active.throwIfAborted();
+      if (!isOnline()) throw new LocalizedError('connection.offline');
       const blob = await getRepositoryFileImage(
         connection,
         projectId,

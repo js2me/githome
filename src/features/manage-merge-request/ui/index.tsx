@@ -1,5 +1,12 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createSignal, createUniqueId, onCleanup, Show } from 'solid-js';
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  on,
+  onCleanup,
+  Show,
+} from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
@@ -69,10 +76,8 @@ export const ManageMergeRequest = withPropsViewModel(
           returnTo.focus({ preventScroll: true });
       });
     });
-    const open = (element: HTMLDialogElement | null) => {
-      if (!element) return;
+    const initializeFields = () => {
       initial = snapshot();
-      element.showModal();
       let field: string | undefined;
       if (action === 'edit') field = 'title';
       if (action === 'create') {
@@ -86,10 +91,25 @@ export const ManageMergeRequest = withPropsViewModel(
           .querySelector<HTMLInputElement>(`input[name="${field}"]`)
           ?.focus({ preventScroll: true });
     };
+    const open = (element: HTMLDialogElement | null) => {
+      if (!element) return;
+      element.showModal();
+      if (!model.resolvingTarget) initializeFields();
+      else
+        createEffect(
+          on(
+            () => model.resolvingTarget,
+            (pending) => {
+              if (!pending) initializeFields();
+            },
+          ),
+        );
+    };
     let lastField: HTMLElement | null = null;
     let leaveAfterDiscard: (() => void) | undefined;
     const dirty = () => {
-      if (!form || model.result) return false;
+      if (!form || model.result || model.resolvingTarget || !initial)
+        return false;
       if (discard()) return true;
       if (composer) return initial !== snapshot() || model.hasMetadataChanges;
       if (action === 'conflicts') {
@@ -177,7 +197,7 @@ export const ManageMergeRequest = withPropsViewModel(
             onKeyUp={checkDraft}
             onSubmit={(event) => {
               event.preventDefault();
-              if (canSave() && !discard())
+              if (canSave() && !discard() && !model.resolvingTarget)
                 void model.submit(event.currentTarget);
             }}
             onKeyDown={(event) => {
@@ -243,7 +263,16 @@ export const ManageMergeRequest = withPropsViewModel(
                   <Dependencies onReady={setCanSave} />
                 )}
                 {composer && (
-                  <Fields onReady={setCanSave} onDraft={checkDraft} />
+                  <Show
+                    when={!model.resolvingTarget}
+                    fallback={
+                      <p role="status" class="gh-hint">
+                        {t('common.loading')}
+                      </p>
+                    }
+                  >
+                    <Fields onReady={setCanSave} onDraft={checkDraft} />
+                  </Show>
                 )}
                 {request && action === 'delete' && (
                   <label class="gh-field">
@@ -395,7 +424,9 @@ export const ManageMergeRequest = withPropsViewModel(
                       'gh-btn-danger': danger(),
                       'gh-btn-primary': !danger(),
                     }}
-                    disabled={model.writing || !canSave()}
+                    disabled={
+                      model.writing || model.resolvingTarget || !canSave()
+                    }
                     aria-keyshortcuts={
                       composer ? 'Control+Enter Meta+Enter' : undefined
                     }

@@ -7,6 +7,7 @@ import type {
   GitLabMergeRequestVersionDC,
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
+import { loadRequestedPatch } from '@/shared/api/gitlab/endpoints/merge-requests/file-patch/load';
 import { readPushRepository } from '@/shared/api/gitlab/endpoints/merge-requests/versions/compare-pushes';
 import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
 import {
@@ -18,6 +19,7 @@ import {
   mergeRequestDiffScope,
   type ReviewDiffSnapshot,
 } from '@/shared/api/gitlab/queries/merge-requests/diff-key';
+import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { isOnline } from '@/shared/lib/query/connectivity';
@@ -389,6 +391,56 @@ export class MergeRequestGitDiff {
     const version =
       id === null ? null : this.versions.find((item) => item.id === id);
     this.selection = version ? { scope: this.scope, version } : null;
+  }
+
+  @computed get loadRequestedPatch() {
+    const connection = this.options.globals.stores.settings.activeConnection;
+    const context = this.options.params();
+    const { baseRef, headRef } = this.reviewDiff ?? {};
+    if (
+      !connection ||
+      !context ||
+      !headRef ||
+      !baseRef ||
+      !isFullCommitSha(baseRef) ||
+      !isFullCommitSha(headRef)
+    )
+      return undefined;
+    const { project, mergeRequestIid } = context;
+    const target = {
+      projectId: project.id,
+      sourceProjectId:
+        this.comparison?.sourceProjectId ??
+        this.options.getMergeRequestDetail()?.source_project_id ??
+        project.id,
+      projectPath: project.path_with_namespace,
+      iid: mergeRequestIid,
+      versionId:
+        this.selectedVersionId ??
+        this.versions.find(
+          (version) =>
+            version.head_commit_sha === headRef &&
+            version.base_commit_sha === baseRef,
+        )?.id,
+      comparison: !!this.comparison,
+      base: baseRef,
+      head: headRef,
+    };
+    const ignoreWhitespace = this.ignoreWhitespace;
+    return async (change: GitLabMergeRequestChangeDC, signal: AbortSignal) => {
+      if (!isOnline()) throw new LocalizedError('connection.offline');
+      const result = await loadRequestedPatch(
+        connection,
+        target,
+        change,
+        signal,
+      );
+      if (!ignoreWhitespace) return result;
+      const [filtered] = withoutWhitespaceChanges([
+        { ...change, diff: result.patch, too_large: false, collapsed: false },
+      ]);
+      return { ...result, patch: filtered?.diff ?? '' };
+    };
   }
 
   @actionBound

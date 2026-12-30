@@ -12,7 +12,10 @@ import type { GitLabNoteDC } from '@/shared/api/gitlab';
 import type { CommentDraft } from '@/shared/lib/diff/review-session/drafts';
 import { ReplyDraft } from '@/shared/lib/diff/review-session/replies';
 import type { InlineDiffThread } from '@/shared/lib/gitlab/discussions/diff-discussions';
-import { DiscussionNoteEditor } from '@/shared/lib/gitlab/discussions/discussion-note-editor';
+import {
+  DiscussionNoteEditor,
+  type DiscussionNoteEdits,
+} from '@/shared/lib/gitlab/discussions/discussion-note-editor';
 import { VM } from '@/shared/lib/view-models/vm';
 import {
   type DraftNoteActions,
@@ -22,6 +25,7 @@ import type { GitlabMarkdownScope } from '@/shared/ui/gitlab-markdown/model/vm';
 import { appendSuggestion } from './discussions/suggestion';
 
 interface InlineNoteVMPayload {
+  noteEdits?: DiscussionNoteEdits;
   markdownScope?: GitlabMarkdownScope;
   note: GitLabNoteDC;
   discussionId: string;
@@ -56,6 +60,7 @@ export interface DiffThreadVersionHintInfo {
 }
 
 interface DiffThreadVMPayload {
+  noteEdits?: DiscussionNoteEdits;
   draftReview?: DraftNoteActions;
   replyDraft?: ReplyDraft;
   markdownScope?: GitlabMarkdownScope;
@@ -112,13 +117,19 @@ export class InlineNoteVM extends VM<InlineNoteVMPayload> {
       onDeleteDiscussionNote: this.payload.onDeleteNote,
     }),
     this.unmountSignal,
+    this.payload.noteEdits,
   );
+  @actionBound changeEditBody(body: string) {
+    this.editor.changeBody(body);
+  }
   willMount() {
+    const { note } = this.payload;
     reaction(
       () => this.editor.isEditing,
-      (active) =>
-        this.payload.onEditing?.(`note:${this.payload.note.id}`, active),
-      { signal: this.unmountSignal },
+      (active) => {
+        this.payload.onEditing?.(`note:${note.id}`, active);
+      },
+      { signal: this.unmountSignal, fireImmediately: this.editor.isEditing },
     );
   }
 
@@ -214,10 +225,11 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
       this.payload.onClearReplyError?.();
   }
 
-  async submitReply(asDraft = false) {
+  async submitReply(asDraft = false, resolve = false) {
     const { thread, onReplyThread } = this.payload;
     if (
       !this.hasReplyBody ||
+      (resolve && !asDraft) ||
       this.draft.sending ||
       !onReplyThread ||
       this.review.blocked ||
@@ -235,9 +247,7 @@ export class DiffThreadVM extends VM<DiffThreadVMPayload> {
       this.payload.onClearReplyError?.();
     await this.draft.submit((body) =>
       asDraft
-        ? this.review.save((actions) =>
-            actions.addReply(thread.discussionId, body),
-          )
+        ? this.review.saveReply(thread.discussionId, body, resolve)
         : onReplyThread(thread.discussionId, body),
     );
   }

@@ -252,6 +252,18 @@ export class MrInfoModel {
       },
       profileFailed: () => !!this.currentUserQuery.error,
       refreshProfile: () => this.currentUserQuery.invalidate(),
+      canResolveReply: (id) => {
+        const thread = this.mergeRequestDiscussions?.find(
+          (item) => item.id === id,
+        );
+        return (
+          !!thread &&
+          !thread.individual_note &&
+          !thread.notes[0]?.system &&
+          canToggleDiscussionResolution(thread) &&
+          !isDiscussionResolved(thread)
+        );
+      },
       refs: () =>
         this.gitDiff.showingPreviousDiff || this.gitDiff.displayChanges === null
           ? undefined

@@ -1,10 +1,13 @@
 import { createMemo, For, Show, useContext } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
+import { Layers } from '@/shared/lib/solid/icons';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { ReviewAiThreads } from '../../ai/ui';
 import { GitDiffFile } from './file/git-diff-file';
 import { ReviewedDiffStack } from './file/reviewed-diff-stack';
+import { FilePager } from './paging/file-pager';
+import { FileViewToggle } from './paging/file-view-toggle';
 import '../styles.css';
 import {
   ActiveViewModelProvider,
@@ -23,6 +26,8 @@ export function GitDiffView(props: GitDiffProps) {
   );
   const stack = Symbol('reviewed files');
   const files = () => {
+    const current = model.pager.current;
+    if (current) return [current];
     const group = reviewed();
     if (!group.length) return model.visibleFiles;
     const anchor =
@@ -48,21 +53,36 @@ export function GitDiffView(props: GitDiffProps) {
           </StatusMessage>
         }
       >
-        {model.payload.fileReview && !hidden() && (
-          <div class="mb-2 flex justify-end">
-            <button
-              class="glass-control rounded-md px-2.5 py-1.5 font-semibold text-xs disabled:opacity-50"
-              type="button"
-              disabled={!model.canCollapseViewedFiles}
-              onClick={model.collapseViewedFiles}
-            >
-              {t('diff.collapseViewedFiles')}
-            </button>
+        {(model.payload.fileReview || model.pager.available) && !hidden() && (
+          <div class="git-diff-view-tools mb-2 flex min-w-0 flex-wrap items-center justify-end gap-2">
+            {model.pager.available && (
+              <div class="me-auto">
+                <FileViewToggle />
+              </div>
+            )}
+            {model.pager.enabled ? (
+              <FilePager />
+            ) : (
+              model.payload.fileReview && (
+                <button
+                  class="glass-control git-diff-stack-toggle inline-flex h-8 items-center justify-center rounded-md px-2.5 font-semibold text-xs disabled:opacity-50"
+                  type="button"
+                  aria-label={t('diff.collapseViewedFiles')}
+                  title={t('diff.collapseViewedFiles')}
+                  disabled={!model.canCollapseViewedFiles}
+                  onClick={model.collapseViewedFiles}
+                >
+                  <Layers className="hidden size-4" aria-hidden="true" />
+                  <span>{t('diff.collapseViewedFiles')}</span>
+                </button>
+              )
+            )}
           </div>
         )}
         <div
           ref={(element) => bindElement(element, () => model.listRef)}
           class="git-diff flex flex-col gap-4 [overflow-anchor:none]"
+          data-single-file={model.pager.current ? '' : undefined}
         >
           <Show
             when={!hidden()}
@@ -79,6 +99,7 @@ export function GitDiffView(props: GitDiffProps) {
                 )
               }
             </For>
+            {model.pager.current && <FilePager footer />}
           </Show>
         </div>
       </Show>

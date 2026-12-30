@@ -106,10 +106,23 @@ export class FileGitDiffMeta {
   }
 
   @computed
+  get isManualPatch() {
+    return Boolean(
+      !this.isImage &&
+        (this.change.too_large || this.change.collapsed) &&
+        !this.change.diff?.trim() &&
+        this.file.parent.payload.loadRequestedPatch,
+    );
+  }
+
+  @computed
   get isAutoCollapsed() {
     const change = this.change;
 
-    return !this.isImage && !change.too_large && Boolean(change.generated_file);
+    return (
+      this.isManualPatch ||
+      (!this.isImage && !change.too_large && Boolean(change.generated_file))
+    );
   }
 
   @computed
@@ -146,6 +159,7 @@ export class FileGitDiffMeta {
 
     return (
       !this.isImage &&
+      !this.isManualPatch &&
       !change.too_large &&
       !change.generated_file &&
       !change.diff?.trim() &&
@@ -227,7 +241,7 @@ export class FileGitDiffMeta {
 
   @computed
   get reservedBodyMinHeight(): string | undefined {
-    if (this.isImage) return undefined;
+    if (this.isImage || this.isManualPatch) return undefined;
 
     const { content } = this.file;
 

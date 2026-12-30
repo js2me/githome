@@ -110,6 +110,7 @@ export function Fields(props: {
             <select
               class="gh-input"
               name="targetProject"
+              value={String(model.targetId)}
               disabled={model.uploading}
               onChange={(event) => {
                 model.selectTarget(Number(event.currentTarget.value));

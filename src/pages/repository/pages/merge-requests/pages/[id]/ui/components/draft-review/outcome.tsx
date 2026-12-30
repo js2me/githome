@@ -6,12 +6,7 @@ import { DraftDialogVM } from '../../../model/draft-review/dialog';
 export function ReviewDecisionField() {
   const model = useViewModel(DraftDialogVM);
   return (
-    <Show
-      when={
-        model.review.notes.length &&
-        (model.decision || model.canApprove || model.canRequestChanges)
-      }
-    >
+    <Show when={model.decision || model.canApprove || model.canRequestChanges}>
       <label class="gh-field">
         {t('draftReview.outcome')}
         <select

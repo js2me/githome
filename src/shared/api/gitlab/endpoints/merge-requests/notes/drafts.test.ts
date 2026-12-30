@@ -119,6 +119,56 @@ it('does not confirm a reply saved outside the requested thread', async () => {
     createDraft(target, { body: note.note, replyTo: 'original' }, signal),
   ).rejects.toMatchObject({ key: 'draftReview.changed' });
 });
+it('asks GitLab to resolve a thread only when publishing an explicit reply draft', async () => {
+  const returned = {
+    ...note,
+    discussion_id: 'thread',
+    resolve_discussion: true,
+  };
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json(returned));
+  vi.stubGlobal('fetch', fetch);
+  await expect(
+    createDraft(
+      target,
+      { body: note.note, replyTo: 'thread', resolve: true },
+      signal,
+    ),
+  ).resolves.toEqual(returned);
+  expect(fetch).toHaveBeenCalledOnce();
+  const [url, options] = fetch.mock.calls[0];
+  expect(url.endsWith(root)).toBe(true);
+  expect(options.method).toBe('POST');
+  expect(JSON.parse(options.body)).toEqual({
+    note: note.note,
+    in_reply_to_discussion_id: 'thread',
+    resolve_discussion: true,
+  });
+});
+it('never resolves from a general draft or accepts an ignored or added resolution flag', async () => {
+  const reply = { ...note, discussion_id: 'thread' };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(reply))
+    .mockResolvedValueOnce(
+      Response.json({ ...reply, resolve_discussion: true }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  await expect(
+    createDraft(target, { body: note.note, resolve: true }, signal),
+  ).rejects.toMatchObject({ key: 'draftReview.changed' });
+  expect(fetch).not.toHaveBeenCalled();
+  await expect(
+    createDraft(
+      target,
+      { body: note.note, replyTo: 'thread', resolve: true },
+      signal,
+    ),
+  ).rejects.toMatchObject({ key: 'draftReview.changed' });
+  await expect(
+    createDraft(target, { body: note.note, replyTo: 'thread' }, signal),
+  ).rejects.toMatchObject({ key: 'draftReview.changed' });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
 it('keeps the editor open if a server strips Markdown indentation', async () => {
   vi.stubGlobal(
     'fetch',

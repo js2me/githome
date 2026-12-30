@@ -29,6 +29,7 @@ export class FileGitDiff {
     this.meta = new FileGitDiffMeta(this, change);
     this.content = new FileGitDiffContent(this);
     this.viewport = new FileDiffViewport(this);
+    this.content.watchMissingPatch();
   }
 
   private navigationModel?: FileGitDiffNavigation;

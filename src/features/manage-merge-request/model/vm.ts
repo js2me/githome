@@ -23,6 +23,7 @@ import {
 import { removeDependency } from '@/shared/api/gitlab/endpoints/merge-requests/management/dependencies';
 import { applyMergedCommit } from '@/shared/api/gitlab/endpoints/merge-requests/management/merged-commit';
 import { finishMyTodo } from '@/shared/api/gitlab/endpoints/merge-requests/todos/my-todo';
+import { forkDefault } from '@/shared/api/gitlab/endpoints/projects/forks/defaults';
 import {
   invalidateMergeRequestLists,
   patchMergeRequestDetail,
@@ -95,6 +96,31 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
   @observable accessor error = '';
   @observable accessor result = '';
   @observable accessor targetId = this.project.id;
+  @observable accessor resolvingTarget =
+    this.action === 'create' &&
+    !this.payload.initialTargetBranch &&
+    !!this.project.forked_from_project &&
+    typeof this.project.mr_default_target_self === 'boolean';
+
+  protected override willMount() {
+    if (!this.resolvingTarget) return;
+    // The effective target can change while cached project details stay fresh.
+    // Resolve it once before rendering any target-specific templates or uploads.
+    void forkDefault(this.connection, this.project, this.unmountSignal)
+      .then((id) => {
+        if (this.current)
+          runInAction(() => {
+            this.targetId = id;
+          });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (this.current)
+          runInAction(() => {
+            this.resolvingTarget = false;
+          });
+      });
+  }
   private readonly localDraft = new TargetDraft(
     this.request,
     this.payload.initialTargetBranch,
@@ -188,7 +214,7 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
   private async create(data: FormData) {
     const { connection, project, action, globals } = this;
     const id = project.id;
-    if (action !== 'create')
+    if (action !== 'create' || this.resolvingTarget)
       throw new LocalizedError('review.noMergeRequestSelected');
     if (!canCreateMergeRequest(this.payload.project))
       throw new LocalizedError('common.couldNotCompleteTheAction');

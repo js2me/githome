@@ -1,7 +1,9 @@
 import { useViewModel } from 'mobx-view-model-solid';
+import { internalNote } from '@/shared/lib/gitlab/discussions/internal';
 import { t } from '@/shared/lib/i18n';
 import { AddToReview } from '@/shared/ui/add-to-review/ui';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
+import { InternalNoteLabel } from '@/shared/ui/internal-note-label/ui';
 import type { DiffThreadVM } from '../../../../../model/discussion-rows';
 export const DiffThreadReply = () => {
   const model = useViewModel<DiffThreadVM>();
@@ -23,6 +25,11 @@ export const DiffThreadReply = () => {
         <div class="mt-3 border-slate-200 border-t pt-3 dark:border-slate-700">
           {model.isReplying ? (
             <div>
+              {internalNote(model.payload.thread.notes[0]) && (
+                <div class="mb-2">
+                  <InternalNoteLabel reply />
+                </div>
+              )}
               <GitlabCommentEditor
                 projectId={model.payload.markdownScope?.projectId ?? null}
                 className="text-sm"
@@ -68,6 +75,16 @@ export const DiffThreadReply = () => {
                       model.payload.thread.discussionId
                   }
                   onClick={() => void model.submitReply(true)}
+                  onView={model.review.viewReply(
+                    model.payload.thread.discussionId,
+                  )}
+                  onResolve={
+                    model.review.canResolveReply(
+                      model.payload.thread.discussionId,
+                    )
+                      ? () => void model.submitReply(true, true)
+                      : undefined
+                  }
                 />
                 <button
                   class="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 font-semibold text-[13px] text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-gray-900 dark:text-slate-200 dark:enabled:hover:bg-slate-800"

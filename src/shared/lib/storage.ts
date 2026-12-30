@@ -14,6 +14,8 @@ export const appStorage = createStorageData({ prefix: 'githome:' });
 // Remove the obsolete project cache from localStorage.
 appStorage.key('selected-projects', null).reset();
 
+export const reviewOneFileKey = appStorage.key('review:one-file', false);
+
 export const resolveOwnThreadsOnApprovalKey = appStorage.key(
   'resolve-own-threads-on-approval',
   false,

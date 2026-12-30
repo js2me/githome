@@ -63,6 +63,8 @@ export interface ReviewNote {
   created_at: string;
   updated_at: string;
   system?: boolean;
+  internal?: boolean;
+  confidential?: boolean;
   resolvable?: boolean;
   can_toggle_resolution?: boolean;
   resolved?: boolean;

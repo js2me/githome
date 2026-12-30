@@ -20,12 +20,16 @@ export const DialogHead = (props: { mode: RemoteMode; id: string }) => {
     mode === 'download' ||
     fileModes.some((action) => action === mode);
   const ref = () =>
-    mode === 'compare' || mode === 'removeMerged'
+    mode === 'compare' || mode === 'removeMerged' || mode === 'locks'
       ? null
       : (ops.target?.name ?? model.ref);
   const sha = () => (ops.target ? null : model.commitsModel.selectedCommitSha);
   const context = () =>
-    file ? displayGitPath(model.selectedFilePath ?? '') : model.projectPath;
+    mode === 'locks' && ops.lockTarget
+      ? displayGitPath(ops.lockTarget.path)
+      : file
+        ? displayGitPath(model.selectedFilePath ?? '')
+        : model.projectPath;
   return (
     <header class="gh-dialog-head">
       <Show when={ops.browser && mode !== 'branches'}>

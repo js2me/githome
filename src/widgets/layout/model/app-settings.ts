@@ -31,6 +31,7 @@ import {
   collapseRoutineDiscussionEventsKey,
   hideResolvedDiscussionThreadsKey,
   resolveOwnThreadsOnApprovalKey,
+  reviewOneFileKey,
 } from '@/shared/lib/storage';
 import type { SystemLinksState } from '@/shared/lib/system-links/types';
 import type { ThemePreference } from '@/shared/lib/theme/theme-manager';
@@ -237,6 +238,14 @@ export class AppSettings {
   @actionBound
   setWrapSourceCode(wrap: boolean) {
     wrapSourceCodeKey.value = wrap;
+  }
+
+  @computed get reviewOneFile() {
+    return reviewOneFileKey.value === true;
+  }
+
+  @actionBound setReviewOneFile(enabled: boolean) {
+    reviewOneFileKey.value = enabled;
   }
 
   @computed

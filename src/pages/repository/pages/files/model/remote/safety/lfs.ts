@@ -63,6 +63,7 @@ function rule(line: string) {
   return {
     pattern,
     filter: values.findLast((value) => /^[-!]?filter(?:=|$)/.test(value)),
+    lock: values.findLast((value) => /^[-!]?lockable(?:=|$)/.test(value)),
   };
 }
 
@@ -71,6 +72,20 @@ function trackedRules(text: string) {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
+}
+
+export function lockablePath(path: string, attributes: string[]) {
+  let lockable = false;
+  for (const [depth, text] of attributes.entries()) {
+    const relative = path.split('/').slice(depth).join('/');
+    for (const line of trackedRules(text)) {
+      const parsed = rule(line);
+      if (!parsed) return;
+      if (parsed.lock && applies(parsed.pattern, relative))
+        lockable = parsed.lock === 'lockable';
+    }
+  }
+  return lockable;
 }
 
 export function lfsTracked(path: string, attributes: string[]) {

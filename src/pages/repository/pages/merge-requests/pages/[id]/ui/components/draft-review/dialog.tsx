@@ -1,5 +1,5 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { createUniqueId, For, onCleanup } from 'solid-js';
+import { createEffect, createUniqueId, For, onCleanup } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { protectFormHistory } from '@/shared/lib/navigation/model/form-history';
 import { ArrowsRotateRight, CommentDot, Xmark } from '@/shared/lib/solid/icons';
@@ -41,14 +41,18 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
           else model.close();
         }}
       >
-        <header class="gh-dialog-head">
+        <header class="gh-dialog-head max-sm:py-2.5">
           <div class="min-w-0 flex-1">
             <h2 id={title} class="gh-dialog-title flex items-center gap-2">
               <CommentDot
                 className="size-4 shrink-0 text-[var(--glass-accent)]"
                 aria-hidden="true"
               />
-              {t('draftReview.title')}
+              {t(
+                review.notes.length
+                  ? 'draftReview.title'
+                  : 'draftReview.submit',
+              )}
             </h2>
             <p class="gh-hint mt-1">{model.destination}</p>
           </div>
@@ -74,9 +78,36 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
             <Xmark aria-hidden="true" />
           </button>
         </header>
-        <div class="gh-dialog-body min-h-0 overflow-y-auto overscroll-contain text-sm">
+        <div class="gh-dialog-body min-h-0 overflow-y-auto overscroll-contain text-sm max-sm:py-3">
           {review.notes.length > 0 && (
             <p class="gh-hint">{t('draftReview.private')}</p>
+          )}
+          {review.notes.length > 1 && !model.editing && (
+            <label class="mt-2 flex min-h-8 cursor-pointer items-center gap-2 border-border-default border-b text-[13px]">
+              <input
+                type="checkbox"
+                class="size-4 shrink-0 accent-[var(--color-brand)]"
+                data-draft-select-all
+                disabled={!model.canChange}
+                checked={model.allSelected}
+                ref={(node) => {
+                  createEffect(() => {
+                    node.indeterminate =
+                      !!model.selected.length && !model.allSelected;
+                  });
+                }}
+                onChange={(event) =>
+                  model.toggleAll(event.currentTarget.checked)
+                }
+              />
+              {t('draftReview.selectAll')}
+              <span class="gh-hint ms-auto tabular-nums" role="status">
+                {t('draftReview.selected', {
+                  count: model.selected.length,
+                  total: review.notes.length,
+                })}
+              </span>
+            </label>
           )}
           {review.loading && (
             <p class="py-5 text-fg-muted" role="status">
@@ -90,7 +121,7 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
             </p>
           )}
           {model.rows.length ? (
-            <ul class="mt-2 divide-y divide-border-default">
+            <ul class="divide-y divide-border-default">
               <For each={model.rows}>
                 {(note) => <DraftNoteRow note={note} />}
               </For>
@@ -98,31 +129,39 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
           ) : (
             !review.loading &&
             !review.problem &&
-            !review.message && (
-              <p class="py-6 text-fg-muted">{t('draftReview.empty')}</p>
-            )
+            !review.message && <p class="gh-hint">{t('draftReview.empty')}</p>
           )}
-          {((!review.loading && review.notes.length > 0) || model.summary) &&
-            !model.editing && (
-              <div class="mt-2 grid gap-3 border-border-default border-t pt-4">
-                <ReviewDecisionField />
-                <label class="gh-field">
-                  {t('draftReview.summary')}
-                  <textarea
-                    rows={3}
-                    class="gh-input resize-y"
-                    data-draft-summary
-                    disabled={review.saving}
-                    value={model.summary}
-                    onInput={(event) =>
-                      model.setSummary(event.currentTarget.value)
-                    }
-                  />
-                </label>
-              </div>
-            )}
+          {model.showForm && (
+            <div class="mt-2 grid gap-3 border-border-default border-t pt-4 max-sm:mt-1 max-sm:gap-2 max-sm:pt-3">
+              <ReviewDecisionField />
+              <label class="gh-field">
+                {t(
+                  model.selected.length
+                    ? 'draftReview.summary'
+                    : 'draftReview.summaryRequired',
+                )}
+                <textarea
+                  rows={3}
+                  class="gh-input resize-y scroll-mb-2"
+                  data-draft-summary
+                  required={!model.selected.length}
+                  disabled={review.saving}
+                  value={model.summary}
+                  onFocus={(event) =>
+                    event.currentTarget.scrollIntoView({
+                      block: 'nearest',
+                      behavior: 'instant',
+                    })
+                  }
+                  onInput={(event) =>
+                    model.setSummary(event.currentTarget.value)
+                  }
+                />
+              </label>
+            </div>
+          )}
         </div>
-        <footer class="gh-dialog-foot">
+        <footer class="gh-dialog-foot max-sm:py-2.5">
           {review.problem && (
             <div class="flex w-full flex-wrap items-center justify-between gap-2">
               <p class="gh-error flex-1" role="alert">
@@ -150,14 +189,14 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
             type="button"
             class="gh-btn"
             classList={{
-              'max-sm:hidden': review.notes.length > 0 && !model.editing,
+              'max-sm:hidden': model.showForm,
             }}
             onClick={model.close}
             disabled={review.saving}
           >
             {t('common.close')}
           </button>
-          {review.notes.length > 0 && !model.editing && (
+          {model.showForm && (
             <button
               type="button"
               class="gh-btn gh-btn-primary max-sm:w-full"

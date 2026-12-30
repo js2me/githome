@@ -29,6 +29,7 @@ export interface GitLabProjectDC {
   path_with_namespace: string;
   web_url: string;
   ssh_url_to_repo?: string;
+  mr_default_target_self?: boolean;
   forked_from_project?: {
     id: number;
     path_with_namespace?: string;

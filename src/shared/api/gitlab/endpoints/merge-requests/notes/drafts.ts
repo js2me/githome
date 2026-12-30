@@ -9,7 +9,9 @@ import {
   gitlabPut,
 } from '../../../client';
 import type { GitLabNotePositionDC } from '../../../data-contracts';
+import { getCurrentUserId } from '../../get-current-user';
 import { commentPosition, type DiffRefs } from '../discussions/position';
+import { getMergeRequestDetail } from '../get-merge-request-detail';
 import { reviewSupport } from '../versions/review-support';
 import { publishReview } from './review-publication';
 
@@ -34,13 +36,18 @@ export interface DraftNote {
 }
 
 export type NewDraft =
-  | { body: string; replyTo?: string }
+  | { body: string; replyTo?: string; resolve?: boolean }
   | { refs: DiffRefs; input: CreateDiffCommentInput };
 
 export type DraftChange =
   | { type: 'edit'; original: DraftNote; body: string }
   | { type: 'publish' | 'delete'; original: DraftNote }
-  | { type: 'publishAll'; originals: readonly DraftNote[]; summary: string };
+  | {
+      type: 'publishAll';
+      originals: readonly DraftNote[];
+      retained?: readonly DraftNote[];
+      summary: string;
+    };
 
 const changed = () => new LocalizedError('draftReview.changed');
 const validId = (value: number) => Number.isSafeInteger(value) && value > 0;
@@ -96,10 +103,16 @@ export async function createDraft(
 ) {
   const note = 'input' in draft ? draft.input.body : draft.body;
   if (!note.trim()) throw new LocalizedError('review.enterAComment');
+  const resolve = 'body' in draft && draft.resolve === true;
+  if (resolve && !draft.replyTo?.trim()) throw changed();
   const body =
     'input' in draft
       ? { note, position: await commentPosition(draft.refs, draft.input) }
-      : { note, in_reply_to_discussion_id: draft.replyTo };
+      : {
+          note,
+          in_reply_to_discussion_id: draft.replyTo,
+          resolve_discussion: resolve || undefined,
+        };
   signal.throwIfAborted();
   const saved = checked(
     target,
@@ -115,8 +128,9 @@ export async function createDraft(
   if (saved.note.replaceAll('\r\n', '\n') !== note.replaceAll('\r\n', '\n'))
     throw changed();
   if (
-    body.in_reply_to_discussion_id &&
-    saved.discussion_id !== body.in_reply_to_discussion_id
+    (body.in_reply_to_discussion_id &&
+      saved.discussion_id !== body.in_reply_to_discussion_id) ||
+    !!saved.resolve_discussion !== resolve
   )
     throw changed();
   if (
@@ -222,19 +236,45 @@ export async function changeDrafts(
   const root = draftsPath(target);
   const originals =
     change.type === 'publishAll' ? change.originals : [change.original];
-  if (!originals.length) throw changed();
-  for (const note of originals) checked(target, note);
+  const snapshot =
+    change.type === 'publishAll' && change.retained
+      ? [...originals, ...change.retained]
+      : originals;
+  if (
+    (!originals.length &&
+      (change.type !== 'publishAll' || !change.summary.trim())) ||
+    new Set(snapshot.map((note) => checked(target, note).id)).size !==
+      snapshot.length
+  )
+    throw changed();
   const byIds =
     change.type === 'publishAll' &&
     (originals.length > 1 || !!change.summary.trim()) &&
     (await reviewSupport(connection, signal)) === 'modern';
   signal.throwIfAborted();
+  // An empty draft list cannot establish who is posting or which MR is
+  // being reviewed. Re-read both identities before a summary-only review.
+  if (!snapshot.length) {
+    const [author, mr] = await Promise.all([
+      getCurrentUserId(connection, signal),
+      getMergeRequestDetail(connection, target.projectId, target.iid, signal),
+    ]);
+    if (
+      author !== target.authorId ||
+      mr.id !== target.mergeRequestId ||
+      mr.project_id !== target.projectId ||
+      mr.iid !== target.iid
+    )
+      throw changed();
+    signal.throwIfAborted();
+  }
   // Other GitLab clients can edit, move, publish or delete drafts while the
   // dialog is open. In older releases bulk_publish always sends every draft.
   const fresh = await readDrafts(target, signal);
   const byId = new Map(fresh.map((item) => [item.id, item]));
   if (
-    originals.some((item) => {
+    (change.type === 'publishAll' && fresh.length !== snapshot.length) ||
+    snapshot.some((item) => {
       const other = byId.get(item.id);
       return !other || !sameNote(item, other);
     })
@@ -242,11 +282,6 @@ export async function changeDrafts(
     throw changed();
   signal.throwIfAborted();
   if (change.type === 'publishAll') {
-    if (
-      fresh.length !== originals.length ||
-      new Set(originals.map((note) => note.id)).size !== fresh.length
-    )
-      throw changed();
     await publishReview({
       connection,
       root,

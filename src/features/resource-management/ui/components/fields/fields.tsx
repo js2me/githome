@@ -76,10 +76,28 @@ export function ResourceFields(props: { action: Operation }) {
           {action === 'fork' && (
             <label class="gh-field">
               {t('management.branches')}
-              <input name="branches" class="gh-input" />
+              <input
+                name="branches"
+                class="gh-input"
+                spellcheck={false}
+                autocomplete="off"
+                autocapitalize="off"
+                placeholder={t('forks.allBranches')}
+              />
             </label>
           )}
         </div>
+        {action === 'fork' && (
+          <label class="gh-field">
+            {t('forks.default')}
+            <select name="mr_default_target_self" class="gh-input">
+              <option value="">{t('management.serverDefault')}</option>
+              <option value="true">{t('forks.self')}</option>
+              <option value="false">{t('forks.upstream')}</option>
+            </select>
+            <span class="gh-hint">{t('forks.defaultHint')}</span>
+          </label>
+        )}
         {action === 'createProject' && (
           <div class="resource-pair resource-readme">
             <label class="resource-check">

@@ -1,3 +1,4 @@
+import { readImagePreview } from '@/shared/lib/diff/images/limits';
 import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { getImageMimeType } from '@/shared/lib/image-path';
@@ -5,6 +6,7 @@ import { gitlabFetch, normalizeGitlabBaseUrl } from '../../client';
 import { enqueueGitLabFileContentRequest } from '../../file-content-request-queue';
 
 const getImageRevision = (
+  read: (response: Response) => Promise<Blob>,
   connection: GitLabConnection,
   projectId: number,
   filePath: string,
@@ -20,9 +22,12 @@ const getImageRevision = (
         connection,
         `/projects/${projectId}/repository/files/${encodedPath}/raw?${params}`,
         signal,
-        isFullCommitSha(ref) ? undefined : { cache: 'no-store' },
+        {
+          redirect: 'error',
+          cache: isFullCommitSha(ref) ? undefined : 'no-store',
+        },
       );
-      const raw = await response.blob();
+      const raw = await read(response);
       const mimeType = getImageMimeType(filePath);
       const blob =
         !raw.type.startsWith('image/') && mimeType
@@ -37,8 +42,22 @@ const getImageRevision = (
   );
 
 export const getRepositoryFileImage = async (
-  ...args: Parameters<typeof getImageRevision>
-) => (await getImageRevision(...args)).blob;
+  connection: GitLabConnection,
+  projectId: number,
+  filePath: string,
+  ref: string,
+  signal?: AbortSignal,
+) =>
+  (
+    await getImageRevision(
+      readImagePreview,
+      connection,
+      projectId,
+      filePath,
+      ref,
+      signal,
+    )
+  ).blob;
 
 export const getRepositoryFileBlob = async (
   connection: GitLabConnection,
@@ -48,6 +67,7 @@ export const getRepositoryFileBlob = async (
   signal?: AbortSignal,
 ): Promise<{ blob: Blob; content: string; commitId?: string }> => {
   const revision = await getImageRevision(
+    (response) => response.blob(),
     connection,
     projectId,
     filePath,

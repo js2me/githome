@@ -3,11 +3,13 @@ import type { JSX } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { AddToReview } from '@/shared/ui/add-to-review/ui';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
+import { InternalNoteLabel } from '@/shared/ui/internal-note-label/ui';
 import { DiscussionReplyVM } from '../../../../model/discussions/discussion-reply';
 export const DiscussionReply = withPropsViewModel<
   DiscussionReplyVM,
   DiscussionReplyVM['payload'] & {
     secondaryAction?: JSX.Element;
+    internal?: boolean;
   }
 >(DiscussionReplyVM, (props) => {
   const model = props.model;
@@ -20,6 +22,11 @@ export const DiscussionReply = withPropsViewModel<
         submit();
       }}
     >
+      {props.internal && (
+        <div>
+          <InternalNoteLabel reply />
+        </div>
+      )}
       <GitlabCommentEditor
         inputRef={model.inputRef}
         projectId={props.projectId}
@@ -69,6 +76,12 @@ export const DiscussionReply = withPropsViewModel<
           disabled={!model.canSubmit}
           pending={model.review.pending}
           onClick={() => void model.submit(true)}
+          onView={model.review.viewReply(props.discussionId)}
+          onResolve={
+            model.review.canResolveReply(props.discussionId)
+              ? () => void model.submit(true, true)
+              : undefined
+          }
         />
         {props.onClose ? (
           <button

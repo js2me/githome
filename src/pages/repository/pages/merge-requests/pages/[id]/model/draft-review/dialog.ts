@@ -1,5 +1,6 @@
 import {
   actionBound,
+  computed,
   observable,
   observableRef,
   runInAction,
@@ -10,6 +11,7 @@ import {
   type DraftNote,
   sameNote,
 } from '@/shared/api/gitlab/endpoints/merge-requests/notes/drafts';
+import { internalNote } from '@/shared/lib/gitlab/discussions/internal';
 import { t } from '@/shared/lib/i18n';
 import type { MergeRequestDetailVM } from '../merge-request-detail';
 import { reviewCommands } from './commands';
@@ -30,14 +32,54 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
   @observableRef accessor prompt: Prompt | undefined;
   @observable accessor text = '';
   @observable accessor summary = '';
+  // Until the reviewer makes a selection the dialog follows the current
+  // list. Explicit choices are pinned to the exact text and position.
+  @observableRef private accessor selection:
+    | ReadonlyMap<number, DraftNote>
+    | undefined;
   @observableRef accessor decision: ReviewDecision | undefined =
     this.review.initialDecision;
 
-  get withCommands() {
+  isSelected(note: DraftNote) {
+    if (!this.selection) return true;
+    const item = this.selection.get(note.id);
+    return !!item && (item === note || sameNote(item, note));
+  }
+
+  @computed get selected() {
+    return this.review.notes.filter((note) => this.isSelected(note));
+  }
+
+  get allSelected() {
+    return this.selected.length === this.review.notes.length;
+  }
+
+  @actionBound toggleAll(include: boolean) {
+    if (!this.canChange || this.editing || this.prompt) return;
+    this.selection = new Map(
+      include ? this.review.notes.map((note) => [note.id, note]) : [],
+    );
+  }
+
+  @actionBound toggle(note: DraftNote, include: boolean) {
+    if (
+      !this.canChange ||
+      this.editing ||
+      this.prompt ||
+      !this.review.notes.includes(note)
+    )
+      return;
+    const next = new Map(this.selected.map((item) => [item.id, item]));
+    if (include) next.set(note.id, note);
+    else next.delete(note.id);
+    this.selection = next;
+  }
+
+  @computed get withCommands() {
     return (
       reviewCommands({
         type: 'publishAll',
-        originals: this.review.notes,
+        originals: this.selected,
         summary: this.summary,
       }).length > 0
     );
@@ -56,13 +98,23 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
   }
 
   get publishLabel() {
+    if (!this.selected.length)
+      return t(
+        this.decision?.kind === 'approve'
+          ? 'draftReview.summaryApprove'
+          : this.decision
+            ? 'draftReview.summaryRequest'
+            : 'draftReview.postSummary',
+      );
     return t(
       this.decision?.kind === 'approve'
         ? 'draftReview.publishApprove'
         : this.decision
           ? 'draftReview.publishRequest'
-          : 'draftReview.publishAll',
-      { count: this.review.notes.length },
+          : this.allSelected
+            ? 'draftReview.publishAll'
+            : 'draftReview.publishSelected',
+      { count: this.selected.length },
     );
   }
 
@@ -107,7 +159,12 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
   // server objects, including when another client has removed this draft.
   get rows() {
     const { editing } = this;
-    const notes = this.review.notes;
+    const pinned = this.review.initialNoteId;
+    const current = this.review.notes;
+    const first = pinned && current.find((note) => note.id === pinned);
+    const notes = first
+      ? [first, ...current.filter((note) => note !== first)]
+      : current;
     if (!editing) return notes;
     if (!this.serverNote) return [editing, ...notes];
     return notes.map((note) => (note.id === editing.id ? editing : note));
@@ -141,17 +198,41 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
   get canPublishAll() {
     return (
       this.canChange &&
-      this.review.notes.length > 0 &&
+      (this.selected.length > 0 || !!this.summary.trim()) &&
       !this.editing &&
       !this.decisionBlocked
     );
   }
 
-  replyContext(note: DraftNote) {
+  get showForm() {
+    return (
+      !this.editing &&
+      (!!this.summary ||
+        !!this.review.notes.length ||
+        (this.canChange && !this.review.problem && !this.review.message))
+    );
+  }
+
+  get showSingle() {
+    return (
+      this.review.notes.length > 1 &&
+      this.allSelected &&
+      !this.summary.trim() &&
+      !this.decision
+    );
+  }
+
+  private parentNote(note: DraftNote) {
     if (!note.discussion_id) return;
-    const parent = this.page.mrInfo.mergeRequestDiscussions?.find(
+    return this.page.mrInfo.mergeRequestDiscussions?.find(
       (thread) => thread.id === note.discussion_id,
     )?.notes[0];
+  }
+  internalReply(note: DraftNote) {
+    return internalNote(this.parentNote(note));
+  }
+  replyContext(note: DraftNote) {
+    const parent = this.parentNote(note);
     if (!parent) return;
     const author = parent.author?.username;
     return [author && `@${author}`, parent.body].filter(Boolean).join(' · ');
@@ -191,7 +272,7 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
     if (!this.review.saving) this.text = value;
   }
   @actionBound setSummary(value: string) {
-    if (this.review.saving) return;
+    if (this.review.saving || this.prompt) return;
     this.review.message = undefined;
     this.summary = value;
   }
@@ -210,14 +291,21 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
   }
   @actionBound async save() {
     if (!this.canSave || !this.editing) return;
+    const id = this.editing.id;
+    const selected = this.isSelected(this.editing);
     if (
       await this.review.change({
         type: 'edit',
         original: this.editing,
         body: this.text,
       })
-    )
-      this.stopEditing();
+    ) {
+      runInAction(() => {
+        this.stopEditing();
+        const updated = this.review.notes.find((item) => item.id === id);
+        if (this.selection && updated) this.toggle(updated, selected);
+      });
+    }
   }
   @actionBound propose(type: 'publish' | 'delete', original: DraftNote) {
     if (
@@ -227,14 +315,19 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
       !this.review.notes.includes(original)
     )
       return;
-    if (type === 'publish' && (this.summary.trim() || this.decision)) return;
+    if (
+      type === 'publish' &&
+      (!this.isSelected(original) || this.summary.trim() || this.decision)
+    )
+      return;
     this.prompt = { type, original };
   }
   @actionBound publishAll() {
     if (this.prompt || !this.canPublishAll) return;
     this.prompt = {
       type: 'publishAll',
-      originals: this.review.notes,
+      originals: this.selected,
+      retained: this.review.notes.filter((note) => !this.isSelected(note)),
       summary: this.summary,
     };
   }
@@ -270,6 +363,11 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
         });
       if (change.type === 'publishAll')
         runInAction(() => {
+          // A partial response may include new drafts from another client.
+          // Retry only unmodified comments from the submitted selection.
+          this.selection = new Map(
+            change.originals.map((item) => [item.id, item]),
+          );
           this.summary = '';
           this.decision = undefined;
         });

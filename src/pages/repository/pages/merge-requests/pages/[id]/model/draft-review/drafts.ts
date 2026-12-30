@@ -8,6 +8,7 @@ import {
 import type { CreateDiffCommentInput } from '@/shared/api/forge/review-contracts';
 import { GitLabApiError } from '@/shared/api/gitlab/client';
 import type { GitLabMergeRequestDC } from '@/shared/api/gitlab/data-contracts';
+import { getMergeRequestDiscussions } from '@/shared/api/gitlab/endpoints/merge-requests/discussions/queries/get-merge-request-discussions';
 import {
   changeDrafts,
   createDraft,
@@ -16,9 +17,12 @@ import {
   type DraftTarget,
   type NewDraft,
   readDrafts,
+  sameNote,
 } from '@/shared/api/gitlab/endpoints/merge-requests/notes/drafts';
+import { isDiscussionResolved } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import { isOnline } from '@/shared/lib/query/connectivity';
 import type { ReviewDecision } from './decision';
 
 interface Options {
@@ -26,6 +30,7 @@ interface Options {
   profileFailed?: () => boolean;
   refreshProfile?: () => Promise<void>;
   refs: () => GitLabMergeRequestDC['diff_refs'];
+  canResolveReply?: (discussionId: string) => boolean;
   published: (target: DraftTarget) => void;
 }
 
@@ -46,6 +51,7 @@ export class DraftReview {
   @observable accessor saving = false;
   @observable accessor opened = false;
   initialDecision?: ReviewDecision;
+  initialNoteId?: number;
   private openedCount = 0;
   @observable accessor justAdded = false;
   @observable private accessor ready = false;
@@ -79,6 +85,23 @@ export class DraftReview {
       (key) => this.reset(key ? this.options.target() : undefined),
       { fireImmediately: true, signal },
     );
+    // Keep the open editor and its unsent text across a network change.
+    // A restored MR can mount offline without any server drafts in memory.
+    reaction(
+      isOnline,
+      (online) => {
+        if (
+          online &&
+          !this.unsupported &&
+          !(
+            this.opened &&
+            (this.failure || this.message || this.unpublished.size)
+          )
+        )
+          void this.reload();
+      },
+      { signal },
+    );
     signal.addEventListener('abort', () => this.reset(), { once: true });
   }
 
@@ -92,6 +115,7 @@ export class DraftReview {
     this.decisionWithheld = false;
     this.opened = false;
     this.initialDecision = undefined;
+    this.initialNoteId = undefined;
     this.justAdded = false;
     this.saving = false;
     this.loading = false;
@@ -108,10 +132,16 @@ export class DraftReview {
   }
 
   get available() {
-    return this.supported && this.ready && !this.options.profileFailed?.();
+    return (
+      isOnline() &&
+      this.supported &&
+      this.ready &&
+      !this.options.profileFailed?.()
+    );
   }
 
   get problem() {
+    if (!isOnline()) return 'connection.offline';
     if (this.failure === 'draftReview.readAfterPublishFailed')
       return this.failure;
     return this.options.profileFailed?.()
@@ -131,10 +161,15 @@ export class DraftReview {
     if (this.supported) this.show();
   }
 
-  @actionBound private show(decision?: ReviewDecision, refresh = true) {
+  @actionBound private show(
+    decision?: ReviewDecision,
+    refresh = true,
+    noteId?: number,
+  ) {
     if (!this.active || this.saving || this.opened) return;
     this.openedCount++;
     this.initialDecision = decision;
+    this.initialNoteId = noteId;
     this.opened = true;
     this.justAdded = false;
     if (refresh) void this.reload();
@@ -143,7 +178,13 @@ export class DraftReview {
   // A second client may have added drafts since this tab was opened. Never
   // publish them on a card click or fall through after dismissing the dialog.
   @actionBound async allowDirectDecision(decision: ReviewDecision) {
-    if (!this.active || this.opened || this.loading || this.saving)
+    if (
+      !isOnline() ||
+      !this.active ||
+      this.opened ||
+      this.loading ||
+      this.saving
+    )
       return false;
     if (!this.supported) return true;
     if (this.notes.length) {
@@ -164,19 +205,22 @@ export class DraftReview {
     if (this.saving) return;
     this.opened = false;
     this.initialDecision = undefined;
+    this.initialNoteId = undefined;
   }
 
   @actionBound async reload() {
     const target = this.active;
     const signal = this.controller?.signal;
-    if (!target || !signal || this.saving || this.loading) return;
+    if (!target || !signal || !isOnline() || this.saving || this.loading)
+      return;
     this.loading = true;
     this.decisionWithheld = false;
     this.failure = this.message = undefined;
     try {
       if (this.options.profileFailed?.()) {
         await this.options.refreshProfile?.();
-        if (signal.aborted || this.options.profileFailed()) return;
+        if (signal.aborted || !isOnline() || this.options.profileFailed())
+          return;
       }
       const notes = await readDrafts(target, signal);
       if (!signal.aborted)
@@ -209,9 +253,20 @@ export class DraftReview {
   @actionBound addGeneral(body: string) {
     return this.add({ body });
   }
-  @actionBound addReply(discussionId: string, body: string) {
-    if (!discussionId.trim()) return Promise.resolve(false);
-    return this.add({ body, replyTo: discussionId });
+  readonly viewReply = (discussionId: string) => {
+    const note = this.notes.find((item) => item.discussion_id === discussionId);
+    if (note) return () => this.show(undefined, true, note.id);
+  };
+  readonly canResolveReply = (discussionId: string) =>
+    !!this.options.canResolveReply?.(discussionId);
+  @actionBound addReply(discussionId: string, body: string, resolve = false) {
+    if (
+      !discussionId.trim() ||
+      this.viewReply(discussionId) ||
+      (resolve && !this.canResolveReply(discussionId))
+    )
+      return Promise.resolve(false);
+    return this.add({ body, replyTo: discussionId, resolve });
   }
   @actionBound addDiff(input: CreateDiffCommentInput) {
     const refs = this.options.refs();
@@ -299,6 +354,40 @@ export class DraftReview {
     });
   }
 
+  private async confirmResolved(
+    target: DraftTarget,
+    change: DraftChange,
+    remaining: readonly DraftNote[],
+    signal: AbortSignal,
+  ) {
+    if (change.type !== 'publishAll' && change.type !== 'publish') return true;
+    const submitted =
+      change.type === 'publishAll' ? change.originals : [change.original];
+    const pending = new Set(remaining.map((note) => note.id));
+    const expected = submitted.filter(
+      (note) => note.resolve_discussion && !pending.has(note.id),
+    );
+    if (!expected.length) return true;
+    // Publication may succeed after the author has lost permission to
+    // resolve the thread. In that case GitLab leaves the discussion open.
+    try {
+      const threads = await getMergeRequestDiscussions(
+        target.connection,
+        { id: target.projectId },
+        target.iid,
+        signal,
+      );
+      const resolved = new Set(
+        threads.filter(isDiscussionResolved).map((item) => item.id),
+      );
+      return expected.every(
+        (note) => !!note.discussion_id && resolved.has(note.discussion_id),
+      );
+    } catch {
+      return false;
+    }
+  }
+
   @actionBound async change(change: DraftChange, decision?: ReviewDecision) {
     const target = this.active;
     const signal = this.controller?.signal;
@@ -327,6 +416,13 @@ export class DraftReview {
       if (signal.aborted) return false;
       const notes = await changeDrafts(target, change, signal);
       if (signal.aborted) return false;
+      const resolved = await this.confirmResolved(
+        target,
+        change,
+        notes,
+        signal,
+      );
+      if (signal.aborted) return false;
       runInAction(() => {
         this.notes = notes;
         const tracked = publish
@@ -339,16 +435,30 @@ export class DraftReview {
         this.unpublished = new Set(
           notes.filter((note) => tracked.has(note.id)).map((note) => note.id),
         );
-        this.decisionWithheld = !!decision && this.unpublished.size > 0;
+        if (change.type === 'publishAll') {
+          const retained = change.retained ?? [];
+          const remaining = new Map(notes.map((note) => [note.id, note]));
+          if (
+            notes.length !== retained.length + this.unpublished.size ||
+            retained.some((draft) => {
+              const current = remaining.get(draft.id);
+              return !current || !sameNote(current, draft);
+            })
+          )
+            this.failure = 'draftReview.remainingChanged';
+        }
+        if (!resolved) this.failure = 'draftReview.resolutionFailed';
+        this.decisionWithheld =
+          !!decision && (this.unpublished.size > 0 || !!this.failure);
         this.message = publish
-          ? this.unpublished.size || decision
+          ? this.unpublished.size || decision || this.failure
             ? undefined
             : 'draftReview.published'
           : change.type === 'edit'
             ? 'draftReview.saved'
             : 'draftReview.deleted';
       });
-      if (decision && !this.unpublished.size)
+      if (decision && !this.decisionWithheld)
         await this.finishReview(decision, signal);
       if (publish && !signal.aborted) this.options.published(target);
       return true;

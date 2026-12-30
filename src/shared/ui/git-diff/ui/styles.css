@@ -2,6 +2,40 @@
   border-color: var(--diff-border);
 }
 
+.git-diff[data-single-file] {
+  min-height: calc(100dvh - var(--diff-sticky-top, 0px) - 5rem);
+}
+
+.git-diff-view-tools {
+  container-type: inline-size;
+}
+
+@container (width < 24rem) {
+  .git-diff-view-tools:has(.git-diff-single-toggle) .git-diff-stack-toggle svg {
+    display: block;
+  }
+
+  .git-diff-view-tools:has(.git-diff-single-toggle) .git-diff-stack-toggle span {
+    display: none;
+  }
+}
+
+.git-diff-pager {
+  white-space: nowrap;
+}
+
+.git-diff-pager[data-pager='bottom'] {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+@container (width < 25rem) {
+  .git-diff-pager[data-pager='bottom'] button > span {
+    display: none;
+  }
+}
+
+.git-diff-single-toggle[aria-pressed='true'],
 .git-diff-split-toggle[aria-pressed='true'] {
   border-color: var(--color-accent-blue);
   background-color: var(--color-accent-blue-ring);

@@ -11,7 +11,11 @@ import { encodeBytes } from '../edit';
 import type { RemoteRepository, Snapshot } from '../repository';
 import { lfsTracked, snapshotPointer } from './lfs';
 
-async function attributes(api: RemoteRepository, file: string, commit: string) {
+export async function readAttributes(
+  api: RemoteRepository,
+  file: string,
+  commit: string,
+) {
   const parts = file.split('/');
   const lines = [];
   for (let depth = 0; depth < parts.length; depth++) {
@@ -59,7 +63,7 @@ export async function verifyLfs(
   try {
     const [project, files] = await Promise.all([
       getProject(api.connection, api.projectId, api.signal, 'no-store'),
-      attributes(api, path, snapshot.commit_id),
+      readAttributes(api, path, snapshot.commit_id),
     ]);
     if (
       project.id === api.projectId &&

@@ -1,12 +1,18 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { createSignal, For, Show } from 'solid-js';
+import { isTopGroup } from '@/shared/api/gitlab/endpoints/projects/edits/group';
 import {
   selectOptions,
   supportsChoice,
 } from '@/shared/api/gitlab/endpoints/projects/edits/options';
 import { pipelineRequirement } from '@/shared/api/gitlab/endpoints/projects/edits/pipelines';
 import { t } from '@/shared/lib/i18n';
-import { BranchesDown, ChevronRight } from '@/shared/lib/solid/icons';
+import {
+  BranchesDown,
+  ChevronRight,
+  ShieldCheck,
+} from '@/shared/lib/solid/icons';
+import { ApprovalSettings } from '../../../../approvals/ui';
 import { ResourceVM } from '../../../../model/vm';
 import { TargetBranchRules } from '../../../../target-rules/ui';
 import { SettingToggle } from './toggle';
@@ -15,7 +21,7 @@ import { TrainSettings } from './trains';
 export function MergeSettings() {
   const model = useViewModel(ResourceVM);
   const initial = model.resource!;
-  const [rules, setRules] = createSignal(false);
+  const [editor, setEditor] = createSignal<'target' | 'approvals'>();
   const [method, setMethod] = createSignal(initial.merge_method);
   const [required, setRequired] = createSignal(
     initial.only_allow_merge_if_pipeline_succeeds,
@@ -28,7 +34,7 @@ export function MergeSettings() {
   };
   return (
     <div class="resource-stack" hidden={model.section !== 'merge'}>
-      <div class="resource-pair">
+      <div class="resource-pair empty:hidden">
         {supportsChoice(initial, 'merge_method') && (
           <label class="gh-field">
             {t('management.method')}
@@ -66,31 +72,56 @@ export function MergeSettings() {
           </label>
         )}
       </div>
-      {initial.kind === 'projects' && model.access.edit === true && (
-        <>
-          <button
-            type="button"
-            class="resource-action"
-            data-target-rules
-            onClick={() => setRules(true)}
-          >
-            <BranchesDown aria-hidden="true" />
-            <span class="grid min-w-0 gap-1">
-              {t('targetRules.title')}
-              <span class="gh-hint">{t('targetRules.entry')}</span>
-            </span>
-            <ChevronRight className="ms-auto" aria-hidden="true" />
-          </button>
-          <Show when={rules()}>
-            <TargetBranchRules
-              connection={model.payload.connection}
-              projectId={initial.id}
-              projectPath={initial.fullPath}
-              onClose={() => setRules(false)}
-            />
-          </Show>
-        </>
-      )}
+      {model.access.edit === true &&
+        (initial.kind === 'projects' || isTopGroup(initial)) && (
+          <div class="resource-actions">
+            <button
+              type="button"
+              class="resource-action"
+              data-approval-settings
+              onClick={() => setEditor('approvals')}
+            >
+              <ShieldCheck aria-hidden="true" />
+              <span class="grid min-w-0 gap-1">
+                {t('approvalDefaults.title')}
+                <span class="gh-hint">{t('approvalDefaults.entry')}</span>
+              </span>
+              <ChevronRight className="ms-auto" aria-hidden="true" />
+            </button>
+            <Show when={editor() === 'approvals'}>
+              <ApprovalSettings
+                connection={model.payload.connection}
+                id={initial.id}
+                fullPath={initial.fullPath}
+                kind={initial.kind}
+                onClose={() => setEditor()}
+              />
+            </Show>
+            <Show when={initial.kind === 'projects'}>
+              <button
+                type="button"
+                class="resource-action"
+                data-target-rules
+                onClick={() => setEditor('target')}
+              >
+                <BranchesDown aria-hidden="true" />
+                <span class="grid min-w-0 gap-1">
+                  {t('targetRules.title')}
+                  <span class="gh-hint">{t('targetRules.entry')}</span>
+                </span>
+                <ChevronRight className="ms-auto" aria-hidden="true" />
+              </button>
+              <Show when={editor() === 'target'}>
+                <TargetBranchRules
+                  connection={model.payload.connection}
+                  projectId={initial.id}
+                  projectPath={initial.fullPath}
+                  onClose={() => setEditor()}
+                />
+              </Show>
+            </Show>
+          </div>
+        )}
       <SettingToggle
         name="automatic_rebase_enabled"
         disabledHint={rebaseHint()}

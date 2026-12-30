@@ -273,6 +273,28 @@ it('keeps an inline reply on failure and clears only the matching successful rep
   expect(setReviewed).not.toHaveBeenCalled();
 });
 
+it('queues resolution only for an explicitly selected reply with permission', async () => {
+  const { thread, draftReview, onReplyThread } = fixture();
+  thread.startReply();
+  thread.changeReply('Addressed');
+  await thread.submitReply(false, true);
+  await thread.submitReply(true, true);
+  expect(thread.hasReplyBody).toBe(true);
+  expect(onReplyThread).not.toHaveBeenCalled();
+  expect(draftReview.addReply).not.toHaveBeenCalled();
+  thread.setPayload({
+    ...thread.payload,
+    draftReview: { ...draftReview, canResolveReply: (id) => id === 'thread' },
+  });
+  await thread.submitReply(true, true);
+  expect(draftReview.addReply).toHaveBeenCalledExactlyOnceWith(
+    'thread',
+    'Addressed',
+    true,
+  );
+  expect(thread.hasReplyBody).toBe(false);
+});
+
 it('does not turn an unavailable draft into a published review', async () => {
   const { selection, line, draftReview, payload, draft, onAddComment } =
     fixture();

@@ -17,6 +17,7 @@ import type { ProjectFeatureAccess } from './edits/features';
 import type { BranchDefaults, GroupSettings } from './edits/group';
 import { verifyEdit } from './edits/guard';
 import type { PipelineSettings } from './edits/pipelines';
+import { createFork } from './forks/create';
 import {
   blockedByDeletion,
   getManagementAccess,
@@ -37,6 +38,8 @@ export type Resource = ProjectFeatureAccess &
     avatar_url?: string | null;
     visibility: GitLabVisibility;
     default_branch?: string | null;
+    import_status?: string;
+    forks_count?: number;
     parent_id?: number | null;
     archived?: boolean;
     pending: boolean;
@@ -321,12 +324,7 @@ export async function manageResource(
       signal.throwIfAborted();
       return normalize(
         kind,
-        await gitlabPost<ResponseData>(
-          connection,
-          `${path}/fork`,
-          fields,
-          signal,
-        ),
+        await createFork(connection, resource, fields, destination, signal),
       );
     default:
       await gitlabPost(connection, `${path}/${action}`, {}, signal);

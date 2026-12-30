@@ -15,6 +15,11 @@ import {
   requiresParent,
 } from '@/shared/api/gitlab/endpoints/projects/destinations/api';
 import {
+  ready,
+  uncertain,
+} from '@/shared/api/gitlab/endpoints/projects/forks/contracts';
+import { readProject } from '@/shared/api/gitlab/endpoints/projects/forks/read';
+import {
   type Fields,
   getResource,
   manageResource,
@@ -80,6 +85,9 @@ export class ResourceVM extends WorkspaceVM<{
   // Scoped to this dialog. Changing the account or subject mounts a new VM.
   private exportTools?: ResourceTools;
   @observableRef accessor prompt: ResourcePrompt | undefined;
+  @observableRef accessor createdFork:
+    | Pick<Resource, 'id' | 'fullPath'>
+    | undefined;
   @observable accessor importedProject: number | undefined;
   @observable accessor panel: Panel = 'edit';
   @computed get action() {
@@ -264,10 +272,44 @@ export class ResourceVM extends WorkspaceVM<{
       });
     });
   }
+  private forkProgress(
+    project: Pick<Resource, 'id' | 'fullPath'>,
+    status?: string,
+  ) {
+    if (ready(status)) {
+      const { connection, close } = this.payload;
+      refreshProjectDirectory(connection);
+      close();
+      void this.globals.routes.repository.open(
+        { projectId: String(project.id) },
+        { mergeQuery: false, query: accountQuery(connection.id) },
+      );
+      return;
+    }
+    runInAction(() => {
+      this.createdFork = { id: project.id, fullPath: project.fullPath };
+      this.importedProject = project.id;
+      this.success = t(
+        status === 'failed' ? 'forks.importFailed' : 'forks.importPending',
+        { path: project.fullPath },
+      );
+    });
+  }
   @actionBound checkImport() {
     const id = this.importedProject;
     if (!id) return;
     return this.run('read', async () => {
+      if (this.createdFork) {
+        const { data } = await readProject(
+          { connection: this.payload.connection, ...this.createdFork },
+          this.unmountSignal,
+        );
+        this.unmountSignal.throwIfAborted();
+        if (data.forked_from_project?.id !== this.resource?.id)
+          throw uncertain();
+        this.forkProgress(this.createdFork, data.import_status);
+        return;
+      }
       const status = await projectImportStatus(
         this.payload.connection,
         id,
@@ -396,7 +438,9 @@ export class ResourceVM extends WorkspaceVM<{
       if (this.unmountSignal.aborted) return;
       const options = { mergeQuery: false, query: accountQuery(connection.id) };
       const { routes } = this.globals;
-      if (action === 'delete' || action === 'purge') {
+      if (action === 'fork' && result) {
+        this.forkProgress(result, result.import_status);
+      } else if (action === 'delete' || action === 'purge') {
         close();
         const list =
           resource?.kind === 'groups'

@@ -52,6 +52,17 @@ function transferFields(
     : { namespace: target };
 }
 
+function forkOptions(form: FormData): Fields {
+  const branch = String(form.get('branches') ?? '').trim();
+  const target = form.get('mr_default_target_self');
+  return {
+    ...(branch && { branches: branch }),
+    ...((target === 'true' || target === 'false') && {
+      mr_default_target_self: target === 'true',
+    }),
+  };
+}
+
 export function buildFields(
   action: Operation,
   resource: Resource | undefined,
@@ -83,8 +94,7 @@ export function buildFields(
       fields[action === 'createGroup' ? 'parent_id' : 'namespace_id'] = target;
     if (action === 'createProject')
       fields.initialize_with_readme = form.has('readme');
-    if (action === 'fork' && value('branches'))
-      fields.branches = value('branches');
+    if (action === 'fork') Object.assign(fields, forkOptions(form));
   }
   if (
     value('default_branch') &&

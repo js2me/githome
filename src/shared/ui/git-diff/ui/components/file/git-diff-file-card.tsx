@@ -22,6 +22,7 @@ import { SearchHighlightedText } from '../diff-search/search-highlighted-text';
 import { CopyContentIcon } from '../icons/copy-content-icon';
 import { CopyNameIcon } from '../icons/copy-name-icon';
 import { CopyPathIcon } from '../icons/copy-path-icon';
+import { FileViewToggle } from '../paging/file-view-toggle';
 import { DiffFileContent } from './diff-file-content';
 import { DiffFileCopyButton } from './diff-file-copy-button';
 import { FileCommentForm } from './file-comment-form';
@@ -87,6 +88,7 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
           title={toggleLabel()}
           aria-label={toggleLabel()}
           aria-expanded={isExpanded()}
+          disabled={model.content.expansionBlocked}
           onClick={model.content.toggleFileExpanded}
         >
           <svg
@@ -191,6 +193,9 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
                 />
               )}
             </Show>
+            {model.parent.pager.available && (
+              <FileViewToggle fileKey={model.fileKey} />
+            )}
             {!model.meta.isImage && (
               <button
                 type="button"
@@ -297,6 +302,7 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
         <div class="border-slate-200 border-b dark:border-[var(--color-border-default)]">
           {model.meta.fileThreads.map((thread) => (
             <DiffThreadRow
+              noteEdits={model.parent.noteEdits}
               draftReview={model.parent.payload.draftReview}
               replyDraft={model.parent.payload.replyDraft?.(
                 thread.discussionId,
@@ -340,6 +346,18 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
         </div>
       )}
 
+      {model.content.localPatch && !model.content.isContentCollapsed && (
+        <p
+          data-local-patch
+          class="border-info-border border-b bg-info-surface px-3 py-2 text-fg-muted text-xs"
+        >
+          {t(
+            model.parent.payload.canComment
+              ? 'reviewPatch.local'
+              : 'reviewPatch.readOnly',
+          )}
+        </p>
+      )}
       <DiffFileContent model={model} />
     </>
   );

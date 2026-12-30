@@ -1,5 +1,6 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { cn } from '@/shared/lib/cn';
+import { internalNote } from '@/shared/lib/gitlab/discussions/internal';
 import {
   canEditGitLabNote,
   getDiscussionNoteKey,
@@ -10,6 +11,7 @@ import { GitlabAvatar } from '@/shared/ui/gitlab-avatar/ui';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
+import { InternalNoteLabel } from '@/shared/ui/internal-note-label/ui';
 import { ReviewSuggestionLink } from '@/shared/ui/review-suggestion-link/ui';
 import { InlineNoteVM } from '../../../../model/discussion-rows';
 import { formatRelativeTime } from './format-relative-time';
@@ -22,7 +24,13 @@ export const InlineThreadNote = withPropsViewModel(InlineNoteVM, (props) => {
   const noteDeleteError = () =>
     props.deleteNoteErrorKey === noteKey() ? props.deleteNoteError : null;
   return (
-    <article class={cn('flex min-w-0 gap-3', props.isReply && 'sm:pl-11')}>
+    <article
+      class={cn(
+        'flex min-w-0 gap-3',
+        props.isReply && 'sm:pl-11',
+        internalNote(props.note) && 'rounded-md bg-amber-400/5 p-2',
+      )}
+    >
       <GitlabAvatar
         className="h-8 w-8 shrink-0 rounded-full object-cover"
         avatarUrl={props.note.author?.avatar_url}
@@ -50,6 +58,7 @@ export const InlineThreadNote = withPropsViewModel(InlineNoteVM, (props) => {
             >
               {formatRelativeTime(props.note.created_at)}
             </time>
+            {internalNote(props.note) && <InternalNoteLabel />}
           </div>
 
           {canEditGitLabNote(props.note, props.currentUserId ?? null) &&
@@ -104,7 +113,7 @@ export const InlineThreadNote = withPropsViewModel(InlineNoteVM, (props) => {
               projectId={props.markdownScope?.projectId ?? null}
               className="text-sm"
               defaultValue={model.editor.initialEditBody}
-              onChange={model.editor.changeBody}
+              onChange={model.changeEditBody}
               rows={3}
               disabled={isSaving()}
             />

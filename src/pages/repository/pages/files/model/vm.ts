@@ -101,9 +101,17 @@ export class FilesPageVM extends WorkspaceVM<
   private mobilePaneFrame = 0;
   private browseScrollTop = 0;
   readonly focusLinkedLine = (line: HTMLDivElement | null) => {
-    cancelAnimationFrame(this.linkedLineFrame);
+    // Jumping up in the same file can attach the new row before the old
+    // row detaches. Only another attachment may replace the pending focus.
     if (!line) return;
+    cancelAnimationFrame(this.linkedLineFrame);
     this.linkedLineFrame = requestAnimationFrame(() => {
+      if (
+        !line.isConnected ||
+        this.selectedLines ||
+        this.linkedLineRange?.start !== Number(line.dataset.sourceLine)
+      )
+        return;
       line.scrollIntoView({
         block: 'center',
         inline: 'nearest',

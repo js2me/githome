@@ -16,6 +16,8 @@ import type { FilesPageVM } from '../vm';
 import { BranchBrowser } from './branches';
 import type { FileComparison } from './comparison/compare';
 import { decodeContent, type EditMode } from './edit';
+import type { LockTarget } from './locks/path-locks';
+import { changeLock, type LockReview, reviewLocks } from './locks/review';
 import { CommitQueue, readEdits, type StagedText } from './queue';
 import {
   type Attribution,
@@ -45,6 +47,7 @@ export type RemoteMode =
   | 'removeMerged'
   | 'compare'
   | 'history'
+  | 'locks'
   | 'blame'
   | 'download'
   | 'archive';
@@ -86,6 +89,9 @@ export class RepositoryOperations {
   @observableRef accessor snapshot: Snapshot | undefined;
   @observableRef accessor protection: ProtectionReview | undefined;
   @observableRef accessor merged: MergedReview | undefined;
+  @observableRef accessor lockTarget: LockTarget | undefined;
+  @observableRef accessor lockReview: LockReview | undefined;
+  @observable accessor lockUpdated: LockReview['action'];
   @observable accessor removed = 0;
   @observableRef accessor staged: StagedText | undefined;
   @observableRef accessor comparison: FileComparison | undefined;
@@ -198,6 +204,9 @@ export class RepositoryOperations {
     this.error = undefined;
     this.snapshot = undefined;
     this.merged = undefined;
+    this.lockTarget = undefined;
+    this.lockReview = undefined;
+    this.lockUpdated = undefined;
     this.removed = 0;
     this.protection = undefined;
     this.staged = undefined;
@@ -252,7 +261,7 @@ export class RepositoryOperations {
     }
   }
   @actionBound
-  open(mode: RemoteMode, target?: RepositoryBranch) {
+  open(mode: RemoteMode, target?: RepositoryBranch, directory?: string) {
     if (this.writing || !this.files.connection) return;
     const browser = this.browser;
     this.reset();
@@ -263,6 +272,22 @@ export class RepositoryOperations {
     this.controller = new AbortController();
     const path = this.files.selectedFilePath;
     const ref = this.files.ref;
+    if (mode === 'locks') {
+      const { projectPath, defaultBranch, branchRef } = this.files;
+      if (!(directory ?? path) || !projectPath || !defaultBranch) {
+        this.error = new LocalizedError('files.lockChanged');
+        return;
+      }
+      this.lockTarget = {
+        project: projectPath,
+        path: directory ?? path!,
+        directory: directory !== undefined,
+        branch: this.canWrite ? branchRef : null,
+        defaultBranch,
+      };
+      void this.loadLocks();
+      return;
+    }
     if (mode === 'branches') void this.files.branchesQuery.refetch();
     if (mode === 'protect' || mode === 'unprotect' || mode === 'removeMerged') {
       void this.reviewBranches(mode, target);
@@ -320,6 +345,54 @@ export class RepositoryOperations {
         });
       });
     }
+  }
+  @actionBound loadLocks() {
+    const target = this.lockTarget;
+    if (this.mode !== 'locks' || this.busy || !target) return;
+    this.lockReview = undefined;
+    this.lockUpdated = undefined;
+    return this.run(async (api) => {
+      const current = await reviewLocks(api, target);
+      api.signal.throwIfAborted();
+      runInAction(() => {
+        this.lockReview = current;
+      });
+    });
+  }
+  @actionBound updateLock(approved: LockReview) {
+    if (
+      this.mode !== 'locks' ||
+      this.busy ||
+      !approved.action ||
+      this.lockReview !== approved
+    )
+      return;
+    this.lockUpdated = undefined;
+    return this.run(async (api) => {
+      try {
+        const { target } = approved;
+        if (
+          !this.canWrite ||
+          target.branch !== this.files.branchRef ||
+          target.path !== this.files.selectedFilePath ||
+          target.project !== this.files.projectPath ||
+          target.defaultBranch !== this.files.defaultBranch
+        )
+          throw new LocalizedError('files.lockChanged');
+        const result = await changeLock(api, approved);
+        api.signal.throwIfAborted();
+        runInAction(() => {
+          this.lockReview = result;
+          this.lockUpdated = approved.action;
+        });
+      } catch (error) {
+        if (!api.signal.aborted)
+          runInAction(() => {
+            this.lockReview = undefined;
+          });
+        throw error;
+      }
+    }, true);
   }
   @actionBound
   loadMore() {

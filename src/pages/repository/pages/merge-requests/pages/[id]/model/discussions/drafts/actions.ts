@@ -27,5 +27,7 @@ export function draftNoteActions(
     addGeneral: review.addGeneral,
     addDiff: review.addDiff,
     addReply: review.addReply,
+    viewReply: review.viewReply,
+    canResolveReply: review.canResolveReply,
   };
 }

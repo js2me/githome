@@ -2,17 +2,19 @@ import { actionBound, computed, observable, observableRef } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
 import type { ElementEvent } from '@/shared/lib/solid/dom';
 import { VM } from '@/shared/lib/view-models/vm';
+import { comparisonSize, type ImageComparison } from './images/comparison';
 export const MAX_SCALE = 4;
 export const ZOOM_STEP = 1.25;
 export class DiffImageViewerVM extends VM<{
-  url: string;
+  url?: string;
+  comparison?: ImageComparison;
   title: string;
   onClose: () => void;
 }> {
   readonly dialogRef = createRef<HTMLDialogElement>({
     onSet: (dialog) => dialog.showModal(),
   });
-  readonly imageRef = createRef<HTMLImageElement>({
+  readonly imageRef = createRef<HTMLElement>({
     onChange: (image) => {
       this.imageResizeObserver?.disconnect();
       this.anchor = undefined;
@@ -35,7 +37,7 @@ export class DiffImageViewerVM extends VM<{
     },
   });
   @observableRef
-  accessor size = {
+  private accessor imageSize = {
     width: 0,
     height: 0,
   };
@@ -61,6 +63,12 @@ export class DiffImageViewerVM extends VM<{
     left: number;
     top: number;
   };
+  @computed get size() {
+    const { comparison } = this.payload;
+    return comparison
+      ? comparisonSize(comparison.pair, comparison.mode)
+      : this.imageSize;
+  }
   @computed
   get fitScale() {
     return this.size.width && this.viewport.width
@@ -93,7 +101,7 @@ export class DiffImageViewerVM extends VM<{
   }
   @actionBound
   setSize(size: { width: number; height: number }) {
-    this.size = size;
+    this.imageSize = size;
   }
   @actionBound
   changeScale(

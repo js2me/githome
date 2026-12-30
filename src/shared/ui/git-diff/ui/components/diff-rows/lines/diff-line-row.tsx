@@ -51,7 +51,7 @@ export function DiffLineRow(props: {
   const surface = createMemo(() => lineClasses[props.row.line.type]);
   const { selection, rows } = file;
   const hasKey = !!props.row.lineKey;
-  const canComment = () => hasKey && file.parent.payload.canComment;
+  const canComment = () => hasKey && selection.canComment;
   const edge = () => {
     const { lineSelection } = selection;
     return (

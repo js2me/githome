@@ -1,5 +1,6 @@
 import {
   actionBound,
+  compareShallow,
   computed,
   observable,
   reaction,
@@ -26,10 +27,23 @@ export class FileGitDiffContent extends DisposableModel {
   @observable accessor autoReviewSuppressed = false;
   @observable accessor isContentCollapsed = false;
   @observable accessor expandedDiff: string | null = null;
+  @observable accessor localPatch = false;
   @observable private accessor collapsedExpandErrorValue: Error | null = null;
 
   get collapsedExpandError() {
     return this.collapsedExpandErrorValue?.message ?? null;
+  }
+  get expansionBlocked() {
+    const error = this.collapsedExpandErrorValue;
+    return (
+      error instanceof LocalizedError &&
+      [
+        'reviewPatch.unsupported',
+        'reviewPatch.binary',
+        'reviewPatch.tooLarge',
+        'reviewPatch.changed',
+      ].includes(error.key)
+    );
   }
   @observable accessor isLoadingCollapsedExpand = false;
   @observable accessor resolvedDiff: string | null = null;
@@ -38,8 +52,6 @@ export class FileGitDiffContent extends DisposableModel {
   constructor(private readonly file: FileGitDiff) {
     super();
     this.isFileExpanded = shouldStartExpanded(this.file);
-    if (!this.file.meta.isImage && !this.file.change.diff?.trim())
-      this.setupReactions();
   }
 
   @actionBound
@@ -53,16 +65,21 @@ export class FileGitDiffContent extends DisposableModel {
     if (
       reviewed &&
       source !== 'auto' &&
+      !this.file.parent.pager?.enabled &&
       (source || !this.file.comments.isEditingComment)
     ) {
       if (source === true)
         this.file.parent.placeReviewedStack(this.file.fileKey, true);
       this.moveToReviewedStack();
-    } else if (!reviewed && this.isInReviewedStack) {
-      this.isInReviewedStack = false;
-      this.isContentCollapsed = false;
-      this.file.parent.invalidateSearch();
-    }
+    } else if (!reviewed) this.leaveReviewedStack();
+  }
+
+  @actionBound
+  leaveReviewedStack() {
+    if (!this.isInReviewedStack) return;
+    this.isInReviewedStack = false;
+    this.isContentCollapsed = false;
+    this.file.parent.invalidateSearch();
   }
 
   @actionBound
@@ -86,7 +103,9 @@ export class FileGitDiffContent extends DisposableModel {
   get availableDiff() {
     const { meta } = this.file;
     if (meta.isImage) return '';
-    return meta.change.diff || this.expandedDiff || this.resolvedDiff || '';
+    return meta.change.diff?.trim()
+      ? meta.change.diff
+      : (this.expandedDiff ?? this.resolvedDiff ?? '');
   }
 
   private parsedCache?: {
@@ -116,14 +135,16 @@ export class FileGitDiffContent extends DisposableModel {
     return (
       Boolean(change.too_large) &&
       !change.diff?.trim() &&
-      !this.expandedDiff &&
-      !this.resolvedDiff
+      this.expandedDiff === null &&
+      this.resolvedDiff === null
     );
   }
 
   @computed
   get copyLabel(): 'diff.copyContents' | 'diff.copyPatch' | undefined {
     if (this.file.meta.isImage) return undefined;
+    if (this.file.meta.isManualPatch)
+      return this.availableDiff.trim() ? 'diff.copyPatch' : undefined;
     if (this.file.meta.canExpand) return 'diff.copyContents';
     return this.availableDiff.trim() ? 'diff.copyPatch' : undefined;
   }
@@ -140,9 +161,11 @@ export class FileGitDiffContent extends DisposableModel {
   @actionBound
   async expandCollapsedFile(priority = false, { expandInline = true } = {}) {
     const { change } = this.file.meta;
-    const { headRef, baseRef, loadFileContent } = this.file.parent.payload;
+    const { headRef, baseRef, loadFileContent, loadRequestedPatch } =
+      this.file.parent.payload;
+    const request = this.file.meta.isManualPatch && loadRequestedPatch;
 
-    if (change.too_large) {
+    if (this.expansionBlocked || (change.too_large && !request)) {
       return;
     }
 
@@ -154,7 +177,7 @@ export class FileGitDiffContent extends DisposableModel {
       return;
     }
 
-    if (!loadFileContent) {
+    if (!loadFileContent && !request) {
       return;
     }
 
@@ -168,17 +191,21 @@ export class FileGitDiffContent extends DisposableModel {
     this.patchAbort = new AbortController();
     const { signal } = this.patchAbort;
     try {
-      const patch = await reconstructFilePatch(
-        change,
-        baseRef,
-        headRef,
-        (path, ref) => loadFileContent(path, ref, priority),
-        signal,
-      );
+      const requested = request && (await request(change, signal));
+      const patch = requested
+        ? requested.patch
+        : await reconstructFilePatch(
+            change,
+            baseRef,
+            headRef,
+            (path, ref) => loadFileContent!(path, ref, priority),
+            signal,
+          );
 
       if (signal.aborted) return;
       runInAction(() => {
         if (patch !== undefined) this.expandedDiff = patch;
+        this.localPatch = !!requested && requested.local;
         if (expandInline) this.isFileExpanded = true;
         this.file.parent.invalidateSearch();
       });
@@ -191,7 +218,7 @@ export class FileGitDiffContent extends DisposableModel {
             : new LocalizedError('diff.couldNotLoadDiff2');
       });
     } finally {
-      this.patchAbort = undefined;
+      if (this.patchAbort?.signal === signal) this.patchAbort = undefined;
       if (!signal.aborted) {
         runInAction(() => {
           this.isLoadingCollapsedExpand = false;
@@ -202,6 +229,12 @@ export class FileGitDiffContent extends DisposableModel {
 
   protected override onDispose() {
     this.patchAbort?.abort();
+  }
+
+  @actionBound cancelExpansion() {
+    this.patchAbort?.abort();
+    this.patchAbort = undefined;
+    this.isLoadingCollapsedExpand = false;
   }
 
   @actionBound
@@ -218,16 +251,19 @@ export class FileGitDiffContent extends DisposableModel {
 
   @actionBound
   resetOnPathChange() {
+    this.cancelExpansion();
     this.isFileExpanded = shouldStartExpanded(this.file);
     this.isContentCollapsed = this.isInReviewedStack;
     this.expandedDiff = null;
+    this.localPatch = false;
     this.collapsedExpandErrorValue = null;
     this.resolvedDiff = null;
     this.isLoadingCollapsedExpand = false;
     this.isResolvingDiff = false;
   }
 
-  private setupReactions() {
+  watchMissingPatch() {
+    if (this.file.meta.isImage || this.file.change.diff?.trim()) return;
     this.disposers.push(
       reaction(
         () => ({
@@ -260,11 +296,15 @@ export class FileGitDiffContent extends DisposableModel {
           [
             this.file.meta.change.new_path,
             this.file.meta.change.old_path,
+            this.file.parent.payload.headRef,
+            this.file.parent.payload.baseRef,
+            this.file.meta.isManualPatch,
           ] as const,
         () => {
           this.resetOnPathChange();
           this.file.expand.resetOnPathChange();
         },
+        { equals: compareShallow },
       ),
     );
 
@@ -291,6 +331,8 @@ export class FileGitDiffContent extends DisposableModel {
             source.diff?.trim() ||
             !source.loadFileContent ||
             source.isDiffContentHidden ||
+            this.file.meta.isManualPatch ||
+            this.file.meta.change.too_large ||
             this.file.meta.isLazyCollapsed
           ) {
             return;

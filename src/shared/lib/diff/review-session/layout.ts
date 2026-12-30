@@ -5,6 +5,7 @@ export interface DiffFileLayout {
 
 export class ReviewDiffLayout {
   private readonly files = new Map<string, DiffFileLayout>();
+  selectedFile?: string;
 
   file(key: string) {
     let placement = this.files.get(key);

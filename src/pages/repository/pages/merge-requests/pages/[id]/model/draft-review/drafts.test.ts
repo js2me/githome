@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/query-core';
 import { observable, runInAction } from '@xmob/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { DraftTarget } from '@/shared/api/gitlab/endpoints/merge-requests/notes/drafts';
@@ -35,6 +36,35 @@ function setup() {
   return { scope, drafts, controller, published };
 }
 afterEach(() => vi.unstubAllGlobals());
+
+it('restores drafts only after reconnect and keeps the dialog open while offline', async () => {
+  const fetch = vi.fn(async () => Response.json([note]));
+  vi.stubGlobal('fetch', fetch);
+  onlineManager.setOnline(false);
+  const { drafts, controller } = setup();
+  try {
+    drafts.open();
+    await drafts.reload();
+    expect(drafts.opened).toBe(true);
+    expect(drafts.problem).toBe('connection.offline');
+    expect(await drafts.allowDirectDecision(approval())).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+    onlineManager.setOnline(true);
+    await vi.waitFor(() => expect(drafts.available).toBe(true));
+    expect(drafts.notes).toEqual([note]);
+    onlineManager.setOnline(false);
+    expect(drafts.opened).toBe(true);
+    expect(drafts.available).toBe(false);
+    expect(await drafts.change({ type: 'delete', original: note })).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    controller.abort();
+    onlineManager.setOnline(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    controller.abort();
+    onlineManager.setOnline(true);
+  }
+});
 
 function approval(): ReviewDecision {
   return {

@@ -200,6 +200,10 @@ export class FileGitDiffNavigation {
   scrollToSearchRow(rowId: string, signal?: AbortSignal) {
     this.pendingSearchScroll?.cancel();
     if (signal?.aborted) return;
+    if (this.file.parent.pager?.enabled) {
+      this.setActive();
+      this.file.viewport.reveal();
+    }
     const header = isDiffFileHeaderRowId(rowId);
     let frame: number | undefined;
     const cancel = () => {

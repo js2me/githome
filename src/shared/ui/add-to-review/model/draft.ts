@@ -11,7 +11,13 @@ export interface DraftNoteActions {
   clearError: () => void;
   addGeneral: (body: string) => Promise<boolean>;
   addDiff: (input: CreateDiffCommentInput) => Promise<boolean>;
-  addReply: (discussionId: string, body: string) => Promise<boolean>;
+  addReply: (
+    discussionId: string,
+    body: string,
+    resolve?: boolean,
+  ) => Promise<boolean>;
+  canResolveReply?: (discussionId: string) => boolean;
+  viewReply?: (discussionId: string) => (() => void) | undefined;
 }
 
 // Error and progress belong to the initiating editor, even with several
@@ -37,6 +43,22 @@ export class DraftNoteForm {
 
   @actionBound setUploading(value: boolean) {
     this.uploading = value;
+  }
+
+  viewReply(id: string) {
+    return this.actions()?.viewReply?.(id);
+  }
+
+  canResolveReply(id: string) {
+    return !!this.actions()?.canResolveReply?.(id);
+  }
+
+  saveReply(id: string, body: string, resolve: boolean) {
+    if (this.viewReply(id) || (resolve && !this.canResolveReply(id)))
+      return Promise.resolve(false);
+    return this.save((actions) =>
+      resolve ? actions.addReply(id, body, true) : actions.addReply(id, body),
+    );
   }
 
   @actionBound clearError() {

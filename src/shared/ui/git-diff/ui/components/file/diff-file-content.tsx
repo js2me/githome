@@ -90,22 +90,17 @@ const renderDiffContent = (model: FileGitDiff) => {
           : (`localCopies.file.${model.meta.change.localPreview}` as const);
     return <p class="p-3.5 text-fg-muted text-sm">{t(message)}</p>;
   }
-  if (model.content.showTooLargeBanner) {
+  if (model.content.showTooLargeBanner || model.meta.isDiffContentHidden) {
     return (
       <DiffFileCollapseBanner
         change={model.meta.change}
-        isLoading={false}
-        onExpand={() => undefined}
-      />
-    );
-  }
-  if (model.meta.isDiffContentHidden) {
-    return (
-      <DiffFileCollapseBanner
-        change={model.meta.change}
+        manual={model.meta.isManualPatch}
+        blocked={model.content.expansionBlocked}
+        error={model.content.collapsedExpandError}
         isLoading={model.content.isLoadingCollapsedExpand}
+        onCancel={model.content.cancelExpansion}
         onExpand={() => {
-          void model.content.expandCollapsedFile();
+          void model.content.expandCollapsedFile(true);
         }}
       />
     );

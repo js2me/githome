@@ -10,6 +10,12 @@ import { DisposableModel } from '../disposable';
 import { getLineCommentInput } from './line-comment-input';
 
 export class FileGitDiffLineSelection extends DisposableModel {
+  get canComment() {
+    return (
+      this.file.parent.payload.canComment && !this.file.content?.localPatch
+    );
+  }
+
   get lineSelection() {
     return this.file.draft.lineSelection;
   }
@@ -36,7 +42,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
     const { payload } = this.file.parent;
     if (
       !payload.canSuggest ||
-      !payload.canComment ||
+      !this.canComment ||
       !this.lineSelection ||
       this.isDraggingSelection ||
       this.file.meta.change.deleted_file
@@ -83,10 +89,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
 
   @actionBound
   applyLineSelection(lineKey: string, shiftKey: boolean) {
-    if (
-      !this.file.parent.payload.canComment ||
-      this.file.parent.payload.draftReview?.saving
-    ) {
+    if (!this.canComment || this.file.parent.payload.draftReview?.saving) {
       return;
     }
 
@@ -126,10 +129,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
 
   @actionBound
   handleLineMouseDown(lineKey: string) {
-    if (
-      !this.file.parent.payload.canComment ||
-      this.file.parent.payload.draftReview?.saving
-    ) {
+    if (!this.canComment || this.file.parent.payload.draftReview?.saving) {
       return;
     }
 
@@ -166,7 +166,7 @@ export class FileGitDiffLineSelection extends DisposableModel {
     if (
       payload.isSubmittingComment ||
       payload.draftReview?.saving ||
-      (saveDraft && !payload.canComment)
+      !this.canComment
     )
       return;
 

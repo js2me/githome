@@ -39,6 +39,7 @@ export const VirtualDiffRowView = (props: {
     const expanded = () => file.rows.isThreadExpanded(row.thread);
     return (
       <DiffThreadRow
+        noteEdits={file.parent.noteEdits}
         draftReview={file.parent.payload.draftReview}
         replyDraft={file.parent.payload.replyDraft?.(row.thread.discussionId)}
         markdownScope={file.parent.payload.markdownScope}

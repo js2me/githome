@@ -151,6 +151,8 @@ export function sections(
     if (access.edit === true && isTopGroup(resource))
       list.push('groupProtection');
     if (
+      (access.edit === true &&
+        (resource.kind === 'projects' || isTopGroup(resource))) ||
       supportsChoice(resource, 'merge_method') ||
       supportsChoice(resource, 'squash_option') ||
       (resource.kind === 'groups' &&

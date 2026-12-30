@@ -14,6 +14,7 @@ import type {
   ReferenceLens,
   ReferenceResult,
 } from '@/shared/lib/code-navigation/core/types';
+import { isOnline } from '@/shared/lib/query/connectivity';
 import type { ElementEvent } from '@/shared/lib/solid/dom';
 import { VM } from '@/shared/lib/view-models/vm';
 import { symbolAt } from './pointer';
@@ -65,6 +66,15 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
     return !!this.history.length;
   }
   willMount() {
+    // Revision indexes require a remote tree and file contents. Keep the
+    // diff mounted when the network changes so inline editors stay intact.
+    reaction(
+      isOnline,
+      (online) => {
+        if (!online) this.reset();
+      },
+      { signal: this.unmountSignal },
+    );
     reaction(
       () => this.payload.scope,
       () => this.reset(),
@@ -170,7 +180,11 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
     this.lensRequests.add(key);
     this.lenses.set(key, 'loading');
     const update = (state: ReferenceLens[] | 'error') => {
-      if (key === this.lensKey(path, old) && !this.unmountSignal.aborted)
+      if (
+        !this.unmountSignal.aborted &&
+        source === (old ? this.sources?.base : this.sources?.head) &&
+        key === this.lensKey(path, old)
+      )
         runInAction(() => this.lenses.set(key, state));
     };
     try {
@@ -181,11 +195,13 @@ export class CodeNavigationVM extends VM<NavigationPayload> {
       );
       update(lenses);
     } catch {
+      if (source !== (old ? this.sources?.base : this.sources?.head)) return;
       this.lensRequests.delete(key);
       update('error');
     }
   }
   private sourceFor(old: boolean) {
+    if (!isOnline()) return;
     this.sources ??= this.payload.createSources();
     return old ? this.sources.base : this.sources.head;
   }

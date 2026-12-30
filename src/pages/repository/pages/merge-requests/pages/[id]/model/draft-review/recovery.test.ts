@@ -37,6 +37,7 @@ async function fixture() {
   const server = {
     rows: [note, { ...note, id: 11, note: 'Second' }],
     afterPublish: [] as DraftNote[],
+    resolved: false,
     publishStatus: 204,
     failReadAfterPublish: false,
   };
@@ -45,6 +46,13 @@ async function fixture() {
     if (url.endsWith('/version'))
       return Response.json({ version: '19.7.0-ee' });
     if (!init.method || init.method === 'GET') {
+      if (url.includes('/discussions?'))
+        return Response.json([
+          {
+            id: 'thread',
+            notes: [{ resolvable: true, resolved: server.resolved }],
+          },
+        ]);
       if (server.failReadAfterPublish && writes.mock.calls.length) {
         return new Response(null, { status: 500 });
       }
@@ -75,6 +83,7 @@ async function fixture() {
     profileFailed: () => !!profile.error,
     refreshProfile,
     refs: () => undefined,
+    canResolveReply: (id) => id === 'thread' && !server.resolved,
     published,
   });
   const controller = new AbortController();
@@ -303,6 +312,140 @@ function choose(
   model.setSummary('Check passed');
   return decision;
 }
+
+it.each([true, false])(
+  'checks that GitLab actually resolved the thread before a decision (resolved=%s)',
+  async (resolved) => {
+    const { model, server, review, writes } = await fixture();
+    server.rows[0] = {
+      ...note,
+      discussion_id: 'thread',
+      resolve_discussion: true,
+    };
+    await review.reload();
+    const decision = choose(model);
+    server.resolved = resolved;
+    model.publishAll();
+    await model.confirm();
+    expect(model.summary).toBe('');
+    expect(writes).toHaveBeenCalledOnce();
+    expect(decision.apply).toHaveBeenCalledTimes(resolved ? 1 : 0);
+    expect(review.decisionWithheld).toBe(!resolved);
+    expect(review.failure).toBe(
+      resolved ? undefined : 'draftReview.resolutionFailed',
+    );
+  },
+);
+
+it('opens a matching reply first and never creates a second draft for the same thread', async () => {
+  const { model, server, review, writes } = await fixture();
+  server.rows[1] = { ...note, id: 11, discussion_id: 'thread' };
+  await review.reload();
+  review.close();
+  expect(await review.addReply('thread', 'Second', true)).toBe(false);
+  expect(await review.addReply('unknown', 'Changed', true)).toBe(false);
+  expect(writes).not.toHaveBeenCalled();
+  review.viewReply('thread')?.();
+  await vi.waitFor(() => expect(review.loading).toBe(false));
+  expect(review.opened).toBe(true);
+  expect(model.rows[0].id).toBe(11);
+});
+
+it('publishes the selected drafts, suppresses excluded commands and keeps the others unchecked', async () => {
+  const { model, review, writes, server } = await fixture();
+  server.rows[0] = { ...note, note: '/approve' };
+  await review.reload();
+  const decision = choose(model);
+  expect(model.withCommands).toBe(true);
+  model.toggle(review.notes[0], false);
+  expect(model.withCommands).toBe(false);
+  expect(model.canPublishAll).toBe(true);
+  server.afterPublish = [server.rows[0]];
+  model.publishAll();
+  model.toggleAll(true);
+  model.setSummary('Do not change a pending review');
+  await model.confirm();
+  expect(writes).toHaveBeenCalledExactlyOnceWith(
+    'POST',
+    expect.stringMatching(/bulk_publish$/),
+    { ids: [11], note: 'Check passed' },
+  );
+  expect(decision.apply).toHaveBeenCalledOnce();
+  expect(review.message).toBe('draftReview.approved');
+  expect(model.selected).toEqual([]);
+  expect(review.unpublished.size).toBe(0);
+  expect(model.canPublishAll).toBe(false);
+  model.propose('publish', review.notes[0]);
+  expect(model.prompt).toBeUndefined();
+});
+
+it.each([true, false])(
+  'preserves inclusion (%s) after a local edit but does not include external edits or new drafts',
+  async (included) => {
+    const { model, server, review } = await fixture();
+    model.toggleAll(false);
+    model.toggle(review.notes[0], included);
+    model.edit(review.notes[0]);
+    model.setText('Updated locally');
+    await model.save();
+    expect(model.selected.map((item) => item.note)).toEqual(
+      included ? ['Updated locally'] : [],
+    );
+    server.rows[0] = { ...note, note: 'Updated remotely' };
+    server.rows.push({ ...note, id: 15, note: 'New' });
+    await review.reload();
+    expect(model.selected).toEqual([]);
+    model.toggleAll(true);
+    expect(model.selected).toHaveLength(3);
+    server.rows[1] = { ...server.rows[1], discussion_id: 'changed' };
+    await review.reload();
+    expect(model.selected.map((item) => item.id)).toEqual([10, 15]);
+  },
+);
+
+it.each([
+  { rows: [] },
+  { rows: [{ ...note, note: 'Changed' }] },
+  { rows: [note, { ...note, id: 14 }] },
+])(
+  'withholds the decision if retained drafts changed after submission (%#)',
+  async ({ rows }) => {
+    const { model, review, server, writes } = await fixture();
+    model.toggle(review.notes[0], false);
+    const decision = choose(model);
+    server.afterPublish = rows;
+    model.publishAll();
+    await model.confirm();
+    expect(decision.apply).not.toHaveBeenCalled();
+    expect(review.decisionWithheld).toBe(true);
+    expect(review.failure).toBe('draftReview.remainingChanged');
+    expect(model.selected).toEqual([]);
+    expect(model.summary).toBe('');
+    expect(writes).toHaveBeenCalledOnce();
+  },
+);
+
+it('keeps a failed selection private and retries only submitted drafts left unchanged by GitLab', async () => {
+  const { model, review, server, writes } = await fixture();
+  server.rows.push({ ...note, id: 14, note: 'Private' });
+  await review.reload();
+  model.toggle(review.notes[2], false);
+  server.afterPublish = [
+    note,
+    server.rows[2],
+    { ...note, id: 15, note: 'New' },
+  ];
+  model.publishAll();
+  await model.confirm();
+  expect(review.unpublished).toEqual(new Set([10]));
+  expect(model.selected).toEqual([note]);
+  server.afterPublish = server.rows.slice(1);
+  model.publishAll();
+  await model.confirm();
+  expect(writes.mock.calls[1][1]).toMatch(/draft_notes\/10\/publish$/);
+  expect(review.message).toBe('draftReview.published');
+  expect(model.selected).toEqual([]);
+});
 
 it.each(['approve', 'requestChanges'] as const)(
   'only sends %s once after the complete publication is confirmed',

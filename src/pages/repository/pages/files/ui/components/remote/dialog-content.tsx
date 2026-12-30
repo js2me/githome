@@ -6,10 +6,13 @@ import { FileForm } from './commit/file-form';
 import { StagedEditor } from './commit/staged-editor';
 import { Compare } from './compare';
 import { History } from './history';
+import { LockPanel } from './locks/lock-panel';
 
 export const DialogContent = (props: { mode: RemoteMode }) => {
   const { mode } = props;
   switch (mode) {
+    case 'locks':
+      return <LockPanel />;
     case 'branches':
       return <Branches />;
     case 'queue':

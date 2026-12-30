@@ -11,12 +11,14 @@ import { createRef } from 'yummies/mobx';
 import { PatchDownload } from '@/features/download-patch/model/download';
 import { LocalChanges } from '@/features/local-changes/model/vm';
 import { TodoLookup } from '@/features/manage-merge-request/model/todo';
+import { createMergeRequestNavItemId } from '@/features/workspace-navigation/model/merge-requests/merge-request-nav';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import type { GitLabNoteDC, GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { invalidateProjectMergeRequests } from '@/shared/api/gitlab/queries/merge-requests/cache';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
+import { DiscussionDrafts } from '@/shared/lib/diff/review-session/replies';
 import {
   isDiscussionResolved,
   positionMatchesChange,
@@ -30,7 +32,10 @@ import { parseMergeRequestLocation } from '@/shared/lib/gitlab/links/merge-reque
 import { matchGitlabProject } from '@/shared/lib/gitlab/links/project';
 import { t } from '@/shared/lib/i18n';
 import { ACCOUNT_QUERY } from '@/shared/lib/navigation/account-location';
-import { hideResolvedDiscussionThreadsKey } from '@/shared/lib/storage';
+import {
+  hideResolvedDiscussionThreadsKey,
+  reviewOneFileKey,
+} from '@/shared/lib/storage';
 import { VM } from '@/shared/lib/view-models/vm';
 import type { DiffThreadVersionHintInfo } from '@/shared/ui/git-diff/model/discussion-rows';
 import { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
@@ -84,7 +89,14 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
       await page.mrInfo.refreshMetadata();
     },
   });
-  readonly fileNavigation = new ActiveDiffFile();
+  @observable accessor singleFile = reviewOneFileKey.value === true;
+  readonly fileNavigation = new ActiveDiffFile(
+    () =>
+      this.singleFile && !this.commits.selectedId && !this.localChanges.active,
+  );
+  @actionBound toggleSingleFile() {
+    reviewOneFileKey.value = !this.singleFile;
+  }
   readonly commits = new MrCommits(
     this.parentViewModel.globals,
     this.unmountSignal,
@@ -169,13 +181,28 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   @computed get commentDrafts() {
     const { projectId, mergeRequestIid } = this.parentViewModel;
     const connection = this.globals.stores.settings.activeConnection;
-    const scope =
-      connection && projectId && mergeRequestIid
-        ? JSON.stringify(
-            mergeRequestDetailKey(connection, projectId, mergeRequestIid),
-          )
-        : '';
-    return this.reviewSession.commentDrafts(scope);
+    // During a tab switch the router can already point at the next MR
+    // while this editor is still mounted. Never re-key the outgoing tab's
+    // private drafts to that route. Credential rotation within the same
+    // tab still invalidates the old author's input.
+    if (
+      !connection ||
+      !projectId ||
+      !mergeRequestIid ||
+      (this.reviewTabId &&
+        this.reviewTabId !==
+          createMergeRequestNavItemId({
+            connectionId: connection.id,
+            projectId,
+            mergeRequestIid,
+          }))
+    )
+      return new DiscussionDrafts();
+    return this.reviewSession.commentDrafts(
+      JSON.stringify(
+        mergeRequestDetailKey(connection, projectId, mergeRequestIid),
+      ),
+    );
   }
   readonly localChanges = new LocalChanges(
     () => {
@@ -586,6 +613,17 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     this.localChanges.start();
     this.chat.start(this.unmountSignal);
     const info = this.parentViewModel.mrInfo;
+    reaction(
+      () => reviewOneFileKey.value === true,
+      (single) => {
+        if (!this.localChanges.active && !this.commits.selectedId) {
+          this.fileNavigation.releaseJump();
+          this.reviewSession.scroll.preserveBeforeUpdate();
+        }
+        this.singleFile = single;
+      },
+      { signal: this.unmountSignal },
+    );
     reaction(
       () => this.localChanges.active || !!this.commits.selectedId,
       (other) => {

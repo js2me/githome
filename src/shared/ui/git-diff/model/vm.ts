@@ -33,6 +33,7 @@ import {
   emptyReviewDiscussionIndex,
   type ReviewDiscussionIndex,
 } from '@/shared/lib/gitlab/discussions/diff-discussions';
+import { DiscussionNoteEdits } from '@/shared/lib/gitlab/discussions/discussion-note-editor';
 import { getReviewedFilePath } from '@/shared/lib/reviewed-files/fingerprint';
 import {
   deferDiffDecoration,
@@ -52,6 +53,7 @@ import type { DiffThreadVersionHintInfo } from './discussion-rows';
 import { FileGitDiff } from './file-git-diff';
 import type { FileGitDiffContent } from './file-git-diff/content/content';
 import type { DiffImageLoader } from './file-git-diff/content/images';
+import { ReviewFilePager } from './paging/files';
 import { DiffExpansionQueue } from './patch-loading/expansion-queue';
 
 const BACKGROUND_EXPANDS = 2;
@@ -67,6 +69,9 @@ export interface GitDiffProps {
   validateAiComment?: (signal: AbortSignal) => Promise<boolean>;
   drafts?: ReviewDiffDrafts;
   viewportLayout?: ReviewDiffLayout;
+  singleFile?: boolean;
+  onToggleSingleFile?: () => void;
+  onSelectPageFile?: (fileKey: string) => void;
   sideBySideScope?: ReviewDiffScope;
   discussions: ReviewDiscussion[];
   discussionIndex?: ReviewDiscussionIndex;
@@ -91,6 +96,10 @@ export interface GitDiffProps {
   headRef?: string | null;
   baseRef?: string | null;
   loadFileContent?: DiffFileContentLoader;
+  loadRequestedPatch?: (
+    change: ReviewFileChange,
+    signal: AbortSignal,
+  ) => Promise<{ patch: string; local: boolean }>;
   loadFileImage?: DiffImageLoader;
   onResolveThread?: (discussionId: string, resolved: boolean) => void;
   resolvingDiscussionId?: string | null;
@@ -131,6 +140,8 @@ interface GitDiffPayload extends GitDiffProps {
 
 export class GitDiffVM extends VM<GitDiffPayload> {
   readonly aiDiscussions = new ReviewAiDiscussions(this);
+  readonly pager = new ReviewFilePager(this);
+  readonly noteEdits = new DiscussionNoteEdits();
   @observable private accessor localSideBySide = false;
 
   @computed private get sideBySidePreference() {
@@ -311,6 +322,7 @@ export class GitDiffVM extends VM<GitDiffPayload> {
       this.inputEvents?.abort();
       if (!list) return;
       this.inputEvents = new AbortController();
+      this.pager.listen(list, this.inputEvents.signal);
       list.addEventListener('input', deferDiffDecoration, {
         capture: true,
         signal: this.inputEvents.signal,
@@ -462,6 +474,7 @@ export class GitDiffVM extends VM<GitDiffPayload> {
   }
 
   willMount() {
+    this.pager.mount(this.unmountSignal);
     reaction(
       () =>
         [this.payload.baseRef, this.payload.headRef, this.sideBySide] as const,
@@ -485,7 +498,9 @@ export class GitDiffVM extends VM<GitDiffPayload> {
                   path: file.meta.searchFilePath,
                   get lines() {
                     return file.content.effectiveDiff &&
-                      !file.content.isContentCollapsed
+                      (!file.content.isContentCollapsed ||
+                        (file.parent.pager.enabled &&
+                          file.content.isInReviewedStack))
                       ? file.rows.searchLines
                       : [];
                   },

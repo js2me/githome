@@ -119,7 +119,15 @@ export const MrActionsMenu = withPropsViewModel(
         options.push({
           id: 'draft-review',
           icon: <CommentDot />,
-          label: t('draftReview.title'),
+          label: (
+            <span data-review-menu>
+              {t(
+                draftReview.notes.length
+                  ? 'draftReview.title'
+                  : 'draftReview.submit',
+              )}
+            </span>
+          ),
           onSelect: busy() || draftReview.saving ? undefined : draftReview.open,
         });
       }

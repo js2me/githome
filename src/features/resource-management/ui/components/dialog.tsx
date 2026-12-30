@@ -75,7 +75,9 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
     dirty,
     busy: () =>
       model.busy ||
-      !!document.querySelector('dialog.target-rules[open][data-blocking]'),
+      !!document.querySelector(
+        'dialog[data-resource-child][open][data-blocking]',
+      ),
     writing: () => model.writing,
     confirm: (leave) => {
       if (!model.prompt) discard(leave);

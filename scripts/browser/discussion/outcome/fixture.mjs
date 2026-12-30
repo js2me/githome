@@ -38,7 +38,7 @@ export function createOutcomeFixture() {
       if (method === 'GET') {
         if (path === '/api/v4/version')
           return send(request, {
-            version: ['assign', 'ensure'].includes(server.mode) ? '19.6.1-ee' : '19.7.0-ee',
+            version: ['assign', 'ensure', 'legacy'].includes(server.mode) ? '19.6.1-ee' : '19.7.0-ee',
           });
         if (path === mrApiPath + '/approvals')
           return send(request, {
@@ -87,16 +87,23 @@ export function createOutcomeFixture() {
       }
       if (method === 'POST' && path === root + '/bulk_publish') {
         server.writes.push(['publish', body]);
+        if (server.mode === 'offline') return send(request, {}, 503);
         if (server.mode === 'after') server.head = nextHead;
         if (server.mode === 'accessLost') server.mayApprove = false;
-        drafts.splice(0, server.mode === 'partial' ? 1 : drafts.length);
+        const selected = body.ids ?? drafts.map((item) => item.id);
+        for (const id of server.mode === 'partial' ? selected.slice(0, 1) : selected) {
+          const index = drafts.findIndex((item) => item.id === id);
+          if (index !== -1) drafts.splice(index, 1);
+        }
+        if (server.mode === 'concurrent') drafts[0].note = 'Updated in another client';
         return send(request, null, 204);
       }
-      if (method === 'PUT' && path === root + '/' + drafts[0]?.id + '/publish') {
-        server.writes.push(['single', drafts.shift().id]);
+      const item = drafts.findIndex((draft) => path === root + '/' + draft.id + '/publish');
+      if (method === 'PUT' && item >= 0) {
+        server.writes.push(['single', drafts.splice(item, 1)[0].id]);
         return send(request, null, 204);
       }
-      if (method === 'POST' && path === mrApiPath + '/notes' && drafts.length === 0) {
+      if (method === 'POST' && path === mrApiPath + '/notes') {
         server.writes.push(['summary', body]);
         return send(request, { id: 21, ...body }, 201);
       }

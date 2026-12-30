@@ -40,6 +40,25 @@ export const ReviewSettings = () => {
           </For>
         </select>
       </label>
+      <label class="glass-panel mb-4 flex cursor-pointer items-center justify-between gap-3 rounded-xl px-4 py-4">
+        <span>
+          <span class="block font-semibold text-sm">
+            {t('reviewPaging.preference')}
+          </span>
+          <span class="mt-1 block text-fg-muted text-sm">
+            {t('reviewPaging.help')}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          data-review-one-file
+          class="size-4 shrink-0 accent-brand"
+          checked={model.reviewOneFile}
+          onChange={(event) =>
+            model.setReviewOneFile(event.currentTarget.checked)
+          }
+        />
+      </label>
       <label class="glass-panel flex items-center justify-between gap-3 rounded-xl px-4 py-4">
         <span>
           <span class="block font-semibold text-sm">

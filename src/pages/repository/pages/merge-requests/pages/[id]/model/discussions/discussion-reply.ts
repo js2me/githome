@@ -70,8 +70,8 @@ export class DiscussionReplyVM extends VM<Props> {
     this.payload.onClose?.();
   }
 
-  @actionBound async submit(asDraft = false) {
-    if (!this.canSubmit) return;
+  @actionBound async submit(asDraft = false, resolve = false) {
+    if (!this.canSubmit || (resolve && !asDraft)) return;
     const draft = this.draft;
     const discussionId = this.payload.discussionId;
     const signal = this.unmountSignal;
@@ -80,7 +80,7 @@ export class DiscussionReplyVM extends VM<Props> {
     try {
       const sent = await draft.submit((body) =>
         asDraft
-          ? this.review.save((actions) => actions.addReply(discussionId, body))
+          ? this.review.saveReply(discussionId, body, resolve)
           : this.payload.onSubmit(body),
       );
       if (

@@ -134,8 +134,11 @@ function readOnlyDiff(
   const { changes, headRef, baseRef, revision } = displayed;
   if (!changes.length && model.comparisonPicker.hint)
     return { fileReview: undefined };
+  const layoutRevision = info.gitDiff.ignoreWhitespace
+    ? `${revision}:w`
+    : revision;
   return {
-    revision: info.gitDiff.ignoreWhitespace ? `${revision}:w` : revision,
+    revision: layoutRevision,
     fileReview: undefined,
     diff: {
       changes,
@@ -145,12 +148,17 @@ function readOnlyDiff(
       submitCommentError: null,
       onAddComment: ignoreStaleComment,
       onClearSubmitError: info.clearSubmitDiffCommentError,
+      viewportLayout: model.reviewSession.layout(layoutRevision),
+      singleFile: model.singleFile,
+      onToggleSingleFile: model.toggleSingleFile,
+      onSelectPageFile: model.selectFile,
       sideBySideScope: model.sideBySideScope,
       navigationProjectId:
         info.mergeRequestDetail?.source_project_id ?? project?.id,
       headRef,
       baseRef,
       loadFileContent: info.loadDiffFileContent,
+      loadRequestedPatch: info.gitDiff.loadRequestedPatch,
       loadFileImage: info.gitDiff.loadFileImage,
     },
   };
@@ -246,6 +254,9 @@ export const getGitlabReviewProps = (
       validateAiComment,
       drafts: model.reviewSession.drafts(diffRevision),
       viewportLayout: model.reviewSession.layout(diffRevision),
+      singleFile: model.singleFile,
+      onToggleSingleFile: model.toggleSingleFile,
+      onSelectPageFile: model.selectFile,
       sideBySideScope: model.sideBySideScope,
       markdownScope: model.markdownScope,
       navigationProjectId: mergeRequest.source_project_id ?? project?.id,
@@ -263,6 +274,7 @@ export const getGitlabReviewProps = (
       headRef: headRef ?? null,
       baseRef: baseRef ?? null,
       loadFileContent: info.loadDiffFileContent,
+      loadRequestedPatch: info.gitDiff.loadRequestedPatch,
       loadFileImage: info.gitDiff.loadFileImage,
       onResolveThread: info.resolveDiscussion,
       resolvingDiscussionId: info.resolvingDiscussionId,

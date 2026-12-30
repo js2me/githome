@@ -3,6 +3,7 @@ import { createUniqueId, Show } from 'solid-js';
 import type { DraftNote } from '@/shared/api/gitlab/endpoints/merge-requests/notes/drafts';
 import { t } from '@/shared/lib/i18n';
 import { Pencil, TrashBin } from '@/shared/lib/solid/icons';
+import { InternalNoteLabel } from '@/shared/ui/internal-note-label/ui';
 import { DraftDialogVM } from '../../../model/draft-review/dialog';
 
 export function DraftNoteRow(props: { note: DraftNote }) {
@@ -11,11 +12,31 @@ export function DraftNoteRow(props: { note: DraftNote }) {
   const note = props.note;
   return (
     <li
-      class="grid min-w-0 gap-2 py-3"
+      class="grid min-w-0 gap-2 py-3 max-sm:gap-1 max-sm:py-2"
+      classList={{
+        'bg-[var(--glass-selected)] rounded-md px-2':
+          model.review.initialNoteId === note.id,
+      }}
       aria-labelledby={labelId}
       data-draft-id={note.id}
     >
       <div class="flex flex-wrap items-center gap-1.5">
+        {!model.editing && (
+          <input
+            type="checkbox"
+            class="me-0.5 size-4 shrink-0 cursor-pointer accent-[var(--color-brand)]"
+            data-draft-select
+            aria-label={t('draftReview.include', {
+              target: model.describe(note),
+            })}
+            aria-describedby={`${labelId}-text`}
+            checked={model.isSelected(note)}
+            disabled={!model.canChange}
+            onChange={(event) =>
+              model.toggle(note, event.currentTarget.checked)
+            }
+          />
+        )}
         <h3
           id={labelId}
           class="wrap-anywhere min-w-0 flex-1 basis-36 font-semibold text-[13px]"
@@ -49,22 +70,25 @@ export function DraftNoteRow(props: { note: DraftNote }) {
             >
               <TrashBin aria-hidden="true" />
             </button>
-            {model.review.notes.length > 1 &&
-              !model.summary.trim() &&
-              !model.decision && (
-                <button
-                  type="button"
-                  class="gh-btn gh-btn-sm"
-                  disabled={!model.canChange}
-                  data-draft-publish
-                  onClick={() => model.propose('publish', note)}
-                >
-                  {t('draftReview.publish')}
-                </button>
-              )}
+            {model.showSingle && (
+              <button
+                type="button"
+                class="gh-btn gh-btn-sm"
+                disabled={!model.canChange}
+                data-draft-publish
+                onClick={() => model.propose('publish', note)}
+              >
+                {t('draftReview.publish')}
+              </button>
+            )}
           </div>
         )}
       </div>
+      {model.internalReply(note) && (
+        <div>
+          <InternalNoteLabel reply />
+        </div>
+      )}
       {model.previous(note) && (
         <p class="gh-hint">
           {t('draftReview.previous')} · {note.position?.head_sha?.slice(0, 8)}
@@ -165,7 +189,13 @@ export function DraftNoteRow(props: { note: DraftNote }) {
           </div>
         </>
       ) : (
-        <p class="wrap-anywhere whitespace-pre-wrap text-sm">{note.note}</p>
+        <p
+          id={`${labelId}-text`}
+          class="wrap-anywhere whitespace-pre-wrap text-sm"
+          classList={{ 'text-fg-muted': !model.isSelected(note) }}
+        >
+          {note.note}
+        </p>
       )}
     </li>
   );

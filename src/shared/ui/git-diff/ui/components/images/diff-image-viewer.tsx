@@ -1,4 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { bindElement, styleSize } from '@/shared/lib/solid/dom';
 import { Minus, Plus, Xmark } from '@/shared/lib/solid/icons';
@@ -7,6 +8,9 @@ import {
   MAX_SCALE,
   ZOOM_STEP,
 } from '../../../model/image-viewer';
+import { ImageMix } from './image-mix';
+import { ImageModes } from './image-modes';
+import { ImageStage } from './image-stage';
 
 const toolButton =
   'grid h-9 min-w-9 place-items-center rounded-md px-2 text-sm font-semibold hover:bg-canvas-muted focus-visible:outline-2 focus-visible:outline-accent-blue disabled:opacity-40';
@@ -21,7 +25,7 @@ export const DiffImageViewer = withPropsViewModel(
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        class="fixed inset-0 m-auto h-[calc(100dvh-1rem)] max-h-none w-[calc(100%-1rem)] max-w-none overflow-hidden rounded-xl border border-border-default bg-canvas-overlay p-0 text-fg-default shadow-2xl backdrop:bg-black/70 sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
+        class="diff-image-dialog fixed inset-0 m-auto h-[calc(100dvh-1rem)] max-h-none w-[calc(100%-1rem)] max-w-none overflow-hidden rounded-xl border border-border-default bg-canvas-overlay p-0 text-fg-default shadow-2xl backdrop:bg-black/70 sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
       >
         <div class="flex h-full flex-col">
           <header class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-border-default border-b px-3 py-2">
@@ -31,7 +35,7 @@ export const DiffImageViewer = withPropsViewModel(
             >
               {model.payload.title}
             </h2>
-            <div class="flex items-center gap-1">
+            <div class="diff-image-zoom flex items-center gap-1">
               <button
                 type="button"
                 class={toolButton}
@@ -85,6 +89,9 @@ export const DiffImageViewer = withPropsViewModel(
               </button>
             </div>
           </header>
+          <Show when={model.payload.comparison}>
+            {(comparison) => <ImageModes comparison={comparison()} />}
+          </Show>
           <div
             ref={(element) => bindElement(element, () => model.viewportRef)}
             role="region"
@@ -98,25 +105,44 @@ export const DiffImageViewer = withPropsViewModel(
               onPointerMove={model.moveDrag}
               onLostPointerCapture={model.endDrag}
             >
-              <img
+              <div
                 ref={(element) => bindElement(element, () => model.imageRef)}
-                src={model.payload.url}
-                alt={model.payload.title}
-                draggable={false}
                 class="m-auto block max-w-none shrink-0 select-none"
                 style={{
                   width: styleSize(model.size.width * model.scale),
                   height: styleSize(model.size.height * model.scale),
                 }}
-                onLoad={({ currentTarget }) =>
-                  model.setSize({
-                    width: currentTarget.naturalWidth,
-                    height: currentTarget.naturalHeight,
-                  })
-                }
-              />
+              >
+                <Show
+                  when={model.payload.comparison}
+                  fallback={
+                    <img
+                      src={model.payload.url}
+                      alt={model.payload.title}
+                      draggable={false}
+                      class="diff-image-grid block size-full max-w-none"
+                      onLoad={({ currentTarget }) =>
+                        model.setSize({
+                          width: currentTarget.naturalWidth,
+                          height: currentTarget.naturalHeight,
+                        })
+                      }
+                    />
+                  }
+                >
+                  {(comparison) => (
+                    <ImageStage
+                      comparison={comparison()}
+                      canPan={model.canPan}
+                    />
+                  )}
+                </Show>
+              </div>
             </div>
           </div>
+          <Show when={model.payload.comparison}>
+            {(comparison) => <ImageMix comparison={comparison()} />}
+          </Show>
         </div>
       </dialog>
     );

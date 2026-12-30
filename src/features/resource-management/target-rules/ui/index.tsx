@@ -67,6 +67,7 @@ export const TargetBranchRules = withPropsViewModel(TargetRulesVM, (props) => {
     <Portal>
       <GlassDialog
         className="gh-dialog target-rules w-[38rem] overflow-hidden text-sm open:flex open:flex-col"
+        data-resource-child
         data-blocking={model.writing || model.dirty || undefined}
         aria-labelledby={heading}
         closeOnBackdrop={false}

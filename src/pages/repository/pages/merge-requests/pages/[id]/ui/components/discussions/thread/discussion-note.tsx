@@ -1,4 +1,5 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
+import { internalNote } from '@/shared/lib/gitlab/discussions/internal';
 import {
   canEditGitLabNote,
   getDiscussionNoteKey,
@@ -9,6 +10,7 @@ import { ArrowUturnCcwLeft, Pencil, TrashBin } from '@/shared/lib/solid/icons';
 import { GitlabCommentEditor } from '@/shared/ui/gitlab-comment-editor/ui';
 import { GitLabMarkdown } from '@/shared/ui/gitlab-markdown/ui';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
+import { InternalNoteLabel } from '@/shared/ui/internal-note-label/ui';
 import { ReviewSuggestionLink } from '@/shared/ui/review-suggestion-link/ui';
 import {
   DiscussionNoteVM,
@@ -23,7 +25,11 @@ export const DiscussionNote = withPropsViewModel(DiscussionNoteVM, (props) => {
   const noteDeleteError = () =>
     props.deleteNoteErrorKey === noteKey() ? props.deleteNoteError : null;
   return (
-    <div class="mr-discussion-note" data-mr-note-id={props.note.id}>
+    <div
+      class="mr-discussion-note"
+      classList={{ 'rounded-md bg-amber-400/5 p-2': internalNote(props.note) }}
+      data-mr-note-id={props.note.id}
+    >
       {props.showAvatar && <AuthorAvatar note={props.note} />}
 
       <div class="flex min-w-0 flex-1 flex-col gap-2">
@@ -47,6 +53,7 @@ export const DiscussionNote = withPropsViewModel(DiscussionNoteVM, (props) => {
             >
               {formatDiscussionDate(props.note.created_at)}
             </time>
+            {internalNote(props.note) && <InternalNoteLabel />}
           </div>
 
           {props.onStartReply && !model.editor.isEditing && (

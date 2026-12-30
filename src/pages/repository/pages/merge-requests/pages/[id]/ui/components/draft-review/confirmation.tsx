@@ -4,6 +4,8 @@ import { t } from '@/shared/lib/i18n';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog/ui';
 import { reviewCommands } from '../../../model/draft-review/commands';
 import { DraftDialogVM } from '../../../model/draft-review/dialog';
+import { ReviewDecisionPreview } from './decision';
+import { ReviewPreview } from './preview';
 
 export function ReviewConfirmation() {
   const model = useViewModel(DraftDialogVM);
@@ -13,7 +15,12 @@ export function ReviewConfirmation() {
         const discard = change.type === 'discard';
         const remove = change.type === 'delete';
         const all = change.type === 'publishAll';
-        const text = discard ? '' : all ? change.summary : change.original.note;
+        const text =
+          discard || change.type === 'publish'
+            ? ''
+            : all
+              ? change.summary
+              : change.original.note;
         const commands = reviewCommands(change);
         const title = () =>
           t(
@@ -50,33 +57,15 @@ export function ReviewConfirmation() {
             onConfirm={() => void model.confirm()}
           >
             <p class="mb-2 font-medium">{model.destination}</p>
-            {all && model.decision && (
-              <div class="mb-3 grid gap-1 rounded-lg bg-canvas-subtle p-3">
-                <strong>
-                  {t(
-                    model.decision.kind === 'approve'
-                      ? 'review.approve'
-                      : 'review.requestChanges',
-                  )}{' '}
-                  · <code>{model.decision.head.slice(0, 8)}</code>
-                </strong>
-                <p>{t('draftReview.sequence')}</p>
-                {model.decision.wasApproved && (
-                  <p class="font-medium">{t('draftReview.replaceApproval')}</p>
-                )}
-                {model.decision.resolvesThreads && (
-                  <p>{t('draftReview.autoResolve')}</p>
-                )}
-                {model.decision.kind === 'requestChanges' && (
-                  <p>{t('draftReview.becomeReviewer')}</p>
-                )}
-                {model.decisionBlocked && (
-                  <p class="gh-error" role="alert">
-                    {t('draftReview.revisionChanged')}
-                  </p>
-                )}
-              </div>
+            {!discard && !remove && (
+              <p class="gh-hint mb-2">{t('draftReview.audience')}</p>
             )}
+            {all && !!change.retained?.length && (
+              <p class="mb-3 font-medium" data-draft-retained>
+                {t('draftReview.retained', { count: change.retained.length })}
+              </p>
+            )}
+            {all && <ReviewDecisionPreview />}
             {commands.length > 0 && (
               <p
                 class="gh-error mb-2 rounded-md border border-current p-2"
@@ -89,8 +78,14 @@ export function ReviewConfirmation() {
                 </code>
               </p>
             )}
-            {!discard && !all && (
+            {remove && (
               <p class="gh-hint mb-2">{model.describe(change.original)}</p>
+            )}
+            {change.type === 'publish' && (
+              <ReviewPreview notes={[change.original]} />
+            )}
+            {all && !!change.originals.length && (
+              <ReviewPreview notes={change.originals} />
             )}
             {!!text.trim() && (
               <p class="mb-2 whitespace-pre-wrap rounded-md bg-canvas-muted p-2">
@@ -98,7 +93,6 @@ export function ReviewConfirmation() {
               </p>
             )}
             {discard && t('management.discardHint')}
-            {!discard && !remove && t('draftReview.audience')}
           </ConfirmDialog>
         );
       }}

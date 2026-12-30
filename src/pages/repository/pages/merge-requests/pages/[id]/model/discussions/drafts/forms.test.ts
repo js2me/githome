@@ -177,3 +177,27 @@ it('rechecks availability and the active revision even after an editor has opene
   expect(onSubmit).not.toHaveBeenCalled();
   expect(general.body).toBe('Preserve');
 });
+
+it('keeps a reply if resolution is unavailable and never posts it immediately', async () => {
+  const { reply, review, onSubmit } = fixture();
+  reply.changeBody('Fixed');
+  await reply.submit(false, true);
+  await reply.submit(true, true);
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(review.addReply).not.toHaveBeenCalled();
+  expect(reply.body).toBe('Fixed');
+  reply.setPayload({
+    ...reply.payload,
+    draftReview: {
+      ...reply.payload.draftReview!,
+      canResolveReply: (id) => id === 'thread',
+    },
+  });
+  await reply.submit(true, true);
+  expect(review.addReply).toHaveBeenCalledExactlyOnceWith(
+    'thread',
+    'Fixed',
+    true,
+  );
+  expect(reply.body).toBe('');
+});

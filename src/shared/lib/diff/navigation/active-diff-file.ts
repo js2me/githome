@@ -58,6 +58,12 @@ export class ActiveDiffFile {
   private stopTracking?: () => void;
   private stopAnchoringJump?: () => void;
 
+  constructor(private readonly isPaged?: () => boolean) {}
+
+  releaseJump() {
+    this.stopAnchoringJump?.();
+  }
+
   @actionBound
   selectActiveFile(fileKey: string) {
     // Row navigation can explicitly scroll and reselect the same file.
@@ -73,6 +79,26 @@ export class ActiveDiffFile {
   @actionBound
   jumpToFile(fileKey: string) {
     this.stopAnchoringJump?.();
+    if (
+      this.isPaged?.() &&
+      !document.getElementById(getDiffFileElementId(fileKey))
+    ) {
+      // The requested article is mounted by the selection change.
+      this.selectActiveFile(fileKey);
+      const frame = requestAnimationFrame(() => {
+        this.stopAnchoringJump = undefined;
+        if (this.activeFile.get() === fileKey) this.finishJump(fileKey);
+      });
+      this.stopAnchoringJump = () => {
+        cancelAnimationFrame(frame);
+        this.stopAnchoringJump = undefined;
+      };
+      return;
+    }
+    this.finishJump(fileKey);
+  }
+
+  private finishJump(fileKey: string) {
     if (!scrollToDiffFile(fileKey)) return;
     this.selectActiveFile(fileKey);
 

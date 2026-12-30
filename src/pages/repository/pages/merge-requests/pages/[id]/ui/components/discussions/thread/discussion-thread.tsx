@@ -1,11 +1,13 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
 import { createMemo, Show, splitProps } from 'solid-js';
 import { canToggleDiscussionResolution } from '@/shared/lib/gitlab/discussions/diff-discussions';
+import { internalNote } from '@/shared/lib/gitlab/discussions/internal';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { ChevronDown } from '@/shared/lib/solid/icons';
 import { DiffThreadVersionHint } from '@/shared/ui/git-diff/ui/components/diff-rows/discussions/diff-thread-version-hint';
 import { GitlabUserPopover } from '@/shared/ui/gitlab-user-popover/ui';
+import { InternalNoteLabel } from '@/shared/ui/internal-note-label/ui';
 import { ThreadResolutionButton } from '@/shared/ui/thread-resolution-button/ui';
 import {
   canStartThread,
@@ -129,6 +131,9 @@ export const DiscussionThread = withPropsViewModel(
                       <time dateTime={note().created_at}>
                         {formatDiscussionDate(note().created_at)}
                       </time>
+                      {!model.expanded && internalNote(note()) && (
+                        <InternalNoteLabel />
+                      )}
                     </div>
                     {model.resolved && (
                       <span class="mr-discussion-resolved">
@@ -244,6 +249,7 @@ export const DiscussionThread = withPropsViewModel(
                         >
                           {(reply) => (
                             <DiscussionReply
+                              internal={internalNote(note())}
                               discussionId={id}
                               draft={model.draft}
                               draftReview={props.draftReview}

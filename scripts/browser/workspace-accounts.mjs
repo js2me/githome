@@ -994,9 +994,12 @@ try {
   await page.waitForSelector(`${highlighted}[data-source-line="169"]`);
 
   stage = 'change and clear the focused source lines without switching files';
-  await page.evaluate(link => window.deliverDesktopLinks(link), `${blobLink}#L38`);
-  await page.waitForFunction(() => document.activeElement?.getAttribute('data-source-line') === '38');
-  assert.equal(await page.$$eval(highlighted, lines => lines.length), 1);
+  for (const line of [38, 149, 23]) {
+    await page.evaluate(link => window.deliverDesktopLinks(link), `${blobLink}#L${line}`);
+    await page.waitForFunction((expected) =>
+      document.activeElement?.getAttribute('data-source-line') === expected, {}, String(line));
+    assert.equal(await page.$$eval(highlighted, lines => lines.length), 1);
+  }
   await page.evaluate(link => window.deliverDesktopLinks(link), blobLink);
   await page.waitForFunction(() => !new URLSearchParams(location.search).has('lines') &&
     !document.querySelector('[data-source-linked-line]') &&

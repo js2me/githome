@@ -235,7 +235,9 @@ export class FileGitDiffContextExpand extends DisposableModel {
     this.disposers.push(
       reaction(
         () =>
-          this.file.meta.canExpand && Boolean(this.file.content.effectiveDiff),
+          !this.file.meta.isManualPatch &&
+          this.file.meta.canExpand &&
+          Boolean(this.file.content.effectiveDiff),
         (shouldLoad) => {
           if (shouldLoad) {
             void this.loadFileLines();
