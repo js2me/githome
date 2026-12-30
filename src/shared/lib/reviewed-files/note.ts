@@ -50,53 +50,54 @@ export const readReviewNote = (body: string) => {
   try {
     const payload = JSON.parse(
       value.slice(markerIndex + MARKER_START.length, -SUFFIX.length),
-    ) as {
-      f?: unknown;
-      o?: unknown;
-      s?: unknown;
-    } | null;
-    const files = Array.isArray(payload) ? payload : payload?.f;
-    if (
-      !Array.isArray(files) ||
-      !files.every(
-        (file) =>
-          file &&
-          typeof file.path === 'string' &&
-          file.path.length > 0 &&
-          typeof file.commit === 'string' &&
-          file.commit.length > 0 &&
-          typeof file.fingerprint === 'string' &&
-          /^[0-9a-f]{64}$/.test(file.fingerprint),
-      )
-    ) {
-      return null;
-    }
-
-    const openedAt = payload?.o;
-    const seen = payload?.s;
-    const activity: ReviewActivity = {
-      openedAt:
-        typeof openedAt === 'string' &&
-        Number.isFinite(Date.parse(openedAt)) &&
-        new Date(openedAt).toISOString() === openedAt
-          ? openedAt
-          : undefined,
-      seen:
-        Array.isArray(seen) &&
-        seen.length === 2 &&
-        seen.every((value) => Number.isSafeInteger(value) && value > 0)
-          ? [seen[0], seen[1]]
-          : undefined,
-    };
-    return {
-      files: files as ReviewedFile[],
-      activity,
-      message: beforeMarker.trimEnd(),
-    };
+    );
+    const progress = parseReviewProgress(payload);
+    return progress ? { ...progress, message: beforeMarker.trimEnd() } : null;
   } catch {
     return null;
   }
 };
+
+export function parseReviewProgress(raw: unknown) {
+  const payload = raw as { f?: unknown; o?: unknown; s?: unknown } | null;
+  const files = Array.isArray(payload) ? payload : payload?.f;
+  if (
+    !Array.isArray(files) ||
+    !files.every(
+      (file) =>
+        file &&
+        typeof file.path === 'string' &&
+        file.path.length > 0 &&
+        typeof file.commit === 'string' &&
+        file.commit.length > 0 &&
+        typeof file.fingerprint === 'string' &&
+        /^[0-9a-f]{64}$/.test(file.fingerprint),
+    )
+  ) {
+    return null;
+  }
+
+  const openedAt = payload?.o;
+  const seen = payload?.s;
+  const activity: ReviewActivity = {
+    openedAt:
+      typeof openedAt === 'string' &&
+      Number.isFinite(Date.parse(openedAt)) &&
+      new Date(openedAt).toISOString() === openedAt
+        ? openedAt
+        : undefined,
+    seen:
+      Array.isArray(seen) &&
+      seen.length === 2 &&
+      seen.every((value) => Number.isSafeInteger(value) && value > 0)
+        ? [seen[0], seen[1]]
+        : undefined,
+  };
+  return {
+    files: files as ReviewedFile[],
+    activity,
+  };
+}
 
 export const readReviewedFiles = (body: string) =>
   readReviewNote(body)?.files ?? null;

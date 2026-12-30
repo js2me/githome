@@ -17,6 +17,8 @@ import { t } from '@/shared/lib/i18n';
 import { localCopiesApi } from '@/shared/lib/local-copies/platform';
 import type { GitOperation } from '@/shared/lib/local-copies/sync';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
+import { BranchCleanup } from './cleanup/cleanup';
+import { branchTotal, mergedBranches, syncedDefault } from './cleanup/plan';
 import { BranchComparison } from './comparison/state';
 import {
   canDeleteBranch,
@@ -61,6 +63,7 @@ export class GitOverviewVM extends WorkspaceVM {
   readonly selected = observable.set<string>();
   @observableRef accessor rows: CopyRow[] = [];
   @observableRef accessor pending: Review | null = null;
+  @observableRef accessor cleanup: BranchCleanup | undefined;
   @observableRef accessor order: SortOrder | null = null;
   @observable accessor inspectedId: string | null = null;
   @observable accessor section: 'commits' | 'branches' = 'commits';
@@ -98,6 +101,7 @@ export class GitOverviewVM extends WorkspaceVM {
 
   willUnmount() {
     this.comparison.close();
+    this.cleanup?.stop();
     if (this.restoring || (!this.scanned && !this.rows.length)) return;
     this.session?.remember(
       {
@@ -181,6 +185,83 @@ export class GitOverviewVM extends WorkspaceVM {
 
   @computed get updatable() {
     return this.targets.filter(canPull);
+  }
+
+  @computed get candidates() {
+    return mergedBranches(this.targets);
+  }
+
+  @computed get mergedCount() {
+    return branchTotal(this.candidates);
+  }
+
+  @actionBound openCleanup() {
+    const connection = this.globals.stores.settings.activeConnection;
+    if (
+      !connection ||
+      this.busy ||
+      this.picker.busy ||
+      this.pending ||
+      this.cleanup ||
+      !this.mergedCount
+    )
+      return;
+    this.cleanup = new BranchCleanup(this.candidates, connection);
+  }
+
+  @actionBound closeCleanup() {
+    if (this.cleanup?.phase !== 'running') this.cleanup = undefined;
+  }
+
+  @actionBound async removeMerged() {
+    const cleanup = this.cleanup;
+    const active = this.globals.stores.settings.activeConnection;
+    const signal = this.unmountSignal;
+    if (cleanup?.phase !== 'confirm' || !active || this.busy || signal.aborted)
+      return;
+    const connection = { ...active };
+    this.busy = true;
+    this.activity = 'delete';
+    this.result = this.error = '';
+    this.total = cleanup.total;
+    this.completed = 0;
+    try {
+      await cleanup.run(
+        () =>
+          signal.aborted
+            ? undefined
+            : this.globals.stores.settings.activeConnection,
+        async (row, operation) => {
+          // Start a fresh metadata check for each branch. A default may
+          // change in a fork while a long-running cleanup is in progress.
+          const next = await this.apply(
+            row,
+            operation,
+            connection,
+            signal,
+            checkSources(connection, signal),
+          );
+          if (!signal.aborted)
+            runInAction(() => {
+              this.completed++;
+              this.rows = this.rows.map((existing) =>
+                existing.entry.id === row.entry.id ? next : existing,
+              );
+            });
+          return next;
+        },
+      );
+    } finally {
+      if (!signal.aborted)
+        runInAction(() => {
+          this.busy = false;
+          this.keepVisibleSelection();
+          this.result = t('sync.cleanupResult', {
+            removed: cleanup.removed,
+            total: cleanup.total,
+          });
+        });
+    }
   }
 
   @computed get context() {
@@ -274,7 +355,7 @@ export class GitOverviewVM extends WorkspaceVM {
   }
 
   @actionBound confirm(review: Review) {
-    if (this.busy || this.picker.busy || this.pending) return;
+    if (this.busy || this.picker.busy || this.pending || this.cleanup) return;
     this.pending = review;
   }
 
@@ -415,7 +496,12 @@ export class GitOverviewVM extends WorkspaceVM {
         )
           throw new LocalCopyUiError('localCopies.checkoutChanged');
         const { defaults } = await sourceFor(expected, row.sourceProjectId);
-        if (!canDeleteBranch({ ...row, ...defaults }, branch))
+        const checked = { ...row, ...defaults };
+        if (
+          !canDeleteBranch(checked, branch) ||
+          (action.syncedHead !== undefined &&
+            (!syncedDefault(checked) || action.syncedHead !== expected.head))
+        )
           throw new LocalCopyUiError('localCopies.checkoutChanged');
         Object.assign(next, defaults);
         operation = action;
@@ -427,10 +513,12 @@ export class GitOverviewVM extends WorkspaceVM {
         if (JSON.stringify(expected) !== JSON.stringify(next.snapshot.checkout))
           throw new LocalCopyUiError('localCopies.checkoutChanged');
         next.fetched = new Date().toISOString();
-      } else if (
-        action.kind === 'delete' &&
-        verifiedCheckout(row, next.snapshot)
-      ) {
+      } else if (action.kind === 'delete') {
+        if (
+          !verifiedCheckout(row, next.snapshot) ||
+          next.snapshot.branches.some((branch) => branch.name === action.branch)
+        )
+          throw new LocalCopyUiError('localCopies.checkoutChanged');
         next.fetched = row.fetched;
       }
       return next;
@@ -463,6 +551,7 @@ export class GitOverviewVM extends WorkspaceVM {
       !api.entries ||
       this.busy ||
       this.picker.busy ||
+      this.cleanup ||
       signal.aborted
     )
       return;

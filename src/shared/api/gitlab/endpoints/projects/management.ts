@@ -13,57 +13,68 @@ import {
   verifyDestination,
 } from './destinations/api';
 import { transferResource } from './destinations/transfer';
+import type { ProjectFeatureAccess } from './edits/features';
+import type { BranchDefaults, GroupSettings } from './edits/group';
+import { verifyEdit } from './edits/guard';
+import type { PipelineSettings } from './edits/pipelines';
 import {
   blockedByDeletion,
   getManagementAccess,
+  type ManagementAccess,
   mayPurge,
 } from './management-access';
 
 export type ResourceKind = 'projects' | 'groups';
-export type Resource = {
-  id: number;
-  kind: ResourceKind;
-  fullPath: string;
-  name: string;
-  path: string;
-  description: string;
-  visibility: GitLabVisibility;
-  default_branch?: string | null;
-  parent_id?: number | null;
-  archived?: boolean;
-  pending: boolean;
-  deletionMark?: string;
-  canPurge?: boolean;
-  allow_merge_on_skipped_pipeline?: boolean;
-  automatic_rebase_enabled?: boolean;
-  resolve_outdated_diff_discussions?: boolean;
-  autoclose_referenced_issues?: boolean;
-  request_access_enabled?: boolean;
-  emails_enabled?: boolean;
-  lfs_enabled?: boolean;
-  auto_devops_enabled?: boolean;
-  group_runners_enabled?: boolean;
-  shared_runners_enabled?: boolean;
-  keep_latest_artifact?: boolean;
-  mentions_disabled?: boolean;
-  prevent_forking_outside_group?: boolean;
-  share_with_group_lock?: boolean;
-  ci_config_path?: string | null;
-  merge_commit_template?: string | null;
-  squash_commit_template?: string | null;
-  issue_branch_template?: string | null;
-  merge_requests_template?: string | null;
-  issues_template?: string | null;
+export type Resource = ProjectFeatureAccess &
+  PipelineSettings &
+  GroupSettings & {
+    id: number;
+    kind: ResourceKind;
+    fullPath: string;
+    name: string;
+    path: string;
+    description: string;
+    avatar_url?: string | null;
+    visibility: GitLabVisibility;
+    default_branch?: string | null;
+    parent_id?: number | null;
+    archived?: boolean;
+    pending: boolean;
+    deletionMark?: string;
+    canPurge?: boolean;
+    resolve_outdated_diff_discussions?: boolean;
+    autoclose_referenced_issues?: boolean;
+    request_access_enabled?: boolean;
+    emails_enabled?: boolean;
+    lfs_enabled?: boolean;
+    auto_devops_enabled?: boolean;
+    group_runners_enabled?: boolean;
+    shared_runners_enabled?: boolean;
+    keep_latest_artifact?: boolean;
+    mentions_disabled?: boolean;
+    prevent_forking_outside_group?: boolean;
+    share_with_group_lock?: boolean;
+    ci_config_path?: string | null;
+    merge_commit_template?: string | null;
+    squash_commit_template?: string | null;
+    issue_branch_template?: string | null;
+    merge_requests_template?: string | null;
+    issues_template?: string | null;
 
-  topics?: string[];
-  merge_method?: 'merge' | 'rebase_merge' | 'ff';
-  squash_option?: 'never' | 'always' | 'default_on' | 'default_off';
-  remove_source_branch_after_merge?: boolean;
-  only_allow_merge_if_pipeline_succeeds?: boolean;
-  only_allow_merge_if_all_discussions_are_resolved?: boolean;
-  project_creation_level?: 'developer' | 'maintainer' | 'noone';
-  subgroup_creation_level?: 'owner' | 'maintainer';
-};
+    topics?: string[];
+    merge_method?: 'merge' | 'rebase_merge' | 'ff';
+    squash_option?: 'never' | 'always' | 'default_on' | 'default_off';
+    remove_source_branch_after_merge?: boolean;
+    only_allow_merge_if_pipeline_succeeds?: boolean;
+    only_allow_merge_if_all_discussions_are_resolved?: boolean;
+    only_allow_merge_if_all_status_checks_passed?: boolean;
+    project_creation_level?:
+      | 'developer'
+      | 'maintainer'
+      | 'noone'
+      | 'administrator';
+    subgroup_creation_level?: 'owner' | 'maintainer';
+  };
 interface ResponseData extends Omit<Resource, 'kind' | 'fullPath' | 'pending'> {
   path_with_namespace?: string;
   full_path?: string;
@@ -131,7 +142,10 @@ export type Operation =
   | 'fork'
   | 'star'
   | 'unstar';
-export type Fields = Record<string, string | boolean | number | string[]>;
+export type Fields = Record<
+  string,
+  string | boolean | number | string[] | BranchDefaults | null
+>;
 export function operations(resource?: Resource): Operation[] {
   if (!resource) return ['createProject', 'createGroup'];
   if (resource.pending)
@@ -209,6 +223,7 @@ export async function manageResource(
   confirmation: string,
   signal: AbortSignal,
   destination?: Destination | 'top',
+  previousAccess?: ManagementAccess,
 ) {
   if (!operations(resource).includes(action))
     throw new LocalizedError('management.changed');
@@ -223,7 +238,7 @@ export async function manageResource(
   if (!resource) throw new LocalizedError('management.changed');
   const { kind, id, fullPath } = resource;
   const path = `/${kind}/${id}`;
-  if (needsConfirmation(action) || action === 'restore') {
+  if (needsConfirmation(action) || action === 'restore' || action === 'edit') {
     if (needsConfirmation(action) && confirmation !== fullPath)
       throw new LocalizedError('management.changed');
     const latest = await getResource(connection, kind, id, signal);
@@ -236,6 +251,17 @@ export async function manageResource(
       !operations(latest).includes(action)
     )
       throw new LocalizedError('management.changed');
+    if (action === 'edit') {
+      await verifyEdit(
+        connection,
+        resource,
+        latest,
+        fields,
+        signal,
+        previousAccess,
+      );
+      signal.throwIfAborted();
+    }
   }
   switch (action) {
     case 'purge': {
@@ -267,11 +293,14 @@ export async function manageResource(
         return normalize(kind, restored);
       return;
     }
-    case 'edit':
-      return normalize(
+    case 'edit': {
+      const updated = normalize(
         kind,
         await gitlabPut<ResponseData>(connection, path, fields, signal),
       );
+      if (updated.id !== id) throw new LocalizedError('management.changed');
+      return updated;
+    }
     case 'transfer':
       return transferResource(
         connection,

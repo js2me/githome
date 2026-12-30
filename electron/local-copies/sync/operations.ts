@@ -74,8 +74,16 @@ export async function syncCheckout(entry: LocalCopyEntry, operation: GitOperatio
           { overrides },
         );
       } else {
-        if (!branch || branch.name === checkout.branch || branch.name.startsWith('-'))
+        if (!branch || branch.inUse || branch.name === checkout.branch || branch.name.startsWith('-'))
           throw new LocalCopyError('checkoutChanged');
+        if (operation.kind === 'delete' && operation.syncedHead !== undefined) {
+          if (
+            !checkout.tracking || checkout.tracking.branch !== checkout.branch ||
+            operation.syncedHead !== checkout.head ||
+            upstream?.sha !== checkout.head || upstream.ahead || upstream.behind ||
+            await upstreamSha(root) !== checkout.head
+          ) throw new LocalCopyError('checkoutChanged');
+        }
         // inspectCheckout only covers HEAD. Re-read the exact target ref as
         // close to the mutation as possible, including its current ancestry.
         const target = await git(root, [

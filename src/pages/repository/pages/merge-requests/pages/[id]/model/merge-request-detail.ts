@@ -5,12 +5,16 @@ import {
   observable,
   observableRef,
   reaction,
+  runInAction,
 } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
+import { PatchDownload } from '@/features/download-patch/model/download';
 import { LocalChanges } from '@/features/local-changes/model/vm';
+import { TodoLookup } from '@/features/manage-merge-request/model/todo';
 import type { ReviewFileChange } from '@/shared/api/forge/review-contracts';
 import type { GitLabNoteDC, GitLabNotePositionDC } from '@/shared/api/gitlab';
 import { invalidateProjectMergeRequests } from '@/shared/api/gitlab/queries/merge-requests/cache';
+import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import { getDiffFileKey } from '@/shared/lib/diff/diff-search';
 import { ActiveDiffFile } from '@/shared/lib/diff/navigation/active-diff-file';
 import {
@@ -32,10 +36,16 @@ import type { DiffThreadVersionHintInfo } from '@/shared/ui/git-diff/model/discu
 import { MrFilesPane } from '@/shared/ui/review-workspace/model/files-pane';
 import { MobileFilesPane } from '@/shared/ui/review-workspace/model/mobile-files-pane';
 import { AutoReviewMode } from '@/widgets/code-review/model/auto-review-mode';
+import { ComparePushes } from './changes/compare-pushes';
 import { MrCommits } from './changes/mr-commits';
 import type { DiscussionScrollTarget } from './changes/reviewed-files/discussion-cursor';
 import { MrCodexChat } from './chat/mr-codex-chat';
 import { MergeRequestDiscussionDiffs } from './discussions/discussion-diffs';
+import {
+  captureDecision,
+  type DecisionKind,
+  type ReviewDecision,
+} from './draft-review/decision';
 import { MrMerge } from './merge/mr-merge';
 import { getDiscussionPosition } from './merge-request-discussions';
 import { MrMetadataEditor } from './metadata/editor';
@@ -87,6 +97,65 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   );
   readonly merge = new MrMerge(this.parentViewModel.mrInfo, this.unmountSignal);
   readonly suggestions = new MergeRequestSuggestions(this);
+  readonly comparisonPicker = new ComparePushes(this);
+  readonly patches = new PatchDownload(() => {
+    const info = this.parentViewModel.mrInfo;
+    const scope = info.mergeContext;
+    const mr = info.mergeRequestDetail;
+    const diff = info.gitDiff;
+    const pair = diff.comparison;
+    const version = pair?.toId ?? diff.selectedVersion?.id;
+    if (
+      !scope ||
+      !mr ||
+      mr.project_id !== scope.project.id ||
+      mr.iid !== scope.mergeRequestIid ||
+      this.localChanges.active ||
+      this.commits.selectedId ||
+      !diff.revision ||
+      diff.showingPreviousDiff ||
+      (diff.comparing && !pair) ||
+      (diff.requiresLatestVersion && !version)
+    )
+      return;
+    return {
+      connection: scope.connection,
+      projectPath: scope.project.path_with_namespace,
+      target: {
+        kind: 'mr',
+        projectId: scope.project.id,
+        iid: mr.iid,
+        version,
+        from: pair?.from,
+        revision: diff.revision,
+      },
+    };
+  }, this.unmountSignal);
+  readonly todo = new TodoLookup(() => {
+    const info = this.parentViewModel.mrInfo;
+    const target = info.mergeContext;
+    const request = info.mergeRequestDetail;
+    const userId = info.currentUserId;
+    if (
+      !userId ||
+      info.currentUserQuery.error ||
+      !target ||
+      !request?.id ||
+      request.project_id !== target.project.id ||
+      request.iid !== target.mergeRequestIid ||
+      (target.connection.provider && target.connection.provider !== 'gitlab')
+    )
+      return;
+    return {
+      connection: target.connection,
+      projectId: target.project.id,
+      projectPath: target.project.path_with_namespace,
+      iid: request.iid,
+      mergeRequestId: request.id,
+      userId,
+    };
+  }, this.unmountSignal);
+  @observableRef accessor replacingApproval: ReviewDecision | undefined;
   readonly closeMrDialog = createRef<HTMLDialogElement>();
   readonly commitPicker = createRef<HTMLDetailsElement>();
   readonly commitsPanel = createRef<HTMLDivElement>();
@@ -97,6 +166,17 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     this.parentViewModel.globals.navigation.mergeRequests.reviewSession(
       this.reviewTabId,
     );
+  @computed get commentDrafts() {
+    const { projectId, mergeRequestIid } = this.parentViewModel;
+    const connection = this.globals.stores.settings.activeConnection;
+    const scope =
+      connection && projectId && mergeRequestIid
+        ? JSON.stringify(
+            mergeRequestDetailKey(connection, projectId, mergeRequestIid),
+          )
+        : '';
+    return this.reviewSession.commentDrafts(scope);
+  }
   readonly localChanges = new LocalChanges(
     () => {
       const { project, mrInfo } = this.parentViewModel;
@@ -154,7 +234,11 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
   @actionBound
   async replyToDiscussion(discussionId: string, body: string) {
     const { mrInfo } = this.parentViewModel;
-    const detail = this.autoReview.enabled ? mrInfo.detailView : null;
+    const reviewMode = mrInfo.reviewedFiles.syncSignal;
+    const detail =
+      this.autoReview.enabled && !mrInfo.gitDiff.readOnlyRows
+        ? mrInfo.detailView
+        : null;
     const discussion = detail?.discussions?.find(
       ({ id }) => id === discussionId,
     );
@@ -167,7 +251,13 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
       ) ??
         detail?.changes.find((file) => positionMatchesChange(position, file)));
     const posted = await mrInfo.replyToDiscussionAndReopen(discussionId, body);
-    if (posted && change && detail?.headRef && !this.unmountSignal.aborted)
+    if (
+      posted &&
+      change &&
+      detail?.headRef &&
+      !this.unmountSignal.aborted &&
+      mrInfo.reviewedFiles.syncSignal === reviewMode
+    )
       mrInfo.reviewedFiles.setReviewed(
         change,
         detail.headRef,
@@ -207,10 +297,30 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     this.localChanges.deactivate();
     if (this.commitPicker.current) this.commitPicker.current.open = false;
     this.parentViewModel.globals.query.update(
-      { view: null, file: null, commit: null, version },
+      { view: null, file: null, commit: null, fromVersion: null, version },
       false,
     );
     this.revealChanges();
+  }
+
+  @actionBound
+  comparePushes(fromVersion: number, version: number) {
+    this.localChanges.deactivate();
+    if (this.commitPicker.current) this.commitPicker.current.open = false;
+    this.parentViewModel.globals.query.update(
+      { view: null, file: null, commit: null, fromVersion, version },
+      false,
+    );
+    this.revealChanges();
+  }
+
+  @actionBound
+  toggleWhitespace() {
+    const { globals, mrInfo } = this.parentViewModel;
+    globals.query.update(
+      { w: mrInfo.gitDiff.ignoreWhitespace ? null : '1', file: null },
+      false,
+    );
   }
 
   @actionBound
@@ -227,6 +337,8 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     if (
       currentFile === file &&
       !commit &&
+      !this.parentViewModel.mrInfo.gitDiff.comparing &&
+      !this.parentViewModel.mrInfo.gitDiff.ignoreWhitespace &&
       (Number(currentVersion) || null) === version
     ) {
       const change = this.parentViewModel.mrInfo.gitDiff.displayChanges?.find(
@@ -240,7 +352,10 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
       }
     }
 
-    globals.query.update({ view: null, file, commit: null, version }, false);
+    globals.query.update(
+      { view: null, file, commit: null, fromVersion: null, w: null, version },
+      false,
+    );
     this.revealChanges();
   }
 
@@ -471,6 +586,13 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     this.localChanges.start();
     this.chat.start(this.unmountSignal);
     const info = this.parentViewModel.mrInfo;
+    reaction(
+      () => this.localChanges.active || !!this.commits.selectedId,
+      (other) => {
+        info.viewingOtherDiff = other;
+      },
+      { fireImmediately: true, signal: this.unmountSignal },
+    );
     connectReviewShortcuts(document, this.unmountSignal, {
       openPipeline: this.pipelines.openPreferred,
       openMerge: () => {
@@ -479,6 +601,13 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
       setReaction: (name) => void info.reactions.setExclusive(name),
     });
     const openedAt = new Date().toISOString();
+    const openedWith = info.reviewedFiles.syncSignal;
+    // A timer started in private mode must not publish a mark after opting in.
+    reaction(
+      () => info.reviewedFiles.syncSignal,
+      () => this.autoReview.reset(),
+      { signal: this.unmountSignal },
+    );
     const visible = observable.box(!document.hidden);
     document.addEventListener(
       'visibilitychange',
@@ -500,7 +629,8 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
       ([ready, , seen]) => {
         // Pick the target before advancing the read position used by the fallback.
         this.scrollToDiscussionTarget();
-        if (ready) info.reviewedFiles.saveActivity({ openedAt, seen });
+        if (ready)
+          info.reviewedFiles.saveActivity({ openedAt, seen }, openedWith);
       },
       {
         fireImmediately: true,
@@ -510,7 +640,8 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     );
     reaction(
       () => {
-        const { file, version } = this.parentViewModel.globals.query.data;
+        const { file, version, fromVersion, w } =
+          this.parentViewModel.globals.query.data;
         const changes = this.commits.selectedId
           ? this.commits.changes
           : info.gitDiff.reviewDiff?.changes;
@@ -523,6 +654,8 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
         return [
           change && getDiffFileKey(change.old_path, change.new_path),
           version,
+          fromVersion,
+          w,
           this.commits.selectedId,
         ] as const;
       },
@@ -570,6 +703,43 @@ export class MergeRequestDetailVM extends VM<EmptyObject, MergeRequestPageVM> {
     cancelAnimationFrame(this.scrollFrame);
     this.fileNavigation.dispose();
     if (!this.reviewTabId) this.reviewSession.disposeChat();
+  }
+
+  @actionBound async startReview(kind: DecisionKind) {
+    const info = this.parentViewModel.mrInfo;
+    if (
+      this.replacingApproval ||
+      !(kind === 'approve'
+        ? info.canApproveCurrentHead
+        : info.canRequestCurrentChanges)
+    )
+      return;
+    const decision = captureDecision(this, kind);
+    if (
+      !decision ||
+      !(await info.draftReview.allowDirectDecision(decision)) ||
+      this.unmountSignal.aborted ||
+      !decision.current()
+    )
+      return;
+    if (decision.wasApproved) {
+      runInAction(() => {
+        this.replacingApproval = decision;
+      });
+      return;
+    }
+    await decision.apply();
+  }
+
+  @actionBound cancelReviewChange() {
+    this.replacingApproval = undefined;
+  }
+
+  @actionBound async replaceApproval() {
+    const decision = this.replacingApproval;
+    this.replacingApproval = undefined;
+    if (!this.unmountSignal.aborted && decision?.current())
+      await decision.apply();
   }
 
   @actionBound

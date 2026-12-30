@@ -21,7 +21,8 @@ export const mockProxy = async (page, pattern, handle) => {
         return session.send('Fetch.fulfillRequest', {
           requestId, responseCode: status, responseHeaders, body: Buffer.from(body).toString('base64'),
         }).catch((error) => {
-          if (!/interception|requestId|[Cc]losed|[Cc]ancel/.test(error.message)) throw error;
+          // A navigation can cancel a paused request before the reply arrives.
+          if (!/interception|requestId|closed|cancel/i.test(error.message)) throw error;
         });
       },
     };

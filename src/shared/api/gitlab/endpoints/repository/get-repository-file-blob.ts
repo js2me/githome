@@ -4,13 +4,13 @@ import { getImageMimeType } from '@/shared/lib/image-path';
 import { gitlabFetch, normalizeGitlabBaseUrl } from '../../client';
 import { enqueueGitLabFileContentRequest } from '../../file-content-request-queue';
 
-export const getRepositoryFileImage = (
+const getImageRevision = (
   connection: GitLabConnection,
   projectId: number,
   filePath: string,
   ref: string,
   signal?: AbortSignal,
-): Promise<Blob> =>
+): Promise<{ blob: Blob; commitId?: string }> =>
   enqueueGitLabFileContentRequest(
     `${connection.id}\0${normalizeGitlabBaseUrl(connection.gitlabUrl)}`,
     async () => {
@@ -22,15 +22,23 @@ export const getRepositoryFileImage = (
         signal,
         isFullCommitSha(ref) ? undefined : { cache: 'no-store' },
       );
-      const blob = await response.blob();
+      const raw = await response.blob();
       const mimeType = getImageMimeType(filePath);
-
-      return !blob.type.startsWith('image/') && mimeType
-        ? new Blob([blob], { type: mimeType })
-        : blob;
+      const blob =
+        !raw.type.startsWith('image/') && mimeType
+          ? new Blob([raw], { type: mimeType })
+          : raw;
+      const commitId = response.headers.get('X-Gitlab-Commit-Id');
+      return commitId && isFullCommitSha(commitId)
+        ? { blob, commitId }
+        : { blob };
     },
     signal,
   );
+
+export const getRepositoryFileImage = async (
+  ...args: Parameters<typeof getImageRevision>
+) => (await getImageRevision(...args)).blob;
 
 export const getRepositoryFileBlob = async (
   connection: GitLabConnection,
@@ -38,13 +46,13 @@ export const getRepositoryFileBlob = async (
   filePath: string,
   ref: string,
   signal?: AbortSignal,
-): Promise<{ blob: Blob; content: string }> => {
-  const blob = await getRepositoryFileImage(
+): Promise<{ blob: Blob; content: string; commitId?: string }> => {
+  const revision = await getImageRevision(
     connection,
     projectId,
     filePath,
     ref,
     signal,
   );
-  return { blob, content: await blob.text() };
+  return { ...revision, content: await revision.blob.text() };
 };

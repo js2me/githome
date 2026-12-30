@@ -31,6 +31,7 @@ interface RequestReviewProps {
   codeHref?: string;
   loading: boolean;
   filters: JSX.Element;
+  changesActions?: JSX.Element;
   header: JSX.Element;
   panel: ReviewPanel;
   onSelectPanel: (panel: ReviewPanel) => void;
@@ -115,6 +116,7 @@ export const RequestReview = (props: RequestReviewProps) => {
           context={props.context}
           changes={
             <ReviewChangesPane
+              actions={props.changesActions}
               count={props.count}
               loading={props.loading}
               content={content}

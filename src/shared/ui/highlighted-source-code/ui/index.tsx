@@ -19,6 +19,7 @@ export const HighlightedSourceCode = (
     <Show
       when={
         props.review ||
+        props.onSelectLine ||
         props.linkedRange ||
         props.lineAnnotations?.size ||
         props.renderLineActions ||
@@ -52,6 +53,7 @@ export const HighlightedSourceCode = (
         review={props.review}
         lineAnnotations={props.lineAnnotations}
         renderLineActions={props.renderLineActions}
+        onSelectLine={props.onSelectLine}
         renderCodeOverlay={props.renderCodeOverlay}
         linkedRange={props.linkedRange}
         linkedLineRef={props.linkedLineRef}

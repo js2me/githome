@@ -1,3 +1,4 @@
+import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
 import { diffEngineOptions } from '@/shared/lib/diff/engines/options';
 import {
@@ -5,10 +6,11 @@ import {
   setDiffEngine,
 } from '@/shared/lib/diff/engines/preference';
 import { t } from '@/shared/lib/i18n';
-import type { AppSettings } from '../../../model/app-settings';
+import { LayoutVM } from '../../../model/vm';
 import { ReviewFileGroupsSettings } from './review/file-groups/ui';
-import { ReviewMessageEmojiPicker } from './review/message-emoji-picker';
-export const ReviewSettings = ({ model }: { model: AppSettings }) => {
+import { ReviewMessageFields } from './review/message-fields';
+export const ReviewSettings = () => {
+  const model = useViewModel(LayoutVM).appSettings;
   return (
     <section aria-labelledby="settings-review">
       <h3 id="settings-review" class="mb-4 font-semibold text-lg">
@@ -87,28 +89,77 @@ export const ReviewSettings = ({ model }: { model: AppSettings }) => {
           }
         />
       </label>
-      <fieldset class="glass-panel mt-4 rounded-xl px-4 py-4">
-        <legend class="sr-only">{t('settings.reviewSystemMessage')}</legend>
-        <div aria-hidden="true" class="mb-2 font-semibold text-sm">
-          {t('settings.reviewSystemMessage')}
-        </div>
-        <div class="flex items-center gap-2">
-          <ReviewMessageEmojiPicker
-            value={model.reviewMessageEmoji}
-            onChange={model.setReviewMessageEmoji}
-          />
-          <input
-            type="text"
-            class="glass-input h-10 min-w-0 flex-1 rounded-lg px-3 text-sm"
-            aria-label={t('settings.reviewSystemMessageText')}
-            placeholder={t('settings.reviewSystemMessageText')}
-            value={model.reviewMessageText}
-            onInput={(event) => model.setReviewMessageText(event.target.value)}
-          />
-        </div>
-        <p class="mt-2 text-fg-muted text-sm">
-          {t('settings.reviewSystemMessageDescription')}
-        </p>
+      <fieldset
+        class="glass-panel mt-4 min-w-0 rounded-xl px-4 py-4"
+        data-review-privacy
+      >
+        <legend class="sr-only">
+          {t(
+            model.reviewAccount
+              ? 'reviewPrivacy.title'
+              : 'settings.reviewSystemMessage',
+          )}
+        </legend>
+        {model.reviewAccount ? (
+          <>
+            <label class="flex min-w-0 cursor-pointer items-center justify-between gap-3">
+              <span class="min-w-0">
+                <span class="block font-semibold text-sm">
+                  {t('reviewPrivacy.title')}
+                </span>
+                <span class="mt-1 block break-all text-fg-muted text-xs">
+                  {model.reviewAccount}
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                class="size-4 shrink-0 accent-brand"
+                data-gitlab-review-sync
+                aria-describedby="review-sync-explanation"
+                checked={model.reviewSync}
+                onChange={(event) => {
+                  event.currentTarget.checked = model.setReviewSync(
+                    event.currentTarget.checked,
+                  );
+                }}
+              />
+            </label>
+            <div
+              id="review-sync-explanation"
+              class="mt-2 grid gap-1 text-[13px] text-fg-muted"
+            >
+              <p>
+                {t(
+                  model.reviewSync
+                    ? 'reviewPrivacy.synced'
+                    : 'reviewPrivacy.local',
+                )}
+              </p>
+              <p>{t('reviewPrivacy.visible')}</p>
+              {model.reviewSyncError && (
+                <p class="gh-error" role="alert">
+                  {t('reviewPrivacy.settingsError')}
+                </p>
+              )}
+            </div>
+            <details
+              open={model.reviewSync}
+              class="mt-3 border-border-default border-t pt-2"
+            >
+              <summary class="cursor-pointer font-semibold text-sm">
+                {t('settings.reviewSystemMessage')}
+              </summary>
+              <ReviewMessageFields />
+            </details>
+          </>
+        ) : (
+          <>
+            <div aria-hidden="true" class="font-semibold text-sm">
+              {t('settings.reviewSystemMessage')}
+            </div>
+            <ReviewMessageFields />
+          </>
+        )}
       </fieldset>
       <ReviewFileGroupsSettings />
     </section>

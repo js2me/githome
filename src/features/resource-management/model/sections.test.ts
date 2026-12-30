@@ -21,6 +21,51 @@ const project: Resource = {
 };
 
 describe('GitLab settings navigation', () => {
+  it('separates inherited protection from branch defaults and requires a verified top-level group', () => {
+    const group = {
+      ...project,
+      kind: 'groups',
+      fullPath: 'team',
+      parent_id: null,
+    } as const;
+    const permissions = { edit: true };
+    expect(sections(group, permissions)).toContain('groupProtection');
+    expect(sectionFor('groupProtection')).toBe('groupProtection');
+    expect(actionFor('groupProtection')).toBeUndefined();
+    expect(sections(group)).not.toContain('groupProtection');
+    expect(sections(group, { edit: false })).not.toContain('groupProtection');
+    for (const resource of [
+      project,
+      { ...group, parent_id: 22 },
+      { ...group, fullPath: 'parent/team' },
+      { ...group, archived: true },
+      { ...group, pending: true },
+    ]) {
+      expect(sections(resource, permissions)).not.toContain('groupProtection');
+    }
+  });
+  it.each(['projects', 'groups'] as const)(
+    'only manages avatars of editable active %s',
+    (kind) => {
+      const resource = { ...project, kind, avatar_url: null };
+      const edit = { edit: true };
+      expect(sections(resource, edit).slice(0, 2)).toEqual(['edit', 'avatar']);
+      expect(sectionFor('avatar')).toBe('avatar');
+      expect(actionFor('avatar')).toBeUndefined();
+      expect(sections(resource)).not.toContain('avatar');
+      expect(sections({ ...project, kind }, edit)).not.toContain('avatar');
+      expect(sections(resource, { edit: false })).not.toContain('avatar');
+      expect(sections({ ...resource, archived: true }, edit)).not.toContain(
+        'avatar',
+      );
+      expect(sections({ ...resource, pending: true }, edit)).not.toContain(
+        'avatar',
+      );
+      expect(
+        sections(resource, { ...edit, parentDeletion: true }),
+      ).not.toContain('avatar');
+    },
+  );
   it('keeps personal and explicitly granted actions without offering unavailable writes', () => {
     const access = {
       edit: false,

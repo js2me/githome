@@ -1,43 +1,30 @@
+import type { GitLabVisibility } from '@/shared/api/gitlab/data-contracts';
+import {
+  choiceNames,
+  supportsChoice,
+  verifyChoices,
+} from '@/shared/api/gitlab/endpoints/projects/edits/options';
+import {
+  checkPipelineChanges,
+  isPipelineField,
+  preserveTrainChoices,
+  supportsPipelineField,
+  trainLimit,
+} from '@/shared/api/gitlab/endpoints/projects/edits/pipelines';
 import type {
   Fields,
   Operation,
   Resource,
 } from '@/shared/api/gitlab/endpoints/projects/management';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-
-export const projectChecks = [
-  'remove_source_branch_after_merge',
-  'only_allow_merge_if_pipeline_succeeds',
-  'only_allow_merge_if_all_discussions_are_resolved',
-  'allow_merge_on_skipped_pipeline',
-  'automatic_rebase_enabled',
-  'resolve_outdated_diff_discussions',
-  'autoclose_referenced_issues',
-] as const;
-
-export const accessChecks = [
-  'request_access_enabled',
-  'emails_enabled',
-  'lfs_enabled',
-  'mentions_disabled',
-  'prevent_forking_outside_group',
-  'share_with_group_lock',
-] as const;
-
-export const automationChecks = [
-  'auto_devops_enabled',
-  'group_runners_enabled',
-  'shared_runners_enabled',
-  'keep_latest_artifact',
-] as const;
-
-export const templates = [
-  'merge_commit_template',
-  'squash_commit_template',
-  'issue_branch_template',
-  'merge_requests_template',
-  'issues_template',
-] as const;
+import { changedAccess } from './features/access';
+import {
+  accessChecks,
+  automationChecks,
+  projectChecks,
+  templates,
+} from './features/fields';
+import { changedGroupSettings } from './features/group';
 
 function destinationId(value: string, required: boolean) {
   const target = Number(value);
@@ -109,26 +96,63 @@ export function buildFields(
   return fields;
 }
 
+function readChecks(resource: Resource, fields: Fields, form: FormData) {
+  const value = (field: string) => String(form.get(field) ?? '').trim();
+  for (const check of [
+    ...projectChecks,
+    ...accessChecks,
+    ...automationChecks,
+  ]) {
+    if (isPipelineField(check)) {
+      // Disabled and unsupported fields must not be saved as unchecked.
+      if (
+        !form.has(`visible_${check}`) ||
+        !supportsPipelineField(resource, check)
+      )
+        continue;
+      if (resource[check] === null && !form.has(check)) continue;
+      fields[check] = form.has(check);
+    } else if (typeof resource[check] === 'boolean')
+      fields[check] = form.has(check);
+  }
+  if (
+    supportsPipelineField(resource, 'merge_train_enforcement') &&
+    form.has('merge_train_enforcement')
+  )
+    fields.merge_train_enforcement = value('merge_train_enforcement');
+  if (
+    supportsPipelineField(resource, 'max_pipelines_per_merge_train') &&
+    form.has('max_pipelines_per_merge_train')
+  ) {
+    const raw = value('max_pipelines_per_merge_train');
+    const limit = raw === '' ? null : Number(raw);
+    if ((raw && !/^\d+$/.test(raw)) || !trainLimit(limit))
+      throw new LocalizedError('management.invalidTrainLimit');
+    fields.max_pipelines_per_merge_train = limit;
+  }
+}
+
 function changedFields(
   resource: Resource,
   fields: Fields,
   form: FormData,
 ): Fields {
   const value = (field: string) => String(form.get(field) ?? '').trim();
-  for (const field of [
-    'merge_method',
-    'squash_option',
-    'project_creation_level',
-    'subgroup_creation_level',
-  ] as const)
-    if (form.has(field) && resource[field]) fields[field] = value(field);
+  for (const key of choiceNames)
+    if (supportsChoice(resource, key) && form.has(key))
+      fields[key] = value(key);
+  verifyChoices(resource, fields);
+  Object.assign(
+    fields,
+    changedAccess(resource, form, fields.visibility as GitLabVisibility),
+    changedGroupSettings(resource, form),
+  );
   if (form.has('topics'))
     fields.topics = value('topics')
       .split(',')
       .map((v) => v.trim())
       .filter(Boolean);
-  for (const check of [...projectChecks, ...accessChecks, ...automationChecks])
-    if (resource[check] != null) fields[check] = form.has(check);
+  readChecks(resource, fields, form);
   for (const key of ['ci_config_path', ...templates] as const) {
     if (!form.has(key)) continue;
     const text = String(form.get(key));
@@ -140,6 +164,8 @@ function changedFields(
       JSON.stringify(resource[key as keyof Resource])
     )
       delete fields[key];
+  preserveTrainChoices(resource, fields);
+  checkPipelineChanges(resource, fields);
   if (!Object.keys(fields).length)
     throw new LocalizedError('management.unchanged');
   return fields;

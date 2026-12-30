@@ -284,3 +284,135 @@ it('keeps an unconfirmed summary when the publication request itself fails', asy
   await review.reload();
   expect(model.summary).toBe('Preserve me');
 });
+
+function choose(
+  model: DraftDialogVM,
+  kind: 'approve' | 'requestChanges' = 'approve',
+) {
+  const decision = {
+    kind,
+    head: 'c'.repeat(40),
+    resolvesThreads: false,
+    current: vi.fn(() => true),
+    verify: vi.fn(async () => true),
+    apply: vi.fn(async () => true),
+  };
+  runInAction(() => {
+    model.decision = decision;
+  });
+  model.setSummary('Check passed');
+  return decision;
+}
+
+it.each(['approve', 'requestChanges'] as const)(
+  'only sends %s once after the complete publication is confirmed',
+  async (kind) => {
+    const { review, model, writes, published } = await fixture();
+    const decision = choose(model, kind);
+    model.publishAll();
+    model.chooseDecision('comment');
+    expect(model.decision).toBe(decision);
+    model.cancel();
+    expect(writes).not.toHaveBeenCalled();
+    model.publishAll();
+    const pending = Promise.withResolvers<boolean>();
+    decision.apply.mockReturnValueOnce(pending.promise);
+    const task = model.confirm();
+    await vi.waitFor(() => expect(decision.apply).toHaveBeenCalledOnce());
+    expect(review.saving).toBe(true);
+    expect(review.notes).toEqual([]);
+    model.close();
+    expect(review.opened).toBe(true);
+    await model.confirm();
+    expect(writes).toHaveBeenCalledOnce();
+    expect(decision.verify).toHaveBeenCalledTimes(2);
+    const calls = decision.verify.mock.invocationCallOrder;
+    expect(calls[0]).toBeLessThan(writes.mock.invocationCallOrder[0]);
+    expect(calls[1]).toBeGreaterThan(writes.mock.invocationCallOrder[0]);
+    expect(calls[1]).toBeLessThan(decision.apply.mock.invocationCallOrder[0]);
+    pending.resolve(true);
+    await task;
+    expect(decision.apply).toHaveBeenCalledOnce();
+    expect(published).toHaveBeenCalledOnce();
+    expect(model.decision).toBeUndefined();
+    expect(model.summary).toBe('');
+    expect(review.message).toBe(
+      kind === 'approve' ? 'draftReview.approved' : 'draftReview.requested',
+    );
+  },
+);
+
+it.each(['stale', 'failed', 'changed', 'command'] as const)(
+  'retains the summary and skips all writes for %s before publication',
+  async (reason) => {
+    const { model, review, writes, published } = await fixture();
+    const decision = choose(model);
+    if (reason === 'stale') decision.verify.mockResolvedValueOnce(false);
+    if (reason === 'failed')
+      decision.verify.mockRejectedValueOnce(new Error('network'));
+    if (reason === 'command') model.setSummary('/approve');
+    model.publishAll();
+    if (reason === 'changed') decision.current.mockReturnValue(false);
+    await model.confirm();
+    expect(model.summary).toBe(
+      reason === 'command' ? '/approve' : 'Check passed',
+    );
+    expect(review.notes).toHaveLength(2);
+    expect(writes).not.toHaveBeenCalled();
+    expect(decision.apply).not.toHaveBeenCalled();
+    expect(published).not.toHaveBeenCalled();
+    if (reason === 'failed' || reason === 'stale')
+      expect(review.failure).toBe('draftReview.revisionChanged');
+  },
+);
+
+it.each([
+  'partial',
+  'failedRead',
+  'newHead',
+  'verifyError',
+  'rejected',
+  'network',
+] as const)(
+  'does not resubmit comments after %s while finishing a decision',
+  async (reason) => {
+    const { model, review, writes, server, published } = await fixture();
+    const decision = choose(model);
+    if (reason === 'partial') server.afterPublish = [note];
+    if (reason === 'failedRead') server.failReadAfterPublish = true;
+    if (reason === 'newHead')
+      decision.verify.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    if (reason === 'verifyError')
+      decision.verify
+        .mockResolvedValueOnce(true)
+        .mockRejectedValueOnce(new Error('network'));
+    if (reason === 'rejected') decision.apply.mockResolvedValueOnce(false);
+    if (reason === 'network')
+      decision.apply.mockRejectedValueOnce(new Error('network'));
+    model.publishAll();
+    await model.confirm();
+    expect(model.summary).toBe('');
+    expect(model.decision).toBeUndefined();
+    expect(review.decisionWithheld).toBe(
+      reason === 'partial' || reason === 'failedRead',
+    );
+    expect(review.message).toBeUndefined();
+    expect(published).toHaveBeenCalledOnce();
+    if (reason === 'rejected' || reason === 'network') {
+      expect(decision.apply).toHaveBeenCalledOnce();
+      expect(review.problem).toBe('draftReview.decisionFailed');
+    } else {
+      expect(decision.apply).not.toHaveBeenCalled();
+      if (reason === 'partial')
+        expect(review.unpublished).toEqual(new Set([10]));
+      else
+        expect(review.problem).toBe(
+          reason === 'failedRead'
+            ? 'draftReview.readAfterPublishFailed'
+            : 'draftReview.decisionSkipped',
+        );
+    }
+    await model.confirm();
+    expect(writes).toHaveBeenCalledOnce();
+  },
+);

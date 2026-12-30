@@ -8,6 +8,7 @@ import { ReviewCommitPicker } from '@/shared/ui/review-commit-picker/ui';
 import { RequestReview } from '@/widgets/request-review/ui';
 import { MergeRequestDetailVM } from '../../../../model/merge-request-detail';
 import { getGitlabCommitProps } from '../../changes/commit-review-props';
+import { DiffReviewOptions } from '../../changes/diff-review-options';
 import { DiffVersionPicker } from '../../changes/diff-version-picker';
 import { getGitlabReviewProps } from '../../changes/review-props';
 import { MrDiscussionPanel } from '../../discussions/mr-discussion-panel';
@@ -77,6 +78,10 @@ export const MrOverviewWorkspace = () => {
                   : (gitDiff.reviewDiff?.changes.length ?? null)
             }
             codeHref={codeHref()}
+            changesActions={
+              !localChanges.active &&
+              !commits.selectedId && <DiffReviewOptions />
+            }
             loading={
               !localChanges.active &&
               (commits.selectedId
@@ -91,6 +96,11 @@ export const MrOverviewWorkspace = () => {
                   <DiffVersionPicker
                     saved={gitDiff.showingPreviousDiff}
                     latest={!gitDiff.requiresLatestVersion}
+                    comparisonLabel={
+                      gitDiff.comparing
+                        ? model.comparisonPicker.title
+                        : undefined
+                    }
                     loading={gitDiff.isLoading}
                     versions={detail().diffVersions}
                     selectedVersionId={detail().selectedDiffVersionId}

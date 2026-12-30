@@ -133,3 +133,26 @@
     display: inline;
   }
 }
+
+.team-shares .team-account {
+  width: 46%;
+}
+
+.team-links-dialog .gh-dialog-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.team-links-dialog .gh-dialog-foot button {
+  height: auto;
+  min-height: var(--gh-control-height);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 670px) {
+  .team-shares .team-account { width: auto; }
+}
+
+@container (max-width: 350px) {
+  .team-panel .team-filter-select { min-width: 0; }
+}

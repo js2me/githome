@@ -1,6 +1,7 @@
 import { action, observableRef } from '@xmob/core';
 import type { LoadLatestAiReview } from '@/shared/lib/ai/review-snapshot';
 import type { AiReviewContext, GitHomeAiApi } from '@/shared/lib/ai/types';
+import { DiscussionDrafts } from '@/shared/lib/diff/review-session/replies';
 import {
   aiReviewScope,
   createMergeRequestAiTarget,
@@ -14,6 +15,16 @@ import { ReviewTabSession } from '../review-tab-session';
 
 export class MergeRequestTabSession extends ReviewTabSession {
   localCopyId: string | null = null;
+
+  // A tab is keyed by connection, project and IID. Replacing the credentials
+  // under an existing connection must not expose the previous user's input.
+  private comments?: { scope: string; drafts: DiscussionDrafts };
+
+  commentDrafts(scope: string) {
+    if (this.comments?.scope !== scope)
+      this.comments = { scope, drafts: new DiscussionDrafts() };
+    return this.comments.drafts;
+  }
 
   @observableRef private accessor chat:
     | { scope: string; thread: AiDiscussionThread }

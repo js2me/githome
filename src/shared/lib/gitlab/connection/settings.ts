@@ -11,6 +11,7 @@ import {
   parseConnectionDraft,
 } from '@/shared/lib/gitlab/connection/connection';
 import type { accountLocation } from '@/shared/lib/navigation/account-location';
+import { forgetReviewAccount } from '@/shared/lib/reviewed-files/gitlab/privacy';
 import {
   type ConnectionsStorage,
   connectionsKey,
@@ -157,6 +158,7 @@ export class SettingsStore {
       ? crypto.randomUUID()
       : connection.credentialsRevision;
     const updated = { ...connection, ...draft, credentialsRevision };
+    if (credentialsChanged) forgetReviewAccount(connection);
     const items = this.allConnections.map((item) =>
       item.id === id ? updated : item,
     );
@@ -208,6 +210,8 @@ export class SettingsStore {
 
   @action
   removeConnection(id: string) {
+    const removed = this.connections.find((item) => item.id === id);
+    if (removed) forgetReviewAccount(removed);
     const items = this.allConnections.filter(
       (connection) => connection.id !== id,
     );

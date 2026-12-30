@@ -49,17 +49,19 @@ export function DraftNoteRow(props: { note: DraftNote }) {
             >
               <TrashBin aria-hidden="true" />
             </button>
-            {model.review.notes.length > 1 && !model.summary.trim() && (
-              <button
-                type="button"
-                class="gh-btn gh-btn-sm"
-                disabled={!model.canChange}
-                data-draft-publish
-                onClick={() => model.propose('publish', note)}
-              >
-                {t('draftReview.publish')}
-              </button>
-            )}
+            {model.review.notes.length > 1 &&
+              !model.summary.trim() &&
+              !model.decision && (
+                <button
+                  type="button"
+                  class="gh-btn gh-btn-sm"
+                  disabled={!model.canChange}
+                  data-draft-publish
+                  onClick={() => model.propose('publish', note)}
+                >
+                  {t('draftReview.publish')}
+                </button>
+              )}
           </div>
         )}
       </div>

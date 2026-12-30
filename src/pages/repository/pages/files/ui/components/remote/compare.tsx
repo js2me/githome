@@ -1,7 +1,8 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { createSignal, createUniqueId, For, Show } from 'solid-js';
+import { PatchFeedback } from '@/features/download-patch/ui';
 import { t } from '@/shared/lib/i18n';
-import { ArrowRightArrowLeft } from '@/shared/lib/solid/icons';
+import { ArrowDownToLine, ArrowRightArrowLeft } from '@/shared/lib/solid/icons';
 import { GitDiff } from '@/shared/ui/git-diff/ui';
 import { FilesPageVM } from '../../../model/vm';
 import { Commits } from './commits';
@@ -9,6 +10,7 @@ import { Commits } from './commits';
 export const Compare = () => {
   const model = useViewModel(FilesPageVM);
   const ops = model.operations;
+  const downloads = model.comparisonPatches;
   const target = ops.target?.name ?? model.ref;
   const source = model.ref === target ? model.defaultBranch : model.ref;
   const suggestions = createUniqueId();
@@ -101,6 +103,41 @@ export const Compare = () => {
       <Show when={ops.comparison} keyed>
         {(result) => (
           <div class="mt-4 grid min-w-0 gap-3">
+            <Show when={downloads.available}>
+              <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <span class="gh-hint me-auto inline-flex items-center gap-1">
+                  <ArrowDownToLine className="size-4" aria-hidden="true" />
+                  {t('patchExport.download')}
+                </span>
+                <For each={['diff', 'patch'] as const}>
+                  {(format) => (
+                    <button
+                      class="gh-btn gh-btn-sm"
+                      type="button"
+                      data-patch-format={format}
+                      title={t(
+                        format === 'diff'
+                          ? 'patchExport.diff'
+                          : 'patchExport.patch',
+                      )}
+                      aria-label={t(
+                        format === 'diff'
+                          ? 'patchExport.diff'
+                          : 'patchExport.patch',
+                      )}
+                      disabled={downloads.busy}
+                      onClick={() => void downloads.save(format)}
+                    >
+                      .{format}
+                    </button>
+                  )}
+                </For>
+              </div>
+              <PatchFeedback
+                busy={downloads.busy}
+                fallback={downloads.fallback}
+              />
+            </Show>
             {(result.compare_timeout ||
               result.diffs.some(
                 (file) => file.collapsed || file.too_large,

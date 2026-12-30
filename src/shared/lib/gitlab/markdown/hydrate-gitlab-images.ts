@@ -6,6 +6,7 @@ import {
   resolveGitlabAssetUrl,
 } from '@/shared/api/gitlab';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { reserveRepositoryImage } from './images/dimensions';
 import type { RepositoryPaths } from './links/repository-paths';
 import { resolveMarkdownUpload } from './project-upload';
 
@@ -38,6 +39,17 @@ export const hydrateGitlabImages = (
 
     image.removeAttribute('src');
     image.removeAttribute('srcset');
+    const reservation =
+      path && file
+        ? reserveRepositoryImage(
+            image,
+            connection,
+            project.projectId,
+            file.ref,
+            path,
+            signal,
+          )
+        : undefined;
     const request = upload
       ? fetchGitlabAssetBlob(connection, upload.api, signal)
       : path && file
@@ -54,10 +66,13 @@ export const hydrateGitlabImages = (
         if (signal.aborted) return;
         const objectUrl = URL.createObjectURL(blob);
         objectUrls.push(objectUrl);
+        reservation?.observe();
         image.src = objectUrl;
       })
       .catch(() => {
-        if (!signal.aborted && upload) image.src = upload.web;
+        if (signal.aborted) return;
+        reservation?.failed();
+        if (upload) image.src = upload.web;
       });
   }
 

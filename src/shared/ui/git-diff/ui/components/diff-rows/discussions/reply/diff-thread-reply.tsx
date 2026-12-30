@@ -7,6 +7,7 @@ export const DiffThreadReply = () => {
   const model = useViewModel<DiffThreadVM>();
 
   const isSubmittingReply = () =>
+    model.draft.sending ||
     model.payload.replyingDiscussionId === model.payload.thread.discussionId;
   const blocked = () => isSubmittingReply() || model.review.blocked;
   const submit = () => void model.submitReply();
@@ -27,6 +28,7 @@ export const DiffThreadReply = () => {
                 className="text-sm"
                 placeholder={t('diff.writeAReply')}
                 defaultValue={model.initialReplyBody}
+                value={model.payload.replyDraft?.body}
                 onChange={model.changeReply}
                 onUploadPending={
                   model.payload.draftReview

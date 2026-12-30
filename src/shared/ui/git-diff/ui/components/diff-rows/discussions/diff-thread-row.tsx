@@ -13,6 +13,7 @@ export const DiffThreadRow = withPropsViewModel(DiffThreadVM, (props) => {
     'model',
     'thread',
     'draftReview',
+    'replyDraft',
     'versionHint',
     'onResolveThread',
     'resolvingDiscussionId',

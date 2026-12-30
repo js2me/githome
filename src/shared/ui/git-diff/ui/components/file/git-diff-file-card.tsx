@@ -298,6 +298,9 @@ export const GitDiffFileCard = ({ model }: { model: FileGitDiff }) => {
           {model.meta.fileThreads.map((thread) => (
             <DiffThreadRow
               draftReview={model.parent.payload.draftReview}
+              replyDraft={model.parent.payload.replyDraft?.(
+                thread.discussionId,
+              )}
               thread={thread}
               versionHint={model.parent.payload.getThreadVersionHint?.(
                 thread.discussionId,

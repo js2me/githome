@@ -5,23 +5,30 @@ import {
   runInAction,
 } from '@xmob/core';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
+import { canCreateVersion } from '@/shared/api/gitlab/endpoints/versions/access';
+import type {
+  RepositoryRelease,
+  RepositoryTag,
+} from '@/shared/api/gitlab/endpoints/versions/contracts';
+import {
+  paths,
+  validTagName,
+} from '@/shared/api/gitlab/endpoints/versions/contracts';
 import {
   createGitlabQuery,
   createInfiniteGitlabQuery,
 } from '@/shared/api/gitlab/queries/core/create-query';
+import { gitlabRestResourceKey } from '@/shared/api/gitlab/queries/core/keys';
+import { refreshAfterWrite } from '@/shared/api/gitlab/queries/core/refresh-after-write';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { parseWebUrl } from '@/shared/lib/gitlab/links/gitlab-url';
 import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import type { RepositoryPageVM } from '../../../model/vm';
-import type {
-  RepositoryRelease,
-  RepositoryTag,
-  TagOrder,
-  TagSort,
-  VersionSection,
-} from './version';
+import type { Context, VersionAction } from '../management/model/vm';
+import type { TagOrder, TagSort, VersionSection } from './version';
 
 export class VersionsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
+  @observableRef private accessor managing: Context | undefined;
   @observableRef private accessor draftContext:
     | {
         section: VersionSection;
@@ -110,8 +117,74 @@ export class VersionsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
 
   get canCreate() {
     return Boolean(
-      this.project && this.globals.stores.settings.activeConnection,
+      canCreateVersion(this.project, this.section === 'releases') &&
+        this.globals.stores.settings.activeConnection,
     );
+  }
+
+  get management() {
+    const context = this.managing;
+    const active = this.globals.stores.settings.activeConnection;
+    if (!context || !active) return undefined;
+    const { scope } = context;
+    return scope.projectId === this.project?.id &&
+      scope.projectPath === this.project.path_with_namespace &&
+      active.id === scope.connection.id &&
+      active.gitlabUrl === scope.connection.gitlabUrl &&
+      active.credentialsRevision === scope.connection.credentialsRevision &&
+      active.gitToken === scope.connection.gitToken
+      ? context
+      : undefined;
+  }
+
+  @actionBound manage(version: RepositoryTag | RepositoryRelease) {
+    const connection = this.globals.stores.settings.activeConnection;
+    const project = this.project;
+    if (
+      !project ||
+      project.id !== this.parentViewModel.projectId ||
+      !connection ||
+      this.management
+    )
+      return;
+    const fromRelease = 'tag_name' in version;
+    const name = fromRelease ? version.tag_name : version.name;
+    if (!validTagName(name)) return;
+    this.managing = {
+      scope: {
+        connection: { ...connection },
+        projectId: project.id,
+        projectPath: project.path_with_namespace,
+        name,
+      },
+      fromRelease,
+      expectedSha: version.commit?.id,
+    };
+  }
+
+  @actionBound closeManagement() {
+    this.managing = undefined;
+  }
+
+  @actionBound finishManagement(action?: VersionAction) {
+    const context = this.management;
+    this.closeManagement();
+    if (!context) return;
+    const { scope } = context;
+    const endpoints = paths(scope);
+    if (action === 'removeTag' && this.selectedTag) this.openSection('tags');
+    if (action === 'create' && this.section === 'tags')
+      this.openSection('releases');
+    for (const path of [
+      endpoints.tags,
+      endpoints.tag,
+      endpoints.releases,
+      endpoints.release,
+      endpoints.links,
+    ])
+      refreshAfterWrite({
+        queryKey: gitlabRestResourceKey(scope.connection, path),
+      });
   }
 
   get creation() {
@@ -129,7 +202,7 @@ export class VersionsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   openCreation() {
     const project = this.project;
     const connection = this.globals.stores.settings.activeConnection;
-    if (!project || !connection) return;
+    if (!project || !connection || !this.canCreate) return;
     this.draftContext = {
       section: this.section,
       projectId: project.id,

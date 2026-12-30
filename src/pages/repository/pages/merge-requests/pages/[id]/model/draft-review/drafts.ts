@@ -19,6 +19,7 @@ import {
 } from '@/shared/api/gitlab/endpoints/merge-requests/notes/drafts';
 import { type MessageKey, t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
+import type { ReviewDecision } from './decision';
 
 interface Options {
   target: () => DraftTarget | undefined;
@@ -44,12 +45,15 @@ export class DraftReview {
   @observable accessor loading = false;
   @observable accessor saving = false;
   @observable accessor opened = false;
+  initialDecision?: ReviewDecision;
+  private openedCount = 0;
   @observable accessor justAdded = false;
   @observable private accessor ready = false;
   @observable private accessor unsupported = false;
   @observable private accessor addError: MessageKey | undefined;
   @observable accessor failure: MessageKey | undefined;
   @observable accessor message: MessageKey | undefined;
+  @observable accessor decisionWithheld = false;
   @observableRef accessor unpublished = new Set<number>();
   private controller?: AbortController;
   private timer?: ReturnType<typeof setTimeout>;
@@ -85,7 +89,9 @@ export class DraftReview {
     this.active = target;
     this.notes = [];
     this.unpublished = new Set();
+    this.decisionWithheld = false;
     this.opened = false;
+    this.initialDecision = undefined;
     this.justAdded = false;
     this.saving = false;
     this.loading = false;
@@ -122,14 +128,42 @@ export class DraftReview {
   }
 
   @actionBound open() {
-    if (!this.supported || this.saving || this.opened) return;
+    if (this.supported) this.show();
+  }
+
+  @actionBound private show(decision?: ReviewDecision, refresh = true) {
+    if (!this.active || this.saving || this.opened) return;
+    this.openedCount++;
+    this.initialDecision = decision;
     this.opened = true;
     this.justAdded = false;
-    void this.reload();
+    if (refresh) void this.reload();
+  }
+
+  // A second client may have added drafts since this tab was opened. Never
+  // publish them on a card click or fall through after dismissing the dialog.
+  @actionBound async allowDirectDecision(decision: ReviewDecision) {
+    if (!this.active || this.opened || this.loading || this.saving)
+      return false;
+    if (!this.supported) return true;
+    if (this.notes.length) {
+      this.show(decision);
+      return false;
+    }
+    const opened = this.openedCount;
+    const signal = this.controller?.signal;
+    await this.reload();
+    if (signal?.aborted || opened !== this.openedCount || !decision.current())
+      return false;
+    if (this.available && !this.notes.length) return true;
+    this.show(decision, false);
+    return false;
   }
 
   @actionBound close() {
-    if (!this.saving) this.opened = false;
+    if (this.saving) return;
+    this.opened = false;
+    this.initialDecision = undefined;
   }
 
   @actionBound async reload() {
@@ -137,6 +171,7 @@ export class DraftReview {
     const signal = this.controller?.signal;
     if (!target || !signal || this.saving || this.loading) return;
     this.loading = true;
+    this.decisionWithheld = false;
     this.failure = this.message = undefined;
     try {
       if (this.options.profileFailed?.()) {
@@ -241,7 +276,30 @@ export class DraftReview {
     }
   }
 
-  @actionBound async change(change: DraftChange) {
+  private async finishReview(decision: ReviewDecision, signal: AbortSignal) {
+    // GitLab may accept comments and reject a decision. Preserve the fact
+    // that publication succeeded and do not send the comments a second time.
+    const verified = await decision.verify(signal).catch(() => false);
+    if (signal.aborted) return;
+    const sent =
+      verified &&
+      decision.current() &&
+      (await decision.apply().catch(() => false));
+    if (signal.aborted) return;
+    runInAction(() => {
+      this.message = sent
+        ? decision.kind === 'approve'
+          ? 'draftReview.approved'
+          : 'draftReview.requested'
+        : undefined;
+      if (!sent)
+        this.failure = verified
+          ? 'draftReview.decisionFailed'
+          : 'draftReview.decisionSkipped';
+    });
+  }
+
+  @actionBound async change(change: DraftChange, decision?: ReviewDecision) {
     const target = this.active;
     const signal = this.controller?.signal;
     if (
@@ -250,13 +308,23 @@ export class DraftReview {
       !this.available ||
       this.saving ||
       this.loading ||
-      !this.opened
+      !this.opened ||
+      (decision && change.type !== 'publishAll')
     )
       return false;
     this.saving = true;
+    this.decisionWithheld = false;
     this.message = this.failure = undefined;
     const publish = change.type === 'publishAll' || change.type === 'publish';
     try {
+      if (decision && !(await decision.verify(signal).catch(() => false))) {
+        if (!signal.aborted)
+          runInAction(() => {
+            this.failure = 'draftReview.revisionChanged';
+          });
+        return false;
+      }
+      if (signal.aborted) return false;
       const notes = await changeDrafts(target, change, signal);
       if (signal.aborted) return false;
       runInAction(() => {
@@ -271,15 +339,18 @@ export class DraftReview {
         this.unpublished = new Set(
           notes.filter((note) => tracked.has(note.id)).map((note) => note.id),
         );
+        this.decisionWithheld = !!decision && this.unpublished.size > 0;
         this.message = publish
-          ? this.unpublished.size
+          ? this.unpublished.size || decision
             ? undefined
             : 'draftReview.published'
           : change.type === 'edit'
             ? 'draftReview.saved'
             : 'draftReview.deleted';
       });
-      if (publish) this.options.published(target);
+      if (decision && !this.unpublished.size)
+        await this.finishReview(decision, signal);
+      if (publish && !signal.aborted) this.options.published(target);
       return true;
     } catch (error) {
       if (signal.aborted) return false;
@@ -289,6 +360,7 @@ export class DraftReview {
       runInAction(() => {
         if (sent) {
           this.failure = 'draftReview.readAfterPublishFailed';
+          this.decisionWithheld = !!decision;
           this.unpublished = new Set();
         } else {
           this.failure = stale

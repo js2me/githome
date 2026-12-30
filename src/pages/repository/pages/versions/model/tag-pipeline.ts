@@ -9,13 +9,13 @@ import type {
   GitLabPipelineSummaryDC,
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
+import type { RepositoryTag } from '@/shared/api/gitlab/endpoints/versions/contracts';
 import {
   createPipelineStageSummaryQuery,
   createTagPipelinesQuery,
 } from '@/shared/api/gitlab/queries/pipelines';
 import { gitlabCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
 import { VM } from '@/shared/lib/view-models/vm';
-import type { RepositoryTag } from './version';
 
 type Props = {
   project: GitLabProjectDC;

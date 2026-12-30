@@ -58,6 +58,7 @@ export interface RepositoryFilesSource {
   ): Promise<{
     content?: string;
     blob?: Blob;
+    commitId?: string;
   }>;
   searchPaths(
     ref: string,

@@ -16,7 +16,8 @@ export interface ProjectMember extends GitLabUserDC {
 }
 
 export interface ProjectInvitation {
-  id: number;
+  id?: number;
+  created_at?: string;
   invite_email: string;
   access_level: number;
   expires_at?: string | null;

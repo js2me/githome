@@ -4,6 +4,7 @@ import type {
   GitLabNoteDC,
   GitLabNotePositionDC,
 } from '@/shared/api/gitlab';
+import type { ReplyDraft } from '@/shared/lib/diff/review-session/replies';
 import { isDiscussionResolved } from '@/shared/lib/gitlab/discussions/diff-discussions';
 import { DiscussionNoteEditor } from '@/shared/lib/gitlab/discussions/discussion-note-editor';
 import { getLocale } from '@/shared/lib/i18n';
@@ -79,6 +80,7 @@ export class DiscussionNoteVM extends VM<DiscussionNoteProps> {
 
 export interface DiscussionsProps extends NoteActions {
   draftReview?: DraftNoteActions;
+  replyDraft: (discussionId: string) => ReplyDraft;
   markdownScope: GitlabMarkdownScope;
   mergeRequestUrl?: string;
   getNoteVersionHint: (
@@ -107,14 +109,21 @@ export class DiscussionThreadVM extends VM<
   @observable private accessor expansionOverride: boolean | undefined =
     undefined;
   private restoreToggleFocus = false;
-  @observable accessor startingThread = false;
+
+  get draft() {
+    return this.payload.replyDraft(this.payload.discussion.id);
+  }
+
+  get startingThread() {
+    return this.draft.openInDiscussion;
+  }
 
   @actionBound startThread() {
-    this.startingThread = true;
+    this.draft.openInDiscussion = true;
   }
 
   @actionBound closeReply() {
-    this.startingThread = false;
+    this.draft.openInDiscussion = false;
   }
 
   @computed get expanded() {

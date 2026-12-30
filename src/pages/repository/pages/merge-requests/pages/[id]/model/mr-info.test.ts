@@ -3,7 +3,7 @@ import {
   isServer,
   onlineManager,
 } from '@tanstack/query-core';
-import { runInAction } from '@xmob/core';
+import { observable, runInAction } from '@xmob/core';
 import { queryClient } from 'mobx-tanstack-query/preset';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gitlabApi } from '@/shared/api/gitlab';
@@ -13,6 +13,8 @@ import type {
   GitLabMergeRequestVersionDC,
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
+import { approveMergeRequest } from '@/shared/api/gitlab/endpoints/merge-requests/approvals/approve-merge-request';
+import * as pushes from '@/shared/api/gitlab/endpoints/merge-requests/versions/compare-pushes';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
 import { t } from '@/shared/lib/i18n';
 import { resolveOwnThreadsOnApprovalKey } from '@/shared/lib/storage';
@@ -29,11 +31,12 @@ const connection = {
   gitlabUrl: 'https://gitlab.example',
   gitToken: 'test',
 };
+const headSha = (id: number) => id.toString(16).padStart(40, '0');
 const makeVersion = (id: number): GitLabMergeRequestVersionDC => ({
   id,
   base_commit_sha: 'base',
   start_commit_sha: 'start',
-  head_commit_sha: `head-${id}`,
+  head_commit_sha: headSha(id),
   created_at: `2026-01-0${id}T00:00:00Z`,
 });
 const makeDiff = (id: number) =>
@@ -141,14 +144,18 @@ describe('merge request info', () => {
           detailRequests++;
           return Response.json({
             title,
+            id: 81,
+            iid: 13,
+            project_id: project.id,
+            author: { id: 2 },
             state: 'opened',
             updated_at: `${title}-${latestId}`,
-            sha: `head-${latestId}`,
+            sha: headSha(latestId),
             diff_refs: hasDiffRefs
               ? {
                   base_sha: 'base',
                   start_sha: 'start',
-                  head_sha: `head-${latestId}`,
+                  head_sha: headSha(latestId),
                 }
               : undefined,
           });
@@ -157,7 +164,10 @@ describe('merge request info', () => {
           case 'user':
             return Response.json({ id: 1 });
           case 'approvals':
-            return approvalsResponse ?? Response.json({ approved_by: [] });
+            return (
+              approvalsResponse ??
+              Response.json({ user_can_approve: true, approved_by: [] })
+            );
           case 'award_emoji':
             return Response.json([]);
           case 'discussions':
@@ -183,6 +193,7 @@ describe('merge request info', () => {
   const openMr = async (
     offline?: Globals['offline'],
     requestedVersion?: number,
+    comparison?: { from: () => number | null; hide: () => boolean },
   ) => {
     const model = new MrInfoModel({
       globals: {
@@ -190,6 +201,8 @@ describe('merge request info', () => {
         offline,
       } as Globals,
       getRequestedVersionId: () => requestedVersion ?? null,
+      getCompareVersionId: comparison?.from,
+      getIgnoreWhitespace: comparison?.hide,
       abortSignal: abortController.signal,
       target: () => ({ projectId: project.id, mergeRequestIid: 13 }),
       params: () => fullProjectAvailable && { project, mergeRequestIid: 13 },
@@ -204,7 +217,7 @@ describe('merge request info', () => {
     );
     const info = await openMr();
     const options = {
-      diffHeadSha: 'head-2',
+      diffHeadSha: headSha(2),
       availableAutoMergeStrategies: ['merge_when_checks_pass'],
       userPermissions: { canMerge: true, removeSourceBranch: true },
       headPipeline: {
@@ -251,6 +264,161 @@ describe('merge request info', () => {
     return { info, merge, load, options, approve, cancel, send };
   };
 
+  it.each([
+    { diff_refs: null },
+    { sha: headSha(3) },
+    {
+      sha: 'branch',
+      diff_refs: { head_sha: 'branch', base_sha: 'base', start_sha: 'start' },
+    },
+    { rebase_in_progress: true },
+    { project_id: 43 },
+    { iid: 14 },
+    { state: 'closed' },
+    { draft: true },
+  ])(
+    'refuses direct decisions for an unverified head (%o)',
+    async (overrides) => {
+      const info = await openMr();
+      expect(info.canApproveCurrentHead).toBe(true);
+      const approve = vi.spyOn(gitlabApi, 'approveMergeRequest');
+      const request = vi.spyOn(gitlabApi, 'requestMergeRequestChanges');
+      queryClient.setQueryData(
+        mergeRequestDetailKey(connection, project.id, 13),
+        {
+          ...info.mergeRequestDetail,
+          ...overrides,
+        },
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(info.canApproveCurrentHead).toBe(false);
+      expect(info.canRequestCurrentChanges).toBe(false);
+      expect(await info.approve()).toBe(false);
+      expect(await info.requestChanges()).toBe(false);
+      expect(approve).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
+    },
+  );
+
+  it('never sends a SHA-less approval or treats a branch name as a commit', async () => {
+    for (const sha of [
+      '',
+      ' ',
+      'refs/heads/main',
+      'a'.repeat(39),
+      'z'.repeat(40),
+    ])
+      await expect(
+        approveMergeRequest(connection, project, 13, { sha }),
+      ).rejects.toMatchObject({ key: 'review.latestVersionRequired' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('uses the reviewed SHA in the POST and asks GitLab to expose the rebase state', async () => {
+    const info = await openMr();
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) =>
+          String(url).includes('include_rebase_in_progress=true'),
+        ),
+    ).toBe(true);
+    const forward = fetch;
+    const send = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith('/approve')
+        ? Response.json({ approved: true })
+        : forward(input, init),
+    );
+    vi.stubGlobal('fetch', send);
+    expect(await info.approve()).toBe(true);
+    const approvals = send.mock.calls.filter(([url]) =>
+      String(url).endsWith('/approve'),
+    );
+    expect(approvals).toHaveLength(1);
+    expect(approvals[0][1]?.method).toBe('POST');
+    expect(JSON.parse(String(approvals[0][1]?.body))).toEqual({
+      sha: headSha(2),
+    });
+  });
+
+  it('does not approve or request changes without permission and never requests changes from the author themself', async () => {
+    approvalsResponse = Promise.resolve(
+      Response.json({ user_can_approve: false, approved_by: [] }),
+    );
+    const info = await openMr();
+    const approve = vi.spyOn(gitlabApi, 'approveMergeRequest');
+    const request = vi.spyOn(gitlabApi, 'requestMergeRequestChanges');
+    expect(await info.approve()).toBe(false);
+    expect(await info.requestChanges()).toBe(false);
+    approvalsResponse = Promise.resolve(
+      Response.json({ user_can_approve: true, approved_by: [] }),
+    );
+    await info.mergeRequestApprovalsQuery.invalidate();
+    queryClient.setQueryData(
+      mergeRequestDetailKey(connection, project.id, 13),
+      {
+        ...info.mergeRequestDetail,
+        author: { id: 1 },
+      },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(info.canApproveCurrentHead).toBe(true);
+    expect(await info.requestChanges()).toBe(false);
+    expect(approve).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    'passes prior approval state to the change request and rechecks head before writing (%s)',
+    async (prior) => {
+      approvalsResponse = Promise.resolve(
+        Response.json({
+          user_can_approve: !prior,
+          user_has_approved: prior,
+          approved_by: [],
+        }),
+      );
+      const info = await openMr();
+      const request = vi
+        .spyOn(gitlabApi, 'requestMergeRequestChanges')
+        .mockImplementation(
+          async (_connection, _project, _iid, _signal, beforeWrite) => {
+            latestId = 3;
+            await beforeWrite?.();
+          },
+        );
+      expect(info.canRequestCurrentChanges).toBe(true);
+      expect(await info.requestChanges()).toBe(false);
+      expect(request).toHaveBeenCalledExactlyOnceWith(
+        connection,
+        project,
+        13,
+        abortController.signal,
+        expect.any(Function),
+        prior,
+      );
+      expect(info.reviewActionError).toBe(t('review.latestVersionRequired'));
+    },
+  );
+
+  it('requires returning from a local patch or one commit to decide on the entire MR', async () => {
+    const { info, merge, approve } = await openMerge();
+    runInAction(() => {
+      info.viewingOtherDiff = true;
+    });
+    expect(info.canApproveCurrentHead).toBe(false);
+    expect(info.canRequestCurrentChanges).toBe(false);
+    expect(merge.canOpenFromShortcut).toBe(false);
+    expect(merge.mode).toBeNull();
+    expect(await info.approve()).toBe(false);
+    expect(approve).not.toHaveBeenCalled();
+    runInAction(() => {
+      info.viewingOtherDiff = false;
+    });
+    expect(info.canApproveCurrentHead).toBe(true);
+    expect(info.canRequestCurrentChanges).toBe(true);
+  });
+
   it('requires the latest version for approval, change requests and merge, including an already open dialog', async () => {
     const { info, merge, approve, cancel, send } = await openMerge();
     const changes = vi.spyOn(gitlabApi, 'requestMergeRequestChanges');
@@ -266,7 +434,7 @@ describe('merge request info', () => {
     expect(await info.approve()).toBe(false);
     expect(await info.requestChanges()).toBe(false);
     await merge.confirm();
-    expect(await info.merge({ sha: 'head-2', squash: false })).toBe(false);
+    expect(await info.merge({ sha: headSha(2), squash: false })).toBe(false);
     expect(approve).not.toHaveBeenCalled();
     expect(changes).not.toHaveBeenCalled();
     expect(cancel).not.toHaveBeenCalled();
@@ -276,6 +444,84 @@ describe('merge request info', () => {
     expect(info.canReviewCurrentHead).toBe(true);
     expect(merge.canOpen).toBe(true);
     expect(merge.mode).toBe('MERGE_WHEN_CHECKS_PASS');
+  });
+
+  it('separates comparisons, filtered rows and the MR cache, and never submits a comment on derived positions', async () => {
+    const from = observable.box<number | null>(1);
+    const hide = observable.box(false);
+    const older = { ...makeVersion(1), head_commit_sha: 'a'.repeat(40) };
+    const latest = { ...makeVersion(2), head_commit_sha: 'b'.repeat(40) };
+    versions = Promise.resolve(Response.json([latest, older]));
+    const patch = {
+      old_path: 'same.ts',
+      new_path: 'same.ts',
+      new_file: false,
+      renamed_file: false,
+      deleted_file: false,
+      diff: '@@ -1 +1 @@\n-old()\n+ old()',
+    };
+    const compare = vi
+      .spyOn(pushes, 'comparePushes')
+      .mockResolvedValue([patch]);
+    const info = await openMr(undefined, 2, {
+      from: () => from.get(),
+      hide: () => hide.get(),
+    });
+    const { gitDiff } = info;
+    const key = gitDiff.revision;
+    expect(key).toContain('compare');
+    expect(key).not.toBe(gitDiff.getRevisionForVersion(latest));
+    expect(gitDiff.reviewDiff).toMatchObject({
+      baseRef: older.head_commit_sha,
+      headRef: latest.head_commit_sha,
+      changes: [patch],
+    });
+    expect(info.detailView?.canCommentOnDiff).toBe(false);
+    expect(info.canReviewCurrentHead).toBe(false);
+    expect(
+      await info.submitDiffComment({
+        body: 'unsafe',
+        oldPath: 'same.ts',
+        newPath: 'same.ts',
+        oldLine: null,
+        newLine: 1,
+      }),
+    ).toBe(false);
+    expect(await info.approve()).toBe(false);
+    expect(await info.requestChanges()).toBe(false);
+    runInAction(() => hide.set(true));
+    expect(gitDiff.revision).toBe(key);
+    expect(gitDiff.reviewDiff?.changes).toEqual([]);
+    expect(gitDiff.hiddenWhitespaceFiles).toBe(1);
+    expect(gitDiff.changes).toEqual([patch]);
+    runInAction(() => hide.set(false));
+    expect(gitDiff.reviewDiff?.changes).toEqual([patch]);
+    expect(compare).toHaveBeenCalledOnce();
+    expect(diffRequests).toEqual([]);
+    runInAction(() => from.set(101));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gitDiff.revision).toBe('');
+    expect(gitDiff.reviewDiff).toBeNull();
+    expect(info.canReviewCurrentHead).toBe(false);
+    expect(compare).toHaveBeenCalledOnce();
+    runInAction(() => from.set(null));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gitDiff.revision).toBe(gitDiff.getRevisionForVersion(latest));
+    expect(gitDiff.reviewDiff?.changes[0].diff).toBe('+version 2');
+    expect(diffRequests).toEqual([2]);
+  });
+
+  it('keeps the correct head available for decisions while filtering whitespace on the live MR', async () => {
+    const hide = observable.box(true);
+    const info = await openMr(undefined, undefined, {
+      from: () => null,
+      hide: () => hide.get(),
+    });
+    expect(info.canReviewCurrentHead).toBe(true);
+    expect(info.detailView?.canCommentOnDiff).toBe(false);
+    runInAction(() => hide.set(false));
+    expect(info.detailView?.canCommentOnDiff).toBe(true);
+    expect(diffRequests).toEqual([2]);
   });
 
   it('checks pinned links against the actual head even before a refreshed version list arrives', async () => {
@@ -321,7 +567,7 @@ describe('merge request info', () => {
       });
       await Promise.all([merge.confirm(), merge.confirm()]);
       expect(approve).toHaveBeenCalledWith(connection, project, 13, {
-        sha: 'head-2',
+        sha: headSha(2),
       });
       expect(cancel).toHaveBeenCalledWith(connection, 'fork/project', 56);
       expect(approve).toHaveBeenCalledBefore(cancel);
@@ -334,7 +580,7 @@ describe('merge request info', () => {
         'group/project',
         13,
         expect.objectContaining({
-          sha: 'head-2',
+          sha: headSha(2),
           squash: true,
           shouldRemoveSourceBranch: true,
           strategy: ready ? undefined : 'MERGE_WHEN_CHECKS_PASS',
@@ -404,7 +650,7 @@ describe('merge request info', () => {
 
   it('does not merge a new revision after canceling the selected pipeline', async () => {
     const { merge, load, options, approve, cancel, send } = await openMerge();
-    load.mockResolvedValueOnce({ ...options, diffHeadSha: 'head-3' });
+    load.mockResolvedValueOnce({ ...options, diffHeadSha: headSha(3) });
     runInAction(() => {
       merge.cancelPipeline = true;
     });
@@ -459,8 +705,8 @@ describe('merge request info', () => {
       mergeRequestDetailKey(connection, project.id, 13),
       {
         ...detail,
-        sha: 'head-3',
-        diff_refs: { ...detail.diff_refs, head_sha: 'head-3' },
+        sha: headSha(3),
+        diff_refs: { ...detail.diff_refs, head_sha: headSha(3) },
       },
     );
     const reopened = await openMr(offline);
@@ -571,7 +817,7 @@ describe('merge request info', () => {
 
     const action = model.approve();
     expect(approve).toHaveBeenCalledExactlyOnceWith(connection, project, 13, {
-      sha: 'head-2',
+      sha: headSha(2),
     });
     expect(fetchAll).not.toHaveBeenCalled();
     expect(resolve).not.toHaveBeenCalled();
@@ -698,7 +944,7 @@ describe('merge request info', () => {
     await vi.advanceTimersByTimeAsync(20_000);
 
     expect(model.detailView).toMatchObject({
-      mergeRequest: { diff_refs: { head_sha: 'head-3' } },
+      mergeRequest: { diff_refs: { head_sha: headSha(3) } },
       isPreparingDiffs: true,
       canCommentOnDiff: false,
       changes: [],
@@ -707,7 +953,7 @@ describe('merge request info', () => {
     expect(model.detailView?.diffRevision).not.toBe(initialRevision);
     expect(model.gitDiff.reviewDiff).toMatchObject({
       revision: initialRevision,
-      headRef: 'head-2',
+      headRef: headSha(2),
       changes: [{ diff: '+version 2' }],
     });
     expect(diffRequests).toEqual([2, 3]);
@@ -718,7 +964,7 @@ describe('merge request info', () => {
     expect(model.detailView?.canCommentOnDiff).toBe(true);
     expect(model.gitDiff.reviewDiff).toMatchObject({
       revision: model.detailView?.diffRevision,
-      headRef: 'head-3',
+      headRef: headSha(3),
       changes: [{ diff: '+version 3' }],
     });
   });
@@ -748,7 +994,7 @@ describe('merge request info', () => {
     versions = pending.promise;
     await vi.advanceTimersByTimeAsync(20_000);
     expect(model.detailView?.selectedDiffVersion?.head_commit_sha).toBe(
-      'head-1',
+      headSha(1),
     );
     expect(model.detailView?.diffVersions.map(({ id }) => id)).toEqual([2, 1]);
     expect(model.detailView?.diffRevision).toBe(historicalRevision);

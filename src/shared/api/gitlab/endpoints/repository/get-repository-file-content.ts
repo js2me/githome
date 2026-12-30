@@ -4,12 +4,13 @@ import { gitlabFetch, normalizeGitlabBaseUrl } from '../../client';
 import { enqueueGitLabFileContentRequest } from '../../file-content-request-queue';
 
 const MAX_CACHED_CONTENT_BYTES = 16 * 1024 * 1024;
+type Revision = { content: string; commitId?: string };
 const contentCache = new Map<string, { content: string; size: number }>();
 const inFlightBySignal = new WeakMap<
   AbortSignal,
-  Map<string, Promise<string>>
+  Map<string, Promise<Revision>>
 >();
-const unscopedInFlight = new Map<string, Promise<string>>();
+const unscopedInFlight = new Map<string, Promise<Revision>>();
 let cachedContentBytes = 0;
 
 const getCacheKey = (
@@ -84,21 +85,21 @@ const getInFlightMap = (signal?: AbortSignal) => {
   return requests;
 };
 
-export const getRepositoryFileContent = async (
+export const getRepositoryFileRevision = async (
   connection: GitLabConnection,
   projectId: number,
   filePath: string,
   ref: string,
   signal?: AbortSignal,
   priority = false,
-): Promise<string> => {
+): Promise<Revision> => {
   const cacheKey = getCacheKey(connection, projectId, filePath, ref);
   // Only a full commit SHA identifies immutable content. Branches and tags
   // can move between reads, even when the file path stays the same.
   const immutable = isFullCommitSha(ref);
   const cached = immutable ? readCachedContent(cacheKey) : null;
   if (cached !== null) {
-    return cached;
+    return { content: cached };
   }
 
   const inFlight = getInFlightMap(signal);
@@ -118,14 +119,18 @@ export const getRepositoryFileContent = async (
         immutable ? undefined : { cache: 'no-store' },
       );
 
-      return response.text();
+      const content = await response.text();
+      const commitId = response.headers.get('X-Gitlab-Commit-Id');
+      return commitId && isFullCommitSha(commitId)
+        ? { content, commitId }
+        : { content };
     },
     signal,
     priority,
   )
-    .then((content) => {
-      if (immutable) cacheContent(cacheKey, content);
-      return content;
+    .then((revision) => {
+      if (immutable) cacheContent(cacheKey, revision.content);
+      return revision;
     })
     .finally(() => {
       inFlight.delete(cacheKey);
@@ -135,3 +140,7 @@ export const getRepositoryFileContent = async (
 
   return request;
 };
+
+export const getRepositoryFileContent = async (
+  ...args: Parameters<typeof getRepositoryFileRevision>
+) => (await getRepositoryFileRevision(...args)).content;

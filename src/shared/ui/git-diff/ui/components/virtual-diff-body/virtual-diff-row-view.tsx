@@ -40,6 +40,7 @@ export const VirtualDiffRowView = (props: {
     return (
       <DiffThreadRow
         draftReview={file.parent.payload.draftReview}
+        replyDraft={file.parent.payload.replyDraft?.(row.thread.discussionId)}
         markdownScope={file.parent.payload.markdownScope}
         thread={row.thread}
         versionHint={

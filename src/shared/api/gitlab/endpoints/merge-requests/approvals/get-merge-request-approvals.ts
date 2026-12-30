@@ -10,11 +10,13 @@ export const getMergeRequestApprovals = async (
   project: Pick<GitLabProjectDC, 'id'>,
   mergeRequestIid: number,
   signal?: AbortSignal,
+  cache?: RequestCache,
 ): Promise<GitLabMergeRequestApprovalsDC> => {
   const response = await gitlabFetch(
     connection,
     `/projects/${project.id}/merge_requests/${mergeRequestIid}/approvals`,
     signal,
+    cache ? { cache } : undefined,
   );
 
   return (await response.json()) as GitLabMergeRequestApprovalsDC;

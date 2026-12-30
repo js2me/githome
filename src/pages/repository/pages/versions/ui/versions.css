@@ -1,0 +1,96 @@
+.versions-page {
+  container-type: inline-size;
+}
+
+.versions-table {
+  table-layout: fixed;
+}
+
+.versions-table td:last-child {
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 740px) {
+  .versions-table,
+  .versions-table thead,
+  .versions-table tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .versions-table thead tr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .versions-table thead th {
+    width: auto;
+  }
+
+  .versions-table thead th:not(:has(button)) {
+    display: none;
+  }
+
+  .versions-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+
+  .versions-table tbody :is(th, td) {
+    padding: 0;
+    min-width: 0;
+    width: auto;
+  }
+
+  .versions-table tbody th,
+  .versions-table tbody td:nth-child(4),
+  .versions-table tbody td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .versions-table td[data-message="false"] {
+    display: none;
+  }
+
+  .versions-table [data-version-actions] {
+    min-width: 32px;
+    height: 32px;
+  }
+}
+
+.version-dialog .gh-dialog-body,
+.version-dialog fieldset {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.version-dialog :is(.gh-btn:not(.gh-btn-icon)) {
+  white-space: normal;
+  min-height: var(--gh-control-height);
+  height: auto;
+  overflow-wrap: anywhere;
+}
+
+.version-dialog .version-target {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.version-dialog .version-asset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-block: 8px;
+}
+
+.version-dialog .version-links {
+  max-height: 15rem;
+  overflow-y: auto;
+}

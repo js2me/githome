@@ -16,10 +16,25 @@ export const SectionTabs = () => {
   const model = useViewModel(RepositoryPageVM);
 
   return (
-    <div class="flex max-w-full flex-wrap items-center gap-2">
+    <div class="flex max-w-full flex-wrap items-center gap-2 max-sm:w-full">
+      <select
+        class="gh-input sm:hidden! min-w-0 flex-1 text-sm!"
+        aria-label={t('settings.settingsSections')}
+        value={model.settingsSection}
+        onChange={(event) => {
+          const next = sections.find(
+            ([key]) => key === event.currentTarget.value,
+          );
+          if (next) model.showSettingsSection(next[0]);
+        }}
+      >
+        <For each={sections}>
+          {([key, label]) => <option value={key}>{t(label)}</option>}
+        </For>
+      </select>
       <nav
         aria-label={t('settings.settingsSections')}
-        class="flex min-h-[38px] max-w-full flex-wrap items-center gap-1 rounded-xl bg-[var(--glass-control)] p-1"
+        class="hidden max-w-full flex-wrap items-center gap-1 sm:flex"
       >
         <For each={sections}>
           {([section, label, Icon]) => (
@@ -30,10 +45,10 @@ export const SectionTabs = () => {
               }
               onClick={() => model.showSettingsSection(section)}
               class={cn(
-                'flex min-h-[30px] min-w-0 grow cursor-pointer items-center justify-center gap-2 rounded-lg px-2 py-1 font-semibold text-xs sm:px-3 sm:text-sm',
+                'gh-btn gh-btn-quiet min-w-0 grow',
                 model.settingsSection === section
-                  ? 'bg-[var(--glass-selected)] text-[var(--glass-accent)]'
-                  : 'text-fg-muted hover:bg-[var(--glass-hover)]',
+                  ? 'bg-[var(--glass-selected)]! font-semibold! text-[var(--glass-accent)]!'
+                  : 'text-fg-muted',
               )}
             >
               <Icon

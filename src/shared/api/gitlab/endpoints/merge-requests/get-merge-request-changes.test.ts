@@ -182,7 +182,12 @@ describe('getMergeRequestChanges', () => {
         /group\/project\/-\/merge_requests\/13\/diffs_batch\.json$/,
       );
       expect(url.searchParams.get('diff_head')).toBe('true');
-      expect(url.searchParams.get('private_token')).toBe(connection.gitToken);
+      expect(url.searchParams.has('private_token')).toBe(false);
+      expect(
+        new Headers(fetchMock.mock.calls[index][1]?.headers).get(
+          'PRIVATE-TOKEN',
+        ),
+      ).toBe(connection.gitToken);
       expect(url.searchParams.get('page')).toBe(String(index + 1));
       expect(fetchMock.mock.calls[index][1]?.cache).toBe('no-store');
     }
@@ -270,9 +275,10 @@ describe('getMergeRequestChanges', () => {
     ).resolves.toEqual([firstDiff]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(requestUrl(0).searchParams.get('diff_id')).toBe('8');
-    expect(requestUrl(0).searchParams.get('private_token')).toBe(
-      connection.gitToken,
-    );
+    expect(requestUrl(0).searchParams.has('private_token')).toBe(false);
+    expect(
+      new Headers(fetchMock.mock.calls[0][1]?.headers).get('PRIVATE-TOKEN'),
+    ).toBe(connection.gitToken);
     expect(requestUrl(1).pathname).toMatch(
       /\/api\/v4\/projects\/42\/merge_requests\/13\/versions\/8$/,
     );

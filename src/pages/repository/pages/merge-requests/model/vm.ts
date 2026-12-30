@@ -1,5 +1,6 @@
 import { computed, observableRef } from '@xmob/core';
 import { canCreateMergeRequest } from '@/features/manage-merge-request/model/composer/permissions';
+import { initialBranches } from '@/features/manage-merge-request/model/composer/routing';
 import { WorkspaceVM } from '@/features/workspace-navigation/model/workspace';
 import type { RepositoryPageVM } from '../../../model/vm';
 import { MrList } from './mr-list';
@@ -15,6 +16,11 @@ export class MergeRequestsPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
   @computed
   get selectedProject() {
     return this.parentViewModel.selectedProject;
+  }
+
+  @computed
+  get initialBranches() {
+    return initialBranches(this.globals.query.data);
   }
 
   @computed

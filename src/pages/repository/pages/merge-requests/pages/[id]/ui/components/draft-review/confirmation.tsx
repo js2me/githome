@@ -31,9 +31,7 @@ export function ReviewConfirmation() {
             title={title()}
             confirmLabel={
               all
-                ? t('draftReview.publishAll', {
-                    count: change.originals.length,
-                  })
+                ? model.publishLabel
                 : t(
                     discard
                       ? 'management.discard'
@@ -43,11 +41,42 @@ export function ReviewConfirmation() {
                   )
             }
             danger={remove || discard}
-            blocked={model.review.saving || (!discard && !model.canChange)}
+            blocked={
+              model.review.saving ||
+              (!discard && !model.canChange) ||
+              (all && !model.canPublishAll)
+            }
             onCancel={model.cancel}
             onConfirm={() => void model.confirm()}
           >
             <p class="mb-2 font-medium">{model.destination}</p>
+            {all && model.decision && (
+              <div class="mb-3 grid gap-1 rounded-lg bg-canvas-subtle p-3">
+                <strong>
+                  {t(
+                    model.decision.kind === 'approve'
+                      ? 'review.approve'
+                      : 'review.requestChanges',
+                  )}{' '}
+                  · <code>{model.decision.head.slice(0, 8)}</code>
+                </strong>
+                <p>{t('draftReview.sequence')}</p>
+                {model.decision.wasApproved && (
+                  <p class="font-medium">{t('draftReview.replaceApproval')}</p>
+                )}
+                {model.decision.resolvesThreads && (
+                  <p>{t('draftReview.autoResolve')}</p>
+                )}
+                {model.decision.kind === 'requestChanges' && (
+                  <p>{t('draftReview.becomeReviewer')}</p>
+                )}
+                {model.decisionBlocked && (
+                  <p class="gh-error" role="alert">
+                    {t('draftReview.revisionChanged')}
+                  </p>
+                )}
+              </div>
+            )}
             {commands.length > 0 && (
               <p
                 class="gh-error mb-2 rounded-md border border-current p-2"

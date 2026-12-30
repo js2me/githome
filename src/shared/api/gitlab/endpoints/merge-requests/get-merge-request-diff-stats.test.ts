@@ -53,8 +53,10 @@ describe('getMergeRequestDiffStats', () => {
       diff_head: 'true',
       view: 'inline',
       w: '0',
-      private_token: connection.gitToken,
     });
+    expect(
+      new Headers(fetchMock.mock.calls[0][1]?.headers).get('PRIVATE-TOKEN'),
+    ).toBe(connection.gitToken);
     expect(fetchMock.mock.calls[0][1]?.cache).toBe('no-store');
   });
 

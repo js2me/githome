@@ -5,7 +5,7 @@ import { request, thread } from './fixture';
 import { collectSuggestions } from './list';
 
 const root = '/projects/17/merge_requests/7';
-const detail = `${root}?render_html=true`;
+const detail = `${root}?render_html=true&include_rebase_in_progress=true`;
 const source = '/projects/71/repository/branches/feature%2Ffork';
 const discussion = `${root}/discussions/thread-5`;
 const branch = {

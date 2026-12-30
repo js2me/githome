@@ -77,6 +77,7 @@ const makeFixture = (autoReviewEnabled = true, pendingMark?: boolean) => {
   } as unknown as FileGitDiff);
   return {
     comments,
+    store,
     draft,
     onAddComment,
     onReplyThread,
@@ -169,6 +170,20 @@ it('keeps the viewed mark when auto-review is off', async () => {
   expect(await comments.addComment(lineComment)).toBe(true);
   expect(setReviewed).not.toHaveBeenCalled();
   expect(state.checked).toBe(true);
+});
+
+it('does not publish a review change when sync was enabled while a comment was pending', async () => {
+  const { comments, onAddComment, setReviewed, store } = makeFixture(
+    true,
+    true,
+  );
+  const pending = Promise.withResolvers<boolean>();
+  onAddComment.mockReturnValue(pending.promise);
+  const sent = comments.addComment(lineComment);
+  Object.assign(store, { syncSignal: new AbortController().signal });
+  pending.resolve(true);
+  expect(await sent).toBe(true);
+  expect(setReviewed).not.toHaveBeenCalled();
 });
 
 it('leaves viewed status alone if navigation unmounts the diff before the comment completes', async () => {

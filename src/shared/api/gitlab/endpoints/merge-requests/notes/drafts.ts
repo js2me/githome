@@ -10,7 +10,8 @@ import {
 } from '../../../client';
 import type { GitLabNotePositionDC } from '../../../data-contracts';
 import { commentPosition, type DiffRefs } from '../discussions/position';
-import { publishReview, supportsDraftSelection } from './review-publication';
+import { reviewSupport } from '../versions/review-support';
+import { publishReview } from './review-publication';
 
 export interface DraftTarget {
   connection: GitLabConnection;
@@ -226,7 +227,7 @@ export async function changeDrafts(
   const byIds =
     change.type === 'publishAll' &&
     (originals.length > 1 || !!change.summary.trim()) &&
-    (await supportsDraftSelection(connection, signal));
+    (await reviewSupport(connection, signal)) === 'modern';
   signal.throwIfAborted();
   // Other GitLab clients can edit, move, publish or delete drafts while the
   // dialog is open. In older releases bulk_publish always sends every draft.

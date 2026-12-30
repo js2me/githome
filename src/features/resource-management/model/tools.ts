@@ -29,10 +29,11 @@ import { verifyResource } from '@/shared/api/gitlab/endpoints/administration/ver
 import { t } from '@/shared/lib/i18n';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { trackDraft } from './draft';
+import type { PolicySummary } from './features/access';
 
 export interface ResourcePrompt {
   title: string;
-  message: string;
+  message: string | PolicySummary;
   label: string;
   danger?: boolean;
   run: () => void;

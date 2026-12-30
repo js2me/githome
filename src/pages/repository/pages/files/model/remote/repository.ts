@@ -9,12 +9,7 @@ import type {
   GitLabCommitDC,
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
-import {
-  checkBranch,
-  createRule,
-  deleteRule,
-  listRules,
-} from '@/shared/api/gitlab/endpoints/protection/rules';
+import { checkBranch } from '@/shared/api/gitlab/endpoints/protection/rules';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { parseFetchPageResult } from '@/shared/lib/query/create-infinite-fetch-query';
@@ -27,6 +22,7 @@ export interface Attribution {
 }
 export interface Snapshot {
   content: string;
+  commit_id?: string;
   last_commit_id: string;
   execute_filemode?: boolean;
 }
@@ -127,11 +123,19 @@ export class RemoteRepository {
       this.signal,
     );
   }
-  async deleteBranch(branch: RepositoryBranch, defaultBranch: string | null) {
+  async deleteBranch(
+    branch: RepositoryBranch,
+    defaultBranch: string | null,
+    requireMerged = false,
+  ) {
     if (!canDelete(branch, defaultBranch)) throw new Error(branch.name);
     const current = await checkBranch(this, branch.name, this.signal);
     if (
       current.name !== branch.name ||
+      (requireMerged &&
+        (current.merged !== true ||
+          current.protected !== false ||
+          current.default !== false)) ||
       !canDelete(current, defaultBranch) ||
       !branch.commit?.id ||
       branch.commit.id !== current.commit?.id
@@ -141,38 +145,6 @@ export class RemoteRepository {
     return gitlabDelete(
       this.connection,
       `${this.path}/branches/${encodeURIComponent(branch.name)}`,
-      this.signal,
-    );
-  }
-  async setProtection(name: string, protect: boolean) {
-    if (!name || name.includes('*') || name === '.' || name === '..')
-      throw new LocalizedError('protection.changed');
-    if (protect) {
-      const current = await checkBranch(this, name, this.signal);
-      if (current.name !== name) throw new LocalizedError('protection.changed');
-      await createRule(
-        this,
-        {
-          name,
-          push_access_level: 40,
-          merge_access_level: 40,
-          allow_force_push: false,
-        },
-        this.signal,
-      );
-    } else {
-      const exact = (await listRules(this, this.signal)).find(
-        (rule) => rule.name === name,
-      );
-      if (!exact || exact.inherited)
-        throw new LocalizedError('files.noExactRule');
-      await deleteRule(this, name, this.signal);
-    }
-  }
-  deleteMerged() {
-    return gitlabDelete(
-      this.connection,
-      `${this.path}/merged_branches`,
       this.signal,
     );
   }

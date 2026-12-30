@@ -1,13 +1,22 @@
-import { actionBound, computed, observable, reaction } from '@xmob/core';
+import {
+  actionBound,
+  computed,
+  observable,
+  observableRef,
+  reaction,
+} from '@xmob/core';
 import type { ViewModelParams } from 'mobx-view-model';
 import { createRef } from 'yummies/mobx';
+import { PatchDownload } from '@/features/download-patch/model/download';
 import {
   type Workspace,
   WorkspaceVM,
 } from '@/features/workspace-navigation/model/workspace';
 import type { ForgeSession } from '@/shared/api/forge/adapter';
 import { ClipboardFeedback } from '@/shared/lib/clipboard-feedback';
+import { isFullCommitSha } from '@/shared/lib/gitlab/commit-sha';
 import { parseBlobLineRange } from '@/shared/lib/gitlab/links/blob';
+import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { isImagePath } from '@/shared/lib/image-path';
 import { onAppBack } from '@/shared/lib/navigation/app-back';
 import { githubCommitFilesHref } from '@/shared/lib/navigation/links/commit-files';
@@ -22,13 +31,21 @@ import {
   fileSelection,
 } from '@/shared/lib/repository-files/selection';
 import type { RepositoryPageVM } from '../../../model/vm';
-import { fileProviderUrl } from './files/file-link';
+import {
+  fileProviderUrl,
+  type SelectedLines,
+  selectFileLines,
+} from './files/file-link';
+import { resolveFileCommit } from './files/permalink';
 import { isMarkdownPath } from './files/repository-tree-utils';
 import {
   FilesPageQuerySync,
   type FilesQueryData,
 } from './files-page-query-sync';
+import { RepositoryActivity } from './remote/activity/activity';
 import { RepositoryOperations } from './remote/operations';
+import { RemoteRepository } from './remote/repository';
+import { lfsPointer } from './remote/safety/lfs';
 import { RepositoryCommitsModel } from './repository-commits';
 import { RepositoryTreeModel } from './repository-tree';
 import { MrSourceComments } from './review/mr-source-comments';
@@ -42,7 +59,20 @@ export class FilesPageVM extends WorkspaceVM<
   FilesPagePayload,
   RepositoryPageVM
 > {
+  readonly comparisonPatches = new PatchDownload(() => {
+    const patch = this.operations.comparison?.patch;
+    const connection = this.connection;
+    if (!patch || !connection || patch.signal.aborted) return;
+    const { signal, ...refs } = patch;
+    return {
+      connection,
+      projectPath: this.projectPath,
+      target: { kind: 'compare', ...refs },
+      signal,
+    };
+  }, this.unmountSignal);
   readonly operations = new RepositoryOperations(this);
+  readonly activity: RepositoryActivity;
   treeModel;
   commitsModel;
   fileContentQuery;
@@ -58,6 +88,7 @@ export class FilesPageVM extends WorkspaceVM<
   @observable accessor isBranchPickerOpen = false;
   @observable accessor isCommitPickerOpen = false;
   @observable accessor showMarkdownSource = false;
+  @observableRef accessor selectedLines: SelectedLines | undefined;
   @observable accessor isBrowsingFiles = false;
 
   @observable accessor imageUrl: string | null = null;
@@ -128,6 +159,7 @@ export class FilesPageVM extends WorkspaceVM<
 
     if (!this.payload.github) this.mrComments = new MrSourceComments(this);
     this.sourceAi = new FileSourceAi(this);
+    this.activity = new RepositoryActivity(this);
     reaction(
       () => [this.source, this.ref, this.selectedFilePath],
       () => {
@@ -135,6 +167,7 @@ export class FilesPageVM extends WorkspaceVM<
         this.clipboard.reset();
         this.linkClipboard.reset();
         this.showMarkdownSource = false;
+        this.selectedLines = undefined;
       },
       { signal: this.unmountSignal },
     );
@@ -173,6 +206,16 @@ export class FilesPageVM extends WorkspaceVM<
   }
 
   willMount() {
+    document.addEventListener('keydown', this.handleFileKey, {
+      signal: this.unmountSignal,
+    });
+    reaction(
+      () => [this.globals.query.data.lines, this.fileContent],
+      () => {
+        this.selectedLines = undefined;
+      },
+      { signal: this.unmountSignal },
+    );
     const selection = fileSelection(this.globals.query);
     reaction(
       () => {
@@ -375,7 +418,7 @@ export class FilesPageVM extends WorkspaceVM<
     );
   }
 
-  fileUrl(line?: number, ref = this.ref) {
+  fileUrl(line?: number, ref = this.ref, end?: number) {
     const { repositoryUrl, selectedFilePath } = this;
     return repositoryUrl && ref && selectedFilePath
       ? fileProviderUrl(
@@ -384,12 +427,93 @@ export class FilesPageVM extends WorkspaceVM<
           ref,
           selectedFilePath,
           line,
+          end,
         )
       : undefined;
   }
 
+  @computed get activeLines() {
+    return this.selectedLines ?? this.linkedLineRange;
+  }
+
+  @actionBound selectLine(line: number, extend: boolean) {
+    this.selectedLines = selectFileLines(line, extend, this.activeLines);
+  }
+
+  @actionBound private handleFileKey(event: KeyboardEvent) {
+    if (
+      event.defaultPrevented ||
+      event.repeat ||
+      event.isComposing ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.shiftKey ||
+      (event.key !== 'Escape' && event.key !== 'y') ||
+      !this.isFileRouteOpen ||
+      !this.fileViewerContent.current?.getClientRects().length ||
+      document.querySelector(
+        'dialog[open], [role="dialog"]:not([hidden]), details[open]',
+      ) ||
+      (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable ||
+          event.target.closest('input,textarea,select,[role="textbox"]')))
+    )
+      return;
+    if (event.key === 'Escape' && this.selectedLines) {
+      event.preventDefault();
+      this.selectedLines = undefined;
+    } else if (event.key === 'y' && this.canCopyPermalink) {
+      event.preventDefault();
+      void this.copyPermalink();
+    }
+  }
+
+  @computed get canCopyPermalink() {
+    return (
+      !!this.connection &&
+      !!this.fileUrl() &&
+      !this.isFileContentLoading &&
+      !this.fileContentStatus &&
+      this.fileContent !== null
+    );
+  }
+
+  copyPermalink(lines = this.activeLines) {
+    return this.linkClipboard.copy(async () => {
+      const { connection, projectId, selectedFilePath, ref, commitsModel } =
+        this;
+      if (
+        !this.canCopyPermalink ||
+        !connection ||
+        !projectId ||
+        !selectedFilePath ||
+        !ref
+      )
+        throw new LocalizedError('files.copyFailed');
+      const sha = commitsModel.selectedCommitSha;
+      const raw = this.fileContentQuery.data?.commitId;
+      const commit =
+        sha && isFullCommitSha(sha)
+          ? sha
+          : raw && isFullCommitSha(raw)
+            ? raw
+            : await resolveFileCommit(
+                new RemoteRepository(connection, projectId, this.unmountSignal),
+                selectedFilePath,
+                ref,
+                this.fileContent,
+                this.fileImage,
+              );
+      const url = this.fileUrl(lines?.start, commit, lines?.end);
+      if (!url) throw new LocalizedError('files.copyFailed');
+      return url;
+    });
+  }
+
   @actionBound
   toggleMarkdownSource() {
+    this.selectedLines = undefined;
     this.showMarkdownSource = !this.showMarkdownSource;
   }
 
@@ -497,6 +621,13 @@ export class FilesPageVM extends WorkspaceVM<
   @computed
   get fileContent() {
     return this.fileContentQuery.data?.content ?? null;
+  }
+
+  @computed
+  get lfsFile() {
+    return this.provider === 'gitlab' && !this.isImageFile
+      ? lfsPointer(this.fileContent)
+      : undefined;
   }
 
   @computed

@@ -26,6 +26,7 @@ export const ReviewSourceCode = (props: {
   lineAnnotations?: ReadonlyMap<number, JSX.Element>;
   renderCodeOverlay?: (line: number, text: string) => JSX.Element;
   renderLineActions?: (line: number, text: string) => JSX.Element;
+  onSelectLine?: (line: number, extend: boolean) => void;
   review?: SourceCodeReview;
   linkedRange?: {
     start: number;
@@ -38,13 +39,13 @@ export const ReviewSourceCode = (props: {
       {props.lines.map((text, index) => {
         const line = index + 1;
         const displayLine = line + (props.lineOffset ?? 0);
-        const firstLinkedLine = props.linkedRange?.start === line;
+        const firstLinkedLine = () => props.linkedRange?.start === line;
         const canComment = props.review?.canComment(line);
         const selected =
           props.review?.selection &&
           line >= props.review.selection.start &&
           line <= props.review.selection.end;
-        const linked =
+        const linked = () =>
           props.linkedRange &&
           line >= props.linkedRange.start &&
           line <= props.linkedRange.end;
@@ -72,14 +73,14 @@ export const ReviewSourceCode = (props: {
                 props.renderLineActions
                   ? 'grid-cols-[5ch_auto_minmax(0,1fr)] lg:grid-cols-[4rem_auto_minmax(0,1fr)]'
                   : 'grid-cols-[5ch_minmax(0,1fr)] lg:grid-cols-[4rem_minmax(0,1fr)]',
-                (selected || linked) && 'bg-info-surface',
+                (selected || linked()) && 'bg-info-surface',
               )}
               data-source-line={line}
-              data-source-linked-line={linked || undefined}
-              tabIndex={firstLinkedLine ? -1 : undefined}
+              data-source-linked-line={linked() || undefined}
+              tabIndex={firstLinkedLine() ? -1 : undefined}
               ref={(element) =>
                 bindElement(element, () =>
-                  firstLinkedLine ? props.linkedLineRef : undefined,
+                  firstLinkedLine() ? props.linkedLineRef : undefined,
                 )
               }
               style={{
@@ -104,6 +105,20 @@ export const ReviewSourceCode = (props: {
                     aria-hidden="true"
                   />
                   {line}
+                </button>
+              ) : props.onSelectLine ? (
+                <button
+                  type="button"
+                  class="h-[1.625em] select-none px-0.5 text-end text-fg-muted tabular-nums hover:bg-info-surface hover:text-fg-default focus-visible:outline focus-visible:outline-accent-blue lg:px-2"
+                  title={t('files.selectLineHint')}
+                  aria-label={t('files.selectLine', { line: displayLine })}
+                  aria-pressed={Boolean(linked())}
+                  data-source-select-line={line}
+                  onClick={(event) =>
+                    props.onSelectLine?.(line, event.shiftKey)
+                  }
+                >
+                  {displayLine}
                 </button>
               ) : (
                 <span

@@ -10,12 +10,15 @@ import { t } from '@/shared/lib/i18n';
 import {
   ArrowDownToLine,
   ArrowUpToLine,
+  BranchesDown,
   ChevronDown,
   CodeMerge,
   Files,
   Gear,
   Layers,
   Lock,
+  Picture,
+  ShieldCheck,
   Sliders,
   TriangleExclamation,
 } from '@/shared/lib/solid/icons';
@@ -24,6 +27,9 @@ import { ResourceVM } from '../../model/vm';
 
 const icons = {
   edit: Gear,
+  avatar: Picture,
+  branchDefaults: BranchesDown,
+  groupProtection: ShieldCheck,
   merge: CodeMerge,
   access: Lock,
   automation: Sliders,

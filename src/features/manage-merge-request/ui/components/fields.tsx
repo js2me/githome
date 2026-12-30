@@ -43,9 +43,28 @@ export function Fields(props: {
   const initialSource =
     request?.source_branch ?? model.payload.initialSourceBranch ?? '';
   const [source, setSource] = createSignal(initialSource);
+  createEffect(() => {
+    if (request || !source().trim() || model.target.branch != null) return;
+    void model.target.routing.load(
+      {
+        connection,
+        projectId: model.targetId,
+        projectPath:
+          (upstream()
+            ? fork?.path_with_namespace
+            : project.path_with_namespace) ?? '',
+      },
+      unmountSignal,
+    );
+  });
+  const matching = () => model.target.routing.match(source());
+  const pending = () =>
+    model.target.branch == null && model.target.routing.pending;
   const target = () => {
     const options = targetBranches();
     if (model.target.branch != null) return model.target.branch;
+    const rule = matching();
+    if (rule) return rule.targetBranch;
     const defaultTarget =
       (upstream() ? fork?.default_branch : project.default_branch) ??
       (!options.error && !options.loading
@@ -76,6 +95,7 @@ export function Fields(props: {
   createEffect(() =>
     props.onReady(
       !model.uploading &&
+        !pending() &&
         !templatePending() &&
         !!(title().trim() && source().trim() && target().trim()) &&
         !sameBranch(),
@@ -122,18 +142,62 @@ export function Fields(props: {
             readOnly={request?.state === 'merged'}
             branches={targetBranches()}
             onChange={(name) => {
-              model.target.branch = name;
+              model.target.chooseBranch(name);
               props.onDraft();
             }}
             invalid={sameBranch()}
           />
         </div>
+        <Show when={!request && !!source().trim()}>
+          <Show when={pending()}>
+            <p role="status" class="gh-hint">
+              {t('targetRules.checking')}
+            </p>
+          </Show>
+          <Show
+            when={model.target.routing.failed && model.target.branch == null}
+          >
+            <p role="status" class="gh-hint">
+              {t('targetRules.fallback')}
+            </p>
+          </Show>
+          <Show when={matching()}>
+            {(rule) => (
+              <div
+                role="status"
+                class="gh-hint flex min-w-0 flex-wrap items-center gap-1.5"
+                data-target-rule
+              >
+                <span class="break-all">
+                  {t('targetRules.applies', {
+                    name: rule().name,
+                    branch: rule().targetBranch,
+                  })}
+                </span>
+                {model.target.branch != null && (
+                  <button
+                    type="button"
+                    class="gh-btn gh-btn-sm"
+                    onClick={() => {
+                      model.target.chooseBranch();
+                      props.onDraft();
+                    }}
+                  >
+                    {t('targetRules.use')}
+                  </button>
+                )}
+              </div>
+            )}
+          </Show>
+        </Show>
         <Show when={sameBranch()}>
           <p role="alert" class="gh-error">
             {t('mrManage.sameBranch')}
           </p>
         </Show>
-        {!request && <Preview source={source()} target={target()} />}
+        {!request && (
+          <Preview source={source()} target={pending() ? '' : target()} />
+        )}
         <div class="gh-field">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label for={titleId}>{t('issues.issueTitle')}</label>

@@ -1,6 +1,7 @@
 import { computed, reaction } from '@xmob/core';
 import { blockHistoryWhile } from 'mobx-location-history';
 import type { ViewModelParams } from 'mobx-view-model';
+import { readComparisonId } from '@/features/merge-requests/model/versions/comparison';
 import {
   type Workspace,
   WorkspaceVM,
@@ -94,10 +95,10 @@ export class MergeRequestPageVM extends WorkspaceVM<{}, RepositoryPageVM> {
     super(globals, params);
 
     this.mrInfo = new MrInfoModel({
-      getRequestedVersionId: () => {
-        const version = Number(globals.query.data.version);
-        return Number.isSafeInteger(version) && version > 0 ? version : null;
-      },
+      getCompareVersionId: () =>
+        readComparisonId(globals.query.data.fromVersion),
+      getIgnoreWhitespace: () => globals.query.data.w === '1',
+      getRequestedVersionId: () => readComparisonId(globals.query.data.version),
       globals,
       abortSignal: this.unmountSignal,
       target: () => {

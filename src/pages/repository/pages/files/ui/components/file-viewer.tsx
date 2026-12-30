@@ -11,6 +11,7 @@ import { FilesPageVM } from '../../model/vm';
 import { FileActions } from './file-actions';
 import { FileFind } from './file-find';
 import { FileLink } from './file-link';
+import { LfsFile } from './source-review/lfs-file';
 import { SourceReview } from './source-review/source-review';
 import { SourceThreads } from './source-review/source-threads';
 export const FileViewer = () => {
@@ -21,6 +22,13 @@ export const FileViewer = () => {
     model.linkedLineRange ||
     Boolean(model.mrComments?.threads?.byLine.size);
   const showSource = () => forceSource() || model.showMarkdownSource;
+  const selection = () => {
+    const lines = model.selectedLines;
+    if (!lines) return;
+    return lines.start === lines.end
+      ? String(lines.start)
+      : `${lines.start}–${lines.end}`;
+  };
 
   return (
     <Show
@@ -69,12 +77,27 @@ export const FileViewer = () => {
           }
           actions={
             <>
-              <Show when={model.fileUrl()}>
+              <Show
+                when={model.fileUrl(
+                  model.selectedLines?.start,
+                  model.ref,
+                  model.selectedLines?.end,
+                )}
+              >
                 {(fileUrl) => (
-                  <FileLink url={fileUrl()} clipboard={model.linkClipboard} />
+                  <FileLink
+                    url={fileUrl()}
+                    clipboard={model.linkClipboard}
+                    selection={selection()}
+                    copySelection={
+                      model.selectedLines && model.canCopyPermalink
+                        ? () => void model.copyPermalink()
+                        : undefined
+                    }
+                  />
                 )}
               </Show>
-              {!model.isImageFile && (
+              {!model.isImageFile && !model.lfsFile && (
                 <Show
                   when={JSON.stringify([model.projectPath, model.ref, path()])}
                   keyed
@@ -90,7 +113,9 @@ export const FileViewer = () => {
                 </Show>
               )}
               <FileActions
-                canToggleSource={model.isMarkdownFile && !forceSource()}
+                canToggleSource={
+                  model.isMarkdownFile && !model.lfsFile && !forceSource()
+                }
               />
             </>
           }
@@ -111,7 +136,12 @@ export const FileViewer = () => {
               </StatusMessage>
             )}
 
+            <Show when={!model.isFileContentLoading && model.lfsFile}>
+              {(pointer) => <LfsFile pointer={pointer()} />}
+            </Show>
+
             {model.fileContent &&
+              !model.lfsFile &&
               !model.isFileContentLoading &&
               model.isMarkdownFile &&
               !showSource() && (
@@ -142,6 +172,7 @@ export const FileViewer = () => {
               )}
 
             {model.fileContent !== null &&
+              !model.lfsFile &&
               !model.isFileContentLoading &&
               !model.isImageFile &&
               (!model.isMarkdownFile || showSource()) && <SourceReview />}

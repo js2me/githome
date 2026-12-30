@@ -8,7 +8,10 @@ import {
   gitlabPut,
 } from '../../client';
 import type { GitLabUserDC } from '../../data-contracts';
-import { fetchPaginatedItems } from '../../fetch-paginated-items';
+import {
+  fetchPaginatedItems,
+  fetchPaginatedItemsByKey,
+} from '../../fetch-paginated-items';
 import type {
   InviteTarget,
   MemberAccess,
@@ -43,12 +46,18 @@ export const getMembers = (
     'no-store',
   );
 
-export const getInvitations = (
+export const getInvitations = async (
   connection: GitLabConnection,
   scope: MembershipScope,
   signal: AbortSignal,
-) =>
-  fetchPaginatedItems<ProjectInvitation>(
+) => {
+  // GitLab 19.7 identifies pending invitations by email and may omit "id".
+  // Keep private invitation tokens out of view models and import previews.
+  const rows = await fetchPaginatedItemsByKey<ProjectInvitation>(
+    (row) =>
+      typeof row.invite_email === 'string'
+        ? row.invite_email.toLowerCase()
+        : undefined,
     connection,
     invitationsPath(scope),
     {},
@@ -56,6 +65,16 @@ export const getInvitations = (
     undefined,
     'no-store',
   );
+  return rows.map(
+    ({ id, created_at, invite_email, access_level, expires_at }) => ({
+      id,
+      created_at,
+      invite_email,
+      access_level,
+      expires_at,
+    }),
+  );
+};
 
 export const findGitlabUsers = (
   connection: GitLabConnection,

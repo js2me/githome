@@ -238,7 +238,7 @@ export class MrMerge {
 
   @computed
   get mode() {
-    return this.canMerge && !this.info.gitDiff.requiresLatestVersion
+    return this.canMerge && !this.info.requiresLatestVersion
       ? mergeMode(this.options)
       : null;
   }
@@ -247,8 +247,7 @@ export class MrMerge {
   get unavailableReason(): MessageKey | null {
     const { options } = this;
     if (!options || this.mode || options.autoMergeEnabled) return null;
-    if (this.info.gitDiff.requiresLatestVersion)
-      return 'review.latestVersionRequired';
+    if (this.info.requiresLatestVersion) return 'review.latestVersionRequired';
     if (options.mergeOngoing) return 'review.merging';
     if (!options.userPermissions.canMerge)
       return 'review.mergePermissionRequired';

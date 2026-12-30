@@ -56,6 +56,19 @@ export const MergeRequestCommentForm = withPropsViewModel(
                   pending={model.review.pending}
                   onClick={() => void model.submit(true)}
                 />
+                {Boolean(model.body) && (
+                  <button
+                    type="button"
+                    class="gh-btn gh-btn-sm ms-auto"
+                    data-discard-general
+                    disabled={
+                      model.payload.isSubmitting || model.review.blocked
+                    }
+                    onClick={() => model.change('')}
+                  >
+                    {t('common.cancel')}
+                  </button>
+                )}
               </div>
             </div>
           </div>

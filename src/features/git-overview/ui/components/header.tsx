@@ -6,6 +6,7 @@ import {
   ArrowDownToLine,
   ArrowRotateRight,
   ArrowsRotateRight,
+  BranchesDown,
   Plus,
   Xmark,
 } from '@/shared/lib/solid/icons';
@@ -17,6 +18,10 @@ export function GitHeader() {
   const model = useViewModel(GitOverviewVM);
   const busy = () => model.busy || model.picker.busy || model.restoring;
   const compact = () => mediaQuery.match('(width < 700px)');
+  const dense = () =>
+    mediaQuery.match('(width < 1100px)') ||
+    (model.mergedCount > 0 && mediaQuery.match('(width < 1300px)'));
+  const shortSelection = () => dense() || !!model.chosen.length;
   const source = () =>
     model.lastFetch
       ? t('sync.fetched', {
@@ -79,14 +84,14 @@ export function GitHeader() {
             <button
               type="button"
               class="gh-btn gh-btn-quiet git-add"
-              classList={{ 'gh-btn-icon': compact() || !!model.chosen.length }}
+              classList={{ 'gh-btn-icon': shortSelection() }}
               disabled={busy()}
               title={t('sync.pick')}
               aria-label={t('sync.pick')}
               onClick={model.picker.pick}
             >
               <Plus aria-hidden="true" />
-              {!compact() && !model.chosen.length && t('sync.pick')}
+              {!shortSelection() && t('sync.pick')}
             </button>
           )}
           <Show when={model.chosen.length}>
@@ -95,18 +100,41 @@ export function GitHeader() {
               class="gh-btn git-selection"
               title={t('sync.clear')}
               aria-label={t('sync.clear')}
+              aria-description={t('sync.selected', {
+                total: model.chosen.length,
+              })}
               onClick={() => model.selectAll(false)}
             >
-              {compact()
+              {dense()
                 ? model.chosen.length
                 : t('sync.selected', { total: model.chosen.length })}
               <Xmark aria-hidden="true" />
             </button>
           </Show>
+          <Show when={model.mergedCount}>
+            <button
+              type="button"
+              data-git-cleanup
+              class="gh-btn"
+              classList={{ 'gh-btn-icon': compact() }}
+              disabled={busy()}
+              title={t('sync.cleanupTitle')}
+              aria-label={`${t('sync.cleanupTitle')} · ${model.mergedCount}`}
+              onClick={model.openCleanup}
+            >
+              <BranchesDown aria-hidden="true" />
+              {!compact() && (
+                <>
+                  {t('sync.cleanup')}{' '}
+                  <span class="git-total">{model.mergedCount}</span>
+                </>
+              )}
+            </button>
+          </Show>
           <fieldset disabled={busy() || !model.targets.length}>
             <CopyButton
-              className={compact() ? 'gh-btn gh-btn-icon' : 'gh-btn'}
-              iconOnly={compact()}
+              className={dense() ? 'gh-btn gh-btn-icon' : 'gh-btn'}
+              iconOnly={dense()}
               label={`${t('sync.copy')} · ${model.targets.length}`}
               value={model.context}
               ariaLabel={`${t('sync.copy')} · ${model.targets.length}`}

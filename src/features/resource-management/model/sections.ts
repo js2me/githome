@@ -1,4 +1,10 @@
 import {
+  hasGroupAccess,
+  hasGroupBranchDefaults,
+  isTopGroup,
+} from '@/shared/api/gitlab/endpoints/projects/edits/group';
+import { supportsChoice } from '@/shared/api/gitlab/endpoints/projects/edits/options';
+import {
   needsConfirmation,
   type Operation,
   operations,
@@ -8,12 +14,14 @@ import {
   type ManagementAccess,
   mayPurge,
 } from '@/shared/api/gitlab/endpoints/projects/management-access';
+import { presentFeatures } from './features/access';
 import {
   accessChecks,
   automationChecks,
+  hasToggle,
   projectChecks,
   templates,
-} from './fields';
+} from './features/fields';
 
 export type Creation =
   | 'createProject'
@@ -23,6 +31,9 @@ export type Creation =
 export type Choice = Operation | Creation | 'export' | 'mirrors' | 'pull';
 export type Section =
   | 'edit'
+  | 'avatar'
+  | 'branchDefaults'
+  | 'groupProtection'
   | 'merge'
   | 'access'
   | 'automation'
@@ -90,6 +101,9 @@ export function choices(
 
 export function sectionFor(panel: Panel): Section {
   switch (panel) {
+    case 'avatar':
+    case 'groupProtection':
+    case 'branchDefaults':
     case 'merge':
     case 'access':
     case 'automation':
@@ -107,9 +121,12 @@ export function sectionFor(panel: Panel): Section {
 
 export function actionFor(panel: Panel): Choice | undefined {
   switch (panel) {
+    case 'avatar':
+    case 'groupProtection':
     case 'actions':
     case 'danger':
       return;
+    case 'branchDefaults':
     case 'merge':
     case 'access':
     case 'automation':
@@ -128,21 +145,32 @@ export function sections(
   const available = choices(resource, access);
   if (available.includes('edit')) {
     list.push('edit');
+    if (access.edit === true && resource.avatar_url !== undefined)
+      list.push('avatar');
+    if (hasGroupBranchDefaults(resource)) list.push('branchDefaults');
+    if (access.edit === true && isTopGroup(resource))
+      list.push('groupProtection');
     if (
-      resource.merge_method ||
-      resource.squash_option ||
-      projectChecks.some((key) => resource[key] != null)
+      supportsChoice(resource, 'merge_method') ||
+      supportsChoice(resource, 'squash_option') ||
+      (resource.kind === 'groups' &&
+        (resource.require_sha_for_merge != null ||
+          resource.lock_require_sha_for_merge != null)) ||
+      projectChecks.some((key) => hasToggle(resource, key, access.edit))
     )
       list.push('merge');
     if (
-      resource.project_creation_level ||
-      resource.subgroup_creation_level ||
-      accessChecks.some((key) => resource[key] != null)
+      supportsChoice(resource, 'project_creation_level') ||
+      supportsChoice(resource, 'subgroup_creation_level') ||
+      hasGroupAccess(resource) ||
+      presentFeatures(resource).length ||
+      accessChecks.some((key) => hasToggle(resource, key, access.edit))
     )
       list.push('access');
     if (
       'ci_config_path' in resource ||
-      automationChecks.some((key) => resource[key] != null)
+      (resource.kind === 'groups' && resource.shared_runners_setting) ||
+      automationChecks.some((key) => hasToggle(resource, key, access.edit))
     )
       list.push('automation');
     if (templates.some((key) => key in resource)) list.push('templates');

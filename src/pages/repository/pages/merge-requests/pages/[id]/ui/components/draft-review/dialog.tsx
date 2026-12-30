@@ -7,6 +7,7 @@ import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
 import { DraftDialogVM } from '../../../model/draft-review/dialog';
 import { ReviewConfirmation } from './confirmation';
 import { DraftNoteRow } from './note';
+import { ReviewDecisionField } from './outcome';
 
 export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
   const { review } = model;
@@ -58,7 +59,7 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
             aria-label={t('issues.refresh')}
             title={t('issues.refresh')}
             disabled={review.saving || review.loading}
-            onClick={review.reload}
+            onClick={model.reload}
           >
             <ArrowsRotateRight aria-hidden="true" />
           </button>
@@ -74,7 +75,9 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
           </button>
         </header>
         <div class="gh-dialog-body min-h-0 overflow-y-auto overscroll-contain text-sm">
-          <p class="gh-hint">{t('draftReview.private')}</p>
+          {review.notes.length > 0 && (
+            <p class="gh-hint">{t('draftReview.private')}</p>
+          )}
           {review.loading && (
             <p class="py-5 text-fg-muted" role="status">
               {t('common.loading')}
@@ -83,6 +86,7 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
           {review.unpublished.size > 0 && (
             <p class="gh-error mt-2" role="alert" data-draft-warning>
               {t('draftReview.partial', { count: review.unpublished.size })}
+              {review.decisionWithheld && ` ${t('draftReview.withheld')}`}
             </p>
           )}
           {model.rows.length ? (
@@ -93,25 +97,29 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
             </ul>
           ) : (
             !review.loading &&
-            !review.problem && (
+            !review.problem &&
+            !review.message && (
               <p class="py-6 text-fg-muted">{t('draftReview.empty')}</p>
             )
           )}
           {((!review.loading && review.notes.length > 0) || model.summary) &&
             !model.editing && (
-              <label class="gh-field mt-2 border-border-default border-t pt-4">
-                {t('draftReview.summary')}
-                <textarea
-                  rows={3}
-                  class="gh-input resize-y"
-                  data-draft-summary
-                  disabled={review.saving}
-                  value={model.summary}
-                  onInput={(event) =>
-                    model.setSummary(event.currentTarget.value)
-                  }
-                />
-              </label>
+              <div class="mt-2 grid gap-3 border-border-default border-t pt-4">
+                <ReviewDecisionField />
+                <label class="gh-field">
+                  {t('draftReview.summary')}
+                  <textarea
+                    rows={3}
+                    class="gh-input resize-y"
+                    data-draft-summary
+                    disabled={review.saving}
+                    value={model.summary}
+                    onInput={(event) =>
+                      model.setSummary(event.currentTarget.value)
+                    }
+                  />
+                </label>
+              </div>
             )}
         </div>
         <footer class="gh-dialog-foot">
@@ -119,11 +127,14 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
             <div class="flex w-full flex-wrap items-center justify-between gap-2">
               <p class="gh-error flex-1" role="alert">
                 {t(review.problem)}
+                {review.decisionWithheld &&
+                  !review.unpublished.size &&
+                  ` ${t('draftReview.withheld')}`}
               </p>
               <button
                 type="button"
                 class="gh-btn gh-btn-sm"
-                onClick={review.reload}
+                onClick={model.reload}
                 disabled={review.loading || review.saving}
               >
                 {t('issues.refresh')}
@@ -138,6 +149,9 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
           <button
             type="button"
             class="gh-btn"
+            classList={{
+              'max-sm:hidden': review.notes.length > 0 && !model.editing,
+            }}
             onClick={model.close}
             disabled={review.saving}
           >
@@ -146,14 +160,12 @@ export const ReviewDraftDialog = withViewModel(DraftDialogVM, ({ model }) => {
           {review.notes.length > 0 && !model.editing && (
             <button
               type="button"
-              class="gh-btn gh-btn-primary"
+              class="gh-btn gh-btn-primary max-sm:w-full"
               disabled={!model.canPublishAll}
               data-draft-publish-all
               onClick={model.publishAll}
             >
-              {review.saving
-                ? t('common.loading')
-                : t('draftReview.publishAll', { count: review.notes.length })}
+              {review.saving ? t('common.loading') : model.publishLabel}
             </button>
           )}
         </footer>

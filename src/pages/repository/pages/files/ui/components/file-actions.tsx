@@ -8,11 +8,13 @@ import { CopyPathIcon } from '@/shared/ui/git-diff/ui/components/icons/copy-path
 import { Select } from '@/shared/ui/select/ui';
 import { FilesPageVM } from '../../model/vm';
 import { FileMenu } from './file-menu';
+import { FileRequests } from './remote/activity/file-requests';
 export const FileActions = (props: { canToggleSource: boolean }) => {
   const model = useViewModel(FilesPageVM);
 
   const fileContent = () =>
     !model.isImageFile &&
+    !model.lfsFile &&
     !model.isFileContentLoading &&
     !model.fileContentStatus
       ? model.fileContent
@@ -52,10 +54,11 @@ export const FileActions = (props: { canToggleSource: boolean }) => {
       ])}
       keyed
     >
+      <FileRequests />
       <Select
         className="repository-file-select"
         menuLabel={t('files.copy')}
-        options={copyActions}
+        options={model.lfsFile ? copyActions.slice(0, 2) : copyActions}
         primaryAction={{
           label: <span class="repository-action-label">{t('files.copy')}</span>,
           ariaLabel: t('diff.copyPath'),
@@ -73,7 +76,12 @@ export const FileActions = (props: { canToggleSource: boolean }) => {
       />
       <Show
         when={
-          model.connection && model.operations.canWrite && !model.isImageFile
+          model.connection &&
+          model.operations.canWrite &&
+          !model.isImageFile &&
+          !model.lfsFile &&
+          !model.isFileContentLoading &&
+          !model.fileContentStatus
         }
       >
         <button

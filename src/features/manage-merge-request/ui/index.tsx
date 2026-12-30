@@ -18,6 +18,7 @@ const hints = {
   subscribe: 'mrManage.subscribeHint',
   unsubscribe: 'mrManage.unsubscribeHint',
   todo: 'mrManage.todoHint',
+  todo_done: 'mrManage.todoDoneHint',
   pipelines: 'mrManage.pipelineHint',
   lock: 'mrManage.lockHint',
   unlock: 'mrManage.unlockHint',
@@ -50,6 +51,8 @@ export const ManageMergeRequest = withPropsViewModel(
       // clearing it still counts as an edit, including for browser navigation.
       if (composer && data.get('description') === model.description.initial)
         data.delete('description');
+      if (action === 'create' && model.target.branch == null)
+        data.delete('target');
       return JSON.stringify(Array.from(data));
     };
     const opener = document.activeElement;

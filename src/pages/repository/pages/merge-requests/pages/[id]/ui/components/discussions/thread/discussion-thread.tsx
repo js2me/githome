@@ -27,6 +27,7 @@ export const DiscussionThread = withPropsViewModel(
       'model',
       'discussion',
       'draftReview',
+      'replyDraft',
       'scrollTarget',
       'mergeRequestUrl',
       'getNoteVersionHint',
@@ -244,6 +245,7 @@ export const DiscussionThread = withPropsViewModel(
                           {(reply) => (
                             <DiscussionReply
                               discussionId={id}
+                              draft={model.draft}
                               draftReview={props.draftReview}
                               projectId={noteProps.markdownScope.projectId}
                               isSubmitting={props.replyingDiscussionId === id}

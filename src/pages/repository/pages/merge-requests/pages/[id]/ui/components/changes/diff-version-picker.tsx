@@ -9,9 +9,11 @@ export function DiffVersionPicker(props: {
   onSelectVersion: (id: number | null) => void;
   saved: boolean;
   latest: boolean;
+  comparisonLabel?: string;
   loading: boolean;
 }) {
   const selectedIndex = createMemo(() => {
+    if (props.comparisonLabel) return -1;
     if (props.latest) return 0;
     // The first entry always opens the live diff, even if GitLab's list is still stale.
     return props.versions.findIndex(
@@ -27,6 +29,7 @@ export function DiffVersionPicker(props: {
     })),
   );
   const label = () => {
+    if (props.comparisonLabel) return props.comparisonLabel;
     if (props.saved) return t('connection.savedDiff');
     if (props.latest) return t('review.latestVersion');
     const selected = options()[selectedIndex()];

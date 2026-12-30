@@ -14,6 +14,15 @@ import { FilesPageVM } from '../../../../model/vm';
 import { BranchRow } from './row';
 import './branches.css';
 
+const filters = {
+  all: 'files.allBranches',
+  active: 'files.activeBranches',
+  stale: 'files.staleBranches',
+  protected: 'files.protectedBranches',
+  merged: 'files.mergedBranches',
+} as const;
+const filterKeys = Object.keys(filters) as (keyof typeof filters)[];
+
 export const Branches = () => {
   const model = useViewModel(FilesPageVM);
   const ops = model.operations;
@@ -76,22 +85,35 @@ export const Branches = () => {
         </Show>
       </div>
       <div class="repository-branches-filters">
+        <select
+          class="gh-input repository-branches-filter"
+          aria-label={t('files.branchFilter')}
+          value={browser.filter}
+          onChange={(e) =>
+            browser.setFilter(e.currentTarget.value as keyof typeof filters)
+          }
+        >
+          <For each={filterKeys}>
+            {(filter) => <option value={filter}>{t(filters[filter])}</option>}
+          </For>
+        </select>
         <div class="flex flex-wrap items-center gap-1">
-          <For each={['all', 'protected', 'merged'] as const}>
+          <For each={filterKeys}>
             {(filter) => (
               <button
                 type="button"
                 class="gh-btn gh-btn-quiet gh-btn-sm"
                 aria-pressed={browser.filter === filter}
+                title={
+                  filter === 'active'
+                    ? t('files.activeHint')
+                    : filter === 'stale'
+                      ? t('files.staleHint')
+                      : undefined
+                }
                 onClick={() => browser.setFilter(filter)}
               >
-                {t(
-                  filter === 'all'
-                    ? 'files.allBranches'
-                    : filter === 'protected'
-                      ? 'files.protectedBranches'
-                      : 'files.mergedBranches',
-                )}
+                {t(filters[filter])}
               </button>
             )}
           </For>

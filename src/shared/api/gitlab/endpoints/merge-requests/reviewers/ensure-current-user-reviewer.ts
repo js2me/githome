@@ -6,6 +6,7 @@ export const ensureCurrentUserReviewer = async (
   projectPath: string,
   mergeRequestIid: number,
   signal?: AbortSignal,
+  beforeWrite?: () => Promise<void>,
 ): Promise<void> => {
   const data = await gitlabGraphql<{
     currentUser: { username: string } | null;
@@ -47,6 +48,7 @@ export const ensureCurrentUserReviewer = async (
     return;
   }
 
+  await beforeWrite?.();
   const mutationResult = await gitlabGraphql<{
     mergeRequestSetReviewers: {
       errors: string[];

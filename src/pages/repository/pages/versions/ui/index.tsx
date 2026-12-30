@@ -1,5 +1,5 @@
 import { withViewModel } from 'mobx-view-model-solid';
-import { createMemo } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { Magnifier, Plus, Tag } from '@/shared/lib/solid/icons';
 import { LoadMoreSentinel } from '@/shared/ui/load-more-sentinel/ui';
@@ -7,7 +7,10 @@ import { Markdown } from '@/shared/ui/markdown/ui';
 import { RadioToggle } from '@/shared/ui/radio-toggle/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
+import { VersionDialog } from '../management/ui';
 import { VersionsPageVM } from '../model/vm';
+import { VersionActions } from './components/version-actions';
+import './versions.css';
 import { CreateVersionDialog } from './components/create-version-dialog';
 import { TagPreviewDialog } from './components/tag-preview-dialog';
 import { TagsTable } from './components/tags-table';
@@ -34,7 +37,10 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
     () => model.releases.data?.pages.flatMap(({ items }) => items) ?? [],
   );
   return (
-    <section class="w-full min-w-0" aria-labelledby="versions-heading">
+    <section
+      class="versions-page w-full min-w-0"
+      aria-labelledby="versions-heading"
+    >
       <h2 id="versions-heading" class="sr-only">
         {t('versions.title')}
       </h2>
@@ -135,12 +141,13 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
           {releases().map((release) => (
             <VersionEntry
               title={release.name || release.tag_name}
+              actions={<VersionActions item={release} />}
               href={model.entryHref(release.tag_name)}
               label={
                 <button
                   type="button"
                   aria-haspopup="dialog"
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[var(--glass-selected)] px-2 py-1 text-[var(--glass-accent)] hover:underline"
+                  class="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md bg-[var(--glass-selected)] px-2 py-1 text-[var(--glass-accent)] hover:underline"
                   onClick={() => model.openTagPreview(release.tag_name)}
                 >
                   <Tag className="size-3.5 shrink-0" aria-hidden="true" />
@@ -168,6 +175,15 @@ export const VersionsPage = withViewModel(VersionsPageVM, ({ model }) => {
         </p>
       )}
       {model.previewTag && <TagPreviewDialog name={model.previewTag} />}
+      <Show when={model.management} keyed>
+        {(context) => (
+          <VersionDialog
+            context={context}
+            onClose={model.closeManagement}
+            onRefresh={model.finishManagement}
+          />
+        )}
+      </Show>
       {model.creation && (
         <CreateVersionDialog
           {...model.creation}

@@ -12,6 +12,12 @@ import {
 } from '@/shared/api/gitlab/endpoints/merge-requests/notes/drafts';
 import { t } from '@/shared/lib/i18n';
 import type { MergeRequestDetailVM } from '../merge-request-detail';
+import { reviewCommands } from './commands';
+import {
+  captureDecision,
+  decisionAllowed,
+  type ReviewDecision,
+} from './decision';
 
 type Prompt =
   | Exclude<DraftChange, { type: 'edit' }>
@@ -24,6 +30,62 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
   @observableRef accessor prompt: Prompt | undefined;
   @observable accessor text = '';
   @observable accessor summary = '';
+  @observableRef accessor decision: ReviewDecision | undefined =
+    this.review.initialDecision;
+
+  get withCommands() {
+    return (
+      reviewCommands({
+        type: 'publishAll',
+        originals: this.review.notes,
+        summary: this.summary,
+      }).length > 0
+    );
+  }
+
+  get canApprove() {
+    return decisionAllowed(this.parentViewModel, 'approve');
+  }
+
+  get canRequestChanges() {
+    return decisionAllowed(this.parentViewModel, 'requestChanges');
+  }
+
+  get decisionBlocked() {
+    return !!this.decision && (!this.decision.current() || this.withCommands);
+  }
+
+  get publishLabel() {
+    return t(
+      this.decision?.kind === 'approve'
+        ? 'draftReview.publishApprove'
+        : this.decision
+          ? 'draftReview.publishRequest'
+          : 'draftReview.publishAll',
+      { count: this.review.notes.length },
+    );
+  }
+
+  @actionBound chooseDecision(kind: string) {
+    if (!this.canChange || this.prompt) return;
+    this.decision =
+      kind === 'approve' || kind === 'requestChanges'
+        ? captureDecision(this.parentViewModel, kind)
+        : undefined;
+  }
+
+  @actionBound reload() {
+    if (this.review.saving || this.review.loading || this.prompt) return;
+    if (
+      this.decision ||
+      this.review.failure === 'draftReview.decisionSkipped' ||
+      this.review.failure === 'draftReview.decisionFailed'
+    ) {
+      this.decision = undefined;
+      void this.page.mrInfo.refreshMetadata().catch(() => undefined);
+    }
+    void this.review.reload();
+  }
 
   get destination() {
     return `${this.page.project?.path_with_namespace ?? ''} !${this.page.mergeRequestIid}`;
@@ -77,7 +139,12 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
   }
 
   get canPublishAll() {
-    return this.canChange && this.review.notes.length > 0 && !this.editing;
+    return (
+      this.canChange &&
+      this.review.notes.length > 0 &&
+      !this.editing &&
+      !this.decisionBlocked
+    );
   }
 
   replyContext(note: DraftNote) {
@@ -160,7 +227,7 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
       !this.review.notes.includes(original)
     )
       return;
-    if (type === 'publish' && this.summary.trim()) return;
+    if (type === 'publish' && (this.summary.trim() || this.decision)) return;
     this.prompt = { type, original };
   }
   @actionBound publishAll() {
@@ -189,10 +256,22 @@ export class DraftDialogVM extends WorkspaceVM<{}, MergeRequestDetailVM> {
     this.prompt = undefined;
     if (change.type === 'discard') {
       change.leave();
-    } else if (await this.review.change(change)) {
+    } else if (change.type === 'publishAll' && !this.canPublishAll) {
+      return;
+    } else if (
+      await this.review.change(
+        change,
+        change.type === 'publishAll' ? this.decision : undefined,
+      )
+    ) {
+      if (change.type === 'delete' && !this.review.notes.length)
+        runInAction(() => {
+          this.decision = undefined;
+        });
       if (change.type === 'publishAll')
         runInAction(() => {
           this.summary = '';
+          this.decision = undefined;
         });
     }
   }

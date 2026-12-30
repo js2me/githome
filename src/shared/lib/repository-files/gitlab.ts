@@ -1,5 +1,6 @@
 import { type GitLabCommitDC, gitlabApi } from '@/shared/api/gitlab';
 import { buildGitlabPath, gitlabFetch } from '@/shared/api/gitlab/client';
+import { getRepositoryFileRevision } from '@/shared/api/gitlab/endpoints/repository/get-repository-file-content';
 import { gitlabFilesKey } from '@/shared/api/gitlab/queries/core/keys';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { isImagePath } from '@/shared/lib/image-path';
@@ -52,15 +53,7 @@ export function gitlabFilesSource(
             ref,
             signal,
           )
-        : {
-            content: await gitlabApi.getRepositoryFileContent(
-              connection,
-              projectId,
-              path,
-              ref,
-              signal,
-            ),
-          };
+        : getRepositoryFileRevision(connection, projectId, path, ref, signal);
     },
     searchPaths: (ref, query, signal) =>
       gitlabApi.searchProjectBlobs(

@@ -4,6 +4,7 @@ import type { GroupScope } from '@/shared/api/gitlab/queries/groups';
 import { formatProjectCount } from '@/shared/lib/gitlab/format-project-count';
 import { t } from '@/shared/lib/i18n';
 import { CodePullRequest, Folders, Timeline } from '@/shared/lib/solid/icons';
+import { GroupAvatar } from '@/shared/ui/group-avatar/ui';
 import { HomeProjectExplorer } from '@/shared/ui/home-dashboard/ui/components/project-explorer';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { groupTabs, isGroupScope } from '../../model/gitlab-groups-list';
@@ -97,7 +98,12 @@ export const ProjectExplorer = () => {
               open: () => directory.open(group),
               avatar: (
                 <span class="home-group-avatar">
-                  <Folders className="size-4" aria-hidden="true" />
+                  <GroupAvatar
+                    group={group}
+                    className="size-6 rounded-md object-cover"
+                  >
+                    <Folders className="size-4" aria-hidden="true" />
+                  </GroupAvatar>
                 </span>
               ),
               actions: [],

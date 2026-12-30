@@ -2,6 +2,7 @@ import { structuredPatch } from 'diff';
 import { restoreEndings } from '@/shared/lib/diff/restore-endings';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { FileEdit, Snapshot } from './repository';
+import { snapshotPointer } from './safety/lfs';
 
 export type EditMode =
   | 'create'
@@ -26,7 +27,10 @@ export function decodeContent(content: string) {
 }
 
 export async function encodeUpload(file: Blob) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  return encodeBytes(new Uint8Array(await file.arrayBuffer()));
+}
+
+export function encodeBytes(bytes: Uint8Array) {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 8192)
     binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
@@ -64,6 +68,8 @@ export function fileAction(
     };
   if (!snapshot?.last_commit_id)
     throw new LocalizedError('files.couldNotLoadTheFileContents');
+  if (mode !== 'delete' && mode !== 'chmod' && snapshotPointer(snapshot))
+    throw new LocalizedError('files.lfsLocal');
   const revision = {
     file_path: previousPath,
     last_commit_id: snapshot.last_commit_id,

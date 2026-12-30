@@ -1,37 +1,7 @@
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
-import {
-  fetchGitlabJson,
-  gitlabFetch,
-  gitlabPostNoContent,
-} from '../../../client';
+import { gitlabFetch, gitlabPostNoContent } from '../../../client';
 import { saveMergeRequestNote } from './save-merge-request-note';
-
-// Older servers silently ignore ids and may also ignore the summary. Do not
-// probe for support by trying a write, even when a previous GET matched.
-export async function supportsDraftSelection(
-  connection: GitLabConnection,
-  signal: AbortSignal,
-) {
-  try {
-    const { version } = await fetchGitlabJson<{ version?: string }>(
-      connection,
-      '/version',
-      { signal, cache: 'no-store' },
-    );
-    const match =
-      typeof version === 'string' &&
-      /^(\d+)\.(\d+)\.\d+(?:-ee|-ce)?$/.exec(version);
-    return (
-      !!match &&
-      (Number(match[1]) > 19 ||
-        (Number(match[1]) === 19 && Number(match[2]) >= 7))
-    );
-  } catch {
-    signal.throwIfAborted();
-    return false;
-  }
-}
 
 interface Publication {
   connection: GitLabConnection;

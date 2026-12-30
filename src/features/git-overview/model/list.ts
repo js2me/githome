@@ -61,7 +61,7 @@ export function knownDefaults(row: CopyRow) {
 
 export function canDeleteBranch(
   row: CopyRow,
-  branch: { name: string; merged: boolean },
+  branch: { name: string; merged: boolean; inUse?: boolean },
 ) {
   const current = row.snapshot?.checkout.branch;
   return Boolean(
@@ -70,6 +70,7 @@ export function canDeleteBranch(
       !row.error &&
       knownDefaults(row) &&
       branch.merged &&
+      !branch.inUse &&
       current !== branch.name &&
       row.defaultBranch !== branch.name &&
       row.projectDefaultBranch !== branch.name,

@@ -1,0 +1,20 @@
+.resource-avatar-drop {
+  display: none;
+}
+
+@media (min-width: 681px) and (not (pointer: coarse)) {
+  .resource-avatar-drop {
+    display: block;
+    padding: 18px 12px;
+    border: 1px dashed var(--color-border-default);
+    border-radius: 8px;
+    text-align: center;
+  }
+}
+
+[data-resource-avatar][data-dragging] .resource-avatar-drop {
+  display: block;
+  border-color: var(--glass-accent);
+  background: var(--glass-selected);
+  color: var(--glass-accent);
+}

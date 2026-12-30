@@ -1,0 +1,51 @@
+.group-protection {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.group-protection-list, .group-protection-row, .group-protection-fields {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.group-protection-row {
+  gap: 9px;
+  padding: 10px 12px 13px;
+  min-width: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 9px;
+}
+.group-protection-permissions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+  gap: 8px;
+}
+.group-protection-permissions dd { margin-top: 2px; }
+.group-protection-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.group-protection-options label {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--color-border-default);
+  font-size: 12px;
+}
+.group-protection-options input {
+  flex: none;
+  accent-color: var(--color-brand);
+}
+.group-protection-options label:has(:checked) {
+  background: var(--glass-selected);
+  color: var(--color-brand-ink);
+  border-color: var(--color-brand);
+}
+.group-protection-options label:has(:focus-visible) {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}

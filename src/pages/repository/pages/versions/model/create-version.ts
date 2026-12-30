@@ -10,14 +10,14 @@ import {
   gitlabFetch,
   gitlabPost,
 } from '@/shared/api/gitlab/client';
-import { gitlabRestResourceKey } from '@/shared/api/gitlab/queries/core/keys';
-import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
-import { VM } from '@/shared/lib/view-models/vm';
 import type {
   RepositoryRelease,
   RepositoryTag,
-  VersionSection,
-} from './version';
+} from '@/shared/api/gitlab/endpoints/versions/contracts';
+import { gitlabRestResourceKey } from '@/shared/api/gitlab/queries/core/keys';
+import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
+import { VM } from '@/shared/lib/view-models/vm';
+import type { VersionSection } from './version';
 
 interface DialogProps {
   section: VersionSection;

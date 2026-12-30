@@ -11,6 +11,7 @@ import {
   EllipsisVertical,
   Eye,
   FileCode,
+  Link,
   PencilToLine,
   Person,
   TrashBin,
@@ -71,14 +72,33 @@ export const FileMenu = (props: { canToggleSource: boolean }) => {
           </button>
         </Show>
         <Show when={model.connection}>
+          <Show when={model.canCopyPermalink}>
+            <button
+              type="button"
+              aria-keyshortcuts="Y"
+              onClick={() => {
+                close();
+                trigger.focus({ preventScroll: true });
+                void model.copyPermalink();
+              }}
+            >
+              <Link aria-hidden="true" />
+              {t('files.copyPermalink')}
+              <kbd class="ms-auto rounded border border-border-default px-1 text-fg-muted text-xs">
+                Y
+              </kbd>
+            </button>
+          </Show>
           <button type="button" onClick={() => run('history')}>
             <ClockArrowRotateLeft aria-hidden="true" />
             {t('files.history')}
           </button>
-          <button type="button" onClick={() => run('blame')}>
-            <Person aria-hidden="true" />
-            {t('files.blame')}
-          </button>
+          <Show when={!model.lfsFile}>
+            <button type="button" onClick={() => run('blame')}>
+              <Person aria-hidden="true" />
+              {t('files.blame')}
+            </button>
+          </Show>
           <button type="button" onClick={() => run('download')}>
             <ArrowDownToLine aria-hidden="true" />
             {t('files.download')}
@@ -94,10 +114,12 @@ export const FileMenu = (props: { canToggleSource: boolean }) => {
         </Show>
         <Show when={model.connection && model.operations.canWrite}>
           <hr />
-          <button type="button" onClick={() => run('move')}>
-            <PencilToLine aria-hidden="true" />
-            {t('files.move')}
-          </button>
+          <Show when={!model.lfsFile}>
+            <button type="button" onClick={() => run('move')}>
+              <PencilToLine aria-hidden="true" />
+              {t('files.move')}
+            </button>
+          </Show>
           <button type="button" onClick={() => run('replace')}>
             <ArrowUpToLine aria-hidden="true" />
             {t('files.replace')}

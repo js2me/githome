@@ -5,9 +5,11 @@ import '../team.css';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { errorMessage } from '../../model/team';
 import { TeamPanelVM } from '../../model/team-panel';
+import { SharingDialog } from '../../sharing/ui';
 import { AccessRequests } from './access-requests';
 import { MemberDialog } from './member-dialog';
 import { RequestDialog } from './request-dialog';
+import { SharedGroups } from './shared-groups';
 import { TeamControls } from './team-controls';
 import { TeamTable } from './team-table';
 export const TeamPanel = withPropsViewModel(TeamPanelVM, (props) => {
@@ -35,6 +37,8 @@ export const TeamPanel = withPropsViewModel(TeamPanelVM, (props) => {
       )}
       {model.loading ? (
         <StatusMessage>{t('common.loading')}</StatusMessage>
+      ) : model.filter === 'groups' ? (
+        <SharedGroups />
       ) : requests() ? (
         model.error == null && <AccessRequests />
       ) : model.visible.length > 0 ? (
@@ -68,6 +72,16 @@ export const TeamPanel = withPropsViewModel(TeamPanelVM, (props) => {
           onSuccess={model.saved}
         />
       )}
+      <Show when={model.operation} keyed>
+        {(operation) => (
+          <SharingDialog
+            connection={props.scope.connection}
+            operation={operation}
+            onClose={model.closeDialog}
+            onRefresh={model.saved}
+          />
+        )}
+      </Show>
       <Show when={model.review} keyed>
         {(review) => (
           <RequestDialog

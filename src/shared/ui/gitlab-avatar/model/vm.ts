@@ -8,7 +8,12 @@ import {
   normalizeGitlabBaseUrl,
   resolveGitlabAssetUrl,
 } from '@/shared/api/gitlab';
+import {
+  type AvatarSubject,
+  readAvatar,
+} from '@/shared/api/gitlab/endpoints/projects/avatar/read';
 import { gitlabConnectionKey } from '@/shared/api/gitlab/queries/core/keys';
+import { avatarKey } from '@/shared/api/gitlab/queries/projects/avatar';
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { VM } from '@/shared/lib/view-models/vm';
 
@@ -17,6 +22,7 @@ export interface GitlabAvatarPayload {
   name: string;
   className?: string;
   connection?: GitLabConnection | null;
+  resource?: AvatarSubject;
 }
 
 const resolveAvatar = (
@@ -75,12 +81,23 @@ export class GitlabAvatarVM extends VM<GitlabAvatarPayload> {
       this.payload.connection === undefined
         ? this.globals.stores.settings.activeConnection
         : this.payload.connection;
-    return resolveAvatar(this.payload.avatarUrl, connection);
+    const { resource, avatarUrl } = this.payload;
+    if (resource && avatarUrl && !/^(?:blob:|data:image\/)/i.test(avatarUrl))
+      return connection && Number.isSafeInteger(resource.id) && resource.id > 0
+        ? {
+            direct: avatarUrl,
+            account: connection,
+            preferAuthenticated: true,
+            resource,
+          }
+        : null;
+    return resolveAvatar(avatarUrl, connection);
   }
 
   private showDirect() {
     this.triedDirect = true;
-    this.displaySrc = this.source?.direct ?? null;
+    this.displaySrc =
+      this.source && !('resource' in this.source) ? this.source.direct : null;
   }
 
   @actionBound
@@ -106,15 +123,19 @@ export class GitlabAvatarVM extends VM<GitlabAvatarPayload> {
   }
 
   private loadAuthenticated(connection: GitLabConnection, avatarUrl: string) {
+    const resource =
+      this.source && 'resource' in this.source
+        ? this.source.resource
+        : undefined;
     const observer = new QueryObserver(queryClient, {
-      queryKey: [
-        'gitlab-avatar',
-        ...gitlabConnectionKey(connection),
-        avatarUrl,
-      ],
+      queryKey: resource
+        ? avatarKey(connection, resource, avatarUrl)
+        : ['gitlab-avatar', ...gitlabConnectionKey(connection), avatarUrl],
       staleTime: 60 * 60_000,
       retry: false,
       queryFn: async ({ signal }) => {
+        if (resource)
+          return readAvatar(connection, resource, signal, avatarUrl);
         const blob = await fetchGitlabAssetBlob(connection, avatarUrl, signal);
         // A sign-in page can be returned with HTTP 200 instead of an image.
         if (!blob.size || /^text\/html|^application\/json/i.test(blob.type))

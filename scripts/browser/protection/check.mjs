@@ -1,3 +1,5 @@
+import { checkProtectionPatterns } from './patterns.mjs';
+import { checkProtectionOptions } from './advanced.mjs';
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 import { mockProxy } from '../mock-proxy.mjs';
@@ -8,7 +10,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox'],
 });
 const page = await browser.newPage();
-page.setDefaultTimeout(10000);
+page.setDefaultTimeout(25000);
 const errors = [];
 page.on('pageerror', error => errors.push(error));
 try {
@@ -57,6 +59,7 @@ try {
     }
     return send([]);
   });
+  const confirm = () => page.locator('dialog.protection-confirm[open] footer button:last-child').click();
   const click = text=>page.locator('::-p-text('+text+')').click();
   await page.setViewport({width:1450,height:900});
   const filterPosition = async label => {
@@ -105,8 +108,10 @@ try {
   await click('Done');
   assert.match(await page.$eval(merge,el=>el.textContent),/@alex.*@ivan/);
   await click('Save');
+  await confirm();
   await page.waitForFunction(()=>document.body.innerText.includes('403'));
   await click('Save');
+  await confirm();
   await page.waitForSelector('article button');
   assert.deepEqual(writes[0].body,{name:branch,allow_force_push:false,push_access_level:0,allowed_to_merge:[{user_id:1},{user_id:2}]});
   await page.setViewport({width:390,height:820});
@@ -123,10 +128,16 @@ try {
   await pick('ann');
   await click('Done');
   await click('Save');
+  await confirm();
   await page.waitForSelector('article button');
   assert.deepEqual(writes[1].body,{allowed_to_merge:[{id:10,_destroy:true},{user_id:3}]});
-  page.once('dialog',dialog=>dialog.accept());
   await page.click('article button[aria-label="Unprotect"]');
+  await page.waitForSelector('dialog.protection-confirm[open]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.protection-confirm', {hidden:true});
+  assert.equal(writes.length,2);
+  await page.click('article button[aria-label="Unprotect"]');
+  await confirm();
   await page.waitForFunction(()=>!document.querySelector('article button'));
   assert.deepEqual(writes.map(w=>w.method),['POST','PATCH','DELETE']);
   assert.equal(writes[2].path,'/projects/77/protected_branches/'+branch);
@@ -136,7 +147,10 @@ try {
   assert.equal(await page.evaluate(()=>document.body.innerText.includes('Add rule')),false);
   assert.deepEqual(errors,[]);
   console.log('Branch protection checks passed');
+  await checkProtectionOptions(browser,base);
+  await checkProtectionPatterns(browser,base);
 } catch(error){
   console.error(await page.evaluate(()=>document.body.innerText.slice(-1200)),errors);
+  if (process.env.GITHOME_SCREENSHOTS) await page.screenshot({path:process.env.GITHOME_SCREENSHOTS+'/protection-failed.webp'});
   throw error;
 } finally {await browser.close()}

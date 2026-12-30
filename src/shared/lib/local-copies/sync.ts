@@ -4,7 +4,13 @@ import type { LocalCheckout, LocalCopyEntry, LocalResult } from './types';
 export interface GitSnapshot {
   checkout: LocalCheckout;
   dirty: boolean;
-  branches: { name: string; sha: string; merged: boolean; latest: string }[];
+  branches: {
+    name: string;
+    sha: string;
+    merged: boolean;
+    latest: string;
+    inUse?: boolean;
+  }[];
   latest: string;
   upstream: null | {
     sha: string;
@@ -27,6 +33,7 @@ export type GitOperation =
       branch: string;
       sha: string;
       expected: LocalCheckout;
+      syncedHead?: string;
     };
 
 export interface LocalSyncApi {

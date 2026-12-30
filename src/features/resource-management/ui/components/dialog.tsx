@@ -1,17 +1,24 @@
 import { withPropsViewModel } from 'mobx-view-model-solid';
-import { createEffect, Show } from 'solid-js';
+import { createEffect, For, Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { needsConfirmation } from '@/shared/api/gitlab/endpoints/projects/management';
 import { cn } from '@/shared/lib/cn';
 import { t } from '@/shared/lib/i18n';
 import { protectFormHistory } from '@/shared/lib/navigation/model/form-history';
-import { CircleCheck, Xmark } from '@/shared/lib/solid/icons';
+import {
+  CircleCheck,
+  TriangleExclamation,
+  Xmark,
+} from '@/shared/lib/solid/icons';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog/ui';
 import { GlassDialog } from '@/shared/ui/glass-dialog/ui';
+import { AvatarSettings } from '../../avatar/ui';
+import { GroupProtection } from '../../group-rules/ui';
 import { hasDraftFields, trackDraft } from '../../model/draft';
 import type { Section } from '../../model/sections';
 import { ResourceVM } from '../../model/vm';
 import { ActionPanel } from './actions/panel';
+import { PolicyPreview } from './fields/policy-summary';
 import { SettingsFields } from './fields/settings';
 import { ResourceNavigation } from './navigation';
 
@@ -30,12 +37,19 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
     });
   const select = (section: Section) => {
     const run = () => model.select(section);
-    if (actionChanged?.()) discard(run);
+    if (actionChanged?.() || model.avatar?.file || model.groupRules?.edited)
+      discard(run);
     else run();
   };
   const dirty = () =>
     !submitted() &&
-    !!(settingsChanged?.() || model.tools?.edited || actionChanged?.());
+    !!(
+      settingsChanged?.() ||
+      model.tools?.edited ||
+      model.avatar?.file ||
+      model.groupRules?.edited ||
+      actionChanged?.()
+    );
   const dismiss = () => {
     // The native close event runs later. Release the navigation guard and
     // clear sensitive fields in the same turn that hides the dialog.
@@ -59,7 +73,9 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
   const checkDraft = protectFormHistory({
     history: model.globals.history,
     dirty,
-    busy: () => model.busy,
+    busy: () =>
+      model.busy ||
+      !!document.querySelector('dialog.target-rules[open][data-blocking]'),
     writing: () => model.writing,
     confirm: (leave) => {
       if (!model.prompt) discard(leave);
@@ -144,13 +160,19 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
       >
         <form
           class="resource-form"
-          onInput={checkDraft}
+          onInput={() => {
+            if (model.error && !model.busy && model.action === 'edit')
+              model.clearError();
+            checkDraft();
+          }}
           onChange={checkDraft}
           onClick={checkDraft}
           onKeyUp={checkDraft}
           onSubmit={(event) => {
             event.preventDefault();
             if (model.tools || model.busy || model.prompt) return;
+            if (model.avatar) return void model.avatar.submit();
+            if (model.groupRules) return model.groupRules.propose();
             const form = event.currentTarget;
             const run = () => void model.submit(new FormData(form));
             if (model.action !== 'edit' && settingsChanged?.())
@@ -189,13 +211,33 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
                 when={!submitted()}
                 fallback={
                   <div class="resource-stack">
-                    <p role="status" class="flex items-start gap-2">
-                      <CircleCheck
-                        aria-hidden="true"
-                        className="mt-0.5 shrink-0 text-[var(--color-success-fg)]"
-                      />
+                    <p
+                      role={model.unconfirmed ? 'alert' : 'status'}
+                      class="flex items-start gap-2"
+                    >
+                      {model.unconfirmed ? (
+                        <TriangleExclamation
+                          aria-hidden="true"
+                          className="mt-0.5 shrink-0 text-danger-fg"
+                        />
+                      ) : (
+                        <CircleCheck
+                          aria-hidden="true"
+                          className="mt-0.5 shrink-0 text-[var(--color-success-fg)]"
+                        />
+                      )}
                       {model.success}
                     </p>
+                    <Show when={model.missing.length}>
+                      <ul
+                        class="list-disc ps-6 text-sm"
+                        data-settings-unconfirmed
+                      >
+                        <For each={model.missing}>
+                          {(row) => <li>{row.label}</li>}
+                        </For>
+                      </ul>
+                    </Show>
                     {model.importedProject && (
                       <button
                         type="button"
@@ -230,7 +272,19 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
                         <SettingsFields />
                       </fieldset>
                     </Show>
-                    <Show when={model.action !== 'edit'}>
+                    <Show when={model.avatar}>
+                      <AvatarSettings />
+                    </Show>
+                    <Show when={model.groupRules}>
+                      <GroupProtection />
+                    </Show>
+                    <Show
+                      when={
+                        model.action !== 'edit' &&
+                        !model.avatar &&
+                        !model.groupRules
+                      }
+                    >
                       <div data-resource-action>
                         <ActionPanel back={() => select(model.section)} />
                       </div>
@@ -246,18 +300,50 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
                 {model.error}
               </p>
             )}
-            <button
-              class="gh-btn"
-              type="button"
-              disabled={model.busy}
-              onClick={close}
+            <Show
+              when={model.groupRules?.draft}
+              fallback={
+                <button
+                  class="gh-btn"
+                  type="button"
+                  disabled={model.busy}
+                  onClick={close}
+                >
+                  {t(
+                    submitted() || model.tools || !model.action
+                      ? 'common.close'
+                      : 'common.cancel',
+                  )}
+                </button>
+              }
             >
-              {t(
-                submitted() || model.tools || !model.action
-                  ? 'common.close'
-                  : 'common.cancel',
-              )}
-            </button>
+              <button
+                type="button"
+                data-group-rule-back
+                class="gh-btn"
+                disabled={model.busy}
+                onClick={() => model.groupRules?.cancel()}
+              >
+                {t('groupRules.back')}
+              </button>
+              <button
+                type="submit"
+                data-group-rule-save
+                class="gh-btn gh-btn-primary"
+                disabled={model.busy || !model.groupRules?.readyToSave}
+              >
+                {t(model.writing ? 'common.saving' : 'groupRules.check')}
+              </button>
+            </Show>
+            <Show when={model.avatar?.file}>
+              <button
+                type="submit"
+                class="gh-btn gh-btn-primary"
+                disabled={model.busy || !model.avatar?.current}
+              >
+                {t(model.writing ? 'common.saving' : 'resourceAvatar.save')}
+              </button>
+            </Show>
             <Show when={!submitted() && !model.tools && model.action}>
               <Show
                 when={ready()}
@@ -297,7 +383,11 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
       <Show when={model.prompt} keyed>
         {(next) => (
           <ConfirmDialog
-            className="resource-prompt"
+            className={
+              typeof next.message === 'string'
+                ? 'resource-prompt'
+                : 'resource-prompt policy-prompt'
+            }
             title={next.title}
             confirmLabel={next.label}
             danger={next.danger}
@@ -311,7 +401,11 @@ export const ResourceDialog = withPropsViewModel(ResourceVM, ({ model }) => {
               next.run();
             }}
           >
-            {next.message}
+            {typeof next.message === 'string' ? (
+              <span class="whitespace-pre-line">{next.message}</span>
+            ) : (
+              <PolicyPreview summary={next.message} />
+            )}
           </ConfirmDialog>
         )}
       </Show>

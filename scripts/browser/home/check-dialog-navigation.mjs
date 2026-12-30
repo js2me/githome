@@ -35,6 +35,10 @@ const fill = (selector, value) => page.locator(selector).fill(value);
 const value = (selector) => page.$eval(selector, (element) => element.value);
 const visible = (selector) => page.waitForSelector(selector, { visible: true });
 const gone = (selector) => page.waitForSelector(selector, { hidden: true });
+// Escape removes [open] immediately, before the native close event releases
+// the pending confirmation. Wait for the dialog to unmount before navigation.
+const dismissed = () =>
+  page.waitForFunction(() => !document.querySelector('dialog.resource-prompt'));
 const escape = () => page.keyboard.press('Escape');
 const blocked = () =>
   page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
@@ -137,13 +141,13 @@ try {
   await visible(discard);
   assert.equal(page.url(), projectUrl);
   await escape();
-  await gone(discard);
+  await dismissed();
   assert.equal(await value(name), 'Unsaved name');
   await click(resource + ' [data-section=export]');
   await forward();
   await visible(discard);
   await escape();
-  await gone(discard);
+  await dismissed();
   await click(resource + ' [data-section=edit]');
   assert.equal(await value(name), 'Unsaved name');
   await fill(name, 'Demo');
@@ -160,7 +164,7 @@ try {
   await visible(discard);
   assert.equal(page.url(), projectUrl);
   await escape();
-  await gone(discard);
+  await dismissed();
   assert.equal(await value(token), 'local-test-token');
   await forward();
   await click(discard);
@@ -177,7 +181,7 @@ try {
   await back();
   await visible(discard);
   await escape();
-  await gone(discard);
+  await dismissed();
   assert.equal(await value(name), 'Unsaved team');
   await click(resource + ' button[type=submit]');
   await visible(resource + ' [role=status]');

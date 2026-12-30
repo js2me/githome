@@ -9,6 +9,7 @@ import type {
 export type GitLabVisibility = 'private' | 'internal' | 'public';
 
 export interface GitLabProjectDC {
+  lfs_enabled?: boolean;
   archived?: boolean;
   marked_for_deletion_on?: string | null;
   marked_for_deletion_at?: string | null;
@@ -55,6 +56,7 @@ export interface GitLabGroupDC {
   id: number;
   name: string;
   full_path: string;
+  avatar_url?: string | null;
   archived?: boolean;
   marked_for_deletion_on?: string | null;
   marked_for_deletion_at?: string | null;

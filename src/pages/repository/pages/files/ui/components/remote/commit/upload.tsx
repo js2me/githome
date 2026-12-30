@@ -75,6 +75,7 @@ export const Upload = (props: {
                   {file.size.toLocaleString(getLocale(), {
                     style: 'unit',
                     unit: 'byte',
+                    unitDisplay: 'long',
                   })}
                 </span>
               </li>

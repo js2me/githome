@@ -1,17 +1,20 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { For } from 'solid-js';
+import { supportsChoice } from '@/shared/api/gitlab/endpoints/projects/edits/options';
 import { t } from '@/shared/lib/i18n';
 import {
   accessChecks,
   automationChecks,
-  projectChecks,
   templates,
-} from '../../../model/fields';
+} from '../../../model/features/fields';
 import { ResourceVM } from '../../../model/vm';
+import { FeatureAccess } from './feature-access';
 import { ResourceFields } from './fields';
+import { GroupSettingsFields } from './group/settings';
+import { MergeSettings } from './pipelines/merge';
+import { SettingToggle } from './pipelines/toggle';
 
 const sections = [
-  ['merge', projectChecks],
   ['access', accessChecks],
   ['automation', automationChecks],
 ] as const;
@@ -24,42 +27,11 @@ export function SettingsFields() {
       <div class="resource-stack" hidden={model.section !== 'edit'}>
         <ResourceFields action="edit" />
       </div>
-      <div class="resource-stack" hidden={model.section !== 'merge'}>
-        {initial.merge_method && (
-          <label class="gh-field">
-            {t('management.method')}
-            <select
-              class="gh-input"
-              name="merge_method"
-              value={initial.merge_method}
-            >
-              <option value="merge">Merge commit</option>
-              <option value="rebase_merge">Merge commit · semi-linear</option>
-              <option value="ff">Fast-forward</option>
-            </select>
-          </label>
-        )}
-        {initial.squash_option && (
-          <label class="gh-field">
-            {t('management.squash')}
-            <select
-              class="gh-input"
-              name="squash_option"
-              value={initial.squash_option}
-            >
-              <For
-                each={['never', 'default_off', 'default_on', 'always'] as const}
-              >
-                {(option) => (
-                  <option value={option}>{t(`management.${option}`)}</option>
-                )}
-              </For>
-            </select>
-          </label>
-        )}
-      </div>
+      {initial.kind === 'groups' && <GroupSettingsFields />}
+      <MergeSettings />
       <div class="resource-stack" hidden={model.section !== 'access'}>
-        {initial.project_creation_level && (
+        {model.featureDraft && <FeatureAccess />}
+        {supportsChoice(initial, 'project_creation_level') && (
           <label class="gh-field">
             {t('management.createProjects')}
             <select
@@ -70,10 +42,15 @@ export function SettingsFields() {
               <option value="developer">{t('team.developer')}+</option>
               <option value="maintainer">{t('team.maintainer')}+</option>
               <option value="noone">{t('management.nobody')}</option>
+              {initial.project_creation_level === 'administrator' && (
+                <option value="administrator">
+                  {t('management.administrator')}
+                </option>
+              )}
             </select>
           </label>
         )}
-        {initial.subgroup_creation_level && (
+        {supportsChoice(initial, 'subgroup_creation_level') && (
           <label class="gh-field">
             {t('management.createSubgroups')}
             <select
@@ -102,14 +79,20 @@ export function SettingsFields() {
         {([section, keys]) => (
           <div class="resource-stack" hidden={model.section !== section}>
             <For each={keys}>
-              {(key) =>
-                initial[key] != null && (
-                  <label class="resource-check">
-                    <input name={key} type="checkbox" checked={initial[key]} />
-                    {t(`management.${key}`)}
-                  </label>
-                )
-              }
+              {(key) => (
+                <SettingToggle
+                  name={key}
+                  hint={
+                    key === 'ci_allow_fork_pipelines_to_run_in_parent_project'
+                      ? t('management.forkPipelinesRisk')
+                      : key === 'protect_merge_request_pipelines'
+                        ? t('management.protectedPipelinesRisk')
+                        : key === 'ci_skip_branch_pipelines_for_mrs'
+                          ? t('management.skipBranchPipelinesHint')
+                          : undefined
+                  }
+                />
+              )}
             </For>
           </div>
         )}

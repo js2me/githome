@@ -17,10 +17,18 @@ export const SourceLineActions = (props: {
 
   const discussion = () =>
     props.canAsk ? model.sourceAi.threads.get(props.line) : undefined;
-  const linkLabel = () =>
-    t('files.copyLineLink', {
-      line: props.line,
-    });
+  const selection = () => {
+    const range = model.activeLines;
+    return range && props.line >= range.start && props.line <= range.end
+      ? range
+      : undefined;
+  };
+  const linkLabel = () => {
+    const range = selection();
+    return range && range.start !== range.end
+      ? t('files.copyLineRange', { range: `${range.start}–${range.end}` })
+      : t('files.copyLineLink', { line: props.line });
+  };
   const aiLabel = () =>
     t('files.askAiAboutLine', {
       line: props.line,
@@ -30,6 +38,7 @@ export const SourceLineActions = (props: {
       class={cn(
         'flex select-none items-center pe-1',
         !discussion() &&
+          selection()?.start !== props.line &&
           '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100',
       )}
     >
@@ -40,7 +49,16 @@ export const SourceLineActions = (props: {
           type="button"
           class={control}
           onClick={() => {
-            const url = model.fileUrl(props.line);
+            const range = selection();
+            if (range && model.canCopyPermalink) {
+              void model.copyPermalink(range);
+              return;
+            }
+            const url = model.fileUrl(
+              range?.start ?? props.line,
+              model.ref,
+              range?.end,
+            );
             if (url) void model.clipboard.copy(() => url);
           }}
         >

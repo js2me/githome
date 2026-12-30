@@ -173,6 +173,14 @@
     min-width: 44px;
   }
   @container (width < 27rem) {
+    .repository-file-header > div:has(.repository-file-requests) > h3 {
+      padding-inline-end: 5rem;
+    }
+    .repository-file-header .repository-file-requests-anchor {
+      position: absolute;
+      inset-inline-end: 8px;
+      top: 0;
+    }
     .repository-file-header > div > div {
       flex-basis: 100%;
       gap: 3px;
@@ -187,4 +195,24 @@
   .repository-files-toolbar .gh-btn {
     min-width: 40px;
   }
+}
+.repository-file-requests {
+  color: var(--color-success-fg);
+  background: var(--color-green-50);
+  font-variant-numeric: tabular-nums;
+}
+.repository-request-list {
+  width: 24rem;
+  --popup-max-height: 26rem;
+}
+.repository-file-request {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.repository-file-request:is(:hover, :focus-visible) {
+  background: var(--glass-hover);
 }

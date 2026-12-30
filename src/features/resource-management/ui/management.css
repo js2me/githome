@@ -72,6 +72,38 @@ dialog.resource-dialog-wide {
   width: 800px;
 }
 
+dialog.policy-prompt {
+  width: 36rem;
+}
+dialog.policy-prompt .gh-dialog-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.resource-policy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 9px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.resource-policy-row:first-child {
+  padding-top: 0;
+}
+
+.resource-policy-row:last-child {
+  padding-bottom: 0;
+}
+
+@media (max-width: 540px) {
+  .resource-policy-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+}
+
 dialog.resource-dialog[open] {
   display: flex;
   flex-direction: column;
@@ -174,6 +206,21 @@ dialog.resource-dialog[open] {
   align-items: center;
   padding-top: 13px;
   border-top: 1px solid var(--color-border-subtle);
+}
+
+.resource-feature-level {
+  align-items: center;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+}
+
+.resource-feature-level[data-edited] > span {
+  color: var(--glass-accent);
+  font-weight: 600;
+}
+
+.resource-feature-level select.gh-input {
+  padding-inline: 7px;
+  font-size: 13px;
 }
 
 .resource-check {

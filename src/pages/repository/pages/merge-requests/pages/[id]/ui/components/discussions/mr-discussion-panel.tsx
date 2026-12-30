@@ -22,6 +22,7 @@ export const MrDiscussionPanel = () => {
       ) : model.visibleActivityDiscussions.length ? (
         <MergeRequestDiscussions
           draftReview={draftReview}
+          replyDraft={model.commentDrafts.reply}
           markdownScope={model.markdownScope}
           mergeRequestUrl={
             model.parentViewModel.mrInfo.mergeRequestDetail?.web_url
@@ -57,7 +58,7 @@ export const MrDiscussionPanel = () => {
       )}
       <MergeRequestCommentForm
         draftReview={draftReview}
-        draft={model.reviewSession}
+        draft={model.commentDrafts}
         projectId={model.markdownScope.projectId}
         canComment={
           Boolean(model.parentViewModel.project) &&

@@ -113,7 +113,7 @@ export const SettingsDialog = () => {
         ref={model.appSettings.dialog}
         onClose={model.appSettings.handleClose}
         aria-labelledby="settings-title"
-        className="h-[35rem] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[860px] overflow-hidden p-0 sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
+        className="h-[35rem] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[860px] overflow-clip p-0 sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
       >
         <div class="flex h-full min-h-0 flex-col">
           <header class="flex shrink-0 items-center justify-between gap-4 border-border-default border-b px-4 py-4 sm:px-6">
@@ -343,9 +343,7 @@ export const SettingsDialog = () => {
                 </section>
               )}
 
-              {model.appSettings.section === 'review' && (
-                <ReviewSettings model={model.appSettings} />
-              )}
+              {model.appSettings.section === 'review' && <ReviewSettings />}
 
               {model.appSettings.section === 'notifications' &&
                 model.appSettings.showing && (

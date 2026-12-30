@@ -10,8 +10,9 @@ import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import type { GitDiffProps } from '@/shared/ui/git-diff/model/vm';
 
-export type FileComparison = Comparison &
-  Pick<
+export type FileComparison = Comparison & {
+  patch?: { from: string; to: string; straight: boolean; signal: AbortSignal };
+} & Pick<
     GitDiffProps,
     'baseRef' | 'headRef' | 'loadFileContent' | 'loadFileImage'
   >;
@@ -94,6 +95,10 @@ export async function compareFiles(
     ...result,
     baseRef,
     headRef,
+    patch:
+      start && headRef && start !== headRef
+        ? { from: start, to: headRef, straight, signal }
+        : undefined,
     async loadFileContent(path, ref, priority) {
       check(ref);
       const text = await getRepositoryFileContent(

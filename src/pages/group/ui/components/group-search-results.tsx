@@ -3,6 +3,7 @@ import { createMemo, For, Show } from 'solid-js';
 import { ResourceState } from '@/features/resource-management/ui/components/resource-state';
 import { t } from '@/shared/lib/i18n';
 import { Folder } from '@/shared/lib/solid/icons';
+import { GroupAvatar } from '@/shared/ui/group-avatar/ui';
 import { ProjectAvatar } from '@/shared/ui/project-avatar/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { GroupPageVM } from '../../model/vm';
@@ -56,10 +57,15 @@ export function GroupSearchResults() {
                             name={item().name}
                           />
                         ) : (
-                          <Folder
-                            className="size-6 shrink-0 text-fg-muted"
-                            aria-hidden="true"
-                          />
+                          <GroupAvatar
+                            group={item()}
+                            className="size-6 shrink-0 rounded-md object-cover"
+                          >
+                            <Folder
+                              className="size-6 shrink-0 text-fg-muted"
+                              aria-hidden="true"
+                            />
+                          </GroupAvatar>
                         )}
                         <span class="grid min-w-0 gap-0.5">
                           <span class="flex min-w-0 items-center gap-1.5">

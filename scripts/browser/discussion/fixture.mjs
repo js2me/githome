@@ -24,8 +24,9 @@ const linkedEvent = `mentioned in [${systemActivity.linkText}](${systemActivity.
 const mentionedCommit = '75434965'.repeat(5);
 export const mentionedCommitHref = `https://${host}/team/session/-/commit/${mentionedCommit}`;
 const commitMention = `mentioned in commit ${mentionedCommit}`;
+export const currentHead = 'c'.repeat(40);
 const refs = {
-  current: { base_sha: 'current-base', start_sha: 'current-start', head_sha: 'current-head' },
+  current: { base_sha: 'current-base', start_sha: 'current-start', head_sha: currentHead },
   historical: { base_sha: 'older-base', start_sha: 'older-start', head_sha: 'older-head' },
   unavailable: { base_sha: 'missing-base', start_sha: 'missing-start', head_sha: 'missing-head' },
 };
@@ -67,12 +68,12 @@ const project = {
 };
 const mr = {
   id: 101, iid, project_id: projectId, title: 'Make sessions independent',
-  description: 'Review session changes', author, reviewers: [], assignees: [],
+  description: 'Review session changes', author: lineChange.author, reviewers: [], assignees: [],
   state: 'opened', draft: false, detailed_merge_status: 'mergeable', labels: [],
   source_branch: 'feature', target_branch: 'main', created_at: date, updated_at: date,
   web_url: `${project.web_url}/-/merge_requests/${iid}`,
   references: { short: `!${iid}`, full: `team/session!${iid}` },
-  diff_refs: refs.current, user_notes_count: 7,
+  diff_refs: refs.current, sha: currentHead, user_notes_count: 7,
 };
 
 const position = (version, values) => ({

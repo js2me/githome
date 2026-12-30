@@ -23,6 +23,7 @@ import {
 import { getChangePatchStats } from '@/shared/lib/diff/parse-unified-diff';
 import type { ReviewDiffDrafts } from '@/shared/lib/diff/review-session/drafts';
 import type { ReviewDiffLayout } from '@/shared/lib/diff/review-session/layout';
+import type { ReplyDraft } from '@/shared/lib/diff/review-session/replies';
 import {
   type ReviewDiffScope,
   reviewSideBySideKey,
@@ -72,6 +73,7 @@ export interface GitDiffProps {
   canComment: boolean;
   canSuggest?: boolean;
   draftReview?: DraftNoteActions;
+  replyDraft?: (discussionId: string) => ReplyDraft;
   isSubmittingComment: boolean;
   submitCommentError: string | null;
   onAddComment: (

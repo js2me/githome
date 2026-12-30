@@ -15,6 +15,7 @@ import {
   requiresParent,
 } from '@/shared/api/gitlab/endpoints/projects/destinations/api';
 import {
+  type Fields,
   getResource,
   manageResource,
   type Resource,
@@ -28,6 +29,14 @@ import { refreshProjectDirectory } from '@/shared/api/gitlab/queries/projects/ca
 import type { GitLabConnection } from '@/shared/lib/gitlab/connection/connection';
 import { t } from '@/shared/lib/i18n';
 import { accountQuery } from '@/shared/lib/navigation/account-location';
+import { AvatarEditor } from '../avatar/model/vm';
+import { GroupRulesEditor } from '../group-rules/model/vm';
+import {
+  accessSummary,
+  type PolicySummary,
+  ProjectAccessDraft,
+} from './features/access';
+import { unconfirmedSettings } from './features/summary';
 import { buildFields } from './fields';
 import {
   actionFor,
@@ -49,6 +58,7 @@ export class ResourceVM extends WorkspaceVM<{
 }> {
   @observableRef accessor resource: Resource | undefined;
   @observableRef accessor access: ManagementAccess = {};
+  @observableRef accessor featureDraft: ProjectAccessDraft | undefined;
   @observable accessor error = '';
   @observable private accessor running: ResourceTask | undefined;
   @computed get busy() {
@@ -57,12 +67,16 @@ export class ResourceVM extends WorkspaceVM<{
   @computed get writing() {
     return this.running === 'write';
   }
+  @observable accessor unconfirmed = false;
+  @observableRef accessor missing: PolicySummary['rows'] = [];
   @observable accessor success = '';
   @observable accessor confirmation = '';
   // undefined uses the server default. null is an incomplete selection.
   @observableRef accessor destination: Destination | 'top' | null | undefined;
   @observable accessor purgeAcknowledged = false;
   @observableRef accessor tools: ResourceTools | undefined;
+  @observableRef accessor avatar: AvatarEditor | undefined;
+  @observableRef accessor groupRules: GroupRulesEditor | undefined;
   // Scoped to this dialog. Changing the account or subject mounts a new VM.
   private exportTools?: ResourceTools;
   @observableRef accessor prompt: ResourcePrompt | undefined;
@@ -87,9 +101,48 @@ export class ResourceVM extends WorkspaceVM<{
   @actionBound ask(prompt?: ResourcePrompt) {
     this.prompt = prompt;
   }
+  @actionBound clearError() {
+    this.error = '';
+  }
   @actionBound select(panel: Panel) {
     const action = actionFor(panel);
     this.tools = undefined;
+    this.avatar = undefined;
+    this.groupRules = undefined;
+    if (
+      panel === 'groupProtection' &&
+      this.resource &&
+      this.sections.includes('groupProtection')
+    ) {
+      this.groupRules = new GroupRulesEditor(
+        {
+          connection: this.payload.connection,
+          resource: this.resource,
+          signal: this.unmountSignal,
+        },
+        (kind, task) => this.run(kind, task),
+        this.ask,
+        this.clearError,
+      );
+      void this.groupRules.refresh();
+    }
+    if (
+      panel === 'avatar' &&
+      this.resource &&
+      this.sections.includes('avatar')
+    ) {
+      this.avatar = new AvatarEditor(
+        {
+          connection: this.payload.connection,
+          resource: this.resource,
+          signal: this.unmountSignal,
+        },
+        this.globals.stores.navTree,
+        (kind, task) => this.run(kind, task),
+        this.ask,
+      );
+      void this.avatar.refresh();
+    }
     if (
       this.resource &&
       (action === 'export' || action === 'mirrors' || action === 'pull')
@@ -200,6 +253,8 @@ export class ResourceVM extends WorkspaceVM<{
       runInAction(() => {
         this.resource = data;
         this.access = access;
+        this.featureDraft =
+          data.kind === 'projects' ? new ProjectAccessDraft(data) : undefined;
         this.select(
           initial ??
             (data.pending && available.includes('restore')
@@ -248,7 +303,58 @@ export class ResourceVM extends WorkspaceVM<{
       });
     });
   }
-  @actionBound submit(form: FormData) {
+  private checkFeatureAccess() {
+    const draft = this.featureDraft;
+    if (!draft || (!draft.needsAdjustment.length && !draft.invalidPages))
+      return;
+    this.select('access');
+    throw new Error(
+      t(
+        draft.invalidPages
+          ? 'featureAccess.pagesHint'
+          : 'featureAccess.incompatible',
+      ),
+    );
+  }
+
+  private confirmSettings(resource: Resource, fields: Fields, form: FormData) {
+    const summary = accessSummary(resource, fields);
+    if (!summary.rows.length) return false;
+    const group = resource.kind === 'groups';
+    this.ask({
+      title: t(group ? 'groupPolicy.confirm' : 'featureAccess.confirm', {
+        path: resource.fullPath,
+      }),
+      label: t(group ? 'common.save' : 'featureAccess.save'),
+      message: summary,
+      danger: summary.published,
+      run: () => void this.submit(form, true),
+    });
+    return true;
+  }
+
+  @actionBound private finish(
+    action: string,
+    result: Resource | undefined | void,
+    fields: Fields,
+  ) {
+    const skipped =
+      action === 'edit' && result ? unconfirmedSettings(result, fields) : {};
+    this.unconfirmed = Object.keys(skipped).length > 0;
+    this.missing =
+      this.resource && this.unconfirmed
+        ? accessSummary(this.resource, skipped).rows
+        : [];
+    this.success = t(
+      this.unconfirmed
+        ? 'groupPolicy.verify'
+        : action === 'transfer'
+          ? 'management.queued'
+          : 'management.saved',
+    );
+  }
+
+  @actionBound submit(form: FormData, accessConfirmed = false) {
     const { connection, close } = this.payload;
     const { resource, action, confirmation, destination } = this;
     if (
@@ -267,7 +373,15 @@ export class ResourceVM extends WorkspaceVM<{
         form,
       );
     return this.run('write', async () => {
+      if (action === 'edit') this.checkFeatureAccess();
       const fields = buildFields(action, resource, form);
+      if (
+        resource &&
+        action === 'edit' &&
+        !accessConfirmed &&
+        this.confirmSettings(resource, fields, form)
+      )
+        return;
       const result = await manageResource(
         connection,
         resource,
@@ -276,6 +390,7 @@ export class ResourceVM extends WorkspaceVM<{
         confirmation,
         this.unmountSignal,
         destination,
+        this.access,
       );
       refreshProjectDirectory(connection);
       if (this.unmountSignal.aborted) return;
@@ -306,12 +421,7 @@ export class ResourceVM extends WorkspaceVM<{
         close();
         void routes.group.open({ groupPath: result.fullPath }, options);
       } else {
-        runInAction(() => {
-          this.success =
-            action === 'transfer'
-              ? t('management.queued')
-              : t('management.saved');
-        });
+        this.finish(action, result, fields);
       }
     });
   }

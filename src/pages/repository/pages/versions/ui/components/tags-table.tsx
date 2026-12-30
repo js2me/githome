@@ -1,5 +1,6 @@
 import { Dynamic } from 'solid-js/web';
 import type { GitLabProjectDC } from '@/shared/api/gitlab/data-contracts';
+import type { RepositoryTag } from '@/shared/api/gitlab/endpoints/versions/contracts';
 import { getLocale, t } from '@/shared/lib/i18n';
 import {
   ArrowDown,
@@ -8,8 +9,9 @@ import {
   Lock,
 } from '@/shared/lib/solid/icons';
 import { CommitFilesLink } from '@/shared/ui/commit-files-link/ui';
-import type { RepositoryTag, TagOrder, TagSort } from '../../model/version';
+import type { TagOrder, TagSort } from '../../model/version';
 import { TagPipeline } from './tag-pipeline';
+import { VersionActions } from './version-actions';
 
 type TagsTableProps = {
   tags: readonly RepositoryTag[];
@@ -44,7 +46,7 @@ export const TagsTable = (props: TagsTableProps) => {
     <div class="glass-panel overflow-x-auto rounded-lg">
       <table
         aria-label={t('versions.tags')}
-        class="w-full min-w-[41rem] border-collapse text-start text-sm"
+        class="versions-table w-full min-w-[41rem] border-collapse text-start text-sm"
       >
         <thead class="bg-[var(--glass-hover)] text-fg-muted text-xs">
           <tr>
@@ -112,7 +114,7 @@ export const TagsTable = (props: TagsTableProps) => {
                     <button
                       type="button"
                       aria-haspopup="dialog"
-                      class="wrap-anywhere cursor-pointer text-start hover:underline"
+                      class="wrap-anywhere min-w-0 cursor-pointer text-start hover:underline"
                       onClick={() => props.onOpenTag(tag.name)}
                     >
                       {tag.name}
@@ -128,6 +130,7 @@ export const TagsTable = (props: TagsTableProps) => {
                         </span>
                       </span>
                     )}
+                    <VersionActions item={tag} />
                   </div>
                 </th>
                 <td class={`${cell} text-fg-muted text-xs`}>
@@ -162,6 +165,7 @@ export const TagsTable = (props: TagsTableProps) => {
                 </td>
                 <td
                   class={`${cell} wrap-anywhere whitespace-pre-line text-fg-muted text-xs`}
+                  data-message={!!tag.message}
                 >
                   {tag.message}
                 </td>

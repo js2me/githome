@@ -115,6 +115,84 @@ function copies(snapshot: GitSnapshot) {
   });
 }
 
+function prepareCleanup() {
+  const state = fixture();
+  const { vm, snapshot } = state;
+  snapshot.checkout.head = snapshot.upstream!.sha = 'a'.repeat(40);
+  snapshot.branches = ['first', 'second'].map((name, i) => ({
+    ...snapshot.branches[0],
+    name,
+    sha: String(i + 1).repeat(40),
+  }));
+  vm.openCleanup();
+  vm.cleanup!.toggleVisible(true);
+  vm.cleanup!.preview();
+  expect(vm.cleanup?.total).toBe(2);
+  return state;
+}
+
+it.each(['credentials', 'default'])(
+  'invalidates cleanup before the first delete when the %s changes',
+  async (change) => {
+    const { vm, request, sync, account } = prepareCleanup();
+    request.mockImplementation(async () => {
+      if (change === 'credentials') account.credentialsRevision = 'changed';
+      return Response.json(
+        change === 'default'
+          ? { ...project, default_branch: 'release' }
+          : project,
+      );
+    });
+    await vm.removeMerged();
+    expect(sync).not.toHaveBeenCalled();
+    expect(vm.cleanup?.removed).toBe(0);
+    expect(vm.cleanup?.results.size).toBe(1);
+    expect(vm.rows[0].fetched).toBeUndefined();
+    expect(vm.rows[0].error).toBeTruthy();
+  },
+);
+
+it('rechecks the default for every branch and stops when it changes mid-cleanup', async () => {
+  const { vm, snapshot, request, sync } = prepareCleanup();
+  request
+    .mockResolvedValueOnce(Response.json(project))
+    .mockResolvedValueOnce(
+      Response.json({ ...project, default_branch: 'second' }),
+    );
+  sync.mockResolvedValueOnce({
+    ok: true,
+    value: { ...snapshot, branches: snapshot.branches.slice(1) },
+  });
+  await vm.removeMerged();
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(sync).toHaveBeenCalledExactlyOnceWith(
+    'copy',
+    expect.objectContaining({
+      branch: 'first',
+      syncedHead: snapshot.checkout.head,
+      kind: 'delete',
+    }),
+  );
+  expect(vm.cleanup?.removed).toBe(1);
+  expect(vm.cleanup?.results.size).toBe(2);
+  expect(vm.rows[0].fetched).toBeUndefined();
+  expect(vm.rows[0].error).toBeTruthy();
+  expect(vm.rows[0].snapshot?.branches[0].name).toBe('second');
+});
+
+it('drops the server check after a reported success with the branch still on disk', async () => {
+  const { vm, snapshot, request, sync } = prepareCleanup();
+  request.mockResolvedValueOnce(Response.json(project));
+  sync.mockResolvedValueOnce({ ok: true, value: snapshot });
+  await vm.removeMerged();
+  expect(sync).toHaveBeenCalledOnce();
+  expect(vm.cleanup?.removed).toBe(0);
+  expect(vm.cleanup?.results.size).toBe(1);
+  expect(vm.rows[0].fetched).toBeUndefined();
+  expect(vm.rows[0].error).toBeTruthy();
+  expect(vm.mergedCount).toBe(0);
+});
+
 afterEach(() => {
   expect(fetchCachedProject).not.toHaveBeenCalled();
   vi.clearAllMocks();

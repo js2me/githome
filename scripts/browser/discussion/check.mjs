@@ -38,6 +38,7 @@ export async function checkDiscussion({ browser, base, check }) {
     await mockProxy(page, `*/git-proxy/${host}/*`, fixture.handle);
     await page.evaluateOnNewDocument(host => {
       localStorage.setItem('githome.language', 'en');
+      localStorage.setItem('githome:gitlab-review-sync', JSON.stringify([['discussion', `https://${host}`, null]]));
       localStorage.setItem('githome:connections', JSON.stringify({
         items: [{ id: 'discussion', provider: 'gitlab', gitToken: 'mock-token', gitlabUrl: `https://${host}` }],
         activeId: 'discussion',

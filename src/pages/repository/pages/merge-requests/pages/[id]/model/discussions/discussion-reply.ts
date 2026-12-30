@@ -1,5 +1,6 @@
 import { actionBound, computed, observable, runInAction } from '@xmob/core';
 import { createRef } from 'yummies/mobx';
+import { ReplyDraft } from '@/shared/lib/diff/review-session/replies';
 import { LocalizedError } from '@/shared/lib/i18n/localized-error';
 import { VM } from '@/shared/lib/view-models/vm';
 import {
@@ -10,6 +11,7 @@ import {
 interface Props {
   projectId: number;
   discussionId: string;
+  draft?: ReplyDraft;
   draftReview?: DraftNoteActions;
   isSubmitting: boolean;
   submitBlocked: boolean;
@@ -22,16 +24,25 @@ interface Props {
 export class DiscussionReplyVM extends VM<Props> {
   readonly inputRef = createRef<HTMLTextAreaElement>({
     onSet: (element) => {
-      if (this.payload.onClose) element.focus();
+      if (this.payload.onClose && !this.body) element.focus();
     },
   });
   readonly review = new DraftNoteForm(() => this.payload.draftReview);
-  @observable accessor body = '';
-  @observable private accessor isSending = false;
+  private readonly localDraft = new ReplyDraft();
   @observable private accessor submitError: LocalizedError | null = null;
 
+  get draft() {
+    return this.payload.draft ?? this.localDraft;
+  }
+
+  get body() {
+    return this.draft.body;
+  }
+
   @computed get isBusy() {
-    return this.isSending || this.payload.isSubmitting || this.review.saving;
+    return (
+      this.draft.sending || this.payload.isSubmitting || this.review.saving
+    );
   }
 
   @computed get canSubmit() {
@@ -48,45 +59,41 @@ export class DiscussionReplyVM extends VM<Props> {
   }
 
   @actionBound changeBody(body: string) {
-    this.body = body;
+    this.draft.body = body;
     this.clearError();
+  }
+
+  @actionBound cancel() {
+    if (this.isBusy || this.review.uploading) return;
+    this.clearError();
+    this.draft.discard();
+    this.payload.onClose?.();
   }
 
   @actionBound async submit(asDraft = false) {
     if (!this.canSubmit) return;
-    const body = this.body;
+    const draft = this.draft;
     const discussionId = this.payload.discussionId;
     const signal = this.unmountSignal;
     this.clearError();
-    this.isSending = true;
 
     try {
-      const sent = asDraft
-        ? await this.review.save((actions) =>
-            actions.addReply(discussionId, body),
-          )
-        : await this.payload.onSubmit(body);
+      const sent = await draft.submit((body) =>
+        asDraft
+          ? this.review.save((actions) => actions.addReply(discussionId, body))
+          : this.payload.onSubmit(body),
+      );
       if (
         sent &&
         !signal.aborted &&
-        body === this.body &&
+        this.draft === draft &&
         this.payload.discussionId === discussionId
-      ) {
-        runInAction(() => {
-          this.body = '';
-          this.payload.onClose?.();
-        });
-      }
+      )
+        this.payload.onClose?.();
     } catch {
       if (!signal.aborted) {
         runInAction(() => {
           this.submitError = new LocalizedError('review.couldNotPostTheReply');
-        });
-      }
-    } finally {
-      if (!signal.aborted) {
-        runInAction(() => {
-          this.isSending = false;
         });
       }
     }

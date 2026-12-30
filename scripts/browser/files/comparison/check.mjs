@@ -8,9 +8,17 @@ export async function checkComparison({ page, dialog, click, check }) {
     const to = '2'.repeat(40);
     const base = '3'.repeat(40);
     const fetch = window.fetch;
+    const anchor = HTMLAnchorElement.prototype.click;
+    window.exportedComparison = [];
+    HTMLAnchorElement.prototype.click = function () {
+      if (!this.download || !this.href.startsWith('blob:')) return anchor.call(this);
+      const name = this.download;
+      void fetch(this.href).then(r => r.text()).then(text => window.exportedComparison.push({ name, text }));
+    };
     const writer = Object.getOwnPropertyDescriptor(navigator.clipboard, 'writeText');
     window.restoreComparison = () => {
       window.fetch = fetch;
+      HTMLAnchorElement.prototype.click = anchor;
       if (writer) Object.defineProperty(navigator.clipboard, 'writeText', writer);
       else delete navigator.clipboard.writeText;
     };
@@ -20,6 +28,16 @@ export async function checkComparison({ page, dialog, click, check }) {
     });
     window.fetch = async (input, options) => {
       const url = new URL(input.url ?? input, location.href);
+      if (url.pathname.includes('/-/compare/')) {
+        const format = url.searchParams.get('format');
+        const dots = format === 'diff' ? '...' : '..';
+        const ok = url.pathname.endsWith('/-/compare/' + from + dots + to) &&
+          url.search === '?format=' + format && options.redirect === 'error' &&
+          !!new Headers(options.headers).get('private-token');
+        if (!ok) return new Response(null, { status: 403 });
+        const patch = 'diff --git a/old.js b/new.js\n-old\n+new\n';
+        return new Response(format === 'diff' ? patch : 'From ' + to + ' Mon Sep 17 00:00:00 2001\n' + patch);
+      }
       const path = url.pathname.split('/repository/')[1];
       if (path === 'commits/compare-from') return Response.json({ id: from });
       if (path === 'commits/compare-to') return Response.json({ id: to });
@@ -56,6 +74,13 @@ export async function checkComparison({ page, dialog, click, check }) {
     };
   });
   const submit = () => click(dialog + ' button[type=submit]');
+  const save = async (format, count) => {
+    await click(dialog + ' button[data-patch-format=' + format + ']');
+    await page.waitForFunction(expected => window.exportedComparison.length >= expected, {timeout: 5000}, count);
+    const item = await page.evaluate(() => window.exportedComparison.at(-1));
+    return item.name === '11111111-22222222.' + format &&
+      item.text.startsWith(format === 'diff' ? 'diff --git ' : 'From ' + '2'.repeat(40) + ' ');
+  };
   const set = (name, value) => page.locator(dialog + ' input[name=' + name + ']').fill(value);
   const copied = async (selector, value) => {
     await page.evaluate(() => { window.comparisonCopy = null; });
@@ -69,8 +94,11 @@ export async function checkComparison({ page, dialog, click, check }) {
     await submit();
     check('The diff-only button copies the exact patch when GitLab cannot resolve a revision',
       await copied(patch, '@@ -1 +1 @@\n-old\n+new\n') && !await page.$(dialog + copy));
+    check('Unresolved branch tips cannot export a different revision',
+      !await page.$(dialog + ' [data-patch-format]'));
     await set('to', 'compare-to');
     await submit();
+    check('The merge-base export pins both tips in the three-dot diff', await save('diff', 1));
     check('Comparison copies renamed files from the pinned head and deleted files from the merge base',
       await copied(' [data-nav-path="new.js"]' + copy, 'new\nwhole file\n') &&
       await copied(' [data-nav-path="gone.js"]' + copy, 'merge base\n'));
@@ -82,6 +110,7 @@ export async function checkComparison({ page, dialog, click, check }) {
     check('Comparison renders both sides of a renamed image at their exact revisions', true);
     await click(dialog + ' input[name=straight]');
     await submit();
+    check('Straight comparison exports a two-dot commit patch', await save('patch', 2));
     check('Straight comparison uses the from revision for a deleted file',
       await copied(' [data-nav-path="gone.js"]' + copy, 'straight base\n'));
   } finally {

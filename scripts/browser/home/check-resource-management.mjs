@@ -94,6 +94,8 @@ try {
       }
     }
     if (path === '/projects/77') data = project;
+    if (path === '/projects/77' && request.method() === 'PUT')
+      data = { ...project, ...JSON.parse(request.postData()) };
     if (path === '/namespaces/12') data = { id: 12, full_path: 'team/backend', kind: 'group' };
     if (path === '/projects/77/remote_mirrors')
       data = [
@@ -337,6 +339,12 @@ try {
   await section('edit');
   await fits();
   await click(submit);
+  const policy = 'dialog.policy-prompt[open]';
+  await page.waitForSelector(policy);
+  assert.equal((await page.$$(policy + ' .resource-policy-row')).length, 2);
+  assert.match(await page.$eval(policy, el => el.innerText), /Next/);
+  assert.deepEqual(writes, []);
+  await click(policy + ' footer button:last-child');
   await page.waitForSelector(`${dialog} [role=status]`);
   assert.equal(writes.length, 1);
   assert.deepEqual(writes[0].slice(0, 2), ['PUT', '/projects/77']);

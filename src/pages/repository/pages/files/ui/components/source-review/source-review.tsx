@@ -79,8 +79,15 @@ export const SourceReview = () => {
             }
             filePath={model.selectedFilePath}
             content={model.fileContent}
-            linkedRange={model.linkedLineRange}
-            linkedLineRef={model.focusLinkedLine}
+            linkedRange={model.activeLines}
+            linkedLineRef={
+              model.selectedLines ? undefined : model.focusLinkedLine
+            }
+            onSelectLine={
+              canLink() && !model.mrComments?.enabled
+                ? model.selectLine
+                : undefined
+            }
             review={
               model.mrComments?.enabled
                 ? {

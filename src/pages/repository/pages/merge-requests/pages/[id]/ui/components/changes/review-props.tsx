@@ -5,6 +5,7 @@ import type {
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
 import { mergeRequestDetailKey } from '@/shared/api/gitlab/queries/merge-requests/detail-key';
+import type { ReviewDiffSnapshot } from '@/shared/api/gitlab/queries/merge-requests/diff-key';
 import {
   gitlabReviewHeadKey,
   loadLatestGitlabAiReview,
@@ -102,19 +103,57 @@ function getReviewStatus(
   } | null,
   preparing: boolean,
   unavailable: boolean,
+  hint: string,
 ) {
   return (
     <>
+      {hint && (
+        <p class="gh-hint" role="status" data-mr-diff-hint>
+          {hint}
+        </p>
+      )}
       {error && <StatusMessage error={!unavailable}>{error}</StatusMessage>}
       {saveError && (
         <StatusMessage error>
-          {saveError.path} {t('review.couldNotSaveViewedStatus')}{' '}
+          {saveError.path &&
+            `${saveError.path} ${t('review.couldNotSaveViewedStatus')} `}
           {saveError.message}
         </StatusMessage>
       )}
       {preparing && <StatusMessage>{t('review.preparingDiff')}</StatusMessage>}
     </>
   );
+}
+// These rows are not the MR's original GitLab positions. Do not attach
+// discussions or publish comments/review marks against other coordinates.
+function readOnlyDiff(
+  model: MergeRequestDetailVM,
+  displayed: ReviewDiffSnapshot,
+): CodeReviewProps {
+  const { mrInfo: info, project } = model.parentViewModel;
+  const { changes, headRef, baseRef, revision } = displayed;
+  if (!changes.length && model.comparisonPicker.hint)
+    return { fileReview: undefined };
+  return {
+    revision: info.gitDiff.ignoreWhitespace ? `${revision}:w` : revision,
+    fileReview: undefined,
+    diff: {
+      changes,
+      discussions: emptyDiscussions,
+      canComment: false,
+      isSubmittingComment: false,
+      submitCommentError: null,
+      onAddComment: ignoreStaleComment,
+      onClearSubmitError: info.clearSubmitDiffCommentError,
+      sideBySideScope: model.sideBySideScope,
+      navigationProjectId:
+        info.mergeRequestDetail?.source_project_id ?? project?.id,
+      headRef,
+      baseRef,
+      loadFileContent: info.loadDiffFileContent,
+      loadFileImage: info.gitDiff.loadFileImage,
+    },
+  };
 }
 export const getGitlabReviewProps = (
   model: MergeRequestDetailVM,
@@ -169,12 +208,15 @@ export const getGitlabReviewProps = (
       review.error,
       preparing && !changes.length,
       unavailable,
+      model.comparisonPicker.hint,
     ),
     footer: preparing && changes.length > 0 && (
       <StatusMessage>{t('review.preparingDiff')}</StatusMessage>
     ),
   };
   if (!displayed) return props;
+  if (info.gitDiff.readOnlyRows)
+    return { ...props, ...readOnlyDiff(model, displayed) };
   return {
     ...props,
     diff: {
@@ -210,6 +252,7 @@ export const getGitlabReviewProps = (
       canComment: detail.canCommentOnDiff,
       canSuggest: canSuggestChanges(info, headRef),
       draftReview: draftNoteActions(info, diffRevision),
+      replyDraft: model.commentDrafts.reply,
       isSubmittingComment: info.isSubmittingDiffComment,
       submitCommentError: info.submitDiffCommentError,
       onAddComment: isStale ? ignoreStaleComment : info.submitDiffComment,

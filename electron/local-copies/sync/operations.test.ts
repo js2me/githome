@@ -111,6 +111,51 @@ it('switches branches and deletes only inactive merged branches', async () => {
   ).toBe('new');
 });
 
+it('requires the same synchronized HEAD throughout a batch deletion', async () => {
+  const { checkout: expected } = await status();
+  const operation = {
+    kind: 'delete', expected, branch: 'topic', sha: expected.head!, syncedHead: expected.head!,
+  } as const;
+  await expect(syncCheckout(entry, operation)).rejects.toThrow('checkoutChanged');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const original = await vi.importActual<typeof import('../checkout')>('../checkout');
+  let reads = 0;
+  vi.mocked(inspectCheckout).mockImplementation(async (copy) => {
+    const result = await original.inspectCheckout(copy);
+    if (++reads === 3) git('update-ref', 'refs/remotes/origin/main', 'new');
+    return result;
+  });
+  await expect(syncCheckout(entry, operation)).rejects.toThrow('checkoutChanged');
+  expect(git('rev-parse', 'topic')).toBe(expected.head);
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  await syncCheckout(entry, operation);
+  expect(git('branch', '--list', 'topic')).toBe('');
+});
+
+it('excludes a branch checked out in another worktree from cleanup', async () => {
+  const linked = path.join(entry.path, '.git', 'linked-test');
+  git('worktree','add','--',linked,'topic');
+  try {
+    const { checkout: expected, branches } = await status();
+    expect(branches.find(item => item.name === 'topic')).toMatchObject({merged:true,inUse:true});
+    await expect(syncCheckout(entry, {kind:'delete',expected,branch:'topic',sha:expected.head!})).rejects.toThrow('checkoutChanged');
+    expect(git('-C',linked,'branch','--show-current')).toBe('topic');
+  } finally {
+    expect(git('-C',linked,'status','--porcelain')).toBe('');
+    git('worktree','remove',linked);
+  }
+  expect((await status()).branches.find(item => item.name === 'topic')?.inUse).toBeFalsy();
+});
+
+it('keeps symbolic branches out of merged branch cleanup', async () => {
+  git('symbolic-ref', 'refs/heads/alias', 'refs/heads/topic');
+  const { checkout: expected, branches } = await status();
+  expect(branches.find(item => item.name === 'alias')?.inUse).toBe(true);
+  await expect(syncCheckout(entry, {kind:'delete',expected,branch:'alias',sha:expected.head!})).rejects.toThrow('checkoutChanged');
+  expect(git('rev-parse','alias')).toBe(expected.head);
+  expect(git('rev-parse','topic')).toBe(expected.head);
+});
+
 it('isolates HTTPS credentials and imports just the configured tracking ref', async () => {
   const { checkout: expected, upstream } = await status();
   expect(() => fetchTarget(expected, { ...request, projectPath: 'team/wrong' })).toThrow();

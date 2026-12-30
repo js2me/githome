@@ -5,6 +5,7 @@ import { t } from '@/shared/lib/i18n';
 import { displayGitPath } from '@/shared/lib/repository-files/path/display';
 import { CodeCommit, Layers, TrashBin } from '@/shared/lib/solid/icons';
 import type { EditMode } from '../../../../model/remote/edit';
+import { snapshotPointer } from '../../../../model/remote/safety/lfs';
 import { FilesPageVM } from '../../../../model/vm';
 import { CommitFields } from './commit-fields';
 import { Editor } from './editor';
@@ -35,6 +36,8 @@ export const FileForm = (props: { mode: EditMode }) => {
     });
   };
   const queued = () => Boolean(ops.queue?.actions.length);
+  const directLfs = () =>
+    mode === 'replace' && Boolean(snapshotPointer(ops.snapshot));
   const stagedOnly = () => multiple() || queued();
   const disabled = () =>
     ops.busy ||
@@ -68,6 +71,9 @@ export const FileForm = (props: { mode: EditMode }) => {
         }}
       >
         <fieldset class="gh-dialog-body grid gap-4" disabled={ops.busy}>
+          <Show when={directLfs()}>
+            <p class="gh-hint">{t('files.lfsCommit')}</p>
+          </Show>
           {upload && <Upload multiple={mode === 'upload'} onSelect={choose} />}
           {(mode === 'replace' || mode === 'chmod' || mode === 'move') && (
             <code class="wrap-anywhere whitespace-pre-wrap text-xs">
@@ -93,7 +99,10 @@ export const FileForm = (props: { mode: EditMode }) => {
             </label>
           )}
           {(mode === 'edit' || mode === 'create') && (
-            <Editor onChange={mode === 'edit' ? setChanged : undefined} />
+            <Editor
+              creatingPath={mode === 'create' ? path() : undefined}
+              onChange={mode === 'edit' ? setChanged : undefined}
+            />
           )}
           {mode === 'delete' && (
             <p class="wrap-anywhere whitespace-pre-wrap">
@@ -125,25 +134,27 @@ export const FileForm = (props: { mode: EditMode }) => {
           >
             {t('common.cancel')}
           </button>
-          <button
-            type="button"
-            name="stage"
-            disabled={disabled()}
-            class={cn('gh-btn', stagedOnly() && 'gh-btn-primary')}
-            onClick={(event) => {
-              const form = event.currentTarget.form;
-              if (!form) return;
-              for (const field of form.querySelectorAll<HTMLInputElement>(
-                'input[required]',
-              )) {
-                if (!field.reportValidity()) return;
-              }
-              void ops.stage(new FormData(form));
-            }}
-          >
-            <Layers aria-hidden="true" />
-            {t('files.stage')}
-          </button>
+          <Show when={!directLfs()}>
+            <button
+              type="button"
+              name="stage"
+              disabled={disabled()}
+              class={cn('gh-btn', stagedOnly() && 'gh-btn-primary')}
+              onClick={(event) => {
+                const form = event.currentTarget.form;
+                if (!form) return;
+                for (const field of form.querySelectorAll<HTMLInputElement>(
+                  'input[required]',
+                )) {
+                  if (!field.reportValidity()) return;
+                }
+                void ops.stage(new FormData(form));
+              }}
+            >
+              <Layers aria-hidden="true" />
+              {t('files.stage')}
+            </button>
+          </Show>
           <Show when={!stagedOnly()}>
             <button
               type="submit"

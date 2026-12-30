@@ -30,7 +30,11 @@ const graph = (status: string, confirmationMessage?: string) => {
 };
 
 async function fixture(handler: RequestListener) {
-  const upstream = createServer(handler);
+  const credentials: (string | string[] | undefined)[] = [];
+  const upstream = createServer((req, res) => {
+    credentials.push(req.headers['private-token']);
+    handler(req, res);
+  });
   upstream.listen(0, '127.0.0.1');
   await once(upstream, 'listening');
   const app = await startAppServer('resources', 'test', 0);
@@ -67,6 +71,8 @@ async function fixture(handler: RequestListener) {
       await app.close();
       upstream.closeAllConnections();
       upstream.close();
+      expect(credentials.length).toBeGreaterThan(0);
+      expect(credentials.every((token) => token === 'demo')).toBe(true);
     },
   };
 }
@@ -79,7 +85,7 @@ it.each(['play', 'cancel', 'forget', 'confirm'] as const)(
     const lookup = once(events, 'lookup');
     let plays = 0;
     const app = await fixture(async (req, res) => {
-      if (req.url?.startsWith('/gitlab/api/graphql?')) {
+      if (req.url === '/gitlab/api/graphql') {
         events.emit('lookup');
         await release;
         res.end(
@@ -91,7 +97,7 @@ it.each(['play', 'cancel', 'forget', 'confirm'] as const)(
       } else {
         if (
           req.method === 'POST' &&
-          req.url?.startsWith('/gitlab/api/v4/projects/1/jobs/3/play?')
+          req.url === '/gitlab/api/v4/projects/1/jobs/3/play'
         )
           plays++;
         res.end('{}');
@@ -127,7 +133,7 @@ it.each(['MANUAL', 'RUNNING', 'FAILED'] as const)(
   async (status) => {
     const calls: string[] = [];
     const app = await fixture((req, res) => {
-      if (req.url?.startsWith('/gitlab/api/graphql?')) {
+      if (req.url === '/gitlab/api/graphql') {
         calls.push('lookup');
         if (calls.length === 1) res.writeHead(503).end();
         else

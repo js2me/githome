@@ -8,6 +8,7 @@ import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
 import { Folders, Persons } from '@/shared/lib/solid/icons';
 import { CopyButton } from '@/shared/ui/copy-button/ui';
+import { GroupAvatar } from '@/shared/ui/group-avatar/ui';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { GroupPageVM } from '../model/vm';
 import { GroupSearchResults } from './components/group-search-results';
@@ -37,7 +38,12 @@ export const GroupPage = withViewModel(GroupPageVM, ({ model }) => {
     >
       <header class="group-workspace-summary">
         <span class="group-workspace-icon" aria-hidden="true">
-          <Folders className="size-5" />
+          <GroupAvatar
+            group={group()}
+            className="size-full rounded-[5px] object-cover"
+          >
+            <Folders className="size-5" />
+          </GroupAvatar>
         </span>
         <div class="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">

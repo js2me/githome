@@ -30,7 +30,7 @@ export const MrMergeAction = () => {
           if (
             !merge.isMerging &&
             !merge.scheduled &&
-            model.parentViewModel.mrInfo.gitDiff.requiresLatestVersion
+            model.parentViewModel.mrInfo.requiresLatestVersion
           )
             return t('review.latestVersionRequired');
           const checks = merge.failedChecks;

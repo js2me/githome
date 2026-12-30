@@ -1,0 +1,72 @@
+dialog.approval-dialog {
+  width: 37rem;
+  overflow: hidden;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.approval-dialog .gh-dialog-body,
+.approval-dialog fieldset,
+.approval-dialog .approval-details {
+  grid-template-columns: minmax(0, 1fr);
+}
+.approval-dialog .gh-btn:not(.gh-btn-icon) {
+  white-space: normal;
+  min-height: var(--gh-control-height);
+  height: auto;
+}
+.approval-dialog .gh-btn svg {
+  flex-shrink: 0;
+}
+.approval-message {
+  max-height: 18dvh;
+  overflow-y: auto;
+  padding: 0 var(--gh-inset) 12px;
+}
+.approval-people {
+  max-height: 9rem;
+  overflow-y: auto;
+}
+.approval-rule summary {
+  list-style: none;
+}
+.approval-rule summary::-webkit-details-marker {
+  display: none;
+}
+.approval-rule summary:hover {
+  color: var(--glass-accent);
+}
+.approval-rule[open] .approval-toggle {
+  transform: rotate(90deg);
+}
+.approval-details {
+  padding-inline-start: 22px;
+}
+@media (min-width: 32.01rem) {
+  .approval-details > div:has(.approval-people) {
+    display: grid;
+    grid-template-columns: 9rem minmax(0,1fr);
+    align-items: start;
+    gap: 8px;
+  }
+  .approval-details .approval-people {
+    margin-top: 0;
+  }
+  .approval-details > div:has(.approval-people) > .gh-hint {
+    padding-top: 3px;
+  }
+}
+.approval-fields {
+  grid-template-columns: minmax(0, 1fr) 38%;
+  align-items: end;
+}
+@media (max-width: 32rem) {
+  .approval-fields {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .approval-details {
+    padding-inline-start: 0;
+  }
+  .approval-dialog .gh-dialog-foot {
+    flex-wrap: wrap;
+  }
+}

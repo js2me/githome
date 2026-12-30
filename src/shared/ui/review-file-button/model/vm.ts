@@ -13,6 +13,7 @@ import type { OnReviewedChange } from '@/shared/ui/git-diff/model/vm';
 
 export interface ReviewedFiles {
   readonly files: ReadonlyMap<string, ReviewedFile>;
+  readonly syncSignal?: AbortSignal;
   readonly isReady: boolean;
   pendingStatus(
     path: string,

@@ -1,6 +1,7 @@
 import { observable, runInAction } from '@xmob/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { DraftTarget } from '@/shared/api/gitlab/endpoints/merge-requests/notes/drafts';
+import type { ReviewDecision } from './decision';
 import { DraftReview } from './drafts';
 
 const target: DraftTarget = {
@@ -34,6 +35,84 @@ function setup() {
   return { scope, drafts, controller, published };
 }
 afterEach(() => vi.unstubAllGlobals());
+
+function approval(): ReviewDecision {
+  return {
+    kind: 'approve',
+    head: 'c'.repeat(40),
+    resolvesThreads: false,
+    current: () => true,
+    verify: vi.fn(async () => true),
+    apply: vi.fn(async () => true),
+  };
+}
+
+it('never approves automatically when a pending draft disappears on refresh', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json([note]))
+    .mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json([]));
+  vi.stubGlobal('fetch', fetch);
+  const { drafts, controller } = setup();
+  await vi.waitFor(() => expect(drafts.available).toBe(true));
+  const decision = approval();
+  expect(await drafts.allowDirectDecision(decision)).toBe(false);
+  expect(drafts.initialDecision).toBe(decision);
+  await vi.waitFor(() => expect(drafts.loading).toBe(false));
+  expect(drafts.opened).toBe(true);
+  expect(drafts.notes).toEqual([]);
+  expect(decision.apply).not.toHaveBeenCalled();
+  drafts.close();
+  drafts.open();
+  expect(drafts.initialDecision).toBeUndefined();
+  controller.abort();
+});
+
+it.each(['account', 'dialog', 'revision'])(
+  'cancels a pending direct decision after a change to the %s',
+  async (change) => {
+    const reading = Promise.withResolvers<Response>();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json([]))
+      .mockReturnValueOnce(reading.promise)
+      .mockResolvedValueOnce(Response.json([]));
+    vi.stubGlobal('fetch', fetch);
+    const { scope, drafts, controller } = setup();
+    await vi.waitFor(() => expect(drafts.available).toBe(true));
+    const decision = approval();
+    const first = drafts.allowDirectDecision(decision);
+    expect(await drafts.allowDirectDecision(decision)).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    if (change === 'account') {
+      runInAction(() => scope.set({ ...target, authorId: 4 }));
+    } else if (change === 'dialog') {
+      drafts.open();
+      drafts.close();
+    } else {
+      decision.current = () => false;
+    }
+    reading.resolve(Response.json([]));
+    expect(await first).toBe(false);
+    expect(drafts.opened).toBe(false);
+    expect(decision.apply).not.toHaveBeenCalled();
+    controller.abort();
+  },
+);
+
+it('keeps direct decisions usable when the server has no draft API', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  vi.stubGlobal('fetch', fetch);
+  const { drafts, controller } = setup();
+  await vi.waitFor(() => expect(drafts.loading).toBe(false));
+  expect(drafts.supported).toBe(false);
+  expect(await drafts.allowDirectDecision(approval())).toBe(true);
+  expect(fetch).toHaveBeenCalledOnce();
+  controller.abort();
+});
 
 it('drops private drafts on account change and ignores a previous user response that arrives late', async () => {
   const reading = Promise.withResolvers<Response>();

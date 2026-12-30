@@ -5,6 +5,7 @@ import { t } from '@/shared/lib/i18n';
 import { CodeFork, Lock, LockOpen, TrashBin } from '@/shared/lib/solid/icons';
 import { FilesPageVM } from '../../../../model/vm';
 import { NewBranchName } from '../new-branch-name';
+import { BranchReview } from './branch-review';
 
 export const BranchForm = (props: {
   mode: 'protect' | 'unprotect' | 'newBranch' | 'removeBranch' | 'removeMerged';
@@ -20,13 +21,18 @@ export const BranchForm = (props: {
       ? ops.hasQueuedBranches
       : mode === 'removeBranch' && ops.hasChanges(name);
   const protection = mode === 'protect' || mode === 'unprotect';
+  const ready = () =>
+    protection
+      ? !!ops.protection?.change
+      : mode !== 'removeMerged' || !!ops.merged?.branches.length;
   const cancel = () => (ops.browser ? ops.open('branches') : ops.close());
   return (
     <form
       class="repository-remote-form"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!queued()) void ops.submit(new FormData(event.currentTarget));
+        if (ready() && !queued())
+          void ops.submit(new FormData(event.currentTarget));
       }}
     >
       <fieldset class="gh-dialog-body grid gap-4" disabled={ops.busy}>
@@ -58,40 +64,35 @@ export const BranchForm = (props: {
           </>
         ) : (
           <>
-            {protection && (
-              <>
-                <p class="wrap-anywhere">
-                  {mode === 'protect'
-                    ? t('files.protectNotice')
-                    : t('protection.confirm', { name })}
+            <BranchReview />
+            <Show when={ready()}>
+              <Show
+                when={queued()}
+                fallback={
+                  <label class="gh-field wrap-anywhere">
+                    {t(
+                      protection ? 'files.confirmChange' : 'files.confirmName',
+                      {
+                        name,
+                      },
+                    )}
+                    <input
+                      class="gh-input font-mono"
+                      type="text"
+                      name="confirm"
+                      required
+                      autocomplete="off"
+                      spellcheck={false}
+                      data-initial-focus
+                      onInput={(event) => setConfirm(event.currentTarget.value)}
+                    />
+                  </label>
+                }
+              >
+                <p class="gh-error" role="alert">
+                  {t('files.queuedWarning')}
                 </p>
-                <p class="gh-hint">{t('protection.overlap')}</p>
-              </>
-            )}
-            {mode === 'removeMerged' && <p>{t('files.mergedNotice')}</p>}
-            <Show
-              when={queued()}
-              fallback={
-                <label class="gh-field wrap-anywhere">
-                  {t(protection ? 'files.confirmChange' : 'files.confirmName', {
-                    name,
-                  })}
-                  <input
-                    class="gh-input font-mono"
-                    type="text"
-                    name="confirm"
-                    required
-                    autocomplete="off"
-                    spellcheck={false}
-                    data-initial-focus
-                    onInput={(event) => setConfirm(event.currentTarget.value)}
-                  />
-                </label>
-              }
-            >
-              <p class="gh-error" role="alert">
-                {t('files.queuedWarning')}
-              </p>
+              </Show>
             </Show>
           </>
         )}
@@ -115,6 +116,7 @@ export const BranchForm = (props: {
           )}
           disabled={
             ops.busy ||
+            !ready() ||
             (protection ? !ops.canProtect : !ops.writableProject) ||
             (mode !== 'newBranch' && ops.staleBranches) ||
             queued() ||

@@ -1,11 +1,14 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
+import { fileTemplateKind } from '../../../../model/remote/activity/templates';
 import { changedLines, decodeContent } from '../../../../model/remote/edit';
 import { FilesPageVM } from '../../../../model/vm';
+import { TemplatePicker } from '../activity/template-picker';
 
 export const Editor = (props: {
   initialContent?: string;
+  creatingPath?: string;
   onChange?: (changed: boolean) => void;
 }) => {
   const { snapshot } = useViewModel(FilesPageVM).operations;
@@ -35,9 +38,17 @@ export const Editor = (props: {
     setPreview(false);
     editor.focus({ preventScroll: true });
   };
+  const applyTemplate = (text: string) => {
+    editor.value = text;
+    editor.scrollTop = 0;
+    editor.scrollLeft = 0;
+    editor.setSelectionRange(0, 0);
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    resume();
+  };
   return (
     <div class="repository-source-editor">
-      <div class="flex items-center gap-1">
+      <div class="flex min-w-0 flex-wrap items-center gap-1">
         <button
           type="button"
           class="gh-btn gh-btn-sm gh-btn-quiet"
@@ -54,6 +65,15 @@ export const Editor = (props: {
         >
           {t('review.changes')}
         </button>
+        <Show when={fileTemplateKind(props.creatingPath ?? '')} keyed>
+          {(kind) => (
+            <TemplatePicker
+              kind={kind}
+              hasText={!!value()}
+              onApply={applyTemplate}
+            />
+          )}
+        </Show>
       </div>
       <div
         class="repository-source-fields"

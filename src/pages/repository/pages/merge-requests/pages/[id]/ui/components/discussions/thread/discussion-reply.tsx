@@ -31,6 +31,20 @@ export const DiscussionReply = withPropsViewModel<
         onChange={model.changeBody}
         onUploadPending={model.review.setUploading}
         onSubmitShortcut={submit}
+        toolbarEnd={
+          !props.onClose &&
+          Boolean(model.body) && (
+            <button
+              type="button"
+              class="gh-btn gh-btn-sm gh-btn-quiet ms-auto"
+              data-discard-reply
+              disabled={model.isBusy || model.review.uploading}
+              onClick={model.cancel}
+            >
+              {t('common.cancel')}
+            </button>
+          )
+        }
         rows={2}
         disabled={model.isBusy}
       />
@@ -61,10 +75,7 @@ export const DiscussionReply = withPropsViewModel<
             class="gh-btn gh-btn-sm ms-auto mr-discussion-footer-action"
             type="button"
             disabled={model.isBusy || model.review.uploading}
-            onClick={() => {
-              model.changeBody('');
-              props.onClose?.();
-            }}
+            onClick={model.cancel}
           >
             {t('common.cancel')}
           </button>

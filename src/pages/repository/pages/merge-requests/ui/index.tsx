@@ -165,6 +165,8 @@ export const MergeRequestsPage = withViewModel(
                           <Show when={creating()}>
                             <ManageMergeRequest
                               action="create"
+                              initialSourceBranch={model.initialBranches.source}
+                              initialTargetBranch={model.initialBranches.target}
                               connection={context().connection}
                               project={context().project}
                               onClose={() => setCreating(false)}

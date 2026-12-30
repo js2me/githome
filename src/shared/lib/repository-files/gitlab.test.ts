@@ -9,6 +9,30 @@ const path = 'packages/mf/README.md';
 
 afterEach(() => vi.unstubAllGlobals());
 
+it.each(['doc.txt', 'logo.png'])(
+  'captures the displayed GitLab revision in the same response for %s',
+  async (filename) => {
+    const commitId = '1'.repeat(40);
+    const fetch = vi.fn(
+      async () =>
+        new Response('data', {
+          headers: {
+            'X-Gitlab-Commit-Id': commitId,
+            'X-Gitlab-Last-Commit-Id': '2'.repeat(40),
+          },
+        }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const file = await source.loadFile(
+      'main',
+      filename,
+      new AbortController().signal,
+    );
+    expect(file).toMatchObject({ content: 'data', commitId });
+    expect(fetch).toHaveBeenCalledOnce();
+  },
+);
+
 it.each(['main', 'HEAD', 'refs/tags/latest', 'abcdef12'])(
   'shares concurrent reads of %s but fetches its latest contents on reopen',
   async (ref) => {

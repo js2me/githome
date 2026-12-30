@@ -334,7 +334,7 @@ export const gitlabFetch = async (
   connection: GitLabConnection,
   path: string,
   signal?: AbortSignal,
-  options?: Pick<RequestInit, 'cache' | 'method'>,
+  options?: Pick<RequestInit, 'cache' | 'method' | 'body' | 'redirect'>,
 ) => {
   if (
     isAndroidInBackground() &&
@@ -507,10 +507,7 @@ export const gitlabWebFetch = async (
   options?: Pick<RequestInit, 'cache'>,
 ) => {
   const response = await fetch(
-    resolveGitlabRequestUrl(
-      connection.gitlabUrl,
-      buildGitlabPath(path, { private_token: connection.gitToken }),
-    ),
+    resolveGitlabRequestUrl(connection.gitlabUrl, path),
     {
       headers: buildGitlabRequestHeaders(connection.gitlabUrl, {
         'PRIVATE-TOKEN': connection.gitToken,
@@ -555,10 +552,7 @@ export const fetchGitlabWebResponse = async (
   const response = await fetch(
     resolveGitlabRequestUrl(
       connection.gitlabUrl,
-      buildGitlabPath(path, {
-        ...options?.query,
-        private_token: connection.gitToken,
-      }),
+      buildGitlabPath(path, options?.query),
     ),
     {
       headers: buildGitlabRequestHeaders(connection.gitlabUrl, {

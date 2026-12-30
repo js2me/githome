@@ -1,7 +1,9 @@
 import { useViewModel, withPropsViewModel } from 'mobx-view-model-solid';
 import { createMemo, createSignal, Show } from 'solid-js';
 import { createRef } from 'yummies/mobx';
+import { PatchFeedback } from '@/features/download-patch/ui';
 import { CloneMergeRequestVM } from '@/features/local-cloning/model/vm';
+import { ApprovalRules } from '@/features/manage-merge-request/approval-rules/ui';
 import { requestPermissions } from '@/features/manage-merge-request/model/composer/permissions';
 import {
   actionLabels,
@@ -18,6 +20,7 @@ import {
   CommentDot,
   FileCode,
   Pencil,
+  ShieldCheck,
 } from '@/shared/lib/solid/icons';
 import type { SelectOption } from '@/shared/ui/select/model/vm';
 import { Select } from '@/shared/ui/select/ui';
@@ -26,9 +29,11 @@ export const MrActionsMenu = withPropsViewModel(
   CloneMergeRequestVM,
   (props) => {
     const detail = useViewModel(MergeRequestDetailVM);
+    const downloads = detail.patches;
     const model = props.model;
     const { draftReview } = detail.parentViewModel.mrInfo;
     const [selected, setSelected] = createSignal<ManagementAction>();
+    const [approvalRules, setApprovalRules] = createSignal(false);
     const menu = createRef<HTMLDetailsElement>();
     function placeMenu(open: boolean) {
       if (!open) return;
@@ -99,6 +104,16 @@ export const MrActionsMenu = withPropsViewModel(
       props.request.state === 'closed' &&
       permissions().update &&
       !props.request.discussion_locked;
+    const addApprovalRules = (options: SelectOption[]) => {
+      const provider = props.context?.connection.provider;
+      if (!provider || provider === 'gitlab')
+        options.push({
+          icon: <ShieldCheck />,
+          id: 'approval-rules',
+          label: t('approvalRules.title'),
+          onSelect: busy() ? undefined : () => setApprovalRules(true),
+        });
+    };
     const addDraftAction = (options: SelectOption[]) => {
       if (draftReview.supported) {
         options.push({
@@ -108,6 +123,41 @@ export const MrActionsMenu = withPropsViewModel(
           onSelect: busy() || draftReview.saving ? undefined : draftReview.open,
         });
       }
+    };
+    const addDownloads = (options: SelectOption[]) => {
+      if (downloads.available) {
+        for (const format of ['diff', 'patch'] as const) {
+          options.push({
+            id: `download-${format}`,
+            separatorBefore: format === 'diff',
+            icon: <ArrowDownToLine />,
+            label: (
+              <span data-patch-format={format}>
+                {t(
+                  format === 'diff' ? 'patchExport.diff' : 'patchExport.patch',
+                )}
+              </span>
+            ),
+            onSelect: downloads.busy
+              ? undefined
+              : () => void downloads.save(format),
+          });
+        }
+      }
+    };
+    const addTodo = (options: SelectOption[]) => {
+      const todo = detail.todo;
+      const action = todo.pending ? 'todo_done' : 'todo';
+      const TodoIcon = actionIcons[action];
+      options.push({
+        id: 'todo',
+        icon: <TodoIcon />,
+        label: todo.loading
+          ? t('mrManage.todoChecking')
+          : t(actionLabels[action]),
+        onSelect:
+          busy() || todo.loading ? undefined : () => setSelected(action),
+      });
     };
     const managementOptions = (hasPrevious: boolean) => {
       const options: SelectOption[] = [];
@@ -126,6 +176,7 @@ export const MrActionsMenu = withPropsViewModel(
       const access = permissions();
       if (access.update) add('edit', hasPrevious);
       add('dependencies', !access.update && hasPrevious);
+      addApprovalRules(options);
       addDraftAction(options);
       const merged = mergedCommit(request);
       if (merged && access.revert) add('revert');
@@ -134,8 +185,9 @@ export const MrActionsMenu = withPropsViewModel(
       if (canReopen()) add('reopen');
       if (request.state === 'opened' && access.pushSource) add('rebase');
       if (request.state === 'opened' && access.pipeline) add('pipelines');
+      addDownloads(options);
       add(request.subscribed ? 'unsubscribe' : 'subscribe', true);
-      add('todo');
+      addTodo(options);
       if (access.time) add('time');
       if (access.manage) add(request.discussion_locked ? 'unlock' : 'lock');
       return options;
@@ -198,6 +250,21 @@ export const MrActionsMenu = withPropsViewModel(
     });
     return (
       <>
+        <Show when={approvalRules() && props.context}>
+          {(scope) => (
+            <ApprovalRules
+              project={scope().project}
+              request={props.request}
+              connection={scope().connection}
+              onClose={() => setApprovalRules(false)}
+              onChanged={() =>
+                void detail.parentViewModel.mrInfo
+                  .refreshMetadata()
+                  .catch(() => undefined)
+              }
+            />
+          )}
+        </Show>
         <Show when={selected()} keyed>
           {(action) => (
             <Show when={props.context}>
@@ -207,6 +274,7 @@ export const MrActionsMenu = withPropsViewModel(
                   project={scope().project}
                   connection={scope().connection}
                   request={props.request}
+                  todo={detail.todo.pending}
                   canEditDependencies={permissions().update}
                   canManageMetadata={permissions().manage}
                   canUploadFile={permissions().uploadFile}
@@ -231,6 +299,10 @@ export const MrActionsMenu = withPropsViewModel(
                 {model.error}
               </span>
             )}
+            <PatchFeedback
+              busy={downloads.busy}
+              fallback={downloads.fallback}
+            />
             {model.busy || model.path ? (
               <span
                 role="status"
@@ -292,7 +364,10 @@ export const MrActionsMenu = withPropsViewModel(
               menuLabel={t('common.actions')}
               triggerClassName="min-h-8 gap-1.5 rounded-md px-2.5 font-medium text-xs [@media(pointer:coarse)]:min-h-10"
               detailsRef={menu}
-              onOpenChange={placeMenu}
+              onOpenChange={(open) => {
+                placeMenu(open);
+                void detail.todo.setOpen(open);
+              }}
               options={options()}
             />
           </div>

@@ -3,6 +3,7 @@ import { Show } from 'solid-js';
 import { t } from '@/shared/lib/i18n';
 import { Folders, Plus, Xmark } from '@/shared/lib/solid/icons';
 import { GitOverviewVM } from '../model/vm';
+import { CleanupDialog } from './components/cleanup/dialog';
 import { ComparisonDialog } from './components/comparison/dialog';
 import { CopyPicker } from './components/copy-picker';
 import { GitHeader } from './components/header';
@@ -99,6 +100,9 @@ export const GitOverview = withViewModel(GitOverviewVM, ({ model }) => (
     </Show>
     <CopyPicker />
     <GitReview />
+    <Show when={!!model.cleanup}>
+      <CleanupDialog />
+    </Show>
     <Show when={!!model.comparison.request}>
       <ComparisonDialog />
     </Show>

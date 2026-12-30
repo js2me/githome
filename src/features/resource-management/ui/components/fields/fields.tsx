@@ -1,5 +1,6 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { createSignal, Show } from 'solid-js';
+import type { GitLabVisibility } from '@/shared/api/gitlab/data-contracts';
 import type { Operation } from '@/shared/api/gitlab/endpoints/projects/management';
 import { t } from '@/shared/lib/i18n';
 import { ResourceVM } from '../../../model/vm';
@@ -50,6 +51,12 @@ export function ResourceFields(props: { action: Operation }) {
               class="gh-input"
               disabled={action === 'edit' && model.access.visibility === false}
               value={initial?.visibility ?? 'private'}
+              onChange={(event) => {
+                if (action === 'edit')
+                  model.featureDraft?.setVisibility(
+                    event.currentTarget.value as GitLabVisibility,
+                  );
+              }}
             >
               <option value="private">{t('group.visibilityPrivate')}</option>
               <option value="internal">{t('group.visibilityInternal')}</option>

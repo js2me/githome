@@ -1,16 +1,22 @@
 import { useViewModel } from 'mobx-view-model-solid';
 import { createMemo, For } from 'solid-js';
-import type { Access } from '@/shared/api/gitlab/endpoints/protection/rules';
+import { accessLabels, type Field } from '@/shared/lib/gitlab/protection/rules';
 import { t } from '@/shared/lib/i18n';
 import { bindElement } from '@/shared/lib/solid/dom';
-import { Check, ChevronDown, Persons } from '@/shared/lib/solid/icons';
+import { ChevronDown } from '@/shared/lib/solid/icons';
 import { Popup } from '@/shared/ui/popup/ui';
 import { UserMultiselect } from '@/shared/ui/user-multiselect/ui';
-import { accessLabels, type Field, granted, has } from '../../model/rules';
-import { SettingsVM } from '../../model/vm';
+import { type AccessTab, SettingsVM } from '../../model/vm';
 import { AccessSummary } from './access-summary';
 
-const roleModes = [false, true] as const;
+import { GrantList } from './protection/grant-list';
+
+const tabs = {
+  members: 'team.members',
+  roles: 'protection.roles',
+  keys: 'protection.keys',
+} as const;
+const names = Object.keys(tabs) as AccessTab[];
 
 export const AccessPicker = (props: { field: Field }) => {
   const model = useViewModel(SettingsVM);
@@ -34,24 +40,12 @@ export const AccessPicker = (props: { field: Field }) => {
         user,
       })),
   );
-  const options = createMemo<Access[]>(() => [
-    {
-      access_level: 30,
-    },
-    {
-      access_level: 40,
-    },
-    ...model.groups
-      .filter((g) => g.group_access_level >= 30)
-      .map((g) => ({
-        group_id: g.group_id,
-      })),
-  ]);
-  const extra = createMemo(() =>
-    granted(levels()).filter(
-      (a) => !has(options(), a) && (!a.user_id || !model.names.has(a.user_id)),
-    ),
-  );
+  const availableTabs = () =>
+    names.filter((name) => {
+      if (name === 'keys') return props.field === 'push_access_levels';
+      if (name === 'members') return model.features.members;
+      return true;
+    });
   return (
     <Popup isOpen={open()} onClose={model.closePicker} className="min-w-0">
       <Popup.Trigger>
@@ -67,7 +61,13 @@ export const AccessPicker = (props: { field: Field }) => {
             onClick={() => model.togglePicker(props.field)}
           >
             <span id={`${props.field}-value`} class="min-w-0">
-              <AccessSummary levels={levels()} />
+              <AccessSummary
+                levels={levels()}
+                unprotect={
+                  props.field === 'unprotect_access_levels' &&
+                  !model.missingUnprotect
+                }
+              />
             </span>
             <ChevronDown aria-hidden="true" className="shrink-0" />
           </button>
@@ -78,16 +78,17 @@ export const AccessPicker = (props: { field: Field }) => {
         ariaLabel={t(accessLabels[props.field])}
         className="flex w-[26rem] flex-col overflow-auto p-0! [--popup-max-height:26rem]"
       >
-        <div class="flex items-center gap-1 border-[var(--glass-border)] border-b p-2 text-sm">
-          <For each={roleModes}>
-            {(roles) => (
+        <div class="flex shrink-0 flex-wrap items-center gap-1 border-[var(--glass-border)] border-b p-2 text-sm max-sm:text-xs">
+          <For each={availableTabs()}>
+            {(tab) => (
               <button
                 type="button"
-                aria-pressed={model.showRoles === roles}
-                class="rounded-lg px-2.5 py-1.5 font-medium text-fg-muted aria-pressed:bg-[var(--glass-selected)] aria-pressed:text-[var(--glass-accent)]"
-                onClick={() => model.setRoles(roles)}
+                data-tab={tab}
+                aria-pressed={model.tab === tab}
+                class="min-h-9 rounded-lg px-2.5 py-1.5 font-medium text-fg-muted aria-pressed:bg-[var(--glass-selected)] aria-pressed:text-[var(--glass-accent)] max-sm:px-1.5"
+                onClick={() => model.setTab(tab)}
               >
-                {t(roles ? 'protection.roles' : 'team.members')}
+                {t(tabs[tab])}
               </button>
             )}
           </For>
@@ -99,27 +100,8 @@ export const AccessPicker = (props: { field: Field }) => {
             {t('protection.done')}
           </button>
         </div>
-        {model.showRoles ? (
-          <div class="min-h-0 overflow-y-auto p-2">
-            <For each={[...options(), ...extra()]}>
-              {(a) => (
-                <button
-                  type="button"
-                  aria-pressed={has(levels(), a)}
-                  disabled={extra().includes(a) && !a.user_id && !a.group_id}
-                  class="flex w-full items-center gap-2 rounded-lg p-2.5 text-start text-sm hover:bg-[var(--glass-hover)] disabled:opacity-60 aria-pressed:bg-[var(--glass-selected)]"
-                  onClick={() => model.toggle(props.field, a)}
-                >
-                  <Persons
-                    aria-hidden="true"
-                    className="shrink-0 text-fg-muted"
-                  />
-                  <span class="flex-1 break-all">{model.describe(a)}</span>
-                  {has(levels(), a) && <Check aria-hidden="true" />}
-                </button>
-              )}
-            </For>
-          </div>
+        {model.tab !== 'members' ? (
+          <GrantList field={props.field} />
         ) : (
           <UserMultiselect
             autofocusInput={model.focusInput}

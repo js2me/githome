@@ -17,6 +17,10 @@ import {
 } from '@/shared/lib/code-view-preferences';
 import type { MessageKey } from '@/shared/lib/i18n';
 import {
+  reviewSyncEnabled,
+  setReviewSync,
+} from '@/shared/lib/reviewed-files/gitlab/privacy';
+import {
   isReviewMessageEmoji,
   reviewMessageEmojiKey,
   reviewMessageTextKey,
@@ -268,6 +272,37 @@ export class AppSettings {
   @computed
   get reviewMessageEmoji() {
     return reviewMessageEmojiKey.value;
+  }
+
+  @computed get reviewAccount() {
+    const settings = this.globals.stores.settings;
+    const active = settings.activeConnection;
+    if (!active) return undefined;
+    return settings.connectionOptions.find((item) => item.id === active.id)
+      ?.label;
+  }
+
+  @computed get reviewSync() {
+    const connection = this.globals.stores.settings.activeConnection;
+    return !!connection && reviewSyncEnabled(connection);
+  }
+
+  @observable private accessor syncErrorFor: string | undefined;
+
+  @computed get reviewSyncError() {
+    return Boolean(
+      this.syncErrorFor &&
+        this.syncErrorFor === this.globals.stores.settings.activeConnection?.id,
+    );
+  }
+
+  @actionBound setReviewSync(enabled: boolean) {
+    const connection = this.globals.stores.settings.activeConnection;
+    if (connection)
+      this.syncErrorFor = setReviewSync(connection, enabled)
+        ? undefined
+        : connection.id;
+    return this.reviewSync;
   }
 
   @actionBound

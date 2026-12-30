@@ -13,7 +13,7 @@ export const getMergeRequestDetail = async (
 ): Promise<GitLabMergeRequestDC> => {
   const response = await gitlabFetch(
     connection,
-    `/projects/${typeof project === 'object' ? project.id : encodeURIComponent(project)}/merge_requests/${mergeRequestIid}?render_html=true`,
+    `/projects/${typeof project === 'object' ? project.id : encodeURIComponent(project)}/merge_requests/${mergeRequestIid}?render_html=true&include_rebase_in_progress=true`,
     signal,
     { cache: 'no-store' },
   );

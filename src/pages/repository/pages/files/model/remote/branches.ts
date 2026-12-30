@@ -1,18 +1,33 @@
 import { actionBound, observable } from '@xmob/core';
 import type { RepositoryBranch } from '@/shared/lib/repository-files/contracts';
 
-export type BranchFilter = 'all' | 'protected' | 'merged';
+export type BranchFilter = 'all' | 'protected' | 'merged' | 'active' | 'stale';
+
+// GitLab uses three calendar months. Clamp to the end of the shorter
+// month (e.g. May 31 -> February 28), instead of rolling into March.
+function activityCutoff(now: Date) {
+  const date = new Date(now);
+  const day = date.getUTCDate();
+  date.setUTCMonth(date.getUTCMonth() - 2, 0);
+  date.setUTCDate(Math.min(day, date.getUTCDate()));
+  return date.getTime();
+}
+
 export function matchingBranches(
   branches: readonly RepositoryBranch[],
   search: string,
   filter: BranchFilter = 'all',
+  now = new Date(),
 ) {
   const term = search.trim().toLowerCase();
-  return branches.filter(
-    (branch) =>
-      (filter === 'all' || branch[filter]) &&
-      branch.name.toLowerCase().includes(term),
-  );
+  const cutoff = activityCutoff(now);
+  return branches.filter((branch) => {
+    if (!branch.name.toLowerCase().includes(term)) return false;
+    if (filter !== 'active' && filter !== 'stale')
+      return filter === 'all' || branch[filter];
+    const time = Date.parse(branch.commit?.committed_date ?? '');
+    return filter === 'active' ? time >= cutoff : time < cutoff;
+  });
 }
 
 export function preferredBranchIndex(

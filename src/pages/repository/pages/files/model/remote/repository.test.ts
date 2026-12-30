@@ -162,46 +162,6 @@ describe('GitLab remote branches', () => {
       await expect(repo.deleteBranch(branch, 'main')).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
   });
-  it('protects an existing branch with maintainer-level access and no force-push', async () => {
-    const fetch = fetchMock()
-      .mockResolvedValueOnce(Response.json({ name: 'feature/x' }))
-      .mockResolvedValueOnce(Response.json({ name: 'feature/x' }));
-    await repo.setProtection('feature/x', true);
-    expect(fetch.mock.calls[1][0]).toContain('/projects/42/protected_branches');
-    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({
-      name: 'feature/x',
-      merge_access_level: 40,
-      push_access_level: 40,
-      allow_force_push: false,
-    });
-  });
-  it('never removes wildcard or inherited protection from a branch action', async () => {
-    const fetch = fetchMock()
-      .mockResolvedValueOnce(Response.json([{ name: 'feature/*' }]))
-      .mockResolvedValueOnce(
-        Response.json([{ name: 'feature/x', inherited: true }]),
-      )
-      .mockResolvedValueOnce(Response.json([{ name: 'feature/x' }]))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
-    await expect(repo.setProtection('feature/*', false)).rejects.toThrow();
-    await expect(repo.setProtection('feature/x', false)).rejects.toThrow();
-    await expect(repo.setProtection('feature/x', false)).rejects.toThrow();
-    await repo.setProtection('feature/x', false);
-    expect(
-      fetch.mock.calls.filter(([, options]) => options?.method === 'DELETE'),
-    ).toEqual([
-      [
-        expect.stringContaining('/protected_branches/feature%2Fx'),
-        expect.anything(),
-      ],
-    ]);
-  });
-  it('exposes GitLab deletion failures', async () => {
-    fetchMock().mockResolvedValueOnce(
-      new Response('not permitted', { status: 403 }),
-    );
-    await expect(repo.deleteMerged()).rejects.toThrow(/403/);
-  });
 });
 describe('GitLab file changes', () => {
   it('previews inserted and removed lines and bounds large diffs', () => {

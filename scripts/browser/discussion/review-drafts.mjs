@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 import { mockProxy } from '../mock-proxy.mjs';
-import { createFixture, filePath, host, iid, mrApiPath, projectId } from './fixture.mjs';
+import { createFixture, currentHead, filePath, host, iid, mrApiPath, projectId } from './fixture.mjs';
 
 const base = process.env.BASE ?? 'http://localhost:1420';
 const browser = await puppeteer.launch({
@@ -164,7 +164,7 @@ try {
   await count(2);
   assert.equal(drafts.get(2).position.position_type, 'text');
   assert.equal(drafts.get(2).position.new_line, 202);
-  assert.equal(drafts.get(2).position.head_sha, 'current-head');
+  assert.equal(drafts.get(2).position.head_sha, currentHead);
 
   const discussion = '.mr-overview-segments button::-p-text(Discussion)';
   await click(discussion);

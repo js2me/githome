@@ -15,9 +15,15 @@ export async function checkRemoteFiles({ page, check }) {
   await page.evaluate(() => {
     const send = window.fetch;
     window.remoteWrites = [];
+    window.mergedDeletes = [];
     window.requestWrites = [];
     window.fetch = async (input, options) => {
       const url = new URL(input.url ?? input, location.href);
+      const merged = { name: 'merged', merged: true, protected: false, default: false, commit: { id: 'b'.repeat(40) } };
+      if (url.pathname.endsWith('/projects/1') && options?.cache === 'no-store') {
+        const result = await send.call(window, input, options);
+        return Response.json({ ...await result.json(), permissions: { project_access: { access_level: 30 } } });
+      }
       if (/\/repository\/files\/[^/]+$/.test(url.pathname)) {
         return Response.json({ content: btoa('file content'), last_commit_id: 'last' });
       }
@@ -34,11 +40,10 @@ export async function checkRemoteFiles({ page, check }) {
       }
       if (url.pathname.endsWith('/repository/branches') && (!options?.method || options.method === 'GET')) {
         if (window.failBranchRead) return new Response('branches unavailable', { status: 403 });
-        if (window.bulkAccepted) window.bulkReads++;
         return Response.json([
-          { name: 'main', protected: true, default: true },
+          { name: 'main', protected: true, default: true, commit: { id: 'a'.repeat(40) } },
           { name: 'dev', commit: { id: 'before', committed_date: '2026-01-01' } },
-          ...(!window.bulkReads || window.bulkReads === 1 ? [{ name: 'merged', merged: true }] : []),
+          ...(!window.mergedDeletes.length ? [merged] : []),
           { name: 'feature/dev', commit: { committed_date: '2026-05-01' } },
           { name: 'feature/update-navigation' },
           { name: 'feature/' + 'app-'.repeat(30) + 'test', protected: false },
@@ -48,10 +53,10 @@ export async function checkRemoteFiles({ page, check }) {
         if (options?.method === 'DELETE') window.removedDev = true;
         return Response.json({ name: 'dev', commit: { id: 'after' } });
       }
-      if (url.pathname.endsWith('/repository/merged_branches') && options?.method === 'DELETE') {
-        window.bulkAccepted = true;
-        window.bulkReads = 0;
-        return new Response(null, { status: 202 });
+      if (url.pathname.endsWith('/repository/branches/merged')) {
+        if (options?.method !== 'DELETE') return Response.json(merged);
+        window.mergedDeletes.push(merged.name);
+        return new Response(null, { status: 204 });
       }
       if (url.pathname.endsWith('/projects/1/merge_requests') && options?.method === 'POST') {
         const request = JSON.parse(options.body);
@@ -295,12 +300,16 @@ export async function checkRemoteFiles({ page, check }) {
     await page.evaluate(() => !window.removedDev));
   await click(dialog + ' button::-p-text(Отмена)');
   await click(dialog + ' .repository-branches-foot button.gh-btn-danger');
+  await page.waitForSelector(dialog + ' [data-merged-review] li', { visible: true, timeout: 5000 });
+  check('Cleanup shows all merged candidates including those hidden by search',
+    await page.$$eval(dialog + ' [data-merged-review] li', rows =>
+      rows.length === 1 && rows[0].textContent.includes('merged') && rows[0].textContent.includes('bbbbbbbb')));
   const project = await page.$eval(dialog + ' header p span', node => node.textContent);
   await page.type(dialog + ' [name=confirm]', project);
   await click(dialog + ' button[type=submit]');
   await page.waitForSelector(dialog, { hidden: true, timeout: 5000 });
-  await page.waitForFunction(() => window.bulkReads >= 2, { timeout: 5000 });
-  check('GitLab asynchronous bulk deletion refreshes the branch list again after acceptance', true);
+  check('Cleanup deletes only the reviewed merged branch after a fresh check',
+    await page.evaluate(() => window.mergedDeletes.join() === 'merged'));
   await page.evaluate(() => { window.failBranchRead = true; });
   await click(manage);
   await page.waitForSelector(dialog + ' [role=alert]', { timeout: 15000 });

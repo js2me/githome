@@ -49,11 +49,14 @@ export const BranchSelect = () => {
             class="glass-input w-full rounded-lg py-2 ps-8 pe-2 text-sm"
             ref={(element) => bindElement(element, () => model.focusInput)}
             value={model.search}
-            placeholder={t('protection.search')}
+            placeholder="main, release/*"
             aria-label={t('protection.search')}
             onInput={(e) => model.filter(e.currentTarget.value)}
             onKeyDown={(e) => {
-              if (e.key === 'ArrowDown' || e.key === 'Enter') {
+              if (
+                !e.isComposing &&
+                (e.key === 'ArrowDown' || e.key === 'Enter')
+              ) {
                 e.preventDefault();
                 const first = e.currentTarget
                   .closest('[role=dialog]')
@@ -64,6 +67,7 @@ export const BranchSelect = () => {
             }}
           />
         </div>
+        <p class="gh-hint shrink-0 px-2 pb-2">{t('protection.patternHint')}</p>
         {model.branches.error ? (
           <button
             type="button"
@@ -74,6 +78,25 @@ export const BranchSelect = () => {
           </button>
         ) : model.branches.isLoading ? (
           <p class="p-2">{t('common.loading')}</p>
+        ) : model.search.includes('*') ? (
+          model.patternError ? (
+            <p class="gh-error p-2" role="alert">
+              {model.patternError}
+            </p>
+          ) : (
+            <button
+              type="button"
+              data-branch={model.search}
+              class="gh-btn gh-btn-quiet whitespace-normal! wrap-anywhere justify-start! h-auto! min-h-10"
+              onClick={() => model.chooseBranch(model.search)}
+            >
+              <Check className="shrink-0" aria-hidden="true" />
+              <span>
+                {t('protection.usePattern')} ·{' '}
+                <bdi class="font-mono">{model.search}</bdi>
+              </span>
+            </button>
+          )
         ) : !model.choices.length ? (
           <p class="p-2 text-fg-muted">{t('files.noBranchesFound')}</p>
         ) : (

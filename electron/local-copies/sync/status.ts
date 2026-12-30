@@ -39,7 +39,9 @@ export async function snapshot(entry: LocalCopyEntry): Promise<GitSnapshot> {
     ),
     git(root, [
       'for-each-ref',
-      '--format=%(refname:strip=2)%00%(objectname)%00%(committerdate:short) %(subject)',
+      // Do not include paths from other worktrees in the renderer or the
+      // newline-delimited output. Only the occupied flag is needed.
+      '--format=%(refname:strip=2)%00%(objectname)%00%(if)%(worktreepath)%(symref)%(then)1%(end)%00%(committerdate:short) %(subject)',
       'refs/heads/',
     ]),
     head
@@ -69,8 +71,11 @@ export async function snapshot(entry: LocalCopyEntry): Promise<GitSnapshot> {
     .split('\n')
     .filter(Boolean)
     .map((record) => {
-      const [name, sha, latest] = record.split('\0');
-      return { name, sha, latest, merged: name !== branch && mergedNames.has(name) };
+      const [name, sha, occupied, latest] = record.split('\0');
+      return {
+        name, sha, latest, merged: name !== branch && mergedNames.has(name),
+        ...(name !== branch && occupied && { inUse: true }),
+      };
     });
   let upstream: GitSnapshot['upstream'] = null;
   if (head && branch && checkout.tracking) {

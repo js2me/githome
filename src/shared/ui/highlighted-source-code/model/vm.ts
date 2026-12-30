@@ -22,6 +22,7 @@ export interface HighlightedSourceCodePayload {
   lineAnnotations?: ReadonlyMap<number, JSX.Element>;
   renderCodeOverlay?: (line: number, text: string) => JSX.Element;
   renderLineActions?: (line: number, text: string) => JSX.Element;
+  onSelectLine?: (line: number, extend: boolean) => void;
   review?: SourceCodeReview;
   linkedRange?: {
     start: number;

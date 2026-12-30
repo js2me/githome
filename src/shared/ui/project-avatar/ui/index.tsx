@@ -14,6 +14,7 @@ export const ProjectAvatar = (props: {
         <GitlabAvatar
           className={props.className}
           avatarUrl={props.avatarUrl}
+          resource={{ kind: 'projects', id: props.id }}
           name={props.name}
           connection={props.connection}
         />

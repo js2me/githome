@@ -23,6 +23,14 @@ import {
   repositoryAccess,
   type Snapshot,
 } from './repository';
+import { snapshotPointer } from './safety/lfs';
+import { replaceLfs, verifyLfs } from './safety/lfs-update';
+import { type MergedReview, removeMerged, reviewMerged } from './safety/merged';
+import {
+  applyProtection,
+  type ProtectionReview,
+  reviewProtection,
+} from './safety/protection';
 import { fileQueues } from './session';
 
 export type RemoteMode =
@@ -76,6 +84,9 @@ export class RepositoryOperations {
   @observableRef accessor browser: BranchBrowser | undefined;
   @observableRef accessor target: RepositoryBranch | undefined;
   @observableRef accessor snapshot: Snapshot | undefined;
+  @observableRef accessor protection: ProtectionReview | undefined;
+  @observableRef accessor merged: MergedReview | undefined;
+  @observable accessor removed = 0;
   @observableRef accessor staged: StagedText | undefined;
   @observableRef accessor comparison: FileComparison | undefined;
   @observableRef accessor blame: Attribution[] | undefined;
@@ -93,7 +104,9 @@ export class RepositoryOperations {
     return Boolean(this.queues.get(this.queueKey(branch))?.actions.length);
   }
   get hasQueuedBranches() {
-    return this.files.branchOptions.some((item) => this.hasChanges(item.name));
+    return (
+      this.merged?.branches.some((item) => this.hasChanges(item.name)) ?? false
+    );
   }
   private page = 0;
   private controller?: AbortController;
@@ -184,6 +197,9 @@ export class RepositoryOperations {
     this.writing = false;
     this.error = undefined;
     this.snapshot = undefined;
+    this.merged = undefined;
+    this.removed = 0;
+    this.protection = undefined;
     this.staged = undefined;
     this.comparison = undefined;
     this.blame = undefined;
@@ -248,6 +264,10 @@ export class RepositoryOperations {
     const path = this.files.selectedFilePath;
     const ref = this.files.ref;
     if (mode === 'branches') void this.files.branchesQuery.refetch();
+    if (mode === 'protect' || mode === 'unprotect' || mode === 'removeMerged') {
+      void this.reviewBranches(mode, target);
+      return;
+    }
     if (!ref) return;
     if (mode === 'history') void this.loadMore();
     else if (mode === 'archive' || (mode === 'download' && path)) {
@@ -276,6 +296,23 @@ export class RepositoryOperations {
         api.signal.throwIfAborted();
         if (!data.last_commit_id)
           throw new LocalizedError('files.couldNotLoadTheFileContents');
+        const pointer = snapshotPointer(data);
+        const shown = this.files.lfsFile;
+        if (
+          shown &&
+          (shown.oid !== pointer?.oid || shown.size !== pointer.size)
+        )
+          throw new LocalizedError('files.lfsChanged');
+        if (pointer) {
+          if (mode === 'edit' || mode === 'move')
+            throw new LocalizedError('files.lfsLocal');
+          if (mode === 'replace') {
+            if (this.queue?.actions.length)
+              throw new LocalizedError('files.lfsQueue');
+            await verifyLfs(api, path, data);
+            api.signal.throwIfAborted();
+          }
+        }
         if (mode === 'edit' && decodeContent(data.content) === null)
           throw new LocalizedError('files.binary');
         runInAction(() => {
@@ -384,6 +421,27 @@ export class RepositoryOperations {
       if (!queue) throw new LocalizedError('common.couldNotCompleteTheAction');
       return queue.submit(api, data);
     }
+    if (mode === 'replace' && this.snapshot && snapshotPointer(this.snapshot)) {
+      if (this.queue?.actions.length)
+        throw new LocalizedError('files.lfsQueue');
+      if (!branchRef || !selectedFilePath)
+        throw new LocalizedError('files.lfsChanged');
+      const saved = await replaceLfs(
+        api,
+        selectedFilePath,
+        branchRef,
+        this.snapshot,
+        data,
+      );
+      if (saved) return saved;
+      api.signal.throwIfAborted();
+      refreshRepository(api.connection, api.projectId);
+      runInAction(() => {
+        this.snapshot = undefined;
+        this.dirty = false;
+      });
+      throw new LocalizedError('files.lfsVerify');
+    }
     const edits = await readEdits(
       mode,
       data,
@@ -396,19 +454,66 @@ export class RepositoryOperations {
     immediate.add(edits, data);
     return immediate.submit(api, data);
   }
-  private get currentBranchMerged() {
-    return this.files.branchOptions.some(
-      (item) =>
-        item.name === this.files.branchRef && item.merged && !item.protected,
-    );
+  private reviewBranches(
+    mode: 'protect' | 'unprotect' | 'removeMerged',
+    target?: RepositoryBranch,
+  ) {
+    return this.run(async (api) => {
+      if (mode === 'removeMerged') {
+        const review = await reviewMerged(
+          api,
+          this.files.projectPath,
+          this.files.defaultBranch,
+        );
+        api.signal.throwIfAborted();
+        runInAction(() => {
+          this.merged = review;
+        });
+      } else if (target) {
+        const review = await reviewProtection(api, target, mode === 'protect');
+        api.signal.throwIfAborted();
+        runInAction(() => {
+          this.protection = review;
+        });
+      }
+    });
+  }
+  private async protectBranch(api: RemoteRepository) {
+    const change = this.protection?.change;
+    if (!this.target || !change) throw new LocalizedError('protection.changed');
+    try {
+      if (!(await applyProtection(api, this.target, change)))
+        throw new LocalizedError('protection.verifyFailed');
+    } catch (error) {
+      runInAction(() => {
+        this.protection = undefined;
+      });
+      refreshRepository(api.connection, api.projectId);
+      throw error;
+    }
   }
   private async removeBranch(api: RemoteRepository, allMerged: boolean) {
     const { branchRef, defaultBranch } = this.files;
     if (allMerged) {
-      if (this.hasQueuedBranches)
-        throw new LocalizedError('files.queuedWarning');
-      await api.deleteMerged();
-      return this.currentBranchMerged ? defaultBranch : branchRef;
+      if (!this.merged) throw new LocalizedError('files.cleanupChanged');
+      try {
+        return await removeMerged(
+          api,
+          this.merged,
+          branchRef,
+          (name) => this.hasChanges(name),
+          (count) =>
+            runInAction(() => {
+              this.removed = count;
+            }),
+        );
+      } catch (error) {
+        runInAction(() => {
+          this.merged = undefined;
+        });
+        refreshRepository(api.connection, api.projectId);
+        throw error;
+      }
     }
     const target = this.target;
     if (!target) throw new LocalizedError('files.couldNotLoadBranches');
@@ -416,30 +521,6 @@ export class RepositoryOperations {
       throw new LocalizedError('files.queuedWarning');
     await api.deleteBranch(target, defaultBranch);
     return target.name === branchRef ? defaultBranch : branchRef;
-  }
-  // GitLab accepts bulk deletion asynchronously. Refresh only this project's
-  // active branch list until the merged branches disappear.
-  private refreshMerged(
-    source: NonNullable<FilesPageVM['source']>,
-    attempt = 0,
-  ) {
-    if (attempt >= 5) return;
-    setTimeout(
-      async () => {
-        const active = () =>
-          !this.files.unmountSignal.aborted && this.files.source === source;
-        if (!active()) return;
-        const pending = () =>
-          this.files.branchOptions.some(
-            (item) => item.merged && !item.protected && !item.default,
-          );
-        if (!pending()) return;
-        if (!this.files.branchesQuery.isFetching)
-          await this.files.branchesQuery.refetch();
-        if (active() && pending()) this.refreshMerged(source, attempt + 1);
-      },
-      1000 * 2 ** attempt,
-    );
   }
   private checkAccess(mode: RemoteMode) {
     const protection = mode === 'protect' || mode === 'unprotect';
@@ -466,7 +547,7 @@ export class RepositoryOperations {
           .name;
       } else if (mode === 'protect' || mode === 'unprotect') {
         if (!this.target || field('confirm') !== this.target.name) return;
-        await api.setProtection(this.target.name, mode === 'protect');
+        await this.protectBranch(api);
       } else if (mode === 'removeBranch' || mode === 'removeMerged') {
         const name =
           mode === 'removeMerged' ? this.files.projectPath : this.target?.name;
@@ -477,7 +558,6 @@ export class RepositoryOperations {
       } else return;
       refreshRepository(api.connection, api.projectId);
       api.signal.throwIfAborted();
-      if (mode === 'removeMerged') this.refreshMerged(source);
       runInAction(() => {
         this.reset();
         if (nextBranch && (nextBranch !== branchRef || mode === 'newBranch'))

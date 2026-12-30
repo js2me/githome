@@ -3,6 +3,7 @@ import { t } from '@/shared/lib/i18n';
 import { SuggestionActions } from '@/shared/ui/review-suggestion-link/model/context';
 import { StatusMessage } from '@/shared/ui/status-message/ui';
 import { MergeRequestDetailVM } from '../../model/merge-request-detail';
+import { PushComparisonDialog } from './changes/push-comparison-dialog';
 import { ReviewDraftDialog } from './draft-review/dialog';
 import { MrOverviewWorkspace } from './overview/workspace/mr-overview-workspace';
 import { SuggestionDialog } from './suggestions/dialog';
@@ -14,6 +15,7 @@ export const MergeRequestDetail = withViewModel(
       <>
         <SuggestionActions.Provider value={model.suggestions.noteAction}>
           <MrOverviewWorkspace />
+          <PushComparisonDialog />
         </SuggestionActions.Provider>
         {model.suggestions.openedFor !== undefined && <SuggestionDialog />}
         {draftReview.opened && <ReviewDraftDialog />}

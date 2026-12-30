@@ -180,7 +180,8 @@ export function LocalBranches() {
                 <button
                   type="button"
                   class="gh-btn gh-btn-sm"
-                  disabled={disabled()}
+                  disabled={disabled() || b.inUse}
+                  title={b.inUse ? t('sync.occupied') : undefined}
                   onClick={() => review('switch')}
                 >
                   {t('sync.go')}

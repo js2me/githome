@@ -93,12 +93,9 @@ export const handleGitlabProxyRequest = (
 
   try {
     const target = new URL(`${protocol}://${proxyHost}${proxyPath}`);
-    const token = getPrivateToken(req);
-    const isUploadPath = target.pathname.startsWith("/uploads/");
-
-    if (token && !target.searchParams.has("private_token") && !isUploadPath) {
-      target.searchParams.set("private_token", token);
-    }
+    // GitLab prioritizes private_token in the query over the account header.
+    // Keep credentials out of upstream URLs and logs, including legacy links.
+    if (target.searchParams.has("private_token")) target.searchParams.delete("private_token");
 
     proxyGitlabRequest(req, res, target);
   } catch (error) {

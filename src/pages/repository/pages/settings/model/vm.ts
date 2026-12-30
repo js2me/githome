@@ -12,27 +12,47 @@ import type {
 import { getMembers } from '@/shared/api/gitlab/endpoints/members/members';
 import { getProject } from '@/shared/api/gitlab/endpoints/projects/get-project';
 import {
+  listPushKeys,
+  type ProtectionFeatures,
+  type PushKey,
+  protectionFeatures,
+} from '@/shared/api/gitlab/endpoints/protection/options';
+import {
   type Access,
-  checkBranch,
-  createRule,
-  deleteRule,
+  listRuleBranches,
   listRules,
   type Rule,
   type Scope,
-  updateRule,
 } from '@/shared/api/gitlab/endpoints/protection/rules';
-import { createProjectBranchSuggestionsQuery } from '@/shared/api/gitlab/queries/repository';
-import { t } from '@/shared/lib/i18n';
-import { VM } from '@/shared/lib/view-models/vm';
-import type { RepositoryPageVM } from '../../../model/vm';
+import {
+  createProjectBranchSuggestionsQuery,
+  refreshRepository,
+} from '@/shared/api/gitlab/queries/repository';
+import {
+  type PatternReview,
+  reviewPattern,
+  validPattern,
+} from '@/shared/lib/gitlab/protection/patterns';
 import {
   accessKey,
   availableBranches,
   type Field,
-  ruleBody,
   samePermissions,
   toggle,
-} from './rules';
+  validUnprotect,
+} from '@/shared/lib/gitlab/protection/rules';
+import { t } from '@/shared/lib/i18n';
+import { VM } from '@/shared/lib/view-models/vm';
+import type { RepositoryPageVM } from '../../../model/vm';
+import {
+  canManage,
+  canUnprotect,
+  editableFeatures,
+  emptyRule,
+} from './authorization';
+import { ChangedImpact, type Modification, verified, writeRule } from './write';
+
+export type AccessTab = 'members' | 'roles' | 'keys';
 
 export class SettingsVM extends VM<{ scope: Scope }, RepositoryPageVM> {
   @observableRef accessor project: GitLabProjectDC | undefined;
@@ -40,10 +60,13 @@ export class SettingsVM extends VM<{ scope: Scope }, RepositoryPageVM> {
   @observableRef accessor users: GitLabUserDC[] = [];
   @observableRef accessor draft: Rule | undefined;
   @observableRef accessor original: Rule | undefined;
+  @observableRef accessor pending: Modification | undefined;
+  @observableRef accessor features: ProtectionFeatures = {};
+  @observableRef accessor keys: PushKey[] | undefined;
   @observable accessor busy = false;
   @observable accessor error = '';
   @observable accessor picker: Field | 'branch' | null = null;
-  @observable accessor showRoles = false;
+  @observable accessor tab: AccessTab = 'members';
   @observable accessor search = '';
   @observable accessor ruleQuery = '';
   @observable accessor source = '';
@@ -65,20 +88,36 @@ export class SettingsVM extends VM<{ scope: Scope }, RepositoryPageVM> {
   @actionBound closePicker() {
     this.picker = null;
     this.search = '';
-    this.showRoles = false;
+    this.tab = 'members';
   }
   @actionBound togglePicker(field: Field | 'branch') {
     const open = this.picker !== field;
     this.closePicker();
-    if (open) this.picker = field;
+    if (open) {
+      this.picker = field;
+      if (!this.features.members) this.tab = 'roles';
+    }
   }
-  @actionBound setRoles(show: boolean) {
-    this.showRoles = show;
+  @actionBound setTab(tab: AccessTab) {
+    this.search = '';
+    this.tab = tab;
   }
   focusInput = (input: HTMLInputElement | null) =>
     input?.focus({ preventScroll: true });
+  @computed get patternError() {
+    if (!this.search.includes('*')) return undefined;
+    if (!validPattern(this.search)) return t('protection.badPattern');
+    if (this.rules.some((r) => r.name === this.search))
+      return t('protection.duplicate');
+    return undefined;
+  }
   @actionBound chooseBranch(name: string) {
-    if (!this.choices.includes(name)) return;
+    if (
+      name.includes('*')
+        ? name !== this.search || this.patternError
+        : !this.choices.includes(name)
+    )
+      return;
     this.change({ name });
     this.closePicker();
   }
@@ -87,18 +126,22 @@ export class SettingsVM extends VM<{ scope: Scope }, RepositoryPageVM> {
     abortSignal: this.unmountSignal,
     queryOptions: { staleTime: 0, retry: false },
     params: () =>
-      this.draft && !this.original
+      this.draft && (!this.original || this.draft.name.includes('*'))
         ? { projectId: this.payload.scope.projectId, search: '' }
         : false,
   });
+  @computed get preview(): PatternReview | undefined {
+    const name = this.draft?.name;
+    if (!name) return undefined;
+    if (name.includes('*') && (this.branches.error || !this.branches.data))
+      return undefined;
+    return reviewPattern(name, this.rules, this.branches.data ?? []);
+  }
   @computed get canEdit() {
-    const permissions = this.project?.permissions;
-    return (
-      Math.max(
-        permissions?.project_access?.access_level ?? 0,
-        permissions?.group_access?.access_level ?? 0,
-      ) >= 40
-    );
+    return canManage(this.project);
+  }
+  @computed get showUnprotect() {
+    return this.rules.some((r) => Array.isArray(r.unprotect_access_levels));
   }
   @computed get choices() {
     return availableBranches(
@@ -129,10 +172,24 @@ export class SettingsVM extends VM<{ scope: Scope }, RepositoryPageVM> {
         `#${a.group_id}`
       );
     }
+    if (a.deploy_key_id) {
+      const key = this.keys?.find((key) => key.id === a.deploy_key_id);
+      const title = key?.title || a.access_level_description;
+      return [t('protection.key'), title, `#${a.deploy_key_id}`]
+        .filter(Boolean)
+        .join(' · ');
+    }
+    if (a.member_role_id)
+      return (
+        a.member_role_name ||
+        a.access_level_description ||
+        t('protection.customRole', { id: a.member_role_id })
+      );
     if (accessKey(a) === 'role-0') return t('protection.none');
     if (accessKey(a) === 'role-40') return `${t('team.maintainer')}+`;
     if (accessKey(a) === 'role-30') return `${t('team.developer')}+`;
-    return a.access_level_description ?? accessKey(a);
+    if (accessKey(a) === 'role-60') return t('protection.admin');
+    return a.access_level_description || t('protection.hidden');
   };
 
   protected override willMount() {
@@ -161,10 +218,17 @@ export class SettingsVM extends VM<{ scope: Scope }, RepositoryPageVM> {
   private async fetchSettings() {
     const scope = this.payload.scope;
     const [project, rules] = await Promise.all([
-      getProject(scope.connection, scope.projectId, this.unmountSignal),
+      getProject(
+        scope.connection,
+        scope.projectId,
+        this.unmountSignal,
+        'no-store',
+      ),
       listRules(scope, this.unmountSignal),
     ]);
     this.unmountSignal.throwIfAborted();
+    if (project.id !== scope.projectId)
+      throw new Error(t('protection.changed'));
     runInAction(() => {
       this.project = project;
       this.rules = rules;
@@ -177,31 +241,52 @@ export class SettingsVM extends VM<{ scope: Scope }, RepositoryPageVM> {
     });
   }
   @actionBound edit(rule?: Rule) {
-    if (!this.canEdit || rule?.inherited) return;
+    const project = this.project;
+    if (
+      !project ||
+      !this.canEdit ||
+      rule?.inherited ||
+      this.pending ||
+      this.draft
+    )
+      return;
     return this.request(async () => {
-      const { connection, projectId } = this.payload.scope;
-      const members = await getMembers(
-        connection,
-        { projectId },
-        false,
-        this.unmountSignal,
-      );
-      this.unmountSignal.throwIfAborted();
+      const scope = this.payload.scope;
+      const signal = this.unmountSignal;
+      if (
+        rule &&
+        !(await canUnprotect(
+          scope,
+          project,
+          rule.unprotect_access_levels,
+          signal,
+        ))
+      )
+        throw new Error(t('protection.lockout'));
+      const [members, license, keys] = await Promise.all([
+        getMembers(
+          scope.connection,
+          { projectId: scope.projectId },
+          false,
+          signal,
+        ),
+        protectionFeatures(scope, project.path_with_namespace, signal),
+        listPushKeys(scope, signal).catch(() => undefined),
+      ]);
+      signal.throwIfAborted();
       runInAction(() => {
         this.users = members.filter((m) => m.access_level >= 30);
+        this.keys = keys;
+        this.features = editableFeatures(license, this.rules, rule);
         this.closePicker();
         this.original = rule;
-        this.draft = rule ?? {
-          name: '',
-          merge_access_levels: [{ access_level: 0 }],
-          push_access_levels: [{ access_level: 0 }],
-          allow_force_push: false,
-        };
+        this.draft = rule ?? emptyRule(this.features);
       });
     });
   }
   @actionBound cancel() {
     this.closePicker();
+    this.pending = undefined;
     this.draft = undefined;
     this.original = undefined;
     this.error = '';
@@ -210,69 +295,125 @@ export class SettingsVM extends VM<{ scope: Scope }, RepositoryPageVM> {
     this.search = search;
   }
   @actionBound change(values: Partial<Rule>) {
-    if (this.draft) this.draft = { ...this.draft, ...values };
+    if (this.draft && !this.busy && !this.pending) {
+      this.draft = { ...this.draft, ...values };
+      this.error = '';
+    }
   }
   @actionBound toggle(field: Field, level: Access) {
-    if (this.draft) this.change({ [field]: toggle(this.draft[field], level) });
+    const levels = this.draft?.[field];
+    if (
+      !levels ||
+      (field === 'unprotect_access_levels' && !this.features.unprotect)
+    )
+      return;
+    if (
+      level.deploy_key_id &&
+      (field !== 'push_access_levels' ||
+        !this.keys?.some((key) => key.id === level.deploy_key_id))
+    )
+      return;
+    if (!this.features.members && (level.user_id || level.group_id)) return;
+    this.change({
+      [field]: toggle(levels, level, field === 'unprotect_access_levels'),
+    });
+  }
+  @computed get missingUnprotect() {
+    return !!this.draft && !validUnprotect(this.draft, this.original);
   }
   @computed get valid() {
-    if (!this.draft || this.busy) return false;
+    if (!this.draft || this.busy || this.missingUnprotect || !this.canEdit)
+      return false;
+    if (
+      !this.preview ||
+      (this.draft.name.includes('*') && this.branches.isFetching)
+    )
+      return false;
     if (this.original) return !samePermissions(this.original, this.draft);
     return (
       !this.branches.error &&
-      (this.branches.data ?? []).some((b) => b.name === this.draft?.name) &&
+      (validPattern(this.draft.name) ||
+        (this.branches.data ?? []).some((b) => b.name === this.draft?.name)) &&
       !this.rules.some((r) => r.name === this.draft?.name)
     );
   }
   @actionBound save() {
-    const { draft, original } = this;
-    if (!draft || !this.valid) return;
-    return this.modify(original, draft);
+    const { draft, original, preview } = this;
+    if (!draft || !preview || !this.valid || this.pending) return;
+    this.closePicker();
+    this.pending = { original, draft, review: preview };
   }
   @actionBound remove(rule: Rule) {
-    if (window.confirm(t('protection.confirm', { name: rule.name })))
-      return this.modify(rule);
-  }
-  private modify(original?: Rule, draft?: Rule) {
-    if (!this.canEdit || original?.inherited) return;
+    if (
+      this.busy ||
+      !this.canEdit ||
+      rule.inherited ||
+      this.pending ||
+      this.draft
+    )
+      return;
+    if (!rule.name.includes('*')) {
+      this.pending = {
+        original: rule,
+        review: reviewPattern(rule.name, this.rules, []),
+      };
+      return;
+    }
     return this.request(async () => {
-      const scope = this.payload.scope,
-        signal = this.unmountSignal;
-      if (original) {
-        const latest = (await listRules(scope, signal)).find(
-          (r) => r.name === original.name,
-        );
-        if (!latest || latest.inherited || !samePermissions(latest, original))
-          throw new Error(t('protection.changed'));
-        if (draft)
-          await updateRule(
-            scope,
-            original.name,
-            ruleBody(draft, latest),
-            signal,
-          );
-        else await deleteRule(scope, original.name, signal);
-      } else if (draft) {
-        const branch = await checkBranch(scope, draft.name, signal);
-        if (branch.name !== draft.name)
-          throw new Error(t('protection.changed'));
-        await createRule(scope, ruleBody(draft), signal);
-      }
+      const branches = await listRuleBranches(
+        this.payload.scope,
+        this.unmountSignal,
+      );
+      this.unmountSignal.throwIfAborted();
+      runInAction(() => {
+        this.pending = {
+          original: rule,
+          review: reviewPattern(rule.name, this.rules, branches),
+        };
+      });
+    });
+  }
+  @actionBound dismiss() {
+    this.pending = undefined;
+  }
+  @actionBound confirm() {
+    const change = this.pending;
+    this.dismiss();
+    if (!change || !this.canEdit || this.busy || change.original?.inherited)
+      return;
+    if (change.draft && (change.draft !== this.draft || !this.valid)) return;
+    return this.request(async () => {
+      await writeRule(
+        this.payload.scope,
+        change,
+        this.keys,
+        this.unmountSignal,
+      ).catch(async (error) => {
+        this.unmountSignal.throwIfAborted();
+        if (error instanceof ChangedImpact) {
+          runInAction(() => {
+            this.rules = error.rules;
+          });
+          if (change.draft?.name.includes('*')) await this.branches.refetch();
+        }
+        throw error;
+      });
+      this.unmountSignal.throwIfAborted();
+      const { connection, projectId } = this.payload.scope;
+      refreshRepository(connection, projectId);
       this.cancel();
       runInAction(() => {
-        if (!original) {
+        if (!change.original) {
           this.ruleQuery = '';
           this.source = '';
         }
         this.rules = [];
         this.project = undefined;
       });
-      const rules = await this.fetchSettings();
-      if (
-        draft &&
-        !rules.some((r) => r.name === draft.name && samePermissions(r, draft))
-      )
-        throw new Error(t('protection.mismatch'));
+      const rules = await this.fetchSettings().catch(() => {
+        throw new Error(t('protection.verifyFailed'));
+      });
+      if (!verified(rules, change)) throw new Error(t('protection.mismatch'));
     });
   }
 }

@@ -32,11 +32,13 @@ export class FileGitDiffComments {
   private async post(send: () => Promise<boolean>) {
     const { parent, change } = this.file;
     const { autoReviewEnabled, fileReview } = parent.payload;
+    const reviewMode = fileReview?.store.syncSignal;
     const posted = await send();
     if (
       posted &&
       autoReviewEnabled &&
       fileReview &&
+      fileReview.store.syncSignal === reviewMode &&
       !parent.unmountSignal.aborted
     )
       fileReview.store.setReviewed(

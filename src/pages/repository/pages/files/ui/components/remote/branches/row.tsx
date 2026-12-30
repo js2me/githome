@@ -17,6 +17,7 @@ import {
 import { canDelete } from '../../../../model/remote/repository';
 import { FilesPageVM } from '../../../../model/vm';
 
+import { BranchActivity } from '../activity/branch-activity';
 export const BranchRow = (props: { branch: RepositoryBranch }) => {
   const model = useViewModel(FilesPageVM);
   const ops = model.operations;
@@ -30,7 +31,7 @@ export const BranchRow = (props: { branch: RepositoryBranch }) => {
       data-active={current()}
       data-expanded={expanded()}
     >
-      <div class="flex min-w-0 items-center gap-2">
+      <div class="repository-branch-main flex min-w-0 items-center gap-2">
         <button
           type="button"
           class="repository-branch-name"
@@ -95,6 +96,7 @@ export const BranchRow = (props: { branch: RepositoryBranch }) => {
             )}
           </Show>
         </button>
+        <BranchActivity name={branch.name} />
         <button
           type="button"
           class="gh-btn gh-btn-quiet gh-btn-icon repository-branch-compare"
@@ -142,7 +144,11 @@ export const BranchRow = (props: { branch: RepositoryBranch }) => {
               {t('files.newBranch')}
             </button>
           </Show>
-          <Show when={ops.canCreateRequest}>
+          <Show
+            when={
+              ops.canCreateRequest && !model.activity.requests.has(branch.name)
+            }
+          >
             <button
               type="button"
               class="gh-btn gh-btn-sm"

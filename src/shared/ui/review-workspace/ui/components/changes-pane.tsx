@@ -3,6 +3,7 @@ import { t } from '@/shared/lib/i18n';
 import { Magnifier } from '@/shared/lib/solid/icons';
 import { DiffSearchContext } from '@/shared/ui/git-diff/ui/components/diff-search/diff-search-context';
 export function ReviewChangesPane(props: {
+  actions?: JSX.Element;
   count: number | null;
   loading: boolean;
   content: JSX.Element;
@@ -27,6 +28,7 @@ export function ReviewChangesPane(props: {
         >
           <Magnifier className="size-4 shrink-0" aria-hidden="true" />
         </button>
+        {props.actions}
       </div>
       {props.content}
     </section>

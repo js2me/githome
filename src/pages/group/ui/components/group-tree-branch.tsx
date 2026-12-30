@@ -5,6 +5,7 @@ import { ResourceState } from '@/features/resource-management/ui/components/reso
 import { visibleProject } from '@/shared/lib/gitlab/projects/visibility';
 import { t } from '@/shared/lib/i18n';
 import { ChevronRight, Folder, FolderOpen } from '@/shared/lib/solid/icons';
+import { GroupAvatar } from '@/shared/ui/group-avatar/ui';
 import { Link } from '@/shared/ui/route-link/ui';
 import { GroupBranchVM } from '../../model/group-branch';
 import { GroupTree } from './group-tree';
@@ -43,11 +44,16 @@ export const GroupTreeBranch = withPropsViewModel(
               })}
               title={model.payload.group.full_path}
             >
-              <Dynamic
-                component={model.expanded ? FolderOpen : Folder}
-                className="size-4.5 shrink-0 text-fg-muted"
-                aria-hidden="true"
-              />
+              <GroupAvatar
+                group={model.payload.group}
+                className="size-4.5 shrink-0 rounded object-cover"
+              >
+                <Dynamic
+                  component={model.expanded ? FolderOpen : Folder}
+                  className="size-4.5 shrink-0 text-fg-muted"
+                  aria-hidden="true"
+                />
+              </GroupAvatar>
               <span class="truncate">{model.payload.group.name}</span>
               <ResourceState resource={model.payload.group} />
             </Link>

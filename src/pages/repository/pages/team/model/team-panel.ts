@@ -8,8 +8,15 @@ import {
 import { normalizeGitlabBaseUrl } from '@/shared/api/gitlab/client';
 import type { RequestTarget } from '@/shared/api/gitlab/endpoints/members/access-requests';
 import type { AccessRequest } from '@/shared/api/gitlab/endpoints/members/contracts';
+import {
+  type Link,
+  readSharing,
+  type Sharing,
+} from '@/shared/api/gitlab/endpoints/members/sharing/groups';
+import { candidate } from '@/shared/api/gitlab/endpoints/members/sharing/target';
 import { getLocale, type MessageKey } from '@/shared/lib/i18n';
 import { VM } from '@/shared/lib/view-models/vm';
+import type { SharingAction } from '../sharing/model/vm';
 import type { MemberDialogAction } from './member-dialog';
 import {
   entryAccess,
@@ -20,12 +27,20 @@ import {
 } from './team';
 import { loadTeam, type TeamData } from './team-data';
 
-const filters = ['all', 'direct', 'indirect', 'invitation', 'request'] as const;
+const filters = [
+  'all',
+  'direct',
+  'indirect',
+  'groups',
+  'invitation',
+  'request',
+] as const;
 type Filter = (typeof filters)[number];
 export const filterLabel: Record<Filter, MessageKey> = {
   all: 'team.members',
   direct: 'team.direct',
   indirect: 'team.indirect',
+  groups: 'home.groups',
   invitation: 'team.invitations',
   request: 'team.accessRequests',
 };
@@ -42,8 +57,17 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
     | { target: RequestTarget; request: AccessRequest; approve: boolean }
     | undefined;
   @observable accessor message: MessageKey | undefined;
+  @observableRef accessor sharing: Sharing | undefined;
+  @observableRef accessor operation: SharingAction | undefined;
+  @observable accessor sharingError = false;
+  private sharingRead?: AbortController;
 
   protected override willMount() {
+    this.unmountSignal.addEventListener(
+      'abort',
+      () => this.sharingRead?.abort(),
+      { once: true },
+    );
     void this.reload();
   }
 
@@ -57,6 +81,7 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
         this.data = data;
         if (!this.filters.includes(this.filter)) this.setFilter('all');
         this.loading = false;
+        if (this.filter === 'groups') void this.loadSharing();
       });
   }
 
@@ -76,7 +101,7 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
   }
 
   @computed get list(): TeamEntry[] {
-    if (this.filter === 'request') return [];
+    if (this.filter === 'request' || this.filter === 'groups') return [];
     if (this.filter === 'invitation')
       return (this.data?.invitations.data ?? []).map((invitation) => ({
         kind: 'invitation',
@@ -140,6 +165,7 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
 
   @computed get error() {
     const { data, filter } = this;
+    if (filter === 'groups') return undefined;
     if (filter === 'request') return data?.requests?.error;
     const errors =
       filter === 'invitation'
@@ -163,9 +189,71 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
   }
 
   @actionBound setFilter(filter: Filter) {
+    this.sharingRead?.abort();
     this.filter = filter;
     this.query = '';
     this.role = '';
+    if (filter === 'groups' && !this.loading) void this.loadSharing();
+  }
+
+  @actionBound async loadSharing() {
+    this.sharingRead?.abort();
+    this.sharingRead = new AbortController();
+    const { signal } = this.sharingRead;
+    this.sharing = undefined;
+    this.sharingError = false;
+    const { scope } = this.payload;
+    try {
+      const result = await readSharing(scope.connection, scope, signal);
+      if (!signal.aborted)
+        runInAction(() => {
+          this.sharing = result;
+        });
+    } catch {
+      if (!signal.aborted)
+        runInAction(() => {
+          this.sharingError = true;
+        });
+    }
+  }
+  @computed get visibleGroups() {
+    const locale = getLocale();
+    const term = this.query.trim().toLocaleLowerCase(locale);
+    return (this.sharing?.links ?? [])
+      .filter(
+        (group) =>
+          !term ||
+          [group.path, group.name, String(group.id)].some((value) =>
+            value.toLocaleLowerCase(locale).includes(term),
+          ),
+      )
+      .sort((a, b) => a.path.localeCompare(b.path, locale));
+  }
+  @actionBound share(group?: Link) {
+    const { sharing } = this;
+    if (
+      this.loading ||
+      sharing?.access !== 50 ||
+      (group && !sharing.links.includes(group))
+    )
+      return;
+    this.message = undefined;
+    this.operation = group
+      ? { type: 'revoke', sharing, group }
+      : { type: 'grant', sharing };
+  }
+  @actionBound importTeam() {
+    const project = this.data?.project?.data;
+    if (
+      !project ||
+      this.access < 40 ||
+      this.loading ||
+      !('projectId' in this.payload.scope) ||
+      project.id !== this.payload.scope.projectId
+    )
+      return;
+    this.message = undefined;
+    this.operation = { type: 'import', project: candidate(project) };
   }
 
   @actionBound setQuery(query: string) {
@@ -187,13 +275,16 @@ export class TeamPanelVM extends VM<{ scope: TeamScope }> {
     this.review = { target: inbox.target, request, approve };
   }
   @actionBound closeDialog() {
+    this.operation = undefined;
     this.dialogAction = undefined;
     this.review = undefined;
   }
 
-  @actionBound saved(message: MessageKey) {
+  @actionBound saved(message?: MessageKey) {
     this.closeDialog();
     this.message = message;
+    if (message === 'teamLinks.granted' || message === 'teamLinks.revoked')
+      this.query = '';
     if (message === 'team.invitationSent') this.setFilter('invitation');
     else if (
       message === 'team.memberAdded' ||

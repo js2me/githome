@@ -7,6 +7,10 @@ import type {
   GitLabProjectDC,
 } from '@/shared/api/gitlab/data-contracts';
 import { getMergeRequestDiffStats } from '@/shared/api/gitlab/endpoints/merge-requests/get-merge-request-diff-stats';
+import {
+  comparePushes,
+  type PushComparison,
+} from '@/shared/api/gitlab/endpoints/merge-requests/versions/compare-pushes';
 import { gitlabApi } from '@/shared/api/gitlab/index';
 import {
   defineGitlabApiQuery,
@@ -72,6 +76,7 @@ export const createMergeRequestChangesQuery = defineGitlabApiQuery<
     revision: string;
     version: GitLabMergeRequestVersionDC | null;
     detail: GitLabMergeRequestDC | null;
+    comparison?: PushComparison;
   }
 >({
   queryOptions: { retry: 1 },
@@ -84,8 +89,18 @@ export const createMergeRequestChangesQuery = defineGitlabApiQuery<
     revision,
     version,
     detail,
+    comparison,
     signal,
   }) => {
+    if (comparison) {
+      const changes = await comparePushes(
+        connection,
+        project.id,
+        comparison,
+        signal,
+      );
+      return { changes, complete: true };
+    }
     const key = mergeRequestChangesKey(connection, revision);
     const changes = await gitlabApi.getMergeRequestChanges(
       connection,

@@ -871,8 +871,11 @@ const route = (url, postData, token, method) => {
   if (reviewCardOnly && p.endsWith('/merge_requests/11')) {
     return { ...projectMrs.find(({ iid }) => iid === 11), reviewers: [] };
   }
+  if (reviewCardOnly && p.endsWith('/merge_requests/4/draft_notes')) return [];
   if (reviewCardOnly && p.endsWith('/merge_requests/4')) {
-    return { ...mr(4, 'Active review', AUTHORS[0]), reviewers: [], changes_count: '39' };
+    const sha = 'd'.repeat(40);
+    return { ...mr(4, 'Active review', AUTHORS[0]), reviewers: [], changes_count: '39', sha,
+      diff_refs: { base_sha: 'a'.repeat(40), start_sha: 'b'.repeat(40), head_sha: sha } };
   }
   if (p.endsWith('/merge_requests/159')) {
     return {
@@ -1237,6 +1240,7 @@ const { identifier: connectionSetup } = await page.evaluateOnNewDocument((connec
 const openByLinkDetailRequests = [];
 const openByLinkSecondary = Promise.withResolvers();
 let reviewRefreshGate;
+let readmeImageGate;
 const mrAwards = [{ id: 1, name: 'thumbsup', user: secondUser }];
 const listAwards = [
   [1, ['thumbsup', 'thumbsup', 'thumbsup', 'thumbsdown', 'heart']],
@@ -1523,6 +1527,7 @@ await mockProxy(page, '*/git-proxy/*', async (req) => {
       ['docs/assets/Screen shot.png', 'diagram.png', 'docs/start/logo.png'].includes(decodedPath)
     );
     if (docImage || readmeImage) {
+      if (docImage && readmeImageGate) await readmeImageGate.promise;
       const allowed = accountProfiles.has(token) && (!imagePath || (
         requestUrl.searchParams.get('ref') === 'main' && requestUrl.searchParams.get('lfs') === 'true'
       ));
@@ -1579,11 +1584,14 @@ if (filesOnly) {
   try {
     const query = new URLSearchParams({ branch: 'main', file: guidePath });
     await page.goto(BASE + '/repository/1/files?' + query, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => {
-      const image = document.querySelector('.repository-file-content img[alt="MF DevTools"]');
+    const readmeImage = '.repository-file-content img[alt="MF DevTools"]';
+    const readmeLink = '.repository-file-content .gitlab-markdown a:not(.no-attachment-icon)';
+    const waitForReadmeImage = () => page.waitForFunction(selector => {
+      const image = document.querySelector(selector);
       return image?.src.startsWith('blob:') && image.complete && image.naturalWidth > 0;
-    }, { timeout: 10000 });
-    await page.click('.repository-file-content img[alt="MF DevTools"]');
+    }, { timeout: 10000 }, readmeImage);
+    await waitForReadmeImage();
+    await page.click(readmeImage);
     await page.waitForFunction(() => {
       const params = new URLSearchParams(location.search);
       const image = document.querySelector('.repository-file-content img');
@@ -1591,9 +1599,30 @@ if (filesOnly) {
         params.get('branch') === 'main' && image?.alt === 'nova-with-spectra.png' && image.naturalWidth > 0;
     }, { timeout: 8000 });
     check('Files loads the nested README screenshot and opens it on the same branch', true);
-    await page.goBack();
-    const link = await page.waitForSelector('.repository-file-content .gitlab-markdown a:not(.no-attachment-icon)');
-    await link.click();
+    readmeImageGate = Promise.withResolvers();
+    let pending;
+    try {
+      await page.goBack();
+      await page.waitForSelector(readmeLink, { visible: true });
+      pending = await page.evaluate((image, link) => {
+        const img = document.querySelector(image);
+        const rect = img.getBoundingClientRect();
+        return { width: rect.width, height: rect.height, loaded: img.naturalWidth,
+          top: document.querySelector(link).getBoundingClientRect().top };
+      }, readmeImage, readmeLink);
+    } finally {
+      readmeImageGate.resolve();
+      readmeImageGate = undefined;
+    }
+    await waitForReadmeImage();
+    check('Files preserves link position while reloading a private Markdown image',
+      await page.evaluate((image, link, before) => {
+        const img = document.querySelector(image);
+        const rect = img.getBoundingClientRect();
+        return !before.loaded && before.width === rect.width && before.height === rect.height &&
+          !img.style.opacity && Math.abs(document.querySelector(link).getBoundingClientRect().top - before.top) <= 1;
+      }, readmeImage, readmeLink, pending), JSON.stringify(pending));
+    await page.locator(readmeLink).click();
     await page.waitForFunction(path => {
       const params = new URLSearchParams(location.search);
       const heading = document.getElementById('user-content-новый-микрофронт');
@@ -2044,9 +2073,28 @@ if (reviewPerf) {
   process.exit(0);
 }
 
+// Only scenarios that assert GitLab note writes opt into publishing review activity.
+let syncSetup;
+const enableReviewNoteSync = async () => {
+  syncSetup = await page.evaluateOnNewDocument((origin, id, gitlabUrl) => {
+    if (location.origin === origin && location.pathname === '/repository/1/merge-requests/157') {
+      localStorage.setItem('githome:gitlab-review-sync', JSON.stringify([[id, gitlabUrl, null]]));
+    }
+  }, new URL(BASE).origin, primaryConnection.id, primaryConnection.gitlabUrl);
+};
+const disableReviewNoteSync = async () => {
+  if (!syncSetup) return;
+  await page.removeScriptToEvaluateOnNewDocument(syncSetup.identifier);
+  syncSetup = undefined;
+  await page.evaluate(origin => {
+    if (location.origin === origin) localStorage.removeItem('githome:gitlab-review-sync');
+  }, new URL(BASE).origin);
+};
+
 const runAutoReviewComments = async () => {
   const viewport = page.viewport();
   await resetSnapshots();
+  await enableReviewNoteSync();
   const previousDiscussionCount = sourceReviewDiscussions.length;
   const previousReviewWriteCount = reviewWrites.length;
   const previousReviewNote = reviewNote;
@@ -2063,6 +2111,7 @@ const runAutoReviewComments = async () => {
     check('commenting with automatic diff review', false, error.stack ?? String(error));
   } finally {
     // Unload the MR before its pending activity save can overwrite the restored note.
+    await disableReviewNoteSync();
     await page.goto('about:blank');
     sourceReviewDiscussions.length = previousDiscussionCount;
     reviewWrites.length = previousReviewWriteCount;
@@ -2153,7 +2202,7 @@ if (reviewCardOnly) {
       check(`active review with no reviewers is compact at ${width}px`, compact, JSON.stringify(layout));
     }
     await page.setViewport({ width: 1710, height: 900 });
-    const approve = '.mr-review-actions button[data-primary]';
+    const approve = '.mr-review-actions button[data-primary]:enabled';
     await page.waitForSelector(approve, { visible: true });
     const checkReviewActions = async state => {
       await page.evaluate(() => document.fonts.ready);
@@ -4260,6 +4309,7 @@ try {
 
 try {
   const mrUrl = `${BASE}/repository/1/merge-requests/157`;
+  await enableReviewNoteSync();
   const changes = [tsxChange, generatedChange];
   const fileKey = index => encodeURIComponent(`${changes[index - 1].old_path}\0${changes[index - 1].new_path}`);
   const card = index => `[id="diff-file-${fileKey(index)}"]`;
@@ -4387,6 +4437,7 @@ try {
 } catch (error) {
   check('reviewed file marks are synchronized with GitLab', false, error.stack ?? String(error));
 } finally {
+  await disableReviewNoteSync();
   reviewHead = 'head-sha';
   reviewPatch = tsxChange.diff;
   reviewNote = undefined;
@@ -4456,6 +4507,7 @@ try {
 await runAutoReviewComments();
 
 try {
+  await enableReviewNoteSync();
   const mrUrl = `${BASE}/repository/1/merge-requests/157`;
   const first = `[id="diff-file-${encodeURIComponent(`${tsxChange.old_path}\0${tsxChange.new_path}`)}"]`;
   const second = `[id="diff-file-${encodeURIComponent(`${generatedChange.old_path}\0${generatedChange.new_path}`)}"]`;
@@ -4579,6 +4631,7 @@ try {
 } catch (error) {
   check('automatic diff review', false, error.stack ?? String(error));
 } finally {
+  await disableReviewNoteSync();
   reviewPatch = tsxChange.diff;
   reviewNote = undefined;
   reviewCommentsEnabled = false;
@@ -5870,6 +5923,8 @@ try {
   { timeout: 5000 }, picker, name, pressed);
   const choose = async (name, pressed) => { const button = await pick(name, pressed); await button.asElement().click(); };
   const approvalHelp = 'button[aria-label="Кто может одобрить?"]';
+  // The metadata query can still be rendering after the initial page settles.
+  await page.waitForSelector(approvalHelp, { visible: true, timeout: 10000 });
   check('approval help is a text-sized icon immediately after the count',
     await page.$eval(approvalHelp, button => {
       const count = button.previousElementSibling.querySelector('strong');

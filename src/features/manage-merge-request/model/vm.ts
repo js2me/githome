@@ -22,6 +22,7 @@ import {
 } from '@/shared/api/gitlab/endpoints/merge-requests/management/conflicts';
 import { removeDependency } from '@/shared/api/gitlab/endpoints/merge-requests/management/dependencies';
 import { applyMergedCommit } from '@/shared/api/gitlab/endpoints/merge-requests/management/merged-commit';
+import { finishMyTodo } from '@/shared/api/gitlab/endpoints/merge-requests/todos/my-todo';
 import {
   invalidateMergeRequestLists,
   patchMergeRequestDetail,
@@ -38,6 +39,7 @@ import { dependencyError, linkRequest } from './dependencies';
 import { formText, newRequestFields, requestFields } from './fields';
 import { TemplateLibrary } from './templates/catalog';
 import { DescriptionDraft } from './templates/description';
+import type { PendingTodo } from './todo';
 
 export const actionLabels = {
   dependencies: 'mrManage.dependencies',
@@ -52,6 +54,7 @@ export const actionLabels = {
   subscribe: 'issues.subscribe',
   unsubscribe: 'issues.unsubscribe',
   todo: 'issues.todo',
+  todo_done: 'mrManage.todoDone',
   pipelines: 'pipelines.runPipeline',
   lock: 'mrManage.lock',
   unlock: 'mrManage.unlock',
@@ -64,7 +67,9 @@ interface Props {
   project: GitLabProjectDC;
   connection: GitLabConnection;
   request?: GitLabMergeRequestDC;
+  todo?: PendingTodo;
   initialSourceBranch?: string;
+  initialTargetBranch?: string;
   canManageMetadata?: boolean;
   canUploadFile?: boolean;
   canEditDependencies?: boolean;
@@ -76,6 +81,7 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
   readonly project = this.payload.project;
   readonly connection = this.payload.connection;
   readonly action = this.payload.action;
+  readonly todo = this.payload.todo;
   readonly description = new DescriptionDraft(this.request);
   readonly templates = new TemplateLibrary(this.connection, this.project);
   @observable accessor busy = false;
@@ -89,10 +95,17 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
   @observable accessor error = '';
   @observable accessor result = '';
   @observable accessor targetId = this.project.id;
-  private readonly localDraft = new TargetDraft(this.request);
+  private readonly localDraft = new TargetDraft(
+    this.request,
+    this.payload.initialTargetBranch,
+  );
   private readonly upstreamDraft = new TargetDraft();
   @actionBound selectTarget(id: number) {
-    if (id === this.targetId) return;
+    if (
+      id === this.targetId ||
+      (id !== this.project.id && id !== this.project.forked_from_project?.id)
+    )
+      return;
     this.targetId = id;
     // Do not display a fork's automatic description as upstream content
     // while waiting for the new template or if its catalog is inaccessible.
@@ -162,6 +175,7 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
         throw new LocalizedError('mrManage.required');
       }
       case 'dependencies':
+      case 'todo_done':
       case 'conflicts':
       case 'revert':
       case 'cherry_pick':
@@ -179,6 +193,11 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
     if (!canCreateMergeRequest(this.payload.project))
       throw new LocalizedError('common.couldNotCompleteTheAction');
     const fields = newRequestFields(data, id);
+    if (
+      (fields.target_project_id ?? id) !== this.targetId ||
+      (this.target.branch == null && this.target.routing.pending)
+    )
+      throw new LocalizedError('mrManage.required');
     const created = await createMergeRequest(connection, id, {
       ...fields,
       ...this.target.changes,
@@ -262,10 +281,39 @@ export class ManageMergeRequestVM extends WorkspaceVM<Props> {
       this.payload.onClose();
     }
   }
+  private async completeTodo(request: GitLabMergeRequestDC) {
+    const { project, connection } = this;
+    const id = project.id;
+    const todo = this.todo;
+    if (!todo || request.project_id !== id)
+      throw new LocalizedError('mrManage.todoChanged');
+    await finishMyTodo(
+      connection,
+      {
+        projectId: id,
+        projectPath: project.path_with_namespace,
+        iid: request.iid,
+        mergeRequestId: request.id,
+        userId: todo.userId,
+      },
+      todo.id,
+      this.unmountSignal,
+      () =>
+        this.current &&
+        this.payload.request?.id === request.id &&
+        this.payload.todo?.id === todo.id &&
+        this.payload.todo.userId === todo.userId,
+    );
+    if (this.current)
+      runInAction(() => {
+        this.result = t('mrManage.todoCompleted');
+      });
+  }
   private async save(data: FormData) {
     const { connection, project, request, action, globals } = this;
     const id = project.id;
     if (!request) return this.create(data);
+    if (action === 'todo_done') return this.completeTodo(request);
     if (action === 'revert' || action === 'cherry_pick')
       return this.postMerge(data, action, request);
     if (action === 'conflicts') {
